@@ -16,13 +16,13 @@ const {
   updateMember,
   removeMember,
   leaveOrganization,
-  invalidateSessionContext,
+  renewSessionAfterLeaving,
 } = vi.hoisted(() => ({
   listMembers: vi.fn(),
   updateMember: vi.fn(),
   removeMember: vi.fn(),
   leaveOrganization: vi.fn(),
-  invalidateSessionContext: vi.fn(),
+  renewSessionAfterLeaving: vi.fn(),
 }));
 vi.mock('@/shared/api/organization-api.ts', () => ({
   listMembers,
@@ -30,7 +30,7 @@ vi.mock('@/shared/api/organization-api.ts', () => ({
   removeMember,
   leaveOrganization,
 }));
-vi.mock('@/shared/tenancy/session-context.ts', () => ({ invalidateSessionContext }));
+vi.mock('@/shared/tenancy/switch.ts', () => ({ renewSessionAfterLeaving }));
 
 const { notifySuccess, notifyError } = vi.hoisted(() => ({
   notifySuccess: vi.fn(),
@@ -225,19 +225,37 @@ describe('useRemoveMember', () => {
 });
 
 describe('useLeaveOrganization', () => {
-  it('leaves, then drops the session context so the next guard reads it afresh', async () => {
+  // The token still named the clinic just left, so the next guard asked me/context on its
+  // claim and landed on a 404. The session moves on once the leave lands.
+  it('leaves, then moves the session onto the next clinic — in that order', async () => {
     leaveOrganization.mockResolvedValue(undefined);
+    renewSessionAfterLeaving.mockResolvedValue(undefined);
     const { result } = renderHook(() => useLeaveOrganization(), { wrapper });
     await result.current.mutateAsync();
     expect(leaveOrganization).toHaveBeenCalledTimes(1);
-    expect(invalidateSessionContext).toHaveBeenCalledTimes(1);
+    expect(renewSessionAfterLeaving).toHaveBeenCalledTimes(1);
+    const [left] = leaveOrganization.mock.invocationCallOrder;
+    const [renewed] = renewSessionAfterLeaving.mock.invocationCallOrder;
+    expect(left).toBeLessThan(renewed ?? 0);
     expect(notifySuccess).not.toHaveBeenCalled();
+  });
+
+  it('never settles while the renewal hands the tab to a full load', async () => {
+    leaveOrganization.mockResolvedValue(undefined);
+    renewSessionAfterLeaving.mockReturnValue(new Promise<never>(() => undefined));
+    const { result } = renderHook(() => useLeaveOrganization(), { wrapper });
+    const settled = vi.fn();
+    void result.current.mutateAsync().then(settled, settled);
+    await waitFor(() => expect(renewSessionAfterLeaving).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(settled).not.toHaveBeenCalled();
+    expect(notifyError).not.toHaveBeenCalled();
   });
 
   it('keeps the session when clinozy-be refuses — the owner must transfer first', async () => {
     leaveOrganization.mockRejectedValue(new Error('owner cannot leave'));
     const { result } = renderHook(() => useLeaveOrganization(), { wrapper });
     await expect(result.current.mutateAsync()).rejects.toThrow('owner cannot leave');
-    expect(invalidateSessionContext).not.toHaveBeenCalled();
+    expect(renewSessionAfterLeaving).not.toHaveBeenCalled();
   });
 });

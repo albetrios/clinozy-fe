@@ -7,8 +7,12 @@ import type * as BranchesApiModule from '@/shared/api/app/branches-api.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import type * as OrganizationApiModule from '@/shared/api/organization-api.ts';
 import type { MemberInvite } from '@/shared/api/organization-contracts.ts';
+import type * as AuthServiceModule from '@/shared/auth/service.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import type * as MeContextModule from '@/shared/tenancy/me-context.ts';
+import type { MeContext } from '@/shared/tenancy/me-context.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { member, PLATFORM_ROLES, SELF } from '@/tests/utils/team-doubles.ts';
 
@@ -62,6 +66,20 @@ const branchesApi = vi.hoisted(() => ({ fetchActiveBranches: vi.fn() }));
 vi.mock('@/shared/api/app/branches-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof BranchesApiModule>()),
   ...branchesApi,
+}));
+// The session's move off the clinic left (`renewSessionAfterLeaving`): the refresh lands, and
+// me/context then names the member's next clinic. Everything between them is real.
+const session = vi.hoisted(() => ({
+  refreshAccessToken: vi.fn(),
+  fetchMeContext: vi.fn(),
+}));
+vi.mock('@/shared/auth/service.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof AuthServiceModule>()),
+  refreshAccessToken: session.refreshAccessToken,
+}));
+vi.mock('@/shared/tenancy/me-context.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof MeContextModule>()),
+  fetchMeContext: session.fetchMeContext,
 }));
 // The clinic's name, as me/context reports the active organisation.
 vi.mock('@/shared/hooks/useMeContext/index.ts', () => ({
@@ -457,7 +475,44 @@ describe('Users › removing a member (deferred, with Undo)', () => {
   });
 });
 
+/** me/context once the session has moved on: another clinic of the same member. */
+const NEXT_CLINIC_CONTEXT: MeContext = {
+  user: {
+    id: 'usr_riya',
+    email: 'riya@clinic.test',
+    isEmailVerified: true,
+    isMfaEnabled: false,
+    firstName: 'Riya',
+    lastName: 'Shah',
+    avatarUrl: null,
+    status: 'ACTIVE',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  activeOrganization: {
+    id: 'org_nextclinicaaaaaaaaaaa',
+    name: 'Next clinic',
+    slug: 'next-clinic',
+    type: 'TEAM',
+    status: 'ACTIVE',
+    logoUrl: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  membershipId: 'mem_riya',
+  myPermissions: ['organization:read'],
+  myRoles: [],
+  globalRole: null,
+  deploymentFlags: { personalOrganizations: false, teamOrganizations: true },
+  personalOrganizationId: null,
+};
+
 describe('Users › leave the clinic (D17 — Settings’ self-removal)', () => {
+  beforeEach(() => {
+    session.refreshAccessToken.mockResolvedValue(undefined);
+    session.fetchMeContext.mockResolvedValue(NEXT_CLINIC_CONTEXT);
+  });
+
   /** The Team's row for `name`, once the Team is up. */
   async function rowFor(name: string) {
     await waitFor(() =>
@@ -492,6 +547,9 @@ describe('Users › leave the clinic (D17 — Settings’ self-removal)', () => 
     await vi.advanceTimersByTimeAsync(10_000);
     await waitFor(() => expect(api.leaveOrganization).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(router.state.location.pathname).toBe('/organization'));
+    // The session names the next clinic, not the one left (whose me/context is a 404).
+    expect(useOrganizationStore.getState().organizationSlug).toBe('next-clinic');
+    expect(notifyMock.info).not.toHaveBeenCalled();
     expect(api.removeMember).not.toHaveBeenCalled();
   });
 

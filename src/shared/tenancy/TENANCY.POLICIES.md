@@ -56,6 +56,16 @@ permission set and the old role's cache (patient files) on screen for the stale 
 **Enforced by:** `organization-access.ts` (`startOrganizationAccessFollow`, started in
 `main.tsx`) + `core/http/queryClient.ts` (`onOrganizationAccessRefused`) and their tests.
 
+## A changed role reaches the open tab
+
+**Must:** every fresh me/context for the active clinic is compared with the permissions the store
+holds; when they differ (and no switch is running) the store takes them and the guards run again.
+That clinic's cached queries are dropped when a permission was lost, and read again behind what is
+shown when some were only gained. A visible tab reads me/context each minute and when it is shown
+again.
+**Because:** a promotion brings no 403, so the page kept the old role's menu until a reload.
+**Enforced by:** `organization-access.ts` (`startOrganizationAccessFollow`) and its tests.
+
 ## `switchToPersonal` gates on `personalOrganizationId`, not the flag
 
 **Must:** only POST `/auth/switch-to-personal` when `me/context` carries a
