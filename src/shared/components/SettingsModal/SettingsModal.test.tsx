@@ -588,13 +588,27 @@ describe('SettingsModal', () => {
     );
   });
 
-  it('closes by going back when Settings was opened over another page', async () => {
-    const { router } = renderWithProviders(<SettingsModal />, {
-      initialEntries: ['/', '/#settings/account/profile'],
-    });
+  it('closes by going back when Settings was opened over this same page', async () => {
+    const { router } = renderWithProviders(<SettingsModal />, { initialEntries: ['/'] });
+    await waitFor(() => expect(router.state.status).toBe('idle'));
+    await act(() => router.navigate({ to: '.', hash: 'settings/account/profile' }));
     const back = vi.spyOn(router.history, 'back');
     fireEvent.click(await screen.findByRole('button', { name: 'Close', exact: true }));
     expect(back).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(router.state.location.hash).toBe(''));
+  });
+
+  it('stays on its page when a link opened it over another one', async () => {
+    // Regression: any history at all meant Back, so × on a pasted `…#settings/…` link
+    // landed on the page visited before — another clinic's, even.
+    const { router } = renderWithProviders(<SettingsModal />, {
+      initialEntries: ['/?from=elsewhere', '/#settings/account/profile'],
+    });
+    const back = vi.spyOn(router.history, 'back');
+    fireEvent.click(await screen.findByRole('button', { name: 'Close', exact: true }));
+    await waitFor(() => expect(router.state.location.hash).toBe(''));
+    expect(back).not.toHaveBeenCalled();
+    expect(router.state.location.href).toBe('/');
   });
 
   it('closes by clearing the hash in place when there is nothing to go back to', async () => {
