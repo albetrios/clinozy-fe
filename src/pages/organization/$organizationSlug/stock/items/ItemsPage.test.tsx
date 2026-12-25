@@ -211,7 +211,9 @@ describe('ItemsPage (clinic-stock.md:25–39)', () => {
     const user = setup();
     await openItems();
     await user.click(rowNamed('D-Tan Mask').getByTestId('stock-items-row-action-use'));
-    expect(notifyMock.info).toHaveBeenCalledWith('D-Tan Mask is out of stock');
+    expect(notifyMock.info).toHaveBeenCalledWith('D-Tan Mask is out of stock', {
+      id: 'stock-item-blocked',
+    });
     expect(screen.queryByTestId('stock-use-popover')).not.toBeInTheDocument();
 
     await user.click(rowNamed('Soframycin').getByTestId('stock-items-row-action-use'));
@@ -273,7 +275,9 @@ describe('ItemsPage (clinic-stock.md:25–39)', () => {
     const blockText = renderHook(() => useStockDeleteBlockText()).result.current;
 
     await user.click(rowNamed('Soframycin').getByTestId('stock-items-row-action-delete'));
-    expect(notifyMock.info).toHaveBeenCalledWith(blockText('item_has_stock'));
+    expect(notifyMock.info).toHaveBeenCalledWith(blockText('item_has_stock'), {
+      id: 'stock-item-blocked',
+    });
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 
     await user.click(

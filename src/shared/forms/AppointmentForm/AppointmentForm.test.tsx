@@ -963,6 +963,8 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
     await user.click(within(panel).getByTestId(IDS.slotToggle));
     expect(notifyMock.info).toHaveBeenCalledWith(
       'Date & time are locked once the patient is checked in',
+      // Pressing it again replaces the toast.
+      { id: 'appointment-slot-locked' },
     );
     expect(fetchAppointmentSlots).not.toHaveBeenCalled();
   });
