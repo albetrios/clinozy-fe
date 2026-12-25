@@ -66,6 +66,7 @@ vi.mock('@/core/http/queryClient.ts', () => ({
 import { queryClient } from '@/core/http/queryClient.ts';
 // The real auth-shell form slot the panel lives inside — see LOGIN-7 below.
 import { AuthForm as AuthFormSlot } from '@/shared/layouts/AuthLayout/AuthLayout.shared.tsx';
+import { notify } from '@/shared/notify/index.ts';
 
 import { AUTH_EMAIL_VERIFICATION_CODE_RESEND_COOLDOWN_MS } from './auth-form.constants.ts';
 import type { AuthContinuePending } from './auth-form-pending.ts';
@@ -389,7 +390,7 @@ describe('AuthEmailPanel', () => {
     await screen.findByTestId('auth-email-verify-panel');
 
     expect(screen.getByText(/didn't receive a code/i)).toBeInTheDocument();
-    expect(screen.getByTestId('auth-email-resend-countdown')).toHaveTextContent(/2:0/);
+    expect(screen.getByTestId('auth-email-resend-countdown')).toHaveTextContent(/1:0/);
     expect(screen.getByText(/wrong email/i)).toBeInTheDocument();
     expect(screen.getByTestId('auth-email-change')).toHaveTextContent(
       /change email address/i,
@@ -525,6 +526,68 @@ describe('AuthEmailPanel', () => {
     const banner = await screen.findByTestId('auth-email-error-banner');
     expect(banner).toHaveTextContent(/bad code/i);
     expect(banner).toHaveAttribute('role', 'alert');
+  });
+
+  it('puts focus in the code boxes on arrival and back there after a refusal', async () => {
+    // Regression: the boxes are disabled while the code is checked, so focus fell to the
+    // page and a keyboard or phone user had to find them again after every wrong code.
+    const notifyError = vi.spyOn(notify, 'error');
+    emailLogin.mockRejectedValueOnce(new Error('Bad code'));
+    const user = userEvent.setup();
+    render(<RouterProvider router={createTestRouter(PanelWithPending)} />);
+    await user.type(await screen.findByTestId('auth-email'), 'user@example.com');
+    await user.click(screen.getByTestId('auth-email-submit'));
+    await screen.findByTestId('auth-email-verify-panel');
+
+    await waitFor(() => expect(screen.getByTestId('auth-email-code')).toHaveFocus());
+    await user.keyboard('123456');
+
+    await screen.findByTestId('auth-email-error-banner');
+    await waitFor(() => expect(screen.getByTestId('auth-email-code')).toHaveFocus());
+    expect(screen.getByTestId('auth-email-code')).toHaveValue('');
+    // Said once, in the banner.
+    expect(notifyError).not.toHaveBeenCalled();
+    notifyError.mockRestore();
+  });
+
+  it('verifies on Enter in the code boxes', async () => {
+    emailVerificationCodeSend.mockResolvedValueOnce({
+      debug_verification_code: '135790',
+    });
+    const user = userEvent.setup();
+    render(<RouterProvider router={createTestRouter()} />);
+    await user.type(await screen.findByTestId('auth-email'), 'user@example.com');
+    await user.click(screen.getByTestId('auth-email-submit'));
+    await screen.findByTestId('auth-email-verify-panel');
+    expect(emailLogin).not.toHaveBeenCalled();
+
+    await user.click(screen.getByTestId('auth-email-code'));
+    await user.keyboard('{Enter}');
+
+    await waitFor(() =>
+      expect(emailLogin).toHaveBeenCalledWith({
+        email: 'user@example.com',
+        code: '135790',
+      }),
+    );
+  });
+
+  it.each([
+    ['malformed', 'not-an-email'],
+    ['too long', `${'a'.repeat(250)}@example.com`],
+  ])('names a %s address in our own words, not the browser’s', async (_case, email) => {
+    const user = userEvent.setup();
+    render(<RouterProvider router={createTestRouter()} />);
+    const field = await screen.findByTestId('auth-email');
+    await user.click(field);
+    await user.paste(email);
+    await user.click(screen.getByTestId('auth-email-submit'));
+
+    expect(await screen.findByTestId('auth-email-error')).toHaveTextContent(
+      /valid email/i,
+    );
+    expect(field.closest('form')).toHaveAttribute('novalidate');
+    expect(emailVerificationCodeSend).not.toHaveBeenCalled();
   });
 
   it('shakes the code on a rejected attempt, then settles', async () => {
