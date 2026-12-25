@@ -335,6 +335,7 @@ function MemberRow({
   onRemove: (member: Member) => void;
   onCancelInvitation: (member: Member, invitation: MemberInvitation) => void;
 }) {
+  const { t } = useTranslation(SETTINGS_NS);
   const invitation = pendingInvitationOf(member);
   const hasActions = access.canUpdate || access.canDelete;
   // The main role's name — only for a caller who may read the roles.
@@ -370,8 +371,8 @@ function MemberRow({
           {mainRoleName}
         </TonePill>
       ) : null}
-      <TonePill tone={statusTone(member.status)} size="sm" dot className="capitalize">
-        {member.status}
+      <TonePill tone={statusTone(member.status)} size="sm" dot>
+        {t(SETTINGS_KEYS.panels.members.status[member.status])}
       </TonePill>
       {hasActions && !member.isOwner ? (
         // One row's menu is its own failure domain - a member with

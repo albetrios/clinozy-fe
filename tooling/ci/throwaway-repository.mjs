@@ -8,7 +8,7 @@
  * its repository from `cwd` and never rewrites the hook's own repository.
  * `tests/ci/git-hook-environment.policy.test.ts` holds every test to this fixture.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -70,7 +70,9 @@ export function createThrowawayRepository({
 } = {}) {
   let root = directory;
   if (root === undefined) {
-    root = mkdtempSync(join(tmpdir(), prefix));
+    // The real path: on macOS the temp folder is a symlink (`/var` → `/private/var`), and git
+    // reports the resolved one (`rev-parse --show-toplevel`), so a caller comparing the two agrees.
+    root = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
     temporaryRepositories.push(root);
   } else mkdirSync(root, { recursive: true });
 

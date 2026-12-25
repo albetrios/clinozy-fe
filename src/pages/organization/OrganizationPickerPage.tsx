@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { organizationHome } from '@/lib/routes/index.ts';
@@ -15,13 +15,19 @@ import {
   PublicCardHeader,
   PublicFrame,
 } from '@/shared/components/PublicFrame/index.ts';
+import { RateLimitNotice } from '@/shared/components/RateLimitNotice/index.ts';
 import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
 import { ThemeModeToggle } from '@/shared/components/ThemeModeToggle/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { SectionErrorBoundary } from '@/shared/components/WidgetErrorBoundary/index.ts';
+import {
+  getRateLimitRetryAfterSeconds,
+  isRateLimitError,
+} from '@/shared/errors/rate-limit.ts';
 import { useSignInClinic } from '@/shared/hooks/useSignInClinic/index.ts';
 import { Building, ChevronRight, Plus, Star } from '@/shared/icons/index.ts';
 import { LAYOUT_KEYS, LAYOUT_NS } from '@/shared/layouts/layout.constants.ts';
+import { toOrganizationStatus } from '@/shared/store/useOrganizationStore/index.ts';
 import { useMyInvitations } from '@/shared/tenancy/my-invitations.ts';
 import {
   type MyOrganizationSummary,
@@ -47,7 +53,8 @@ interface DefaultChoice {
  * With two or more clinics a star sits before the chevron: it makes the clinic the one that
  * opens at sign-in, or — on the default clinic, which also reads "Default" — goes back to the
  * clinic used last. The link's `after:` layer makes the whole row open the clinic; only the
- * star sits above it. A long name wraps rather than being cut.
+ * star sits above it. A long name wraps rather than being cut. A clinic clinozy-be has
+ * suspended reads "Suspended", so opening it is no surprise.
  */
 function OrganizationRow({
   organization,
@@ -102,6 +109,16 @@ function OrganizationRow({
             {organization.slug}
           </span>
         </span>
+        {toOrganizationStatus(organization.status) === 'suspended' ? (
+          <TonePill
+            tone="neutral"
+            size="sm"
+            className="shrink-0"
+            data-testid={`organization-picker-suspended-badge-${organization.slug}`}
+          >
+            {tLayout(LAYOUT_KEYS.app.orgSwitcher.suspendedBadge)}
+          </TonePill>
+        ) : null}
         {isDefault ? (
           <TonePill
             tone="neutral"
@@ -141,6 +158,56 @@ function OrganizationRow({
   );
 }
 
+/** How long a 429 without a retry delay waits before the list loads again. */
+const RATE_LIMIT_WAIT_SECONDS = 5;
+
+/**
+ * The list could not be read: the design's dashed card with the retry as its action — or, for a
+ * 429, the "too many requests" notice, which loads the list again by itself once the server's
+ * wait is over.
+ */
+function OrganizationListError({
+  error,
+  refetch,
+}: {
+  error: unknown;
+  refetch: () => Promise<unknown>;
+}) {
+  const { t } = useTranslation(AUTH_NS);
+  useEffect(() => {
+    if (!isRateLimitError(error)) return;
+    const waitSeconds = getRateLimitRetryAfterSeconds(error) ?? RATE_LIMIT_WAIT_SECONDS;
+    const id = window.setTimeout(() => void refetch(), waitSeconds * 1000);
+    return () => window.clearTimeout(id);
+  }, [error, refetch]);
+
+  if (isRateLimitError(error)) return <RateLimitNotice error={error} />;
+  return (
+    <div data-testid="organization-picker-error">
+      <EmptyState
+        variant="card"
+        title={t(AUTH_KEYS.organizationPicker.loadError)}
+        action={
+          /*
+            No `disabled`/spinner here on purpose. Retrying resets the query to
+            pending, so this whole card unmounts and the skeletons take its
+            place — the feedback PICK-1 asked for, and a button that is gone
+            cannot be spammed. A disabled state would never be rendered.
+          */
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void refetch()}
+            data-testid="organization-picker-retry"
+          >
+            {t(AUTH_KEYS.common.tryAgain)}
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
 /**
  * The organization list. Split out so the boundary below wraps a real unit: a
  * throw in a row (a malformed slug, a missing field) takes the list, not the
@@ -157,7 +224,7 @@ function OrganizationList({ invited }: { invited: boolean }) {
    * for the length of a cached response (PICK-2). The hook raises no toast; this
    * list renders its own error card with a retry.
    */
-  const { data, isLoading, isError, refetch } = useMyOrganizationSummaries();
+  const { data, isLoading, isError, error, refetch } = useMyOrganizationSummaries();
   // A personal organization has no slug, so it has no row to link to.
   const organizations = (data ?? []).filter(
     (org): org is MyOrganizationSummary & { slug: string } => org.slug !== null,
@@ -178,31 +245,7 @@ function OrganizationList({ invited }: { invited: boolean }) {
         </>
       )}
 
-      {isError && (
-        // The design's dashed card (EmptyState `card`), with the retry as its action.
-        <div data-testid="organization-picker-error">
-          <EmptyState
-            variant="card"
-            title={t(AUTH_KEYS.organizationPicker.loadError)}
-            action={
-              /*
-                No `disabled`/spinner here on purpose. Retrying resets the query to
-                pending, so this whole card unmounts and the skeletons below take
-                its place — the feedback PICK-1 asked for, and a button that is
-                gone cannot be spammed. A disabled state would never be rendered.
-              */
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void refetch()}
-                data-testid="organization-picker-retry"
-              >
-                {t(AUTH_KEYS.common.tryAgain)}
-              </Button>
-            }
-          />
-        </div>
-      )}
+      {isError && <OrganizationListError error={error} refetch={refetch} />}
 
       {isEmpty && (
         <EmptyState

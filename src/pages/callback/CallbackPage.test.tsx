@@ -270,14 +270,17 @@ describe('CallbackPage failure reporting (CB-1)', () => {
     );
   });
 
-  // A direct visit or a provider denial from a browser with no session hint has
+  // A provider denial in a browser with no session hint has
   // nothing to restore: the refresh could only answer 401, and the browser logs
   // that failed request as a console error (Lighthouse best-practices on
   // /callback/google). The failure is reported exactly as that 401 was — without
   // the round trip.
   it.each([
-    ['a direct visit', '/callback/google'],
     ['a provider denial', `/callback/google?error=access_denied&state=${TEST_STATE}`],
+    [
+      'a code we never minted a state for',
+      '/callback/google?code=auth-code&state=forged',
+    ],
   ])(
     'fails %s with no session hint to /login without asking the server',
     async (_case, url) => {
@@ -308,7 +311,7 @@ describe('CallbackPage failure reporting (CB-1)', () => {
 
   it('reports a failed silent refresh the same way', async () => {
     routeParamsHolder.value = { provider: 'google' };
-    window.history.pushState({}, '', '/callback/google');
+    window.history.pushState({}, '', '/callback/google?error=access_denied');
     silentRefreshMock.mockRejectedValueOnce(new Error('No session'));
 
     renderWithProviders(<CallbackPage />);
@@ -317,6 +320,27 @@ describe('CallbackPage failure reporting (CB-1)', () => {
     expect(captureAnalyticsMock).toHaveBeenCalledWith('auth_oauth_failed', {
       provider: 'google',
     });
+  });
+
+  // Back or a bookmark: the provider said nothing, so no sign-in failed.
+  it.each([
+    ['nothing to restore', false],
+    ['a session that is over', true],
+  ])('sends a bare visit with %s to /login quietly', async (_case, hint) => {
+    routeParamsHolder.value = { provider: 'google' };
+    window.history.pushState({}, '', '/callback/google');
+    hasSessionHintMock.mockReturnValue(hint);
+    silentRefreshMock.mockRejectedValue(new Error('No session'));
+
+    renderWithProviders(<CallbackPage />);
+
+    await waitFor(() =>
+      expect(navigateMock).toHaveBeenCalledWith({ to: '/login', replace: true }),
+    );
+    expect(silentRefreshMock).toHaveBeenCalledTimes(hint ? 1 : 0);
+    expect(notifyErrorMock).not.toHaveBeenCalled();
+    expect(captureAnalyticsMock).not.toHaveBeenCalled();
+    expect(skipAutoGoogleSignInMock).toHaveBeenCalledTimes(1);
   });
 
   // Regression (CB-2): the exchange used to run with no cancellation, so a user

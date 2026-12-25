@@ -23,7 +23,7 @@ export type RootTarget =
  * instead: a gate-light surface they can always reach, where they pick a
  * workspace they can enter (or sign out). Members WITH the grant are unaffected.
  */
-const HOME_LANDING_PERMISSION = 'organization:read';
+export const HOME_LANDING_PERMISSION = 'organization:read';
 
 function teamHomeOrPicker(ctx: MeContext, organizationSlug: string): RootTarget {
   if (!ctx.myPermissions.includes(HOME_LANDING_PERMISSION)) {

@@ -10,6 +10,8 @@ import { ROOM_SEARCH_DEBOUNCE_MS, RoomSearch } from './RoomSearch.tsx';
 
 // The real URL hook, with every patch it is asked for recorded as it happens.
 const patches = vi.hoisted(() => [] as Readonly<Record<string, unknown>>[]);
+/** While `on`, the URL answers only when told to: each patch waits in `queue`. */
+const lateUrl = vi.hoisted(() => ({ on: false, queue: [] as (() => void)[] }));
 vi.mock('@/shared/hooks/useDataTableUrlState/index.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof UrlState>();
   return {
@@ -20,7 +22,8 @@ vi.mock('@/shared/hooks/useDataTableUrlState/index.ts', async (importOriginal) =
         ...state,
         patchSearch: (patch: Readonly<Record<string, unknown>>) => {
           patches.push(patch);
-          state.patchSearch(patch);
+          if (lateUrl.on) lateUrl.queue.push(() => state.patchSearch(patch));
+          else state.patchSearch(patch);
         },
       };
     },
@@ -49,6 +52,8 @@ const box = () => screen.getByTestId('patients-search');
 
 beforeEach(() => {
   patches.length = 0;
+  lateUrl.on = false;
+  lateUrl.queue.length = 0;
 });
 
 describe('RoomSearch', () => {
@@ -101,6 +106,39 @@ describe('RoomSearch', () => {
       expect(patches).toEqual([]);
       act(() => vi.advanceTimersByTime(1));
       expect(patches).toEqual([{ q: 'asha' }]);
+    });
+
+    it('never loses letters when the URL answers late, one query after another', async () => {
+      renderSearch();
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      lateUrl.on = true;
+      for (const value of ['as', 'asha']) {
+        fireEvent.change(input(), { target: { value } });
+        act(() => vi.advanceTimersByTime(ROOM_SEARCH_DEBOUNCE_MS));
+      }
+      fireEvent.change(input(), { target: { value: 'asha p' } });
+
+      // The answer to "as" lands after two more edits: it is this box's own, not news.
+      await act(async () => {
+        lateUrl.queue.shift()?.();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(input()).toHaveValue('asha p');
+    });
+
+    it('drops a query still waiting when q changes elsewhere — it never comes back', async () => {
+      const { router } = renderSearch(['/?q=asha']);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      fireEvent.change(input(), { target: { value: 'asha patel' } });
+
+      // "Show all", or Back, before the 300ms are over.
+      await act(async () => {
+        await router.navigate({ to: '.', search: {} });
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(input()).toHaveValue('');
+      act(() => vi.advanceTimersByTime(ROOM_SEARCH_DEBOUNCE_MS * 2));
+      expect(patches).toEqual([]);
     });
 
     it('clears q at once', async () => {

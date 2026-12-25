@@ -70,8 +70,9 @@ test.describe('Notifications (from a declined invitation)', () => {
       await openNotificationCenter(page);
       const list = page.getByTestId('notifications-list');
       await expect(list).toBeVisible({ timeout: 15_000 });
-      await expect(list.getByRole('button')).toHaveCount(1);
-      await expect(list.getByRole('button').first()).toContainText(/declined/i);
+      // Each item is a link to what it is about, so it can open in a new tab.
+      await expect(list.getByRole('link')).toHaveCount(1);
+      await expect(list.getByRole('link').first()).toContainText(/declined/i);
     } finally {
       await api.dispose();
     }

@@ -24,8 +24,61 @@ import {
   peekTurnstileToken,
   setTurnstileToken,
 } from '@/shared/auth/captcha/turnstile-token-store.ts';
+import { apiErrorReason, HttpError } from '@/shared/errors/HttpError.ts';
 
 import { authApi, MfaRequiredError } from './auth-api.ts';
+
+describe('authApi refusals', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** The error a call throws when the server answers `body` with `init`. */
+  async function refusal(
+    call: () => Promise<unknown>,
+    body: unknown,
+    init: ResponseInit,
+  ) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const response = new Response(JSON.stringify(body), init);
+        Object.defineProperty(response, 'url', { value: `https://api.test${url}` });
+        return response;
+      }),
+    );
+    return call().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+  }
+
+  it('keeps the status, the reason, the wait and the server words', async () => {
+    const error = await refusal(
+      () => authApi.deleteAccount('token'),
+      { error: { reason: 'recent_step_up_required', detail: 'Confirm it is you' } },
+      { status: 429, headers: { 'Retry-After': '30' } },
+    );
+    expect(error).toBeInstanceOf(HttpError);
+    expect(error).toMatchObject({
+      status: 429,
+      method: 'DELETE',
+      message: 'Confirm it is you',
+      retryAfterSeconds: 30,
+    });
+    expect(apiErrorReason(error)).toBe('recent_step_up_required');
+  });
+
+  it("leaves the OAuth callback's sign-in code out of the error", async () => {
+    const error = await refusal(
+      () => authApi.oauthCallback('google', { code: 'secret-code', state: 's1' }),
+      { error: { detail: 'No' } },
+      { status: 400 },
+    );
+    expect((error as HttpError).url).toMatch(/\/callback$/);
+    expect((error as HttpError).url).not.toContain('secret-code');
+  });
+});
 
 describe('authApi.mfaVerify second factor', () => {
   afterEach(() => {

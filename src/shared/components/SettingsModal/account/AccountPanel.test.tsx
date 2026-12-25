@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import type { AuthUser } from '@/shared/auth/types.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 
 const { deleteAccount, forceLogout, notifySuccess, notifyError } = vi.hoisted(() => ({
@@ -25,6 +26,18 @@ vi.mock('@/shared/auth/token.ts', () => ({ getAccessToken: () => 'test-token' })
 vi.mock('@/shared/auth/service.ts', () => ({ forceLogout }));
 vi.mock('@/shared/notify/index.ts', () => ({
   notify: { success: notifySuccess, error: notifyError },
+}));
+// The dialog has its own suite; the guard around it is the real one.
+vi.mock('@/shared/components/StepUpDialog/StepUpDialog.tsx', () => ({
+  StepUpDialog: ({ onVerified }: { onVerified: (factor: 'email') => void }) => (
+    <button
+      type="button"
+      data-testid="step-up-dialog"
+      onClick={() => onVerified('email')}
+    >
+      verify
+    </button>
+  ),
 }));
 
 import { AccountPanel } from './AccountPanel.tsx';
@@ -65,6 +78,31 @@ describe('AccountPanel', () => {
     expect(notifySuccess).toHaveBeenCalledTimes(1);
   });
 
+  it('confirms it’s you on the step-up 403, then deletes the account', async () => {
+    // Regression: clinozy-be gates DELETE /users/me behind a recent step-up, which a
+    // sign-in does not open — so the bare call was refused every single time.
+    const user = userEvent.setup();
+    deleteAccount.mockRejectedValueOnce(
+      new HttpError('Forbidden', 403, '/api/v1/users/me', 'DELETE', {
+        error: { detail: 'Recent step-up authentication is required for this action' },
+      }),
+    );
+    renderQ(<AccountPanel />);
+
+    await user.click(screen.getByTestId('account-delete'));
+    await user.click(await screen.findByTestId('account-delete-confirm'));
+
+    // The check opens on its own: the confirm is answered, and nothing is an error yet.
+    const stepUp = await screen.findByTestId('step-up-dialog');
+    expect(notifyError).not.toHaveBeenCalled();
+    expect(forceLogout).not.toHaveBeenCalled();
+
+    await user.click(stepUp);
+    await waitFor(() => expect(deleteAccount).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(forceLogout).toHaveBeenCalledWith({ reason: 'logout' }));
+    expect(notifySuccess).toHaveBeenCalledTimes(1);
+  });
+
   it('surfaces an error and keeps the session when deletion fails', async () => {
     const user = userEvent.setup();
     deleteAccount.mockRejectedValueOnce(new Error('Account deletion failed (500)'));
@@ -76,5 +114,7 @@ describe('AccountPanel', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1));
     expect(forceLogout).not.toHaveBeenCalled();
     expect(notifySuccess).not.toHaveBeenCalled();
+    // The confirm stays, so the same press can try again.
+    expect(screen.getByTestId('account-delete-confirm')).toBeEnabled();
   });
 });

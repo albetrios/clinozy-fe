@@ -57,6 +57,8 @@ import { type WhoEdit, WhoSection } from './WhoSection.tsx';
 const K = APPOINTMENT_FORM_KEYS;
 const IDS = APPOINTMENT_FORM_TEST_IDS;
 const APPT = APP_KEYS.appointments;
+/** One id, so pressing the locked step again replaces its toast (house rule 7). */
+const SLOT_LOCKED_TOAST_ID = 'appointment-slot-locked';
 
 /** The form's step cards: step 1 Appointment, step 2 Date & time — '' when both are folded. */
 export type AppointmentStepId = 'details' | 'slot' | '';
@@ -300,7 +302,9 @@ export function StepsBlock({
         hint={locked ? t(K.slot.locked) : hint(slotIsDone)}
         tone={tone}
         onToggle={
-          locked ? () => notify.info(t(K.slot.lockedToast)) : () => toggle('slot')
+          locked
+            ? () => notify.info(t(K.slot.lockedToast), { id: SLOT_LOCKED_TOAST_ID })
+            : () => toggle('slot')
         }
         bodyClassName="px-4 pb-4"
         testId={IDS.slot}

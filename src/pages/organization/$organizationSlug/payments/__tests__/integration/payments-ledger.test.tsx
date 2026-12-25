@@ -348,15 +348,13 @@ describe('the Payments ledger on clinozy-be (KICKOFF §6.9)', () => {
   });
 
   it('gates every control on its own code', async () => {
-    const user = userEvent.setup();
     open(LEDGER, ['organization:read', 'payment:read']);
     await waitFor(() => expect(rows()).toHaveLength(6));
     expect(screen.queryByTestId('payments-pay')).not.toBeInTheDocument();
     expect(screen.queryByTestId('payments-receive')).not.toBeInTheDocument();
     expect(screen.queryByTestId(/^payments-row-action-/)).not.toBeInTheDocument();
     expect(await screen.findByTestId('payments-day-close')).toBeInTheDocument();
-    await user.click(within(rowOf('PAY-310')).getByRole('checkbox'));
-    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
+    expect(within(rowOf('PAY-310')).queryByRole('checkbox')).toBeNull();
   });
 
   it('floats Pay and Receive as pills on a phone', async () => {

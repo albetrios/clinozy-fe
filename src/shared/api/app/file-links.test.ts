@@ -6,6 +6,7 @@ import {
   FILE_LINK_LIFETIME_MS,
   FILE_LINK_REFRESH_MS,
   FILE_LINK_REUSE_MS,
+  forgetFileLink,
   keptFileLinkCount,
   stableFileUrl,
 } from './file-links.ts';
@@ -42,6 +43,14 @@ describe('stableFileUrl', () => {
     stableFileUrl('gone/a.jpg', 'https://s3.test/a.jpg?sig=one');
     expect(stableFileUrl('gone/a.jpg', null)).toBeNull();
     expect(stableFileUrl('gone/a.jpg', 'https://s3.test/a.jpg?sig=two')).toBe(
+      'https://s3.test/a.jpg?sig=two',
+    );
+  });
+
+  it('gives the next read’s link once a kept one would not load', () => {
+    stableFileUrl('broken/a.jpg', 'https://s3.test/a.jpg?sig=one');
+    forgetFileLink('https://s3.test/a.jpg?sig=one');
+    expect(stableFileUrl('broken/a.jpg', 'https://s3.test/a.jpg?sig=two')).toBe(
       'https://s3.test/a.jpg?sig=two',
     );
   });

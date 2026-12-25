@@ -4,14 +4,30 @@ import type { OrganizationPermission } from '@/core/rbac/policies.ts';
 import type { DeploymentFlags } from '@/shared/tenancy/deployment-mode.ts';
 import { DEFAULT_DEPLOYMENT_FLAGS } from '@/shared/tenancy/deployment-mode.ts';
 import type {
+  OrganizationStatusValue,
   OrganizationSummary,
   OrganizationType,
 } from '@/shared/tenancy/me-context.ts';
 
-/** Map the me/context org status (uppercase) to the store's lowercase enum. */
+/**
+ * The store's status for an organization's wire status (me/context or the membership list) —
+ * the one place that decides it.
+ *
+ * @remarks
+ * Anything but ACTIVE reads `suspended`: clinozy-be closes a SUSPENDED and an
+ * ARCHIVED organization alike — no permission for its members, no switch into it, only its owner
+ * keeps `organization:read` / `update` to reactivate it. The guard chain, the store and the
+ * workspace list all map through this, so a status cannot flip between them across guard runs.
+ */
+export function toOrganizationStatus(
+  status: OrganizationStatusValue,
+): 'active' | 'suspended' {
+  return status === 'ACTIVE' ? 'active' : 'suspended';
+}
+
+/** Map the me/context organization to the store's status, `null` for none. */
 function toStoreStatus(org: OrganizationSummary | null): 'active' | 'suspended' | null {
-  if (!org) return null;
-  return org.status === 'ACTIVE' ? 'active' : 'suspended';
+  return org ? toOrganizationStatus(org.status) : null;
 }
 
 interface OrganizationStore {

@@ -88,7 +88,11 @@
       "createSuccess": "Creato {{name}}",
       "createdSwitchFailed": "{{name}} è stata creata, ma non siamo riusciti ad aprirla. Selezionala dal selettore di organizzazioni.",
       "logoUpdated": "Logo aggiornato.",
-      "logoRemoved": "Logo rimosso."
+      "logoRemoved": "Logo rimosso.",
+      "nameRequired": "Il nome dell'organizzazione è obbligatorio",
+      "nameTooLong": "Il nome dell'organizzazione non può superare i 100 caratteri",
+      "slugTooLong": "L'URL dello spazio non può superare i 50 caratteri",
+      "slugFormat": "Usa lettere e numeri, con un solo trattino tra loro."
     },
     "account": {
       "copyFailed": "Impossibile copiare negli appunti",
@@ -121,7 +125,8 @@
       "mfa": {
         "disableFailed": "Impossibile disattivare l'autenticazione a due fattori",
         "enableSuccess": "Autenticazione a due fattori attivata",
-        "disableSuccess": "Autenticazione a due fattori disattivata"
+        "disableSuccess": "Autenticazione a due fattori disattivata",
+        "alreadyOff": "L'autenticazione a due fattori era già disattivata"
       },
       "members": {
         "updateRoleFailed": "Impossibile aggiornare il ruolo",
@@ -147,7 +152,8 @@
         "revokeFailed": "Impossibile revocare la chiave API",
         "createSuccess": "Chiave API creata",
         "renameSuccess": "Chiave API rinominata",
-        "revokeSuccess": "Chiave API revocata"
+        "revokeSuccess": "Chiave API revocata",
+        "turnOnSuccess": "Chiave API attivata"
       },
       "sessions": {
         "signOutFailed": "Impossibile disconnettere quella sessione",

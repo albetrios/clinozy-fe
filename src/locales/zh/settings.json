@@ -28,6 +28,13 @@
     "loadFailed": "无法加载你的安全设置。请重试。",
     "heading": "安全",
     "description": "双因素认证与通行密钥。",
+    "teamTwoFactor": {
+      "title": "此诊所要求双因素认证",
+      "body": "诊所所有者要求所有人使用双因素认证。请在 设置 → 安全 中完成设置，完成后诊所会立即打开。",
+      "bodyEnabled": "诊所所有者要求所有人使用双因素认证。你已开启，但本次登录跳过了它——请使用验证码重新登录以打开诊所。",
+      "setUp": "设置双因素认证",
+      "signInAgain": "重新登录"
+    },
     "mfa": {
       "title": "双因素认证",
       "description": "登录时需要验证器代码。",
@@ -52,7 +59,8 @@
       "scanHint": "打开 Google Authenticator、1Password 或其他 TOTP 应用并扫描此码。",
       "errors": {
         "setupFailed": "无法开始设置。请重试。",
-        "invalidCode": "代码不匹配。请输入当前的 6 位代码。"
+        "invalidCode": "代码不匹配。请扫描新的二维码后重试。",
+        "setupExpired": "此设置已过期，这是新的二维码。请扫描它，然后输入显示的 6 位代码。"
       }
     },
     "passkeys": {
@@ -99,8 +107,11 @@
       "verify": "验证",
       "verifying": "验证中…",
       "invalid": "验证失败，请重试。",
-      "passwordRequired": "此操作需要您的密码或验证器代码。",
-      "sendFailed": "无法发送验证码，请重试。"
+      "setUpFirst": "此操作需要双因素认证。请先设置，然后重试。",
+      "refusedAgain": "此操作需要更强的确认：您的密码，或添加超过 3 天的验证器应用中的代码。",
+      "notSettled": "您添加验证器应用不足 3 天，暂时无法用它确认此操作。请在满 3 天后重试。",
+      "sendFailed": "无法发送验证码，请重试。",
+      "sendWait_other": "刚刚已向此地址发送验证码。我们将在 {{count}} 秒后发送新的验证码。"
     }
   },
   "dialog": {
@@ -141,7 +152,12 @@
       "cancelInvitePending": "正在取消发送给 {{email}} 的邀请…",
       "movedTitle": "成员已移至“用户”",
       "movedBody": "邀请成员、更改角色、暂停或移除成员，以及重新发送或取消邀请，都可以在“团队”中完成。",
-      "open": "打开用户"
+      "open": "打开用户",
+      "status": {
+        "active": "启用",
+        "invited": "已邀请",
+        "suspended": "已暂停"
+      }
     },
     "roles": {
       "title": "角色",
@@ -290,6 +306,7 @@
     "integrations": {
       "searchPlaceholder": "搜索 API 密钥…",
       "webhookUrlPlaceholder": "https://example.com/hooks",
+      "webhookUrlInUse": "另一个 Webhook 已在使用此 URL。请编辑该 Webhook，或输入其他 URL。",
       "title": "集成",
       "description": "API 密钥与 Webhook。",
       "descriptionApiKeysOnly": "API 密钥。",
@@ -301,6 +318,15 @@
       "apiKeysNoResultsDescription": "没有与搜索匹配的 API 密钥。",
       "apiKeyFallback": "该 API 密钥",
       "addedOn": "添加于 <1></1>",
+      "apiKeyNeverExpires": "永不过期",
+      "apiKeyExpiresOn": "将于 <1></1> 过期",
+      "apiKeyExpiredOn": "已于 <1></1> 过期",
+      "apiKeyTurnedOff": "已关闭",
+      "apiKeyTurnOn": "开启",
+      "apiKeyTurnOnAria": "开启 {{name}}",
+      "apiKeyTurnedOffNote": "已关闭的密钥无法使用。开启后即可再次使用。",
+      "apiKeyExpiredNote": "过期的密钥不再可用。请创建新密钥，然后吊销它。",
+      "apiKeyCreatorOutranks": "由角色更高的人创建。请让对方更改。",
       "createApiKey": "创建 API 密钥",
       "createApiKeyTitle": "创建一个 API 密钥",
       "createApiKeyDescription": "为密钥命名，选择它能做什么以及有效期。",
@@ -457,6 +483,13 @@
           "total": "合计",
           "status": "状态",
           "actions": "操作"
+        },
+        "status": {
+          "paid": "已支付",
+          "open": "待支付",
+          "void": "已作废",
+          "draft": "草稿",
+          "uncollectible": "无法收回"
         }
       },
       "cancellation": {

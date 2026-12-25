@@ -53,6 +53,95 @@ export function destructiveShellReason(command) {
   return '';
 }
 
+/** A branch name an agent session would carry: `claude/…` or `codex/…`, full ref form included. */
+const AGENT_BRANCH = /^(?:refs\/heads\/)?(?:claude|codex)\//;
+
+/** The deny reason for an agent session branch (`agentBranchReason`). */
+export const AGENT_BRANCH_REASON =
+  'Agent session branches (claude/*, codex/*) are not created or pushed here — name it <type>/<short-description>, e.g. fix/login-error (rename: git branch -m <type>/<short-description>).';
+
+/** The flags of `git branch` that only read, delete or configure — never create or rename. */
+const BRANCH_NON_CREATING_FLAG =
+  /^(?:-[ladDrvu]+|-vv|--list|--all|--remotes|--delete|--verbose|--contains|--no-contains|--merged|--no-merged|--points-at|--show-current|--format(?:=.*)?|--sort(?:=.*)?|--set-upstream-to(?:=.*)?|--unset-upstream|--edit-description)$/;
+
+/** The flags of `git branch` that rename or copy: the last name after them is the new one. */
+const BRANCH_MOVE_FLAG = /^(?:-[mMcC]|--move|--copy)$/;
+
+/** The arguments of the `git` call in `words`, or `null`: the words after the subcommand. */
+function gitArguments(words, subcommand) {
+  let index = words.indexOf('git');
+  if (index === -1) return null;
+  index += 1;
+  // git's own options before the subcommand: `-C <path>`, `-c <key=value>`, `--no-pager`, …
+  while (index < words.length && words[index].startsWith('-')) {
+    index += /^-[cC]$/.test(words[index]) ? 2 : 1;
+  }
+  if (words[index] !== subcommand) return null;
+  return words.slice(index + 1);
+}
+
+/** The value after the first of `flags` in `args` (`-b name` or `--create=name`), or `''`. */
+function flagValue(args, flags) {
+  for (let index = 0; index < args.length; index += 1) {
+    const [flag, inline] = args[index].split(/=(.*)/s);
+    if (!flags.includes(flag)) continue;
+    return inline ?? args[index + 1] ?? '';
+  }
+  return '';
+}
+
+/** The new branch name one `git branch` call creates or renames to, or `''`. */
+function branchCommandTarget(args) {
+  if (args.some((word) => BRANCH_NON_CREATING_FLAG.test(word))) return '';
+  const names = args.filter((word) => !word.startsWith('-'));
+  if (args.some((word) => BRANCH_MOVE_FLAG.test(word))) return names.at(-1) ?? '';
+  return names[0] ?? '';
+}
+
+/** The remote branches one `git push` call writes: each refspec's destination. */
+function pushDestinations(args) {
+  if (args.some((word) => /^(?:-d|--delete)$/.test(word))) return [];
+  const positional = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const word = args[index];
+    if (/^(?:-o|--push-option|--repo|--receive-pack|--exec)$/.test(word)) index += 1;
+    else if (!word.startsWith('-')) positional.push(word);
+  }
+  return positional
+    .slice(1)
+    .map((refspec) => refspec.replace(/^\+/, '').split(':').at(-1) ?? '');
+}
+
+/**
+ * Why `command` must not run, or `''`: it creates, renames to or pushes a branch named `claude/…`
+ * or `codex/…` (`git checkout -b`, `git switch -c`, `git branch`, `git worktree add -b`,
+ * `git push`). Renaming such a branch away, switching to it, deleting it and reading it pass.
+ * Quoted strings and heredoc bodies are removed first, as in `destructiveShellReason`.
+ */
+export function agentBranchReason(command) {
+  const scan = withoutQuotedText(command);
+  for (const segment of scan.split(/[;&|\n()]+/)) {
+    const words = segment.trim().split(/\s+/).filter(Boolean);
+    const targets = [];
+    const checkout = gitArguments(words, 'checkout');
+    if (checkout) targets.push(flagValue(checkout, ['-b', '-B', '--orphan']));
+    const switched = gitArguments(words, 'switch');
+    if (switched) {
+      targets.push(
+        flagValue(switched, ['-c', '-C', '--create', '--force-create', '--orphan']),
+      );
+    }
+    const branch = gitArguments(words, 'branch');
+    if (branch) targets.push(branchCommandTarget(branch));
+    const worktree = gitArguments(words, 'worktree');
+    if (worktree?.[0] === 'add') targets.push(flagValue(worktree, ['-b', '-B']));
+    const push = gitArguments(words, 'push');
+    if (push) targets.push(...pushDestinations(push));
+    if (targets.some((target) => AGENT_BRANCH.test(target))) return AGENT_BRANCH_REASON;
+  }
+  return '';
+}
+
 /** Generated files: change the source and regenerate instead (rule R1). */
 const GENERATED_FILE = /(pnpm-lock\.yaml|skills-lock\.json)$|(^|\/)dist\//;
 

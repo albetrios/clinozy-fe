@@ -5,6 +5,7 @@ import { uniqueE2eEmail } from '@/tests/utils/e2e-faker.ts';
 import { byTestId, gotoApp, openSettingsHash } from '@/tests/utils/e2e-hybrid.ts';
 import {
   createSessionViaEmailCode,
+  pollVerificationCodeFromMailOutbox,
   verifyDatabaseConnection,
 } from '@/tests/utils/e2e-session.ts';
 import { createTeamOrganization } from '@/tests/utils/e2e-tenancy.ts';
@@ -23,10 +24,10 @@ import { createTeamOrganization } from '@/tests/utils/e2e-tenancy.ts';
 async function landInTeamClinic(
   page: Page,
   playwright: PlaywrightWorkerArgs['playwright'],
-): Promise<{ slug: string } | null> {
+): Promise<{ slug: string; email: string; signInCode: string } | null> {
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:3000' });
   try {
-    const { accessToken } = await createSessionViaEmailCode(api);
+    const { accessToken, email, code } = await createSessionViaEmailCode(api);
     const { org, teamToken } = await createTeamOrganization(api, accessToken);
     if (!org) return null;
 
@@ -36,7 +37,7 @@ async function landInTeamClinic(
     if (!org.slug) throw new Error('team org slug missing');
     await navigateInApp(page, `/organization/${org.slug}`);
     await expect(page.getByTestId('today-page')).toBeVisible({ timeout: 15000 });
-    return { slug: org.slug };
+    return { slug: org.slug, email, signInCode: code };
   } finally {
     await api.dispose();
   }
@@ -58,7 +59,7 @@ test.describe('Organization settings', () => {
     await expect(page.getByTestId('settings-section-org-general')).toBeVisible({
       timeout: 15000,
     });
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
   });
 
   /**
@@ -167,6 +168,18 @@ test.describe('Organization settings', () => {
     await byTestId(page, 'apikey-name').fill('Production server');
     await byTestId(page, 'apikey-scope-organization:read').click();
     await byTestId(page, 'apikey-create').click();
+
+    // A key outlives the session, so clinozy-be asks who is there first: the drawer emails a code.
+    await expect(page.getByTestId('step-up-sent-to')).toBeVisible({ timeout: 15000 });
+    await expect
+      .poll(() => pollVerificationCodeFromMailOutbox(ctx?.email ?? ''), {
+        timeout: 20000,
+      })
+      .not.toBe(ctx?.signInCode);
+    await page
+      .getByTestId('step-up-code')
+      .fill(await pollVerificationCodeFromMailOutbox(ctx?.email ?? ''));
+    await page.getByTestId('step-up-submit').click();
 
     // The secret is shown exactly once, and Done is held until acknowledged —
     // clinozy-be stores only a hash, so a stray dismissal costs a rotation.

@@ -62,7 +62,7 @@ describe('AppToaster', () => {
       '-translate-x-1/2',
       'w-[calc(100vw-1.5rem)]',
       'sm:w-[min(100vw-2rem,20rem)]',
-      'z-[999999999]',
+      'z-toast',
     );
     // …drawing the same bar Sonner will: no × on a toast with a timer…
     expect(screen.getByTestId('app-toast')).toHaveAttribute('data-toast-pending');

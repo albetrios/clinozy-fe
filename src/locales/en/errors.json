@@ -88,7 +88,11 @@
       "createSuccess": "Created {{name}}",
       "createdSwitchFailed": "{{name}} was created, but we couldn't open it. Pick it from the organization switcher.",
       "logoUpdated": "Logo updated.",
-      "logoRemoved": "Logo removed."
+      "logoRemoved": "Logo removed.",
+      "nameRequired": "Organization name is required",
+      "nameTooLong": "Organization name cannot be longer than 100 characters",
+      "slugTooLong": "Workspace URL cannot be longer than 50 characters",
+      "slugFormat": "Use letters and numbers, with single dashes between them."
     },
     "account": {
       "copyFailed": "Could not copy to clipboard",
@@ -121,7 +125,8 @@
       "mfa": {
         "disableFailed": "Could not disable two-factor authentication",
         "enableSuccess": "Two-factor authentication enabled",
-        "disableSuccess": "Two-factor authentication disabled"
+        "disableSuccess": "Two-factor authentication disabled",
+        "alreadyOff": "Two-factor authentication was already off"
       },
       "members": {
         "updateRoleFailed": "Could not update role",
@@ -147,7 +152,8 @@
         "revokeFailed": "Could not revoke API key",
         "createSuccess": "API key created",
         "renameSuccess": "API key renamed",
-        "revokeSuccess": "API key revoked"
+        "revokeSuccess": "API key revoked",
+        "turnOnSuccess": "API key turned on"
       },
       "sessions": {
         "signOutFailed": "Could not sign out that session",

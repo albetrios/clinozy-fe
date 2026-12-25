@@ -200,6 +200,22 @@ describe('OrganizationSwitcher', () => {
     expect(screen.getByTestId('organization-switcher-create')).toBeInTheDocument();
   });
 
+  it('tags a clinic clinozy-be has suspended "Suspended", and only that one', async () => {
+    useMyOrganizationSummariesMock.mockReturnValue({
+      data: [{ ...ACME, status: 'SUSPENDED' }, PERSONAL],
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<OrganizationSwitcher />);
+    await user.click(await screen.findByTestId('organization-switcher-trigger'));
+
+    expect(
+      await screen.findByTestId('organization-switcher-option-suspended-acme'),
+    ).toHaveTextContent('Suspended');
+    expect(
+      screen.queryByTestId('organization-switcher-option-suspended-personal'),
+    ).not.toBeInTheDocument();
+  });
+
   it('labels the clinic pinned to open at sign-in "Default", and only that one', async () => {
     signInClinic.pinnedId = ACME.id;
     const user = userEvent.setup();

@@ -37,7 +37,7 @@
     "slugPlaceholder": "acme",
     "urlPreview": "आपका वर्कस्पेस <1>{{productDomain}}/{{slug}}</1> पर रहेगा",
     "slugFallback": "your-workspace",
-    "slugInvalid": "केवल छोटे अक्षर, अंक और हाइफ़न का उपयोग करें।"
+    "slugInvalid": "अक्षर और संख्याएँ इस्तेमाल करें, बीच में सिर्फ़ एक-एक डैश के साथ।"
   },
   "done": {
     "nameLabel": "नाम",

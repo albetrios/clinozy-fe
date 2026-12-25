@@ -16,7 +16,7 @@ import {
   useCursorList,
 } from '@/shared/hooks/useCursorList/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
-import { invalidateSessionContext } from '@/shared/tenancy/session-context.ts';
+import { renewSessionAfterLeaving } from '@/shared/tenancy/switch.ts';
 
 /** Server-side query params for the members list (search + sort). */
 export type MembersListParams = OrgListKeyParams;
@@ -133,15 +133,21 @@ export function useRemoveMember(options?: { suppressSuccessToast?: boolean }) {
 /**
  * Leave the active organization — your own membership, revoked
  * (`POST /organization/leave`; any member but the owner, no permission code).
- * Once it lands the session context and the organization list are dropped, so
- * the next guard reads both afresh — without the organization just left.
- * Silent: the caller's deferred toast owns the messages (SET-7).
+ * Once it lands the session moves onto the next clinic ({@link renewSessionAfterLeaving}),
+ * so the next guard reads the session afresh — without the organization just left. Silent: the
+ * caller's deferred toast owns the messages (SET-7).
+ *
+ * @remarks
+ * The token still carries the left organization's `org` claim, and `GET /auth/me/context`
+ * answers 404 on it — so `/` would land on a 404. A renewal that fails hands the tab to a full
+ * load of `/` and never settles — the caller's close, navigation and toast belong to a tab that
+ * is going away.
  */
 export function useLeaveOrganization() {
   return useAppMutation<void, void>({
     mutationFn: async () => {
       await orgApi.leaveOrganization();
-      invalidateSessionContext();
+      await renewSessionAfterLeaving();
     },
   });
 }

@@ -67,6 +67,14 @@ beforeEach(() => {
   focusReset.remove();
 });
 
+// jsdom >= 31 computes real styles, so a stylesheet's `animation-name` (vaul injects
+// `slideToBottom` / `fadeOut` for a closing drawer) now reaches Radix Presence, which then
+// waits for an `animationend` that jsdom never fires: closed dialogs and drawers stayed
+// mounted forever. Tests assert what is shown, not motion, so no animation ever runs here.
+const noAnimations = document.createElement('style');
+noAnimations.textContent = '*, *::before, *::after { animation-name: none !important; }';
+document.head.append(noAnimations);
+
 // jsdom does not implement matchMedia — required by useThemeStore
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

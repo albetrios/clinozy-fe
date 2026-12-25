@@ -34,6 +34,7 @@ import {
   visibleSettingsNavGroups,
 } from './settings-nav-visibility.ts';
 import { resolveSettingsSection } from './settings-resolve.ts';
+import { closesByGoingBack, trackSettingsReturn } from './settings-return.ts';
 import {
   SETTINGS_SCOPE_TONES,
   SettingsSectionContext,
@@ -234,8 +235,10 @@ function SettingsModalBody() {
   const navigate = useNavigate();
   const router = useRouter();
 
+  useLayoutEffect(() => trackSettingsReturn(router.history), [router]);
+
   const close = useCallback(() => {
-    if (router.history.length > 1) {
+    if (closesByGoingBack(router.history)) {
       router.history.back();
     } else {
       void navigate({ to: '.', hash: '', search: (prev) => prev, replace: true });

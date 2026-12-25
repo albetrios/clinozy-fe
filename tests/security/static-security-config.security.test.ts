@@ -359,8 +359,8 @@ describe('vite build security config', () => {
 });
 
 describe('supply-chain dependency floors (no downgrade past a known CVE)', () => {
-  it('pins vite at >=7.3.5 (server.fs.deny bypass — GHSA dev-server path traversal)', () => {
-    expect(atLeast(pkg.devDependencies.vite, [7, 3, 5])).toBe(true);
+  it('pins vite at >=8.3.7 (network-exposed dev server to code execution — GHSA-p4f5-76q4-ffq7)', () => {
+    expect(atLeast(pkg.devDependencies.vite, [8, 3, 7])).toBe(true);
   });
 
   it('keeps overrides in pnpm-workspace.yaml, not package.json (pnpm 11+ silently ignores the `pnpm` field)', () => {
@@ -368,9 +368,9 @@ describe('supply-chain dependency floors (no downgrade past a known CVE)', () =>
     expect(OVERRIDES.size).toBeGreaterThan(0);
   });
 
-  it('forces dompurify >=3.4.7 via pnpm override (cross-realm XSS — GHSA-76mc-f452-cxcm)', () => {
+  it('forces dompurify >=3.5.0 via pnpm override (GHSA-hrxw-jjj6-2g2j, GHSA-qm7q-q8h9-jg8q)', () => {
     // dompurify is a transitive of posthog-js; the override is the only floor.
-    expect(atLeast(override('dompurify'), [3, 4, 7])).toBe(true);
+    expect(atLeast(override('dompurify'), [3, 5, 0])).toBe(true);
   });
 
   it('forces @opentelemetry/core >=2.8.0 via pnpm override (unbounded memory allocation — GHSA-8988-4f7v-96qf)', () => {
@@ -387,8 +387,20 @@ describe('supply-chain dependency floors (no downgrade past a known CVE)', () =>
     expect(atLeast(override('basic-ftp'), [5, 3, 1])).toBe(true);
   });
 
-  it('floors minimatch >=11.0.1 via pnpm override (globparts amplification DoS — GHSA-g3hv-75wg-m249)', () => {
-    expect(atLeast(override('minimatch'), [11, 0, 1])).toBe(true);
+  it('floors minimatch >=11.0.8 via pnpm override (globparts DoS — GHSA-g3hv-75wg-m249; GHSA-cf2h-pxjq-68xw)', () => {
+    expect(atLeast(override('minimatch'), [11, 0, 8])).toBe(true);
+  });
+
+  it('floors tar >=8.0.2 via pnpm override (extraction path escapes — fixed only on the 8 line)', () => {
+    expect(atLeast(override('tar'), [8, 0, 2])).toBe(true);
+  });
+
+  it('floors cross-spawn >=7.1.1 via pnpm override (Windows command injection — GHSA-ghv9-86vm-4v8m)', () => {
+    expect(atLeast(override('cross-spawn'), [7, 1, 1])).toBe(true);
+  });
+
+  it('floors ws >=8.23.0 via pnpm override (GHSA-37g9-w4hg-h9qr)', () => {
+    expect(atLeast(override('ws'), [8, 23, 0])).toBe(true);
   });
 
   it('floors brace-expansion >=5.0.8 via pnpm override (unbounded-expansion OOM DoS — GHSA-mh99-v99m-4gvg)', () => {

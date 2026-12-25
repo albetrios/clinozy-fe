@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
@@ -157,11 +158,7 @@ export function AgendaDayHeader({
 }
 
 /** The sub line's words (H:5906). */
-function subText(
-  sub: DayGroupSub,
-  weekday: string,
-  t: (key: string, values?: Record<string, unknown>) => string,
-): string {
+function subText(sub: DayGroupSub, weekday: string, t: TFunction): string {
   const keys = APPOINTMENTS_KEYS.agenda.day;
   switch (sub.kind) {
     case 'weekday':

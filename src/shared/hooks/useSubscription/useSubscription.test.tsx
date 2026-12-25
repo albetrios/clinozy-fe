@@ -34,8 +34,10 @@ vi.mock('@/shared/notify/index.ts', () => ({
   notify: { success: notifySuccess, error: notifyError },
 }));
 
+import { billingQueryKeys } from '@/shared/api/billing-query-keys.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
 import {
   useBillingPlans,
@@ -110,7 +112,11 @@ describe('useSelectBillingPlan', () => {
     createSubscription.mockResolvedValue({ id: 'sub_new', planId: 'pln_pro' });
     const { result } = renderHook(() => useSelectBillingPlan(), { wrapper });
 
-    result.current.mutate({ planId: 'pln_pro', billingCycle: 'monthly' });
+    result.current.mutate({
+      planId: 'pln_pro',
+      planName: 'Pro',
+      billingCycle: 'monthly',
+    });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(createSubscription).toHaveBeenCalledWith({
@@ -126,7 +132,11 @@ describe('useSelectBillingPlan', () => {
     changeSubscriptionPlan.mockResolvedValue({ id: 'sub_1', planId: 'pln_pro' });
     const { result } = renderHook(() => useSelectBillingPlan(), { wrapper });
 
-    result.current.mutate({ planId: 'pln_pro', billingCycle: 'monthly' });
+    result.current.mutate({
+      planId: 'pln_pro',
+      planName: 'Pro',
+      billingCycle: 'monthly',
+    });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(changeSubscriptionPlan).toHaveBeenCalledWith({
@@ -134,6 +144,32 @@ describe('useSelectBillingPlan', () => {
       planId: 'pln_pro',
     });
     expect(createSubscription).not.toHaveBeenCalled();
+    // The plan's name, never its id.
+    expect(notifySuccess.mock.calls[0]?.[0]).toBe('Switched to the Pro plan');
+  });
+
+  it('refreshes everything the plan decides — me/context too, for the read-only notice', async () => {
+    useOrganizationStore.setState({ organizationId: 'org_1' });
+    const client = new QueryClient();
+    const keys = [billingQueryKeys.invoices('org_1'), meContextQueryKey];
+    for (const key of keys) client.setQueryData(key, []);
+    getActiveSubscription.mockResolvedValue({ id: 'sub_1', planId: 'pln_free' });
+    changeSubscriptionPlan.mockResolvedValue({ id: 'sub_1', planId: 'pln_pro' });
+    const { result } = renderHook(() => useSelectBillingPlan(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    result.current.mutate({
+      planId: 'pln_pro',
+      planName: 'Pro',
+      billingCycle: 'monthly',
+    });
+
+    await waitFor(() => {
+      for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    });
   });
 
   it('surfaces the error when the plan change fails', async () => {
@@ -141,7 +177,11 @@ describe('useSelectBillingPlan', () => {
     changeSubscriptionPlan.mockRejectedValue(new Error('declined'));
     const { result } = renderHook(() => useSelectBillingPlan(), { wrapper });
 
-    result.current.mutate({ planId: 'pln_pro', billingCycle: 'monthly' });
+    result.current.mutate({
+      planId: 'pln_pro',
+      planName: 'Pro',
+      billingCycle: 'monthly',
+    });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(notifyError).toHaveBeenCalledTimes(1);

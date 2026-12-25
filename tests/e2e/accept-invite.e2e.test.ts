@@ -55,9 +55,12 @@ test.describe('Accept invite', () => {
     await expect(page.getByTestId('accept-invite-page')).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('accept-invite-error')).toBeVisible({ timeout: 10000 });
 
-    // The sign-in affordance is a real anchor to /login (hybrid: testid + role).
-    const signIn = page.getByTestId('accept-invite-login');
-    await expect(signIn).toHaveAttribute('href', /\/login$/);
-    await expect(page.getByRole('link', { name: /sign in/i })).toBeVisible();
+    // An invitation that can never work offers no Try again; signed in, the way on is a real
+    // anchor to the person's clinics.
+    await expect(page.getByTestId('accept-invite-retry')).toHaveCount(0);
+    await expect(page.getByTestId('accept-invite-way-on')).toHaveAttribute(
+      'href',
+      /\/organization$/,
+    );
   });
 });

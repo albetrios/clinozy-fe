@@ -24,7 +24,8 @@
       "invited": "招待",
       "invitedRow": "招待中 · {{roles}}",
       "invitationCount": "招待: {{count}}",
-      "defaultBadge": "既定"
+      "defaultBadge": "既定",
+      "suspendedBadge": "停止中"
     },
     "signInClinic": {
       "menuLabel": "サインイン時に開く",

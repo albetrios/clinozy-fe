@@ -4,7 +4,7 @@ Route: `/organization/$organizationSlug/medical/mrs/$mrId/visits/create` — a U
 D24): Log MR visit (`S:70`). The route renders nothing: the MRs page reads the URL and opens the
 drawer over the list, so a refresh or a shared link reopens it; an unknown id leaves the list
 in place with "<Record> not found" (`S:115`). Gated like the room — membership
-(`organization:read`) and the `app-medical` module, then `requireOrgStatus`.
+(`organization:read`) and the `app-medical` module, after `requireOrgStatus`.
 
 ## Files
 

@@ -11,6 +11,7 @@ import {
   SETTINGS_KEYS,
   SETTINGS_NS,
 } from '@/shared/components/SettingsModal/settings.constants.ts';
+import { useStepUpGuard } from '@/shared/components/StepUpDialog/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { Checkbox } from '@/shared/components/ui/checkbox.tsx';
 import { Label } from '@/shared/components/ui/label.tsx';
@@ -146,6 +147,8 @@ export function ApiKeyCreateDialog() {
   const { t } = useTranslation(SETTINGS_NS);
   const integrations = SETTINGS_KEYS.panels.integrations;
   const create = useCreateApiKey();
+  // A key is a credential: clinozy-be may ask for a recent step-up before it makes one.
+  const { guard, stepUpDialog } = useStepUpGuard();
   // Same catalog the role builder uses: what clinozy-be knows, narrowed to what this caller may
   // actually delegate. An API key cannot carry a scope its creator does not hold.
   const assignable = useAssignablePermissions();
@@ -188,15 +191,12 @@ export function ApiKeyCreateDialog() {
       return;
     }
     setError(null);
-    create.mutate(
-      { name: trimmed, scopes, expiresInDays: daysFor(expiry) },
-      {
-        onSuccess: (key) => setCreated(key),
-        // The dialog stays open on failure, so the reason belongs IN it —
-        // beside the form the server rejected, not only in a toast that fades.
-        onError: (cause) => setError(mapApiError(cause)),
-      },
-    );
+    const input = { name: trimmed, scopes, expiresInDays: daysFor(expiry) };
+    void guard(async () => setCreated(await create.mutateAsync(input)), {
+      // The dialog stays open on failure, so the reason belongs IN it —
+      // beside the form the server rejected, not only in a toast that fades.
+      onError: (cause) => setError(mapApiError(cause)),
+    });
   }
 
   // Never while an unacknowledged secret is on screen: the ×, Back, Esc and the
@@ -328,6 +328,8 @@ export function ApiKeyCreateDialog() {
           </>
         )}
       </RecordDrawer>
+
+      {stepUpDialog}
     </>
   );
 }

@@ -40,7 +40,7 @@ function PendingToasts({
   return (
     <section
       data-sonner-toaster
-      className={`pointer-events-none fixed z-[999999999] flex w-[calc(100vw-1.5rem)] flex-col gap-2.5 sm:w-[min(100vw-2rem,20rem)] ${PENDING_BOTTOM} start-1/2 -translate-x-1/2 rtl:translate-x-1/2`}
+      className={`z-toast pointer-events-none fixed flex w-[calc(100vw-1.5rem)] flex-col gap-2.5 sm:w-[min(100vw-2rem,20rem)] ${PENDING_BOTTOM} start-1/2 -translate-x-1/2 rtl:translate-x-1/2`}
     >
       {pending.slice(-4).map(({ id, type, message, options }) => (
         <ToastBar

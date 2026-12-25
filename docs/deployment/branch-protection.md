@@ -62,6 +62,14 @@ organization's plan; by hand:
 `gh variable set ARTIFACT_ATTESTATIONS --body disabled --repo albetrios/clinozy-fe`.
 Delete the variable after upgrading the plan.
 
+**Code scanning** (CodeQL, and the Trivy IaC SARIF for the Security tab) needs **GitHub Code
+Security** on a private repository — without it GitHub refuses every upload and both jobs fail.
+There, set the repository variable `CODE_SCANNING=disabled`: CodeQL still analyzes and any
+result fails its job (printed in the log, not the Security tab), Trivy's blocking table scan
+still runs, and the uploads are skipped with a warning. By hand:
+`gh variable set CODE_SCANNING --body disabled --repo albetrios/clinozy-fe`.
+Delete the variable after enabling Code Security.
+
 **cosign signatures** work on any plan. A production deploy
 ([reusable-netlify-deploy.yml](../../.github/workflows/reusable-netlify-deploy.yml)) signs the
 bundle (`clinozy-fe-dist.tgz`) and its CycloneDX SBOM keyless with `cosign sign-blob`, verifies

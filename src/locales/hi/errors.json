@@ -88,7 +88,11 @@
       "createSuccess": "{{name}} बनाया गया",
       "createdSwitchFailed": "{{name}} बन गया, लेकिन हम उसे खोल नहीं सके. उसे संगठन स्विचर से चुनें.",
       "logoUpdated": "लोगो अपडेट किया गया।",
-      "logoRemoved": "लोगो हटा दिया गया।"
+      "logoRemoved": "लोगो हटा दिया गया।",
+      "nameRequired": "संगठन का नाम आवश्यक है",
+      "nameTooLong": "संगठन का नाम 100 वर्णों से अधिक नहीं हो सकता",
+      "slugTooLong": "वर्कस्पेस URL 50 वर्णों से अधिक नहीं हो सकता",
+      "slugFormat": "अक्षर और संख्याएँ इस्तेमाल करें, बीच में सिर्फ़ एक-एक डैश के साथ।"
     },
     "account": {
       "copyFailed": "क्लिपबोर्ड पर कॉपी नहीं हो सका",
@@ -121,7 +125,8 @@
       "mfa": {
         "disableFailed": "दो-कारक प्रमाणीकरण अक्षम नहीं हो सका",
         "enableSuccess": "दो-कारक प्रमाणीकरण सक्षम",
-        "disableSuccess": "दो-कारक प्रमाणीकरण अक्षम"
+        "disableSuccess": "दो-कारक प्रमाणीकरण अक्षम",
+        "alreadyOff": "दो-कारक प्रमाणीकरण पहले से अक्षम था"
       },
       "members": {
         "updateRoleFailed": "भूमिका अपडेट नहीं हो सकी",
@@ -147,7 +152,8 @@
         "revokeFailed": "API कुंजी रद्द नहीं की जा सकी",
         "createSuccess": "API कुंजी बनाई गई",
         "renameSuccess": "API कुंजी का नाम बदला गया",
-        "revokeSuccess": "API कुंजी रद्द की गई"
+        "revokeSuccess": "API कुंजी रद्द की गई",
+        "turnOnSuccess": "API कुंजी चालू की गई"
       },
       "sessions": {
         "signOutFailed": "उस सत्र से साइन आउट नहीं हो सका",

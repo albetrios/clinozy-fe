@@ -179,19 +179,21 @@ Implemented chain for `/organization/acme/…` (shell guards on `$organizationSl
    it, so a store written first fetched the new clinic's keys with the old clinic's token; a failed
    or superseded switch leaves the store where it was (a superseded one 404s)
    Membership is read from the cached list, so a membership revoked since can still pass it; the
-   switch then gets clinozy-be's 403, which the guard answers with the same **404**, dropping the
-   stale list (a 403 with reason `mfa_required` is not a membership answer and propagates)
-4. `gatewayFromManifest(manifest)` (`core/security/gateway.ts`) — on the **leaf** route:
+   switch then gets clinozy-be's 403, which the guard answers with the same **404** — or, when the
+   list fetched afresh marks the clinic suspended, with the suspended page (a 403 with reason
+   `mfa_required` is not a membership answer and propagates to the set-up-2FA screen)
+4. `requireOrgStatus` (`app/guards/route-guards.ts`) — on the **leaf** route, **before** the
+   gateway: active / subscription valid → else `…/suspended`
+5. `gatewayFromManifest(manifest)` (`core/security/gateway.ts`) — on the leaf:
    session → module (`requireModuleGate`) → permission (`requirePermissionGate`,
    `manifest.permission`) → else **403** `/unauthorized`
-5. `requireOrgStatus` (`app/guards/route-guards.ts`) — runs **after** the gateway on the leaf:
-   active / subscription valid → else `…/suspended`
 6. **Resource scope is NOT a frontend guard** — the route loader's data fetch _is_ the check:
    the API returns the resource scoped to the organization (and parent resource), and a
    standardized error mapping turns API 404/403 into the NotFound/Unauthorized islands.
    One fetch, no guard-then-fetch waterfall. A 403 that questions the access itself
    (`missing_permission`, `not_a_member`) also makes the tab re-read me/context and the membership
-   list; when the access changed, that clinic's cache is dropped and the guards run again
+   list; when the access changed, that clinic's cache is dropped and the guards run again. A role
+   changed elsewhere without a 403 is followed too: a visible tab reads me/context each minute
    (`shared/tenancy/organization-access.ts`).
 
 Frontend guards are UX only; the backend/RLS enforces authority.
@@ -250,6 +252,9 @@ there — a personal workspace has no organization sections at all. It still req
 `api-key:read`, and its webhooks half is TEAM-only. Appearance is not a settings section: it
 is the separate `AppearanceDialog` on the root route.)
 
+- **Closing stays on the page.** × / Esc go Back only when the history entry before shows this
+  same page (path and search) without Settings, which is what an in-app opener leaves; opened
+  from a pasted link or a bookmark, closing clears the hash in place (`settings-return.ts`).
 - Invalid hash → fall back to `#settings/account/profile` (or close). The fallback is
   **written back to the URL**, so it is only decided once the drawer has both answers:
   me/context (which sections exist) **and** the permission set (`useAccessResolved()`).

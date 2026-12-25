@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
@@ -39,7 +40,18 @@ const { createMutate, createState, copySensitiveText, notifyError, notifySuccess
   }));
 
 vi.mock('@/shared/hooks/useApiKeys/index.ts', () => ({
-  useCreateApiKey: () => ({ mutate: createMutate, isPending: createState.isPending }),
+  useCreateApiKey: () => ({
+    mutateAsync: createMutate,
+    isPending: createState.isPending,
+  }),
+}));
+// The step-up dialog has its own suite; the guard around it is the real one.
+vi.mock('@/shared/components/StepUpDialog/StepUpDialog.tsx', () => ({
+  StepUpDialog: ({ onVerified }: { onVerified: (factor: 'email') => void }) => (
+    <button type="button" data-testid="step-up-stub" onClick={() => onVerified('email')}>
+      verify
+    </button>
+  ),
 }));
 vi.mock('@/lib/sensitive-clipboard.ts', () => ({ copySensitiveText }));
 vi.mock('@/shared/notify/index.ts', async (importOriginal) => {
@@ -59,9 +71,7 @@ const CREATED = {
 
 /** Make the next create succeed with {@link CREATED} (or an override). */
 function createSucceeds(key: Partial<typeof CREATED> = {}) {
-  createMutate.mockImplementation((_vars, handlers) => {
-    handlers.onSuccess({ ...CREATED, ...key });
-  });
+  createMutate.mockResolvedValue({ ...CREATED, ...key });
 }
 
 /** Mounts the trigger (the drawer's dirty guard needs the router) and opens the drawer. */
@@ -77,11 +87,34 @@ describe('ApiKeyCreateDialog', () => {
   beforeEach(() => {
     // These are module-level mocks: without a reset, an implementation set by
     // one case decides the next one's outcome.
-    createMutate.mockReset();
+    createMutate.mockReset().mockResolvedValue(CREATED);
     createState.isPending = false;
     copySensitiveText.mockReset().mockResolvedValue(true);
     notifyError.mockReset();
     notifySuccess.mockReset();
+  });
+
+  it('confirms it’s you when the server asks for it, then makes the same key', async () => {
+    createMutate
+      .mockRejectedValueOnce(
+        new HttpError('Forbidden', 403, '/x', 'POST', {
+          error: { reason: 'recent_step_up_required' },
+        }),
+      )
+      .mockResolvedValueOnce(CREATED);
+    const user = await open();
+    await user.type(screen.getByTestId('apikey-name'), 'Production server');
+    await user.click(screen.getByTestId('apikey-scope-organization:read'));
+    await user.click(screen.getByTestId('apikey-create'));
+
+    const stepUp = await screen.findByTestId('step-up-stub');
+    // Not a failure: nothing is said in the form while the check is open.
+    expect(screen.queryByTestId('apikey-error')).not.toBeInTheDocument();
+    act(() => stepUp.click());
+
+    expect(await screen.findByTestId('apikey-secret')).toHaveTextContent(CREATED.secret);
+    expect(createMutate).toHaveBeenCalledTimes(2);
+    expect(createMutate.mock.calls[1]).toEqual(createMutate.mock.calls[0]);
   });
 
   it('is a child drawer stacked on Settings: named, Back returns, the name focused', async () => {
@@ -109,10 +142,11 @@ describe('ApiKeyCreateDialog', () => {
     await user.click(screen.getByTestId('apikey-create'));
 
     await waitFor(() =>
-      expect(createMutate).toHaveBeenCalledWith(
-        { name: 'Production server', scopes: ['organization:read'], expiresInDays: 90 },
-        expect.anything(),
-      ),
+      expect(createMutate).toHaveBeenCalledWith({
+        name: 'Production server',
+        scopes: ['organization:read'],
+        expiresInDays: 90,
+      }),
     );
   });
 
@@ -130,7 +164,6 @@ describe('ApiKeyCreateDialog', () => {
     await waitFor(() =>
       expect(createMutate).toHaveBeenCalledWith(
         expect.objectContaining({ expiresInDays: null }),
-        expect.anything(),
       ),
     );
   });
@@ -207,9 +240,7 @@ describe('ApiKeyCreateDialog', () => {
     // scope the plan does not allow) must not close the dialog and throw the
     // typed values away — the message belongs next to the field, not only in a
     // toast that fades.
-    createMutate.mockImplementation((_vars, handlers) => {
-      handlers.onError(new Error('An API key with that name already exists'));
-    });
+    createMutate.mockRejectedValue(new Error('An API key with that name already exists'));
     const user = await open();
 
     await user.type(screen.getByTestId('apikey-name'), 'Duplicate');
@@ -233,7 +264,6 @@ describe('ApiKeyCreateDialog', () => {
     await waitFor(() =>
       expect(createMutate).toHaveBeenCalledWith(
         expect.objectContaining({ scopes: ['membership:read'] }),
-        expect.anything(),
       ),
     );
   });

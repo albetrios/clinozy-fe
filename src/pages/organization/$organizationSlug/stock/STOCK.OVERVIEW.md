@@ -11,7 +11,7 @@ rupees, quantities its decimals (×1000 inside the room). The level, the runway,
 the server's; the room joins vendor and item names and the authors from one cached catalogue read each,
 never one read per row. The room is out of `FIXTURE_BACKED_APP_MODULES`, so production serves it.
 
-Gated like every clinic room: membership (`organization:read`) and the `app-stock` module, then
+Gated like every clinic room: membership (`organization:read`) and the `app-stock` module, after
 `requireOrgStatus` on every tab and dialog route. In-room access is `useStockAccess` over the member's own
 codes (api-integration §5.6 Roles; Q-S1, Q-S2): `stock_item:read` sees the room; `stock_item:create` adds
 items, purchases and vendors; `stock_item:update` edits them and moves stock — Use, Receive, Adjust,

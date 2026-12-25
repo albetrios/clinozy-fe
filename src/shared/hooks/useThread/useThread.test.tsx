@@ -13,6 +13,7 @@ import {
 } from '@/shared/api/app/contact-activities-api.ts';
 import type { ChatMessage, ChatPerson } from '@/shared/api/app/messages-contracts.ts';
 import { notify } from '@/shared/notify/index.ts';
+import { unsentWork } from '@/shared/tenancy/unsent-work.ts';
 
 import { resetOutboxes } from './thread-outbox.ts';
 import {
@@ -189,6 +190,26 @@ describe('sending', () => {
         ['Is the peel available?', 'No answer'],
       ),
     );
+  });
+
+  it('has the tab ask before it closes, and a clinic switch wait, while a message goes out', async () => {
+    const answer = Promise.withResolvers<ChatMessage>();
+    vi.mocked(sendContactActivity).mockReturnValueOnce(answer.promise);
+    const { result } = renderChat(CONTACT);
+    await waitFor(() => expect(result.current.thread.isSuccess).toBe(true));
+    act(() => result.current.chat.send('whatsapp', 'On our way'));
+    await waitFor(() => expect(sendContactActivity).toHaveBeenCalled());
+
+    const settled = vi.fn();
+    const waiting = unsentWork.settle?.(5_000).then(settled);
+    await act(async () => undefined);
+    expect(settled).not.toHaveBeenCalled();
+
+    await act(async () => {
+      answer.resolve(streamEntry('act_sent', { direction: 'sent', body: 'On our way' }));
+      await waiting;
+    });
+    expect(settled).toHaveBeenCalledOnce();
   });
 
   it('sends nothing for blank text', async () => {

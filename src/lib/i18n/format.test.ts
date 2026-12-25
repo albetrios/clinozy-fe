@@ -73,6 +73,28 @@ describe('formatDateValue', () => {
     expect(label).toMatch(/06\/18\/2026|6\/18\/2026/);
   });
 
+  it.each([
+    'Pacific/Auckland',
+    'Pacific/Kiritimati',
+    'Etc/GMT-12',
+    'Pacific/Tongatapu',
+    'Pacific/Pago_Pago',
+    'Etc/GMT+12',
+    'auto',
+  ] as const)(
+    'keeps the civil day in %s too — 12 hours and more from UTC',
+    (timeZone) => {
+      // Noon UTC shown in a zone at UTC+12 or more read the next day ("2 Dec").
+      const label = formatDateValue(
+        new Date(2026, 11, 1),
+        prefs({ formatLocale: 'en-GB', timeZone }),
+        { day: 'numeric', month: 'short' },
+        { civilDay: true },
+      );
+      expect(label).toBe('1 Dec');
+    },
+  );
+
   it('does not pin noon for Date + time-bearing style without civilDay', () => {
     const instant = new Date(2026, 5, 18, 3, 0, 0);
     const withCivil = formatDateValue(

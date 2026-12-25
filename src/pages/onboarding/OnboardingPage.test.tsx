@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { queryClient } from '@/core/http/queryClient.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { myOrganizationsQueryKey } from '@/shared/tenancy/my-organization-summaries.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
@@ -109,6 +110,7 @@ vi.mock('@/shared/hooks/useDeploymentFlags/index.ts', () => ({
 }));
 
 const createOrganization = vi.fn();
+const updateOrganization = vi.fn();
 const fetchSummaries = vi.fn();
 
 /*
@@ -117,15 +119,21 @@ const fetchSummaries = vi.fn();
  * The helpers below still take `organizations` and route them here, so every
  * test's call site is unchanged — only the source moved.
  */
-const { organizationsRef } = vi.hoisted(() => ({
+const { organizationsRef, organizationsQueryRef } = vi.hoisted(() => ({
   organizationsRef: { value: [] as unknown[] },
+  organizationsQueryRef: {
+    isError: false,
+    refetch: vi.fn(() => Promise.resolve(undefined)),
+  },
 }));
 vi.mock('@/shared/tenancy/my-organization-summaries.ts', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useMyOrganizationSummaries: () => ({
-    data: organizationsRef.value,
+    data: organizationsQueryRef.isError ? undefined : organizationsRef.value,
     isPending: false,
-    isError: false,
+    isError: organizationsQueryRef.isError,
+    isFetching: false,
+    refetch: organizationsQueryRef.refetch,
   }),
   // What `GET /users/me/organizations` answers. The finish path reads it through
   // the cache to check a stored created-org id still exists, and directly to
@@ -138,6 +146,7 @@ vi.mock('@/shared/tenancy/my-organizations.ts', async (importOriginal) => ({
   // would make that test prove nothing.
   ...(await importOriginal<Record<string, unknown>>()),
   createOrganization: (...args: unknown[]) => createOrganization(...args),
+  updateOrganization: (...args: unknown[]) => updateOrganization(...args),
 }));
 
 /*
@@ -315,6 +324,7 @@ describe('OnboardingPage', () => {
     liveContextRef.value = makeLiveContext();
     liveContextRef.isPending = false;
     liveContextRef.isError = false;
+    organizationsQueryRef.isError = false;
     hydratedContextRef.value = {
       user: {
         id: 'usr_1',
@@ -469,6 +479,69 @@ describe('OnboardingPage', () => {
     expect(navigate).toHaveBeenCalledWith(
       expect.objectContaining({ params: { organizationSlug: 'existing-slug' } }),
     );
+    // The name typed since that attempt is not dropped: it goes to the clinic made then, once
+    // it is the active one.
+    expect(updateOrganization).toHaveBeenCalledExactlyOnceWith({ name: 'Acme Inc.' });
+    expect(switchToOrganization.mock.invocationCallOrder[0]).toBeLessThan(
+      updateOrganization.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('finishes all the same when the new name cannot be saved', async () => {
+    const user = userEvent.setup();
+    const warn = vi.spyOn(notify, 'warning');
+    seedDoneStep();
+    fetchSummaries.mockResolvedValue([{ ...teamOrg('acme'), name: 'Old name' }]);
+    useOnboardingStore.getState().setCreatedOrganizationId('org_acme');
+    updateOrganization.mockRejectedValue(new Error('offline'));
+    renderWithProviders(<OnboardingPage />);
+
+    await user.click(await screen.findByTestId('onboarding-finish'));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(warn).toHaveBeenCalledWith('Could not update organization', {
+      id: 'onboarding-rename',
+    });
+    expect(screen.queryByTestId('onboarding-finish-error')).not.toBeInTheDocument();
+  });
+
+  it('renames nothing when the created clinic already has the typed name', async () => {
+    const user = userEvent.setup();
+    seedDoneStep();
+    fetchSummaries.mockResolvedValue([teamOrg('acme')]);
+    useOnboardingStore.getState().setCreatedOrganizationId('org_acme');
+    renderWithProviders(<OnboardingPage />);
+
+    await user.click(await screen.findByTestId('onboarding-finish'));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(updateOrganization).not.toHaveBeenCalled();
+  });
+
+  it('lands on a joined clinic that requires 2FA — its route says how to open it', async () => {
+    const user = userEvent.setup();
+    useHybridSession([teamOrg('acme')]);
+    // As clinozy-be answers a session it kept out of the clinic: no permission at all.
+    liveContextRef.value = { ...liveContextRef.value, myPermissions: [] };
+    const store = useOnboardingStore.getState();
+    store.reset();
+    store.claimForUser(SESSION_USER_ID);
+    store.setStepIndex(2);
+    switchToOrganization.mockRejectedValue(
+      new HttpError('Forbidden', 403, '/auth/switch-to-organization', 'POST', {
+        error: { reason: 'mfa_required' },
+      }),
+    );
+    renderWithProviders(<OnboardingPage />);
+
+    await user.click(await screen.findByTestId('onboarding-finish'));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ params: { organizationSlug: 'acme' }, replace: true }),
+    );
+    expect(useOnboardingStore.getState().completed).toBe(true);
+    expect(screen.queryByTestId('onboarding-finish-error')).not.toBeInTheDocument();
   });
 
   it('activates the sole existing team org instead of personal (invited/pre-provisioned user)', async () => {
@@ -1050,6 +1123,18 @@ describe('OnboardingPage', () => {
 
     await user.click(await screen.findByTestId('retry-button'));
     expect(refetchMeContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the error and a Retry when only the organization list fails, never a blank card', async () => {
+    const user = userEvent.setup();
+    seedDoneStep();
+    organizationsQueryRef.isError = true;
+    renderWithProviders(<OnboardingPage />);
+
+    expect(await screen.findByTestId('onboarding-context-gate')).toBeInTheDocument();
+    await user.click(screen.getByTestId('retry-button'));
+    expect(organizationsQueryRef.refetch).toHaveBeenCalledTimes(1);
+    expect(refetchMeContext).not.toHaveBeenCalled();
   });
 
   it('shows a skeleton, not a step list, while me/context is still loading', async () => {

@@ -3,7 +3,7 @@
 Route: `/organization/$organizationSlug/tasks`. Follow-ups, feedback calls, reminders, with an owner and due time (KICKOFF §6.10).
 
 Gated like every clinic room: membership (`organization:read`) and the `app-tasks`
-module (on in production since the room left `FIXTURE_BACKED_APP_MODULES`, D155), then
+module (on in production since the room left `FIXTURE_BACKED_APP_MODULES`, D155), after
 `requireOrgStatus`. In the room the member's clinozy-be codes decide
 (research-tasks §7): the reads `task:read` (the Accountant holds none — the list reads
 nothing and To do stays empty; Pharmacist and Marketing read and work tasks but create none,

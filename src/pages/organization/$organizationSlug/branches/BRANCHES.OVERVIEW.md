@@ -15,7 +15,7 @@ Created; no search, no sort, no Columns button. The table folds on a tablet into
 on a phone the chip leads and the address block carries Contact · Opening hours · Status · Default
 people (`DataTable`'s `phoneKeyFirst`).
 
-Gated on `branch:read` and the `app-branches` module, then `requireOrgStatus`; "New branch" needs
+Gated on `branch:read` and the `app-branches` module, after `requireOrgStatus`; "New branch" needs
 `branch:create`, editing `branch:update`, and Export only `branch:read`. A branch is never deleted
 — clinozy-be has no delete — it is closed from its drawer (Status "Closed"), so Edit is the row's
 one action. Main is read-only: one per clinic, set when it opened. A branch write refreshes every

@@ -88,7 +88,11 @@
       "createSuccess": "{{name}} erstellt",
       "createdSwitchFailed": "{{name}} wurde erstellt, konnte aber nicht geöffnet werden. Wähle sie im Organisationswechsler aus.",
       "logoUpdated": "Logo aktualisiert.",
-      "logoRemoved": "Logo entfernt."
+      "logoRemoved": "Logo entfernt.",
+      "nameRequired": "Der Organisationsname ist erforderlich",
+      "nameTooLong": "Der Organisationsname darf höchstens 100 Zeichen lang sein",
+      "slugTooLong": "Die Arbeitsbereichs-URL darf höchstens 50 Zeichen lang sein",
+      "slugFormat": "Verwenden Sie Buchstaben und Zahlen, mit einzelnen Bindestrichen dazwischen."
     },
     "account": {
       "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
@@ -121,7 +125,8 @@
       "mfa": {
         "disableFailed": "Zwei-Faktor-Authentifizierung konnte nicht deaktiviert werden",
         "enableSuccess": "Zwei-Faktor-Authentifizierung aktiviert",
-        "disableSuccess": "Zwei-Faktor-Authentifizierung deaktiviert"
+        "disableSuccess": "Zwei-Faktor-Authentifizierung deaktiviert",
+        "alreadyOff": "Zwei-Faktor-Authentifizierung war bereits deaktiviert"
       },
       "members": {
         "updateRoleFailed": "Rolle konnte nicht aktualisiert werden",
@@ -147,7 +152,8 @@
         "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden",
         "createSuccess": "API-Schlüssel erstellt",
         "renameSuccess": "API-Schlüssel umbenannt",
-        "revokeSuccess": "API-Schlüssel widerrufen"
+        "revokeSuccess": "API-Schlüssel widerrufen",
+        "turnOnSuccess": "API-Schlüssel eingeschaltet"
       },
       "sessions": {
         "signOutFailed": "Sitzung konnte nicht abgemeldet werden",

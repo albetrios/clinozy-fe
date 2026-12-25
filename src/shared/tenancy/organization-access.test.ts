@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryClient } from '@/core/http/queryClient.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { useUIStore } from '@/shared/store/useUIStore/index.ts';
 
 import type * as MeContextModule from './me-context.ts';
 import {
@@ -25,6 +26,14 @@ vi.mock('./my-organization-summaries.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof MyOrganizationSummariesModule>()),
   fetchMyOrganizationSummaries: fetchOrganizationsMock,
 }));
+
+const { switchInFlight } = vi.hoisted(() => ({
+  switchInFlight: { to: null as string | null },
+}));
+vi.mock('./switch.ts', () => ({ switchInFlightTo: () => switchInFlight.to }));
+const setSwitchInFlight = (to: string | null) => {
+  switchInFlight.to = to;
+};
 
 import {
   resetOrganizationAccessFollowForTests,
@@ -164,6 +173,117 @@ describe('startOrganizationAccessFollow', () => {
     expect(revalidate).not.toHaveBeenCalled();
     expect(queryClient.getQueryData(PATIENTS)).toEqual(['a patient of the clinic']);
     expect(fetchMeContextMock).toHaveBeenCalledOnce();
+  });
+
+  // A promotion brings no 403, so the new menu waited for a reload.
+  describe('a role changed elsewhere, without a 403', () => {
+    const PROMOTED = ['patient:read', 'patient:update', 'api-key:manage'];
+    const permissions = () => [...useOrganizationStore.getState().permissions].sort();
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      setSwitchInFlight(null);
+    });
+
+    it('follows permissions gained: the store, the guards, and what is shown stays while read again', async () => {
+      queryClient.setQueryData(meContextQueryKey, contextWith(PROMOTED));
+      await vi.waitFor(() => expect(revalidate).toHaveBeenCalledOnce());
+      expect(permissions()).toEqual([...PROMOTED].sort());
+      expect(queryClient.getQueryData(PATIENTS)).toEqual(['a patient of the clinic']);
+      expect(queryClient.getQueryState(PATIENTS)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(OTHER_PATIENTS)?.isInvalidated).toBe(false);
+    });
+
+    it('follows a permission lost: what was read under it goes at once', async () => {
+      const demoted = ['patient:read', 'api-key:manage'];
+      queryClient.setQueryData(meContextQueryKey, contextWith(demoted));
+      await vi.waitFor(() => expect(revalidate).toHaveBeenCalledOnce());
+      expect(permissions()).toEqual([...demoted].sort());
+      expect(queryClient.getQueryData(PATIENTS)).toBeUndefined();
+      expect(queryClient.getQueryData(OTHER_PATIENTS)).toBeDefined();
+    });
+
+    it('leaves a View-as preview running, with the member’s own permissions moved under it', async () => {
+      useUIStore.getState().setPreviewRole('Reception');
+      queryClient.setQueryData(meContextQueryKey, contextWith(PROMOTED));
+      await vi.waitFor(() => expect(revalidate).toHaveBeenCalledOnce());
+      expect(permissions()).toEqual([...PROMOTED].sort());
+      expect(useUIStore.getState().previewRole).toBe('Reception');
+      useUIStore.getState().setPreviewRole(null);
+    });
+
+    it('changes nothing for equal permissions in another order', async () => {
+      queryClient.setQueryData(
+        meContextQueryKey,
+        contextWith(['patient:update', 'patient:read']),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(revalidate).not.toHaveBeenCalled();
+      expect(queryClient.getQueryData(PATIENTS)).toBeDefined();
+    });
+
+    it('leaves another clinic’s answer, and one during a switch, alone', async () => {
+      queryClient.setQueryData(meContextQueryKey, {
+        ...contextWith(PROMOTED),
+        activeOrganization: summary(OTHER_CLINIC, 'other'),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      setSwitchInFlight(OTHER_CLINIC);
+      queryClient.setQueryData(meContextQueryKey, contextWith(PROMOTED));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(revalidate).not.toHaveBeenCalled();
+      expect(permissions()).toEqual(['patient:read', 'patient:update']);
+    });
+
+    it('reads me/context each minute while visible, and not while hidden', async () => {
+      stop();
+      vi.useFakeTimers();
+      stop = startOrganizationAccessFollow({ revalidate });
+      fetchMeContextMock.mockResolvedValue(contextWith(PROMOTED));
+      const visibility = vi.spyOn(document, 'visibilityState', 'get');
+      visibility.mockReturnValue('hidden');
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetchMeContextMock).not.toHaveBeenCalled();
+      visibility.mockReturnValue('visible');
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetchMeContextMock).toHaveBeenCalledOnce();
+      expect(permissions()).toEqual([...PROMOTED].sort());
+      expect(revalidate).toHaveBeenCalledOnce();
+    });
+
+    it('reads it when the tab is shown again, unless it was read a moment ago', async () => {
+      fetchMeContextMock.mockResolvedValue(contextWith(PROMOTED));
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(fetchMeContextMock).not.toHaveBeenCalled();
+      queryClient.setQueryData(
+        meContextQueryKey,
+        contextWith(['patient:read', 'patient:update']),
+        { updatedAt: Date.now() - 31_000 },
+      );
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.waitFor(() => expect(revalidate).toHaveBeenCalledOnce());
+      expect(permissions()).toEqual([...PROMOTED].sort());
+    });
+  });
+
+  it('drops a recheck a clinic switch overtook: the answer is about the clinic left', async () => {
+    fetchOrganizationsMock.mockResolvedValue(BOTH_CLINICS);
+    const read = Promise.withResolvers<MeContext>();
+    fetchMeContextMock.mockReturnValue(read.promise);
+    refusedRead('missing_permission');
+    await vi.waitFor(() => expect(fetchMeContextMock).toHaveBeenCalledOnce());
+    const moved = {
+      ...contextWith(['patient:read']),
+      activeOrganization: summary(OTHER_CLINIC, 'other'),
+    };
+    queryClient.setQueryData(meContextQueryKey, moved);
+    deriveOrgContext(moved);
+    read.resolve(contextWith([]));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(queryClient.getQueryData(meContextQueryKey)).toEqual(moved);
+    expect(useOrganizationStore.getState().organizationId).toBe(OTHER_CLINIC);
+    expect(revalidate).not.toHaveBeenCalled();
   });
 
   it('ignores a 403 that is not about the access (an MFA policy, a read-only plan)', async () => {

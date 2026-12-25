@@ -25,10 +25,13 @@ export function OptimizedImage({
 }: OptimizedImageProps) {
   const [error, setError] = useState(false);
   const webpSrc = src.replace(/\.(png|jpg|jpeg)$/i, '.webp');
+  // A WebP twin exists only for our own .png/.jpg paths: a signed URL (its query string) has
+  // none, and after an error the <source> would hide the fallback.
+  const offerWebp = webpSrc !== src && !error;
 
   return (
     <picture>
-      <source srcSet={webpSrc} type="image/webp" />
+      {offerWebp ? <source srcSet={webpSrc} type="image/webp" /> : null}
       <img
         src={error && fallback ? fallback : src}
         alt={alt}

@@ -80,7 +80,7 @@ test.describe('Organization picker', () => {
 
     const error = byTestId(page, 'create-organization-dialog-slug-error');
     await expect(error).toBeVisible();
-    await expect(error).toHaveText(/lowercase letters, numbers, and hyphens only/i);
+    await expect(error).toHaveText(/letters and numbers, with single dashes/i);
     await expect(byTestId(page, 'create-organization-dialog-slug')).toHaveAttribute(
       'aria-invalid',
       'true',

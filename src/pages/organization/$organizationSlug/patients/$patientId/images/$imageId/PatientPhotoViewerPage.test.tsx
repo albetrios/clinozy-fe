@@ -169,6 +169,23 @@ describe('the photo viewer (KICKOFF §6.6; S:40)', () => {
     expect(notifyMock.info).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['desktop', 'panel'],
+    ['phone', 'sheet'],
+  ] as const)('opens its delete confirm above itself (%s)', async (tier, layout) => {
+    // Regression: the viewer had a z-index of its own above every dialog, so the confirm
+    // opened behind it, held the focus and the screen looked frozen.
+    viewport.tier = tier;
+    const user = userEvent.setup();
+    renderPhotos(viewerUrl(first));
+    await user.click(await screen.findByTestId('patient-photo-viewer-delete'));
+
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveAttribute('data-layout', layout);
+    expect(confirm).toHaveClass('z-overlay');
+    expect(screen.getByTestId('patient-photo-viewer')).toHaveClass('z-viewer');
+  });
+
   it('offers neither Edit nor Delete without patient:update', async () => {
     renderPhotos(viewerUrl(first), {
       codes: PHOTO_CODES.filter((code) => code !== 'patient:update'),

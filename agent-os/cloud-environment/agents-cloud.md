@@ -49,7 +49,7 @@ own — four steps, in order:
    ship Node 20/21/22 and no working one (`fnm` absent, the `nvm` shell function
    reports `N/A` with no `~/.nvm` tree), so probing silently leaves Node 22 in
    place and the install step then hard-fails on `engineStrict`. `.nvmrc` pins
-   the exact release (`24.21.0`), which is downloaded as-is; a less specific pin
+   the exact release (`24.23.0`), which is downloaded as-is; a less specific pin
    (`24` or `24.21`) would be resolved from `nodejs.org/dist/index.json` at
    install time rather than hardcoded — either way the pin stays authoritative.
 2. `corepack enable` + `pnpm install --frozen-lockfile` — only when Node or the lockfile changed

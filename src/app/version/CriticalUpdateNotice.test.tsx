@@ -126,13 +126,13 @@ describe('CriticalUpdateNotice', () => {
     expect(pill.className).toContain('var(--floating-bottom-offset');
   });
 
-  // The cookie card (z-50) spans a phone's width at the bottom; at the same tier,
+  // The cookie card (z-page) spans a phone's width at the bottom; at the same tier,
   // mounted after it, it would hide the deadline.
   it('sits one tier above the cookie card and the offline pill', () => {
     render(<CriticalUpdateNotice />);
     countDown();
 
-    expect(screen.getByTestId(CRITICAL_UPDATE_TEST_IDS.notice)).toHaveClass('z-[60]');
+    expect(screen.getByTestId(CRITICAL_UPDATE_TEST_IDS.notice)).toHaveClass('z-alert');
   });
 
   it('gives the slot to the offline pill while offline, and comes back online', () => {

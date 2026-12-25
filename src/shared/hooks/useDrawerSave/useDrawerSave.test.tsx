@@ -114,6 +114,19 @@ describe('useDrawerSave', () => {
     expect(errorMock).not.toHaveBeenCalled();
   });
 
+  it('a save whose first send is still running offers Retry, never a conflict', async () => {
+    const onConflict = vi.fn();
+    const { result } = renderSave({
+      write: () => Promise.reject(refusal(409, { code: 'conflict_in_flight' })),
+      onConflict,
+    });
+
+    await act(() => result.current.drawer.save());
+
+    expect(onConflict).not.toHaveBeenCalled();
+    expect(result.current.drawer.saveState).toBe('failed');
+  });
+
   it("a 400 puts the server's messages on the form's fields and opens the first", async () => {
     const { result, onField } = renderSave({
       write: () =>

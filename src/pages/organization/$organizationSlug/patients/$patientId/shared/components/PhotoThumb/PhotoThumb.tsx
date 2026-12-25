@@ -11,6 +11,8 @@ export interface PhotoThumbProps {
   fit?: 'cover' | 'contain';
   /** What shows in the photo's place; the image glyph by default. */
   fallback?: ReactNode;
+  /** A link that would not load, for the screen to read a fresh one (`useFreshPhotoLinks`). */
+  onLinkFailed?: (src: string) => void;
   className?: string;
 }
 
@@ -20,7 +22,13 @@ export interface PhotoThumbProps {
  * in the tile or the viewer's stage. A new link (the next read's) tries again. Decorative: the
  * control around it names the photo.
  */
-export function PhotoThumb({ src, fit = 'cover', fallback, className }: PhotoThumbProps) {
+export function PhotoThumb({
+  src,
+  fit = 'cover',
+  fallback,
+  onLinkFailed,
+  className,
+}: PhotoThumbProps) {
   const [failed, setFailed] = useState<string | null>(null);
   if (src && failed !== src) {
     return (
@@ -31,7 +39,10 @@ export function PhotoThumb({ src, fit = 'cover', fallback, className }: PhotoThu
         loading="lazy"
         decoding="async"
         draggable={false}
-        onError={() => setFailed(src)}
+        onError={() => {
+          setFailed(src);
+          onLinkFailed?.(src);
+        }}
         data-slot="photo-thumb-image"
         className={cn(
           'size-full',

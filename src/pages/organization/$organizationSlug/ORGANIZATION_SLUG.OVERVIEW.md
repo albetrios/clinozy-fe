@@ -20,8 +20,8 @@ permissions on change. Spec: `docs/reference/routing-and-tenancy.md`.
 
 Shell: preload bail-out → `requireAuth` → `requireTeamDeployment` →
 `requireProvisionedWorkspace` → `resolveActiveOrg` (URL → store context sync;
-malformed/unknown/non-member → 404). Leaves then run `gatewayFromManifest(manifest)`
-(session → module → permission) followed by `requireOrgStatus` (suspended → `suspended/`);
+malformed/unknown/non-member → 404). Leaves then run `requireOrgStatus` (suspended → `suspended/`)
+followed by `gatewayFromManifest(manifest)` (session → module → permission);
 the `suspended` leaf runs the gateway but intentionally skips `requireOrgStatus`, so the
 blocked state renders without a redirect loop. See `app/guards/GUARDS.OVERVIEW.md`.
 

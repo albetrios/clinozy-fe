@@ -107,11 +107,13 @@ export async function pollInvitationTokenFromMailOutbox(email: string): Promise<
   try {
     const deadline = Date.now() + 30_000;
     while (Date.now() < deadline) {
+      // Match the accept link clinozy-be builds (`/accept-invite/<id>?token=<token>`, membership-invitation
+      // event handlers), not the button copy: the copy changed once and broke this poll.
       const result = await client.query<{ html: string }>(
         `SELECT html FROM auth.mail_outbox
          WHERE to_addresses @> $1::jsonb
            AND html <> ''
-           AND html ILIKE '%Accept Invitation%'
+           AND html LIKE '%/accept-invite/%?token=%'
          ORDER BY id DESC
          LIMIT 1`,
         [JSON.stringify([email])],

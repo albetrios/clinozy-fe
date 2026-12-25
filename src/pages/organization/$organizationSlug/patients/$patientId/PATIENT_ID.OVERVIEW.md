@@ -5,7 +5,7 @@ Route: `/organization/$organizationSlug/patients/$patientId` — one patient's f
 Overview (`S:33`), keeping the search (the `activity` a Patients row or ⌘K sends).
 
 Gated like the Patients room: membership (`organization:read`) and the `app-patients`
-module, then `requireOrgStatus`, in `src/app/routes/routeTree.tsx`; in-room access is
+module, after `requireOrgStatus`, in `src/app/routes/routeTree.tsx`; in-room access is
 `useAppAccess` — the member's own codes (D152): Patients view, and each section's read
 code beside it — `patient:clinical_record:read` (Clinical notes, Photos, Reports),
 `patient_prescription:read`, `patient_treatment:read` (`viewablePatientFileSections`); the

@@ -208,6 +208,29 @@ on its surface, in both modes.
     covers or takes the clicks of a footer's Save; its rows and Retry wait for
     the modal to close.
 
+- **Layer order.** One z-index scale says what is drawn over what: `--z-index-*` in
+  `src/index.css`, used as `z-<name>`. Bottom to top:
+
+  | Layer            | Holds                                                                                                                    |
+  | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+  | `z-bar` (30)     | The section bar; a phone's floating room action                                                                          |
+  | `z-shell` (40)   | The phone's tab bar, the notices, Report a bug; the upload tray while a modal or the photo viewer is open                |
+  | `z-page` (50)    | What stands in the page over the shell: the cookie card, the offline pill, the page loader, the skip link                |
+  | `z-viewer` (55)  | The full-screen photo viewer and photo compare                                                                           |
+  | `z-overlay` (58) | Whatever opens from any of those: drawers, sheets, confirms, popovers, menus, hover cards, tooltips, the command palette |
+  | `z-alert` (60)   | A critical update, the route progress bar, the × of an overlay still loading                                             |
+  | `z-cover` (70)   | Switching clinic                                                                                                         |
+  | `z-tray` (95)    | The upload tray                                                                                                          |
+  | `z-toast`        | Toasts (Sonner's own number)                                                                                             |
+
+  Never write a number: the photo viewer once had one of its own above every dialog, and its
+  own "Delete this photo?" opened behind it. `src/lib/layer-order.test.ts` refuses a raw layer
+  anywhere in `src/`, the vendored `components/ui/` included — after a shadcn refresh, `z-50`
+  becomes `z-overlay` again — and holds the order; `cn()` merges any layer's name. Inside one
+  component `z-1` … `z-20` still order its own parts. Two surfaces on one layer stack in DOM
+  order: a menu opened from a drawer lands on the drawer. The boot splash (`index.html`) is
+  outside the scale: it is gone before any of this shows.
+
 - **Not Claude-width by default.** Chat products cap ~720–768px for long answers.
   This product is a control surface — width is for tables and panels; constrain
   copy, not chrome. Full rules: [preset-product-design-rules.md § Layout](preset-product-design-rules.md#layout--grid-shell-vs-page-vs-prose).

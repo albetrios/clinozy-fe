@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // Cursor `beforeShellExecution` guardrail for clinozy-fe (Cursor agent hooks, beta).
 //
-// Blocks the same destructive shell commands, and the same git-hook skips, as the Claude PreToolUse guardrail
+// Blocks the same destructive shell commands, git-hook skips and agent session branches (claude/*,
+// codex/*) as the Claude PreToolUse guardrail
 // (fe-guardrails.mjs). Cursor cannot block file writes, so secret/protected-path
 // rules are advisory in agent-os/rules/. The rules come from _fe-guard-rules.mjs, the one copy
 // both guards import.
 //
 // Reads the hook payload on stdin (_fe-hook.mjs; an unreadable one is allowed); prints
 // { "permission": "allow" | "deny", … } — Cursor's output shape, not Claude Code's.
-import { destructiveShellReason } from './_fe-guard-rules.mjs';
+import { agentBranchReason, destructiveShellReason } from './_fe-guard-rules.mjs';
 import { readHookPayload, writeHookOutput } from './_fe-hook.mjs';
 import { recordTelemetry } from './_fe-telemetry.mjs';
 
@@ -43,4 +44,6 @@ if (why) {
     `Blocked by clinozy-fe guardrail: ${why}. Command: "${command.slice(0, 160)}". If you truly intend this, run it yourself in a terminal.`,
   );
 }
+const agentBranch = agentBranchReason(command);
+if (agentBranch) deny(`Blocked by clinozy-fe guardrail: ${agentBranch}`);
 allow();

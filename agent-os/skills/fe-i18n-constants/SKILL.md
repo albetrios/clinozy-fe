@@ -184,6 +184,8 @@ known gap; a half-translated one reads as a bug.
 **Every new key lands in all 11 packs.** `validate:i18n-parity` compares each
 locale against English, so a _missing_ key fails — but a key left **unused in
 code** survives in every pack. Deleting a surface means deleting its keys too.
+Reshaping a list (strings → `[bold, rest]` pairs) reshapes it in every pack: the
+gate compares a list's item shapes with English's too.
 
 **Constants hold key paths, never prose.** `*.constants.ts` exports dotted paths
 (`'appearance.themeTitle'`); the English text lives only in

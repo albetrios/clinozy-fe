@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
 import { queryClient } from '@/core/http/queryClient.ts';
+import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { ANALYTICS_EVENTS } from '@/shared/analytics/analytics.constants.ts';
 import { captureAnalyticsEvent } from '@/shared/analytics/capture.ts';
@@ -16,6 +17,7 @@ import { QueryBoundary } from '@/shared/components/QueryBoundary/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { SectionErrorBoundary } from '@/shared/components/WidgetErrorBoundary/index.ts';
 import { reportError } from '@/shared/errors/errorHandler.ts';
+import { isOrganizationMfaRequired } from '@/shared/errors/HttpError.ts';
 import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
 import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useDeploymentFlags } from '@/shared/hooks/useDeploymentFlags/index.ts';
@@ -25,18 +27,24 @@ import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOnboardingStore } from '@/shared/store/useOnboardingStore/index.ts';
 import { useWorkspaceSwitchStore } from '@/shared/store/useWorkspaceSwitchStore/index.ts';
-import type {
-  MeContext,
-  OrganizationSummary,
-  OrganizationType,
+import {
+  type MeContext,
+  meContextQueryKey,
+  type OrganizationSummary,
 } from '@/shared/tenancy/me-context.ts';
 import {
   fetchMyOrganizationSummaries,
   myOrganizationsQueryKey,
   useMyOrganizationSummaries,
 } from '@/shared/tenancy/my-organization-summaries.ts';
-import { createOrganization } from '@/shared/tenancy/my-organizations.ts';
-import { resolveRootTarget } from '@/shared/tenancy/organization-resolver.ts';
+import {
+  createOrganization,
+  updateOrganization,
+} from '@/shared/tenancy/my-organizations.ts';
+import {
+  HOME_LANDING_PERMISSION,
+  resolveRootTarget,
+} from '@/shared/tenancy/organization-resolver.ts';
 import { hydrateSessionContext } from '@/shared/tenancy/session-context.ts';
 import { switchToOrganization, switchToPersonal } from '@/shared/tenancy/switch.ts';
 
@@ -162,25 +170,25 @@ async function persistOnboardingResult(input: {
 async function resolveOrganizationForFinish(input: {
   needsCreate: boolean;
   createdOrganizationId: string | null;
-  createdOrganizationSlug: string | null;
   organizationName: string;
   organizationSlugField: string;
   setCreatedOrganizationId: (id: string | null) => void;
   setCreatedOrganizationSlug: (slug: string | null) => void;
-}): Promise<{ organizationId: string | null; organizationSlug: string | null }> {
-  let organizationSlug = input.createdOrganizationSlug;
+}): Promise<{ organizationId: string | null; renameTo: string | null }> {
   let organizationId = input.createdOrganizationId;
+  /** The name typed since an earlier, half-failed finish created the organization. */
+  let renameTo: string | null = null;
 
   if (organizationId) {
     const organizations = await readMyOrganizations();
     const existing = organizations.find((o) => o.id === organizationId);
     if (!existing) {
       organizationId = null;
-      organizationSlug = null;
       input.setCreatedOrganizationId(null);
       input.setCreatedOrganizationSlug(null);
     } else {
-      organizationSlug = existing.slug;
+      const typedName = input.organizationName.trim();
+      if (typedName !== '' && typedName !== existing.name) renameTo = typedName;
     }
   }
 
@@ -191,7 +199,6 @@ async function resolveOrganizationForFinish(input: {
         i18n.t(ONBOARDING_KEYS.defaults.organizationName, { ns: ONBOARDING_NS }),
       slug: input.organizationSlugField.trim() || undefined,
     });
-    organizationSlug = org.slug;
     organizationId = org.id;
     input.setCreatedOrganizationId(org.id);
     input.setCreatedOrganizationSlug(org.slug);
@@ -214,7 +221,26 @@ async function resolveOrganizationForFinish(input: {
     });
   }
 
-  return { organizationId, organizationSlug };
+  return { organizationId, renameTo };
+}
+
+/**
+ * Give the organization an earlier finish created the name typed since, once it is the active one
+ * (the rename acts on the token's organization). Best-effort: onboarding is already stamped
+ * complete, so a failure is said and reported, never a finish error.
+ */
+async function renameCreatedOrganization(name: string): Promise<void> {
+  try {
+    await updateOrganization({ name });
+    for (const queryKey of [myOrganizationsQueryKey, meContextQueryKey])
+      void queryClient.invalidateQueries({ queryKey });
+  } catch (error) {
+    reportError(error, { scope: 'onboarding.rename' });
+    notify.warning(
+      i18n.t(ERRORS_KEYS.frontend.organization.updateFailed, { ns: ERRORS_NS }),
+      { id: 'onboarding-rename' },
+    );
+  }
 }
 
 async function refreshSessionAfterOnboardingFinish(): Promise<MeContext> {
@@ -258,11 +284,15 @@ function isOnboardingDirty(input: {
  * (clinozy-be self-heals this, but the FE stays defensive), in which case
  * `switch-to-personal` would 404 and trap onboarding. No workspace → return
  * `undefined` and let the caller defer to the `/` resolver.
+ *
+ * A joined clinic whose owner requires 2FA refuses the switch (403 `mfa_required`) to someone who
+ * has none. That is no failed finish: the returned context names the clinic all the same, so the
+ * wizard lands on its URL, whose route says why it is closed and opens it once 2FA is set up.
  */
 async function activateWorkspaceAfterOnboardingFinish(input: {
   organizationId: string | null;
-  personalOrganizationId: string | null;
-  organizations: readonly { id: string; type: OrganizationType; status: string }[];
+  context: MeContext;
+  organizations: readonly OrganizationSummary[];
 }): Promise<MeContext | undefined> {
   if (input.organizationId) {
     return switchToOrganization(input.organizationId);
@@ -272,9 +302,20 @@ async function activateWorkspaceAfterOnboardingFinish(input: {
   );
   const soleTeam = activeTeams.length === 1 ? activeTeams[0] : undefined;
   if (soleTeam) {
-    return switchToOrganization(soleTeam.id);
+    try {
+      return await switchToOrganization(soleTeam.id);
+    } catch (error) {
+      if (!isOrganizationMfaRequired(error)) throw error;
+      // The session holds no permission in a clinic it could not enter, and without this one the
+      // resolver answers the picker instead of the clinic, whose route explains the 2FA step.
+      return {
+        ...input.context,
+        activeOrganization: soleTeam,
+        myPermissions: [HOME_LANDING_PERMISSION],
+      };
+    }
   }
-  if (input.personalOrganizationId) {
+  if (input.context.personalOrganizationId) {
     return switchToPersonal();
   }
   return undefined;
@@ -417,7 +458,18 @@ function WizardActions(props: {
   );
 }
 
-function SessionContextGate({ query }: { query: UseQueryResult<MeContext> }) {
+/**
+ * Whichever of the wizard's two reads holds it back, for the gate: with me/context in and only
+ * the organization list failed, the gate drew an empty card with no way on.
+ */
+function blockingRead(
+  context: UseQueryResult<MeContext>,
+  organizations: UseQueryResult<unknown>,
+): UseQueryResult<unknown> {
+  return context.isPending || context.isError ? context : organizations;
+}
+
+function SessionContextGate({ query }: { query: UseQueryResult<unknown> }) {
   const { t } = useTranslation(ONBOARDING_NS);
   return (
     <PublicCard
@@ -650,7 +702,6 @@ export function OnboardingPage() {
     stepIndex,
     completed,
     createdOrganizationId,
-    createdOrganizationSlug,
     firstName,
     lastName,
     organizationName,
@@ -664,7 +715,6 @@ export function OnboardingPage() {
       stepIndex: s.stepIndex,
       completed: s.completed,
       createdOrganizationId: s.createdOrganizationId,
-      createdOrganizationSlug: s.createdOrganizationSlug,
       firstName: s.data.firstName,
       lastName: s.data.lastName,
       organizationName: s.data.organizationName,
@@ -848,10 +898,9 @@ export function OnboardingPage() {
         deploymentFlags,
         organizationsQuery.data ?? [],
       );
-      const { organizationId } = await resolveOrganizationForFinish({
+      const { organizationId, renameTo } = await resolveOrganizationForFinish({
         needsCreate,
         createdOrganizationId,
-        createdOrganizationSlug,
         organizationName: data.organizationName,
         organizationSlugField: data.organizationSlug,
         setCreatedOrganizationId,
@@ -892,11 +941,12 @@ export function OnboardingPage() {
       const refreshedContext = await refreshSessionAfterOnboardingFinish();
       const activatedContext = await activateWorkspaceAfterOnboardingFinish({
         organizationId,
-        personalOrganizationId: refreshedContext.personalOrganizationId,
+        context: refreshedContext,
         // FRESH, not the cached list: onboarding may have just created the very
         // organization we are about to activate, so a cached read would miss it.
         organizations: await fetchMyOrganizationSummaries(),
       });
+      if (renameTo !== null) await renameCreatedOrganization(renameTo);
 
       complete();
       notify.success(i18n.t(ONBOARDING_KEYS.toast.finishSuccess, { ns: ONBOARDING_NS }));
@@ -950,7 +1000,9 @@ export function OnboardingPage() {
               onFinish={finish}
             />
           ) : (
-            <SessionContextGate query={meContextQuery} />
+            <SessionContextGate
+              query={blockingRead(meContextQuery, organizationsQuery)}
+            />
           )}
         </div>
       </div>

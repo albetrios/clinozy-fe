@@ -16,7 +16,9 @@ import { devServerMode } from './plugins/dev-server-mode.ts';
 import { i18nBuild } from './plugins/i18n-build.ts';
 import { productIdentityHtml } from './plugins/product-identity-html.ts';
 import { securityTxt } from './plugins/security-txt.ts';
+import { serviceWorkerRegistration } from './plugins/service-worker-registration.ts';
 import { versionJson } from './plugins/version-json.ts';
+import { sentryReleaseName } from './src/lib/app-version.ts';
 
 export default defineConfig(({ command, mode }) => {
   // A build is always a production build. With NODE_ENV=development exported in
@@ -99,10 +101,10 @@ export default defineConfig(({ command, mode }) => {
         // skipWaiting that could swap builds mid-task. The emitted registerSW.js
         // is the same bare registration either way; this names the real flow.
         registerType: 'prompt',
-        // Defer registerSW.js — as a plain <script> it is render-blocking on the
-        // critical path (~183 ms LCP on Slow 4G); SW registration has no need to
-        // block first paint.
-        injectRegister: 'script-defer',
+        // Registration is ours (serviceWorkerRegistration below): the plugin's
+        // registerSW.js calls register() bare, so a browser refusing a worker
+        // raised an unhandled rejection.
+        injectRegister: false,
         includeAssets: ['app-icon.svg', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: false, // Use public/manifest.webmanifest directly
         disable: mode !== 'production',
@@ -135,6 +137,7 @@ export default defineConfig(({ command, mode }) => {
           ],
         },
       }),
+      serviceWorkerRegistration({ enabled: mode === 'production' }),
 
       // Bundle analyzer — only when ANALYZE=true
       ...(process.env.ANALYZE
@@ -161,7 +164,7 @@ export default defineConfig(({ command, mode }) => {
                 // <version>+<buildId> — unique per build so trunk builds don't
                 // collapse into one Sentry release (which would mix sourcemaps).
                 // The `environment` tag separates dev/prod.
-                name: `${env.VITE_APP_VERSION || '0.0.0'}+${buildId}`,
+                name: sentryReleaseName(env.VITE_APP_VERSION, buildId),
               },
               sourcemaps: {
                 filesToDeleteAfterUpload: ['./dist/assets/*.map'],

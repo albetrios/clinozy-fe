@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { isoDateString, publicId } from '@/core/types/wire.ts';
 
 /** Subscription lifecycle status (normalized from clinozy-be uppercase wire values). */
-
 export type BillingSubscriptionStatus =
   | 'active'
   | 'trialing'
@@ -14,6 +13,7 @@ export type BillingSubscriptionStatus =
   | 'incomplete'
   | 'incomplete_expired';
 
+/** How often a subscription is billed. */
 export type BillingCycle = 'monthly' | 'yearly';
 
 /**
@@ -23,6 +23,7 @@ export type BillingCycle = 'monthly' | 'yearly';
  */
 export type BillingPlanFeatures = Record<string, boolean | number | string>;
 
+/** A purchasable plan as the plan comparison shows it: prices, seats and capability map. */
 export type BillingPlan = {
   id: string;
   name: string;
@@ -37,6 +38,7 @@ export type BillingPlan = {
   features: BillingPlanFeatures;
 };
 
+/** The organization's subscription as the billing screens show it: plan, status, cycle and period dates. */
 export type BillingSubscription = {
   id: string;
   planId: string | null;
@@ -79,6 +81,7 @@ export const billingPlanWireSchema = z.object({
   updated_at: isoDateString,
 });
 
+/** Validates a subscription as clinozy-be sends it (snake_case, public ids). */
 export const billingSubscriptionWireSchema = z.object({
   id: publicId('sub'),
   plan_id: publicId('pln').nullable(),
@@ -96,10 +99,12 @@ export const billingSubscriptionWireSchema = z.object({
   updated_at: isoDateString,
 });
 
+/** Validates the Stripe client-secret response used to confirm a card or payment. */
 export const billingPaymentSetupWireSchema = z.object({
   client_secret: z.string().nullable(),
 });
 
+/** An invoice as the billing screens show it, with amounts parsed to numbers. */
 export type BillingInvoice = {
   id: string;
   invoiceNumber: string | null;
@@ -113,6 +118,7 @@ export type BillingInvoice = {
   invoicePdfUrl: string | null;
 };
 
+/** A saved payment card as the billing screens show it. */
 export type BillingPaymentMethod = {
   id: string;
   brand: string;
@@ -122,6 +128,7 @@ export type BillingPaymentMethod = {
   isDefault: boolean;
 };
 
+/** Validates one invoice row as clinozy-be sends it (snake_case, amounts as strings). */
 export const billingInvoiceWireSchema = z.object({
   id: z.string(),
   invoice_number: z.string().nullable(),
@@ -135,6 +142,7 @@ export const billingInvoiceWireSchema = z.object({
   invoice_pdf: z.string().nullable(),
 });
 
+/** Validates one saved payment card as clinozy-be sends it. */
 export const billingPaymentMethodWireSchema = z.object({
   id: z.string(),
   brand: z.string(),

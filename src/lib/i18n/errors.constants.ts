@@ -1,7 +1,9 @@
 import { I18N_NAMESPACES } from './namespaces.ts';
 
+/** i18next namespace holding the error-screen copy. */
 export const ERRORS_NS = I18N_NAMESPACES.errors;
 
+/** Translation keys for error copy (global, route, status and widget fallbacks, toasts, API and frontend errors) in the errors namespace. */
 export const ERRORS_KEYS = {
   global: {
     title: 'global.title',
@@ -108,6 +110,10 @@ export const ERRORS_KEYS = {
       updateSuccess: 'frontend.organization.updateSuccess',
       createSuccess: 'frontend.organization.createSuccess',
       createdSwitchFailed: 'frontend.organization.createdSwitchFailed',
+      nameRequired: 'frontend.organization.nameRequired',
+      nameTooLong: 'frontend.organization.nameTooLong',
+      slugTooLong: 'frontend.organization.slugTooLong',
+      slugFormat: 'frontend.organization.slugFormat',
       logoInvalidType: 'frontend.organization.logoInvalidType',
       logoTooLarge: 'frontend.organization.logoTooLarge',
       logoReadFailed: 'frontend.organization.logoReadFailed',
@@ -148,6 +154,7 @@ export const ERRORS_KEYS = {
         disableFailed: 'frontend.hooks.mfa.disableFailed',
         enableSuccess: 'frontend.hooks.mfa.enableSuccess',
         disableSuccess: 'frontend.hooks.mfa.disableSuccess',
+        alreadyOff: 'frontend.hooks.mfa.alreadyOff',
       },
       members: {
         updateRoleFailed: 'frontend.hooks.members.updateRoleFailed',
@@ -174,6 +181,7 @@ export const ERRORS_KEYS = {
         createSuccess: 'frontend.hooks.apiKeys.createSuccess',
         renameSuccess: 'frontend.hooks.apiKeys.renameSuccess',
         revokeSuccess: 'frontend.hooks.apiKeys.revokeSuccess',
+        turnOnSuccess: 'frontend.hooks.apiKeys.turnOnSuccess',
       },
       sessions: {
         signOutFailed: 'frontend.hooks.sessions.signOutFailed',

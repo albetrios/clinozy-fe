@@ -385,7 +385,9 @@
   --animate-accordion-up: accordion-up 0.2s var(--ease-out-strong);
   /* Subtle, professional content reveal used for page/route transitions. */
   --animate-fade-in: fade-in 0.2s var(--ease-out-strong) both;
-  --animate-fade-in-up: route-rise 0.28s var(--ease-out-strong) both;
+  /* `backwards`, not `both`: a held end frame keeps a transform on the page's
+     wrapper, which every `position: fixed` child would then be placed against. */
+  --animate-fade-in-up: route-rise 0.28s var(--ease-out-strong) backwards;
   --animate-caret-blink: caret-blink 1.25s ease-out infinite;
   --animate-otp-shake: otp-shake 0.42s ease-in-out;
   /* Clinic motion (the design's cz* keyframes, named without digits). Declared
@@ -398,7 +400,9 @@
   --animate-bulk-in: bulk-in 220ms var(--ease-sheet) both;
   --animate-reveal: reveal 240ms var(--ease-out-strong) both;
   --animate-fade: fade-in 150ms var(--ease-out-strong) both;
-  --animate-sheet-up: sheet-up 260ms var(--ease-sheet) both;
+  /* `backwards`, not `both`: a held end frame outranks vaul's inline transform, so
+     the sheet did not follow the finger dragging it down. */
+  --animate-sheet-up: sheet-up 260ms var(--ease-sheet) backwards;
 
   @keyframes dropdown-in {
     from {
@@ -473,6 +477,35 @@
       transform: none;
     }
   }
+}
+
+/* ── Layer order: what is drawn over what ──
+   The one z-index scale of everything that leaves its own box, bottom to top.
+   Use the utility (`z-overlay`), never a number: `src/lib/layer-order.test.ts`
+   refuses one, and holds the order. Inside one component, `z-1` … `z-20` still
+   order its own parts (docs/reference/design.md › Layer order). */
+@theme inline {
+  /* The section bar; a phone's floating room action. */
+  --z-index-bar: 30;
+  /* The phone's tab bar, the notices, Report a bug — and the upload tray while
+     a modal or the photo viewer is open. */
+  --z-index-shell: 40;
+  /* What stands in the page over the shell: the cookie card, the offline pill,
+     the full-page loader, the skip link. */
+  --z-index-page: 50;
+  /* The full-screen photo viewer and photo compare: over all of the above. */
+  --z-index-viewer: 55;
+  /* Whatever opens from any of those: drawers, sheets, confirms, popovers,
+     menus, hover cards, tooltips, the command palette. */
+  --z-index-overlay: 58;
+  /* Must be seen over a dialog: a critical update, the route progress bar, the
+     way out of an overlay that is still loading. */
+  --z-index-alert: 60;
+  /* Switching clinic covers the app. */
+  --z-index-cover: 70;
+  --z-index-tray: 95;
+  /* Sonner's own number: nothing is above a toast. */
+  --z-index-toast: 999999999;
 }
 
 /* Tokens that point at other tokens. `inline` writes the reference into each
@@ -1660,30 +1693,32 @@
     [data-slot='dialog-overlay'],
     [data-slot='alert-dialog-overlay'],
     [data-slot='sheet-overlay'],
-    [data-slot='drawer-overlay']
+    [data-slot='drawer-overlay'],
+    [data-slot='photo-viewer']
   )
   [data-slot='feedback-trigger'] {
   display: none;
 }
 
-/* The upload tray is drawn above the page at z 95 (as designed), in the same
+/* The upload tray is drawn above everything but a toast (as designed), in the same
    bottom-end corner where every drawer and dialog puts its footer — so a
    pending or failed upload sat over "Save" and took its clicks, expanded or
    collapsed (QA PAT-01). While a MODAL surface is open the modal owns the
-   screen: the tray steps beneath the modal layer (overlays and panels are
-   z 50), dimmed by the scrim with its rows intact. Uploads carry on, the
+   screen — and so does the full-screen photo viewer: the tray steps down to the
+   shell's layer, dimmed by the scrim with its rows intact. Uploads carry on, the
    tray's live status still announces, and Retry / Remove are back the moment
    the modal closes. Keyed on the overlay, like the trigger above, so a popover
-   or a menu leaves the tray on top. Unlayered, so it outranks the `z-[95]`
+   or a menu leaves the tray on top. Unlayered, so it outranks the `z-tray`
    utility. */
 :root:has(
     [data-slot='dialog-overlay'],
     [data-slot='alert-dialog-overlay'],
     [data-slot='sheet-overlay'],
-    [data-slot='drawer-overlay']
+    [data-slot='drawer-overlay'],
+    [data-slot='photo-viewer']
   )
   [data-slot='upload-tray'] {
-  z-index: 40;
+  @apply z-shell;
 }
 
 /* ── Print documents (invoice, sale and prescription sheets — KICKOFF §3.5, L-22) ──

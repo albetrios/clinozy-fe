@@ -11,7 +11,7 @@ export const ACCEPT_INVITE_TEST_IDS = {
   loading: 'accept-invite-loading',
   success: 'accept-invite-success',
   error: 'accept-invite-error',
-  login: 'accept-invite-login',
+  wayOn: 'accept-invite-way-on',
   retry: 'accept-invite-retry',
   cardError: 'accept-invite-card-error',
 } as const;

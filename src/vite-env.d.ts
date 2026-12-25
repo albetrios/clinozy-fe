@@ -42,6 +42,15 @@ interface ImportMetaEnv {
   readonly VITE_VERSION_CHECK: string;
 }
 
+/**
+ * A `settings.json` cut to the first-paint slice (`plugins/i18n-build.ts` →
+ * `settingsShellOf`): the dialog, the nav and the Appearance panel.
+ */
+declare module '*/settings.json?shell' {
+  const shell: Record<string, unknown>;
+  export default shell;
+}
+
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }

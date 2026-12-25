@@ -244,7 +244,7 @@ describe('UploadTray', () => {
     expect(classes).toContain(
       'bottom-[calc(var(--floating-bottom-offset,0rem)+env(safe-area-inset-bottom,0px)+var(--floating-notice-height,0px)+var(--floating-fab-height,0px)+1.25rem)]',
     );
-    expect(classes).toEqual(expect.arrayContaining(['fixed', 'end-5', 'z-[95]']));
+    expect(classes).toEqual(expect.arrayContaining(['fixed', 'end-5', 'z-tray']));
     // 320px, but never wider than the screen minus both 20px gutters.
     expect(classes).toContain('w-[min(20rem,calc(100vw-2.5rem))]');
     expect(tray()).toHaveAttribute('data-slot', 'upload-tray');

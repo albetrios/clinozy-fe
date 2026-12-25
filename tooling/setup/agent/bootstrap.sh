@@ -125,7 +125,7 @@ bash "${AGENT_DIR}/install-node.sh" >&2 || skip "install-node best-effort (using
 # SessionStart hook (agent-os/hooks/fe-session-start.mjs) does the same switch for
 # interactive sessions, but does not run when bootstrap.sh is the Setup script.
 #
-# `cut -d. -f1` is load-bearing: .nvmrc pins `24.21.0`, so stripping the dots would
+# `cut -d. -f1` is load-bearing: .nvmrc pins `24.23.0`, so stripping the dots would
 # yield major `24210` and look for a /opt/node24210 that never exists.
 required_major="24"
 [ -f .nvmrc ] && required_major="$(tr -dc '0-9.' <.nvmrc | cut -d. -f1)"

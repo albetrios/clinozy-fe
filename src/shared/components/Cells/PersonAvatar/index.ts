@@ -1,7 +1,9 @@
 export {
+  leadingCharacters,
   personFirstName,
   personFullName,
   personInitials,
+  personLetter,
   shortPersonName,
 } from './person-name.ts';
 export {

@@ -3,7 +3,7 @@
 Route: `/organization/$organizationSlug/patients`. Registered patients, with prescriptions, sessions and photos (KICKOFF §6.5).
 
 Gated like every clinic room: membership (`organization:read`) and the `app-patients`
-module, then `requireOrgStatus`; in-room View / Create / Edit / Delete come from
+module, after `requireOrgStatus`; in-room View / Create / Edit / Delete come from
 `useAppAccess` — the member's own codes `patient:read|create|update|delete` (Patients is
 on clinozy-be, D152): without Create the "New patient" button and the phone pill hide,
 without Edit the row Edit goes, without Delete the row Delete goes.

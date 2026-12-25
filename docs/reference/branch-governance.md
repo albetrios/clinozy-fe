@@ -91,6 +91,6 @@ GitHub API itself.
 
 ## Related
 
-- Branch ruleset (committed): [`.github/rulesets/main.json`](../../.github/rulesets/main.json)
+- Branch ruleset (committed): [`.github/rulesets/main.json`](../../.github/rulesets/main.json); [`.github/rulesets/agent-branch-names.json`](../../.github/rulesets/agent-branch-names.json) refuses creating an agent session branch (`claude/**`, `codex/**`) and carries no review fields
 - Environment protection IaC: [`.github/environments/README.md`](../../.github/environments/README.md)
 - Trunk workflow: [trunk-based-workflow.md](../process/trunk-based-workflow.md)

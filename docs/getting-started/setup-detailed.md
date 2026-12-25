@@ -58,7 +58,7 @@ pnpm dev
 | #   | Tool           | Required Version                          | Required?   | Purpose                             |
 | --- | -------------- | ----------------------------------------- | ----------- | ----------------------------------- |
 | 1   | **Git**        | any recent                                | Yes         | Version control + Husky hooks       |
-| 2   | **Node.js**    | **24.21.0** (24 Active LTS; see `.nvmrc`) | Yes         | JavaScript runtime                  |
+| 2   | **Node.js**    | **24.23.0** (24 Active LTS; see `.nvmrc`) | Yes         | JavaScript runtime                  |
 | 3   | **Corepack**   | (ships with Node)                         | Yes         | Enables pnpm without global install |
 | 4   | **pnpm**       | **12.30.1** (`packageManager` pin)        | Yes         | Package manager (via Corepack)      |
 | 5   | **Gitleaks**   | any recent                                | Recommended | Pre-commit secret scanning          |
@@ -141,7 +141,7 @@ git --version
 
 ## Step 2 — Install Node.js (24 LTS)
 
-The project pins **Node.js 24.21.0** (the latest release on the 24 Active LTS line, "Krypton") in `.nvmrc` (the one Node pin); `package.json` `engines` requires `>=24.15`.
+The project pins **Node.js 24.23.0** (the latest release on the 24 Active LTS line, "Krypton") in `.nvmrc` (the one Node pin); `package.json` `engines` requires `>=24.15`.
 
 <details>
 <summary><strong>macOS</strong></summary>
@@ -155,8 +155,8 @@ nvm lets you switch between Node versions per project.
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
 
 # Restart your terminal (or source your profile), then:
-nvm install    # reads .nvmrc and installs Node 24.21.0
-nvm use        # activates Node 24.21.0 for the current shell
+nvm install    # reads .nvmrc and installs Node 24.23.0
+nvm use        # activates Node 24.23.0 for the current shell
 ```
 
 **Option B: Using Homebrew**
@@ -186,8 +186,8 @@ nvm-windows lets you switch between Node versions per project.
 3. Restart your terminal, then:
 
 ```powershell
-nvm install 24.21.0
-nvm use 24.21.0
+nvm install 24.23.0
+nvm use 24.23.0
 ```
 
 **Option B: Using fnm (fast alternative to nvm)**
@@ -197,8 +197,8 @@ nvm use 24.21.0
 winget install Schniz.fnm
 
 # Restart terminal, then:
-fnm install 24.21.0
-fnm use 24.21.0
+fnm install 24.23.0
+fnm use 24.23.0
 ```
 
 **Option C: Direct download**
@@ -550,14 +550,14 @@ pnpm exec husky
 **macOS (nvm):**
 
 ```bash
-nvm use       # reads .nvmrc and switches to Node 24.21.0
+nvm use       # reads .nvmrc and switches to Node 24.23.0
 node -v       # verify
 ```
 
 **Windows (nvm-windows):**
 
 ```powershell
-nvm use 24.21.0
+nvm use 24.23.0
 node -v
 ```
 

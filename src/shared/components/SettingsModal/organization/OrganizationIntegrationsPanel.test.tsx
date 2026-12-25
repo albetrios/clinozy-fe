@@ -7,6 +7,7 @@ import {
   SETTINGS_KEYS,
   SETTINGS_NS,
 } from '@/shared/components/SettingsModal/settings.constants.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
@@ -16,6 +17,8 @@ const copy = (key: string, lng = 'en') => i18n.t(key, { ns: SETTINGS_NS, lng });
 
 const {
   createApiKeyMutate,
+  turnOnMutate,
+  notifyError,
   useApiKeysMock,
   revokeMutateAsync,
   useWebhooksMock,
@@ -28,6 +31,8 @@ const {
   webhookCtl,
 } = vi.hoisted(() => ({
   createApiKeyMutate: vi.fn(),
+  turnOnMutate: vi.fn(),
+  notifyError: vi.fn(),
   useApiKeysMock: vi.fn(),
   revokeMutateAsync: vi.fn(),
   useWebhooksMock: vi.fn(),
@@ -46,7 +51,15 @@ vi.mock('@/shared/hooks/useApiKeys/index.ts', () => ({
   // The panel now mounts ApiKeyCreateDialog, which reaches for this hook. Its
   // own behaviour is covered in ApiKeyCreateDialog.test.tsx; here it only has
   // to exist so the section renders.
-  useCreateApiKey: () => ({ mutate: createApiKeyMutate, isPending: false }),
+  useCreateApiKey: () => ({ mutateAsync: createApiKeyMutate, isPending: false }),
+  useTurnOnApiKey: () => ({
+    mutate: turnOnMutate,
+    isPending: false,
+    variables: undefined,
+  }),
+}));
+vi.mock('@/shared/notify/index.ts', () => ({
+  notify: { error: notifyError, success: vi.fn() },
 }));
 vi.mock('@/shared/hooks/useWebhookEvents/index.ts', () => ({
   useWebhookEvents: useWebhookEventsMock,
@@ -115,9 +128,15 @@ const KEY = {
   name: 'CI deploy key',
   prefix: 'sk_live_abc',
   createdAt: '2026-01-15T00:00:00.000Z',
+  isTurnedOff: false,
+  canManage: true,
 };
 
-function apiKeysResult(overrides: { rows?: (typeof KEY)[] } & Record<string, unknown>) {
+function apiKeysResult(
+  overrides: {
+    rows?: (typeof KEY & { expiresAt?: string })[];
+  } & Record<string, unknown>,
+) {
   return {
     rows: overrides.rows ?? [],
     isPending: false,
@@ -209,6 +228,95 @@ describe('OrganizationIntegrationsPanel — API keys', () => {
     await user.click(screen.getByTestId('apikey-revoke-key_1'));
     await user.click(screen.getByTestId('confirm-accept'));
     await waitFor(() => expect(revokeMutateAsync).toHaveBeenCalledWith('key_1'));
+  });
+
+  it.each([
+    ['never expires', undefined],
+    [/expires .*2999/, '2999-01-15T00:00:00.000Z'],
+    [/expired .*2020/, '2020-01-15T00:00:00.000Z'],
+  ])('says when a key stops working: %s', async (words, expiresAt) => {
+    useApiKeysMock.mockReturnValue(apiKeysResult({ rows: [{ ...KEY, expiresAt }] }));
+    await renderPanel();
+    expect(screen.getByTestId('apikey-row-key_1')).toHaveTextContent(words);
+  });
+
+  it('explains an expired key and offers only Revoke for it', async () => {
+    setCanManage(true);
+    useApiKeysMock.mockReturnValue(
+      apiKeysResult({
+        rows: [{ ...KEY, isTurnedOff: true, expiresAt: '2020-01-15T00:00:00.000Z' }],
+      }),
+    );
+    await renderPanel();
+    expect(screen.getByTestId('apikeys-expired-note')).toBeInTheDocument();
+    expect(screen.getByTestId('apikey-revoke-key_1')).toBeInTheDocument();
+    expect(screen.queryByTestId('apikey-turn-on-key_1')).not.toBeInTheDocument();
+  });
+
+  it('says a key is turned off and turns it on', async () => {
+    // Regression: the server sent the key's state and the list dropped it, so a key that no
+    // longer worked looked live.
+    setCanManage(true);
+    useApiKeysMock.mockReturnValue(
+      apiKeysResult({ rows: [{ ...KEY, isTurnedOff: true }] }),
+    );
+    const user = userEvent.setup();
+    await renderPanel();
+    expect(screen.getByTestId('apikey-row-key_1')).toHaveTextContent('Turned off');
+    expect(screen.getByTestId('apikeys-turned-off-note')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Turn on CI deploy key' }));
+    expect(turnOnMutate).toHaveBeenCalledWith('key_1', expect.anything());
+  });
+
+  it('offers no control over a key someone with a higher role made, and says why', async () => {
+    setCanManage(true);
+    useApiKeysMock.mockReturnValue(
+      apiKeysResult({ rows: [{ ...KEY, isTurnedOff: true, canManage: false }] }),
+    );
+    await renderPanel();
+    expect(screen.getByTestId('apikey-locked-key_1')).toHaveTextContent(/higher role/);
+    expect(screen.queryByTestId('apikey-revoke-key_1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('apikey-turn-on-key_1')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['api_key_creator_outranks_caller', 403, /higher role/],
+    ['api_key_revoked', 409, /turned-off key/],
+    ['api_key_expired', 409, /expired key/],
+  ])(
+    'says a stale row’s line and reads the list again: %s',
+    async (reason, status, line) => {
+      setCanManage(true);
+      const refetch = vi.fn();
+      useApiKeysMock.mockReturnValue(apiKeysResult({ rows: [KEY], refetch }));
+      revokeMutateAsync.mockRejectedValue(
+        new HttpError('refused', status, '/x', 'DELETE', { error: { reason } }),
+      );
+      const user = userEvent.setup();
+      await renderPanel();
+      await user.click(screen.getByTestId('apikey-revoke-key_1'));
+      await user.click(screen.getByTestId('confirm-accept'));
+
+      await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1));
+      expect(notifyError).toHaveBeenCalledWith(expect.stringMatching(line));
+      expect(refetch).toHaveBeenCalledTimes(1);
+      // Nothing is left to confirm on that row.
+      await waitFor(() =>
+        expect(screen.queryByTestId('confirm-accept')).not.toBeInTheDocument(),
+      );
+    },
+  );
+
+  it('keeps the confirm open after any other failed revoke, said once', async () => {
+    setCanManage(true);
+    revokeMutateAsync.mockRejectedValue(new HttpError('down', 503, '/x', 'DELETE'));
+    const user = userEvent.setup();
+    await renderPanel();
+    await user.click(screen.getByTestId('apikey-revoke-key_1'));
+    await user.click(screen.getByTestId('confirm-accept'));
+    await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('confirm-accept')).toBeEnabled();
   });
 
   it('forwards the debounced search term to the hook', async () => {

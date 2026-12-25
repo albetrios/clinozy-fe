@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -13,11 +14,53 @@ describe('husky hooks policy', () => {
   const prePush = hook('pre-push');
 
   it('pre-push enforces the <type>/<description> branch-name policy', () => {
-    // The conventional-type prefixes a branch must start with, plus the
-    // claude/* web-session allowlist (parity with clinozy-be).
+    // The conventional-type prefixes a branch must start with — no claude/* allowance
+    // (parity with clinozy-be).
     expect(prePush).toMatch(
-      /\^\(claude\/\.\+\|\(feat\|feature\|fix\|hotfix\|chore\|ci\|docs\|refactor\|test\|perf\|build\|style\|revert\)/,
+      /'\^\(feat\|feature\|fix\|hotfix\|chore\|ci\|docs\|refactor\|test\|perf\|build\|style\|revert\)/,
     );
+    expect(prePush).not.toContain('claude/.+');
+  });
+
+  // The branch block run as the hook runs it, with git answering the branch under test and the
+  // trunk resolved as main.
+  const branchBlock = prePush.slice(
+    prePush.indexOf('CURRENT_BRANCH='),
+    prePush.indexOf('\npnpm biome:check'),
+  );
+  const pushFrom = (branch: string) =>
+    spawnSync(
+      // eslint-disable-next-line sonarjs/no-os-command-from-path -- fixed 'sh' binary, no user input
+      'sh',
+      [
+        '-c',
+        `git() { printf '%s' "$TEST_BRANCH"; }\nnode() { echo main; }\n${branchBlock}`,
+      ],
+      { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', TEST_BRANCH: branch } },
+    );
+
+  it.each(['claude/session-request-wx3euu', 'codex/fix-login'])(
+    'pre-push refuses the agent session branch %s with the rename message',
+    (branch) => {
+      const result = pushFrom(branch);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        'Agent session branches (claude/*, codex/*) are not pushed: rename it with `git branch -m <type>/<short-description>` before the first push.',
+      );
+    },
+  );
+
+  it.each(['fix/x', 'main', 'HEAD'])('pre-push lets %s through', (branch) => {
+    const result = pushFrom(branch);
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('pre-push still refuses another name with the generic message', () => {
+    const result = pushFrom('my-branch');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('does not follow <type>/<description>');
+    expect(result.stderr).not.toContain('claude/*');
   });
 
   it('pre-push keeps the one-off SKIP_BRANCH_CHECK bypass', () => {

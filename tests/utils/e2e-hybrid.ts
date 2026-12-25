@@ -174,7 +174,7 @@ export async function openSettingsHash(
     { scope, section },
   );
   await expect(page.getByTestId('settings-modal')).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 }
 
 /** Unified auth screen — email panel open by default on `/login`. */

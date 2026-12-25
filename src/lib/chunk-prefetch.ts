@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { afterPaint } from '@/lib/app-splash.ts';
 
+/** Longest wait (ms) before an idle-time chunk prefetch runs anyway when the browser never goes idle. */
 export const IDLE_PREFETCH_TIMEOUT_MS = 10_000;
 
 /** Auth funnels where heavy modal chunks must not idle-prefetch. */

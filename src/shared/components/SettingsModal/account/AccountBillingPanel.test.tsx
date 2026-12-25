@@ -464,6 +464,7 @@ describe('AccountBillingPanel', () => {
       await chooseAndConfirm(user, 'pln_pro');
       expect(selectPlanMutateAsync).toHaveBeenCalledWith({
         planId: 'pln_pro',
+        planName: 'Pro',
         billingCycle: 'yearly',
       });
     });
@@ -493,6 +494,7 @@ describe('AccountBillingPanel', () => {
     await user.click(screen.getByTestId('plan-change-confirm-accept'));
     expect(selectPlanMutateAsync).toHaveBeenCalledWith({
       planId: 'pln_pro',
+      planName: 'Pro',
       billingCycle: 'monthly',
     });
     await waitFor(() =>

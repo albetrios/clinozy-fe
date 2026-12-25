@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpError } from '@/shared/errors/HttpError.ts';
+
 const { getMock, postMock, deleteMock } = vi.hoisted(() => ({
   getMock: vi.fn(),
   postMock: vi.fn(),
@@ -43,9 +45,8 @@ describe('mfa-api', () => {
     const result = await confirmMfaEnrollment('123456');
     expect(postMock).toHaveBeenCalledWith(
       expect.stringContaining('/auth/me/mfa/enroll/confirm'),
-      {
-        code: '123456',
-      },
+      { code: '123456' },
+      { skip401: true },
     );
     expect(result).toEqual({ recoveryCodes: ['a', 'b'] });
   });
@@ -54,12 +55,48 @@ describe('mfa-api', () => {
     // clinozy-be has no collection DELETE — each method is removed by id.
     getMock.mockResolvedValue({ data: [{ id: 'mfa_1' }, { id: 'mfa_2' }] });
     deleteMock.mockResolvedValue({ data: null });
-    await disableMfa();
+    await expect(disableMfa()).resolves.toBe('disabled');
     expect(deleteMock).toHaveBeenCalledWith(
       expect.stringContaining('/auth/me/mfa/mfa_1'),
+      { skip401: true },
     );
     expect(deleteMock).toHaveBeenCalledWith(
       expect.stringContaining('/auth/me/mfa/mfa_2'),
+      { skip401: true },
     );
+  });
+
+  it('counts a method that is gone as off, and still removes the rest', async () => {
+    getMock.mockResolvedValue({ data: [{ id: 'mfa_1' }, { id: 'mfa_2' }] });
+    deleteMock
+      .mockRejectedValueOnce(new HttpError('Not found', 404, '/x', 'DELETE'))
+      .mockResolvedValueOnce({ data: null });
+    await expect(disableMfa()).resolves.toBe('disabled');
+    expect(deleteMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('says already off when no method is left', async () => {
+    getMock.mockResolvedValue({ data: [] });
+    await expect(disableMfa()).resolves.toBe('alreadyOff');
+    expect(deleteMock).not.toHaveBeenCalled();
+  });
+
+  it('puts the id into the path as data, never as path', async () => {
+    getMock.mockResolvedValue({ data: [{ id: '../sessions' }] });
+    deleteMock.mockResolvedValue({ data: null });
+    await disableMfa();
+    expect(deleteMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/auth\/me\/mfa\/\.\.%2Fsessions$/),
+      { skip401: true },
+    );
+  });
+
+  it.each([
+    ['a step-up refusal', new HttpError('Forbidden', 403, '/x', 'DELETE')],
+    ['an expired session', new HttpError('Unauthorized', 401, '/x', 'DELETE')],
+  ])('passes %s on', async (_case, failure) => {
+    getMock.mockResolvedValue({ data: [{ id: 'mfa_1' }] });
+    deleteMock.mockRejectedValue(failure);
+    await expect(disableMfa()).rejects.toBe(failure);
   });
 });

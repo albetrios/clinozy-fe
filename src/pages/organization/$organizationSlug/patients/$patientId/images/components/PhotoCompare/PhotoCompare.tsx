@@ -15,7 +15,10 @@ import {
   photoName,
 } from '@/shared/api/app/patient-images-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
-import { usePatientPhotosByIds } from '@/shared/hooks/usePatientPhotos/index.ts';
+import {
+  useFreshPhotoLinks,
+  usePatientPhotosByIds,
+} from '@/shared/hooks/usePatientPhotos/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { ImageIcon, X } from '@/shared/icons/index.ts';
 import {
@@ -166,6 +169,7 @@ function ComparePanel({
   zoom,
   separate,
   dayLabel,
+  onLinkFailed,
   onRemove,
 }: {
   photo: PatientPhoto;
@@ -176,6 +180,7 @@ function ComparePanel({
   /** Separate: the panel carries its own zoom group. */
   separate: boolean;
   dayLabel: (date: string) => string;
+  onLinkFailed: (src: string) => void;
   onRemove: ((id: string) => void) | null;
 }) {
   const { t } = useTranslation(PATIENT_PHOTOS_NS);
@@ -214,6 +219,7 @@ function ComparePanel({
           <PhotoThumb
             src={photo.fileUrl}
             fit="contain"
+            onLinkFailed={onLinkFailed}
             fallback={
               <span className="text-body flex flex-col items-center gap-2 px-4 text-center">
                 <ImageIcon className="size-5.5" />
@@ -350,6 +356,7 @@ export function PhotoCompare({ ids, dayLabel, onRemove, onClose }: PhotoCompareP
   const contentRef = useRef<HTMLDivElement | null>(null);
   const narrow = useViewportTier() === 'phone';
   const read = usePatientPhotosByIds(patientId, ids);
+  const onLinkFailed = useFreshPhotoLinks(patientId);
   const photos = comparisonOrder(read.photos);
   const count = photos.length + read.pending.length;
   const mode = useDevicePrefsStore((state) => state.photoCompareZoom);
@@ -404,6 +411,7 @@ export function PhotoCompare({ ids, dayLabel, onRemove, onClose }: PhotoCompareP
           ref={contentRef}
           aria-describedby={undefined}
           data-testid={PHOTO_COMPARE_TEST_IDS.root}
+          data-slot="photo-viewer"
           data-surface="light-pinned"
           data-layout={layout}
           data-zoom={mode}
@@ -413,7 +421,7 @@ export function PhotoCompare({ ids, dayLabel, onRemove, onClose }: PhotoCompareP
           }}
           onPointerDownOutside={(event) => event.preventDefault()}
           onKeyDown={onKeyDown}
-          className="bg-overlay/94 text-canvas animate-fade fixed inset-0 z-[96] grid grid-rows-[3.5rem_minmax(0,1fr)] outline-none md:grid-rows-[3.5rem_minmax(0,1fr)_3rem]"
+          className="bg-overlay/94 text-canvas animate-fade z-viewer fixed inset-0 grid grid-rows-[3.5rem_minmax(0,1fr)] outline-none md:grid-rows-[3.5rem_minmax(0,1fr)_3rem]"
         >
           <div className="bg-overlay/60 flex min-w-0 items-center gap-3 px-4">
             <span className="flex min-w-0 flex-col gap-0.5">
@@ -484,6 +492,7 @@ export function PhotoCompare({ ids, dayLabel, onRemove, onClose }: PhotoCompareP
                   zoom={zoom.of(photo.id)}
                   separate={separate}
                   dayLabel={dayLabel}
+                  onLinkFailed={onLinkFailed}
                   onRemove={count > 2 ? onRemove : null}
                 />
               ))}

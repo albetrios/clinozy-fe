@@ -137,7 +137,7 @@ test.describe('Billing & subscription', () => {
     });
     // a11y guard: the panel is a labelled region inside the settings dialog,
     // with the "Billing" section heading exposed to assistive tech.
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
     await expect(
       page.getByTestId('settings-account-billing').getByText('Billing', { exact: true }),
     ).toBeVisible();

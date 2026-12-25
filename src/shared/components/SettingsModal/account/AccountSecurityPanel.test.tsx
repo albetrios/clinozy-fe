@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
@@ -60,6 +61,14 @@ vi.mock('@/shared/hooks/usePasskeys/index.ts', async () => {
 });
 vi.mock('@/shared/notify/index.ts', () => ({
   notify: { success: vi.fn(), error: vi.fn() },
+}));
+// The step-up dialog has its own suite; the guard around it is the real one.
+vi.mock('@/shared/components/StepUpDialog/StepUpDialog.tsx', () => ({
+  StepUpDialog: ({ onVerified }: { onVerified: (factor: 'email') => void }) => (
+    <button type="button" data-testid="step-up-stub" onClick={() => onVerified('email')}>
+      verify
+    </button>
+  ),
 }));
 
 import { AccountSecurityPanel } from './AccountSecurityPanel.tsx';
@@ -162,6 +171,100 @@ describe('AccountSecurityPanel', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('mfa-setup-dialog')).not.toBeInTheDocument(),
     );
+  });
+
+  // ── A refused set-up code: each staged secret takes one try ───────────────
+
+  const NEW_SETUP = {
+    secret: 'NEWSECRETNEWSECR',
+    otpauthUri: 'otpauth://totp/Core:you?secret=NEWSECRETNEWSECR&issuer=Core',
+  };
+  const refusedCode = (status: number, reason?: string) =>
+    new HttpError('refused', status, '/x', 'POST', {
+      error: { reason, detail: 'Invalid or expired code' },
+    });
+
+  async function submitWrongCode() {
+    const user = userEvent.setup();
+    await renderPanel();
+    await user.click(screen.getByTestId('mfa-setup'));
+    await user.type(await screen.findByTestId('mfa-code'), '000000');
+    return user;
+  }
+
+  it.each([
+    ['a bare 401', refusedCode(401), /didn’t match\. Scan the new QR code/],
+    [
+      'mfa_code_wrong',
+      refusedCode(400, 'mfa_code_wrong'),
+      /didn’t match\. Scan the new QR code/,
+    ],
+    ['mfa_enroll_expired', refusedCode(400, 'mfa_enroll_expired'), /setup expired/],
+  ])(
+    'starts again with a new QR after %s, and says why',
+    async (_case, failure, line) => {
+      // Regression: the drawer kept the spent secret's QR and asked for "the current code",
+      // which could never work.
+      confirmMutateAsync.mockRejectedValueOnce(failure);
+      beginMutateAsync
+        .mockResolvedValueOnce({ secret: 'FIRSTSECRET', otpauthUri: 'otpauth://first' })
+        .mockResolvedValueOnce(NEW_SETUP);
+      const user = await submitWrongCode();
+
+      await waitFor(() =>
+        expect(screen.getByTestId('mfa-secret')).toHaveTextContent(NEW_SETUP.secret),
+      );
+      expect(await screen.findByText(line)).toBeInTheDocument();
+      expect(screen.getByTestId('mfa-code')).toHaveValue('');
+      expect(beginMutateAsync).toHaveBeenCalledTimes(2);
+
+      // The new set-up works in the same drawer.
+      await user.type(screen.getByTestId('mfa-code'), '123456');
+      expect(await screen.findByTestId('mfa-recovery-codes')).toBeInTheDocument();
+    },
+  );
+
+  it('says nothing over the spent QR while the restart waits on a step-up', async () => {
+    confirmMutateAsync.mockRejectedValueOnce(refusedCode(400, 'mfa_code_wrong'));
+    beginMutateAsync
+      .mockResolvedValueOnce({ secret: 'FIRSTSECRET', otpauthUri: 'otpauth://first' })
+      .mockRejectedValueOnce(refusedCode(403, 'recent_step_up_required'))
+      .mockResolvedValueOnce(NEW_SETUP);
+    await submitWrongCode();
+
+    const stepUp = await screen.findByTestId('step-up-stub');
+    expect(screen.queryByText(/Scan the new QR code/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Could not start setup/)).not.toBeInTheDocument();
+
+    act(() => stepUp.click());
+    expect(await screen.findByText(/Scan the new QR code/)).toBeInTheDocument();
+    expect(screen.getByTestId('mfa-secret')).toHaveTextContent(NEW_SETUP.secret);
+  });
+
+  it('says the restart failed when no new set-up came', async () => {
+    confirmMutateAsync.mockRejectedValueOnce(refusedCode(400, 'mfa_code_wrong'));
+    beginMutateAsync
+      .mockResolvedValueOnce({ secret: 'FIRSTSECRET', otpauthUri: 'otpauth://first' })
+      .mockRejectedValueOnce(new HttpError('down', 503, '/x', 'POST'));
+    await submitWrongCode();
+
+    expect(await screen.findByText(/Could not start setup/)).toBeInTheDocument();
+    expect(screen.queryByText(/Scan the new QR code/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a dropped connection', new HttpError('offline', 0, '/x', 'POST')],
+    // A server's word is never looked up as an object's own property.
+    ['an unknown reason', refusedCode(400, 'constructor')],
+  ])('keeps the set-up after %s', async (_case, failure) => {
+    confirmMutateAsync.mockRejectedValueOnce(failure);
+    await submitWrongCode();
+
+    await waitFor(() =>
+      expect(document.getElementById('mfa-code-error')).toHaveTextContent(/\S/),
+    );
+    expect(beginMutateAsync).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Scan the new QR code/)).not.toBeInTheDocument();
   });
 
   it('sets up two-factor in a child drawer stacked on Settings, whose Back returns', async () => {

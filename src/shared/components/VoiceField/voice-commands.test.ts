@@ -96,8 +96,7 @@ describe('readSpokenPhrase — other scripts', () => {
       }).text,
     ).toBe('धूप से बचें। क्रीम लगाएँ');
     expect(
-      readSpokenPhrase({ phrase: 'अपूर्ण विराम', vocabulary: hindi, multiline: true })
-        .text,
+      readSpokenPhrase({ phrase: 'अपूर्ण विराम', vocabulary: hindi, multiline: true }).text,
     ).toBe('अपूर्ण विराम');
   });
 });

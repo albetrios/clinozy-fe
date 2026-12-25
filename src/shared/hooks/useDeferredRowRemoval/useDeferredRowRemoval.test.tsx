@@ -197,6 +197,32 @@ describe('useDeferredRowRemoval', () => {
     expect(notifyInfo).toHaveBeenCalledTimes(1);
   });
 
+  it('cancels when the member switches clinic while the page stays mounted', () => {
+    const client = makeClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const handles = stubHandles();
+    const view = renderHook(
+      ({ organizationId }) =>
+        useDeferredRowRemoval<Row>(['org', organizationId, 'members']),
+      { wrapper, initialProps: { organizationId: 'org_1' } },
+    );
+    remove(view.result.current, 'a');
+
+    // The same list again (a re-render) leaves the undo window running.
+    view.rerender({ organizationId: 'org_1' });
+    expect(rowIds(client)).toEqual(['b']);
+
+    // Its write would go out with the next clinic's token.
+    view.rerender({ organizationId: 'org_2' });
+    expect(rowIds(client)).toEqual(['a', 'b']);
+    expect(notifyInfo).toHaveBeenCalledWith('Action cancelled', {
+      id: 'deferred-cancelled-a',
+    });
+    expect(handles[0]?.cancel()).toBe(false);
+  });
+
   it('does not cancel a removal that already settled', async () => {
     const cancel = vi.fn(() => true);
     notifyDeferredCommit.mockReturnValue({ cancel, flush: vi.fn() });

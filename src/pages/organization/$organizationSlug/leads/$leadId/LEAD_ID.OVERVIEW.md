@@ -9,7 +9,7 @@ the list in place, without a drawer, and toasts "Lead not found · it may have b
 deleted" (`S:115`). A save sends the read's `updated_at` (`409 record_changed` when someone
 saved it meanwhile). `/leads/$leadId/edit` is a redirect to this route,
 registered in `app/routes/routeTree.tsx` with no island (`S:25`). Gated like the room —
-membership (`organization:read`) and the `app-leads` module, then
+membership (`organization:read`) and the `app-leads` module, after
 `requireOrgStatus`. The drawer is `pages/organization/$organizationSlug/leads/components/LeadDrawer/` (L-34b), mounted by the Leads
 page over the list. The person's contact card offers "Edit contact" (`contact:update`): the
 shared `ContactEditor` (L-35) over the drawer on the person read from

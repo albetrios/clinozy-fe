@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -16,8 +16,11 @@ import { DrawerField } from '@/shared/components/DrawerField/DrawerField.tsx';
 import { PublicCardHeader } from '@/shared/components/PublicFrame/index.ts';
 import { TotpCodeInput } from '@/shared/components/TotpCodeInput/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
-import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
+import { apiErrorReason } from '@/shared/errors/HttpError.ts';
 import { FormError } from '@/shared/forms/FormError/index.ts';
+import { useCodeShake } from '@/shared/hooks/useCodeShake/index.ts';
+import { useFocusWhenReady } from '@/shared/hooks/useFocusWhenReady/index.ts';
+import { notify } from '@/shared/notify/index.ts';
 
 import {
   AUTH_KEYS,
@@ -25,18 +28,23 @@ import {
   AUTH_NS,
   MFA_TEST_IDS,
 } from '../../mfa.constants.ts';
+import { MFA_SESSION_INVALID_REASON, mfaErrorMessage } from './mfa-error-message.ts';
 
 type LocationState = { mfaToken?: string; redirect?: string };
 
-/** Duration of the wrong-code shake; matches the `animate-otp-shake` keyframes. */
-const OTP_SHAKE_MS = 450;
+/** The first factor's hand-off: router state first, else this tab's stash. */
+function pendingSecondFactor(state: LocationState | undefined) {
+  const handoff = readMfaHandoff();
+  return {
+    mfaToken: state?.mfaToken ?? handoff.mfaSessionToken,
+    redirectTarget: state?.redirect ?? handoff.redirect,
+  };
+}
 
 export function MfaForm() {
   const { t } = useTranslation(AUTH_NS);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [otpShake, setOtpShake] = useState(false);
-  const otpShakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const otpShakeFrameRef = useRef<number | null>(null);
+  const { codeShake, startCodeShake } = useCodeShake();
   /**
    * Synchronous single-flight latch (house rule 1). `isSubmitting` only flips on
    * the next render, so a double-click — or a second `onComplete` from the code
@@ -46,47 +54,6 @@ export function MfaForm() {
    */
   const verifyingRef = useRef(false);
   /**
-   * Replay-safe shake, owned so it can be restarted and released. A bare
-   * `setTimeout` held no id: a second wrong code inside the window re-set an
-   * already-true flag (no class change, so no replay), the first timer then
-   * cleared the shake mid-way through the second attempt, and leaving the
-   * screen fired `setOtpShake` on an unmounted component. Same defect as the
-   * email panel's (LOGIN-8) — this is its second site.
-   *
-   * The frame that re-adds the class is owned as well as the timer. Releasing
-   * only the timer left a gap: leave while the frame was still pending and it ran
-   * afterwards, starting a timer nobody owned — in tests it fired after jsdom was
-   * torn down, failing the run with `window is not defined`.
-   */
-  const startOtpShake = () => {
-    if (otpShakeFrameRef.current !== null) cancelAnimationFrame(otpShakeFrameRef.current);
-    if (otpShakeTimerRef.current) clearTimeout(otpShakeTimerRef.current);
-    setOtpShake(false);
-    // Next frame, so the class is genuinely removed and re-added.
-    otpShakeFrameRef.current = requestAnimationFrame(() => {
-      otpShakeFrameRef.current = null;
-      setOtpShake(true);
-      otpShakeTimerRef.current = setTimeout(() => {
-        otpShakeTimerRef.current = null;
-        setOtpShake(false);
-      }, OTP_SHAKE_MS);
-    });
-  };
-
-  useEffect(
-    () => () => {
-      if (otpShakeFrameRef.current !== null) {
-        cancelAnimationFrame(otpShakeFrameRef.current);
-        otpShakeFrameRef.current = null;
-      }
-      if (otpShakeTimerRef.current) {
-        clearTimeout(otpShakeTimerRef.current);
-        otpShakeTimerRef.current = null;
-      }
-    },
-    [],
-  );
-  /**
    * Stays true from a successful verify until this component unmounts. Awaiting
    * `navigate()` is not enough on its own — React can paint between the verify
    * resolving and the route swapping, which is what flipped "Verifying..." back
@@ -95,10 +62,9 @@ export function MfaForm() {
   const [handedOff, setHandedOff] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const state = location.state as LocationState | undefined;
-  const handoff = readMfaHandoff();
-  const mfaToken = state?.mfaToken ?? handoff.mfaSessionToken;
-  const redirectTarget = state?.redirect ?? handoff.redirect;
+  const { mfaToken, redirectTarget } = pendingSecondFactor(
+    location.state as LocationState | undefined,
+  );
 
   const {
     control,
@@ -115,6 +81,13 @@ export function MfaForm() {
   const useRecovery = useWatch({ control, name: 'useRecoveryCode' }) ?? false;
   /** Verify in flight, or verified and on its way out. Nothing here stays live. */
   const pending = isSubmitting || handedOff;
+  const formRef = useRef<HTMLFormElement>(null);
+  // On arrival, after switching between the two kinds of code, and after a refusal: the field
+  // is disabled while it verifies, which drops focus to the page.
+  useFocusWhenReady(formRef, {
+    pending,
+    turn: `${useRecovery ? 'recovery' : 'code'}:${apiError ?? ''}`,
+  });
 
   const onSubmit = async (data: MfaVerifyInput) => {
     // The latch, not `disabled`, is what guarantees one gesture spends one token.
@@ -139,11 +112,16 @@ export function MfaForm() {
       // Only a failure re-arms the form — the user needs a fresh code either way.
       verifyingRef.current = false;
       setHandedOff(false);
-      if (!useRecovery) {
-        setValue('code', '');
-        startOtpShake();
+      if (apiErrorReason(err) === MFA_SESSION_INVALID_REASON) {
+        // The first step is spent or gone: no code can pass here any more, so start over.
+        clearMfaHandoff();
+        notify.error(t(AUTH_KEYS.mfa.errors.sessionExpired));
+        await navigate({ to: '/login', replace: true });
+        return;
       }
-      setApiError(mapFrontendError(err));
+      setValue('code', '');
+      if (!useRecovery) startCodeShake();
+      setApiError(mfaErrorMessage(err, useRecovery));
     }
   };
 
@@ -173,6 +151,7 @@ export function MfaForm() {
       />
 
       <form
+        ref={formRef}
         // Bound at submit time, not during render: `onSubmit` reads refs, and
         // handing a ref-reading callback to `handleSubmit()` during render is what
         // react-hooks/refs forbids. (Hidden while `watch()` made the compiler skip
@@ -226,7 +205,7 @@ export function MfaForm() {
                     }}
                     disabled={pending}
                     invalid={!!errors.code || !!apiError}
-                    shake={otpShake}
+                    shake={codeShake}
                     testId={MFA_TEST_IDS.code}
                     aria-label={t(AUTH_KEYS.mfa.codeLabel)}
                     className="justify-start"

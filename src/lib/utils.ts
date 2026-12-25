@@ -47,9 +47,15 @@ export const ANIMATIONS = [
 ] as const;
 
 const twMerge = extendTailwindMerge({
-  extend: { theme: { text: [...TEXT_STEPS], animate: [...ANIMATIONS] } },
+  extend: {
+    theme: { text: [...TEXT_STEPS], animate: [...ANIMATIONS] },
+    // The layer order's names (`z-overlay`; `--z-index-*` in `src/index.css`), any of them:
+    // unknown, one would stay beside a caller's own z-index and race it on stylesheet order.
+    classGroups: { z: [{ z: [(name: string) => /^[a-z-]+$/.test(name)] }] },
+  },
 });
 
+/** Joins class names and resolves conflicting Tailwind utilities, the app's own text, animation and layer steps included. */
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }

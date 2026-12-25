@@ -7,6 +7,7 @@ const { uploadFileMock, notifyInfoMock } = vi.hoisted(() => ({
 vi.mock('@/shared/api/uploads-api.ts', () => ({ uploadFile: uploadFileMock }));
 vi.mock('@/shared/notify/index.ts', () => ({ notify: { info: notifyInfoMock } }));
 
+import { clearAccessToken, setAccessToken } from '@/shared/auth/token.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import {
@@ -15,6 +16,9 @@ import {
   uploadQueueSummary,
   useUploadQueueStore,
 } from './useUploadQueueStore.ts';
+
+/** A well-formed token: a signed-out screen is never held open. */
+const TOKEN = `eyJhbGciOiJIUzI1NiJ9.${btoa('{"sub":"usr_1"}').replaceAll('=', '')}.c2ln`;
 
 /** One storage write the test resolves by hand. */
 interface PendingUpload {
@@ -75,6 +79,25 @@ afterEach(() => {
 });
 
 describe('useUploadQueueStore', () => {
+  it('asks before the tab closes while a file is on its way, and not after', async () => {
+    setAccessToken(TOKEN);
+    const asks = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(asks()).toBe(false);
+    useUploadQueueStore
+      .getState()
+      .add([photo('a.jpg')], { onUploaded: vi.fn() }, 'org_a');
+    expect(asks()).toBe(true);
+
+    upload(0).succeed('key-a');
+    await flush();
+    expect(asks()).toBe(false);
+    clearAccessToken();
+  });
+
   it('moves at most three files at once; the rest wait their turn at 0%', async () => {
     const names = ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg'];
     useUploadQueueStore.getState().add(

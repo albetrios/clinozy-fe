@@ -39,7 +39,7 @@ function useSecondsLeft(deadline: number): number {
  * sentence fixed at mount, so a screen reader hears the deadline once, not a
  * number every second.
  *
- * `z-[60]`, one tier over the cookie card and the offline pill (`z-50`): the
+ * `z-alert`, over the cookie card and the offline pill (`z-page`): the
  * cookie card spans a phone's width at the bottom and would hide the notice,
  * and a deadline outranks a one-time choice the reload brings back anyway.
  * Still under the workspace-switch overlay, the upload tray and the toasts.
@@ -55,7 +55,7 @@ function CriticalUpdatePill({ reloadAt, reloadNow }: CriticalUpdate) {
     <div
       data-testid={CRITICAL_UPDATE_TEST_IDS.notice}
       data-slot="pill"
-      className="bg-primary text-primary-foreground text-body animate-dropdown-up fixed bottom-[calc(var(--floating-bottom-offset,0rem)+1rem+env(safe-area-inset-bottom))] left-1/2 z-[60] flex h-11 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-full ps-4 pe-1.5 shadow-(--elevation-fab)"
+      className="bg-primary text-primary-foreground text-body animate-dropdown-up z-alert fixed bottom-[calc(var(--floating-bottom-offset,0rem)+1rem+env(safe-area-inset-bottom))] left-1/2 flex h-11 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-full ps-4 pe-1.5 shadow-(--elevation-fab)"
     >
       <span aria-hidden="true" className="bg-warning size-2 flex-none rounded-full" />
       <span className="font-semibold whitespace-nowrap">{t(keys.title)}</span>

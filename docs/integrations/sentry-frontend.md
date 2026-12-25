@@ -79,9 +79,11 @@ flowchart TB
   M --> Q
 ```
 
-**Lazy load:** `@sentry/react` is dynamically imported after first paint so it does
-not land on the critical preload path. `reportError` / `reportReactError` use the
-same lazy import pattern.
+**Lazy load:** `sentry.ts` (init, integrations, filters) is imported by `main.tsx`
+behind an `import()` once the app is idle, and `@sentry/react` is a further dynamic
+import inside `initSentry`, so neither lands on the critical preload path. The one
+entry-resident piece is `report-react-error.ts`, the root boundary's small reporter;
+`reportError` / `reportReactError` lazy-import the SDK the same way.
 
 **Consent:** error reports, logs and feedback run under **legitimate interest** and
 are **not** gated by the consent card. **Session replay and profiling are** (the Analytics category of the cookie card):
@@ -94,13 +96,13 @@ neither add nor stop it mid-session — so a changed answer reaches it at the ne
 
 ## Environment variables
 
-| Variable            | Where                             | Purpose                                             |
-| ------------------- | --------------------------------- | --------------------------------------------------- |
-| `VITE_SENTRY_DSN`   | GitHub Environment / `.env.local` | Client DSN — **required for any events**            |
-| `SENTRY_AUTH_TOKEN` | CI / local build only             | Upload source maps — only when a build asks¹        |
-| `SENTRY_ORG`        | CI / local build only             | Org slug for source map plugin                      |
-| `SENTRY_PROJECT`    | CI / local build only             | Project slug for source map plugin                  |
-| `VITE_APP_VERSION`  | Build                             | Release name in Sentry (matches source map release) |
+| Variable            | Where                             | Purpose                                      |
+| ------------------- | --------------------------------- | -------------------------------------------- |
+| `VITE_SENTRY_DSN`   | GitHub Environment / `.env.local` | Client DSN — **required for any events**     |
+| `SENTRY_AUTH_TOKEN` | CI / local build only             | Upload source maps — only when a build asks¹ |
+| `SENTRY_ORG`        | CI / local build only             | Org slug for source map plugin               |
+| `SENTRY_PROJECT`    | CI / local build only             | Project slug for source map plugin           |
+| `VITE_APP_VERSION`  | Build                             | First part of the Sentry release name        |
 
 ¹ The deploy workflow's `SENTRY_UPLOAD_SOURCEMAPS=true`, or `pnpm build --sentry`; a token in an
 env file alone uploads nothing ([sentry-sourcemaps.md](./sentry-sourcemaps.md)).
@@ -126,8 +128,9 @@ Use this table when configuring Sentry dashboards, alerts, and sampling.
 | TanStack Mutation failures   | `MutationCache.onError`                            | Includes `mutationKey` extra                               |
 | Manual                       | `reportError(err, context?)`                       | HTTP metadata (url, method, status) — **no response body** |
 | Poor Core Web Vitals         | `performance.ts`                                   | Warning-level message when rating = `poor`                 |
-| Console                      | `captureConsoleIntegration`                        | `error` and `warn` levels only                             |
-| Reporting API                | `reportingObserverIntegration`                     | Deprecation / crash reports from browser                   |
+| HTTP client failures         | `httpClientIntegration`                            | 5xx responses except 503 (backend overload, BE-reported)   |
+| Console                      | `captureConsoleIntegration`                        | `error` and `warn` levels; Turnstile's own lines ignored   |
+| Reporting API                | `reportingObserverIntegration`                     | Crash / intervention reports (deprecations not observed)   |
 
 **User context:** `user.id` only (no email/name). Set on init + auth store subscribe.
 
@@ -136,7 +139,9 @@ Use this table when configuring Sentry dashboards, alerts, and sampling.
 
 **Build context:** tag `app.build_id` from `VITE_APP_BUILD_ID`.
 
-**Release:** `VITE_APP_VERSION` — ties issues to deployed version + source maps.
+**Release:** `<VITE_APP_VERSION>+<VITE_APP_BUILD_ID>` (`sentryReleaseName`), the same name the
+source-map upload uses — ties issues to the deployed build, so one resolved in a release reopens
+when a later build reports it.
 
 ### Performance (transactions & spans)
 
@@ -245,7 +250,7 @@ When creating or tuning the Sentry project for this app:
 4. **Session Replay:** Enable + confirm masking meets your policy
 5. **Profiling:** Enable for browser profiling samples
 6. **Logs:** Enable Logs product for `consoleLoggingIntegration` output
-7. **Releases:** Match release name to `VITE_APP_VERSION`
+7. **Releases:** Named `<VITE_APP_VERSION>+<VITE_APP_BUILD_ID>` by the build and the browser alike
 8. **Source maps:** Follow [sentry-sourcemaps.md](./sentry-sourcemaps.md)
 9. **Inbound filters:** Optional — ignore browser extension noise in Sentry UI
 10. **Teams / ownership:** Route `organization_slug` tag filters to on-call
@@ -254,18 +259,19 @@ When creating or tuning the Sentry project for this app:
 
 ## Key source files
 
-| File                                   | Role                                                 |
-| -------------------------------------- | ---------------------------------------------------- |
-| `src/app/observability/sentry.ts`      | Init, integrations, context sync, `reportReactError` |
-| `src/main.tsx`                         | Idle bootstrap after splash                          |
-| `src/App.tsx`                          | Global `react-error-boundary` → `reportReactError`   |
-| `src/app/routes/ErrorBoundary.tsx`     | Route errors → `reportError`                         |
-| `src/shared/errors/errorHandler.ts`    | `reportError` with user/org/HTTP context             |
-| `src/core/http/queryClient.ts`         | Query/mutation error → `reportError`                 |
-| `src/app/observability/performance.ts` | Web Vitals → PostHog + Sentry warnings               |
-| `src/lib/telemetry-scrub.ts`           | URL, breadcrumb and element-text scrubbing           |
-| `vite.config.ts`                       | Source map upload plugin                             |
-| `index.html`                           | DNS prefetch + CSP allowlist for Sentry ingest       |
+| File                                          | Role                                                    |
+| --------------------------------------------- | ------------------------------------------------------- |
+| `src/app/observability/sentry.ts`             | Init, integrations, filters, context sync (lazy-loaded) |
+| `src/app/observability/report-react-error.ts` | `reportReactError` (entry-resident, root boundary)      |
+| `src/main.tsx`                                | Idle bootstrap after splash                             |
+| `src/App.tsx`                                 | Global `react-error-boundary` → `reportReactError`      |
+| `src/app/routes/ErrorBoundary.tsx`            | Route errors → `reportError`                            |
+| `src/shared/errors/errorHandler.ts`           | `reportError` with user/org/HTTP context                |
+| `src/core/http/queryClient.ts`                | Query/mutation error → `reportError`                    |
+| `src/app/observability/performance.ts`        | Web Vitals → PostHog + Sentry warnings                  |
+| `src/lib/telemetry-scrub.ts`                  | URL, breadcrumb and element-text scrubbing              |
+| `vite.config.ts`                              | Source map upload plugin                                |
+| `index.html`                                  | DNS prefetch + CSP allowlist for Sentry ingest          |
 
 ---
 

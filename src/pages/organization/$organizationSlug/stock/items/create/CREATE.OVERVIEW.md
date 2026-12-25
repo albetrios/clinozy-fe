@@ -4,7 +4,7 @@ Route: `/organization/$organizationSlug/stock/items/create` — a URL-driven dia
 D24): New item (`S:74`): a consumable or piece of equipment, its levels and its vendor. The route renders nothing: the Items page reads the URL and opens the
 drawer over the list, so a refresh or a shared link reopens it; an unknown id leaves the list
 in place with "<Record> not found" (`S:115`). Gated like the room — membership
-(`organization:read`) and the `app-stock` module, then `requireOrgStatus`; the drawer opens with
+(`organization:read`) and the `app-stock` module, after `requireOrgStatus`; the drawer opens with
 `stock_item:create`.
 
 On clinozy-be the save is `POST /app/stock-items`, In stock its `opening_quantity` (an `opening`

@@ -360,8 +360,8 @@ describe('access by permission code (research §7)', () => {
       within(rowOf('Sunscreen')).getByTestId('offerings-row-action-edit'),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('offerings-row-action-delete')).not.toBeInTheDocument();
-    fireEvent.click(within(rowOf('Sunscreen')).getByRole('checkbox'));
-    expect(screen.queryByTestId('offerings-table-bulk-export')).not.toBeInTheDocument();
+    // Nothing to do to several rows at once: no checkboxes either.
+    expect(within(rowOf('Sunscreen')).queryByRole('checkbox')).toBeNull();
   });
 
   it('a Doctor (`offering:export`) exports, and changes nothing', async () => {

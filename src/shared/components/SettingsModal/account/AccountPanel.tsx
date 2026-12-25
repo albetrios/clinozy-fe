@@ -17,6 +17,7 @@ import {
   SETTINGS_NS,
 } from '@/shared/components/SettingsModal/settings.constants.ts';
 import { SettingsSectionHeader } from '@/shared/components/SettingsModal/SettingsPanelShell.tsx';
+import { useStepUpGuard } from '@/shared/components/StepUpDialog/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
 import { Copy, ShieldCheck, Trash, TriangleAlert } from '@/shared/icons/index.ts';
@@ -43,8 +44,8 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
  * Account section — read-only account metadata plus a destructive "danger
  * zone" gated behind a confirm dialog.
  *
- * **Delete** is wired to clinozy-be `DELETE /users/me`, then tears down the local
- * session. (A "Deactivate" button was removed: clinozy-be has no deactivate
+ * **Delete** is wired to clinozy-be `DELETE /users/me`, which asks for a recent
+ * step-up (a sign-in opens none), then tears down the local session. (A "Deactivate" button was removed: clinozy-be has no deactivate
  * endpoint, so it only ever fired a no-op success toast — delete is the real,
  * working destructive action.)
  */
@@ -54,6 +55,7 @@ export function AccountPanel() {
   const accountPanels = SETTINGS_KEYS.panels.account;
   const user = useAuthStore((s) => s.user);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const { guard, stepUpDialog } = useStepUpGuard();
 
   const userId = user?.id ?? '—';
   const email = user?.email ?? '—';
@@ -82,10 +84,19 @@ export function AccountPanel() {
       // session and route to /login. `logout` reason keeps it non-forced.
       forceLogout({ reason: 'logout' });
     },
-    onError: (error) => {
-      notify.error(mapFrontendError(error));
-    },
   });
+
+  /** Runs behind the step-up check; a failure is thrown on, so the confirm stays open. */
+  const confirmDeletion = async () => {
+    let failure: unknown;
+    await guard(() => deleteAccount.mutateAsync(), {
+      onError: (error) => {
+        failure = error;
+        notify.error(mapFrontendError(error));
+      },
+    });
+    if (failure !== undefined) throw failure;
+  };
 
   return (
     <div className="flex flex-col gap-4" data-testid="settings-section-account">
@@ -169,8 +180,9 @@ export function AccountPanel() {
         </div>
       </SettingsCard>
 
-      {/* Open until the request resolves — success routes away; a failure stays
-          so the user can retry — and it cannot be dismissed meanwhile. */}
+      {/* Open until the request resolves — success routes away, the step-up check
+          takes over from it; a failure stays so the user can retry — and it
+          cannot be dismissed meanwhile. */}
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -179,9 +191,10 @@ export function AccountPanel() {
         cancelLabel={t(accountPanels.deleteCancel)}
         confirmLabel={t(accountPanels.deleteConfirm)}
         destructive
-        onConfirm={() => deleteAccount.mutateAsync()}
+        onConfirm={confirmDeletion}
         testIds={{ cancel: 'account-delete-cancel', accept: 'account-delete-confirm' }}
       />
+      {stepUpDialog}
     </div>
   );
 }

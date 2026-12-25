@@ -94,6 +94,24 @@ test.describe('Account settings', () => {
     await expect(page.getByTestId('account-delete-confirm')).toHaveCount(0);
   });
 
+  test('deleting the account asks to confirm it’s you first, never a bare refusal', async ({
+    page,
+  }) => {
+    // clinozy-be gates the delete behind a recent step-up, which a sign-in does not open.
+    await openSettingsHash(page, 'account', 'account');
+    await page.getByTestId('account-delete').click({ timeout: 15_000 });
+    await page.getByTestId('account-delete-confirm').click();
+
+    await expect(page.getByTestId('step-up-dialog')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('dialog', { name: 'Confirm it’s you' })).toBeVisible();
+    await expect(page.getByTestId('step-up-code')).toBeVisible();
+
+    // Back out — never actually delete in an E2E run. The session is untouched.
+    await page.getByTestId('step-up-dialog-dismiss').click();
+    await expect(page.getByTestId('step-up-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('settings-section-account')).toBeVisible();
+  });
+
   test('the Account menu opens the notification center', async ({ page }) => {
     // The section bar has no bell: Notifications is a row of the Account menu.
     await openAccountMenu(page);

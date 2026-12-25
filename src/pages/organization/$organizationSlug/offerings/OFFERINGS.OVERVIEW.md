@@ -5,7 +5,7 @@ and prices (KICKOFF §6.11; the offerings spec). The bare URL is the **Offerings
 its literal child route, a page of its own (D24) — see `offers/OFFERS.OVERVIEW.md`. The room's tabs are
 links between the two, not state.
 
-Gated like every clinic room: membership (`organization:read`) and the `app-offerings` module, then
+Gated like every clinic room: membership (`organization:read`) and the `app-offerings` module, after
 `requireOrgStatus`. In the room every control asks for the member's own clinozy-be code
 (`useAppAccess().canCode`, research §7): New offering `offering:create`, a row's Edit
 `offering:update`, Delete (and its Undo) `offering:delete`, bulk Export `offering:export`

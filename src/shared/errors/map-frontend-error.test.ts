@@ -147,6 +147,19 @@ describe('mapFrontendError', () => {
     expect(mapFrontendError(err)).toBe(message);
   });
 
+  // A reason or a detail is the server's: a name a plain object inherits is no entry of
+  // ours — never "[object Object]", never a throw, just the unknown-reason answer.
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'])(
+    'reads reason and detail %s as unknown',
+    (name) => {
+      const err = new HttpError('HTTP 400', 400, '/x', 'POST', {
+        error: { reason: name, detail: name },
+      });
+      expect(resolveKnownFrontendError(err)).toBeUndefined();
+      expect(resolveKnownFrontendError(new AppError(name, 400, name))).toBeUndefined();
+    },
+  );
+
   it('maps clinozy-be invalid verification code detail to localized message', () => {
     expect(
       resolveKnownFrontendError(new Error('errors:invalidOrExpiredVerificationCode')),

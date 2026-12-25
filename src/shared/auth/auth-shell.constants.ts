@@ -3,6 +3,7 @@ import { I18N_NAMESPACES } from '@/lib/i18n/namespaces.ts';
 /** i18next namespace for the auth-shell page family (login, MFA, callback, …). */
 export const AUTH_NS = I18N_NAMESPACES.auth;
 
+/** Translation keys for the auth-shell screens in the auth namespace. */
 export const AUTH_KEYS = {
   manifest: {
     login: 'manifest.login.title',
@@ -89,6 +90,9 @@ export const AUTH_KEYS = {
     errors: {
       sessionExpired: 'mfa.errors.sessionExpired',
       invalidCode: 'mfa.errors.invalidCode',
+      recoveryWrong: 'mfa.errors.recoveryWrong',
+      locked: 'mfa.errors.locked',
+      lockedRetry: 'mfa.errors.lockedRetry',
     },
   },
   acceptInvite: {
@@ -145,6 +149,9 @@ export const AUTH_KEYS = {
   },
 } as const;
 
+/** Number of characters in the one-time email sign-in code. */
 export const AUTH_EMAIL_VERIFICATION_CODE_LENGTH = 6;
+/** The most characters the 2FA recovery-code field takes. */
 export const AUTH_MFA_RECOVERY_MAX_LENGTH = 32;
+/** How long the invitation page shows its outcome before it moves on. */
 export const ACCEPT_INVITE_REDIRECT_MS = 900;

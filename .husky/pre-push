@@ -4,22 +4,28 @@
 # Branch-name policy — short-lived branches follow <type>/<description>
 # (parity with clinozy-be). The trunk and a detached HEAD are exempt. The trunk is
 # resolved from tooling/setup/setup.config.json (git.defaultBranch), never
-# hardcoded, so a renamed trunk stays exempt automatically. Claude Code web
-# session branches (claude/*) are allowlisted as a FALLBACK — the cloud git proxy
-# does NOT pin a session to its claude/* branch (a push under any conventional
-# name succeeds), but it does refuse every form of branch delete, so rename
-# before the first push. See agent-os/rules/fe-git-branch-naming.mdc. Bypass once:
+# hardcoded, so a renamed trunk stays exempt automatically. Agent session
+# branches (claude/*, codex/*) are refused with their own message: a Claude Code
+# web session starts on claude/<slug>, and the cloud git proxy accepts a push
+# under any name but refuses every branch delete, so rename before the first
+# push. The guard hook (agent-os/hooks/_fe-guard-rules.mjs) refuses creating one
+# and the GitHub ruleset (.github/rulesets/agent-branch-names.json) refuses one
+# on the server. See agent-os/rules/fe-git-branch-naming.mdc. Bypass once:
 #   SKIP_BRANCH_CHECK=1 git push
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo HEAD)
 DEFAULT_BRANCH=$(node tooling/ci/git-environment.mjs trunk 2>/dev/null || echo main)
 if [ "${SKIP_BRANCH_CHECK:-0}" = "1" ]; then
   echo "Skipping branch-name policy on pre-push."
 elif [ "$CURRENT_BRANCH" != "HEAD" ] && [ "$CURRENT_BRANCH" != "$DEFAULT_BRANCH" ]; then
-  if ! printf '%s' "$CURRENT_BRANCH" | grep -Eq '^(claude/.+|(feat|feature|fix|hotfix|chore|ci|docs|refactor|test|perf|build|style|revert)/[a-z0-9._-]+)$'; then
+  if printf '%s' "$CURRENT_BRANCH" | grep -Eq '^(claude|codex)/'; then
+    echo "✖ Agent session branches (claude/*, codex/*) are not pushed: rename it with \`git branch -m <type>/<short-description>\` before the first push." >&2
+    exit 1
+  fi
+  if ! printf '%s' "$CURRENT_BRANCH" | grep -Eq '^(feat|feature|fix|hotfix|chore|ci|docs|refactor|test|perf|build|style|revert)/[a-z0-9._-]+$'; then
     echo "✖ Branch name '$CURRENT_BRANCH' does not follow <type>/<description>." >&2
     echo "  Allowed types: feat feature fix hotfix chore ci docs refactor test perf build style revert" >&2
     echo "  Description: lowercase letters, digits, . _ - (e.g. ci/branch-name-guard)." >&2
-    echo "  AI web sessions: claude/*.  Bypass once: SKIP_BRANCH_CHECK=1 git push" >&2
+    echo "  Bypass once: SKIP_BRANCH_CHECK=1 git push" >&2
     echo "  Rename with: git branch -m <type>/<description>" >&2
     exit 1
   fi

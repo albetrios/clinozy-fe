@@ -1,4 +1,4 @@
-import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,7 +20,7 @@ import { isSettingsPathAllowed } from './settings-route-policy.ts';
 
 const loadSettingsSurface = onceAsync(async () => {
   const locale = useLocaleStore.getState().locale;
-  const [, , , , module] = await Promise.all([
+  const [, , , , surface] = await Promise.all([
     ensureNamespace(locale, I18N_NAMESPACES.auth),
     ensureNamespace(locale, I18N_NAMESPACES.settings),
     // Account › Privacy draws the cookie card's category rows, whose copy is `consent`.
@@ -29,9 +29,12 @@ const loadSettingsSurface = onceAsync(async () => {
     // copy, which otherwise loads only with the org shell — and Settings also
     // opens over the organization picker.
     ensureNamespace(locale, I18N_NAMESPACES.app),
-    import('./SettingsModal.tsx'),
+    import('./settings-surface.ts'),
   ]);
-  return { default: module.SettingsModal };
+  return {
+    default: surface.SettingsModal,
+    trackSettingsReturn: surface.trackSettingsReturn,
+  };
 });
 
 /** Load settings with the authenticated outlet, before its controls become interactive. */
@@ -39,6 +42,7 @@ export function SettingsModalLazy() {
   const { t } = useTranslation(ERRORS_NS);
   const hash = useRouterState({ select: (s) => s.location.hash });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const router = useRouter();
   const navigate = useNavigate();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isAuthLoading = useAuthStore((s) => s.isLoading);
@@ -51,12 +55,20 @@ export function SettingsModalLazy() {
     // Warm alongside route chunks while the bounded startup splash is still up.
     // The outlet is never inside this optional feature's loading/error boundary.
     const release = holdAppSplash();
-    void loadSettingsSurface().then(release, (error: unknown) => {
-      reportError(error, { scope: 'settings-preload' });
-      release();
-    });
+    void loadSettingsSurface().then(
+      (surface) => {
+        // From here on every entry this tab shows is recorded, so closing Settings knows
+        // whether Back stays on its page (`settings-return.ts`).
+        surface.trackSettingsReturn(router.history);
+        release();
+      },
+      (error: unknown) => {
+        reportError(error, { scope: 'settings-preload' });
+        release();
+      },
+    );
     return release;
-  }, [enabled]);
+  }, [enabled, router]);
 
   useLayoutEffect(() => {
     if (!hasSettingsHash) return;

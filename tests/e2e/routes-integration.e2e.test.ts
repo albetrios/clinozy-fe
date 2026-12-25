@@ -152,7 +152,7 @@ test.describe('Live routes integration', () => {
       await openSettingsHash(page, 'account', 'profile');
 
       await expect(page.getByTestId('settings-modal')).toBeVisible();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('settings-modal')).not.toBeVisible();
     });

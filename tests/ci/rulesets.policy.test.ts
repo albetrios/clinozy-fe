@@ -3,12 +3,12 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-// Locks the single-trunk model: exactly ONE committed branch ruleset, targeting
-// `main` only. A second ruleset file or a non-main branch target fails here —
-// this is the committed side of
-// "one trunk, one ruleset"; the remote side is enforced by
-// `pnpm github:sync --prune`, which deletes any remote branch ruleset not in
-// this directory.
+// Locks the single-trunk model: exactly ONE committed ruleset protects a branch,
+// targeting `main` only, beside the one that refuses agent session branches
+// (claude/**, codex/**). A third ruleset file or a non-main protected target fails
+// here — this is the committed side of "one trunk, one ruleset"; the remote side is
+// enforced by `pnpm github:sync --prune`, which deletes any remote branch ruleset not
+// in this directory.
 const RULESETS_DIR = join(process.cwd(), '.github/rulesets');
 
 /** @returns {{ fileName: string, payload: any }[]} */
@@ -23,10 +23,15 @@ function loadRulesets() {
 }
 
 describe('branch rulesets policy (one trunk, one ruleset)', () => {
-  const rulesets = loadRulesets();
+  const allRulesets = loadRulesets();
+  // The trunk ruleset; the agent session branch ruleset is pinned in its own block below.
+  const rulesets = allRulesets.filter((ruleset) => ruleset.fileName === 'main.json');
 
-  it('commits exactly one ruleset file — main.json', () => {
-    expect(rulesets.map((ruleset) => ruleset.fileName)).toEqual(['main.json']);
+  it('commits exactly two ruleset files — agent-branch-names.json and main.json', () => {
+    expect(allRulesets.map((ruleset) => ruleset.fileName)).toEqual([
+      'agent-branch-names.json',
+      'main.json',
+    ]);
   });
 
   it('is a branch ruleset that targets main only (no dev or other branch)', () => {
@@ -95,5 +100,30 @@ describe('branch rulesets policy (one trunk, one ruleset)', () => {
       }>
     ).find((rule) => rule.type === 'required_status_checks');
     expect(checksRule?.parameters?.strict_required_status_checks_policy).toBe(false);
+  });
+});
+
+describe('agent session branch ruleset', () => {
+  const ruleset = loadRulesets().find(
+    (entry) => entry.fileName === 'agent-branch-names.json',
+  )?.payload;
+
+  it('refuses creating claude/** and codex/** on GitHub, for everyone', () => {
+    // The server side of the rule .husky/pre-push and the guard hook enforce locally: an agent
+    // session branch (claude/*, codex/*) is renamed to <type>/<short-description> before its
+    // first push. No bypass actor, so SKIP_BRANCH_CHECK=1 cannot land one either.
+    expect(ruleset).toEqual({
+      name: 'No agent session branches',
+      target: 'branch',
+      enforcement: 'active',
+      bypass_actors: [],
+      conditions: {
+        ref_name: {
+          include: ['refs/heads/claude/**', 'refs/heads/codex/**'],
+          exclude: [],
+        },
+      },
+      rules: [{ type: 'creation' }],
+    });
   });
 });

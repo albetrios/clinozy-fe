@@ -22,6 +22,7 @@ import {
 } from '@/shared/api/app/messages-contracts.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
+import { guardUnsentWork } from '@/shared/tenancy/guard-unsent-work.ts';
 
 import {
   dropOutbox,
@@ -102,7 +103,8 @@ interface SendVars {
  * Send on a contact's stream (`sendMessage`, `S:1595`, optimistic): the message
  * shows at once as "Sending…", joins the thread when the server accepts it,
  * and turns "Not sent" with a Retry when it fails — never a toast. The send
- * finishes even if the column moves to another person meanwhile; `onSent` runs
+ * finishes even if the column moves to another person meanwhile, and closing the tab or switching
+ * clinic waits for it (`guardUnsentWork`): its text lives in this tab only; `onSent` runs
  * once the server has taken it (the task drawer reads its task again after the
  * rules run, D81 T7).
  */
@@ -113,8 +115,16 @@ export function useSendMessage(
   const queryClient = useQueryClient();
   const personKey = chatPersonKey(person);
   const { mutate } = useAppMutation<ChatMessage, SendVars>({
-    mutationFn: ({ channel, body }, action) =>
-      sendContactActivity({ contactId: person.contactId, channel, body, ...action }),
+    mutationFn: ({ channel, body }, action) => {
+      const sending = sendContactActivity({
+        contactId: person.contactId,
+        channel,
+        body,
+        ...action,
+      });
+      guardUnsentWork(sending);
+      return sending;
+    },
     // A failed send is told on its bubble ("Not sent" + "Retry"), not in a toast.
     notifyOnError: false,
   });

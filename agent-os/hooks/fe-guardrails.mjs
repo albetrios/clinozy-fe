@@ -2,7 +2,8 @@
 // Claude Code PreToolUse guardrail for clinozy-fe (self-contained — no other repo).
 //
 // BLOCK (deny): reading or writing secret files (.env*, not .env.example), secret content,
-//   destructive shell commands, skipping the git hooks (--no-verify, `git commit -n`, HUSKY=0).
+//   destructive shell commands, skipping the git hooks (--no-verify, `git commit -n`, HUSKY=0),
+//   creating or pushing an agent session branch (claude/*, codex/*).
 // WARN (systemMessage): edits to protected/vendored paths, and a `git push` of auth, token, CSP,
 //   routeTree or guard changes with no clean /fe-pre-merge-review recorded for HEAD
 //   (`pnpm agent-os:review-clean` records it).
@@ -28,7 +29,7 @@ import {
 
 const blockUnchecked = failClosed('fe-guardrails');
 const [
-  { destructiveShellReason, isSecretEnvPath, withoutQuotedText },
+  { agentBranchReason, destructiveShellReason, isSecretEnvPath, withoutQuotedText },
   { pushDirectory },
   { recordTelemetry },
 ] = await Promise.all([
@@ -146,6 +147,8 @@ if (tool === 'Bash' && command) {
       `Blocked by clinozy-fe guardrail: ${why}. Command: "${command.slice(0, 160)}". If you truly intend this, run it yourself in a terminal.`,
     );
   }
+  const agentBranch = agentBranchReason(command);
+  if (agentBranch) deny(`Blocked by clinozy-fe guardrail: ${agentBranch}`);
   if (/\bgit\s+(?:-C\s+\S+\s+)?push\b/i.test(scan)) {
     let reason = '';
     try {

@@ -7,6 +7,9 @@ type Mode = 'light' | 'dark' | 'system';
 
 const MODES: readonly string[] = ['light', 'dark', 'system'] satisfies readonly Mode[];
 
+/** The device's localStorage key — `public/theme-init.js` reads the same one. */
+const THEME_STORAGE_KEY = 'theme-preference';
+
 interface ThemeStore {
   /** Light/dark mode. */
   theme: Mode;
@@ -55,7 +58,8 @@ function applyMode(theme: Mode) {
 /**
  * The mode — light, dark or the OS's — over the app's one look. Persisted on
  * the device (`theme-preference`); `public/theme-init.js` applies the same mode
- * and look before first paint, so the boot never flashes the other one.
+ * and look before first paint, so the boot never flashes the other one, and
+ * another tab's change is taken at once (`storage`).
  */
 export const useThemeStore = create<ThemeStore>()(
   persist(
@@ -67,7 +71,7 @@ export const useThemeStore = create<ThemeStore>()(
       },
     }),
     {
-      name: 'theme-preference',
+      name: THEME_STORAGE_KEY,
       // v8 retires the Appearance studio: presets, the generated look and its
       // seed, base colour, menu style, icon weight / colour / library and the
       // content width are no longer the user's to pick. Only the mode survives
@@ -103,6 +107,16 @@ if (typeof window !== 'undefined') {
   mediaQuery.addEventListener('change', handler, {
     signal: themeListenerController.signal,
   });
+
+  // Another tab changed the device's mode: take it, so this tab neither shows a stale one nor
+  // writes its stale copy back over the newer one at its next change.
+  window.addEventListener(
+    'storage',
+    (event) => {
+      if (event.key === THEME_STORAGE_KEY) void useThemeStore.persist.rehydrate();
+    },
+    { signal: themeListenerController.signal },
+  );
 
   // Cleanup on HMR
   if (import.meta.hot) {

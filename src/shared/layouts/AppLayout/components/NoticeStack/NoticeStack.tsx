@@ -104,7 +104,7 @@ function SetupMemberNotice() {
 export function NoticeStack() {
   const { t } = useTranslation(ERRORS_NS);
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--floating-bottom-offset,0rem)+0.875rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-center gap-2 md:bottom-18">
+    <div className="z-shell pointer-events-none fixed inset-x-4 bottom-[calc(var(--floating-bottom-offset,0rem)+0.875rem+env(safe-area-inset-bottom))] flex flex-col items-center gap-2 md:bottom-18">
       <SectionErrorBoundary
         title={t(ERRORS_KEYS.widget.emailBanner)}
         testId="email-banner-error"

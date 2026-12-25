@@ -13,6 +13,18 @@ function parseRelease(version: string): readonly [number, number, number] | null
 }
 
 /**
+ * The Sentry release of a build: `<version>+<buildId>`, unique per build because
+ * trunk builds share a version. The source-map upload (vite.config.ts) and the
+ * browser SDK must send the same name: an issue resolved in a release reopens
+ * only when a later release reports it.
+ */
+export function sentryReleaseName(version: string | undefined, buildId: string): string {
+  // A local build leaves the version blank.
+  const named = version === '' ? undefined : version;
+  return `${named ?? '0.0.0'}+${buildId}`;
+}
+
+/**
  * Orders two release versions: negative when `left` is older than `right`, `0`
  * when they are equal, positive when it is newer — `null` when either one is not
  * a release version, so an unknown order is never mistaken for an old one.

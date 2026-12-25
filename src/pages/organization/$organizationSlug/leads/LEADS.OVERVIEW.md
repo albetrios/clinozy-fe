@@ -3,7 +3,7 @@
 Route: `/organization/$organizationSlug/leads`. Enquiries and their conversations, until they become patients (KICKOFF §6.3).
 
 Gated like every clinic room: membership (`organization:read`) and the `app-leads`
-module, then `requireOrgStatus`; in-room View / Create / Edit / Delete come from
+module, after `requireOrgStatus`; in-room View / Create / Edit / Delete come from
 `useAppAccess` (KICKOFF §3.7) — `lead:read` / `create` / `update` / `delete` once the room
 leaves `FIXTURE_BACKED_APP_MODULES`; the person's "Edit contact" needs `contact:update`.
 

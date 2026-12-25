@@ -37,7 +37,7 @@
     "slugPlaceholder": "acme",
     "urlPreview": "ワークスペースは <1>{{productDomain}}/{{slug}}</1> で利用できます",
     "slugFallback": "your-workspace",
-    "slugInvalid": "小文字、数字、ハイフンのみ使用できます。"
+    "slugInvalid": "英字と数字を使い、間はハイフン1つで区切ってください。"
   },
   "done": {
     "nameLabel": "名前",

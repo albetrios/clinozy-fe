@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { spawnSync } from 'node:child_process';
-import { readFileSync, symlinkSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gitEnvironmentWithoutInheritedRepository } from '../ci/git-environment.mjs';
@@ -8,7 +8,11 @@ import {
   createThrowawayRepository,
   removeThrowawayRepositories,
 } from '../ci/throwaway-repository.mjs';
-import { isNeverCommitted, neverCommittedPaths } from './never-committed.mjs';
+import {
+  CHECK_FAILED_EXIT_CODE,
+  isNeverCommitted,
+  neverCommittedPaths,
+} from './never-committed.mjs';
 
 // The gitignored secret and state files are refused by one list, read by the before-commit
 // guard's step 8 (the staged files) and the pr-governance CI guard (the PR diff). Before, both
@@ -72,6 +76,24 @@ describe('the never-committed list', () => {
     expect(clean.status).toBe(0);
     expect(clean.stdout).toBe('');
   });
+
+  // A large `git diff` on a CI runner writes into a non-blocking pipe after the script starts.
+  // Reading it with `readFileSync(0)` threw EAGAIN, and the crash exited 1 — a "finding" with no
+  // file named, which failed PR #13's guard.
+  it('waits for a list that arrives late on a non-blocking pipe', async () => {
+    const child = spawn(process.execPath, [SCRIPT], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => (stdout += chunk));
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    const closed = new Promise((resolve) => child.on('close', resolve));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    child.stdin.write('src/a.ts\n');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    child.stdin.end('.env\n');
+    expect(await closed, stderr).toBe(1);
+    expect(stdout).toBe('.env\n');
+  });
 });
 
 describe('both checks read the one list', () => {
@@ -113,5 +135,30 @@ describe('both checks read the one list', () => {
     for (const check of [STEP_EIGHT, WORKFLOW]) {
       expect(check).not.toMatch(/grep -[vE]+ '\^\\\.env/);
     }
+  });
+
+  it('both report a check that could not run apart from files found', () => {
+    expect(CHECK_FAILED_EXIT_CODE).not.toBe(1);
+    expect(STEP_EIGHT).toContain('the never-committed check could not run');
+    expect(WORKFLOW).toContain('The never-committed check could not run');
+  });
+
+  it('step 8 blocks the commit when the check cannot run, without naming it a secret', () => {
+    const repository = createThrowawayRepository({ prefix: 'never-committed-' });
+    mkdirSync(join(repository.root, 'tooling/validate'), { recursive: true });
+    writeFileSync(
+      join(repository.root, 'tooling/validate/never-committed.mjs'),
+      `process.exitCode = ${CHECK_FAILED_EXIT_CODE};\n`,
+    );
+    repository.writeFiles({ 'src/a.ts': 'export {};\n' });
+    repository.git(['add', 'src/a.ts']);
+    const result = spawnSync('sh', ['-c', `${STEP_EIGHT}\nstep_8`], {
+      cwd: repository.root,
+      encoding: 'utf8',
+      env: gitEnvironmentWithoutInheritedRepository(),
+    });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('could not run');
+    expect(result.stdout).not.toContain('must never be committed');
   });
 });

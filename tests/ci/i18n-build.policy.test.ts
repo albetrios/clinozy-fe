@@ -110,6 +110,31 @@ describe('production i18n resource boundaries', () => {
       await server.close();
     }
   });
+
+  it('cuts `settings.json?shell` to the first-paint slice, not every panel', async () => {
+    const server = await createServer({
+      configFile: false,
+      envFile: false,
+      cacheDir: POLICY_CACHE_DIR,
+      plugins: [i18nBuild({ modeFlag: 'multi' })],
+      server: { middlewareMode: true, watch: null },
+    });
+    try {
+      const shell = await server.ssrLoadModule(
+        `${resolve('src/locales/en/settings.json')}?shell`,
+      );
+      const settings = JSON.parse(
+        readFileSync(resolve('src/locales/en/settings.json'), 'utf8'),
+      );
+      expect(shell.default).toEqual({
+        dialog: settings.dialog,
+        nav: settings.nav,
+        panels: { appearance: settings.panels.appearance },
+      });
+    } finally {
+      await server.close();
+    }
+  });
 });
 
 /**

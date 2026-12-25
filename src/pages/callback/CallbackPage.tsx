@@ -9,6 +9,7 @@ import { skipAutoGoogleSignIn } from '@/shared/auth/auto-google-sign-in.ts';
 import { stashMfaHandoff } from '@/shared/auth/mfa-handoff.ts';
 import {
   completeOAuthSignIn,
+  hasProviderAnswer,
   readOAuthCallbackParams,
   takeOAuthCallbackSignIn,
 } from '@/shared/auth/oauth-callback-sign-in.ts';
@@ -95,10 +96,16 @@ export function CallbackPage() {
        * banner and no hint that Google/GitHub had failed — and retried the same
        * broken flow. Nothing was recorded either, so the funnel showed only the
        * two success events and the drop-off was invisible (CB-1).
+       *
+       * A bare visit with nothing to restore is not a failure: it goes to `/login` quietly.
        */
       const failToLogin = (error: unknown) => {
         if (!aliveRef.current) return;
         skipAutoGoogleSignIn();
+        if (!hasProviderAnswer()) {
+          void navigate({ to: '/login', replace: true });
+          return;
+        }
         captureAnalyticsEvent(ANALYTICS_EVENTS.authOauthFailed, {
           provider: provider ?? 'unknown',
         });

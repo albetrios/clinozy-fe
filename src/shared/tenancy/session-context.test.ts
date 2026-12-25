@@ -6,6 +6,7 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 import type * as MeContextModule from '@/shared/tenancy/me-context.ts';
 import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
+import { myInvitationsQueryKey } from './my-invitations.ts';
 import { myOrganizationsQueryKey } from './my-organization-summaries.ts';
 import {
   ensureSessionContext,
@@ -104,6 +105,12 @@ describe('session-context', () => {
     await hydrateSessionContext();
     invalidateSessionContext();
     expect(queryClient.getQueryData(meContextQueryKey)).toBeUndefined();
+  });
+
+  it('invalidateSessionContext drops the previous person’s invitations', () => {
+    queryClient.setQueryData(myInvitationsQueryKey, []);
+    invalidateSessionContext();
+    expect(queryClient.getQueryData(myInvitationsQueryKey)).toBeUndefined();
   });
 
   it('resetSessionContextForTests clears cache', async () => {

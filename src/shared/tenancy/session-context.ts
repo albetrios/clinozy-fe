@@ -1,6 +1,7 @@
 import { queryClient } from '@/core/http/queryClient.ts';
 
 import { fetchMeContext, type MeContext, meContextQueryKey } from './me-context.ts';
+import { myInvitationsQueryKey } from './my-invitations.ts';
 import {
   myOrganizationsQueryKey,
   prefetchMyOrganizationSummaries,
@@ -21,12 +22,14 @@ let contextGeneration = 0;
  * me/context, and it is cached with `staleTime: 'static'`. Left behind — by a
  * cold load whose me/context failed after the list arrived, say — it would be
  * served to the next sign-in in this tab, whoever signs in. Removing the query
- * also cancels a list request still in flight.
+ * also cancels a list request still in flight. The pending invitations go for the
+ * same reason: a sign-in sends them alongside too (`startSignInReads`).
  */
 export function invalidateSessionContext(): void {
   contextGeneration += 1;
   queryClient.removeQueries({ queryKey: meContextQueryKey });
   queryClient.removeQueries({ queryKey: myOrganizationsQueryKey });
+  queryClient.removeQueries({ queryKey: myInvitationsQueryKey });
 }
 
 /**

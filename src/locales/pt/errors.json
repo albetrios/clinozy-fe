@@ -88,7 +88,11 @@
       "createSuccess": "{{name}} criado",
       "createdSwitchFailed": "{{name}} foi criada, mas não foi possível abri-la. Selecione-a no seletor de organizações.",
       "logoUpdated": "Logotipo atualizado.",
-      "logoRemoved": "Logotipo removido."
+      "logoRemoved": "Logotipo removido.",
+      "nameRequired": "O nome da organização é obrigatório",
+      "nameTooLong": "O nome da organização não pode ter mais de 100 caracteres",
+      "slugTooLong": "O URL do espaço não pode ter mais de 50 caracteres",
+      "slugFormat": "Use letras e números, com um único hífen entre eles."
     },
     "account": {
       "copyFailed": "Não foi possível copiar para a área de transferência",
@@ -121,7 +125,8 @@
       "mfa": {
         "disableFailed": "Não foi possível desativar a autenticação de dois fatores",
         "enableSuccess": "Autenticação de dois fatores ativada",
-        "disableSuccess": "Autenticação de dois fatores desativada"
+        "disableSuccess": "Autenticação de dois fatores desativada",
+        "alreadyOff": "A autenticação de dois fatores já estava desativada"
       },
       "members": {
         "updateRoleFailed": "Não foi possível atualizar a função",
@@ -147,7 +152,8 @@
         "revokeFailed": "Não foi possível revogar a chave de API",
         "createSuccess": "Chave de API criada",
         "renameSuccess": "Chave de API renomeada",
-        "revokeSuccess": "Chave de API revogada"
+        "revokeSuccess": "Chave de API revogada",
+        "turnOnSuccess": "Chave de API ativada"
       },
       "sessions": {
         "signOutFailed": "Não foi possível encerrar essa sessão",

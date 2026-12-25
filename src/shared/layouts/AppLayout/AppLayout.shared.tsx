@@ -34,7 +34,7 @@ export function SkipLink() {
   return (
     <a
       href="#main-content"
-      className="focus:bg-background focus:text-foreground sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-4 focus:underline"
+      className="focus:bg-background focus:text-foreground focus:z-page sr-only focus:not-sr-only focus:absolute focus:p-4 focus:underline"
     >
       {t(LAYOUT_KEYS.a11y.skipToMain)}
     </a>
@@ -269,7 +269,7 @@ export function MobileNav({
       // the scroll-edge fade (this nav's `::before`) and the capsule's glass.
       // The nav itself takes no taps: only the capsule does.
       data-slot="mobile-nav"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 md:hidden"
+      className="z-shell pointer-events-none fixed inset-x-0 bottom-0 md:hidden"
     >
       {/* `floating-edge`: the Sharp shape squares it, the Elevation axis owns
           its shadow. */}

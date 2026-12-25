@@ -8,12 +8,17 @@ import {
   organizationClaimOf,
   setAccessToken,
 } from '@/shared/auth/token.ts';
+import { AppError } from '@/shared/errors/AppError.ts';
+import { FRONTEND_ERROR_CODES } from '@/shared/errors/frontend-error-codes.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useOnboardingStore } from '@/shared/store/useOnboardingStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { type MeContext, meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 import type * as MyOrganizationSummariesModule from '@/shared/tenancy/my-organization-summaries.ts';
-import { myOrganizationsQueryKey } from '@/shared/tenancy/my-organization-summaries.ts';
+import {
+  fetchMyOrganizationSummaries,
+  myOrganizationsQueryKey,
+} from '@/shared/tenancy/my-organization-summaries.ts';
 import { deriveOrgContext } from '@/shared/tenancy/organization-context.ts';
 import { resetPermissionCacheForTests } from '@/shared/tenancy/organization-membership.ts';
 
@@ -103,12 +108,12 @@ function landSwitch(organizationId: string): void {
   setAccessToken(tokenFor(organizationId));
 }
 
-function seedActiveOrg(id: string) {
+function seedActiveOrg(id: string, status: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE') {
   // The token carries the active organization, and the guard chain's
   // `ensureSessionContext()` has derived the store from me/context.
   setAccessToken(tokenFor(id));
   queryClient.setQueryData(meContextQueryKey, {
-    activeOrganization: { id, slug: null, type: 'PERSONAL', status: 'ACTIVE' },
+    activeOrganization: { id, slug: null, type: 'PERSONAL', status },
     myPermissions: [],
     deploymentFlags: { personalOrganizations: true, teamOrganizations: true },
     personalOrganizationId: 'org_personal',
@@ -263,6 +268,53 @@ describe('requireOrganizationContext', () => {
     });
   });
 
+  /*
+   * The list is served from cache for the whole session, so a clinic suspended since it was
+   * fetched still reads ACTIVE there. Written over the status the switch had just stored, it
+   * let a suspended clinic's owner past the status guard and onto the no-access page.
+   */
+  describe('the status comes from me/context, not the cached list, once it names the clinic', () => {
+    it('keeps the SUSPENDED the switch answered for a clinic the cached list reads ACTIVE', async () => {
+      seedActiveOrg('org_personal');
+      switchToOrganizationMock.mockImplementation(async (id: string) => {
+        landSwitch(id);
+        const context = queryClient.getQueryData<MeContext>(meContextQueryKey);
+        if (!context) return undefined;
+        const switched = {
+          ...context,
+          activeOrganization: { ...ORG_ROWS[0], status: 'SUSPENDED' },
+        } as MeContext;
+        queryClient.setQueryData(meContextQueryKey, switched);
+        deriveOrgContext(switched);
+        return switched;
+      });
+
+      await requireOrganizationContext('acme');
+
+      expect(useOrganizationStore.getState().organizationStatus).toBe('suspended');
+      expect(thrownBy(() => requireActiveOrganization('acme'))).toSatisfy(isRedirect);
+    });
+
+    it('reads SUSPENDED from me/context when no switch is needed', async () => {
+      seedActiveOrg('org_acme', 'SUSPENDED');
+
+      await requireOrganizationContext('acme');
+
+      expect(switchToOrganizationMock).not.toHaveBeenCalled();
+      expect(useOrganizationStore.getState().organizationStatus).toBe('suspended');
+    });
+
+    it('keeps the list’s status while me/context names another organization', async () => {
+      seedActiveOrg('org_personal', 'SUSPENDED');
+      // Superseded mid-way: me/context still names the personal workspace.
+      switchToOrganizationMock.mockImplementation(async (id: string) => landSwitch(id));
+
+      await requireOrganizationContext('acme');
+
+      expect(useOrganizationStore.getState().organizationStatus).toBe('active');
+    });
+  });
+
   describe('when clinozy-be refuses the switch', () => {
     const refusal = (reason?: string) =>
       new HttpError('Forbidden', 403, '/api/v1/auth/switch-to-organization', 'POST', {
@@ -272,16 +324,73 @@ describe('requireOrganizationContext', () => {
     it('answers a revoked membership with the non-member 404, not a 403 page', async () => {
       // The cached list still names the clinic; the membership behind it is gone.
       seedActiveOrg('org_personal');
-      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      vi.mocked(fetchMyOrganizationSummaries).mockResolvedValueOnce([]);
       switchToOrganizationMock.mockRejectedValue(refusal());
 
       await expect(requireOrganizationContext('acme')).rejects.toSatisfy(isNotFound);
 
-      // The stale list goes, so the switcher stops offering the clinic.
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: myOrganizationsQueryKey });
+      // The fresh list replaces the stale one, so the switcher stops offering the clinic.
+      expect(queryClient.getQueryData(myOrganizationsQueryKey)).toEqual([]);
       // The store goes back to the organization the token still carries.
       expect(useOrganizationStore.getState().organizationId).toBe('org_personal');
-      invalidate.mockRestore();
+    });
+
+    // clinozy-be refuses a member's switch into a suspended clinic with the same reason-less
+    // 403 — and the member got the 404 a stranger gets, for a clinic they belong to. The cached
+    // list still reads ACTIVE (`staleTime: 'static'`): the clinic was suspended after it was
+    // fetched, so only a fresh list can tell.
+    it('answers a refusal into a clinic the fresh list marks SUSPENDED with the suspended error', async () => {
+      seedActiveOrg('org_personal');
+      vi.mocked(fetchMyOrganizationSummaries).mockResolvedValueOnce([
+        { ...ORG_ROWS[0], status: 'SUSPENDED' },
+      ] as Awaited<ReturnType<typeof fetchMyOrganizationSummaries>>);
+      switchToOrganizationMock.mockRejectedValue(refusal());
+
+      const thrown = await requireOrganizationContext('acme').catch(
+        (error: unknown) => error,
+      );
+
+      expect(isNotFound(thrown)).toBe(false);
+      expect(thrown).toBeInstanceOf(AppError);
+      expect(thrown).toMatchObject({
+        statusCode: 403,
+        code: FRONTEND_ERROR_CODES.ORGANIZATION_SUSPENDED,
+      });
+      // Never switched: the store stays on the organization the token still carries.
+      expect(useOrganizationStore.getState().organizationId).toBe('org_personal');
+    });
+
+    // clinozy-be closes an ARCHIVED clinic as it does a SUSPENDED one; one mapper
+    // (`toOrganizationStatus`) decides it for the guard, the store and the list alike.
+    it('answers a refusal into an ARCHIVED clinic with the suspended error too', async () => {
+      seedActiveOrg('org_personal');
+      vi.mocked(fetchMyOrganizationSummaries).mockResolvedValueOnce([
+        { ...ORG_ROWS[0], status: 'ARCHIVED' },
+      ] as Awaited<ReturnType<typeof fetchMyOrganizationSummaries>>);
+      switchToOrganizationMock.mockRejectedValue(refusal());
+
+      await expect(requireOrganizationContext('acme')).rejects.toMatchObject({
+        code: FRONTEND_ERROR_CODES.ORGANIZATION_SUSPENDED,
+      });
+    });
+
+    it('keeps the 404 for a refusal into a clinic the fresh list reads ACTIVE', async () => {
+      seedActiveOrg('org_personal');
+      switchToOrganizationMock.mockRejectedValue(refusal());
+
+      await expect(requireOrganizationContext('acme')).rejects.toSatisfy(isNotFound);
+    });
+
+    it('lets an mfa_required refusal into a suspended clinic through — still not a membership answer', async () => {
+      seedActiveOrg('org_personal');
+      vi.mocked(fetchMyOrganizationSummaries).mockResolvedValueOnce([
+        { ...ORG_ROWS[0], status: 'SUSPENDED' },
+      ] as Awaited<ReturnType<typeof fetchMyOrganizationSummaries>>);
+      const mfaRequired = refusal('mfa_required');
+      switchToOrganizationMock.mockRejectedValue(mfaRequired);
+
+      await expect(requireOrganizationContext('acme')).rejects.toBe(mfaRequired);
+      expect(fetchMyOrganizationSummaries).not.toHaveBeenCalled();
     });
 
     it('lets an mfa_required refusal through — it is not a membership answer', async () => {

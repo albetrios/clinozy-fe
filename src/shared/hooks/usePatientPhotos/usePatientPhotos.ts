@@ -4,9 +4,10 @@ import {
   useQueries,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef } from 'react';
 
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
-import { FILE_LINK_QUERY_OPTIONS } from '@/shared/api/app/file-links.ts';
+import { FILE_LINK_QUERY_OPTIONS, forgetFileLink } from '@/shared/api/app/file-links.ts';
 import {
   deletePatientPhoto,
   fetchPatientPhoto,
@@ -85,6 +86,57 @@ export function usePatientPhotos(
     total: firstPage?.total ?? null,
     albumCounts: firstPage?.albumCounts ?? null,
   };
+}
+
+/**
+ * The waits before the photos are read again for one that would not load: a dropped connection
+ * gets three tries, a file that is truly gone no endless ones.
+ */
+const FRESH_LINK_WAITS_MS = [1_000, 10_000, 60_000] as const;
+
+/** With no failure for this long the tries start over: links signed since may have lapsed. */
+const FRESH_LINK_TRIES_RESET_MS = 5 * 60_000;
+
+/**
+ * What a screen's photos call when one would not load — its signed link lapsed before the photo
+ * was scrolled to, or the connection dropped: the patient's photos are read again for fresh
+ * links. One per screen, shared by its photos, so a grid of failures is one read.
+ */
+export function useFreshPhotoLinks(patientId: string): (failedLink: string) => void {
+  const organizationId = useOrganizationId();
+  const queryClient = useQueryClient();
+  const tries = useRef({ patientId, count: 0, lastFailureAt: 0 });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+    },
+    [],
+  );
+  return useCallback(
+    (failedLink) => {
+      forgetFileLink(failedLink);
+      const now = Date.now();
+      const last = tries.current;
+      const startsOver =
+        last.patientId !== patientId ||
+        now - last.lastFailureAt > FRESH_LINK_TRIES_RESET_MS;
+      const count = startsOver ? 0 : last.count;
+      tries.current = { patientId, count, lastFailureAt: now };
+      const wait = FRESH_LINK_WAITS_MS[count];
+      if (timer.current !== null || wait === undefined) return;
+      tries.current.count = count + 1;
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        void queryClient.invalidateQueries(
+          { queryKey: patientImageQueryKeys.patient(organizationId, patientId) },
+          { cancelRefetch: false },
+        );
+      }, wait);
+    },
+    [organizationId, patientId, queryClient],
+  );
 }
 
 /** The photo as a page already read holds it — what the viewer shows while its own read runs. */

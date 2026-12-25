@@ -30,6 +30,13 @@
     "loadFailed": "No pudimos cargar tu configuración de seguridad. Inténtalo de nuevo.",
     "heading": "Seguridad",
     "description": "Autenticación en dos pasos y llaves de acceso.",
+    "teamTwoFactor": {
+      "title": "Esta clínica requiere autenticación en dos pasos",
+      "body": "Su propietario pide a todos que usen la autenticación en dos pasos. Actívala en Configuración → Seguridad: la clínica se abrirá en cuanto termines.",
+      "bodyEnabled": "Su propietario pide a todos que usen la autenticación en dos pasos. La tuya está activada, pero este inicio de sesión no la usó: vuelve a iniciar sesión con tu código para abrir la clínica.",
+      "setUp": "Configurar la autenticación en dos pasos",
+      "signInAgain": "Volver a iniciar sesión"
+    },
     "mfa": {
       "title": "Autenticación en dos pasos",
       "description": "Requiere un código de autenticador al iniciar sesión.",
@@ -54,7 +61,8 @@
       "scanHint": "Abre Google Authenticator, 1Password u otra app TOTP y escanea este código.",
       "errors": {
         "setupFailed": "No se pudo iniciar la configuración. Inténtalo de nuevo.",
-        "invalidCode": "El código no coincide. Ingresa el código actual de 6 dígitos."
+        "invalidCode": "El código no coincide. Escanea el nuevo código QR e inténtalo de nuevo.",
+        "setupExpired": "Esta configuración caducó, así que aquí tienes un nuevo código QR. Escanéalo e ingresa el código de 6 dígitos que muestre."
       }
     },
     "passkeys": {
@@ -102,8 +110,13 @@
       "verify": "Verificar",
       "verifying": "Verificando…",
       "invalid": "No coincide. Inténtalo de nuevo.",
-      "passwordRequired": "Esta acción requiere tu contraseña o un código del autenticador.",
-      "sendFailed": "No pudimos enviar el código. Inténtalo de nuevo."
+      "setUpFirst": "Esta acción necesita la autenticación en dos pasos. Configúrala primero y vuelve a intentarlo.",
+      "refusedAgain": "Esta acción necesita una confirmación más segura: tu contraseña o un código 2FA de una app que añadiste hace más de 3 días.",
+      "notSettled": "Añadiste tu app de autenticación hace menos de 3 días, así que todavía no puede confirmar esta acción. Inténtalo de nuevo cuando pasen 3 días.",
+      "sendFailed": "No pudimos enviar el código. Inténtalo de nuevo.",
+      "sendWait_one": "Acabamos de enviar un código a esta dirección. Enviaremos uno nuevo en {{count}} segundo.",
+      "sendWait_many": "Acabamos de enviar un código a esta dirección. Enviaremos uno nuevo en {{count}} segundos.",
+      "sendWait_other": "Acabamos de enviar un código a esta dirección. Enviaremos uno nuevo en {{count}} segundos."
     }
   },
   "dialog": {
@@ -144,7 +157,12 @@
       "cancelInvitePending": "Cancelando la invitación a {{email}}…",
       "movedTitle": "Los miembros ahora están en Usuarios",
       "movedBody": "Invita a personas, cambia sus roles, pausa o quítalas, y reenvía o cancela invitaciones — todo desde el Equipo.",
-      "open": "Abrir Usuarios"
+      "open": "Abrir Usuarios",
+      "status": {
+        "active": "Activo",
+        "invited": "Invitado",
+        "suspended": "Suspendido"
+      }
     },
     "roles": {
       "title": "Roles y permisos",
@@ -294,6 +312,7 @@
     "integrations": {
       "searchPlaceholder": "Buscar claves de API…",
       "webhookUrlPlaceholder": "https://example.com/hooks",
+      "webhookUrlInUse": "Otro webhook ya usa esta URL. Edita ese o introduce una URL distinta.",
       "title": "Integraciones",
       "description": "Claves de API y webhooks.",
       "descriptionApiKeysOnly": "Claves de API.",
@@ -305,6 +324,15 @@
       "apiKeysNoResultsDescription": "Ninguna clave de API coincide con tu búsqueda.",
       "apiKeyFallback": "esta clave de API",
       "addedOn": "añadida el <1></1>",
+      "apiKeyNeverExpires": "no caduca nunca",
+      "apiKeyExpiresOn": "caduca el <1></1>",
+      "apiKeyExpiredOn": "caducó el <1></1>",
+      "apiKeyTurnedOff": "Desactivada",
+      "apiKeyTurnOn": "Activar",
+      "apiKeyTurnOnAria": "Activar {{name}}",
+      "apiKeyTurnedOffNote": "Una clave desactivada no funciona. Actívala para volver a usarla.",
+      "apiKeyExpiredNote": "Una clave caducada ya no funciona. Crea una nueva y luego revócala.",
+      "apiKeyCreatorOutranks": "La creó alguien con un rol superior. Pídele que la cambie.",
       "createApiKey": "Crear clave de API",
       "createApiKeyTitle": "Crear una clave de API",
       "createApiKeyDescription": "Nombra la clave, elige qué puede hacer y cuánto dura.",
@@ -463,6 +491,13 @@
           "total": "Total",
           "status": "Estado",
           "actions": "Acciones"
+        },
+        "status": {
+          "paid": "Pagada",
+          "open": "Pendiente",
+          "void": "Anulada",
+          "draft": "Borrador",
+          "uncollectible": "Incobrable"
         }
       },
       "cancellation": {

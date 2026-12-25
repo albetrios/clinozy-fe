@@ -13,6 +13,7 @@ import type { Tone, Weekday } from '@/shared/api/app/app-schema.ts';
  * schemas and their mapping live in `@/shared/api/organization-api.ts`.
  */
 
+/** Where a membership stands: in use, not yet accepted, or closed by an admin. */
 export type MembershipStatus = 'active' | 'invited' | 'suspended';
 
 /**
@@ -120,6 +121,7 @@ export function isInvitationExpired(
   return Date.parse(invitation.expiresAt) <= now;
 }
 
+/** An organization role as the members and roles settings list it. */
 export type RoleSummary = {
   id: string;
   name: string;
@@ -154,6 +156,7 @@ export function isInvitableRole(role: Pick<RoleSummary, 'name' | 'isSystem'>): b
   return !isOwnerRole(role);
 }
 
+/** An organization API key as the settings screens list it (never including the secret). */
 export type ApiKey = {
   id: string;
   name: string;
@@ -161,13 +164,16 @@ export type ApiKey = {
   createdAt: string;
   lastUsedAt?: string;
   expiresAt?: string;
+  /** Turned off through the API: every request made with it is refused until it is turned on. */
+  isTurnedOff: boolean;
+  /** Whether this caller may change it — false when someone with a higher role made it. */
+  canManage: boolean;
 };
 
 /**
  * API key returned immediately after creation. The full `secret` is shown to the
  * user exactly once and is never retrievable again (mirrors the backend contract).
  */
-
 export type ApiKeyWithSecret = ApiKey & {
   secret: string;
 };
@@ -188,4 +194,5 @@ export const roleInputSchema = z.object({
     .array(organizationPermissionSchema)
     .min(1, 'Select at least one permission'),
 });
+/** Values the role form submits: a name, a description and the permission codes. */
 export type RoleInput = z.infer<typeof roleInputSchema>;

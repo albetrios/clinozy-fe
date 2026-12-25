@@ -1,5 +1,5 @@
-import { useNavigate } from '@tanstack/react-router';
-import { type ReactNode, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { type MouseEvent, type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
@@ -27,6 +27,12 @@ import {
 import { Bell, Settings } from '@/shared/icons/index.ts';
 import { LAYOUT_KEYS, LAYOUT_NS } from '@/shared/layouts/layout.constants.ts';
 import { NOTIFICATION_CATEGORY_LOOK } from '@/shared/notifications/category-look.ts';
+
+import {
+  type NotificationLinkTarget,
+  notificationLinkTarget,
+  pageLinkLocation,
+} from './notification-link.ts';
 
 /** Mark-all-read header action — hidden entirely when the inbox is empty. */
 function MarkAllReadButton({
@@ -70,65 +76,114 @@ function UnreadBadge({ unread }: { unread: number }) {
   );
 }
 
+// No `outline-none`: the hover fill alone is far too faint to be a keyboard's focus mark.
+const ROW_CLASS =
+  'hover:bg-muted flex w-full min-w-0 items-start gap-2.5 rounded-lg px-2.5 py-2 text-start transition-colors duration-120';
+
+/** A click that opens a new tab or window — a modifier key, or not the main button. */
+function opensElsewhere(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+  );
+}
+
+/** A row's insides: the category tile, the title with its unread dot, the body and when. */
+function NotificationRowContent({ item }: { item: Notification }) {
+  const clock = useAppClock();
+  const look = NOTIFICATION_CATEGORY_LOOK[item.category];
+  return (
+    <>
+      <span
+        className={cn(
+          'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg',
+          TONE_CLASSES[look.tone].surface,
+        )}
+        aria-hidden="true"
+      >
+        <look.icon className="size-3.5" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-2">
+          <span
+            dir="auto"
+            className={cn(
+              'text-body min-w-0 flex-1 truncate leading-[1.35]',
+              item.isRead ? 'font-medium' : 'font-semibold',
+            )}
+          >
+            {item.title}
+          </span>
+          {item.isRead ? null : (
+            <span
+              className="bg-success size-1.5 shrink-0 rounded-full"
+              aria-hidden="true"
+            />
+          )}
+        </span>
+        <span className="text-caption text-muted-foreground line-clamp-2 leading-[1.4]">
+          {item.body}
+        </span>
+        <span className="text-micro text-muted-foreground tabular-nums">
+          <time dateTime={item.createdAt}>{clock.moment(item.createdAt)}</time>
+        </span>
+      </span>
+    </>
+  );
+}
+
+/** What a row does when it is clicked. */
+interface RowActions {
+  /** A row that opens a page (a link): the click, or a middle click. */
+  onFollow: (item: Notification, event: MouseEvent<HTMLAnchorElement>) => void;
+  /** Any other row: what it opens — Settings over this page, or nothing. */
+  onSelect: (item: Notification, target: NotificationLinkTarget | null) => void;
+}
+
 /**
  * One inbox row, as an All sections row (`shell.md:43`): the category's 28px
  * tone tile, the title 13px (600 while unread, with the green unread dot), the
  * body 11.5px muted, and when — by the rooms' one time rule ("10:30 am",
- * "Yesterday 4:10 pm", "24 Sep").
+ * "Yesterday 4:10 pm", "24 Sep"). A notice that opens a page is a router link
+ * (a new tab works too); any other is a button.
  */
 function NotificationRow({
   item,
-  onClick,
-}: {
-  item: Notification;
-  onClick: (item: Notification) => void;
-}) {
-  const clock = useAppClock();
-  const look = NOTIFICATION_CATEGORY_LOOK[item.category];
+  organizationSlug,
+  onFollow,
+  onSelect,
+}: RowActions & { item: Notification; organizationSlug: string | null }) {
+  const target = notificationLinkTarget({
+    href: item.href,
+    origin: window.location.origin,
+    organizationSlug,
+  });
+  const testId = `notification-${item.id}`;
   return (
     <li>
-      <button
-        type="button"
-        data-slot="menu-item"
-        onClick={() => onClick(item)}
-        className="hover:bg-muted flex w-full min-w-0 items-start gap-2.5 rounded-lg px-2.5 py-2 text-start transition-colors duration-120 outline-none"
-        data-testid={`notification-${item.id}`}
-      >
-        <span
-          className={cn(
-            'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg',
-            TONE_CLASSES[look.tone].surface,
-          )}
-          aria-hidden="true"
+      {target?.kind === 'page' ? (
+        <Link
+          {...pageLinkLocation(target.href)}
+          data-slot="menu-item"
+          onClick={(event) => onFollow(item, event)}
+          onAuxClick={(event) => {
+            if (event.button === 1) onFollow(item, event);
+          }}
+          className={ROW_CLASS}
+          data-testid={testId}
         >
-          <look.icon className="size-3.5" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-2">
-            <span
-              dir="auto"
-              className={cn(
-                'text-body min-w-0 flex-1 truncate leading-[1.35]',
-                item.isRead ? 'font-medium' : 'font-semibold',
-              )}
-            >
-              {item.title}
-            </span>
-            {item.isRead ? null : (
-              <span
-                className="bg-success size-1.5 shrink-0 rounded-full"
-                aria-hidden="true"
-              />
-            )}
-          </span>
-          <span className="text-caption text-muted-foreground line-clamp-2 leading-[1.4]">
-            {item.body}
-          </span>
-          <span className="text-micro text-muted-foreground tabular-nums">
-            <time dateTime={item.createdAt}>{clock.moment(item.createdAt)}</time>
-          </span>
-        </span>
-      </button>
+          <NotificationRowContent item={item} />
+        </Link>
+      ) : (
+        <button
+          type="button"
+          data-slot="menu-item"
+          onClick={() => onSelect(item, target)}
+          className={ROW_CLASS}
+          data-testid={testId}
+        >
+          <NotificationRowContent item={item} />
+        </button>
+      )}
     </li>
   );
 }
@@ -140,14 +195,16 @@ function NotificationInbox({
   isError,
   isFetching,
   onRetry,
-  onItemClick,
+  organizationSlug,
+  rowActions,
 }: {
   items: Notification[] | undefined;
   isLoading: boolean;
   isError: boolean;
   isFetching: boolean;
   onRetry: () => void;
-  onItemClick: (item: Notification) => void;
+  organizationSlug: string | null;
+  rowActions: RowActions;
 }) {
   const { t } = useTranslation(LAYOUT_NS);
   return (
@@ -194,7 +251,12 @@ function NotificationInbox({
       {items && items.length > 0 ? (
         <ul className="flex flex-col gap-0.5 p-1.5" data-testid="notifications-list">
           {items.map((item) => (
-            <NotificationRow key={item.id} item={item} onClick={onItemClick} />
+            <NotificationRow
+              key={item.id}
+              item={item}
+              organizationSlug={organizationSlug}
+              {...rowActions}
+            />
           ))}
         </ul>
       ) : null}
@@ -205,7 +267,9 @@ function NotificationInbox({
 /**
  * Notification center — header bell with an unread badge that opens a **popover**
  * inbox. Each row carries a category glyph (tinted while unread), title, body, and
- * locale-formatted time; unread rows mark themselves read on click. Data: useNotifications.
+ * locale-formatted time. A click marks an unread row read and opens what the notice links to
+ * ({@link notificationLinkTarget}): a page as a router link, or Settings on one panel over this
+ * page — the bell closes, unless the page opens in a new tab. Data: useNotifications.
  */
 export function NotificationCenter({
   open: openProp,
@@ -229,6 +293,7 @@ export function NotificationCenter({
     onOpenChange?.(next);
   };
   const navigate = useNavigate();
+  const { organizationSlug } = useParams({ strict: false });
   const {
     data: items,
     isLoading,
@@ -247,13 +312,30 @@ export function NotificationCenter({
   // synchronously (agent-os/rules/fe-resilient-interactions.mdc section 1).
   const markingRef = useRef(new Set<string>());
 
-  function handleItemClick(item: Notification) {
+  function markItemRead(item: Notification) {
     if (item.isRead || markingRef.current.has(item.id)) return;
     markingRef.current.add(item.id);
     markRead.mutate(item.id, {
       onSettled: () => markingRef.current.delete(item.id),
     });
   }
+
+  /** Settings on one panel over this page, its search kept so closing comes back to it. */
+  function openSettings(hash: string) {
+    setOpen(false);
+    void navigate({ to: '.', hash, search: (previous) => previous });
+  }
+
+  const rowActions: RowActions = {
+    onFollow: (item, event) => {
+      markItemRead(item);
+      if (!opensElsewhere(event)) setOpen(false);
+    },
+    onSelect: (item, target) => {
+      markItemRead(item);
+      if (target?.kind === 'settings') openSettings(target.hash);
+    },
+  };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -314,7 +396,8 @@ export function NotificationCenter({
           onRetry={() => {
             void refetch();
           }}
-          onItemClick={handleItemClick}
+          organizationSlug={organizationSlug ?? null}
+          rowActions={rowActions}
         />
 
         {items && items.length > 0 ? (
@@ -322,14 +405,8 @@ export function NotificationCenter({
             <button
               type="button"
               data-slot="menu-item"
-              onClick={() => {
-                setOpen(false);
-                void navigate({
-                  to: '.',
-                  hash: settingsHash('account', 'notifications'),
-                });
-              }}
-              className="text-muted-foreground-strong hover:text-foreground hover:bg-muted text-caption flex w-full items-center justify-center gap-1.5 rounded-lg py-2 font-medium transition-colors outline-none"
+              onClick={() => openSettings(settingsHash('account', 'notifications'))}
+              className="text-muted-foreground-strong hover:text-foreground hover:bg-muted text-caption flex w-full items-center justify-center gap-1.5 rounded-lg py-2 font-medium transition-colors"
               data-testid="notification-settings-link"
             >
               <Settings className="size-3.5" aria-hidden="true" />

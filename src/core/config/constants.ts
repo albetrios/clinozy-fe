@@ -1,3 +1,4 @@
+/** Paths of the auth screens (login, MFA, unauthorized) that guards and the auth service redirect to. */
 export const AUTH_ROUTES = {
   LOGIN: '/login',
   MFA: '/mfa',
@@ -34,6 +35,7 @@ export const API_ENDPOINTS = {
   },
 } as const;
 
+/** Timeout, retry and backoff limits the API client applies to every request. */
 export const HTTP = {
   TIMEOUT: 30_000,
   REFRESH_TIMEOUT: 5_000,
@@ -69,6 +71,7 @@ export const SESSION = {
 // No HEADER entry: the backend scopes organization context from the signed `org`
 // claim in the access token (re-minted by /auth/switch-to-organization) — there is
 // no X-Organization-ID header and no org id in API paths.
+/** Organization-context constants: the placeholder id/slug the tenancy service sets when no real organization is resolved. */
 export const ORGANIZATION = {
   LOCALHOST_FALLBACK: 'default',
 } as const;

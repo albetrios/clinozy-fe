@@ -99,14 +99,15 @@ describe('StockTable', () => {
         .getState()
         .setPermissions(['organization:read', 'stock_item:read']);
     });
-    await user.click(await screen.findByTestId('stock-items-table-select-all'));
-    expect(screen.queryByTestId('stock-items-table-bulk-export')).not.toBeInTheDocument();
+    expect(await screen.findByText('Gauze swabs')).toBeVisible();
+    expect(screen.queryByTestId('stock-items-table-select-all')).not.toBeInTheDocument();
 
     act(() =>
       useOrganizationStore
         .getState()
         .setPermissions(['organization:read', 'stock_item:read', 'stock_item:export']),
     );
+    await user.click(await screen.findByTestId('stock-items-table-select-all'));
     expect(
       await screen.findByTestId('stock-items-table-bulk-export'),
     ).toBeInTheDocument();

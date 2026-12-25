@@ -51,7 +51,7 @@ Organization context travels in the **URL path** — there is no `X-Organization
    - `requireAuth`
    - `requireProvisionedWorkspace`
    - `requireOrganizationContext($organizationSlug)` — syncs store from URL; unknown org → **404**
-   - `requireActiveOrganization` — suspended → `…/suspended`
+   - `requireActiveOrganization` (`requireOrgStatus`) — suspended → `…/suspended`; runs **before** the gateway (`roomLeafGate` holds the order), so a suspended clinic's owner (only `organization:read` / `update`) reaches the suspended page, not the no-access one
    - `gatewayFromManifest(manifest)` — session + permission + disabled module
 5. **No personal space** — personal workspaces are off (D44): the retired `/dashboard` redirects to `/`, and a personal or missing workspace lands on the `/organization` picker (`GUARDS.OVERVIEW.md`).
 6. **Do not** call `requireFeature()` when manifest has `module` — prefer `gatewayFromManifest`.

@@ -17,7 +17,11 @@ import {
   resetConsentForTests,
 } from '@/tests/utils/consent-cookie.ts';
 
-import { initSentry, sentryTracePropagationTargets } from './sentry.ts';
+import {
+  initSentry,
+  SENTRY_FAILED_REQUEST_STATUS_CODES,
+  sentryTracePropagationTargets,
+} from './sentry.ts';
 
 vi.mock('@sentry/react', () => ({
   init: vi.fn(),
@@ -39,7 +43,11 @@ vi.mock('@sentry/react', () => ({
   withStaticSpan: <T>(callback: T) => callback,
 }));
 
-type MutableConfig = { sentryDsn: string | undefined };
+type MutableConfig = {
+  sentryDsn: string | undefined;
+  appVersion: string | undefined;
+  appBuildId: string | undefined;
+};
 const config = platformConfig as unknown as MutableConfig;
 const ROUTER = {} as AnyRouter;
 
@@ -62,7 +70,7 @@ const PATIENT_RAIL_CLICK =
   'main.flex > aside.bg-card.w-72[aria-label="Priya Sharma"] > div.flex > button.rounded-full[type="button"][title="Call Priya Sharma"]';
 
 describe('initSentry', () => {
-  const originalDsn = config.sentryDsn;
+  const { sentryDsn, appVersion, appBuildId } = config;
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -72,7 +80,7 @@ describe('initSentry', () => {
   });
 
   afterEach(() => {
-    config.sentryDsn = originalDsn;
+    Object.assign(config, { sentryDsn, appVersion, appBuildId });
   });
 
   it('is a no-op without a DSN', async () => {
@@ -81,6 +89,7 @@ describe('initSentry', () => {
     expect(Sentry.init).not.toHaveBeenCalled();
   });
 
+  // CLINOZY-FE-A kept arriving from "1.24.0" after it was resolved in "1.24.0+<build>".
   it('initializes with the full integration set when a DSN is configured', async () => {
     config.sentryDsn = 'https://key@sentry.example/1';
     answerConsentForTests(ACCEPT_ALL_CONSENT_PREFERENCES);
@@ -229,6 +238,53 @@ describe('initSentry', () => {
     expect(sent.breadcrumbs[1]?.message).toBe('/dashboard');
   });
 
+  it('reports every 5xx response but 503 — the backend reports its own overload', async () => {
+    config.sentryDsn = 'https://key@sentry.example/1';
+    await initSentry(ROUTER);
+
+    expect(Sentry.httpClientIntegration).toHaveBeenCalledWith({
+      failedRequestStatusCodes: SENTRY_FAILED_REQUEST_STATUS_CODES,
+    });
+    const reported = (status: number) =>
+      SENTRY_FAILED_REQUEST_STATUS_CODES.some(
+        ([low, high]) => status >= low && status <= high,
+      );
+    expect([500, 502, 504, 599].every(reported)).toBe(true);
+    expect(reported(503)).toBe(false);
+    expect(reported(429)).toBe(false);
+
+    const { beforeSend } = initConfig();
+    const overloaded = {
+      originalException: new HttpError('unavailable', 503, '/api/v1/x', 'GET'),
+    };
+    expect(beforeSend({ breadcrumbs: [] }, overloaded)).toBeNull();
+  });
+
+  it('observes crash and intervention reports only — never deprecations', async () => {
+    config.sentryDsn = 'https://key@sentry.example/1';
+    await initSentry(ROUTER);
+    expect(Sentry.reportingObserverIntegration).toHaveBeenCalledWith({
+      types: ['crash', 'intervention'],
+    });
+  });
+
+  it("ignores Cloudflare Turnstile's own console lines — the widget's error-callback drives the UI", async () => {
+    config.sentryDsn = 'https://key@sentry.example/1';
+    await initSentry(ROUTER);
+    const patterns = initConfig().ignoreErrors as RegExp[];
+    const ignored = (message: string) =>
+      patterns.some((pattern) => pattern.test(message));
+
+    expect(ignored('[Cloudflare Turnstile] Error: 110200.')).toBe(true);
+    expect(ignored('[Cloudflare Turnstile] Error: 300030.')).toBe(true);
+    expect(
+      ignored(
+        '[Cloudflare Turnstile] Ignored message from unexpected source for event: food.',
+      ),
+    ).toBe(true);
+    expect(ignored('TypeError: Turnstile is not defined')).toBe(false);
+  });
+
   it('beforeSend strips the query from an httpClient 5xx event and its breadcrumbs (SEC-01)', async () => {
     config.sentryDsn = 'https://key@sentry.example/1';
     await initSentry(ROUTER);
@@ -270,16 +326,16 @@ describe('initSentry', () => {
           url: 'https://api.x.dev/api/v1/app/contacts?q=Priya&limit=8',
           queryKey: 'app,contacts',
           method: 'GET',
-          status: 503,
+          status: 500,
         },
         contexts: {
           HttpError: {
             url: 'https://api.x.dev/api/v1/app/contacts?q=Priya',
-            status: 503,
+            status: 500,
           },
         },
       },
-      { originalException: new HttpError('Internal error', 503, '/x', 'GET') },
+      { originalException: new HttpError('Internal error', 500, '/x', 'GET') },
     ) as { extra: { url: string } };
 
     expect(JSON.stringify(sent)).not.toContain('Priya');

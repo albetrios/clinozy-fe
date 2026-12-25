@@ -50,7 +50,7 @@ LOG_TAG="install-node"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 # .nvmrc may pin a bare major (`24`), a major.minor (`24.19`), or an exact
-# major.minor.patch (`24.21.0` — what this repo pins today, the latest 24 LTS).
+# major.minor.patch (`24.23.0` — what this repo pins today, the latest 24 LTS).
 # Only an exact version yields a tarball URL, so anything less specific is
 # resolved against the dist index to the newest matching release. This is what keeps .nvmrc authoritative instead
 # of decorative: hardcoding a version here would silently drift from the pin.

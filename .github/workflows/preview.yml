@@ -23,6 +23,11 @@ name: Preview build
 #
 # A closed PR runs the `closed` job only, so preview-deploy.yml sees a finished run and tears the
 # preview down. Path-filtered so a docs-only PR does not spend a build.
+#
+# PAUSE SWITCH: previews are on. Setting the repository variable PREVIEW_DEPLOYS_ENABLED to 'false'
+# (Settings → Secrets and variables → Actions → Variables) stops every job here and
+# preview-deploy.yml's deploy, so no PR builds, deploys or comments on Netlify; development
+# (post-merge-ci.yml) and production (release-deploy.yml) deploy as before.
 
 on:
   pull_request:
@@ -54,7 +59,9 @@ jobs:
   build:
     name: Build preview
     # Fork and Dependabot PRs get no preview (preview-deploy.yml publishes neither): no build.
+    # PREVIEW_DEPLOYS_ENABLED='false' pauses PR previews (see the header).
     if: >-
+      vars.PREVIEW_DEPLOYS_ENABLED != 'false' &&
       github.event.action != 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
@@ -165,7 +172,7 @@ jobs:
   closed:
     name: Preview closed
     # preview-deploy.yml reads a finished run for a closed PR as "tear the preview down".
-    if: github.event.action == 'closed'
+    if: vars.PREVIEW_DEPLOYS_ENABLED != 'false' && github.event.action == 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}

@@ -6,6 +6,7 @@ const STRIPE_RETURN_PARAMS = [
   'redirect_status',
 ] as const;
 
+/** Stripe redirect query params (intent client secrets and redirect status) read after a 3DS / SCA return. */
 export interface StripeBillingReturnParams {
   paymentIntentClientSecret: string | null;
   setupIntentClientSecret: string | null;
@@ -65,6 +66,7 @@ export function stripeReturnCleanupNavigation() {
   } as const;
 }
 
+/** Builds the URL Stripe redirects back to after confirmation: the current page with the billing settings hash. */
 export function stripeBillingReturnUrl(): string {
   if (typeof window === 'undefined') return '#settings/account/billing';
   return `${window.location.origin}${window.location.pathname}${window.location.search}#settings/account/billing`;

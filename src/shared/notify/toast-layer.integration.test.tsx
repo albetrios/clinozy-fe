@@ -38,7 +38,7 @@ vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
  */
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-/** Sonner's toaster `z-index` — the host it renders into, and the immediate host's `z-[…]`. */
+/** Sonner's toaster `z-index` — the host it renders into, and the immediate host's `z-toast`. */
 const TOAST_LAYER = 999_999_999;
 
 /** Every `.tsx` under `src/`, tests aside. */
@@ -52,15 +52,15 @@ function sourceFiles(dir = join(ROOT, 'src')): string[] {
 
 /**
  * A layer's z-index: computed when a stylesheet declares it (Sonner injects
- * its own), else read off the Tailwind utility — jsdom compiles no Tailwind.
+ * its own), else read off the layer utility (`z-overlay` → `--z-index-overlay` in
+ * `index.css`) — jsdom compiles no Tailwind.
  */
 function zIndexOf(element: Element): number {
   const computed = Number.parseInt(getComputedStyle(element).zIndex, 10);
   if (Number.isFinite(computed)) return computed;
-  const utility = /(?:^|\s)z-(?:\[(\d+)\]|(\d+))(?=\s|$)/.exec(
-    element.getAttribute('class') ?? '',
-  );
-  return Number(utility?.[1] ?? utility?.[2] ?? Number.NaN);
+  const layer = /(?:^|\s)z-([a-z]+)(?=\s|$)/.exec(element.getAttribute('class') ?? '');
+  const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
+  return Number.parseInt(css.split(`--z-index-${layer?.[1]}:`)[1] ?? '', 10);
 }
 
 /** The confirm frame at `md` and up: the end panel, "Keep it" focused. */

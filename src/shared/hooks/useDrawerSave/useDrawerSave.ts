@@ -8,15 +8,13 @@ import {
   RECORD_DRAWER_KEYS,
   RECORD_DRAWER_NS,
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
-import {
-  apiErrorReason,
-  mapApiError,
-  notifyError,
-} from '@/shared/errors/errorHandler.ts';
+import { mapApiError, notifyError } from '@/shared/errors/errorHandler.ts';
 import {
   type HttpError,
   isClientRefusal,
   isHttpError,
+  isRecordChanged,
+  isStillInFlight,
 } from '@/shared/errors/HttpError.ts';
 import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -85,7 +83,7 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
 
   const refused = (error: unknown) => {
     setSaveState('idle');
-    if (apiErrorReason(error) === 'record_changed') {
+    if (isRecordChanged(error)) {
       // Someone else saved first: our own words (the server's detail names a user id and a
       // time — `mapApiError` maps the reason), and a way to load what they saved.
       notifyError(error, {
@@ -138,7 +136,8 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
     try {
       onDone(await write(another), another);
     } catch (error) {
-      if (isClientRefusal(error)) {
+      // `conflict_in_flight` is no refusal: the first send of this save has not answered yet.
+      if (isClientRefusal(error) && !isStillInFlight(error)) {
         refused(error);
         return;
       }

@@ -109,7 +109,8 @@ done
 # ── 5. Strict test colocation: every unit folder ships a test ──
 # Components, forms, hooks, dialogs, and stores are folder-per-unit; the unit
 # is incomplete without its colocated *.test.* (fe-file-structure.mdc).
-for unit in $(find src/pages src/shared -type d 2>/dev/null | sort); do
+# Dot-folders (an editor's or agent's own `.claude/`, `.cache/`) are never unit folders.
+for unit in $(find src/pages src/shared -type d -not -path '*/.*' 2>/dev/null | sort); do
   case "$(basename "$(dirname "$unit")")" in
     components|forms|hooks|dialogs|store) : ;;
     *) continue ;;

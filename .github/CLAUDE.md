@@ -54,9 +54,9 @@ it locally via `pnpm run validate:lockfile` (see `agent-os/skills/fe-platform-hy
 
 ## Git branch naming
 
-Working branches are `<type>/<short-description>`; `main` is the only long-lived branch. Enforced by [`.husky/pre-push`](../.husky/pre-push) (rule: `agent-os/rules/fe-git-branch-naming.mdc`, owner: **fe-code-quality-security**).
+Working branches are `<type>/<short-description>`; `main` is the only long-lived branch. Enforced by [`.husky/pre-push`](../.husky/pre-push) (rule: `agent-os/rules/fe-git-branch-naming.mdc`, owner: **fe-code-quality-security**). Agent session branches (`claude/*`, `codex/*`) are refused three times over: pre-push will not push one, the guard hook (`agent-os/hooks/_fe-guard-rules.mjs`) denies creating, renaming to or pushing one, and the GitHub ruleset [`rulesets/agent-branch-names.json`](rulesets/agent-branch-names.json) refuses creating one on the server (applied by `pnpm github:sync`).
 
-**AI web sessions start on a throwaway name.** Claude Code web assigns `claude/<platform-slug>` (e.g. `claude/session-request-wx3euu`) before the container boots. The slug is generated platform-side and is **not configurable from this repo** — no file here changes it. Rename it to a meaningful name rather than shipping it.
+**AI web sessions start on a throwaway name.** Claude Code web assigns `claude/<platform-slug>` (e.g. `claude/session-request-wx3euu`) before the container boots. The slug is generated platform-side and is **not configurable from this repo** — no file here changes it. Rename it to a meaningful name before the first push — it cannot be pushed as is.
 
 **Name the branch before the first push.** The cloud git proxy accepts a push to _any_ branch name but **rejects every form of delete** (`git push --delete`, `git push :ref`, and `DELETE /git/refs/...` → 403, even for a ref that does not exist). A `claude/*` branch that has already been pushed therefore cannot be cleaned up from inside the session. Renaming first means the throwaway name never reaches the remote:
 
@@ -65,7 +65,7 @@ git branch -m docs/branch-naming-guidance      # rename in place, BEFORE any pus
 git push -u origin docs/branch-naming-guidance
 ```
 
-Already pushed as `claude/*`? Leave it — it disappears when the PR squash-merges. Never open a second PR just to fix a branch name.
+Already pushed as `claude/*` (from before this rule)? Leave it — it disappears when the PR squash-merges; a new `claude/*` or `codex/*` push is refused. Never open a second PR just to fix a branch name.
 
 **Deriving the name** — `<type>` is the change's conventional-commit type (`feat`, `feature`, `fix`, `hotfix`, `chore`, `ci`, `docs`, `refactor`, `test`, `perf`, `build`, `style`, `revert`, matching the accepted-prefix regex in `.husky/pre-push`); `<short-description>` is kebab-case, 2–5 words, ≤ 40 chars, naming the change itself (never a ticket id or a date). Keep it aligned with the commit subject and PR title.
 

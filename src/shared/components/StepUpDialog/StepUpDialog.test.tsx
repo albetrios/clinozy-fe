@@ -2,6 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
@@ -143,11 +144,52 @@ describe('StepUpDialog', () => {
     expect(onVerified).toHaveBeenCalledTimes(1);
   });
 
-  it('never offers the email code for destructive actions (allowEmailCode=false)', async () => {
-    renderDialog({ allowEmailCode: false });
-    expect(await screen.findByTestId('step-up-password')).toBeInTheDocument();
-    await waitFor(() => expect(listAuthMethods).toHaveBeenCalled());
+  it('sends an account with no password and no 2FA to set two-factor up, for an action the email code cannot open', async () => {
+    // Regression: it drew a password box for a password that does not exist.
+    const onOpenChange = vi.fn();
+    const user = userEvent.setup();
+    const { onVerified, router } = renderDialog({ allowEmailCode: false, onOpenChange });
+
+    const notice = await screen.findByTestId('step-up-set-up-first');
+    expect(notice).toHaveTextContent(/two-factor/i);
+    expect(screen.queryByTestId('step-up-password')).not.toBeInTheDocument();
     expect(sendCode).not.toHaveBeenCalled();
+
+    await user.click(screen.getByTestId('step-up-set-up'));
+    await waitFor(() =>
+      expect(router.state.location.hash).toBe('settings/account/security'),
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onVerified).not.toHaveBeenCalled();
+    expect(stepUpWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('waits out a refused send and sends again by itself', async () => {
+    sendCode.mockRejectedValueOnce(
+      new HttpError('Too many requests', 429, '/x', 'POST', {}, 1),
+    );
+    renderDialog();
+
+    expect(await screen.findByTestId('step-up-error')).toHaveTextContent(
+      /fresh one in 1 second\./,
+    );
+    expect(sendCode).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(sendCode).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(await screen.findByTestId('step-up-sent-to')).toBeInTheDocument();
+    expect(screen.queryByTestId('step-up-error')).not.toBeInTheDocument();
+  });
+
+  it('forgets the wait when it closes', async () => {
+    sendCode.mockRejectedValueOnce(
+      new HttpError('Too many requests', 429, '/x', 'POST', {}, 1),
+    );
+    const { unmount } = renderDialog();
+    await screen.findByTestId('step-up-error');
+
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(sendCode).toHaveBeenCalledTimes(1);
   });
 
   it('shows an inline error and keeps the dialog open when verification fails', async () => {
@@ -240,7 +282,7 @@ describe('StepUpDialog', () => {
 
     const resend = await screen.findByTestId('step-up-resend');
     // The auto-send already fired once for this open.
-    expect(sendCode).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(sendCode).toHaveBeenCalledTimes(1));
 
     act(() => {
       resend.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -249,7 +291,9 @@ describe('StepUpDialog', () => {
 
     // Still the auto-send only: a send was already in flight.
     expect(sendCode).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('step-up-resend')).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() =>
+      expect(screen.getByTestId('step-up-resend')).toHaveAttribute('aria-busy', 'true'),
+    );
 
     await act(async () => release?.({}));
   });

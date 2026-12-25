@@ -15,6 +15,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createThrowawayRepository } from '../../tooling/ci/throwaway-repository.mjs';
+
 // fe-session-start.mjs runs on startup and resume only, and puts the 16 KB skill-routing map
 // in on startup: a resumed conversation already holds it.
 
@@ -71,6 +73,23 @@ describe('agent-os/hooks/fe-session-start.mjs', () => {
     expect(resume).not.toContain(map);
     expect(resume).toContain('already earlier in this conversation');
     expect(resume.length).toBeLessThan(startup.length / 10);
+  });
+
+  it('a session on an agent branch is told to rename it before the first push', () => {
+    const rename =
+      'rename it with `git branch -m <type>/<short-description>` before the first push';
+    expect(context('startup')).not.toContain(rename);
+    // The session's repository, built by the one throwaway-repository fixture; HEAD then names
+    // each branch under test.
+    const repository = createThrowawayRepository({ directory: root });
+    for (const branch of ['claude/session-request-wx3euu', 'codex/fix-login']) {
+      repository.git(['symbolic-ref', 'HEAD', `refs/heads/${branch}`]);
+      expect(context('startup')).toContain(
+        `- This session is on ${branch}: ${rename} — pre-push, the guard hook and GitHub refuse claude/* and codex/*.`,
+      );
+    }
+    repository.git(['symbolic-ref', 'HEAD', 'refs/heads/fix/y']);
+    expect(context('resume')).not.toContain(rename);
   });
 
   it('a local session leaves the dev server to the developer', () => {

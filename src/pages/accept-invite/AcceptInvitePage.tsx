@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { organizationHome } from '@/lib/routes/index.ts';
+import { organizationHome, organizationPicker } from '@/lib/routes/index.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { getAccessToken } from '@/shared/auth/token.ts';
 import { EmptyState, EmptyStateAction } from '@/shared/components/EmptyState/index.ts';
@@ -10,8 +10,9 @@ import { PublicCard } from '@/shared/components/PublicFrame/index.ts';
 import { Spinner } from '@/shared/components/ui/spinner.tsx';
 import { SectionErrorBoundary } from '@/shared/components/WidgetErrorBoundary/index.ts';
 import { reportError } from '@/shared/errors/errorHandler.ts';
-import { HttpError } from '@/shared/errors/HttpError.ts';
+import { HttpError, isClientRefusal } from '@/shared/errors/HttpError.ts';
 import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
+import { isRateLimitError } from '@/shared/errors/rate-limit.ts';
 import { useConsumedSearchToken } from '@/shared/hooks/useConsumedSearchToken/index.ts';
 import { CheckCircle, XCircle } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -37,10 +38,21 @@ import {
  */
 type Status = 'accepting' | 'success' | 'partial' | 'error';
 
+/** What the card says of a refused or failed accept. */
+interface InviteProblem {
+  message: string;
+  /**
+   * Whether asking again can work: a dropped connection, a 5xx, a 429. An expired, revoked,
+   * unknown or someone else's invitation gets the same answer every time.
+   */
+  canRetry: boolean;
+  /** Whether the person is still signed in: their way on is their clinics, not the sign-in page. */
+  signedIn: boolean;
+}
+
 interface InviteStatusCardProps {
   status: Status;
-  error: string | null;
-  canRetry: boolean;
+  problem: InviteProblem | null;
   isRetrying: boolean;
   onRetry: () => void;
 }
@@ -57,14 +69,22 @@ const INVITE_STATUS_TONES: Readonly<Record<Status, Tone>> = {
   error: 'blush',
 };
 
+/** Where the problem card leads: the person's clinics while signed in, else the sign-in page. */
+function wayOnOf(problem: InviteProblem | null) {
+  return problem?.signedIn
+    ? { link: organizationPicker(), label: AUTH_KEYS.organizationPicker.heading }
+    : { link: { to: '/login' } as const, label: AUTH_KEYS.common.goToSignIn };
+}
+
 function InviteStatusCard({
   status,
-  error,
-  canRetry,
+  problem,
   isRetrying,
   onRetry,
 }: Readonly<InviteStatusCardProps>) {
   const { t } = useTranslation(AUTH_NS);
+  const canRetry = problem?.canRetry ?? false;
+  const wayOn = wayOnOf(problem);
 
   let icon: ReactNode = <XCircle data-testid={ACCEPT_INVITE_TEST_IDS.error} />;
   if (status === 'accepting') {
@@ -73,7 +93,7 @@ function InviteStatusCard({
     icon = <CheckCircle data-testid={ACCEPT_INVITE_TEST_IDS.success} />;
   }
 
-  let description: ReactNode = error;
+  let description: ReactNode = problem?.message;
   if (status === 'accepting') description = t(AUTH_KEYS.acceptInvite.accepting);
   else if (status === 'success') description = t(AUTH_KEYS.acceptInvite.success);
   else if (status === 'partial') description = t(AUTH_KEYS.acceptInvite.switchFailed);
@@ -109,9 +129,9 @@ function InviteStatusCard({
               <EmptyStateAction
                 asChild
                 variant={canRetry ? 'outline' : 'default'}
-                data-testid={ACCEPT_INVITE_TEST_IDS.login}
+                data-testid={ACCEPT_INVITE_TEST_IDS.wayOn}
               >
-                <Link to="/login">{t(AUTH_KEYS.common.goToSignIn)}</Link>
+                <Link {...wayOn.link}>{t(wayOn.label)}</Link>
               </EmptyStateAction>
             </div>
           ) : undefined
@@ -149,7 +169,7 @@ export function AcceptInvitePage() {
   );
   const navigate = useNavigate();
   const [status, setStatus] = useState<Status>('accepting');
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<InviteProblem | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
   const inFlightRef = useRef<Promise<void> | null>(null);
   const startedRef = useRef(false);
@@ -235,7 +255,11 @@ export function AcceptInvitePage() {
         recoverThroughLogin();
         return;
       }
-      setError(mapFrontendError(err));
+      setProblem({
+        message: mapFrontendError(err),
+        canRetry: !isClientRefusal(err) || isRateLimitError(err),
+        signedIn: getAccessToken() !== null,
+      });
       setStatus('error');
     }
   }, [invitationId, invitationToken, navigate, redirectAfterDelay, t]);
@@ -260,7 +284,7 @@ export function AcceptInvitePage() {
   const handleRetry = useCallback(() => {
     if (inFlightRef.current) return;
     setIsRetrying(true);
-    setError(null);
+    setProblem(null);
     setStatus('accepting');
     void runAccept();
   }, [runAccept]);
@@ -307,8 +331,7 @@ export function AcceptInvitePage() {
       >
         <InviteStatusCard
           status={status}
-          error={error}
-          canRetry
+          problem={problem}
           isRetrying={isRetrying}
           onRetry={handleRetry}
         />
