@@ -312,6 +312,22 @@ describe('uploadFile', () => {
     expect(postMock).toHaveBeenCalledTimes(1);
   });
 
+  it('stops when the switch lands during the confirm: the next request would carry its token', async () => {
+    setAccessToken(tokenFor('org_clinicaaaaaaaaaaaaaaaa'));
+    postMock.mockResolvedValueOnce({ data: PRESIGN }).mockImplementationOnce(async () => {
+      setAccessToken(tokenFor('org_clinicbbbbbbbbbbbbbbbb'));
+      return { data: { id: PRESIGN.id, status: 'UPLOADED' } };
+    });
+
+    await expect(
+      uploadFile({
+        file: logoFile(),
+        purpose: 'organization-file',
+        organizationId: 'org_clinicaaaaaaaaaaaaaaaa',
+      }),
+    ).rejects.toMatchObject({ code: FRONTEND_ERROR_CODES.WORKSPACE_SWITCHED });
+  });
+
   it('throws when confirm comes back as anything other than UPLOADED', async () => {
     confirmsAs('FAILED');
 
