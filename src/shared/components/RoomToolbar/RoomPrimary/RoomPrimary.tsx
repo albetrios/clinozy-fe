@@ -157,7 +157,7 @@ export function RoomPrimary({ action, menu, secondary, testIdPrefix }: RoomPrima
       <div
         data-slot="fab"
         data-testid={ids.fab}
-        className="fixed end-4 bottom-[calc(var(--floating-bottom-offset,0rem)+1rem+env(safe-area-inset-bottom,0rem)+var(--floating-notice-height,0rem))] z-36 flex items-center gap-2"
+        className="z-bar fixed end-4 bottom-[calc(var(--floating-bottom-offset,0rem)+1rem+env(safe-area-inset-bottom,0rem)+var(--floating-notice-height,0rem))] flex items-center gap-2"
       >
         {secondary ? (
           <Button

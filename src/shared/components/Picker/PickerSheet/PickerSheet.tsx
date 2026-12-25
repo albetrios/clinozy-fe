@@ -79,7 +79,7 @@ export interface PickerSheetProps {
  * and the 260ms `sheet-up` rise; its title is sr-only because the design draws
  * none. Both surfaces are modal, so an outside click or tap closes it without
  * reaching what is underneath — the design's "Close list" / "Close filters"
- * layer. Both open at the overlays' own z-50 and stack by portal order, so a
+ * layer. Both open at the overlays' own layer and stack by portal order, so a
  * list inside a drawer or a dialog lands on top of it.
  */
 export function PickerSheet({

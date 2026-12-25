@@ -134,7 +134,7 @@ export function PublicSkipLink({ mainId = 'main-content' }: { mainId?: string })
   return (
     <a
       href={`#${mainId}`}
-      className="focus:bg-background focus:text-foreground sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-4 focus:underline"
+      className="focus:bg-background focus:text-foreground focus:z-page sr-only focus:not-sr-only focus:absolute focus:p-4 focus:underline"
     >
       {t(LAYOUT_KEYS.a11y.skipToMain)}
     </a>

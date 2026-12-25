@@ -29,7 +29,7 @@ function DrawerOverlay({
     <DrawerPrimitive.Overlay
       data-slot="drawer-overlay"
       className={cn(
-        'data-[state=open]:animate-backdrop-in! bg-overlay/50 fixed inset-0 z-50 data-[state=closed]:animate-none!',
+        'data-[state=open]:animate-backdrop-in! bg-overlay/50 z-overlay fixed inset-0 data-[state=closed]:animate-none!',
         className,
       )}
       {...props}
@@ -54,7 +54,7 @@ function DrawerContent({
       <DrawerPrimitive.Content
         data-slot="drawer-content"
         className={cn(
-          'group/drawer-content bg-background data-[state=open]:animate-sheet-up! fixed z-50 flex h-auto flex-col data-[state=closed]:animate-none!',
+          'group/drawer-content bg-background data-[state=open]:animate-sheet-up! z-overlay fixed flex h-auto flex-col data-[state=closed]:animate-none!',
           'data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-0 data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[80vh] data-[vaul-drawer-direction=bottom]:rounded-t-lg data-[vaul-drawer-direction=bottom]:border-t',
           className,
         )}

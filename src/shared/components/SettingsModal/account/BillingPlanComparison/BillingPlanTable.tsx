@@ -34,7 +34,7 @@ const CELL = 'px-3 py-2.5';
  * box lets the picker scroll it (`md:overflow-visible`). The picker's scroll box has no padding of
  * its own (it would inset where the row may rest), so the row sits flush with its edge.
  */
-const STICKY_HEAD = 'sticky top-0 z-20 shadow-xs';
+const STICKY_HEAD = 'sticky top-0 z-15 shadow-xs';
 /**
  * Each plan's column, all one width: a column takes its share of the table's width by its own,
  * so equal widths keep the plans even whatever their heads hold (the current one's pill).
@@ -150,7 +150,7 @@ export function BillingPlanTable({ plans, currentPlanId }: BillingPlanTableProps
         <thead>
           <tr>
             {/* The corner sticks both ways, above the head row and the row names. */}
-            <td className={cn(ROW_HEAD, STICKY_HEAD, 'z-30 py-3')} />
+            <td className={cn(ROW_HEAD, STICKY_HEAD, 'z-20 py-3')} />
             {plans.map((plan) => {
               const current = plan.id === currentPlanId;
               return (

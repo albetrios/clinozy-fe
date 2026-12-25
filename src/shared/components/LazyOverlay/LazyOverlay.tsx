@@ -73,7 +73,7 @@ export interface LazyOverlayProps {
  * card and the skeleton each wrap themselves in the same plain div.
  */
 const SCRIM_CLASS =
-  'bg-overlay/50 fixed inset-0 z-50 flex items-center justify-center p-4';
+  'bg-overlay/50 fixed inset-0 z-overlay flex items-center justify-center p-4';
 
 function OverlayScrim({ children }: { children: ReactNode }) {
   return <div className={SCRIM_CLASS}>{children}</div>;
@@ -293,7 +293,7 @@ function LazyOverlayError({
  *
  * **A stalled chunk fetch is not a failed one.** It never rejects, so the error
  * boundary below never fires and its Retry/Close card never renders; the
- * `fixed inset-0 z-50` scrim just sits there. Because every trigger hides
+ * `fixed inset-0 z-overlay` scrim just sits there. Because every trigger hides
  * itself while its overlay is open (Appearance has no always-registered ⌘K
  * toggle the way the command palette does), that scrim WAS the entire UI until
  * the import settled — one hung CDN request locked the app with no keyboard and
@@ -333,7 +333,7 @@ function LazyOverlayPending({
     <>
       {children}
       {onDismiss && control ? (
-        // Above the z-50 scrim, and pinned to the viewport rather than to the
+        // Above the scrim, and pinned to the viewport rather than to the
         // caller's `pending` node — that node is an arbitrary ReactNode this
         // component cannot reach into to place a control.
         <button
@@ -348,7 +348,7 @@ function LazyOverlayPending({
           data-slot="button"
           className={cn(
             closeControlClassName,
-            'bg-background/90 fixed end-4 top-4 z-[60] border',
+            'bg-background/90 z-alert fixed end-4 top-4 border',
           )}
         >
           <X className="size-4" aria-hidden="true" />

@@ -404,6 +404,7 @@ export function PhotoCompare({ ids, dayLabel, onRemove, onClose }: PhotoCompareP
           ref={contentRef}
           aria-describedby={undefined}
           data-testid={PHOTO_COMPARE_TEST_IDS.root}
+          data-slot="photo-viewer"
           data-surface="light-pinned"
           data-layout={layout}
           data-zoom={mode}
@@ -413,7 +414,7 @@ export function PhotoCompare({ ids, dayLabel, onRemove, onClose }: PhotoCompareP
           }}
           onPointerDownOutside={(event) => event.preventDefault()}
           onKeyDown={onKeyDown}
-          className="bg-overlay/94 text-canvas animate-fade fixed inset-0 z-[96] grid grid-rows-[3.5rem_minmax(0,1fr)] outline-none md:grid-rows-[3.5rem_minmax(0,1fr)_3rem]"
+          className="bg-overlay/94 text-canvas animate-fade z-viewer fixed inset-0 grid grid-rows-[3.5rem_minmax(0,1fr)] outline-none md:grid-rows-[3.5rem_minmax(0,1fr)_3rem]"
         >
           <div className="bg-overlay/60 flex min-w-0 items-center gap-3 px-4">
             <span className="flex min-w-0 flex-col gap-0.5">

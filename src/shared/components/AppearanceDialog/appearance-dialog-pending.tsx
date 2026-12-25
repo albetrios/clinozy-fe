@@ -42,7 +42,7 @@ export function AppearanceDialogPending({ onClose }: { onClose: () => void }) {
         aria-hidden="true"
         data-slot="sheet-overlay"
         onClick={onClose}
-        className="bg-overlay/45 animate-backdrop-in fixed inset-0 z-50"
+        className="bg-overlay/45 animate-backdrop-in z-overlay fixed inset-0"
       />
       {/* A named region, busy: the drawer, still loading. */}
       <section
@@ -51,7 +51,7 @@ export function AppearanceDialogPending({ onClose }: { onClose: () => void }) {
         data-slot="sheet-content"
         data-testid={APPEARANCE_TEST_IDS.pending}
         className={cn(
-          'bg-background text-foreground animate-drawer-in fixed inset-y-0 end-0 z-50 flex w-full flex-col',
+          'bg-background text-foreground animate-drawer-in z-overlay fixed inset-y-0 end-0 flex w-full flex-col',
           APPEARANCE_PENDING_WIDTH_CLASS,
         )}
       >
