@@ -52,12 +52,8 @@ function InvoicesTable({ invoices }: { invoices: BillingInvoice[] }) {
         accessorKey: 'status',
         header: t(INVOICE_KEYS.columns.status),
         cell: ({ row }) => (
-          <TonePill
-            tone={invoiceStatusTone(row.original.status)}
-            dot
-            className="capitalize"
-          >
-            {row.original.status}
+          <TonePill tone={invoiceStatusTone(row.original.status)} dot>
+            {t(INVOICE_KEYS.status[row.original.status])}
           </TonePill>
         ),
       },

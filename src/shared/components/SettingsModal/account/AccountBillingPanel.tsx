@@ -51,6 +51,7 @@ import {
   useSubscription,
 } from '@/shared/hooks/useSubscription/index.ts';
 import { notify } from '@/shared/notify/index.ts';
+import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
 const BILLING_KEYS = SETTINGS_KEYS.panels.billing;
 
@@ -179,7 +180,12 @@ function BillingContent({ sub, plans }: BillingContentProps) {
   const showBillingExtras = stripeEnabled && Boolean(sub);
 
   async function refreshBilling() {
-    await queryClient.invalidateQueries({ queryKey: billingQueryKeys.all });
+    // me/context carries the plan's hold on the clinic: the read-only notice goes once it is paid.
+    await Promise.all(
+      [billingQueryKeys.all, meContextQueryKey].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
   }
 
   /**
@@ -227,14 +233,18 @@ function BillingContent({ sub, plans }: BillingContentProps) {
    * confirm's button, where a rejection is an unhandled promise and nothing else —
    * no toast, no rollback, no clue.
    */
-  async function handlePlanSelect(planId: string): Promise<boolean> {
+  async function handlePlanSelect(plan: BillingPlan): Promise<boolean> {
     // A second plan cannot be chosen while the first switch is still running;
     // the ref-based guard in `useAppMutation` would silently join it to the
     // first, charging for a plan the user did not press.
     if (pendingPlanId !== null) return false;
-    setPendingPlanId(planId);
+    setPendingPlanId(plan.id);
     try {
-      const updated = await selectPlan.mutateAsync({ planId, billingCycle });
+      const updated = await selectPlan.mutateAsync({
+        planId: plan.id,
+        planName: plan.name,
+        billingCycle,
+      });
       if (updated.status !== 'incomplete' || !stripeEnabled) return true;
       // The plan change itself went through — a payment step that will not
       // start is a separate failure, and needs to say so.
@@ -266,7 +276,7 @@ function BillingContent({ sub, plans }: BillingContentProps) {
     const done =
       sub && isFreePlan(confirmTarget)
         ? await endPaidPlan(sub.id)
-        : await handlePlanSelect(confirmTarget.id);
+        : await handlePlanSelect(confirmTarget);
     if (!done) return;
     setConfirmPlanId(null);
     setPickerOpen(false);
