@@ -161,6 +161,10 @@ export type ApiKey = {
   createdAt: string;
   lastUsedAt?: string;
   expiresAt?: string;
+  /** Turned off through the API: every request made with it is refused until it is turned on. */
+  isTurnedOff: boolean;
+  /** Whether this caller may change it — false when someone with a higher role made it. */
+  canManage: boolean;
 };
 
 /**

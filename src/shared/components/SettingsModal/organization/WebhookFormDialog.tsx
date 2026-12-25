@@ -22,6 +22,7 @@ import {
 } from '@/shared/components/SettingsModal/settings.constants.ts';
 import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
 import { mapApiError } from '@/shared/errors/errorHandler.ts';
+import { apiErrorReason } from '@/shared/errors/HttpError.ts';
 import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useWebhookEvents } from '@/shared/hooks/useWebhookEvents/index.ts';
 import { useCreateWebhook, useUpdateWebhook } from '@/shared/hooks/useWebhooks/index.ts';
@@ -32,6 +33,9 @@ import { Zap } from '@/shared/icons/index.ts';
  * takes the everyday 680px (`_patterns.md:28`).
  */
 const WEBHOOK_FORM_PROFILE = { fieldCount: 2, hasHeavyField: true } as const;
+
+/** clinozy-be's `reason` on the 409 for a URL another webhook of the clinic already has. */
+const WEBHOOK_URL_IN_USE_REASON = 'webhook_url_in_use';
 
 /** Props for {@link WebhookFormDialog}. */
 export interface WebhookFormDialogProps {
@@ -82,6 +86,8 @@ export function WebhookFormDialog({
     webhook ? [...webhook.events] : [],
   );
   const [error, setError] = useState<string | null>(null);
+  /** Another webhook has this URL: said under the field, until the URL is changed. */
+  const [urlInUse, setUrlInUse] = useState(false);
   // The URL takes focus on open, as it did when this was a dialog.
   const urlRef = useRef<HTMLInputElement>(null);
 
@@ -102,7 +108,11 @@ export function WebhookFormDialog({
       return;
     }
     setError(null);
-    const onError = (cause: unknown) => setError(mapApiError(cause));
+    setUrlInUse(false);
+    const onError = (cause: unknown) => {
+      if (apiErrorReason(cause) === WEBHOOK_URL_IN_USE_REASON) setUrlInUse(true);
+      else setError(mapApiError(cause));
+    };
 
     if (isEdit && webhook) {
       update.mutate(
@@ -135,7 +145,12 @@ export function WebhookFormDialog({
       dismissTestId="webhook-cancel"
       testId="webhook-form-dialog"
     >
-      <DrawerField label={t(integrations.payloadUrlLabel)} htmlFor="webhook-url">
+      <DrawerField
+        label={t(integrations.payloadUrlLabel)}
+        htmlFor="webhook-url"
+        error={urlInUse ? t(integrations.webhookUrlInUse) : undefined}
+        errorTestId="webhook-url-error"
+      >
         <DrawerInput
           ref={urlRef}
           id="webhook-url"
@@ -144,7 +159,12 @@ export function WebhookFormDialog({
           autoComplete="url"
           spellCheck={false}
           value={url}
-          onChange={(event) => setUrl(event.target.value)}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            setUrlInUse(false);
+          }}
+          aria-invalid={urlInUse}
+          aria-describedby={urlInUse ? 'webhook-url-error' : undefined}
           placeholder={t(integrations.webhookUrlPlaceholder)}
           data-testid="webhook-url"
         />

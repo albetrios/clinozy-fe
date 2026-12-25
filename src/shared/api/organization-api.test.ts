@@ -38,6 +38,7 @@ import {
   revokeApiKey,
   revokeInvitation,
   toOrganizationPermissions,
+  turnOnApiKey,
   updateMember,
   updateRole,
 } from './organization-api.ts';
@@ -489,6 +490,34 @@ describe('organization-api api-keys (live)', () => {
       createdAt: TS,
     });
     expect(key?.expiresAt).toBeUndefined();
+  });
+
+  it.each([
+    ['a server that says neither', {}, { isTurnedOff: false, canManage: true }],
+    [
+      'a live key',
+      { status: 'ACTIVE', can_manage: true },
+      { isTurnedOff: false, canManage: true },
+    ],
+    [
+      'a turned-off key of someone above',
+      { status: 'REVOKED', can_manage: false },
+      { isTurnedOff: true, canManage: false },
+    ],
+  ])('reads the state of %s', async (_case, wire, expected) => {
+    getMock.mockResolvedValue({ data: [{ ...KEY_WIRE, ...wire }] });
+    expect((await listApiKeys()).rows[0]).toMatchObject(expected);
+  });
+
+  it('turns a key on with a PATCH of its status', async () => {
+    patchMock.mockResolvedValue({ data: { ...KEY_WIRE, status: 'ACTIVE' } });
+    await expect(turnOnApiKey('key/1')).resolves.toMatchObject({ isTurnedOff: false });
+    expect(patchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api-keys\/key%2F1$/),
+      {
+        status: 'ACTIVE',
+      },
+    );
   });
 
   it('createApiKey sends scopes and a NUMBER of days, and unwraps raw_key', async () => {

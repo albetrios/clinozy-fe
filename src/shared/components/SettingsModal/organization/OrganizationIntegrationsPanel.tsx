@@ -4,6 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { isListStale, listRefreshClass } from '@/lib/list-refresh.ts';
 import type { ApiKey } from '@/shared/api/organization-contracts.ts';
 import type { Webhook, WebhookTestResult } from '@/shared/api/webhook-contracts.ts';
+import { TonePill } from '@/shared/components/Cells/TonePill/index.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import { EmptyState } from '@/shared/components/EmptyState/index.ts';
 import { FormattedDate } from '@/shared/components/FormattedDate/index.ts';
@@ -23,9 +24,16 @@ import {
 import { INTEGRATIONS_WEBHOOKS_CHECK } from '@/shared/components/SettingsModal/settings-permissions.ts';
 import { SettingsSectionHeader } from '@/shared/components/SettingsModal/SettingsPanelShell.tsx';
 import { Button } from '@/shared/components/ui/button.tsx';
-import { useApiKeys, useRevokeApiKey } from '@/shared/hooks/useApiKeys/index.ts';
+import { notifyError } from '@/shared/errors/errorHandler.ts';
+import { apiErrorReason } from '@/shared/errors/HttpError.ts';
+import {
+  useApiKeys,
+  useRevokeApiKey,
+  useTurnOnApiKey,
+} from '@/shared/hooks/useApiKeys/index.ts';
 import { useAccessResolved, useCan } from '@/shared/hooks/useCan/index.ts';
 import { useDebouncedSearch } from '@/shared/hooks/useDebouncedValue/index.ts';
+import { useNow } from '@/shared/hooks/useNow/index.ts';
 import {
   useDeleteWebhook,
   useTestWebhook,
@@ -41,7 +49,9 @@ import {
   Trash,
   Zap,
 } from '@/shared/icons/index.ts';
+import { notify } from '@/shared/notify/index.ts';
 
+import { isApiKeyExpired } from './api-key-expiry.ts';
 import { ApiKeyCreateDialog } from './ApiKeyCreateDialog.tsx';
 import {
   DEFAULT_ORG_LIST_SORT,
@@ -93,26 +103,77 @@ function ApiKeysCreate({ canManage }: { canManage: boolean }) {
   return canManage ? <ApiKeyCreateDialog /> : null;
 }
 
-/** One key: its tile, its name, the masked prefix and when it was added. */
+/**
+ * What a refusal says about a key the list was wrong about: changed, or made by someone this
+ * caller may not overrule, since it was read.
+ */
+const STALE_KEY_LINES: ReadonlyMap<string | undefined, string> = new Map([
+  [
+    'api_key_creator_outranks_caller',
+    SETTINGS_KEYS.panels.integrations.apiKeyCreatorOutranks,
+  ],
+  ['api_key_revoked', SETTINGS_KEYS.panels.integrations.apiKeyTurnedOffNote],
+  ['api_key_expired', SETTINGS_KEYS.panels.integrations.apiKeyExpiredNote],
+]);
+
+/** When a key stops working: never, on a day to come, or already on a day past. */
+function ApiKeyExpiry({ apiKey, isExpired }: { apiKey: ApiKey; isExpired: boolean }) {
+  const { t: tSettings } = useTranslation(SETTINGS_NS);
+  const integrations = SETTINGS_KEYS.panels.integrations;
+  if (!apiKey.expiresAt) return <>{tSettings(integrations.apiKeyNeverExpires)}</>;
+  return (
+    <span
+      className={isExpired ? 'text-destructive font-medium' : undefined}
+      data-testid={`apikey-expiry-${apiKey.id}`}
+    >
+      <Trans
+        ns={SETTINGS_NS}
+        i18nKey={isExpired ? integrations.apiKeyExpiredOn : integrations.apiKeyExpiresOn}
+        components={{ 1: <FormattedDate value={apiKey.expiresAt} /> }}
+      />
+    </span>
+  );
+}
+
+/**
+ * One key: its tile, its name, the masked prefix, when it was added and when it expires. A
+ * turned-off key says so and can be turned on; a key made by someone with a higher role says why
+ * this caller has no control over it.
+ */
 function ApiKeyRow({
   apiKey,
+  isExpired,
   canManage,
+  isTurningOn,
+  onTurnOn,
   onRevoke,
 }: {
   apiKey: ApiKey;
+  isExpired: boolean;
   canManage: boolean;
+  /** This key's own "Turn on" is in flight. */
+  isTurningOn: boolean;
+  onTurnOn: (key: ApiKey) => void;
   onRevoke: (key: ApiKey) => void;
 }) {
   const { t: tSettings } = useTranslation(SETTINGS_NS);
   const integrations = SETTINGS_KEYS.panels.integrations;
+  const showControls = canManage && apiKey.canManage;
   return (
-    <SettingsListRow>
+    <SettingsListRow data-testid={`apikey-row-${apiKey.id}`}>
       <SettingsRowTile icon={Lock} />
       <div className="min-w-0 flex-1">
-        <p dir="auto" className="text-body truncate font-medium">
-          {apiKey.name}
-        </p>
-        <p className="text-muted-foreground text-caption truncate">
+        <div className="flex min-w-0 items-center gap-2">
+          <p dir="auto" className="text-body truncate font-medium">
+            {apiKey.name}
+          </p>
+          {apiKey.isTurnedOff ? (
+            <TonePill tone="neutral" size="sm">
+              {tSettings(integrations.apiKeyTurnedOff)}
+            </TonePill>
+          ) : null}
+        </div>
+        <p className="text-muted-foreground text-caption text-pretty">
           <span dir="ltr" className="font-mono">
             {apiKey.prefix}••••••••
           </span>
@@ -122,9 +183,32 @@ function ApiKeyRow({
             i18nKey={integrations.addedOn}
             components={{ 1: <FormattedDate value={apiKey.createdAt} /> }}
           />
+          {' · '}
+          <ApiKeyExpiry apiKey={apiKey} isExpired={isExpired} />
         </p>
+        {canManage && !apiKey.canManage ? (
+          <p
+            className="text-muted-foreground text-caption text-pretty"
+            data-testid={`apikey-locked-${apiKey.id}`}
+          >
+            {tSettings(integrations.apiKeyCreatorOutranks)}
+          </p>
+        ) : null}
       </div>
-      {canManage ? (
+      {showControls && apiKey.isTurnedOff && !isExpired ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className={settingsRowActionClass()}
+          aria-label={tSettings(integrations.apiKeyTurnOnAria, { name: apiKey.name })}
+          isLoading={isTurningOn}
+          onClick={() => onTurnOn(apiKey)}
+          data-testid={`apikey-turn-on-${apiKey.id}`}
+        >
+          {tSettings(integrations.apiKeyTurnOn)}
+        </Button>
+      ) : null}
+      {showControls ? (
         <Button
           variant="outline"
           size="icon-sm"
@@ -137,6 +221,82 @@ function ApiKeyRow({
         </Button>
       ) : null}
     </SettingsListRow>
+  );
+}
+
+/** No keys yet, or none for the search. */
+function ApiKeysEmpty({ isSearching }: { isSearching: boolean }) {
+  const { t: tSettings } = useTranslation(SETTINGS_NS);
+  const integrations = SETTINGS_KEYS.panels.integrations;
+  return (
+    <EmptyState
+      tone="lav"
+      className="pt-6 pb-7"
+      icon={<Lock />}
+      title={tSettings(
+        isSearching ? integrations.apiKeysNoResults : integrations.apiKeysEmptyTitle,
+      )}
+      description={tSettings(
+        isSearching
+          ? integrations.apiKeysNoResultsDescription
+          : integrations.apiKeysEmptyDescription,
+      )}
+    />
+  );
+}
+
+/** The keys as rows, and under them what a turned-off and an expired one mean. */
+function ApiKeyRows({
+  rows,
+  isStale,
+  canManage,
+  turningOnId,
+  onTurnOn,
+  onRevoke,
+}: {
+  rows: ApiKey[];
+  isStale: boolean;
+  canManage: boolean;
+  turningOnId: string | null;
+  onTurnOn: (key: ApiKey) => void;
+  onRevoke: (key: ApiKey) => void;
+}) {
+  const { t: tSettings } = useTranslation(SETTINGS_NS);
+  const integrations = SETTINGS_KEYS.panels.integrations;
+  const now = useNow().getTime();
+  return (
+    <>
+      <SettingsList
+        frameClassName={listRefreshClass(isStale)}
+        aria-busy={isStale}
+        data-testid="apikeys-list"
+      >
+        {rows.map((key) => (
+          <ApiKeyRow
+            key={key.id}
+            apiKey={key}
+            isExpired={isApiKeyExpired(key, now)}
+            canManage={canManage}
+            isTurningOn={turningOnId === key.id}
+            onTurnOn={onTurnOn}
+            onRevoke={onRevoke}
+          />
+        ))}
+      </SettingsList>
+      {rows.some((key) => key.isTurnedOff) ? (
+        <p
+          className="text-muted-foreground text-xs"
+          data-testid="apikeys-turned-off-note"
+        >
+          {tSettings(integrations.apiKeyTurnedOffNote)}
+        </p>
+      ) : null}
+      {rows.some((key) => isApiKeyExpired(key, now)) ? (
+        <p className="text-muted-foreground text-xs" data-testid="apikeys-expired-note">
+          {tSettings(integrations.apiKeyExpiredNote)}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -154,9 +314,38 @@ function ApiKeysSection() {
   });
   const canManage = useCanManageApiKeys();
   const revokeKey = useRevokeApiKey();
+  const turnOnKey = useTurnOnApiKey();
   const [toRevoke, setToRevoke] = useState<ApiKey | null>(null);
-  const isSearching = debouncedSearch.length > 0;
   const isStale = isListStale(keys.isRefreshing, isSearchPending);
+
+  /**
+   * Say why a key could not be changed. When the list itself was out of date, its line, then the
+   * list again — `true`: there is nothing to retry on the row that was pressed.
+   */
+  const sayFailure = (error: unknown): boolean => {
+    const staleLine = STALE_KEY_LINES.get(apiErrorReason(error));
+    if (!staleLine) {
+      notifyError(error);
+      return false;
+    }
+    notify.error(tSettings(staleLine));
+    keys.refetch();
+    return true;
+  };
+
+  const runTurnOn = (key: ApiKey) => {
+    turnOnKey.mutate(key.id, { onError: sayFailure });
+  };
+
+  const runRevoke = async () => {
+    if (!toRevoke) return;
+    try {
+      await revokeKey.mutateAsync(toRevoke.id);
+    } catch (error) {
+      // Thrown on, the confirm stays open for another try.
+      if (!sayFailure(error)) throw error;
+    }
+  };
 
   return (
     <SettingsCard
@@ -185,35 +374,17 @@ function ApiKeysSection() {
         </div>
       ) : null}
       {!(keys.isPending || keys.isError) && keys.rows.length === 0 ? (
-        <EmptyState
-          tone="lav"
-          className="pt-6 pb-7"
-          icon={<Lock />}
-          title={tSettings(
-            isSearching ? integrations.apiKeysNoResults : integrations.apiKeysEmptyTitle,
-          )}
-          description={tSettings(
-            isSearching
-              ? integrations.apiKeysNoResultsDescription
-              : integrations.apiKeysEmptyDescription,
-          )}
-        />
+        <ApiKeysEmpty isSearching={debouncedSearch.length > 0} />
       ) : null}
       {!keys.isError && keys.rows.length > 0 ? (
-        <SettingsList
-          frameClassName={listRefreshClass(isStale)}
-          aria-busy={isStale}
-          data-testid="apikeys-list"
-        >
-          {keys.rows.map((key) => (
-            <ApiKeyRow
-              key={key.id}
-              apiKey={key}
-              canManage={canManage}
-              onRevoke={setToRevoke}
-            />
-          ))}
-        </SettingsList>
+        <ApiKeyRows
+          rows={keys.rows}
+          isStale={isStale}
+          canManage={canManage}
+          turningOnId={turnOnKey.isPending ? (turnOnKey.variables ?? null) : null}
+          onTurnOn={runTurnOn}
+          onRevoke={setToRevoke}
+        />
       ) : null}
       {!keys.isError && keys.hasNextPage ? (
         <div className="flex justify-center">
@@ -239,9 +410,7 @@ function ApiKeysSection() {
         description={tSettings(integrations.revokeDescription)}
         confirmLabel={tSettings(integrations.revokeConfirm)}
         destructive
-        onConfirm={async () => {
-          if (toRevoke) await revokeKey.mutateAsync(toRevoke.id);
-        }}
+        onConfirm={runRevoke}
       />
     </SettingsCard>
   );
