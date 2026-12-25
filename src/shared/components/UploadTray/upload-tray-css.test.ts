@@ -48,7 +48,7 @@ function trayUnderModalRule(): { selector: string; body: string } {
 function zIndexOf(source: string, pattern: RegExp): number {
   const layer = pattern.exec(source)?.[1];
   if (layer === undefined) throw new Error(`no layer matching ${pattern}`);
-  return Number(new RegExp(`--z-index-${layer}:\\s*(\\d+);`).exec(rules)?.[1]);
+  return Number.parseInt(rules.split(`--z-index-${layer}:`)[1] ?? '', 10);
 }
 
 describe('upload tray stacking under a modal', () => {

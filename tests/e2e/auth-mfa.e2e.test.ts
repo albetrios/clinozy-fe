@@ -295,9 +295,12 @@ test.describe('A clinic that asks for 2FA', () => {
         timeout: 20_000,
       });
       // The clinic opened underneath, and the codes are still there.
-      await expect(page).toHaveURL(new RegExp(`/organization/${slug}/today#settings/`), {
-        timeout: 20_000,
-      });
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/organization/${slug}/today` &&
+          url.hash.startsWith('#settings/'),
+        { timeout: 20_000 },
+      );
       await expect(page.getByTestId('mfa-recovery-codes')).toBeVisible();
     } finally {
       await api.dispose();

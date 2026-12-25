@@ -60,7 +60,7 @@ function zIndexOf(element: Element): number {
   if (Number.isFinite(computed)) return computed;
   const layer = /(?:^|\s)z-([a-z]+)(?=\s|$)/.exec(element.getAttribute('class') ?? '');
   const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
-  return Number(new RegExp(`--z-index-${layer?.[1]}:\\s*(\\d+);`).exec(css)?.[1]);
+  return Number.parseInt(css.split(`--z-index-${layer?.[1]}:`)[1] ?? '', 10);
 }
 
 /** The confirm frame at `md` and up: the end panel, "Keep it" focused. */
