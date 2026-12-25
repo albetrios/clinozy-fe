@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
@@ -64,6 +65,33 @@ describe('WebhookFormDialog — create', () => {
     expect(screen.getByTestId('webhook-save')).toHaveTextContent('Create webhook');
     await vi.waitFor(() => expect(screen.getByTestId('webhook-url')).toHaveFocus());
     expect(await axeForDialog(drawer)).toHaveNoViolations();
+  });
+
+  it('says under the URL that another webhook already has it, until the URL changes', async () => {
+    createMutate.mockImplementation((_input, handlers) => {
+      handlers.onError(
+        new HttpError('Conflict', 409, '/x', 'POST', {
+          error: { reason: 'webhook_url_in_use' },
+        }),
+      );
+    });
+    const user = userEvent.setup();
+    await renderForm(null);
+    const url = screen.getByTestId('webhook-url');
+    await user.type(url, 'https://x.test/hook');
+    await user.click(screen.getByTestId('webhook-event-membership.created'));
+    await user.click(screen.getByTestId('webhook-save'));
+
+    expect(screen.getByTestId('webhook-url-error')).toHaveTextContent(
+      /already uses this/,
+    );
+    expect(url).toHaveAttribute('aria-invalid', 'true');
+    expect(url).toHaveAccessibleDescription(/already uses this/);
+    expect(screen.queryByTestId('webhook-error')).not.toBeInTheDocument();
+
+    await user.type(url, 's');
+    expect(screen.queryByTestId('webhook-url-error')).not.toBeInTheDocument();
+    expect(url).toHaveAttribute('aria-invalid', 'false');
   });
 
   it('offers the catalog from the API, not a hardcoded list', async () => {

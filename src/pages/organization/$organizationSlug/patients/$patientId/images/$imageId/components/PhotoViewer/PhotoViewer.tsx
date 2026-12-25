@@ -125,6 +125,7 @@ export function PhotoViewer({
           ref={contentRef}
           aria-describedby={undefined}
           data-testid={PHOTO_VIEWER_TEST_IDS.root}
+          data-slot="photo-viewer"
           data-surface="light-pinned"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
@@ -133,7 +134,7 @@ export function PhotoViewer({
           // No backdrop close (H:2682): only × and Esc.
           onPointerDownOutside={(event) => event.preventDefault()}
           onKeyDown={onKeyDown}
-          className="bg-overlay/94 text-canvas animate-fade fixed inset-0 z-[96] grid grid-rows-[3.5rem_minmax(0,1fr)_4rem] outline-none"
+          className="bg-overlay/94 text-canvas animate-fade z-viewer fixed inset-0 grid grid-rows-[3.5rem_minmax(0,1fr)_4rem] outline-none"
         >
           <div className="bg-overlay/60 relative z-1 flex min-w-0 items-center gap-3 px-4 max-md:pe-14">
             <span className="flex min-w-0 flex-col gap-0.5">

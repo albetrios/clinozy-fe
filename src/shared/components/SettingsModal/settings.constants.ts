@@ -52,7 +52,10 @@ export const SETTINGS_KEYS = {
       verifying: 'security.stepUp.verifying',
       invalid: 'security.stepUp.invalid',
       sendFailed: 'security.stepUp.sendFailed',
-      passwordRequired: 'security.stepUp.passwordRequired',
+      sendWait: 'security.stepUp.sendWait',
+      setUpFirst: 'security.stepUp.setUpFirst',
+      refusedAgain: 'security.stepUp.refusedAgain',
+      notSettled: 'security.stepUp.notSettled',
     },
     mfa: {
       title: 'security.mfa.title',
@@ -79,6 +82,7 @@ export const SETTINGS_KEYS = {
       errors: {
         setupFailed: 'security.mfa.errors.setupFailed',
         invalidCode: 'security.mfa.errors.invalidCode',
+        setupExpired: 'security.mfa.errors.setupExpired',
       },
     },
     passkeys: {
@@ -289,6 +293,7 @@ export const SETTINGS_KEYS = {
     integrations: {
       searchPlaceholder: 'panels.integrations.searchPlaceholder',
       webhookUrlPlaceholder: 'panels.integrations.webhookUrlPlaceholder',
+      webhookUrlInUse: 'panels.integrations.webhookUrlInUse',
       title: 'panels.integrations.title',
       description: 'panels.integrations.description',
       descriptionApiKeysOnly: 'panels.integrations.descriptionApiKeysOnly',
@@ -300,6 +305,15 @@ export const SETTINGS_KEYS = {
       apiKeysNoResultsDescription: 'panels.integrations.apiKeysNoResultsDescription',
       apiKeyFallback: 'panels.integrations.apiKeyFallback',
       addedOn: 'panels.integrations.addedOn',
+      apiKeyNeverExpires: 'panels.integrations.apiKeyNeverExpires',
+      apiKeyExpiresOn: 'panels.integrations.apiKeyExpiresOn',
+      apiKeyExpiredOn: 'panels.integrations.apiKeyExpiredOn',
+      apiKeyTurnedOff: 'panels.integrations.apiKeyTurnedOff',
+      apiKeyTurnOn: 'panels.integrations.apiKeyTurnOn',
+      apiKeyTurnOnAria: 'panels.integrations.apiKeyTurnOnAria',
+      apiKeyTurnedOffNote: 'panels.integrations.apiKeyTurnedOffNote',
+      apiKeyExpiredNote: 'panels.integrations.apiKeyExpiredNote',
+      apiKeyCreatorOutranks: 'panels.integrations.apiKeyCreatorOutranks',
       createApiKey: 'panels.integrations.createApiKey',
       createApiKeyTitle: 'panels.integrations.createApiKeyTitle',
       createApiKeyDescription: 'panels.integrations.createApiKeyDescription',

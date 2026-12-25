@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { organizationHome, organizationPicker } from '@/lib/routes/index.ts';
 import { cn } from '@/lib/utils.ts';
 import { CountBadge } from '@/shared/components/Cells/CountBadge/index.ts';
+import { personLetter } from '@/shared/components/Cells/PersonAvatar/index.ts';
 import { TonePill } from '@/shared/components/Cells/TonePill/index.ts';
 import { CreateOrganizationDialog } from '@/shared/components/CreateOrganizationDialog/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
@@ -64,7 +65,7 @@ interface OrganizationSwitcherProps {
 export const ORG_SWITCH_TOAST_ID = 'organization-switch-failed';
 
 function initialOf(name: string): string {
-  return (name.trim().charAt(0) || '?').toUpperCase();
+  return personLetter(name) || '?';
 }
 
 /**

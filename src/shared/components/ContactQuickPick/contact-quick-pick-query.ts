@@ -1,3 +1,5 @@
+import { personLetter } from '@/shared/components/Cells/PersonAvatar/person-name.ts';
+
 /*
  * What a contact search's text says about the person behind it (change-contact-quick-pick D8,
  * change-natural-contact-search D4): the quick add's start — the words fill Name, a number fills
@@ -150,7 +152,5 @@ export function railName(name: string): string {
   const words = name.trim().split(/\s+/);
   const first = words[0] ?? '';
   const last = words.length > 1 ? words.at(-1) : undefined;
-  // The initial is the last word's first character, a whole code point (`Array.from`).
-  const initial = last ? Array.from(last)[0] : undefined;
-  return initial ? `${first} ${initial.toLocaleUpperCase()}.` : first;
+  return last ? `${first} ${personLetter(last)}.` : first;
 }

@@ -125,7 +125,8 @@
       "mfa": {
         "disableFailed": "2단계 인증을 비활성화할 수 없습니다",
         "enableSuccess": "2단계 인증이 활성화됨",
-        "disableSuccess": "2단계 인증이 비활성화됨"
+        "disableSuccess": "2단계 인증이 비활성화됨",
+        "alreadyOff": "2단계 인증이 이미 비활성화되어 있었습니다"
       },
       "members": {
         "updateRoleFailed": "역할을 업데이트할 수 없습니다",
@@ -151,7 +152,8 @@
         "revokeFailed": "API 키를 취소할 수 없습니다",
         "createSuccess": "API 키가 생성됨",
         "renameSuccess": "API 키 이름이 변경됨",
-        "revokeSuccess": "API 키가 취소됨"
+        "revokeSuccess": "API 키가 취소됨",
+        "turnOnSuccess": "API 키가 켜졌습니다"
       },
       "sessions": {
         "signOutFailed": "해당 세션에서 로그아웃할 수 없습니다",

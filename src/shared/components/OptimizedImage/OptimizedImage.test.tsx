@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 
 import { OptimizedImage } from './OptimizedImage.tsx';
@@ -35,5 +35,33 @@ describe('OptimizedImage', () => {
     );
     const results = await axe(container);
     expect(results).toHaveNoViolations();
+  });
+
+  it('offers no WebP source for a CDN URL with a query string', () => {
+    const { container } = render(
+      <OptimizedImage
+        src="https://cdn.example.com/p.jpg?sig=a"
+        alt="Post"
+        width={40}
+        height={40}
+      />,
+    );
+    expect(container.querySelector('source')).toBeNull();
+  });
+
+  it('shows the fallback after an error, with no source hiding it', () => {
+    const { container } = render(
+      <OptimizedImage
+        src="/photo.png"
+        alt="Photo"
+        width={40}
+        height={40}
+        fallback="/blank.png"
+      />,
+    );
+    expect(container.querySelector('source')).not.toBeNull();
+    fireEvent.error(screen.getByRole('img'));
+    expect(container.querySelector('source')).toBeNull();
+    expect(screen.getByRole('img')).toHaveAttribute('src', '/blank.png');
   });
 });

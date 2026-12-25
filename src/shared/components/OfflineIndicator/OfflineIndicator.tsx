@@ -37,7 +37,7 @@ export function OfflineIndicator() {
       aria-live="assertive"
       data-testid="offline-indicator"
       data-slot="pill"
-      className="bg-primary text-primary-foreground text-body animate-dropdown-up fixed bottom-[calc(var(--floating-bottom-offset,0rem)+1rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex h-11 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-full ps-4 pe-5 font-medium shadow-(--elevation-fab)"
+      className="bg-primary text-primary-foreground text-body animate-dropdown-up z-page fixed bottom-[calc(var(--floating-bottom-offset,0rem)+1rem+env(safe-area-inset-bottom))] left-1/2 flex h-11 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-full ps-4 pe-5 font-medium shadow-(--elevation-fab)"
     >
       <span aria-hidden="true" className="bg-destructive size-2 flex-none rounded-full" />
       <span className="min-w-0 truncate">{t(OFFLINE_MESSAGE_KEY)}</span>

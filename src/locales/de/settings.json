@@ -60,7 +60,8 @@
       "scanHint": "Öffnen Sie Google Authenticator, 1Password oder eine andere TOTP-App und scannen Sie diesen Code.",
       "errors": {
         "setupFailed": "Einrichtung konnte nicht gestartet werden. Bitte erneut versuchen.",
-        "invalidCode": "Dieser Code stimmte nicht. Geben Sie den aktuellen 6-stelligen Code ein."
+        "invalidCode": "Dieser Code stimmte nicht. Scannen Sie den neuen QR-Code und versuchen Sie es erneut.",
+        "setupExpired": "Diese Einrichtung ist abgelaufen, daher gibt es einen neuen QR-Code. Scannen Sie ihn und geben Sie dann den angezeigten 6-stelligen Code ein."
       }
     },
     "passkeys": {
@@ -107,8 +108,12 @@
       "verify": "Bestätigen",
       "verifying": "Wird geprüft…",
       "invalid": "Das stimmte nicht. Bitte erneut versuchen.",
-      "passwordRequired": "Diese Aktion erfordert Ihr Passwort oder einen Authenticator-Code.",
-      "sendFailed": "Der Code konnte nicht gesendet werden. Bitte erneut versuchen."
+      "setUpFirst": "Diese Aktion erfordert die Zwei-Faktor-Authentifizierung. Richten Sie sie zuerst ein und versuchen Sie es dann erneut.",
+      "refusedAgain": "Diese Aktion braucht eine stärkere Bestätigung: Ihr Passwort oder einen 2FA-Code aus einer App, die Sie vor mehr als 3 Tagen hinzugefügt haben.",
+      "notSettled": "Sie haben Ihre Authenticator-App vor weniger als 3 Tagen hinzugefügt, daher kann sie diese Aktion noch nicht bestätigen. Versuchen Sie es nach Ablauf der 3 Tage erneut.",
+      "sendFailed": "Der Code konnte nicht gesendet werden. Bitte erneut versuchen.",
+      "sendWait_one": "An diese Adresse ging gerade erst ein Code. In {{count}} Sekunde senden wir einen neuen.",
+      "sendWait_other": "An diese Adresse ging gerade erst ein Code. In {{count}} Sekunden senden wir einen neuen."
     }
   },
   "dialog": {
@@ -303,6 +308,7 @@
     "integrations": {
       "searchPlaceholder": "API-Schlüssel suchen…",
       "webhookUrlPlaceholder": "https://example.com/hooks",
+      "webhookUrlInUse": "Ein anderer Webhook verwendet diese URL bereits. Bearbeiten Sie diesen oder geben Sie eine andere URL ein.",
       "title": "Integrationen",
       "description": "API-Schlüssel und Webhooks.",
       "descriptionApiKeysOnly": "API-Schlüssel.",
@@ -314,6 +320,15 @@
       "apiKeysNoResultsDescription": "Keine API-Schlüssel entsprechen Ihrer Suche.",
       "apiKeyFallback": "diesen API-Schlüssel",
       "addedOn": "hinzugefügt am <1></1>",
+      "apiKeyNeverExpires": "läuft nie ab",
+      "apiKeyExpiresOn": "läuft ab am <1></1>",
+      "apiKeyExpiredOn": "abgelaufen am <1></1>",
+      "apiKeyTurnedOff": "Ausgeschaltet",
+      "apiKeyTurnOn": "Einschalten",
+      "apiKeyTurnOnAria": "{{name}} einschalten",
+      "apiKeyTurnedOffNote": "Ein ausgeschalteter Schlüssel funktioniert nicht. Schalten Sie ihn ein, um ihn wieder zu verwenden.",
+      "apiKeyExpiredNote": "Ein abgelaufener Schlüssel funktioniert nicht mehr. Erstellen Sie einen neuen und widerrufen Sie ihn dann.",
+      "apiKeyCreatorOutranks": "Von jemandem mit einer höheren Rolle erstellt. Bitten Sie diese Person, ihn zu ändern.",
       "createApiKey": "API-Schlüssel erstellen",
       "createApiKeyTitle": "Einen API-Schlüssel erstellen",
       "createApiKeyDescription": "Benennen Sie den Schlüssel, wählen Sie seine Rechte und seine Laufzeit.",

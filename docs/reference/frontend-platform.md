@@ -288,7 +288,7 @@ running — a security fix, a clinozy-be change an older bundle would break on �
 - **What the user sees:** on the boot splash or in a hidden tab, an immediate reload.
   On screen, the **"Update required"** notice (`app/version/CriticalUpdateNotice.tsx`) —
   the design's notice pill, bottom centre, as `OfflineIndicator`, one layer above the
-  cookie card (`z-[60]`) — counting down `CRITICAL_UPDATE_GRACE_MS` (60 s) with
+  cookie card (`z-alert`) — counting down `CRITICAL_UPDATE_GRACE_MS` (60 s) with
   **Update now** (a phone shows the bare time beside the title; the sentence does not
   fit). It cannot be dismissed or snoozed, replaces any "Update available" toast, and
   does not cover the page, so the user can still press Save. The root route mounts

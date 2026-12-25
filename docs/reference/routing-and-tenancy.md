@@ -252,6 +252,9 @@ there — a personal workspace has no organization sections at all. It still req
 `api-key:read`, and its webhooks half is TEAM-only. Appearance is not a settings section: it
 is the separate `AppearanceDialog` on the root route.)
 
+- **Closing stays on the page.** × / Esc go Back only when the history entry before shows this
+  same page (path and search) without Settings, which is what an in-app opener leaves; opened
+  from a pasted link or a bookmark, closing clears the hash in place (`settings-return.ts`).
 - Invalid hash → fall back to `#settings/account/profile` (or close). The fallback is
   **written back to the URL**, so it is only decided once the drawer has both answers:
   me/context (which sections exist) **and** the permission set (`useAccessResolved()`).

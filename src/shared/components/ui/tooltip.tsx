@@ -117,7 +117,7 @@ function TooltipContent({
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
-          'bg-primary text-primary-foreground text-caption animate-in fade-in-0 slide-in-from-bottom-[2px] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-[2px] z-50 w-fit origin-(--radix-tooltip-content-transform-origin) rounded-md px-2 py-1.25 font-medium whitespace-nowrap duration-120 ease-out data-[state=closed]:duration-100 data-[state=instant-open]:animate-none max-md:hidden',
+          'bg-primary text-primary-foreground text-caption animate-in fade-in-0 slide-in-from-bottom-[2px] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-[2px] z-overlay w-fit origin-(--radix-tooltip-content-transform-origin) rounded-md px-2 py-1.25 font-medium whitespace-nowrap duration-120 ease-out data-[state=closed]:duration-100 data-[state=instant-open]:animate-none max-md:hidden',
           className,
         )}
         {...props}

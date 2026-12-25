@@ -21,7 +21,7 @@ export function RouteProgressBar() {
       role="progressbar"
       aria-label={t(LOCALE_KEYS.loadingPage)}
       data-testid="route-progress"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 overflow-hidden"
+      className="z-alert pointer-events-none fixed inset-x-0 top-0 h-0.5 overflow-hidden"
     >
       <div className="bg-primary h-full w-2/5 animate-[route-progress_1.1s_ease-in-out_infinite] rounded-e-full" />
     </div>

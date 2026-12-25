@@ -2,13 +2,28 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { useNotificationsMock, useUnreadCountMock, markReadMutate, markAllMutate } =
-  vi.hoisted(() => ({
-    useNotificationsMock: vi.fn(),
-    useUnreadCountMock: vi.fn(),
-    markReadMutate: vi.fn(),
-    markAllMutate: vi.fn(),
-  }));
+import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
+
+const {
+  useNotificationsMock,
+  useUnreadCountMock,
+  markReadMutate,
+  markAllMutate,
+  navigateMock,
+  useParamsMock,
+} = vi.hoisted(() => ({
+  useNotificationsMock: vi.fn(),
+  useUnreadCountMock: vi.fn(),
+  markReadMutate: vi.fn(),
+  markAllMutate: vi.fn(),
+  navigateMock: vi.fn(),
+  useParamsMock: vi.fn(),
+}));
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useNavigate: () => navigateMock,
+  useParams: useParamsMock,
+}));
 vi.mock('@/shared/hooks/useNotifications/index.ts', () => ({
   useNotifications: useNotificationsMock,
   useUnreadCount: useUnreadCountMock,
@@ -30,12 +45,116 @@ const ITEM = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  useParamsMock.mockReturnValue({ organizationSlug: 'acme' });
   useNotificationsMock.mockReturnValue({
     data: [ITEM],
     isLoading: false,
     isError: false,
   });
   useUnreadCountMock.mockReturnValue({ data: 3 });
+});
+
+const CLINIC_PAGE = '/organization/acme/patients/con_k3m9x2p7q4w8z1r5t6y0u';
+
+/**
+ * Open the bell on a single notice, inside a router (a row that opens a page is a router link),
+ * and return its row. `onOpenChange` tells whether the bell closed.
+ */
+async function openNotice(notice: Partial<typeof ITEM> & { href: string | null }) {
+  useNotificationsMock.mockReturnValue({
+    data: [{ ...ITEM, ...notice }],
+    isLoading: false,
+    isError: false,
+  });
+  const onOpenChange = vi.fn();
+  const user = userEvent.setup();
+  const { router } = renderWithProviders(
+    <NotificationCenter onOpenChange={onOpenChange} />,
+  );
+  await user.click(await screen.findByTestId('notification-bell'));
+  const row = await screen.findByTestId('notification-ntf_x');
+  return { row, router, user, onOpenChange };
+}
+
+describe('NotificationCenter — what a notice opens', () => {
+  it('opens a page as a link: marks read, closes the bell, goes there', async () => {
+    const { row, router, user, onOpenChange } = await openNotice({
+      href: `${window.location.origin}${CLINIC_PAGE}?tab=files#settings/organization/members`,
+    });
+    // A real link: a new tab (Cmd/middle click) or a copied address works too.
+    expect(row).toHaveAttribute(
+      'href',
+      `${CLINIC_PAGE}?tab=files#settings/organization/members`,
+    );
+
+    await user.click(row);
+
+    expect(markReadMutate).toHaveBeenCalledWith('ntf_x', expect.anything());
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(router.state.location.pathname).toBe(CLINIC_PAGE));
+    expect(router.state.location.search).toEqual({ tab: 'files' });
+    expect(router.state.location.hash).toBe('settings/organization/members');
+  });
+
+  it('opens Settings › Members over this page for an answered invitation', async () => {
+    // The link clinozy-be stores for them: a path no route here has.
+    const { row, user, onOpenChange } = await openNotice({ href: '/settings/members' });
+
+    await user.click(row);
+
+    expect(markReadMutate).toHaveBeenCalledWith('ntf_x', expect.anything());
+    expect(navigateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ to: '.', hash: 'settings/organization/members' }),
+    );
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('opens a read notice’s page without marking it read again', async () => {
+    const { row, router, user } = await openNotice({ isRead: true, href: '/tasks' });
+    await user.click(row);
+    expect(markReadMutate).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/organization/acme/tasks'),
+    );
+  });
+
+  it('leaves the bell open when a notice opens in a new tab (Cmd-click)', async () => {
+    const { row, router, user, onOpenChange } = await openNotice({ href: '/tasks' });
+    // The browser opens the tab; stop jsdom from trying to follow the link itself.
+    const stopFollow = (event: Event) => event.preventDefault();
+    window.addEventListener('click', stopFollow);
+    try {
+      await user.keyboard('{Meta>}');
+      await user.click(row);
+      await user.keyboard('{/Meta}');
+    } finally {
+      window.removeEventListener('click', stopFollow);
+    }
+    expect(markReadMutate).toHaveBeenCalledWith('ntf_x', expect.anything());
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('marks a notice read when it opens in a new tab by a middle click', async () => {
+    const { row, router, user, onOpenChange } = await openNotice({ href: '/tasks' });
+    await user.pointer({ keys: '[MouseMiddle]', target: row });
+    expect(markReadMutate).toHaveBeenCalledWith('ntf_x', expect.anything());
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it.each([
+    ['without a link', null],
+    ['linking to another website', 'https://elsewhere.test/promo'],
+    ['linking to a script', 'javascript:alert(1)'],
+  ])('only marks a notice read %s, and keeps the bell open', async (_case, href) => {
+    const { row, user, onOpenChange } = await openNotice({ href });
+    expect(row.tagName).toBe('BUTTON');
+    await user.click(row);
+    expect(markReadMutate).toHaveBeenCalledWith('ntf_x', expect.anything());
+    expect(navigateMock).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
 });
 
 describe('NotificationCenter', () => {

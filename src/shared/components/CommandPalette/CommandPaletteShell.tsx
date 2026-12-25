@@ -85,14 +85,14 @@ export function CommandPaletteShell({ children }: { children: ReactNode }) {
               (change-motion-consistency D8). */}
           <DialogPrimitive.Overlay
             data-slot="dialog-overlay"
-            className="bg-overlay/35 fixed inset-0 z-50"
+            className="bg-overlay/35 z-overlay fixed inset-0"
           />
           {/* The design's frame (H:2669–2671): 12vh from the top and a 16px
               gutter at every width — min(640px, 100% − 32px), 358px at 390 —
               at most min(560px, 76vh) tall, content-box like the design (its
               1px border sits outside). The dialog slot carries the command
               menu's elevation (0 24px 64px /.22) and the theme axes. */}
-          <div className="pointer-events-none fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh] pb-4">
+          <div className="z-overlay pointer-events-none fixed inset-0 flex items-start justify-center px-4 pt-[12vh] pb-4">
             <DialogPrimitive.Content
               ref={setContent}
               aria-modal="true"

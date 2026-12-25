@@ -1,8 +1,19 @@
 import { useCallback, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { isStepUpRequiredError } from '@/shared/api/step-up-api.ts';
+import {
+  isStepUpRequiredError,
+  SECOND_FACTOR_NOT_SETTLED_REASON,
+  STRONG_STEP_UP_REQUIRED_REASON,
+} from '@/shared/api/step-up-api.ts';
+import {
+  SETTINGS_KEYS,
+  SETTINGS_NS,
+} from '@/shared/components/SettingsModal/settings.constants.ts';
+import { apiErrorReason } from '@/shared/errors/HttpError.ts';
+import { notify } from '@/shared/notify/index.ts';
 
-import { StepUpDialog } from './StepUpDialog.tsx';
+import { StepUpDialog, type StepUpFactor } from './StepUpDialog.tsx';
 
 interface GuardOptions {
   /** Offer the bootstrap email-code factor (false for destructive mutations). */
@@ -14,12 +25,36 @@ interface GuardOptions {
 interface PendingStepUp {
   action: () => Promise<unknown>;
   options?: GuardOptions;
+  /** Whether the emailed code is good enough for what was refused. */
+  allowEmailCode: boolean;
 }
 
 /**
- * Guard for step-up-gated mutations. Wrap the call: on clinozy-be's
- * "recent step-up required" 403 it opens {@link StepUpDialog} and re-runs the
- * action after verification; any other error goes to `options.onError`.
+ * What a step-up 403 leads to: the dialog (`ask`), or a line that says why the check just made —
+ * or any check this account can make — does not pass, so the same box never comes back.
+ *
+ * `verifiedWith` is the factor the dialog checked right before this run, `null` on a first run.
+ * The one ask that follows a check is the emailed code refused by the STRONG gate: the dialog
+ * then asks for the factor that does pass, or shows how to set one up.
+ */
+function stepUpOutcome(
+  error: unknown,
+  verifiedWith: StepUpFactor | null,
+): 'ask' | 'notSettled' | 'refusedAgain' {
+  const reason = apiErrorReason(error);
+  if (reason === SECOND_FACTOR_NOT_SETTLED_REASON) return 'notSettled';
+  if (verifiedWith === null) return 'ask';
+  return verifiedWith === 'email' && reason === STRONG_STEP_UP_REQUIRED_REASON
+    ? 'ask'
+    : 'refusedAgain';
+}
+
+/**
+ * Guard for step-up-gated mutations. Wrap the call: on clinozy-be's step-up 403
+ * it opens {@link StepUpDialog} and re-runs the action after verification; any
+ * other error goes to `options.onError`. A re-run refused for the check just made
+ * is said in a toast of its own, never the same box again. Every caller sits in
+ * Settings, whose copy (`settings`) is loaded.
  *
  * **`guard` RETURNS its promise**, settling only when the action does. It used
  * to return `void`, so a caller like `ConfirmDialog` — which does
@@ -34,6 +69,7 @@ interface PendingStepUp {
  * ```
  */
 export function useStepUpGuard() {
+  const { t } = useTranslation(SETTINGS_NS);
   const [pending, setPending] = useState<PendingStepUp | null>(null);
   const [isGuarding, setIsGuarding] = useState(false);
   // Synchronous twin of `isGuarding` — a second click in the same frame lands
@@ -41,26 +77,50 @@ export function useStepUpGuard() {
   // credential mutations (disable 2FA, revoke a passkey). One gesture, one run.
   const guardingRef = useRef(false);
 
-  const guard = useCallback(
-    async (action: () => Promise<unknown>, options?: GuardOptions): Promise<void> => {
+  const run = useCallback(
+    async (
+      action: () => Promise<unknown>,
+      options: GuardOptions | undefined,
+      verifiedWith: StepUpFactor | null,
+    ): Promise<void> => {
       if (guardingRef.current) return;
       guardingRef.current = true;
       setIsGuarding(true);
       try {
         await action();
       } catch (error: unknown) {
-        if (isStepUpRequiredError(error)) {
-          // Not a failure — the dialog takes over and re-runs the action.
-          setPending({ action, options });
+        if (!isStepUpRequiredError(error)) {
+          options?.onError?.(error);
           return;
         }
-        options?.onError?.(error);
+        const outcome = stepUpOutcome(error, verifiedWith);
+        if (outcome === 'ask') {
+          // Not a failure — the dialog takes over and re-runs the action.
+          setPending({
+            action,
+            options,
+            allowEmailCode:
+              apiErrorReason(error) !== STRONG_STEP_UP_REQUIRED_REASON &&
+              (options?.allowEmailCode ?? true),
+          });
+          return;
+        }
+        // Mutations never toast a step-up refusal, so it is said here.
+        notify.error(t(SETTINGS_KEYS.security.stepUp[outcome]), {
+          id: 'step-up-refused-again',
+        });
       } finally {
         guardingRef.current = false;
         setIsGuarding(false);
       }
     },
-    [],
+    [t],
+  );
+
+  const guard = useCallback(
+    (action: () => Promise<unknown>, options?: GuardOptions): Promise<void> =>
+      run(action, options, null),
+    [run],
   );
 
   const stepUpDialog = pending ? (
@@ -69,11 +129,11 @@ export function useStepUpGuard() {
       onOpenChange={(open) => {
         if (!open) setPending(null);
       }}
-      allowEmailCode={pending.options?.allowEmailCode ?? true}
-      onVerified={() => {
+      allowEmailCode={pending.allowEmailCode}
+      onVerified={(factor) => {
         const { action, options } = pending;
         setPending(null);
-        void guard(action, options);
+        void run(action, options, factor);
       }}
     />
   ) : null;

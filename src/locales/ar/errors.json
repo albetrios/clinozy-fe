@@ -125,7 +125,8 @@
       "mfa": {
         "disableFailed": "تعذّر تعطيل المصادقة الثنائية",
         "enableSuccess": "تم تفعيل المصادقة الثنائية",
-        "disableSuccess": "تم تعطيل المصادقة الثنائية"
+        "disableSuccess": "تم تعطيل المصادقة الثنائية",
+        "alreadyOff": "كانت المصادقة الثنائية معطّلة بالفعل"
       },
       "members": {
         "updateRoleFailed": "تعذّر تحديث الدور",
@@ -151,7 +152,8 @@
         "revokeFailed": "تعذّر إلغاء مفتاح API",
         "createSuccess": "تم إنشاء مفتاح API",
         "renameSuccess": "تمت إعادة تسمية مفتاح API",
-        "revokeSuccess": "تم إلغاء مفتاح API"
+        "revokeSuccess": "تم إلغاء مفتاح API",
+        "turnOnSuccess": "تم تشغيل مفتاح API"
       },
       "sessions": {
         "signOutFailed": "تعذّر تسجيل الخروج من تلك الجلسة",

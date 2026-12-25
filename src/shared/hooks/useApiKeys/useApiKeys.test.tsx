@@ -11,17 +11,20 @@ import type { ListPage } from '@/shared/api/fetch-list-page.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
-const { listApiKeys, createApiKey, renameApiKey, revokeApiKey } = vi.hoisted(() => ({
-  listApiKeys: vi.fn(),
-  createApiKey: vi.fn(),
-  renameApiKey: vi.fn(),
-  revokeApiKey: vi.fn(),
-}));
+const { listApiKeys, createApiKey, renameApiKey, revokeApiKey, turnOnApiKey } =
+  vi.hoisted(() => ({
+    turnOnApiKey: vi.fn(),
+    listApiKeys: vi.fn(),
+    createApiKey: vi.fn(),
+    renameApiKey: vi.fn(),
+    revokeApiKey: vi.fn(),
+  }));
 vi.mock('@/shared/api/organization-api.ts', () => ({
   listApiKeys,
   createApiKey,
   renameApiKey,
   revokeApiKey,
+  turnOnApiKey,
 }));
 const { notifySuccess, notifyError } = vi.hoisted(() => ({
   notifySuccess: vi.fn(),
@@ -31,7 +34,12 @@ vi.mock('@/shared/notify/index.ts', () => ({
   notify: { success: notifySuccess, error: notifyError },
 }));
 
-import { useApiKeys, useRenameApiKey, useRevokeApiKey } from './useApiKeys.ts';
+import {
+  useApiKeys,
+  useRenameApiKey,
+  useRevokeApiKey,
+  useTurnOnApiKey,
+} from './useApiKeys.ts';
 
 type Row = { id: string; name?: string };
 
@@ -125,6 +133,24 @@ describe('useRevokeApiKey', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(ids(client)).toEqual(['key_1', 'key_2']);
-    expect(notifyError).toHaveBeenCalledTimes(1);
+    // The panel says why: a stale row has a line of its own.
+    expect(notifyError).not.toHaveBeenCalled();
+  });
+});
+
+describe('useTurnOnApiKey', () => {
+  it('says the key is on', async () => {
+    turnOnApiKey.mockResolvedValue({ id: 'key_1' });
+    const { result } = renderHook(() => useTurnOnApiKey(), { wrapper });
+    await result.current.mutateAsync('key_1');
+    expect(turnOnApiKey).toHaveBeenCalledWith('key_1');
+    expect(notifySuccess.mock.calls[0]?.[0]).toBe('API key turned on');
+  });
+
+  it('leaves a refusal to the panel — no toast', async () => {
+    turnOnApiKey.mockRejectedValue(new Error('nope'));
+    const { result } = renderHook(() => useTurnOnApiKey(), { wrapper });
+    await expect(result.current.mutateAsync('key_1')).rejects.toThrow('nope');
+    expect(notifyError).not.toHaveBeenCalled();
   });
 });

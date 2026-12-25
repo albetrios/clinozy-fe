@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  leadingCharacters,
   personFirstName,
   personFullName,
   personInitials,
+  personLetter,
   shortPersonName,
 } from './person-name.ts';
 
@@ -32,5 +34,31 @@ describe('personFirstName', () => {
     expect(personFirstName('Riya Shah')).toBe('Riya');
     expect(personFirstName('Dr. Drashti Desai')).toBe('Dr. Drashti');
     expect(personFirstName('Meera')).toBe('Meera');
+  });
+});
+
+describe('a letter avatar for a name with an emoji', () => {
+  it.each([
+    ['🌷 Anaya', '🌷'],
+    ['🌸 Priya 🌸', '🌸'],
+    ['🌼 Meera', '🌼'],
+    ['🇮🇳 Ravi', '🇮🇳'],
+    ['👩🏽‍🍳 Chef Asha', '👩🏽‍🍳'],
+    ['❤️ Kavya', '❤️'],
+    ['🏴󠁧󠁢󠁥󠁮󠁧󠁿 Emma', '🏴󠁧󠁢󠁥󠁮󠁧󠁿'],
+    ['1️⃣ Shop', '1️⃣'],
+    ['Kavya Rao', 'K'],
+    ['kavya', 'K'],
+    ['प्रिया शर्मा', 'प'],
+    ['فاطمة', 'ف'],
+    ['', ''],
+  ])('%s shows %s', (name, letter) => {
+    expect(personLetter(name)).toBe(letter);
+  });
+
+  it('keeps every sign whole in two initials, two characters and a short name', () => {
+    expect(personInitials('👨‍👩‍👧 🌷Anaya')).toBe('👨‍👩‍👧🌷');
+    expect(leadingCharacters('A🌷b', 2)).toBe('A🌷');
+    expect(shortPersonName('Riya 🌷Shah')).toBe('Riya 🌷.');
   });
 });

@@ -83,14 +83,13 @@ describe('the motion curves (src/index.css)', () => {
     // its "o" turns now, at the Spinner's linear tempo.
     expect(index.match(/cubic-bezier\(/g)).toHaveLength(3);
     expect(index).not.toContain('route-progress 1.4s');
-    for (const animation of [
-      'drawer-in 340ms',
-      'backdrop-in 340ms',
-      'bulk-in 220ms',
-      'sheet-up 260ms',
-    ]) {
+    for (const animation of ['drawer-in 340ms', 'backdrop-in 340ms', 'bulk-in 220ms']) {
       expect(index).toContain(`${animation} var(--ease-sheet) both`);
     }
+    // Neither holds its end frame: vaul drags the sheet by an inline transform, and a page's
+    // fixed children are placed against a wrapper that keeps one.
+    expect(index).toContain('sheet-up 260ms var(--ease-sheet) backwards');
+    expect(index).toContain('route-rise 0.28s var(--ease-out-strong) backwards');
     for (const animation of [
       'accordion-down 0.2s',
       'fade-in 0.2s',

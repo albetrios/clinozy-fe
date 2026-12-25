@@ -17,7 +17,7 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 export type ApiKeysListParams = OrgListKeyParams;
 
 /**
- * API keys of the active organization — windowed list query + create/rename/revoke
+ * API keys of the active organization — windowed list query + create/rename/turn on/revoke
  * mutations. Server state only — never mirrored into Zustand (fe-file-structure.mdc).
  */
 export function useApiKeys(params: ApiKeysListParams = {}): CursorListResult<ApiKey> {
@@ -66,7 +66,23 @@ export function useRenameApiKey() {
   });
 }
 
-/** Revoke (delete) an API key — optimistically drops it from the list. */
+/** Turn a turned-off API key on. No error toast: the panel says why, a stale row included. */
+export function useTurnOnApiKey() {
+  const orgId = useOrganizationStore((s) => s.organizationId);
+  return useAppMutation({
+    mutationFn: (keyId: string) => orgApi.turnOnApiKey(keyId),
+    invalidateKeys: [orgQueryKeys.apiKeys(orgId)],
+    notifyOnError: false,
+    successMessage: i18n.t(ERRORS_KEYS.frontend.hooks.apiKeys.turnOnSuccess, {
+      ns: ERRORS_NS,
+    }),
+  });
+}
+
+/**
+ * Revoke (delete) an API key — optimistically drops it from the list. No error toast: the panel
+ * says why, a stale row included.
+ */
 export function useRevokeApiKey() {
   const orgId = useOrganizationStore((s) => s.organizationId);
   return useAppMutation({
@@ -76,6 +92,7 @@ export function useRevokeApiKey() {
       queryKey: orgQueryKeys.apiKeys(orgId),
       update: (rows: ApiKey[], keyId) => rows.filter((key) => key.id !== keyId),
     },
+    notifyOnError: false,
     successMessage: i18n.t(ERRORS_KEYS.frontend.hooks.apiKeys.revokeSuccess, {
       ns: ERRORS_NS,
     }),

@@ -10,12 +10,15 @@ import {
   useMfaStatus,
 } from './useMfa.ts';
 
-const { statusMock, beginMock, confirmMock, disableMock } = vi.hoisted(() => ({
-  statusMock: vi.fn(),
-  beginMock: vi.fn(),
-  confirmMock: vi.fn(),
-  disableMock: vi.fn(),
-}));
+const { statusMock, beginMock, confirmMock, disableMock, notifySuccess, notifyError } =
+  vi.hoisted(() => ({
+    notifySuccess: vi.fn(),
+    notifyError: vi.fn(),
+    statusMock: vi.fn(),
+    beginMock: vi.fn(),
+    confirmMock: vi.fn(),
+    disableMock: vi.fn(),
+  }));
 vi.mock('@/shared/api/mfa-api.ts', () => ({
   getMfaStatus: statusMock,
   beginMfaEnrollment: beginMock,
@@ -23,7 +26,7 @@ vi.mock('@/shared/api/mfa-api.ts', () => ({
   disableMfa: disableMock,
 }));
 vi.mock('@/shared/notify/index.ts', () => ({
-  notify: { success: vi.fn(), error: vi.fn() },
+  notify: { success: notifySuccess, error: notifyError },
 }));
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -38,7 +41,7 @@ beforeEach(() => {
   statusMock.mockResolvedValue(false);
   beginMock.mockResolvedValue({ secret: 'S', otpauthUri: 'otpauth://x' });
   confirmMock.mockResolvedValue({ recoveryCodes: ['a'] });
-  disableMock.mockResolvedValue(undefined);
+  disableMock.mockResolvedValue('disabled');
 });
 
 describe('useMfa', () => {
@@ -86,9 +89,23 @@ describe('useMfa', () => {
     await waitFor(() => expect(confirmMock).toHaveBeenCalledWith('123456'));
   });
 
-  it('disables MFA', async () => {
+  it('leaves a refused code to the set-up drawer — no toast', async () => {
+    confirmMock.mockRejectedValue(new Error('wrong code'));
+    const { result } = renderHook(() => useConfirmMfaEnrollment(), { wrapper });
+    result.current.mutate('000000');
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(notifyError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['disabled', 'Two-factor authentication disabled'],
+    ['alreadyOff', 'Two-factor authentication was already off'],
+  ])('says how turning it off went: %s', async (outcome, words) => {
+    disableMock.mockResolvedValue(outcome);
     const { result } = renderHook(() => useDisableMfa(), { wrapper });
     result.current.mutate();
     await waitFor(() => expect(disableMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(notifySuccess).toHaveBeenCalledTimes(1));
+    expect(notifySuccess.mock.calls[0]?.[0]).toBe(words);
   });
 });

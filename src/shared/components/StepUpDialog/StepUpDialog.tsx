@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -14,15 +15,18 @@ import {
   SETTINGS_KEYS,
   SETTINGS_NS,
 } from '@/shared/components/SettingsModal/settings.constants.ts';
+import { settingsHash } from '@/shared/components/SettingsModal/settings-hash-grammar.ts';
 import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
 import { TotpCodeInput } from '@/shared/components/TotpCodeInput/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { getRateLimitRetryAfterSeconds } from '@/shared/errors/rate-limit.ts';
 import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useMfaStatus } from '@/shared/hooks/useMfa/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 
-type StepUpFactor = 'password' | 'totp' | 'email';
+/** What the dialog can check: the account's password, its 2FA code or an emailed code. */
+export type StepUpFactor = 'password' | 'totp' | 'email';
 
 /** One factor to enter: the light 560px drawer (`_patterns.md:28`). */
 const STEP_UP_PROFILE = { fieldCount: 1 } as const;
@@ -30,8 +34,8 @@ const STEP_UP_PROFILE = { fieldCount: 1 } as const;
 export interface StepUpDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called after the step-up window opens — re-run the gated action here. */
-  onVerified: () => void;
+  /** Called after the step-up window opens, with what was checked — re-run the action here. */
+  onVerified: (factor: StepUpFactor) => void;
   /**
    * Whether the bootstrap email-code factor may be offered. Destructive
    * mutations (revoke/delete) need a STRONG window clinozy-be only grants for
@@ -44,16 +48,17 @@ export interface StepUpDialogProps {
 /**
  * Which factor to ask for: MFA accounts must verify TOTP (clinozy-be rejects
  * their password/email step-up); password accounts re-enter their password;
- * passwordless-no-MFA accounts use the bootstrap email code where allowed.
+ * passwordless-no-MFA accounts use the bootstrap email code where allowed. Where it
+ * is not, they have nothing to give (`null`): the dialog sends them to set up 2FA.
  */
 function resolveFactor(
   mfaEnabled: boolean,
   hasPassword: boolean,
   allowEmailCode: boolean,
-): StepUpFactor {
+): StepUpFactor | null {
   if (mfaEnabled) return 'totp';
   if (hasPassword) return 'password';
-  return allowEmailCode ? 'email' : 'password';
+  return allowEmailCode ? 'email' : null;
 }
 
 /** The input block for the active factor (password / TOTP / email code). */
@@ -63,18 +68,16 @@ function StepUpFactorFields({
   onPasswordChange,
   code,
   onCodeChange,
-  showPasswordHint,
   email,
   codeSent,
   isSending,
   onResend,
 }: {
-  factor: StepUpFactor;
+  factor: StepUpFactor | null;
   password: string;
   onPasswordChange: (value: string) => void;
   code: string;
   onCodeChange: (value: string) => void;
-  showPasswordHint: boolean;
   email: string;
   codeSent: boolean;
   /** A send is in flight — the link must not fire a second email. */
@@ -83,6 +86,17 @@ function StepUpFactorFields({
 }) {
   const { t } = useTranslation(SETTINGS_NS);
   const keys = SETTINGS_KEYS.security.stepUp;
+
+  if (factor === null) {
+    return (
+      <p
+        className="text-muted-foreground text-body text-pretty"
+        data-testid="step-up-set-up-first"
+      >
+        {t(keys.setUpFirst)}
+      </p>
+    );
+  }
 
   if (factor === 'password') {
     return (
@@ -96,9 +110,6 @@ function StepUpFactorFields({
           onChange={(event) => onPasswordChange(event.target.value)}
           data-testid="step-up-password"
         />
-        {showPasswordHint ? (
-          <p className="text-muted-foreground text-xs">{t(keys.passwordRequired)}</p>
-        ) : null}
       </DrawerField>
     );
   }
@@ -154,6 +165,8 @@ function StepUpFactorFields({
  * `onVerified` so the caller retries the original action. Every caller sits in
  * Settings, so it opens as a child drawer stacked on whatever asked (Back
  * returns there), and it holds every exit while the factor is being verified.
+ * An account with no factor the action accepts gets the way to one instead of a
+ * field it cannot fill: Settings › Security, where two-factor is set up.
  */
 export function StepUpDialog({
   open,
@@ -163,6 +176,7 @@ export function StepUpDialog({
 }: StepUpDialogProps) {
   const { t } = useTranslation(SETTINGS_NS);
   const keys = SETTINGS_KEYS.security.stepUp;
+  const navigate = useNavigate();
   const email = useAuthStore((s) => s.user?.email) ?? '';
   // The WHOLE query: `?? false` reads as "this account has no second factor",
   // which sends an MFA user down the email-code branch — an unnecessary
@@ -183,6 +197,8 @@ export function StepUpDialog({
   const [submitting, setSubmitting] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  /** Seconds until the server takes a new send after a refusal that named its wait. */
+  const [waitSeconds, setWaitSeconds] = useState<number | null>(null);
   const sentForOpen = useRef(false);
   /**
    * Synchronous twins of `submitting` / `isSending`. Both buttons are disabled
@@ -200,22 +216,42 @@ export function StepUpDialog({
   /** Both reads answered — until then the factor is a guess, not a decision. */
   const factorResolved = !(mfaStatus.isPending || methods.isPending);
   const factor = resolveFactor(mfaEnabled, hasPassword, allowEmailCode);
-  const passwordlessDeadEnd = factor === 'password' && !hasPassword && factorResolved;
+  const noFactor = factorResolved && factor === null;
 
   const sendEmailCode = useCallback(() => {
     if (!email || sendingRef.current) return;
     sendingRef.current = true;
     setIsSending(true);
+    setWaitSeconds(null);
     authApi
       .emailVerificationCodeSend(email)
-      .then(() => setCodeSent(true))
-      // A send that fails is not a code that did not match: say what happened.
-      .catch(() => setError(t(keys.sendFailed)))
+      .then(() => {
+        setError(null);
+        setCodeSent(true);
+      })
+      .catch((cause: unknown) => {
+        // A send that fails is not a code that did not match: say what happened. A refusal
+        // that names its wait says it too, and the effect below sends once it is over.
+        const wait = getRateLimitRetryAfterSeconds(cause);
+        if (wait === undefined) {
+          setError(t(keys.sendFailed));
+          return;
+        }
+        setError(t(keys.sendWait, { count: wait }));
+        setWaitSeconds(wait);
+      })
       .finally(() => {
         sendingRef.current = false;
         setIsSending(false);
       });
-  }, [email, keys.sendFailed, t]);
+  }, [email, keys.sendFailed, keys.sendWait, t]);
+
+  // Closing (or a send by hand) cancels the wait.
+  useEffect(() => {
+    if (!open || waitSeconds === null) return;
+    const timer = setTimeout(sendEmailCode, waitSeconds * 1000);
+    return () => clearTimeout(timer);
+  }, [open, waitSeconds, sendEmailCode]);
 
   // Auto-send the email code once per open of the email factor. State setters
   // only run inside the request's async continuation, never synchronously.
@@ -238,12 +274,28 @@ export function StepUpDialog({
       setCode('');
       setError(null);
       setCodeSent(false);
+      setWaitSeconds(null);
     }
     onOpenChange(next);
   }
 
+  /** No factor to check: over to where one is set up, the page under Settings unchanged. */
+  function openSecuritySettings() {
+    handleOpenChange(false);
+    void navigate({
+      to: '.',
+      hash: settingsHash('account', 'security'),
+      search: (previous) => previous,
+      replace: true,
+    });
+  }
+
   async function submit() {
-    if (submittingRef.current) return;
+    if (noFactor) {
+      openSecuritySettings();
+      return;
+    }
+    if (submittingRef.current || factor === null) return;
     submittingRef.current = true;
     setError(null);
     setSubmitting(true);
@@ -252,7 +304,7 @@ export function StepUpDialog({
       else if (factor === 'totp') await stepUpWithTotp(code);
       else await stepUpWithEmailCode(code);
       handleOpenChange(false);
-      onVerified();
+      onVerified(factor);
     } catch {
       setError(t(keys.invalid));
     } finally {
@@ -261,10 +313,8 @@ export function StepUpDialog({
     }
   }
 
-  const submitDisabled =
-    submitting ||
-    !factorResolved ||
-    (factor === 'password' ? password.length === 0 : code.length < 6);
+  const entryIncomplete = factor === 'password' ? password.length === 0 : code.length < 6;
+  const submitDisabled = submitting || !factorResolved || (!noFactor && entryIncomplete);
 
   return (
     <RecordDrawer
@@ -274,12 +324,12 @@ export function StepUpDialog({
       sub={t(keys.description)}
       content={STEP_UP_PROFILE}
       stacked
-      saveLabel={t(keys.verify)}
+      saveLabel={t(noFactor ? SETTINGS_KEYS.security.mfa.setup : keys.verify)}
       savingLabel={t(keys.verifying)}
       saveFormId={formId}
       saveState={submitting ? 'saving' : 'idle'}
       saveDisabled={submitDisabled}
-      saveTestId="step-up-submit"
+      saveTestId={noFactor ? 'step-up-set-up' : 'step-up-submit'}
       testId="step-up-dialog"
     >
       <form
@@ -297,7 +347,6 @@ export function StepUpDialog({
             onPasswordChange={setPassword}
             code={code}
             onCodeChange={setCode}
-            showPasswordHint={passwordlessDeadEnd}
             email={email}
             codeSent={codeSent}
             isSending={isSending}

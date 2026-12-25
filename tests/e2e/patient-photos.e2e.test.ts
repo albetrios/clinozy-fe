@@ -78,6 +78,33 @@ async function expectPanelLevels(
   }
 }
 
+/**
+ * Whether `overlay` is what a person sees at its middle and near its corners. A modal turns
+ * pointer events off on `<body>`, and `elementFromPoint` skips what takes none — a viewer painted
+ * over the confirm would not be seen — so they are on while it looks.
+ */
+async function isOnTop(overlay: Locator): Promise<boolean> {
+  return overlay.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const inset = Math.min(32, box.width / 4, box.height / 4);
+    const points: [number, number][] = [
+      [box.left + box.width / 2, box.top + box.height / 2],
+      [box.left + inset, box.top + inset],
+      [box.right - inset, box.top + inset],
+      [box.left + inset, box.bottom - inset],
+      [box.right - inset, box.bottom - inset],
+    ];
+    const { pointerEvents } = document.body.style;
+    document.body.style.pointerEvents = 'auto';
+    const onTop = points.every(([x, y]) => {
+      const top = document.elementFromPoint(x, y);
+      return top !== null && element.contains(top);
+    });
+    document.body.style.pointerEvents = pointerEvents;
+    return onTop;
+  });
+}
+
 /** The comparison is open over Photos: the dialog by its name, and its panels. */
 async function expectComparisonOpen(page: Page, count: number): Promise<Locator> {
   const comparison = page.getByTestId('patient-photo-compare');
@@ -267,5 +294,26 @@ test.describe('Patient photos on clinozy-be', () => {
       await expect(page.getByTestId('patient-photo-compare')).toHaveCount(0);
       await expect(page).not.toHaveURL(/[?&]compare=/);
     });
+
+    for (const viewport of ['phone', 'desktop'] as const) {
+      await test.step(`the viewer's Delete asks on top of the photo (${viewport})`, async () => {
+        await page.setViewportSize(APP_VIEWPORTS[viewport]);
+        await page.getByRole('button', { name: `Open ${PHOTO_NAMES[0]}` }).click();
+        await expect(page.getByTestId('patient-photo-viewer')).toBeVisible();
+        await page.getByTestId('patient-photo-viewer-delete').click();
+
+        const confirm = page.getByTestId('confirm-dialog');
+        await expect(confirm).toBeVisible();
+        // Polled: the confirm slides in.
+        await expect
+          .poll(() => isOnTop(confirm), { message: 'the confirm is above the viewer' })
+          .toBe(true);
+
+        await confirm.getByTestId('confirm-cancel').click();
+        await expect(confirm).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('patient-photo-viewer')).toHaveCount(0);
+      });
+    }
   });
 });

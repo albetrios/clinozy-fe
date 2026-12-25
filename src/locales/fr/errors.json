@@ -125,7 +125,8 @@
       "mfa": {
         "disableFailed": "Impossible de désactiver l'authentification à deux facteurs",
         "enableSuccess": "Authentification à deux facteurs activée",
-        "disableSuccess": "Authentification à deux facteurs désactivée"
+        "disableSuccess": "Authentification à deux facteurs désactivée",
+        "alreadyOff": "L'authentification à deux facteurs était déjà désactivée"
       },
       "members": {
         "updateRoleFailed": "Impossible de mettre à jour le rôle",
@@ -151,7 +152,8 @@
         "revokeFailed": "Impossible de révoquer la clé API",
         "createSuccess": "Clé API créée",
         "renameSuccess": "Clé API renommée",
-        "revokeSuccess": "Clé API révoquée"
+        "revokeSuccess": "Clé API révoquée",
+        "turnOnSuccess": "Clé API activée"
       },
       "sessions": {
         "signOutFailed": "Impossible de déconnecter cette session",

@@ -153,7 +153,7 @@ function UploadTrayPanel() {
             data-testid="upload-tray"
             data-slot="upload-tray"
             className={cn(
-              'bg-card text-card-foreground animate-dropdown-in pointer-events-auto fixed end-5 z-[95] flex max-h-80 w-[min(20rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-xl border shadow-(--elevation-tray)',
+              'bg-card text-card-foreground animate-dropdown-in z-tray pointer-events-auto fixed end-5 flex max-h-80 w-[min(20rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-xl border shadow-(--elevation-tray)',
               // The phone bottom stack (index.css): above the tab bar, a notice pill and a
               // floating "New" — each publishes its height only while it shows, and only below
               // `md`, so from `md` this is the design's 20px.

@@ -1,11 +1,10 @@
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
-import {
-  type ComponentProps,
-  type ComponentType,
-  type ReactElement,
-  type ReactNode,
-  type RefObject,
-  useRef,
+import type {
+  ComponentProps,
+  ComponentType,
+  ReactElement,
+  ReactNode,
+  RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -22,6 +21,7 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from '@/shared/components/ui/drawer.tsx';
+import { useOpenerFocus } from '@/shared/hooks/useOpenerFocus/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { X } from '@/shared/icons/index.ts';
 
@@ -65,27 +65,16 @@ interface FrameProps extends Omit<ConfirmPanelProps, 'initialFocusRef'> {
   onCloseAutoFocus: (event: Event) => void;
 }
 
-/**
- * Focus starts on `initialFocusRef` and goes back to whatever was focused when
- * the confirm opened: it is opened from state, not a Radix trigger, so Radix
- * has nothing to hand focus back to and it fell to `<body>`. A confirm that
- * removed its opener (a deleted row) leaves focus to Radix.
- */
+/** Focus starts on `initialFocusRef` and goes back to whatever opened the confirm. */
 function useConfirmFocus(initialFocusRef: RefObject<HTMLElement | null>) {
-  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const { remember, giveBack } = useOpenerFocus();
   return {
     onOpenAutoFocus: (event: Event) => {
-      const previous = document.activeElement;
-      returnFocusRef.current = previous instanceof HTMLElement ? previous : null;
+      remember();
       event.preventDefault();
       initialFocusRef.current?.focus({ preventScroll: true });
     },
-    onCloseAutoFocus: (event: Event) => {
-      const target = returnFocusRef.current;
-      if (!target?.isConnected) return;
-      event.preventDefault();
-      target.focus();
-    },
+    onCloseAutoFocus: giveBack,
   };
 }
 
@@ -173,7 +162,7 @@ function ConfirmEndPanel({
         <AlertDialogPrimitive.Overlay
           data-slot="alert-dialog-overlay"
           onClick={onDismiss}
-          className="bg-overlay/32 animate-backdrop-in fixed inset-0 z-50"
+          className="bg-overlay/32 animate-backdrop-in z-overlay fixed inset-0"
         />
         <AlertDialogPrimitive.Content
           data-slot="alert-dialog-content"
@@ -182,7 +171,7 @@ function ConfirmEndPanel({
           aria-busy={busy || undefined}
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
-          className="bg-background text-foreground animate-drawer-in fixed inset-y-0 end-0 z-50 flex w-[min(30rem,calc(100vw-3.5rem))] flex-col border-s outline-none"
+          className="bg-background text-foreground animate-drawer-in z-overlay fixed inset-y-0 end-0 flex w-[min(30rem,calc(100vw-3.5rem))] flex-col border-s outline-none"
         >
           <ConfirmHeader
             layout="panel"

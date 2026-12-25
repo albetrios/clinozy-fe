@@ -32,8 +32,12 @@ export const AUTH_FORM_TEST_IDS = {
   continueProvider: (provider: string) => `auth-continue-${provider}`,
 } as const;
 
-/** Minimum wait before another email verification code can be sent from the verify step. */
-export const AUTH_EMAIL_VERIFICATION_CODE_RESEND_COOLDOWN_MS = 2 * 60 * 1000;
+/**
+ * Minimum wait before another email verification code can be sent from the verify step:
+ * clinozy-be's own 60 seconds, plus one so a press right as it ends is not answered with
+ * the silent "sent" of a code it did not send again.
+ */
+export const AUTH_EMAIL_VERIFICATION_CODE_RESEND_COOLDOWN_MS = 61 * 1000;
 
 /** Preferred OAuth button order on `/login` (unknown providers append after). */
 const AUTH_OAUTH_PROVIDER_ORDER = ['google', 'github', 'apple'] as const;

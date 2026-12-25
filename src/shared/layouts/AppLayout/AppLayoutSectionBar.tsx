@@ -147,7 +147,7 @@ export function SectionBarShell({
         ref={headerRef}
         data-slot="app-header"
         data-testid="header"
-        className="bg-card relative z-30 flex min-h-[calc(3.25rem+1px)] flex-none items-center gap-2 border-b px-(--room-header-pad-x) md:min-h-[calc(3.75rem+1px)] md:gap-2.5"
+        className="bg-card z-bar relative flex min-h-[calc(3.25rem+1px)] flex-none items-center gap-2 border-b px-(--room-header-pad-x) md:min-h-[calc(3.75rem+1px)] md:gap-2.5"
       >
         <span ref={markRef} className="flex flex-none">
           <BrandLogo wordmark="md" />

@@ -639,6 +639,10 @@ const apiKeyWire = z.object({
   created_at: isoDateString,
   last_used_at: isoDateString.nullable().optional(),
   expires_at: isoDateString.nullable().optional(),
+  /** `ACTIVE` or `REVOKED`; a string, so a new word never drops the row. */
+  status: z.string().optional(),
+  /** Missing from a server that does not say it yet: its own refusal is the guard then. */
+  can_manage: z.boolean().optional(),
 });
 type ApiKeyWire = z.infer<typeof apiKeyWire>;
 
@@ -650,6 +654,8 @@ function toApiKey(w: ApiKeyWire): ApiKey {
     createdAt: w.created_at,
     lastUsedAt: w.last_used_at ?? undefined,
     expiresAt: w.expires_at ?? undefined,
+    isTurnedOff: w.status === 'REVOKED',
+    canManage: w.can_manage ?? true,
   };
 }
 
@@ -688,14 +694,22 @@ export async function createApiKey(input: {
   return { ...toApiKey(wire.api_key), secret: wire.raw_key };
 }
 
+const apiKeyPath = (keyId: string) => `${ORG_API}/api-keys/${encodeURIComponent(keyId)}`;
+
 export async function renameApiKey(input: { id: string; name: string }): Promise<ApiKey> {
-  const res = await apiClient.patch<unknown>(`${ORG_API}/api-keys/${input.id}`, {
+  const res = await apiClient.patch<unknown>(apiKeyPath(input.id), {
     name: input.name,
   });
   return toApiKey(apiKeyWire.parse(res.data));
 }
 
+/** Turn a turned-off API key on again. */
+export async function turnOnApiKey(keyId: string): Promise<ApiKey> {
+  const res = await apiClient.patch<unknown>(apiKeyPath(keyId), { status: 'ACTIVE' });
+  return toApiKey(apiKeyWire.parse(res.data));
+}
+
 export async function revokeApiKey(keyId: string): Promise<{ id: string }> {
-  await apiClient.delete<unknown>(`${ORG_API}/api-keys/${keyId}`);
+  await apiClient.delete<unknown>(apiKeyPath(keyId));
   return { id: keyId };
 }

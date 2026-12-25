@@ -88,6 +88,23 @@ test.describe('Settings modal (hash-driven)', () => {
     await expect(page).not.toHaveURL(/#settings/);
   });
 
+  test('closing Settings opened from a link stays on the page the link names', async ({
+    page,
+  }) => {
+    // A tab with history: the page before the link is another one.
+    const today = new URL(page.url()).pathname;
+    await page.goto('/organization');
+    await page.goto(`${today}#settings/account/security`);
+    await expect(page.getByTestId('settings-section-security')).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-modal')).not.toBeVisible();
+    await expect(page).not.toHaveURL(/#settings/);
+    expect(new URL(page.url()).pathname).toBe(today);
+  });
+
   test('organization nav appears after creating a team org', async ({ page }) => {
     await createTeamOrgAndOpenToday(page);
 

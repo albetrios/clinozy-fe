@@ -8,6 +8,7 @@ import {
   UPLOAD_MAX_BYTES,
   type UploadImageContentType,
 } from '@/shared/api/uploads-api.ts';
+import { personLetter } from '@/shared/components/Cells/PersonAvatar/index.ts';
 import { DrawerField, DrawerInput } from '@/shared/components/DrawerField/index.ts';
 import { QueryBoundary } from '@/shared/components/QueryBoundary/index.ts';
 import { SettingsCard } from '@/shared/components/SettingsCard/index.ts';
@@ -53,7 +54,7 @@ function OrgLogoCard({
   const { t } = useTranslation(SETTINGS_NS);
   const general = SETTINGS_KEYS.panels.general;
   const fileRef = useRef<HTMLInputElement>(null);
-  const initial = (name || '?').charAt(0).toUpperCase();
+  const initial = personLetter(name) || '?';
   /**
    * The whole upload — presign, storage write, confirm, attach — is one mutation, so
    * `isPending` covers the entire window the user is waiting on. The old flow read the file

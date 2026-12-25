@@ -38,7 +38,7 @@ export function FullPageSpinner() {
     <output
       aria-label={t(LOCALE_KEYS.loading)}
       data-testid="full-page-spinner"
-      className="bg-background fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
+      className="bg-background z-page fixed inset-0 flex flex-col items-center justify-center overflow-hidden"
     >
       <BrandLoader />
       <span className="sr-only">Loading…</span>

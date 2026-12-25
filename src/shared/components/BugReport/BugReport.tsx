@@ -379,7 +379,7 @@ export function BugReport() {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <div data-slot="feedback-trigger" className="fixed z-40">
+      <div data-slot="feedback-trigger" className="z-shell fixed">
         {/* Icon only (D18): the name is the button's aria-label, and the tooltip on hover. */}
         <TooltipProvider>
           <Tooltip>

@@ -125,7 +125,8 @@
       "mfa": {
         "disableFailed": "Could not disable two-factor authentication",
         "enableSuccess": "Two-factor authentication enabled",
-        "disableSuccess": "Two-factor authentication disabled"
+        "disableSuccess": "Two-factor authentication disabled",
+        "alreadyOff": "Two-factor authentication was already off"
       },
       "members": {
         "updateRoleFailed": "Could not update role",
@@ -151,7 +152,8 @@
         "revokeFailed": "Could not revoke API key",
         "createSuccess": "API key created",
         "renameSuccess": "API key renamed",
-        "revokeSuccess": "API key revoked"
+        "revokeSuccess": "API key revoked",
+        "turnOnSuccess": "API key turned on"
       },
       "sessions": {
         "signOutFailed": "Could not sign out that session",

@@ -77,7 +77,7 @@ export function WorkspaceSwitchOverlay() {
       aria-live="polite"
       aria-busy="true"
       data-testid="workspace-switch-overlay"
-      className="bg-background/95 fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 backdrop-blur-sm"
+      className="bg-background/95 z-cover fixed inset-0 flex flex-col items-center justify-center gap-4 backdrop-blur-sm"
     >
       <Spinner className="text-primary size-8" />
       <p className="text-foreground text-lg font-semibold tracking-tight">
