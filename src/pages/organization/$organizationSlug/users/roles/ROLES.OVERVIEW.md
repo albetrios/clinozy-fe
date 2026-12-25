@@ -6,7 +6,7 @@ route tree rather than under it, because the Team route renders the Team; its fo
 under the room, as the URL does. The URL's `role` is the role on screen, by its clinozy-be id
 (`rol_…`) — Front desk when absent (H:5179).
 
-Gated on `role:read` and the `app-users` module, then `requireOrgStatus`. A role is its
+Gated on `role:read` and the `app-users` module, after `requireOrgStatus`. A role is its
 clinozy-be permission codes and nothing else: the matrix has one row per resource (Leads,
 Contacts, Contact activity, Appointments, Patients, Prescriptions, Treatments, Reviews,
 Medicines, Stock, Payments, Tasks, Offerings, Users, Roles, Branches) whose View · Create · Edit ·

@@ -109,6 +109,7 @@ export const LAYOUT_KEYS = {
       invitationCount: 'app.orgSwitcher.invitationCount',
       /** The label on the clinic pinned to open at sign-in. */
       defaultBadge: 'app.orgSwitcher.defaultBadge',
+      suspendedBadge: 'app.orgSwitcher.suspendedBadge',
     },
     /**
      * The clinic that opens at sign-in (feat-choose-default-clinic): the account menu's row and

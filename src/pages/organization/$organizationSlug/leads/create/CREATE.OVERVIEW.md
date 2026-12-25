@@ -7,7 +7,7 @@ reopens it. `?name=&phone=` prefill the drawer (⌘K "New lead", the contact car
 "+ Lead") — parsed by `validateLeadCreateSearch` in the parent's `../leads.dialog-search.ts`
 (an invalid mobile is dropped; a valid one arrives E.164), and scrubbed from
 telemetry (`SENSITIVE_QUERY_PARAMS`). Gated like the room — membership
-(`organization:read`) and the `app-leads` module, then `requireOrgStatus`; in-room
+(`organization:read`) and the `app-leads` module, after `requireOrgStatus`; in-room
 Create is `useAppAccess`. The drawer is `NewLeadDrawer`
 (`../components/NewLeadDrawer/`, L-35): a 640px record drawer — Contact (the shared `ContactQuickPick`:
 Recent, the person search `GET /app/contacts?q=` with ↑ ↓ ↵, Quick start, and the quick add — Name and

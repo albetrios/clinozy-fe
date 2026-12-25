@@ -5,7 +5,7 @@ The route renders nothing: the Payments ledger reads the URL and opens the Recei
 The drawer records the receipt on clinozy-be (`POST /app/payments`, `kind: receipt`) against one of
 the patient's open invoices, or none (an advance); `?patient=` is the patient file's public id
 (`pat_…`), `?invoice=` an invoice's (`invc_…`).
-Gated like the room — membership (`organization:read`) and the `app-payments` module, then
+Gated like the room — membership (`organization:read`) and the `app-payments` module, after
 `requireOrgStatus`; in-room, `payment:create` (`usePaymentAccess`) — without it the link lands back on
 the ledger with the permission toast.
 

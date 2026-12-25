@@ -10,7 +10,7 @@ registered beside the Team in the route tree. Branches, once the third tab, is i
 (`../branches/`, change-branches-in-navbar). A member opened from a role page
 (`?from=roles`) keeps Roles & access behind the drawer, and closing it returns to that role.
 
-Gated on `membership:read` and the `app-users` module, then `requireOrgStatus`. In-room, the
+Gated on `membership:read` and the `app-users` module, after `requireOrgStatus`. In-room, the
 Users section follows the member's clinozy-be codes (D17): "New user" needs `membership:create`
 and `role:read` (its role picker); edit, status and "Resend invitation" need `membership:update`;
 removing a member and cancelling an invitation need `membership:delete`; Export needs only

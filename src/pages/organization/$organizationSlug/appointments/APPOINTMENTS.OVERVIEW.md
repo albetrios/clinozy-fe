@@ -3,7 +3,7 @@
 Route: `/organization/$organizationSlug/appointments`. Bookings by doctor, room and machine (KICKOFF §6.4).
 
 Gated like every clinic room: membership (`organization:read`) and the `app-appointments`
-module, then `requireOrgStatus`; in-room View / Create / Edit come from `useAppAccess`
+module, after `requireOrgStatus`; in-room View / Create / Edit come from `useAppAccess`
 (KICKOFF §3.7): "New appointment" and slot clicks hide without Create, status moves and saves
 need Edit, Therapists read only (Q-A16).
 

@@ -24,7 +24,8 @@
       "invited": "دعوات",
       "invitedRow": "مدعو · {{roles}}",
       "invitationCount": "الدعوات: {{count}}",
-      "defaultBadge": "افتراضية"
+      "defaultBadge": "افتراضية",
+      "suspendedBadge": "موقوفة"
     },
     "signInClinic": {
       "menuLabel": "تُفتح عند تسجيل الدخول",

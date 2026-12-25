@@ -26,6 +26,7 @@ import { useMeContext } from '@/shared/hooks/useMeContext/index.ts';
 import { useSignInClinic } from '@/shared/hooks/useSignInClinic/index.ts';
 import { Check, ChevronsUpDown, Plus } from '@/shared/icons/index.ts';
 import { LAYOUT_KEYS, LAYOUT_NS } from '@/shared/layouts/layout.constants.ts';
+import { toOrganizationStatus } from '@/shared/store/useOrganizationStore/index.ts';
 import { useWorkspaceSwitchStore } from '@/shared/store/useWorkspaceSwitchStore/index.ts';
 import {
   resolveDeploymentMode,
@@ -109,6 +110,8 @@ function OrganizationOption({
   onChoose: (org: OrganizationSummary) => void;
 }) {
   const { t } = useTranslation(LAYOUT_NS);
+  // Tagged, so opening a clinic clinozy-be has suspended is no surprise.
+  const isSuspended = toOrganizationStatus(org.status) === 'suspended';
   return (
     <DropdownMenuItem
       onSelect={(event) => {
@@ -145,11 +148,21 @@ function OrganizationOption({
           <span className="text-muted-foreground block truncate text-xs">{org.slug}</span>
         ) : null}
       </span>
-      {isDefault ? (
+      {isSuspended ? (
         <TonePill
           tone="neutral"
           size="sm"
           className="ms-auto shrink-0"
+          data-testid={`organization-switcher-option-suspended-${org.slug ?? 'personal'}`}
+        >
+          {t(LAYOUT_KEYS.app.orgSwitcher.suspendedBadge)}
+        </TonePill>
+      ) : null}
+      {isDefault ? (
+        <TonePill
+          tone="neutral"
+          size="sm"
+          className={cn('shrink-0', !isSuspended && 'ms-auto')}
           data-testid={`organization-switcher-option-default-${org.slug ?? 'personal'}`}
         >
           {t(LAYOUT_KEYS.app.orgSwitcher.defaultBadge)}
@@ -157,7 +170,10 @@ function OrganizationOption({
       ) : null}
       {isActive ? (
         <Check
-          className={cn('text-primary size-4 shrink-0', !isDefault && 'ms-auto')}
+          className={cn(
+            'text-primary size-4 shrink-0',
+            !(isDefault || isSuspended) && 'ms-auto',
+          )}
           aria-hidden
         />
       ) : null}

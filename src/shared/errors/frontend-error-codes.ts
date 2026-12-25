@@ -8,6 +8,11 @@ export const FRONTEND_ERROR_CODES = {
   AUTH_PASSKEY_UNAVAILABLE: 'AUTH_PASSKEY_UNAVAILABLE',
   INVITE_INVALID_OR_EXPIRED: 'INVITE_INVALID_OR_EXPIRED',
   MEMBER_ROLE_REQUIRED: 'MEMBER_ROLE_REQUIRED',
+  /**
+   * A switch into a clinic the person's own list marks suspended, refused — the organization
+   * shell renders the suspended page for it, never a 404 (`app/guards/route-guards.ts`).
+   */
+  ORGANIZATION_SUSPENDED: 'ORGANIZATION_SUSPENDED',
   UPLOAD_INVALID_FILE_NAME: 'UPLOAD_INVALID_FILE_NAME',
   UPLOAD_NOT_CONFIRMED: 'UPLOAD_NOT_CONFIRMED',
   UPLOAD_STORAGE_REJECTED: 'UPLOAD_STORAGE_REJECTED',

@@ -5,22 +5,26 @@ import { queryClient } from '@/core/http/queryClient.ts';
 import { organizationHome, organizationPicker } from '@/lib/routes/index.ts';
 import { parseOrganizationSlugParam } from '@/lib/routes/params.ts';
 import { getAccessToken, organizationClaimOf } from '@/shared/auth/token.ts';
-import { apiErrorReason } from '@/shared/errors/errorHandler.ts';
-import { isHttpError } from '@/shared/errors/HttpError.ts';
+import { AppError } from '@/shared/errors/AppError.ts';
+import { FRONTEND_ERROR_CODES } from '@/shared/errors/frontend-error-codes.ts';
+import { isHttpError, isOrganizationMfaRequired } from '@/shared/errors/HttpError.ts';
 import { useOnboardingStore } from '@/shared/store/useOnboardingStore/index.ts';
-import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import {
+  toOrganizationStatus,
+  useOrganizationStore,
+} from '@/shared/store/useOrganizationStore/index.ts';
 import { mergeDeploymentFlags } from '@/shared/tenancy/deployment-mode.ts';
 import {
   type MeContext,
   meContextQueryKey,
   needsOnboarding,
 } from '@/shared/tenancy/me-context.ts';
-import { invalidateMyOrganizationSummaries } from '@/shared/tenancy/my-organization-summaries.ts';
 import type { Organization } from '@/shared/tenancy/my-organizations.ts';
 import { syncOrganizationFromRoute } from '@/shared/tenancy/organization-context.ts';
 import {
   ensurePermissionsFor,
   findMembershipBySlug,
+  isMembershipSuspended,
 } from '@/shared/tenancy/organization-membership.ts';
 import type { RootTarget } from '@/shared/tenancy/organization-resolver.ts';
 import {
@@ -63,8 +67,10 @@ function throwWorkspaceRedirect(target: RootTarget, redirectFrom?: string): neve
 /**
  * Validate the `$organizationSlug` param, confirm membership, and sync the
  * derived store from the URL. Unknown organization or non-member → 404
- * (existence is never leaked to non-members). The human-readable slug resolves
- * to the canonical org here; everything downstream keys off the immutable id.
+ * (existence is never leaked to non-members); a refused switch into a clinic the
+ * person's own list marks suspended → the `ORGANIZATION_SUSPENDED` error the shell
+ * renders as its suspended page. The human-readable slug resolves to the canonical
+ * org here; everything downstream keys off the immutable id.
  */
 export async function requireOrganizationContext(
   rawOrganizationSlug: string,
@@ -87,14 +93,35 @@ export async function requireOrganizationContext(
   // store keeps naming the clinic the token carries; a refused switch never
   // moves it at all.
   if (needsSwitch(organization.id)) {
-    await switchOrNotFound(organization.id);
+    await switchOrNotFound(organization);
     // A newer switch (a later navigation, the switcher) superseded this one, so
     // the token is not this clinic's: never let the store say it is.
     if (!tokenCarries(organization.id)) throw notFound();
   }
-  syncOrganizationFromRoute(organization.id, organization.slug, organization.status);
+  syncOrganizationFromRoute(
+    organization.id,
+    organization.slug,
+    currentStatusOf(organization),
+  );
   await ensurePermissionsFor(organization.id);
   return organization;
+}
+
+/**
+ * The URL organization's status from me/context when it names that organization — the switch
+ * just answered it, or it is already the token's — and from the cached list only otherwise.
+ *
+ * @remarks
+ * The list is served from cache for the whole session (`staleTime: 'static'`), so a clinic
+ * suspended since it was fetched still reads active there. Written over the status the switch had
+ * just stored, it let a suspended clinic's owner past the status guard and onto the no-access page.
+ */
+function currentStatusOf(organization: Organization): Organization['status'] {
+  const active =
+    queryClient.getQueryData<MeContext>(meContextQueryKey)?.activeOrganization;
+  return active?.id === organization.id
+    ? toOrganizationStatus(active.status)
+    : organization.status;
 }
 
 /**
@@ -121,27 +148,41 @@ function tokenCarries(organizationId: string): boolean {
 
 /**
  * Switch to the URL's organization, answering a membership refusal with the
- * same 404 a non-member slug gets.
+ * same 404 a non-member slug gets — or, for a clinic the person's own list marks
+ * suspended, with the suspended page.
  *
  * The slug resolved from a CACHED membership list, so a membership revoked
  * since that list was fetched still passes it — and clinozy-be then refuses the
  * switch with a 403. Re-thrown as-is, that 403 rendered an error page naming a
  * clinic the user no longer belongs to, and the stale list kept offering it in
- * the switcher. Instead: drop the stale list and 404. The store stays on the
- * organization the token still carries — the guard writes it only once a switch
- * lands. A 403 with reason `mfa_required` is not a refusal of membership and
- * keeps propagating, as does any other failure.
+ * the switcher. Instead: fetch the list afresh (it replaces the stale one) and
+ * 404. The store stays on the organization the token still carries — the guard
+ * writes it only once a switch lands. A 403 with reason `mfa_required` is not a
+ * refusal of membership and keeps propagating, as does any other failure: the
+ * route's error boundary answers it with the set-up-2FA screen.
+ *
+ * clinozy-be refuses a member's switch into a suspended clinic (SUSPENDED, or
+ * ARCHIVED, which it closes alike) with the same reason-less 403 — the
+ * membership is real, the clinic is closed. When the fresh list marks it so
+ * (`toOrganizationStatus`), the refusal is the `ORGANIZATION_SUSPENDED` error,
+ * which the organization shell renders as the suspended page. The cached list
+ * cannot decide it: a clinic suspended since it was fetched still reads active
+ * there.
  */
-async function switchOrNotFound(organizationId: string): Promise<void> {
+async function switchOrNotFound(organization: Organization): Promise<void> {
   try {
-    await switchToOrganization(organizationId);
+    await switchToOrganization(organization.id);
   } catch (error) {
     const membershipRefused =
-      isHttpError(error) &&
-      error.status === 403 &&
-      apiErrorReason(error) !== 'mfa_required';
+      isHttpError(error) && error.status === 403 && !isOrganizationMfaRequired(error);
     if (!membershipRefused) throw error;
-    invalidateMyOrganizationSummaries();
+    if (await isMembershipSuspended(organization.id)) {
+      throw new AppError(
+        'Organization suspended',
+        403,
+        FRONTEND_ERROR_CODES.ORGANIZATION_SUSPENDED,
+      );
+    }
     throw notFound();
   }
 }
@@ -149,7 +190,10 @@ async function switchOrNotFound(organizationId: string): Promise<void> {
 /**
  * Block suspended / lapsed organizations. Runs on every org-scoped child
  * EXCEPT `suspended/` itself (the blocked state must render without
- * redirect-looping). Mock-mode organizations are always active.
+ * redirect-looping), and BEFORE the leaf's permission gateway — a suspended clinic's
+ * owner keeps only `organization:read`/`update`, so a permission check first
+ * would answer them with the no-access page. Mock-mode organizations are always
+ * active.
  */
 export function requireActiveOrganization(organizationSlug: string): void {
   const store = useOrganizationStore.getState();
@@ -169,7 +213,7 @@ export function requireActiveOrganization(organizationSlug: string): void {
 }
 
 /**
- * The mirror of {@link requireActiveOrganization}, and the ONLY guard on
+ * The mirror of {@link requireActiveOrganization}, and the ONLY status guard on
  * `suspended/`: send an organization that is not suspended back to its home.
  *
  * `suspended/` sits outside `requireOrgStatus` so a blocked organization can

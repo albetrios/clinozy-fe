@@ -5,6 +5,7 @@ import { axe } from 'vitest-axe';
 
 import { queryClient } from '@/core/http/queryClient.ts';
 import { fetchAllPages } from '@/shared/api/fetch-all-pages.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { UseSignInClinicResult } from '@/shared/hooks/useSignInClinic/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import type * as MyInvitationsModule from '@/shared/tenancy/my-invitations.ts';
@@ -80,6 +81,42 @@ describe('OrganizationPickerPage', () => {
       canChoose: false,
       choose: () => undefined,
     };
+  });
+
+  // Closed alike by clinozy-be, so opening either is no surprise.
+  it.each(['SUSPENDED', 'ARCHIVED'])('tags a %s clinic "Suspended"', async (status) => {
+    fetchPagesMock.mockResolvedValue([
+      wireRow(ACME_ID, { status }),
+      wireRow(`org_${'b'.repeat(21)}`, { name: 'Open clinic', slug: 'open' }),
+    ]);
+    renderWithProviders(<OrganizationPickerPage />);
+
+    expect(
+      await screen.findByTestId('organization-picker-suspended-badge-acme'),
+    ).toHaveTextContent('Suspended');
+    expect(
+      screen.queryByTestId('organization-picker-suspended-badge-open'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('waits out a 429, then loads the list by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fetchPagesMock.mockRejectedValueOnce(
+        new HttpError('slow down', 429, '/users/me/organizations', 'GET', {
+          error: { retry_after: 2 },
+        }),
+      );
+      fetchPagesMock.mockResolvedValue([wireRow(ACME_ID)]);
+      renderWithProviders(<OrganizationPickerPage />);
+
+      expect(await screen.findByTestId('rate-limit-notice')).toBeInTheDocument();
+      expect(screen.queryByTestId('organization-picker-error')).not.toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(await screen.findByTestId('organization-picker-option-acme')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lists the organizations to pick from', async () => {

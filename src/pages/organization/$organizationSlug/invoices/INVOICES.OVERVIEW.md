@@ -10,7 +10,7 @@ stands behind it — `src/app/routes/routeTree.tsx` renders `PaymentsPage` besid
 host, the §4 default — and closing goes to `from`, else the ledger.
 
 Gated like the Payments room, the money domain: membership (`organization:read`) and the
-`app-payments` module, then `requireOrgStatus`; in-room View / Create / Edit / Delete are the
+`app-payments` module, after `requireOrgStatus`; in-room View / Create / Edit / Delete are the
 member's `payment:read` / `payment:create` / `payment:update` / `payment:delete` codes
 (`canPayment` from the drawer's barrel — View as falls back to the fixture matrix). A member
 without `payment:create` who follows a create link lands on the ledger with the permission toast;

@@ -2,6 +2,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  type ErrorComponentProps,
   HeadContent,
   lazyRouteComponent,
   notFound,
@@ -123,6 +124,7 @@ import {
   validateUsersSearch,
 } from '@/pages/organization/$organizationSlug/users/users.search.ts';
 import { manifest as organizationPickerManifest } from '@/pages/organization/organization.manifest.ts';
+import { loadShellDataPrefetch } from '@/shared/api/shell-data-prefetch-loader.ts';
 import type { PatientFileSectionSlug } from '@/shared/app/patient-file-sections.ts';
 import { AppearanceDialogLazy } from '@/shared/components/AppearanceDialog/index.ts';
 import { AppSplashSlotLazy } from '@/shared/components/AppSplashSlot/index.ts';
@@ -134,8 +136,11 @@ import { RouteErrorBoundary } from '@/shared/components/RouteErrorBoundary/index
 import { RouteProgressBar } from '@/shared/components/RouteProgressBar/index.ts';
 import { SettingsModalLazy } from '@/shared/components/SettingsModal/index.ts';
 import { SectionErrorBoundary } from '@/shared/components/WidgetErrorBoundary/index.ts';
+import { AppError } from '@/shared/errors/AppError.ts';
+import { FRONTEND_ERROR_CODES } from '@/shared/errors/frontend-error-codes.ts';
 import { AppToaster } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { inviteTokenOf, stashInviteToken } from '@/shared/tenancy/invite-token-stash.ts';
 import { resolveRootRedirect } from '@/shared/tenancy/organization-resolver.ts';
 
@@ -181,7 +186,7 @@ type DialogRouteName = keyof Awaited<
  * and search. It renders nothing of its own (the page reads the URL and opens
  * the drawer), and its manifest and component load with the dialog-route
  * registry, not the entry chunk: `beforeLoad` awaits the manifest, then runs
- * the room's gate on it (gateway, then the org status guard — `roomLeafGate`),
+ * the room's gate on it (the org status guard, then the gateway — `roomLeafGate`),
  * so a cold load and a navigation are refused exactly as a page's are; the
  * `loader` hands the manifest to `head` for the document title. A component
  * that is lazy itself is preloaded with the registry, so it never suspends on
@@ -419,12 +424,55 @@ function preloadAppShell(island: {
 export function preloadBootRoutes(hint: {
   likelySignedIn: boolean;
   signingIn?: boolean;
+  /** The boot URL's path: a returning visitor warms the page it names. */
+  pathname?: string;
 }): void {
   let warm: unknown[];
   if (hint.signingIn) warm = [CallbackPage.preload?.(), preloadSignedInShell()];
-  else if (hint.likelySignedIn) warm = [preloadSignedInShell()];
+  else if (hint.likelySignedIn) warm = [preloadReturningVisit(hint.pathname ?? '/')];
   else warm = [preloadAuthShell(), LoginPage.preload?.()];
   Promise.all(warm).catch(() => undefined);
+}
+
+/**
+ * Warm the chunks a returning visitor's boot URL lands on, all at once.
+ *
+ * @remarks
+ * - **Why:** a returning visitor has finished onboarding and asks for a page by
+ *   its URL — a bookmarked room, a reload, a link to one patient. Warming
+ *   onboarding first ({@link preloadSignedInShell}'s order, right for a FIRST
+ *   sign-in) held the shell and the rooms back until onboarding had arrived, and
+ *   the room's own chunk was asked for only after the guards.
+ * - **How:** the router's own match of the path, and its own chunk loader, for
+ *   every route on it — plus the shell's island, which the shell route renders
+ *   inside a component of its own (see {@link preloadAppShell}). A path outside
+ *   a clinic (`/`, which the resolver sends to the active clinic's home) warms
+ *   Today, the home of most roles.
+ * - **Being wrong is cheap:** the guards still decide where the visit lands;
+ *   failures settle quietly and the router loads the same chunks again through
+ *   the normal path, where an error boundary and a Retry exist.
+ */
+function preloadReturningVisit(pathname: string): Promise<unknown> {
+  const [matchedRoutes] = router.getMatchedRoutes(pathname);
+  const warm: unknown[] = [
+    OrganizationShell.preload?.(),
+    loadRoomRoutes(),
+    loadShellDataPrefetch(),
+  ];
+  if (matchedRoutes.includes(organizationShellRoute)) {
+    warm.push(...matchedRoutes.map((route) => router.loadRouteChunk(route)));
+  } else {
+    warm.push(TodayPage.preload?.());
+  }
+  return Promise.allSettled(warm);
+}
+
+/** Prefetch the shell's first read for the active clinic; nothing before one is set. */
+async function prefetchShellData(): Promise<void> {
+  const { organizationId } = useOrganizationStore.getState();
+  if (organizationId === null) return;
+  const { prefetchShellData: prefetch } = await loadShellDataPrefetch();
+  await prefetch(organizationId);
 }
 
 /**
@@ -629,7 +677,15 @@ const acceptInviteRoute = createRoute({
 const unauthorizedRoute = createRoute({
   getParentRoute: () => publicShellRoute,
   path: '/unauthorized',
-  head: () => ({ meta: [{ title: composePageTitle('Unauthorized') }] }),
+  head: () => ({
+    meta: [
+      {
+        title: composePageTitle(
+          i18n.t(ERRORS_KEYS.route.forbiddenTitle, { ns: ERRORS_NS }),
+        ),
+      },
+    ],
+  }),
   component: UnauthorizedPage,
   errorComponent: RouteErrorBoundary,
 });
@@ -681,9 +737,11 @@ const organizationShellRoute = createRoute({
   },
   // The shell's island (with the AppLayout in it), fetched alongside the
   // route's own chunks rather than after the layout mounts (preloadAppShell);
-  // the rooms' module too, without holding the shell for it.
+  // the rooms' module and the shell's first read (its branches) too, without
+  // holding the shell for either.
   loader: () => {
     warmRoomRoutes();
+    prefetchShellData().catch(() => undefined);
     return preloadAppShell(OrganizationShell);
   },
   component: function OrganizationShellRoute() {
@@ -695,7 +753,23 @@ const organizationShellRoute = createRoute({
       </Suspense>
     );
   },
-  errorComponent: RouteErrorBoundary,
+  // A refused switch into a clinic the person's own list marks suspended
+  // (`requireOrganizationContext`) is that clinic's suspended page. It stands outside the app
+  // layout here — the shell never rendered — so it brings its own main landmark. Anything else
+  // is the route error screen every other route shows.
+  errorComponent: function OrganizationShellError(props: Readonly<ErrorComponentProps>) {
+    const isSuspended =
+      props.error instanceof AppError &&
+      props.error.code === FRONTEND_ERROR_CODES.ORGANIZATION_SUSPENDED;
+    if (!isSuspended) return <RouteErrorBoundary {...props} />;
+    return (
+      <main id="main-content" className="flex min-h-dvh flex-col justify-center">
+        <Suspense fallback={<FullPageSpinner />}>
+          <SuspendedPage />
+        </Suspense>
+      </main>
+    );
+  },
 });
 
 // Runs the standard leaf gateway (session → module → permission), then the
@@ -719,8 +793,9 @@ const organizationSuspendedRoute = createRoute({
 });
 
 // ── Clinic rooms (KICKOFF §4, L-12a) ──
-// The leaf pattern: gateway (session → module → permission), then the org
-// status guard; the manifest rides along as staticData for the nav (L-12).
+// The leaf pattern: the org status guard, then the gateway (session → module →
+// permission) — status first, because a suspended clinic leaves its owner too few
+// permissions to pass one; the manifest rides along as staticData for the nav (L-12).
 // The org home (the index) and an unknown in-org path go to the member's role
 // home (D25, S:115) — Today for most roles; `/medical` and `/stock` open on
 // their first tab. With no room open to the member — every clinic module off
@@ -1362,6 +1437,7 @@ const organizationMedicalRoute = createRoute({
   staticData: { manifest: medicalManifest },
   beforeLoad: async ({ params, preload, location }) => {
     if (preload) return;
+    requireOrgStatus({ params });
     await gatewayFromManifest(medicalManifest)(toGateContext(location, params));
   },
   component: MedicalLayout,
@@ -1382,10 +1458,12 @@ const organizationMedicalIndexRoute = createRoute({
 });
 
 /**
- * A clinic leaf's gate (KICKOFF §4): the manifest's gateway (session → module
- * → permission), then the org status guard — one function for the rooms' pages
- * and tabs, and for every dialog route, whose manifest it awaits first
- * (`dialogRoute`).
+ * A clinic leaf's gate (KICKOFF §4): the org status guard, then the manifest's
+ * gateway (session → module → permission) — one function for the rooms' pages
+ * and tabs, and for every dialog route, whose manifest it awaits in between
+ * (`dialogRoute`). Status first: a suspended clinic leaves its owner only
+ * `organization:read` / `update`, so a permission check first answered them with
+ * the no-access page instead of the suspended one.
  */
 function roomLeafGate(manifest: PageManifest | (() => Promise<PageManifest>)) {
   return async ({
@@ -1398,9 +1476,9 @@ function roomLeafGate(manifest: PageManifest | (() => Promise<PageManifest>)) {
     location: Parameters<typeof toGateContext>[0];
   }) => {
     if (preload) return;
+    requireOrgStatus({ params });
     const policy = typeof manifest === 'function' ? await manifest() : manifest;
     await gatewayFromManifest(policy)(toGateContext(location, params));
-    requireOrgStatus({ params });
   };
 }
 
@@ -1593,6 +1671,7 @@ const organizationStockRoute = createRoute({
   staticData: { manifest: stockManifest },
   beforeLoad: async ({ params, preload, location }) => {
     if (preload) return;
+    requireOrgStatus({ params });
     await gatewayFromManifest(stockManifest)(toGateContext(location, params));
   },
   component: StockLayout,
@@ -1726,7 +1805,15 @@ const retiredDashboardRoute = createRoute({
 const notFoundRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '$',
-  head: () => ({ meta: [{ title: composePageTitle('Page not found') }] }),
+  head: () => ({
+    meta: [
+      {
+        title: composePageTitle(
+          i18n.t(ERRORS_KEYS.route.pageNotFound, { ns: ERRORS_NS }),
+        ),
+      },
+    ],
+  }),
   component: NotFoundPage,
   errorComponent: RouteErrorBoundary,
 });

@@ -4,7 +4,7 @@ Route: `/organization/$organizationSlug/stock/items/check` — a URL-driven dial
 D24): Stock check (`S:76`): type what is on the shelf; only the items that differ are saved, each as an Adjust entry. The route renders nothing: the Items page reads the URL and opens the
 drawer over the list, so a refresh or a shared link reopens it; an unknown id leaves the list
 in place with "<Record> not found" (`S:115`). Gated like the room — membership
-(`organization:read`) and the `app-stock` module, then `requireOrgStatus`; the drawer opens with
+(`organization:read`) and the `app-stock` module, after `requireOrgStatus`; the drawer opens with
 `stock_item:update`.
 
 On clinozy-be the list is the whole item list (every page of `GET /app/stock-items`, bars while it loads,

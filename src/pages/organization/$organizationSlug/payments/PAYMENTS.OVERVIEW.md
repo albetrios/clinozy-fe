@@ -5,7 +5,7 @@ pending credits and the daily cash close (KICKOFF §6.9). The bare URL is the le
 (D24, `S:84`).
 
 Gated like every clinic room: membership (`organization:read`) and the `app-payments`
-module, then `requireOrgStatus`. In the room the ledger, Receive, Send, an entry's edit and Reverse
+module, after `requireOrgStatus`. In the room the ledger, Receive, Send, an entry's edit and Reverse
 answer from the member's own clinozy-be codes (`@/shared/hooks/usePaymentAccess/`; under View-as the
 previewed role's matrix): `payment:read` sees the ledger and Day close; without `payment:create`,
 Pay and Receive (and the phone pills) hide; without `payment:update` an entry opens view only and

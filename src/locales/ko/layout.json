@@ -24,7 +24,8 @@
       "invited": "초대",
       "invitedRow": "초대됨 · {{roles}}",
       "invitationCount": "초대: {{count}}",
-      "defaultBadge": "기본"
+      "defaultBadge": "기본",
+      "suspendedBadge": "정지됨"
     },
     "signInClinic": {
       "menuLabel": "로그인 시 열림",
