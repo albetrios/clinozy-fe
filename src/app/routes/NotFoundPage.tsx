@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
+import i18n from '@/lib/i18n/i18n.ts';
 import { composePageTitle } from '@/lib/routes/page-head.ts';
 import { CaptchaSlot } from '@/shared/auth/captcha/CaptchaSlot.tsx';
 import { PublicCard, PublicFrame } from '@/shared/components/PublicFrame/index.ts';
@@ -33,7 +34,9 @@ export function Component() {
   // no route head applies — without this the previous page's title sticks
   // (and the RouteAnnouncer would announce that stale title).
   useEffect(() => {
-    document.title = composePageTitle('Page not found');
+    document.title = composePageTitle(
+      i18n.t(ERRORS_KEYS.route.pageNotFound, { ns: ERRORS_NS }),
+    );
   }, []);
 
   return (

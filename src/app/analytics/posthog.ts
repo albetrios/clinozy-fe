@@ -26,7 +26,7 @@ let routerAttached = false;
  * read an element, and `before_send` drops element text, heatmap data and the query of every URL
  * (`scrubPostHogEvent`). What is left: page views, page leaves and the app's own named events.
  */
-export const postHogInitOptions = (host: string | undefined) =>
+const postHogInitOptions = (host: string | undefined) =>
   ({
     api_host: host?.length ? host : 'https://us.i.posthog.com',
     capture_pageview: true,
@@ -108,5 +108,3 @@ export function initPostHog(router?: AnyRouter): void {
 }
 
 registerPostHogBootstrap(initPostHog);
-
-export { posthog };
