@@ -59,6 +59,7 @@ export const clientEnvSchema = z.object({
   VITE_APP_ENV: z.enum(['local', 'development', 'production']).default('local'),
 });
 
+/** Parsed, defaulted shape of the client-side `VITE_*` environment variables. */
 export type ClientEnv = z.infer<typeof clientEnvSchema>;
 
 /** Cross-field invariants for auth platform switches. */
