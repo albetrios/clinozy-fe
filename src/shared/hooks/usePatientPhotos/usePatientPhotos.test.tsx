@@ -20,6 +20,7 @@ import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 
 import {
   useDeletePatientPhoto,
+  useFreshPhotoLinks,
   usePatientPhoto,
   usePatientPhotos,
   useRestorePatientPhoto,
@@ -223,5 +224,53 @@ describe('the photo writes', () => {
       imageId: 'pimg_b',
       idempotencyKey: expect.any(String),
     });
+  });
+});
+
+describe('useFreshPhotoLinks', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function openScreen() {
+    vi.useFakeTimers();
+    vi.mocked(listPatientPhotos).mockResolvedValue(page([photo('img_1')]));
+    const { wrapper: Wrapper } = wrapper();
+    return renderHook(
+      () => ({
+        list: usePatientPhotos(PATIENT_ID, {}),
+        onLinkFailed: useFreshPhotoLinks(PATIENT_ID),
+      }),
+      { wrapper: Wrapper },
+    );
+  }
+
+  it('reads the photos once for a grid of failed links, not once per tile', async () => {
+    const screen = openScreen();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(listPatientPhotos).toHaveBeenCalledTimes(1);
+    act(() => {
+      for (const link of ['a', 'b', 'c']) screen.result.current.onLinkFailed(link);
+    });
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(listPatientPhotos).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after three tries, and starts over once links have held for a while', async () => {
+    const screen = openScreen();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    for (let failure = 0; failure < 6; failure += 1) {
+      act(() => screen.result.current.onLinkFailed('a'));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+    }
+    // The first read and three more; the list's own 5-minute refresh adds one.
+    const afterFailures = vi.mocked(listPatientPhotos).mock.calls.length;
+    expect(afterFailures).toBeLessThanOrEqual(5);
+
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 + 1));
+    const beforeNew = vi.mocked(listPatientPhotos).mock.calls.length;
+    act(() => screen.result.current.onLinkFailed('a'));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(listPatientPhotos).toHaveBeenCalledTimes(beforeNew + 1);
   });
 });

@@ -10,6 +10,7 @@ import {
 import type { PatientPhoto } from '@/shared/api/app/patient-images-contracts.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import {
+  useFreshPhotoLinks,
   usePatientPhoto,
   usePatientPhotos,
 } from '@/shared/hooks/usePatientPhotos/index.ts';
@@ -141,6 +142,7 @@ export function PatientPhotoViewerPage() {
   const links = useViewerLinks();
   const { read, photo, index, total, step } = useViewerPhotos(links.photo);
   const metaOf = usePhotoMeta();
+  const onLinkFailed = useFreshPhotoLinks(usePatientFileContext().patientId);
   const [deleting, setDeleting] = useState<PatientPhoto | null>(null);
   // Deleting it here: the confirm runs to the end, then the viewer leaves quietly.
   const [deleted, setDeleted] = useState(false);
@@ -160,6 +162,7 @@ export function PatientPhotoViewerPage() {
           onClose={() => links.section(false)}
           onEdit={access.canWrite ? () => links.details(photo.id) : undefined}
           onDelete={access.canWrite ? () => setDeleting(photo) : undefined}
+          onLinkFailed={onLinkFailed}
         />
       ) : null}
       <PhotoDeleteConfirm

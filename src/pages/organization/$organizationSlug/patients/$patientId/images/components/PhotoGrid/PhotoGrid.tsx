@@ -36,6 +36,8 @@ export interface PhotoGridProps {
   onEdit?: (photo: PatientPhoto) => void;
   /** Delete — hidden without `patient:update`. */
   onDelete?: (photo: PatientPhoto) => void;
+  /** A photo's link would not load ({@link PhotoThumb}). */
+  onLinkFailed?: (src: string) => void;
   /** Picking photos to compare; none — the grid only opens them. */
   selection?: PhotoGridSelection;
 }
@@ -209,6 +211,7 @@ function PhotoTile({
   onOpen,
   onEdit,
   onDelete,
+  onLinkFailed,
   selection,
 }: {
   photo: PatientPhoto;
@@ -217,6 +220,7 @@ function PhotoTile({
   onOpen: (photo: PatientPhoto) => void;
   onEdit?: (photo: PatientPhoto) => void;
   onDelete?: (photo: PatientPhoto) => void;
+  onLinkFailed?: (src: string) => void;
   selection?: PhotoGridSelection;
 }) {
   const { t } = useTranslation(PATIENT_PHOTOS_NS);
@@ -243,7 +247,7 @@ function PhotoTile({
         aria-pressed={selecting ? picked : undefined}
         className="absolute inset-0 size-full"
       >
-        <PhotoThumb src={photo.thumbnailUrl} />
+        <PhotoThumb src={photo.thumbnailUrl} onLinkFailed={onLinkFailed} />
       </button>
       <TilePills photo={photo} />
       {selection ? <TileCheck photo={photo} selection={selection} /> : null}
@@ -280,6 +284,7 @@ export function PhotoGrid({
   onOpen,
   onEdit,
   onDelete,
+  onLinkFailed,
   selection,
 }: PhotoGridProps) {
   const look = PHOTO_SIZE_LOOK[size];
@@ -318,6 +323,7 @@ export function PhotoGrid({
                   onOpen={onOpen}
                   onEdit={onEdit}
                   onDelete={onDelete}
+                  onLinkFailed={onLinkFailed}
                   selection={selection}
                 />
               ))}

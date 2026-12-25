@@ -17,6 +17,7 @@ import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import {
   type PatientPhotoList,
+  useFreshPhotoLinks,
   usePatientPhotos,
 } from '@/shared/hooks/usePatientPhotos/index.ts';
 import { Camera } from '@/shared/icons/index.ts';
@@ -178,6 +179,7 @@ function PhotosBody({
   const size = useDevicePrefsStore((state) => state.photoSize);
   const { day: dayLabel } = useAppClock();
   const links = usePhotoLinks();
+  const onLinkFailed = useFreshPhotoLinks(usePatientFileContext().patientId);
   if (read.isPending) return <PhotosSkeleton />;
   if (read.photos.length === 0) {
     // A failed first read is not an empty album: say so, with Retry.
@@ -211,6 +213,7 @@ function PhotosBody({
         onOpen={links.open}
         onEdit={access.canWrite ? links.edit : undefined}
         onDelete={access.canWrite ? onDelete : undefined}
+        onLinkFailed={onLinkFailed}
         selection={{
           active: selection.active,
           ids: selection.ids,

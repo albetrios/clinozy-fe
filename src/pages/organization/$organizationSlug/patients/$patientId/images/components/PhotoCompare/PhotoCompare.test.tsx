@@ -16,6 +16,7 @@ const read = vi.hoisted(() => ({
 }));
 vi.mock('@/shared/hooks/usePatientPhotos/index.ts', () => ({
   usePatientPhotosByIds: () => ({ photos: read.photos, pending: read.pending }),
+  useFreshPhotoLinks: () => vi.fn(),
 }));
 vi.mock('../../../shared/patient-file-context.ts', () => ({
   usePatientFileContext: () => ({ patientId: 'pat_priya0000000000000000' }),

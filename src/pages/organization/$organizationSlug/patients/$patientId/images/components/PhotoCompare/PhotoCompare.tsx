@@ -15,7 +15,10 @@ import {
   photoName,
 } from '@/shared/api/app/patient-images-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
-import { usePatientPhotosByIds } from '@/shared/hooks/usePatientPhotos/index.ts';
+import {
+  useFreshPhotoLinks,
+  usePatientPhotosByIds,
+} from '@/shared/hooks/usePatientPhotos/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { ImageIcon, X } from '@/shared/icons/index.ts';
 import {
@@ -166,6 +169,7 @@ function ComparePanel({
   zoom,
   separate,
   dayLabel,
+  onLinkFailed,
   onRemove,
 }: {
   photo: PatientPhoto;
@@ -176,6 +180,7 @@ function ComparePanel({
   /** Separate: the panel carries its own zoom group. */
   separate: boolean;
   dayLabel: (date: string) => string;
+  onLinkFailed: (src: string) => void;
   onRemove: ((id: string) => void) | null;
 }) {
   const { t } = useTranslation(PATIENT_PHOTOS_NS);
@@ -214,6 +219,7 @@ function ComparePanel({
           <PhotoThumb
             src={photo.fileUrl}
             fit="contain"
+            onLinkFailed={onLinkFailed}
             fallback={
               <span className="text-body flex flex-col items-center gap-2 px-4 text-center">
                 <ImageIcon className="size-5.5" />
@@ -350,6 +356,7 @@ export function PhotoCompare({ ids, dayLabel, onRemove, onClose }: PhotoCompareP
   const contentRef = useRef<HTMLDivElement | null>(null);
   const narrow = useViewportTier() === 'phone';
   const read = usePatientPhotosByIds(patientId, ids);
+  const onLinkFailed = useFreshPhotoLinks(patientId);
   const photos = comparisonOrder(read.photos);
   const count = photos.length + read.pending.length;
   const mode = useDevicePrefsStore((state) => state.photoCompareZoom);
@@ -484,6 +491,7 @@ export function PhotoCompare({ ids, dayLabel, onRemove, onClose }: PhotoCompareP
                   zoom={zoom.of(photo.id)}
                   separate={separate}
                   dayLabel={dayLabel}
+                  onLinkFailed={onLinkFailed}
                   onRemove={count > 2 ? onRemove : null}
                 />
               ))}

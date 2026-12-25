@@ -49,6 +49,8 @@ export interface PhotoViewerProps {
   onEdit?: () => void;
   /** Delete — hidden without `patient:update`. */
   onDelete?: () => void;
+  /** The photo's link would not load ({@link PhotoThumb}). */
+  onLinkFailed?: (src: string) => void;
 }
 
 /**
@@ -73,6 +75,7 @@ export function PhotoViewer({
   onClose,
   onEdit,
   onDelete,
+  onLinkFailed,
 }: PhotoViewerProps) {
   const { t } = useTranslation(PATIENT_PHOTOS_NS);
   const { direction } = useLocaleFormat();
@@ -216,6 +219,7 @@ export function PhotoViewer({
                 <PhotoThumb
                   src={photo.fileUrl}
                   fit="contain"
+                  onLinkFailed={onLinkFailed}
                   fallback={
                     <span className="text-body flex max-w-full flex-col items-center gap-2 px-6 text-center">
                       <ImageIcon className="size-5.5" />
