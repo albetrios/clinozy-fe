@@ -1607,7 +1607,11 @@
       "resubscribe": "Riabbonati",
       "trialEnds": "La tua prova termina il {{date}}.",
       "pastDue": "Il tuo ultimo pagamento non è andato a buon fine. Aggiorna il metodo di pagamento per mantenere {{name}}.",
-      "incomplete": "Il tuo primo pagamento non è ancora andato a buon fine."
+      "incomplete": "Il tuo primo pagamento non è ancora andato a buon fine.",
+      "payNow": "Paga ora",
+      "paid": "Pagamento ricevuto. Il piano risulterà attivo tra un momento.",
+      "payFailed": "Il pagamento non è andato a buon fine. Prova un'altra carta.",
+      "payConfirm": "La tua banca ti chiede di confermare il pagamento. Completalo sulla pagina di Stripe."
     },
     "confirm": {
       "keep": "Mantieni {{name}}",

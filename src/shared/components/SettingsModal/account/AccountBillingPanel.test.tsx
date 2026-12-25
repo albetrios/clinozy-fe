@@ -90,6 +90,7 @@ vi.mock('@/shared/hooks/useSubscription/index.ts', () => ({
     isPending: false,
   }),
   useResumeSubscription: () => ({ mutate: vi.fn(), isPending: false }),
+  useRetryOverduePayment: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock('@/shared/api/billing-api.ts', () => ({

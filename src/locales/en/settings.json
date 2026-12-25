@@ -267,7 +267,22 @@
       "uploadLogo": "Upload logo",
       "uploading": "Uploading…",
       "removeLogo": "Remove",
-      "logoReadOnly": "Only organization admins can change the logo."
+      "logoReadOnly": "Only organization admins can change the logo.",
+      "transferTitle": "Transfer ownership",
+      "transferDescription": "Hand this clinic to another active member. They become the owner and manage its plan; you become an Admin.",
+      "transferEmpty": "No other active member can take over yet. Invite someone first.",
+      "transferPick": "New owner",
+      "transferLoadFailed": "Couldn't load the members. Please try again.",
+      "transferConfirmTitle": "Make {{name}} the owner of {{clinic}}?",
+      "transferConfirmBody": "You become an Admin at once. Only {{name}} can give the ownership back.",
+      "transferred": "{{name}} is now the owner",
+      "typeToConfirm": "Type {{clinic}} to confirm",
+      "cancel": "Cancel",
+      "deleteTitle": "Delete clinic",
+      "deleteDescription": "Closes the clinic for everyone in it and cancels its plan. You can't undo this.",
+      "deleteConfirmTitle": "Delete {{clinic}}?",
+      "deleteConfirmBody": "Everyone loses access at once to its patients, appointments and payments, and the plan is canceled. This can't be undone.",
+      "deleted": "{{clinic}} was deleted"
     },
     "clinic": {
       "title": "Organization · Clinic",
@@ -465,7 +480,13 @@
         "adding": "Loading…",
         "cardFallback": "Card",
         "expires": "Expires {{month}}/{{year}}",
-        "defaultBadge": "Default"
+        "defaultBadge": "Default",
+        "makeDefault": "Make default",
+        "madeDefault": "Your plan is now charged to {{card}}",
+        "remove": "Remove",
+        "removeTitle": "Remove {{card}}?",
+        "removeBody": "This card will no longer be saved for this clinic. You can add it again later.",
+        "removed": "{{card}} removed"
       },
       "paymentForm": {
         "saveMethod": "Save payment method",

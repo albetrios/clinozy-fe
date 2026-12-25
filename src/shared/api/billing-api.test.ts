@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getMock, postMock } = vi.hoisted(() => ({
+const { getMock, postMock, deleteMock } = vi.hoisted(() => ({
+  deleteMock: vi.fn(),
   getMock: vi.fn(),
   postMock: vi.fn(),
 }));
 vi.mock('@/core/http/fetch-client.ts', () => ({
-  apiClient: { get: getMock, post: postMock },
+  apiClient: { get: getMock, post: postMock, delete: deleteMock },
 }));
 
 import { HttpError } from '@/shared/errors/HttpError.ts';
@@ -19,6 +20,9 @@ import {
   listBillingInvoices,
   listBillingPaymentMethods,
   listBillingPlans,
+  makeDefaultPaymentMethod,
+  removePaymentMethod,
+  retryOverduePayment,
 } from './billing-api.ts';
 
 const TS = '2026-01-01T00:00:00.000Z';
@@ -287,5 +291,35 @@ describe('billing-api', () => {
     const setup = await createPaymentMethodSetup();
     expect(postMock).toHaveBeenCalledWith('/api/v1/billing/payment-methods/setup');
     expect(setup.clientSecret).toBe('seti_secret');
+  });
+
+  it.each([
+    [
+      { status: 'paid', invoice_id: 'in_1', next_action_url: null },
+      { status: 'paid', nextActionUrl: null, failureMessage: null },
+    ],
+    [
+      {
+        status: 'failed',
+        invoice_id: 'in_1',
+        next_action_url: null,
+        failure_message: 'No',
+      },
+      { status: 'failed', nextActionUrl: null, failureMessage: 'No' },
+    ],
+  ])('retries an overdue payment and reads how it went (%o)', async (wire, expected) => {
+    postMock.mockResolvedValue({ data: wire });
+    await expect(retryOverduePayment(SUB_ID)).resolves.toEqual(expected);
+    expect(postMock).toHaveBeenCalledWith(
+      `/api/v1/billing/subscriptions/${SUB_ID}/retry-payment`,
+    );
+  });
+
+  it('makes a card the default and removes one', async () => {
+    postMock.mockResolvedValue({ data: [] });
+    await makeDefaultPaymentMethod('pm_1');
+    await removePaymentMethod('pm_2');
+    expect(postMock).toHaveBeenCalledWith('/api/v1/billing/payment-methods/pm_1/default');
+    expect(deleteMock).toHaveBeenCalledWith('/api/v1/billing/payment-methods/pm_2');
   });
 });

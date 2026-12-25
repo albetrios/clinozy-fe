@@ -7,6 +7,7 @@ import type {
   BillingCycle,
   BillingInvoice,
   BillingPaymentMethod,
+  BillingPaymentRetry,
   BillingPlan,
   BillingSubscription,
   BillingSubscriptionStatus,
@@ -14,6 +15,7 @@ import type {
 import {
   billingInvoiceWireSchema,
   billingPaymentMethodWireSchema,
+  billingPaymentRetryWireSchema,
   billingPaymentSetupWireSchema,
   billingPlanWireSchema,
   billingSubscriptionWireSchema,
@@ -261,4 +263,37 @@ export async function createPaymentMethodSetup(): Promise<{
   const res = await apiClient.post<unknown>(`${BILLING_API}/payment-methods/setup`);
   const wire = billingPaymentSetupWireSchema.parse(res.data);
   return { clientSecret: wire.client_secret };
+}
+
+/**
+ * Charges an overdue subscription's unpaid invoice again with the default card. A refused card is
+ * an answer (`failed`), not an error. Each call sends a new `X-Idempotency-Key`, so a new try after
+ * a refusal is a new charge; an invoice already paid is never charged twice.
+ */
+export async function retryOverduePayment(
+  subscriptionId: string,
+): Promise<BillingPaymentRetry> {
+  const res = await apiClient.post<unknown>(
+    `${BILLING_API}/subscriptions/${encodeURIComponent(subscriptionId)}/retry-payment`,
+  );
+  const wire = billingPaymentRetryWireSchema.parse(res.data);
+  return {
+    status: wire.status,
+    nextActionUrl: wire.next_action_url,
+    failureMessage: wire.failure_message ?? null,
+  };
+}
+
+/** Makes a saved card the one the plan is charged to. */
+export async function makeDefaultPaymentMethod(paymentMethodId: string): Promise<void> {
+  await apiClient.post<unknown>(
+    `${BILLING_API}/payment-methods/${encodeURIComponent(paymentMethodId)}/default`,
+  );
+}
+
+/** Removes a saved card; clinozy-be refuses the one the plan is charged to. */
+export async function removePaymentMethod(paymentMethodId: string): Promise<void> {
+  await apiClient.delete<unknown>(
+    `${BILLING_API}/payment-methods/${encodeURIComponent(paymentMethodId)}`,
+  );
 }

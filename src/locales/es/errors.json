@@ -69,7 +69,10 @@
       "membershipAlreadyExists": "Esta persona ya está en la clínica.",
       "organizationSlugExists": "Esa URL del espacio ya está en uso. Elige otra.",
       "disposableEmail": "Usa una dirección de correo permanente: no se aceptan las desechables.",
-      "organizationReadOnly": "Solo lectura — el plan de esta clínica no está activo. Elige un plan para hacer cambios."
+      "organizationReadOnly": "Solo lectura — el plan de esta clínica no está activo. Elige un plan para hacer cambios.",
+      "subscriptionNotPastDue": "Este plan no tiene ningún pago vencido.",
+      "noOpenInvoice": "No hay ninguna factura pendiente que pagar.",
+      "defaultCardInUse": "Tu plan se cobra en esta tarjeta. Haz que otra sea la predeterminada y luego quita esta."
     }
   },
   "frontend": {

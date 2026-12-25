@@ -32,6 +32,8 @@ import {
   useMyOrganizationSummaries,
 } from '@/shared/tenancy/my-organization-summaries.ts';
 
+import { OrganizationOwnershipSection } from './OrganizationOwnershipSection.tsx';
+
 /** Matches clinozy-be's `organization-logo` ceiling; a larger file is refused at presign. */
 const MAX_LOGO_BYTES = UPLOAD_MAX_BYTES['organization-logo'];
 
@@ -270,6 +272,8 @@ function OrganizationGeneralForm({
         name={activeOrg?.name ?? ''}
         canManage={canManage}
       />
+
+      <OrganizationOwnershipSection clinic={serverName} />
     </>
   );
 }

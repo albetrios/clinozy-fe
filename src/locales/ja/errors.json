@@ -69,7 +69,10 @@
       "membershipAlreadyExists": "この人はすでにクリニックのメンバーです。",
       "organizationSlugExists": "このワークスペース URL はすでに使われています。別の URL を選んでください。",
       "disposableEmail": "恒久的なメールアドレスを使ってください。使い捨てのアドレスは使用できません。",
-      "organizationReadOnly": "読み取り専用：このクリニックのプランが有効ではありません。変更するにはプランを選択してください。"
+      "organizationReadOnly": "読み取り専用：このクリニックのプランが有効ではありません。変更するにはプランを選択してください。",
+      "subscriptionNotPastDue": "このプランに延滞中のお支払いはありません。",
+      "noOpenInvoice": "未払いの請求書はありません。",
+      "defaultCardInUse": "プランはこのカードに請求されます。先に別のカードをデフォルトにしてから、このカードを削除してください。"
     }
   },
   "frontend": {

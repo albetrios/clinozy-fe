@@ -271,7 +271,22 @@
       "uploadLogo": "Importer un logo",
       "uploading": "Import en cours…",
       "removeLogo": "Retirer",
-      "logoReadOnly": "Seuls les administrateurs de l'organisation peuvent changer le logo."
+      "logoReadOnly": "Seuls les administrateurs de l'organisation peuvent changer le logo.",
+      "transferTitle": "Transférer la propriété",
+      "transferDescription": "Confiez cette clinique à un autre membre actif. Il en devient propriétaire et gère l'abonnement ; vous devenez administrateur.",
+      "transferEmpty": "Aucun autre membre actif ne peut encore prendre le relais. Invitez d'abord quelqu'un.",
+      "transferPick": "Nouveau propriétaire",
+      "transferLoadFailed": "Impossible de charger les membres. Veuillez réessayer.",
+      "transferConfirmTitle": "Faire de {{name}} le propriétaire de {{clinic}} ?",
+      "transferConfirmBody": "Vous devenez administrateur immédiatement. Seul {{name}} pourra vous rendre la propriété.",
+      "transferred": "{{name}} est désormais propriétaire",
+      "typeToConfirm": "Saisissez {{clinic}} pour confirmer",
+      "cancel": "Annuler",
+      "deleteTitle": "Supprimer la clinique",
+      "deleteDescription": "Ferme la clinique pour tous ses membres et résilie son abonnement. Cette action est irréversible.",
+      "deleteConfirmTitle": "Supprimer {{clinic}} ?",
+      "deleteConfirmBody": "Tout le monde perd immédiatement l'accès aux patients, rendez-vous et paiements, et l'abonnement est résilié. Cette action est irréversible.",
+      "deleted": "{{clinic}} a été supprimée"
     },
     "clinic": {
       "title": "Organisation · Clinique",
@@ -470,7 +485,13 @@
         "adding": "Chargement…",
         "cardFallback": "Carte",
         "expires": "Expire le {{month}}/{{year}}",
-        "defaultBadge": "Par défaut"
+        "defaultBadge": "Par défaut",
+        "makeDefault": "Définir par défaut",
+        "madeDefault": "Votre abonnement est désormais débité sur {{card}}",
+        "remove": "Retirer",
+        "removeTitle": "Retirer {{card}} ?",
+        "removeBody": "Cette carte ne sera plus enregistrée pour cette clinique. Vous pourrez la rajouter plus tard.",
+        "removed": "{{card}} retirée"
       },
       "paymentForm": {
         "saveMethod": "Enregistrer le moyen de paiement",

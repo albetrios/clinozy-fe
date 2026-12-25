@@ -265,7 +265,22 @@
       "uploadLogo": "上传标志",
       "uploading": "上传中…",
       "removeLogo": "移除",
-      "logoReadOnly": "只有组织管理员可以更改标志。"
+      "logoReadOnly": "只有组织管理员可以更改标志。",
+      "transferTitle": "转让所有权",
+      "transferDescription": "将此诊所交给另一位在职成员。对方将成为所有者并管理套餐，您将成为管理员。",
+      "transferEmpty": "目前没有其他在职成员可以接手。请先邀请成员。",
+      "transferPick": "新所有者",
+      "transferLoadFailed": "无法加载成员，请重试。",
+      "transferConfirmTitle": "将 {{name}} 设为 {{clinic}} 的所有者？",
+      "transferConfirmBody": "您将立即成为管理员。只有 {{name}} 才能将所有权交还给您。",
+      "transferred": "{{name}} 现在是所有者",
+      "typeToConfirm": "输入 {{clinic}} 以确认",
+      "cancel": "取消",
+      "deleteTitle": "删除诊所",
+      "deleteDescription": "对所有成员关闭诊所并取消其套餐。此操作无法撤销。",
+      "deleteConfirmTitle": "删除 {{clinic}}？",
+      "deleteConfirmBody": "所有人将立即无法访问其患者、预约和付款，套餐也会取消。此操作无法撤销。",
+      "deleted": "已删除 {{clinic}}"
     },
     "clinic": {
       "title": "组织 · 诊所",
@@ -462,7 +477,13 @@
         "adding": "加载中…",
         "cardFallback": "银行卡",
         "expires": "有效期至 {{month}}/{{year}}",
-        "defaultBadge": "默认"
+        "defaultBadge": "默认",
+        "makeDefault": "设为默认",
+        "madeDefault": "您的套餐现将从 {{card}} 扣款",
+        "remove": "移除",
+        "removeTitle": "移除 {{card}}？",
+        "removeBody": "此卡将不再为该诊所保存。您以后可以重新添加。",
+        "removed": "已移除 {{card}}"
       },
       "paymentForm": {
         "saveMethod": "保存付款方式",

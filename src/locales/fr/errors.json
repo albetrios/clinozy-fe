@@ -69,7 +69,10 @@
       "membershipAlreadyExists": "Cette personne fait déjà partie de la clinique.",
       "organizationSlugExists": "Cette URL de l'espace est déjà prise. Choisissez-en une autre.",
       "disposableEmail": "Utilisez une adresse e-mail permanente — les adresses jetables ne sont pas acceptées.",
-      "organizationReadOnly": "Lecture seule — le forfait de cette clinique n'est pas actif. Choisissez un forfait pour apporter des modifications."
+      "organizationReadOnly": "Lecture seule — le forfait de cette clinique n'est pas actif. Choisissez un forfait pour apporter des modifications.",
+      "subscriptionNotPastDue": "Cet abonnement n'a aucun paiement en retard.",
+      "noOpenInvoice": "Aucune facture impayée à régler.",
+      "defaultCardInUse": "Votre abonnement est débité sur cette carte. Définissez d'abord une autre carte par défaut, puis retirez celle-ci."
     }
   },
   "frontend": {

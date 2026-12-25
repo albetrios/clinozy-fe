@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import * as billingApi from '@/shared/api/billing-api.ts';
@@ -115,5 +117,32 @@ export function useResumeSubscription() {
       ns: ERRORS_NS,
     }),
     toastId: SUBSCRIPTION_LIFECYCLE_TOAST,
+  });
+}
+
+/** Stripe reports a paid invoice to clinozy-be a few seconds later: when the plan is read again. */
+const PAID_STATUS_SETTLES_MS = 5_000;
+
+/**
+ * Pays an overdue plan's invoice again. The caller says how it went (paid, refused, or a page to
+ * confirm on); a paid plan is read once more after {@link PAID_STATUS_SETTLES_MS}, when its status
+ * and the clinic's read-only hold have moved.
+ */
+export function useRetryOverduePayment() {
+  const orgId = useOrganizationStore((s) => s.organizationId);
+  const queryClient = useQueryClient();
+  return useAppMutation({
+    mutationFn: (subscriptionId: string) =>
+      billingApi.retryOverduePayment(subscriptionId),
+    invalidateKeys: planDecides(orgId),
+    toastId: SUBSCRIPTION_LIFECYCLE_TOAST,
+    onSuccess: ({ status }) => {
+      if (status !== 'paid') return;
+      setTimeout(() => {
+        for (const queryKey of planDecides(orgId)) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      }, PAID_STATUS_SETTLES_MS);
+    },
   });
 }

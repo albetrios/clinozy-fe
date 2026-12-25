@@ -29,6 +29,10 @@ export interface PlainConfirmDialogProps {
   cancelLabel?: string;
   /** Style the confirm button as a destructive (red) action. */
   destructive?: boolean;
+  /** Holds the action until the body's own condition is met (the clinic's name typed out). */
+  confirmDisabled?: boolean;
+  /** What the confirm asks for, between the description and the footer. */
+  children?: ReactNode;
   /** The surface's own test ids; `confirm-dialog` / `-cancel` / `-accept` otherwise. */
   testIds?: ConfirmTestIds;
   /** Absent here: setting it switches to the reason confirm. */
@@ -49,6 +53,7 @@ export type ConfirmDialogProps = PlainConfirmDialogProps | ReasonConfirmProps;
 interface PlainConfirmFooterOptions {
   busy: boolean;
   destructive: boolean;
+  confirmDisabled: boolean;
   testIds: ConfirmTestIds | undefined;
   /** "Cancel" — the initial focus. */
   cancelRef: RefObject<HTMLButtonElement | null>;
@@ -64,6 +69,7 @@ function plainConfirmFooter(
   {
     busy,
     destructive,
+    confirmDisabled,
     testIds,
     cancelRef,
     cancelLabel,
@@ -89,7 +95,7 @@ function plainConfirmFooter(
         type="button"
         variant={destructive ? 'destructive' : 'default'}
         onClick={onConfirm}
-        disabled={busy}
+        disabled={busy || confirmDisabled}
         isLoading={busy}
         data-testid={testIds?.accept ?? CONFIRM_TEST_IDS.accept}
         className={CONFIRM_BUTTON_CLASS[layout]}
@@ -113,6 +119,8 @@ function PlainConfirmDialog({
   confirmLabel,
   cancelLabel,
   destructive = false,
+  confirmDisabled = false,
+  children,
   testIds,
   onConfirm,
 }: Omit<PlainConfirmDialogProps, 'reason'>) {
@@ -163,6 +171,7 @@ function PlainConfirmDialog({
         plainConfirmFooter(layout, {
           busy,
           destructive,
+          confirmDisabled,
           testIds,
           cancelRef,
           cancelLabel: cancelLabel ?? t(CONFIRM_KEYS.cancel),
@@ -171,7 +180,9 @@ function PlainConfirmDialog({
           onConfirm: handleConfirm,
         })
       }
-    />
+    >
+      {children}
+    </ConfirmPanel>
   );
 }
 

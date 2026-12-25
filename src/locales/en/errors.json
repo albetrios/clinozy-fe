@@ -69,7 +69,10 @@
       "membershipAlreadyExists": "This person is already in the clinic.",
       "organizationSlugExists": "That workspace URL is already taken. Choose another one.",
       "disposableEmail": "Use a permanent email address — disposable ones aren't accepted.",
-      "organizationReadOnly": "Read-only — this clinic's plan isn't active. Choose a plan to make changes."
+      "organizationReadOnly": "Read-only — this clinic's plan isn't active. Choose a plan to make changes.",
+      "subscriptionNotPastDue": "This plan has no overdue payment.",
+      "noOpenInvoice": "There's no unpaid invoice to pay.",
+      "defaultCardInUse": "Your plan is charged to this card. Make another card the default first, then remove this one."
     }
   },
   "frontend": {

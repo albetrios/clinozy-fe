@@ -54,6 +54,10 @@ export const BILLING_PLAN_KEYS = {
     trialEnds: 'billingPlans.notice.trialEnds',
     pastDue: 'billingPlans.notice.pastDue',
     incomplete: 'billingPlans.notice.incomplete',
+    payNow: 'billingPlans.notice.payNow',
+    paid: 'billingPlans.notice.paid',
+    payFailed: 'billingPlans.notice.payFailed',
+    payConfirm: 'billingPlans.notice.payConfirm',
   },
   confirm: {
     keep: 'billingPlans.confirm.keep',

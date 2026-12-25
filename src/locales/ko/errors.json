@@ -69,7 +69,10 @@
       "membershipAlreadyExists": "이 사람은 이미 클리닉에 있습니다.",
       "organizationSlugExists": "이 워크스페이스 URL은 이미 사용 중입니다. 다른 URL을 선택하세요.",
       "disposableEmail": "영구적인 이메일 주소를 사용하세요. 일회용 주소는 허용되지 않습니다.",
-      "organizationReadOnly": "읽기 전용 — 이 클리닉의 요금제가 활성 상태가 아닙니다. 변경하려면 요금제를 선택하세요."
+      "organizationReadOnly": "읽기 전용 — 이 클리닉의 요금제가 활성 상태가 아닙니다. 변경하려면 요금제를 선택하세요.",
+      "subscriptionNotPastDue": "이 요금제에는 연체된 결제가 없습니다.",
+      "noOpenInvoice": "결제할 미납 청구서가 없습니다.",
+      "defaultCardInUse": "요금제가 이 카드로 청구됩니다. 먼저 다른 카드를 기본으로 설정한 후 이 카드를 삭제하세요."
     }
   },
   "frontend": {
