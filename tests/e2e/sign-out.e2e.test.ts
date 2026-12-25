@@ -200,4 +200,36 @@ test.describe('Signing out goes straight to the login screen', () => {
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
     await expect(byTestId(page, 'user-menu-trigger')).toHaveCount(0);
   });
+
+  test('sign out revokes the session on the server: the app stays closed', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await registerNewUserAndGoToToday(page);
+    const today = new URL(page.url()).pathname;
+
+    const revoke = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().includes('/auth/logout'),
+    );
+    await signOutFromTheAccountMenu(page);
+    await revoke;
+    await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+    await expectLoginFormReady(page);
+    // The revoke is not owed any more: it reached clinozy-be (as the page left, or at this load).
+    await expect
+      .poll(() => page.evaluate((key) => localStorage.getItem(key), REVOKE_PENDING_KEY), {
+        timeout: 15_000,
+      })
+      .toBeNull();
+
+    // The refresh cookie no longer mints a session…
+    const refresh = await page.request.post('/api/v1/auth/refresh', {
+      headers: { origin: new URL(page.url()).origin },
+    });
+    expect(refresh.ok(), `refresh after sign-out: ${refresh.status()}`).toBe(false);
+    // …so the clinic's own address sends a cold load to sign in.
+    await page.goto(today);
+    await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+    await expect(page.getByTestId('today-page')).toHaveCount(0);
+  });
 });
