@@ -132,6 +132,28 @@ describe('deploy env sync policy', () => {
     }
   });
 
+  it('deployed and preview builds receive the GitHub sign-in switch', () => {
+    // The schema default is on, so a product without GitHub sign-in turns it off through this
+    // variable; a build that never receives it would always show the button.
+    const config = JSON.parse(
+      readFileSync(join(process.cwd(), 'tooling/setup/setup.config.json'), 'utf8'),
+    ) as { environments: { name: string; deployVariables: string[] }[] };
+    for (const [name, source] of [
+      ['reusable-netlify-deploy.yml', reusable],
+      ['preview.yml', preview],
+    ] as const) {
+      expect(materializeList(source), `${name} must materialize it`).toContain(
+        'VITE_AUTH_OAUTH_GITHUB',
+      );
+    }
+    for (const environment of config.environments) {
+      expect(
+        environment.deployVariables,
+        `${environment.name} must sync VITE_AUTH_OAUTH_GITHUB as a variable`,
+      ).toContain('VITE_AUTH_OAUTH_GITHUB');
+    }
+  });
+
   it('every materialized key is supplied by the build step env block', () => {
     for (const [source, stepName] of [
       [reusable, 'Build'],

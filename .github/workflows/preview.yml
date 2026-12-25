@@ -104,6 +104,7 @@ jobs:
           VITE_PERSONAL_ORGANIZATIONS: ${{ vars.VITE_PERSONAL_ORGANIZATIONS }}
           VITE_TEAM_ORGANIZATIONS: ${{ vars.VITE_TEAM_ORGANIZATIONS }}
           VITE_DISABLED_MODULES: ${{ vars.VITE_DISABLED_MODULES }}
+          VITE_AUTH_OAUTH_GITHUB: ${{ vars.VITE_AUTH_OAUTH_GITHUB }}
           STORED_FILES_ORIGIN: ${{ vars.STORED_FILES_ORIGIN }}
           CSP_REPORT_URI: ${{ vars.PREVIEW_CSP_REPORT_URI }}
         run: pnpm validate:client-env --env "$DEPLOY_ENV"
@@ -142,6 +143,7 @@ jobs:
           VITE_PERSONAL_ORGANIZATIONS: ${{ vars.VITE_PERSONAL_ORGANIZATIONS }}
           VITE_TEAM_ORGANIZATIONS: ${{ vars.VITE_TEAM_ORGANIZATIONS }}
           VITE_DISABLED_MODULES: ${{ vars.VITE_DISABLED_MODULES }}
+          VITE_AUTH_OAUTH_GITHUB: ${{ vars.VITE_AUTH_OAUTH_GITHUB }}
           STORED_FILES_ORIGIN: ${{ vars.STORED_FILES_ORIGIN }}
         run: |
           set -euo pipefail
@@ -151,6 +153,7 @@ jobs:
             VITE_PRIVACY_POLICY_URL CSP_REPORT_URI \
             VITE_DEBUG_LOGGING VITE_DEVTOOLS VITE_E2E_HOOKS VITE_VERSION_CHECK \
             VITE_PERSONAL_ORGANIZATIONS VITE_TEAM_ORGANIZATIONS VITE_DISABLED_MODULES \
+            VITE_AUTH_OAUTH_GITHUB \
             STORED_FILES_ORIGIN; do
             value="${!key}"
             if [ -n "$value" ]; then
