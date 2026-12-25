@@ -24,7 +24,6 @@ import {
   peekTurnstileToken,
   setTurnstileToken,
 } from '@/shared/auth/captcha/turnstile-token-store.ts';
-
 import { apiErrorReason, HttpError } from '@/shared/errors/HttpError.ts';
 
 import { authApi, MfaRequiredError } from './auth-api.ts';
