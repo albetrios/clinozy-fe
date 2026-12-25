@@ -18,6 +18,7 @@ import {
   type PatientPick,
   PatientPicker,
 } from '@/shared/components/PatientPicker/index.ts';
+import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
 import { SplitRowsField, splitsTotal } from '@/shared/forms/SplitRowsField/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 
@@ -42,6 +43,8 @@ export type ReceiveInvoices =
   | { kind: 'choices'; choices: readonly ReceiveInvoiceChoice[] }
   /** No patient picked yet. */
   | { kind: 'waiting' }
+  /** The picked patient's open invoices are being read. */
+  | { kind: 'loading' }
   /** The open invoices' read failed: Retry reads them again. */
   | { kind: 'failed'; retry: () => void };
 
@@ -121,6 +124,13 @@ function InvoiceChips({
   const formatPaise = usePaiseFormat();
   if (invoices.kind === 'waiting') {
     return <InertChip label={t(K.pickPatientFirst)} testId={testId} />;
+  }
+  if (invoices.kind === 'loading') {
+    return (
+      <span aria-busy="true" data-testid={`${testId}-loading`}>
+        <SkeletonBar shimmer className="h-6 w-28 rounded-full" />
+      </span>
+    );
   }
   if (invoices.kind === 'failed') {
     return <RetryChip onRetry={invoices.retry} testId={testId} />;
