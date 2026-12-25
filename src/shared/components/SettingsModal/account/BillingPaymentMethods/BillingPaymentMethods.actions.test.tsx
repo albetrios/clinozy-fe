@@ -120,6 +120,28 @@ describe('BillingPaymentMethods — changing the cards', () => {
     );
   });
 
+  it.each([
+    ['takes the only card', [card('pm_1', '4242')], 1],
+    [
+      'leaves the choice between several',
+      [card('pm_1', '4242'), card('pm_2', '1881')],
+      0,
+    ],
+  ])('back from Stripe’s page with no default, it %s', async (_label, cards, calls) => {
+    onFile = cards;
+    window.history.replaceState(
+      {},
+      '',
+      '/?setup_intent_client_secret=seti_1&redirect_status=succeeded',
+    );
+    renderWithProviders(<BillingPaymentMethods canManage />);
+    await screen.findByTestId('billing-payment-method-pm_1');
+    await waitFor(() =>
+      expect(api.makeDefaultPaymentMethod).toHaveBeenCalledTimes(calls),
+    );
+    window.history.replaceState({}, '', '/');
+  });
+
   it('shows a member the cards without the buttons', async () => {
     renderWithProviders(<BillingPaymentMethods />);
     await screen.findByTestId('billing-payment-method-pm_2');

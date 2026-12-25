@@ -6,6 +6,7 @@ import type {
   BillingSubscription,
 } from '@/shared/api/billing-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import { isSafeExternalHttpsUrl } from '@/shared/auth/redirect-safety.ts';
 import { isStripeEnabled } from '@/shared/billing/stripe-config.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
@@ -78,8 +79,14 @@ export function BillingSubscriptionNotice({
     } else if (status === 'failed') {
       notify.error(failureMessage ?? t(NOTICE_KEYS.payFailed), { id: PAYMENT_TOAST });
     } else {
+      // Without a page to confirm on there is nothing to finish: it reads as a failed try.
+      const canConfirm = nextActionUrl !== null && isSafeExternalHttpsUrl(nextActionUrl);
+      if (!canConfirm) {
+        notify.error(t(NOTICE_KEYS.payFailed), { id: PAYMENT_TOAST });
+        return;
+      }
       notify.info(t(NOTICE_KEYS.payConfirm), { id: PAYMENT_TOAST });
-      if (nextActionUrl) openPaymentPage(nextActionUrl);
+      openPaymentPage(nextActionUrl);
     }
   };
 

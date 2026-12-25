@@ -166,6 +166,17 @@ describe('BillingSubscriptionNotice', () => {
       open.mockRestore();
     });
 
+    it.each([null, 'javascript:alert(1)', 'http://invoice.example/i/1'])(
+      'opens nothing for %s',
+      async (nextActionUrl) => {
+        const open = vi.spyOn(window, 'open').mockReturnValue(null);
+        await pay({ status: 'requires_action', nextActionUrl, failureMessage: null });
+        expect(open).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledOnce();
+        open.mockRestore();
+      },
+    );
+
     it('leaves paying to a billing manager, and to a build with payments on', () => {
       const { unmount } = renderNotice(
         subscriptionFixture({ status: 'past_due' }),

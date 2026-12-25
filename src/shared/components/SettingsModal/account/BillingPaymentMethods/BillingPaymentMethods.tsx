@@ -189,8 +189,13 @@ export function BillingPaymentMethods({
         staleTime: 10_000,
       });
       if (cards.some((card) => card.isDefault)) return;
-      const added = cards.find((card) => !known?.some((before) => before.id === card.id));
-      if (added) await makeDefault(added);
+      // Back from Stripe's own page the list before is not known: only a sole card is then sure to
+      // be the added one, and with more the reader picks with "Make default".
+      const candidates = known
+        ? cards.filter((card) => !known.some((before) => before.id === card.id))
+        : cards;
+      const [added] = candidates;
+      if (added && candidates.length === 1) await makeDefault(added);
     } catch {
       /* best effort — the list refetches on next focus */
     }
