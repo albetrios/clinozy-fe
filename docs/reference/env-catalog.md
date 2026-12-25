@@ -36,7 +36,7 @@ build-time or local-only, never synced to a GitHub Environment.
 | `VITE_AUTH_EMAIL` | build·local | `true` | — | — | Enable email/OTP auth on /login (default true). |
 | `VITE_AUTH_OAUTH_APPLE` | build·local | `false` | — | — | Enable Apple OAuth on /login (default false). |
 | `VITE_AUTH_OAUTH_AUTO_GOOGLE` | build·local | `false` | — | — | Auto-start Google OAuth on /login; requires VITE_AUTH_OAUTH_GOOGLE not false (default false). |
-| `VITE_AUTH_OAUTH_GITHUB` | build·local | `true` | — | — | Enable GitHub OAuth on /login (default true). |
+| `VITE_AUTH_OAUTH_GITHUB` | variable | `true` | — | — | Enable GitHub OAuth on /login (default true). |
 | `VITE_AUTH_OAUTH_GOOGLE` | build·local | `true` | — | — | Enable Google OAuth on /login (default true). |
 | `VITE_AUTH_PASSKEY` | build·local | `true` | — | — | Enable passkey/WebAuthn auth on /login (default true). |
 | `VITE_CAPTCHA_DISABLED` | variable | — | `false` | — | "true" disables the Turnstile CAPTCHA (local dev; pair with the clinozy-be test secret). |
@@ -86,6 +86,7 @@ above are scaffold values, which may differ. Preview with `pnpm github:sync <env
 - `CSP_REPORT_URI`
 - `NETLIFY_DEPLOY_PRODUCTION`
 - `STORED_FILES_ORIGIN`
+- `VITE_AUTH_OAUTH_GITHUB`
 - `VITE_CAPTCHA_DISABLED`
 - `VITE_DEBUG_LOGGING`
 - `VITE_DEVTOOLS`
