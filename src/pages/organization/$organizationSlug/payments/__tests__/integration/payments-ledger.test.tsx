@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -183,20 +183,21 @@ describe('the Payments ledger on clinozy-be (KICKOFF §6.9)', () => {
   });
 
   it('opens an open day’s entry; a closed day’s, a credit’s and a reversal’s say why not', async () => {
-    const user = userEvent.setup();
     vi.mocked(fetchPayment).mockResolvedValue(ledgerRow());
     const { router } = open();
     await waitFor(() => expect(rows()).toHaveLength(6));
-    await user.click(within(rowOf('PAY-305')).getByText('Soprano service'));
+    // Pressed in one step: late data rebuilds the cells once, and `userEvent` pauses between
+    // finding a name and pressing it — long enough to press one that is gone.
+    fireEvent.click(within(rowOf('PAY-305')).getByText('Soprano service'));
     expect(notifyMock.info).toHaveBeenCalledWith('PAY-305 · Day closed');
-    await user.click(within(rowOf('PAY-6')).getByText('Kavya Mehta'));
+    fireEvent.click(within(rowOf('PAY-6')).getByText('Kavya Mehta'));
     expect(notifyMock.info).toHaveBeenCalledWith('PAY-6 · From CR-1');
-    await user.click(within(rowOf('PAY-9')).getByText('Soprano service'));
+    fireEvent.click(within(rowOf('PAY-9')).getByText('Soprano service'));
     expect(notifyMock.info).toHaveBeenCalledWith(
       i18n.t('ledger.fixedEntry', { ns: 'payments', ref: 'PAY-9' }),
     );
     expect(router.state.location.pathname).toBe(LEDGER);
-    await user.click(within(rowOf('PAY-5')).getByText('Kavya Mehta'));
+    fireEvent.click(within(rowOf('PAY-5')).getByText('Kavya Mehta'));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`${LEDGER}/${TEST_PAYMENT_ID}/edit`),
     );
