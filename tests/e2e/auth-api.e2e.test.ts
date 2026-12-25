@@ -176,7 +176,8 @@ test.describe('clinozy-be server — auth & tenancy contracts', () => {
     expect(res.status()).toBe(200);
     const providers = ((await res.json()) as { data: { providers: string[] } }).data
       .providers;
-    expect(providers).toContain('google');
+    // Only the providers this backend has credentials for (CI's has none), and no other name.
+    expect(['google', 'github']).toEqual(expect.arrayContaining(providers));
   });
 
   test('[+] email send-code responds uniformly (no account enumeration)', async () => {

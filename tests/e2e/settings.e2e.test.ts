@@ -25,7 +25,7 @@ test.describe('Settings modal (hash-driven)', () => {
     await page.keyboard.press('Enter');
 
     await expect(page.getByTestId('settings-modal')).toBeVisible();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
     await expect(page).toHaveURL(/#settings\/account\/profile$/);
   });
 

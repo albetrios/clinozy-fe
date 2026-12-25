@@ -259,7 +259,7 @@ describe('startOrganizationAccessFollow', () => {
       queryClient.setQueryData(
         meContextQueryKey,
         contextWith(['patient:read', 'patient:update']),
-        { updatedAt: Date.now() - 11_000 },
+        { updatedAt: Date.now() - 31_000 },
       );
       document.dispatchEvent(new Event('visibilitychange'));
       await vi.waitFor(() => expect(revalidate).toHaveBeenCalledOnce());

@@ -49,6 +49,15 @@ export function readOAuthCallbackParams(
 }
 
 /**
+ * Whether the provider answered at all: a bare visit to `/callback/<provider>` (Back, a bookmark)
+ * carries neither a code nor an error, so nothing failed.
+ */
+export function hasProviderAnswer(search: string = window.location.search): boolean {
+  const params = new URLSearchParams(search);
+  return params.has('code') || params.has('error');
+}
+
+/**
  * Exchange a provider's `code` for this app's session: clinozy-be's callback route
  * consumes the state and sets the refresh cookie, then {@link establishSession}
  * stamps and hydrates it.

@@ -75,14 +75,30 @@ export function keepConsentCardForTheTest(page: Page): void {
  * user is new every run, so no seeded cookie can name them. Answering through the card itself
  * does what a person does: the cookie then carries this user's `decidedBy`, and the card stays
  * closed for the rest of the test.
+ *
+ * An open drawer or dialog covers the card (`index.css` › Layer order), so it blocks nothing there
+ * and cannot be clicked: it is left for the first action after the overlay closes.
  */
 async function answerConsentCardWhenItBlocks(page: Page): Promise<void> {
   if (pagesThatKeepTheConsentCard.has(page) || pagesThatAnswerTheConsentCard.has(page))
     return;
   pagesThatAnswerTheConsentCard.add(page);
-  await page.addLocatorHandler(page.getByTestId('consent-banner'), async () => {
-    await byTestId(page, 'consent-reject').click();
-  });
+  await page.addLocatorHandler(
+    page.getByTestId('consent-banner'),
+    async () => {
+      const reject = byTestId(page, 'consent-reject');
+      const onTop = await reject.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        return button.contains(hit);
+      });
+      if (onTop) await reject.click();
+    },
+    { noWaitAfter: true },
+  );
 }
 
 /**

@@ -805,14 +805,16 @@ const organizationSuspendedRoute = createRoute({
 const organizationIndexRoute = createRoute({
   getParentRoute: () => organizationShellRoute,
   path: '/',
-  beforeLoad: async ({ params, preload }) => {
+  beforeLoad: async ({ params, preload, location }) => {
     if (preload) return;
     // A suspended organization goes to its blocked state, never to the empty
     // state below — the gate every room runs, run here for the home's own page.
     requireOrgStatus({ params });
     const { appHomeRoute } = await import('@/shared/app/app-home.ts');
     const home = await appHomeRoute(params.organizationSlug);
-    if (home) throw redirect(home);
+    // The hash comes along: it is what keeps Settings open. Someone who has just set up 2FA from
+    // the "this clinic needs 2FA" screen is still reading their recovery codes there, once only.
+    if (home) throw redirect({ ...home, hash: location.hash });
   },
   component: AppHomeEmpty,
   errorComponent: RouteErrorBoundary,

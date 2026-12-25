@@ -31,8 +31,11 @@ const RECHECK_AFTER_MS = 30_000;
  */
 const READ_EVERY_MS = 60_000;
 
-/** An access read this recently is not read again when the tab is shown. */
-const FRESH_FOR_MS = 10_000;
+/**
+ * An access read this recently is not read again when the tab is shown. Long enough that moving
+ * between several tabs stays inside clinozy-be's per-person limit on this read.
+ */
+const FRESH_FOR_MS = 30_000;
 
 const meContextHash = hashKey(meContextQueryKey);
 

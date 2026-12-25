@@ -121,7 +121,10 @@ const fetchSummaries = vi.fn();
  */
 const { organizationsRef, organizationsQueryRef } = vi.hoisted(() => ({
   organizationsRef: { value: [] as unknown[] },
-  organizationsQueryRef: { isError: false, refetch: vi.fn() },
+  organizationsQueryRef: {
+    isError: false,
+    refetch: vi.fn(() => Promise.resolve(undefined)),
+  },
 }));
 vi.mock('@/shared/tenancy/my-organization-summaries.ts', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -518,6 +521,8 @@ describe('OnboardingPage', () => {
   it('lands on a joined clinic that requires 2FA — its route says how to open it', async () => {
     const user = userEvent.setup();
     useHybridSession([teamOrg('acme')]);
+    // As clinozy-be answers a session it kept out of the clinic: no permission at all.
+    liveContextRef.value = { ...liveContextRef.value, myPermissions: [] };
     const store = useOnboardingStore.getState();
     store.reset();
     store.claimForUser(SESSION_USER_ID);

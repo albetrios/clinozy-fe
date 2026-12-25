@@ -2,7 +2,9 @@ import { createHmac } from 'node:crypto';
 
 import type { APIRequestContext } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import pg from 'pg';
 
+import { establishSessionInPage, navigateInApp } from '@/tests/utils/e2e-auth.ts';
 import { installE2eCaptchaHeadersOnAuthApi } from '@/tests/utils/e2e-captcha.ts';
 import {
   fillTestId,
@@ -18,6 +20,7 @@ import {
   uniqueE2eEmail,
   verifyDatabaseConnection,
 } from '@/tests/utils/e2e-session.ts';
+import { createTeamOrganization } from '@/tests/utils/e2e-tenancy.ts';
 
 const HOST = 'http://localhost:3000';
 const API = `${HOST}/api/v1`;
@@ -224,5 +227,80 @@ test.describe.serial('MFA — TOTP enrollment and challenge login', () => {
     await page.getByTestId('mfa-submit').click();
 
     await expect(page).toHaveURL(/\/organization(?:[?#]|$)/, { timeout: 25_000 });
+  });
+});
+
+/** Makes the clinic `slug` ask everyone for 2FA, straight in clinozy-be Postgres. */
+async function requireTwoFactorIn(slug: string): Promise<void> {
+  const client = new pg.Client({ connectionString: requireDatabaseUrl() });
+  await client.connect();
+  try {
+    await client.query(
+      `INSERT INTO tenancy.organization_settings (organization_id, security_policy)
+       SELECT id, '{"mfa_required": true}'::jsonb FROM tenancy.organizations WHERE slug = $1
+       ON CONFLICT (organization_id)
+         DO UPDATE SET security_policy = '{"mfa_required": true}'::jsonb`,
+      [slug],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
+test.describe('A clinic that asks for 2FA', () => {
+  // The clinic opens the moment 2FA is on, behind the recovery codes: they are shown once, so
+  // the move into the clinic must not close Settings over them.
+  test('setting 2FA up from its screen leaves the recovery codes on screen', async ({
+    page,
+    playwright,
+  }) => {
+    test.setTimeout(120_000);
+    test.skip(!(await verifyDatabaseConnection()), 'DATABASE_URL must reach clinozy-be');
+    const api = await playwright.request.newContext();
+    try {
+      const { email, accessToken, code } = await createSessionViaEmailCode(api);
+      // Not switched into: clinozy-be reads a clinic's policy at the first switch, then keeps it.
+      const { org } = await createTeamOrganization(api, accessToken, {
+        switchInto: false,
+      });
+      const slug = org?.slug ?? '';
+      expect(slug).not.toBe('');
+      await requireTwoFactorIn(slug);
+
+      await gotoApp(page, '/login');
+      await establishSessionInPage(page, accessToken);
+      await navigateInApp(page, `/organization/${slug}`);
+      await expect(page.getByTestId('route-error-two-factor')).toBeVisible({
+        timeout: 20_000,
+      });
+      await page
+        .getByRole('button', { name: 'Set up two-factor authentication' })
+        .click();
+      await page.getByTestId('mfa-setup').click();
+
+      await expect(page.getByTestId('step-up-sent-to')).toBeVisible({ timeout: 15_000 });
+      await expect
+        .poll(() => pollVerificationCodeFromMailOutbox(email), { timeout: 20_000 })
+        .not.toBe(code);
+      await page
+        .getByTestId('step-up-code')
+        .fill(await pollVerificationCodeFromMailOutbox(email));
+      await page.getByTestId('step-up-submit').click();
+
+      const shown = await page.getByTestId('mfa-secret').textContent();
+      const secretKey = (shown ?? '').replace(/[^A-Z2-7]/g, '');
+      await page.getByTestId('mfa-code').fill(await freshTotp(secretKey, new Set()));
+
+      await expect(page.getByTestId('mfa-recovery-codes')).toBeVisible({
+        timeout: 20_000,
+      });
+      // The clinic opened underneath, and the codes are still there.
+      await expect(page).toHaveURL(new RegExp(`/organization/${slug}/today#settings/`), {
+        timeout: 20_000,
+      });
+      await expect(page.getByTestId('mfa-recovery-codes')).toBeVisible();
+    } finally {
+      await api.dispose();
+    }
   });
 });

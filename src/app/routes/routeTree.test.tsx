@@ -161,7 +161,7 @@ vi.mock('@/shared/tenancy/organization-resolver.ts', () => ({
 }));
 
 type BeforeLoad = (context: {
-  location: { href: string };
+  location: { href: string; hash?: string };
   params: Record<string, string>;
   preload: boolean;
 }) => Promise<void> | void;
@@ -762,7 +762,7 @@ describe('the org home replaces the dashboard as every landing (L-63)', () => {
   const HOME = '/organization/$organizationSlug/';
   const UNKNOWN = '/organization/$organizationSlug/$';
   const args = {
-    location: { href: '/organization/acme' },
+    location: { href: '/organization/acme', hash: '' },
     params: { organizationSlug: 'acme' },
     preload: false,
   };
@@ -783,6 +783,17 @@ describe('the org home replaces the dashboard as every landing (L-63)', () => {
     expect(isRedirect(thrown)).toBe(true);
     expect(thrown).toMatchObject({ options: leads });
     expect(appHomeRoute).toHaveBeenCalledWith('acme');
+  });
+
+  // Settings lives in the hash: dropping it closed Settings on someone reading the 2FA recovery
+  // codes they had just been given, and those are shown once.
+  it('keeps the hash, so Settings opened over the org home stays open', async () => {
+    appHomeRoute.mockResolvedValue(leads);
+    const hash = 'settings/account/security';
+    const thrown = await thrownBy(() =>
+      beforeLoadOf(HOME)({ ...args, location: { ...args.location, hash } }),
+    );
+    expect(thrown).toMatchObject({ options: { ...leads, hash } });
   });
 
   it('renders the empty home in place when no room is open — no redirect, so no loop', async () => {

@@ -41,7 +41,10 @@ import {
   createOrganization,
   updateOrganization,
 } from '@/shared/tenancy/my-organizations.ts';
-import { resolveRootTarget } from '@/shared/tenancy/organization-resolver.ts';
+import {
+  HOME_LANDING_PERMISSION,
+  resolveRootTarget,
+} from '@/shared/tenancy/organization-resolver.ts';
 import { hydrateSessionContext } from '@/shared/tenancy/session-context.ts';
 import { switchToOrganization, switchToPersonal } from '@/shared/tenancy/switch.ts';
 
@@ -303,7 +306,13 @@ async function activateWorkspaceAfterOnboardingFinish(input: {
       return await switchToOrganization(soleTeam.id);
     } catch (error) {
       if (!isOrganizationMfaRequired(error)) throw error;
-      return { ...input.context, activeOrganization: soleTeam };
+      // The session holds no permission in a clinic it could not enter, and without this one the
+      // resolver answers the picker instead of the clinic, whose route explains the 2FA step.
+      return {
+        ...input.context,
+        activeOrganization: soleTeam,
+        myPermissions: [HOME_LANDING_PERMISSION],
+      };
     }
   }
   if (input.context.personalOrganizationId) {
