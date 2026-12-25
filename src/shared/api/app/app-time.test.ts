@@ -30,6 +30,24 @@ describe('clinic clock (Asia/Kolkata)', () => {
     expect(appInstant('2026-10-03', '00:15')).toBe('2026-10-02T18:45:00.000Z');
   });
 
+  it('turns a time around a clock change into one real instant, as the browser does', () => {
+    const newYork = (date: string, time: string) =>
+      appInstant(date, time, 'America/New_York');
+    // 8 March 2026: 02:00 jumps to 03:00. 1 November 2026: 02:00 falls back to 01:00.
+    expect(newYork('2026-03-08', '01:30')).toBe('2026-03-08T06:30:00.000Z');
+    expect(newYork('2026-03-08', '02:30')).toBe('2026-03-08T07:30:00.000Z');
+    expect(newYork('2026-03-08', '03:00')).toBe('2026-03-08T07:00:00.000Z');
+    expect(newYork('2026-11-01', '01:30')).toBe('2026-11-01T05:30:00.000Z');
+    expect(newYork('2026-11-01', '02:00')).toBe('2026-11-01T07:00:00.000Z');
+    // The far ends of the map, on an ordinary day.
+    expect(appInstant('2026-12-28', '18:00', 'Pacific/Kiritimati')).toBe(
+      '2026-12-28T04:00:00.000Z',
+    );
+    expect(appInstant('2026-12-28', '18:00', 'Pacific/Pago_Pago')).toBe(
+      '2026-12-29T05:00:00.000Z',
+    );
+  });
+
   it('reads the clinic-local clock time of an instant', () => {
     expect(appClockTime(new Date('2026-10-03T04:50:00Z'))).toBe('10:20');
   });

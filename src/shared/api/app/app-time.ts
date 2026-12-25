@@ -138,7 +138,11 @@ function offsetMinutes(instant: Date, timeZone: string): number {
   return Math.round((asUtc - instant.getTime()) / 60_000);
 }
 
-/** The ISO UTC instant of a clinic-local date and `HH:mm`. */
+/**
+ * The ISO UTC instant of a local date and `HH:mm` in a zone (the clinic's by default).
+ * Around a clock change it answers as `new Date(local)` does: a time the clock skips moves
+ * forward by the gap, a time it repeats is the first of the two.
+ */
 export function appInstant(date: string, time: string, timeZone = APP_TIME_ZONE): string {
   const [year, month, day] = date.split('-').map(Number);
   const [hour, minute] = time.split(':').map(Number);
@@ -149,8 +153,14 @@ export function appInstant(date: string, time: string, timeZone = APP_TIME_ZONE)
     hour ?? 0,
     minute ?? 0,
   );
-  const offset = offsetMinutes(new Date(naive), timeZone);
-  return new Date(naive - offset * 60_000).toISOString();
+  // The offsets either side of any clock change near it; the same one on every other day.
+  const [before = 0, after = 0] = [naive - DAY_MS, naive + DAY_MS].map((at) =>
+    offsetMinutes(new Date(at), timeZone),
+  );
+  const real = [before, after]
+    .map((offset) => new Date(naive - offset * 60_000))
+    .find((at) => at.getTime() + offsetMinutes(at, timeZone) * 60_000 === naive);
+  return (real ?? new Date(naive - before * 60_000)).toISOString();
 }
 
 /**
