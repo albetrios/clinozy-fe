@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -73,6 +73,9 @@ export const RECEIVE_DRAWER_TEST_ID = 'receive-drawer';
 
 /** Six fields, chips and compact rows among them: the 560px of `payments.md:203`. */
 const CONTENT_PROFILE = { fieldCount: 6 } as const;
+
+/** The failed save's toast, one per drawer. */
+const SAVE_FAILED_TOAST_ID = 'receive-payment-save-failed';
 
 /** The API's names the form spells differently (the 400's `errors[].field`, camel-cased). */
 const SERVER_FIELDS = { contactId: 'patientId' } as const;
@@ -188,7 +191,7 @@ function useInvoiceField(
   if (!read) {
     return live.isError
       ? { invoices: { kind: 'failed', retry: () => void live.refetch() }, due: null }
-      : { invoices: { kind: 'waiting' }, due: null };
+      : { invoices: { kind: 'loading' }, due: null };
   }
   const choices = read.map(choiceOf);
   const picked = choices.find((choice) => choice.id === values.invoiceId);
@@ -221,24 +224,34 @@ async function readOpenInvoices(
 /**
  * The picks that fill the form: a patient — their contact, their oldest open invoice and its due
  * — or an invoice chip — its due in the mode already chosen; clearing it is an advance.
+ *
+ * @remarks
+ * The patient goes on the form at once, their invoice and its due when the read answers. Until
+ * then `reading` holds Record: sent earlier, the receipt would be an advance beside an open
+ * invoice, or for a due the member never saw. Only the last pick's answer counts.
  */
 function usePicks(form: UseFormReturn<ReceiveFormValues>) {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationStore((state) => state.organizationId);
   const dirty = { shouldDirty: true } as const;
+  const lastPick = useRef(0);
+  const [reading, setReading] = useState(false);
   const pickPatient = async (patient: PatientPick | null) => {
-    if (!patient) {
-      form.setValue('patientId', null, dirty);
-      form.setValue('contactId', null, dirty);
-      form.setValue('invoiceId', null, dirty);
-      return;
-    }
+    lastPick.current += 1;
+    const thisPick = lastPick.current;
+    // A failed save's "Retry" was for the patient before this one.
+    notify.dismiss(SAVE_FAILED_TOAST_ID);
+    form.setValue('patientId', patient?.id ?? null, dirty);
+    form.setValue('contactId', patient?.contactId ?? null, dirty);
+    form.setValue('invoiceId', null, dirty);
+    setReading(patient !== null);
+    if (!patient) return;
     form.clearErrors('patientId');
     const rowsAtPick = JSON.stringify(form.getValues('splits'));
     const open = await readOpenInvoices(queryClient, organizationId, patient.id);
+    if (thisPick !== lastPick.current) return;
+    setReading(false);
     const next = withPatient(form.getValues(), patient, open);
-    form.setValue('patientId', next.patientId, dirty);
-    form.setValue('contactId', next.contactId, dirty);
     form.setValue('invoiceId', next.invoiceId, dirty);
     // The due fills the rows — unless an amount was typed while the invoices were read: a late
     // answer never wipes what the member entered.
@@ -255,7 +268,7 @@ function usePicks(form: UseFormReturn<ReceiveFormValues>) {
       dirty,
     );
   };
-  return { pickPatient, pickInvoice };
+  return { pickPatient, pickInvoice, reading };
 }
 
 /**
@@ -313,7 +326,7 @@ function useReceiveSave({
     form,
     fieldOrder: ['patientId', 'splits', 'reference', 'note'],
     serverFields: SERVER_FIELDS,
-    toastId: 'receive-payment-save-failed',
+    toastId: SAVE_FAILED_TOAST_ID,
     check: (current) => {
       const problem = receiveProblem(current, due);
       return problem
@@ -373,7 +386,9 @@ function ReceiveSession({
   });
   const values = useFormValues(form);
   const { isDirty } = useFormState({ control: form.control });
-  const { invoices, due } = useInvoiceField(record, values, start.invoices);
+  // The invoices the drawer opened with are the prefilled patient's, nobody else's.
+  const opened = values.patientId === start.values.patientId ? start.invoices : null;
+  const { invoices, due } = useInvoiceField(record, values, opened);
   const tag = useTag(record, values.patientId);
   const { saveState, save } = useReceiveSave({
     form,
@@ -384,7 +399,7 @@ function ReceiveSession({
     onClose: props.onClose,
     onReceived: setReceived,
   });
-  const { pickPatient, pickInvoice } = usePicks(form);
+  const { pickPatient, pickInvoice, reading } = usePicks(form);
 
   const modes = splitsModes(values.splits);
   const modesLabel = modes.map((mode) => tApp(APP_KEYS.paymentModes[mode])).join(' + ');
@@ -428,6 +443,7 @@ function ReceiveSession({
       saveLabel={t(record ? K.saveEdit : K.save, { amount })}
       onSave={() => void save()}
       saveState={saveState}
+      saveDisabled={reading}
       dirty={isDirty}
       testId={RECEIVE_DRAWER_TEST_ID}
     >

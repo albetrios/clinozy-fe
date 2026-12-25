@@ -98,11 +98,42 @@ const KAVYA = patientRecord({
   name: 'Kavya Mehta',
 });
 
+/** Rohan Iyer, patient #3. */
+const ROHAN = patientRecord({
+  id: 'pat_rohan00000000000000003',
+  contactId: 'con_rohan00000000000000003',
+  seq: 3,
+  firstName: 'Rohan',
+  lastName: 'Iyer',
+  name: 'Rohan Iyer',
+});
+
 /** Her open invoices, oldest first: #4 (₹1,250.50 due) and #5 (₹100 due). */
 const OPEN = [
   invoiceRecord({ id: 'invc_older0000000000000001', seq: 4, due: 1250.5 }),
   invoiceRecord(),
 ];
+
+/** A patient as the contact search answers them. */
+const hitOf = (patient: typeof KAVYA) => ({
+  id: patient.contactId,
+  contactNumber: patient.seq + 2,
+  firstName: patient.firstName,
+  lastName: patient.lastName,
+  name: patient.name,
+  primaryPhone: patient.phone,
+  email: null,
+  instagramHandles: [],
+  defaultChannel: 'whatsapp' as const,
+  preferenceTags: [],
+  patientId: patient.id,
+  patientNumber: patient.seq,
+  openLeadId: null,
+  lastActivityAt: null,
+  lastReceivedAt: null,
+  isAwaitingReply: false,
+  updatedAt: '2026-10-09T20:01:53.622Z',
+});
 
 const part = (id: string) => screen.getByTestId(`${D}-${id}`);
 const words = (key: string, options: Record<string, unknown> = {}) =>
@@ -129,38 +160,27 @@ beforeEach(() => {
   for (const fn of Object.values(notifyMock)) fn.mockReset();
   vi.mocked(listOpenInvoices).mockReset().mockResolvedValue(OPEN);
   vi.mocked(fetchInvoiceTotals).mockReset().mockResolvedValue({ due: 1350.5, paid: 400 });
-  vi.mocked(fetchPatient).mockReset().mockResolvedValue(KAVYA);
+  vi.mocked(fetchPatient)
+    .mockReset()
+    .mockImplementation(async (id) => (id === ROHAN.id ? ROHAN : KAVYA));
   vi.mocked(fetchRecentContacts).mockReset().mockResolvedValue([]);
-  // Kavya as the patient field's search finds her (`GET /app/contacts?is_patient=true`).
+  // Both as the patient field's search finds them (`GET /app/contacts?is_patient=true`).
   vi.mocked(searchContacts)
     .mockReset()
-    .mockResolvedValue([
-      {
-        id: KAVYA.contactId,
-        contactNumber: 4,
-        firstName: 'Kavya',
-        lastName: 'Mehta',
-        name: 'Kavya Mehta',
-        primaryPhone: KAVYA.phone,
-        email: null,
-        instagramHandles: [],
-        defaultChannel: 'whatsapp',
-        preferenceTags: [],
-        patientId: KAVYA.id,
-        patientNumber: 2,
-        openLeadId: null,
-        lastActivityAt: null,
-        lastReceivedAt: null,
-        isAwaitingReply: false,
-        updatedAt: '2026-10-09T20:01:53.622Z',
-      },
-    ]);
+    .mockResolvedValue([hitOf(KAVYA), hitOf(ROHAN)]);
   vi.mocked(receivePayment).mockReset();
   vi.mocked(updatePayment).mockReset();
   vi.mocked(fetchPayment).mockReset();
   signIn();
 });
 afterEach(() => useOrganizationStore.getState().clearOrganization());
+
+/** Pick a patient in "Who is paying". */
+async function pick(user: ReturnType<typeof setUser>, patient: typeof KAVYA) {
+  await user.click(await screen.findByTestId(`${D}-patient`));
+  await user.type(await screen.findByTestId(`${D}-patient-search`), patient.firstName);
+  await user.click(await screen.findByTestId(`${D}-patient-option-${patient.id}`));
+}
 
 /** Open a new receipt prefilled with Kavya (`?patient=`), and wait for her invoice. */
 async function openForKavya(onClose = vi.fn(), invoice?: string) {
@@ -254,9 +274,7 @@ describe('ReceivePaymentDrawer — new (payments.md:95–110)', () => {
     renderWithProviders(
       <ReceivePaymentDrawer open mode="create" prefill={{}} onClose={vi.fn()} />,
     );
-    await user.click(await screen.findByTestId(`${D}-patient`));
-    await user.type(await screen.findByTestId(`${D}-patient-search`), 'Kavya');
-    await user.click(await screen.findByTestId(`${D}-patient-option-${KAVYA.id}`));
+    await pick(user, KAVYA);
     const chip = await screen.findByTestId(`${D}-invoice-invc_older0000000000000001`);
     expect(chip).toHaveAttribute('aria-pressed', 'true');
     expect(part('splits-total')).toHaveTextContent('Total ₹1,250.50 · due ₹1,250.50');
@@ -275,15 +293,89 @@ describe('ReceivePaymentDrawer — new (payments.md:95–110)', () => {
     renderWithProviders(
       <ReceivePaymentDrawer open mode="create" prefill={{}} onClose={vi.fn()} />,
     );
-    await user.click(await screen.findByTestId(`${D}-patient`));
-    await user.type(await screen.findByTestId(`${D}-patient-search`), 'Kavya');
-    await user.click(await screen.findByTestId(`${D}-patient-option-${KAVYA.id}`));
+    await pick(user, KAVYA);
     const amount = part('splits-amount');
     await user.clear(amount);
     await user.type(amount, '500');
     await act(async () => answer?.([]));
     expect(part('splits-amount')).toHaveValue('500');
     expect(part('splits-total')).toHaveTextContent('₹500');
+  });
+
+  it('shows the pick at once and holds Record until their invoices are read, then pays the invoice', async () => {
+    const user = setUser();
+    const read = Promise.withResolvers<typeof OPEN>();
+    vi.mocked(listOpenInvoices).mockReturnValue(read.promise);
+    vi.mocked(receivePayment).mockResolvedValue(ledgerRow());
+    renderWithProviders(
+      <ReceivePaymentDrawer open mode="create" prefill={{}} onClose={vi.fn()} />,
+    );
+    await pick(user, KAVYA);
+    await waitFor(() => expect(part('patient')).toHaveTextContent('Kavya Mehta'));
+    expect(part('invoice-loading')).toBeInTheDocument();
+    expect(part('save')).toBeDisabled();
+    // ⌘ / Ctrl Enter presses the same button.
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(receivePayment).not.toHaveBeenCalled();
+    expect(notifyMock.warning).not.toHaveBeenCalled();
+
+    await act(async () => read.resolve(OPEN));
+    expect(part('save')).toBeEnabled();
+    expect(part('save')).toHaveTextContent('Record ₹1,250.50');
+    await user.click(part('save'));
+    await waitFor(() =>
+      expect(receivePayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input: expect.objectContaining({
+            contactId: KAVYA.contactId,
+            invoiceId: 'invc_older0000000000000001',
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('keeps the last patient picked when an earlier one’s invoices arrive late', async () => {
+    const user = setUser();
+    const kavyas = Promise.withResolvers<typeof OPEN>();
+    vi.mocked(listOpenInvoices).mockImplementation((id) =>
+      id === KAVYA.id ? kavyas.promise : Promise.resolve([]),
+    );
+    vi.mocked(receivePayment).mockResolvedValue(ledgerRow({ invoiceId: null }));
+    renderWithProviders(
+      <ReceivePaymentDrawer open mode="create" prefill={{}} onClose={vi.fn()} />,
+    );
+    await pick(user, KAVYA);
+    await pick(user, ROHAN);
+    await waitFor(() => expect(part('save')).toBeEnabled());
+    await act(async () => kavyas.resolve(OPEN));
+    expect(part('patient')).toHaveTextContent('Rohan Iyer');
+    expect(screen.queryByTestId(`${D}-invoice-invc_older0000000000000001`)).toBeNull();
+    const amount = part('splits-amount');
+    await user.clear(amount);
+    await user.type(amount, '500');
+    await user.click(part('save'));
+    await waitFor(() =>
+      expect(receivePayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input: expect.objectContaining({ contactId: ROHAN.contactId, invoiceId: null }),
+        }),
+      ),
+    );
+  });
+
+  it('never leaves the previous patient, or their invoices, up while the next one’s are read', async () => {
+    const user = setUser();
+    const rohans = Promise.withResolvers<typeof OPEN>();
+    await openForKavya();
+    vi.mocked(listOpenInvoices).mockReturnValue(rohans.promise);
+    await pick(user, ROHAN);
+    await waitFor(() => expect(part('patient')).toHaveTextContent('Rohan Iyer'));
+    expect(screen.queryByTestId(`${D}-invoice-invc_older0000000000000001`)).toBeNull();
+    expect(part('save')).toBeDisabled();
+    await act(async () => rohans.resolve([]));
+    expect(part('save')).toBeEnabled();
+    expect(part('save')).toHaveTextContent('Record ₹0');
   });
 
   it('records an advance when the invoice is cleared — against no invoice, with no due', async () => {
