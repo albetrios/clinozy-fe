@@ -5,11 +5,10 @@ const CODE_SHAKE_MS = 450;
 
 /**
  * The wrong-code shake of a code entry (emailed code, second factor), replay-safe. The timer
- * id is held so a rapid second failure can
- * restart the animation instead of being swallowed by the first timer, and so
- * it can be released on unmount — previously a bare `window.setTimeout` fired
- * `setCodeShake` on an unmounted component when the user left inside the
- * 450ms window (LOGIN-8).
+ * id is held so a rapid second failure can restart the animation instead of being swallowed
+ * by the first timer, and so it can be released on unmount — a bare `window.setTimeout` fired
+ * `setCodeShake` on an unmounted component when the user left inside the 450ms window
+ * (LOGIN-8).
  *
  * The frame that re-adds the class is owned too: releasing only the timer let
  * a frame still pending at unmount run afterwards and start a timer nobody

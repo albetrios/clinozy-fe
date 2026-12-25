@@ -48,7 +48,7 @@ both are covered by regression tests that fail if the guard is removed:
 
 ## A refused code
 
-`mfa-error-message.ts` words the refusal by clinozy-be's `reason`: `mfa_code_wrong` (a code or a
+`forms/MfaForm/mfa-error-message.ts` words the refusal by clinozy-be's `reason`: `mfa_code_wrong` (a code or a
 recovery code), `429 mfa_locked` with the minutes of its `Retry-After`, anything else through the
 shared mapping. The field is cleared in both modes and takes focus back once it is enabled again
 (`useFocusWhenReady`). `mfa_session_invalid` means the first step is spent: the hand-off is

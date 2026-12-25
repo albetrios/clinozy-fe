@@ -63,8 +63,8 @@ describe('upload tray stacking under a modal', () => {
   // and the panel (sheet, drawer, dialog) are `z-overlay`, the tray rests at `z-tray`.
   it('stacks below the modal layer, which stacks below the tray at rest', () => {
     const restacked = zIndexOf(trayUnderModalRule().body, /@apply z-([a-z]+);/);
-    const modalLayer = zIndexOf(sheet, /fixed inset-0 z-([a-z]+)/);
-    const atRest = zIndexOf(tray, /fixed end-5 z-([a-z]+)/);
+    const modalLayer = zIndexOf(sheet, /z-([a-z]+) fixed inset-0/);
+    const atRest = zIndexOf(tray, /z-([a-z]+) [^'"]*fixed end-5/);
     expect(atRest).toBeGreaterThan(modalLayer);
     expect(restacked).toBeLessThan(modalLayer);
   });
