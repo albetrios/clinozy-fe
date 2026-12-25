@@ -21,6 +21,7 @@ build-time or local-only, never synced to a GitHub Environment.
 | `DEV_API_URL` | build·local | — | — | — | Local dev server only: Vite proxy target for /api. Unset = http://localhost:3000. Refused in a deploy. |
 | `HOSTED_DEPLOYMENT` | build·local | `false` | — | — | "true" marks a hosted deploy build (set by the deploy workflows, never in a file): validate:client-env then refuses every test-only switch (VITE_TEST_MODE, VITE_E2E_HOOKS, VITE_DEVTOOLS, VITE_DEBUG_LOGGING). Default false. |
 | `NETLIFY_AUTH_TOKEN` | secret | — | — | — | Netlify CLI deploy token (CI only). |
+| `NETLIFY_DEPLOY_PRODUCTION` | variable | `false` | — | — | "true" publishes a non-production environment as its own Netlify site's production deploy (--prod) instead of an alias — for an environment with a site of its own on a custom domain (Netlify serves custom domains only on production deploys). Never set it while the environment shares production's NETLIFY_SITE_ID: that would publish it to production. Default false. |
 | `NETLIFY_SITE_ID` | secret | — | — | — | Netlify site ID (deploy target). |
 | `RELEASE_PLEASE_TOKEN` | secret | — | — | — | GitHub Actions PAT (environment secret on `development`) for release-please, dependabot-auto-merge, and the weekly PAT canary — all three jobs select `environment: development` to read it. Managed deploy secret on `development`: clinozy-infra (`pnpm setup:infra`) writes it into `.env.development` and `pnpm github:sync` pushes it; CI only — never bundled or read locally. |
 | `SENTRY_AUTH_TOKEN` | secret | — | — | — | Sentry source-map upload token (CI only); see docs/integrations/sentry-sourcemaps.md. |
@@ -83,6 +84,7 @@ from GitHub (the runtime falls back to the identical default). The per-env colum
 above are scaffold values, which may differ. Preview with `pnpm github:sync <env> --diff`.
 
 - `CSP_REPORT_URI`
+- `NETLIFY_DEPLOY_PRODUCTION`
 - `STORED_FILES_ORIGIN`
 - `VITE_CAPTCHA_DISABLED`
 - `VITE_DEBUG_LOGGING`

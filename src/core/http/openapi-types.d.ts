@@ -30843,6 +30843,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            can_manage?: boolean;
                             /** Format: date-time */
                             created_at?: string;
                             /** Format: date-time */
@@ -30853,6 +30854,7 @@ export interface operations {
                             last_used_at?: string | null;
                             name?: string;
                             organization_id?: string;
+                            scopes?: string[];
                             /** @enum {string} */
                             status?: "ACTIVE" | "REVOKED";
                             /** Format: date-time */
@@ -30904,21 +30906,25 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
-                            /** Format: date-time */
-                            created_at?: string;
-                            /** Format: date-time */
-                            expires_at?: string | null;
-                            id?: string;
-                            key?: string;
-                            key_prefix?: string;
-                            /** Format: date-time */
-                            last_used_at?: string | null;
-                            name?: string;
-                            organization_id?: string;
-                            /** @enum {string} */
-                            status?: "ACTIVE" | "REVOKED";
-                            /** Format: date-time */
-                            updated_at?: string;
+                            api_key?: {
+                                can_manage?: boolean;
+                                /** Format: date-time */
+                                created_at?: string;
+                                /** Format: date-time */
+                                expires_at?: string | null;
+                                id?: string;
+                                key_prefix?: string;
+                                /** Format: date-time */
+                                last_used_at?: string | null;
+                                name?: string;
+                                organization_id?: string;
+                                scopes?: string[];
+                                /** @enum {string} */
+                                status?: "ACTIVE" | "REVOKED";
+                                /** Format: date-time */
+                                updated_at?: string;
+                            };
+                            raw_key?: string;
                         };
                         meta?: {
                             request_id: string;
@@ -30956,6 +30962,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            can_manage?: boolean;
                             /** Format: date-time */
                             created_at?: string;
                             /** Format: date-time */
@@ -30966,6 +30973,7 @@ export interface operations {
                             last_used_at?: string | null;
                             name?: string;
                             organization_id?: string;
+                            scopes?: string[];
                             /** @enum {string} */
                             status?: "ACTIVE" | "REVOKED";
                             /** Format: date-time */
@@ -31043,6 +31051,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            can_manage?: boolean;
                             /** Format: date-time */
                             created_at?: string;
                             /** Format: date-time */
@@ -31053,6 +31062,7 @@ export interface operations {
                             last_used_at?: string | null;
                             name?: string;
                             organization_id?: string;
+                            scopes?: string[];
                             /** @enum {string} */
                             status?: "ACTIVE" | "REVOKED";
                             /** Format: date-time */
@@ -31097,21 +31107,25 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
-                            /** Format: date-time */
-                            created_at?: string;
-                            /** Format: date-time */
-                            expires_at?: string | null;
-                            id?: string;
-                            key?: string;
-                            key_prefix?: string;
-                            /** Format: date-time */
-                            last_used_at?: string | null;
-                            name?: string;
-                            organization_id?: string;
-                            /** @enum {string} */
-                            status?: "ACTIVE" | "REVOKED";
-                            /** Format: date-time */
-                            updated_at?: string;
+                            api_key?: {
+                                can_manage?: boolean;
+                                /** Format: date-time */
+                                created_at?: string;
+                                /** Format: date-time */
+                                expires_at?: string | null;
+                                id?: string;
+                                key_prefix?: string;
+                                /** Format: date-time */
+                                last_used_at?: string | null;
+                                name?: string;
+                                organization_id?: string;
+                                scopes?: string[];
+                                /** @enum {string} */
+                                status?: "ACTIVE" | "REVOKED";
+                                /** Format: date-time */
+                                updated_at?: string;
+                            };
+                            raw_key?: string;
                         };
                         meta?: {
                             request_id: string;
@@ -32740,7 +32754,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    slug: string;
+                    slug?: string;
                 };
             };
         };
