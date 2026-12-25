@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 
-import { reportReactError } from '@/app/observability/sentry.ts';
+import { reportReactError } from '@/app/observability/report-react-error.ts';
 import { AppProviders } from '@/app/providers/AppProviders.tsx';
 import { router } from '@/app/routes/routeTree.tsx';
 import { platformConfig } from '@/core/config/env.ts';
