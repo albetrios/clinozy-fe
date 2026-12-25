@@ -89,6 +89,9 @@ export const AUTH_KEYS = {
     errors: {
       sessionExpired: 'mfa.errors.sessionExpired',
       invalidCode: 'mfa.errors.invalidCode',
+      recoveryWrong: 'mfa.errors.recoveryWrong',
+      locked: 'mfa.errors.locked',
+      lockedRetry: 'mfa.errors.lockedRetry',
     },
   },
   acceptInvite: {

@@ -46,6 +46,15 @@ both are covered by regression tests that fail if the guard is removed:
   the whole auth screen mid-login — a dead end the user cannot restart without fresh
   credentials.
 
+## A refused code
+
+`mfa-error-message.ts` words the refusal by clinozy-be's `reason`: `mfa_code_wrong` (a code or a
+recovery code), `429 mfa_locked` with the minutes of its `Retry-After`, anything else through the
+shared mapping. The field is cleared in both modes and takes focus back once it is enabled again
+(`useFocusWhenReady`). `mfa_session_invalid` means the first step is spent: the hand-off is
+dropped and the person goes back to `/login` with a toast, instead of a form that refuses every
+new code.
+
 ## State
 
 No page-local Zustand store. The `mfaToken` is read from `useLocation().state`
