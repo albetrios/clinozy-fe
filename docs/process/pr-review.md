@@ -20,7 +20,7 @@ flowchart LR
   Author[Author opens PR] --> CI[Quality gate + Checks]
   CI --> Review[Human or agent review]
   Review --> Merge[Squash-merge to main]
-  Merge --> PostMerge[Post-merge CI deploys development alias]
+  Merge --> PostMerge[Post-merge CI deploys the development site]
 ```
 
 **An iteration's PR** (`iterations/<iteration>/` in the diff) was reviewed as it was built: each

@@ -1,6 +1,6 @@
 # GitHub automation (clinozy-fe)
 
-Single trunk: _main_. Every push to `main` deploys the `development` alias; a published release deploys `production` (`release-deploy.yml`, pinned to the tag).
+Single trunk: _main_. Every push to `main` deploys the development site; a published release deploys `production` (`release-deploy.yml`, pinned to the tag).
 
 Workflow _file names_ describe _what_ runs; the YAML `name:` field is what appears in the GitHub Actions UI and in required status checks.
 

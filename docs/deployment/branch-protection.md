@@ -26,10 +26,10 @@ flowchart LR
 
 `main` drives both GitHub environments by **purpose**, not by branch:
 
-| Trigger                        | GitHub Environment | Deploy target                                                       |
-| ------------------------------ | ------------------ | ------------------------------------------------------------------- |
-| every push to `main`           | `development`      | Netlify `--alias development` (development--clinozy-fe.netlify.app) |
-| a release (`vX.Y.Z`) on `main` | `production`       | Netlify `--prod` (clinozy-fe.netlify.app)                           |
+| Trigger                        | GitHub Environment | Deploy target                                                                        |
+| ------------------------------ | ------------------ | ------------------------------------------------------------------------------------ |
+| every push to `main`           | `development`      | Netlify `--prod` on the `clinozy-fe-development` site (development--app.clinozy.com) |
+| a release (`vX.Y.Z`) on `main` | `production`       | Netlify `--prod` (clinozy-fe.netlify.app)                                            |
 
 Hotfixes are fix-forward on `main` (a `fix:` PR → next patch release) — no release
 branches. Canonical manifest: [`tooling/setup/setup.config.json`](../../tooling/setup/setup.config.json).
