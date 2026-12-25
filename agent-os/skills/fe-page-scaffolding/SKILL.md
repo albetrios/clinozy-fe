@@ -209,16 +209,33 @@ const <name>Route = createRoute({
   path: '<name>',
   head: manifestHead(<name>Manifest), // document title from manifest.title
   staticData: { manifest: <name>Manifest }, // when the manifest sets `nav` (useAppNav reads it)
-  beforeLoad: async ({ location, params, preload }) => {
-    if (preload) return;
-    await requireAuth(location.href); // when route is protected
-    await gatewayFromManifest(<name>Manifest)(toGateContext(location, params));
-  },
+  beforeLoad, // one of the two below, by where the route sits
   component: <Name>Page,
   errorComponent: RouteErrorBoundary,
 });
 
 // ...add to routeTree.addChildren([...])
+```
+
+Under `organizationShellRoute` — the shell already ran `requireAuth`. The status guard runs
+**first**, so a suspended clinic lands on its `…/suspended` page before the gateway asks for a
+permission its owner no longer holds. `roomLeafGate` is that order (`requireOrgStatus`, then
+`gatewayFromManifest`); a room mounted with `roomRoute` uses it, and `dialogRoute` applies it
+for you:
+
+```tsx
+beforeLoad: roomLeafGate(<name>Manifest),
+```
+
+Outside the shell (`rootRoute` / `authShellRoute`), when the route is protected — **no**
+`requireOrgStatus`: there is no `organizationSlug`, and it would throw `notFound()`:
+
+```tsx
+beforeLoad: async ({ location, params, preload }) => {
+  if (preload) return;
+  await requireAuth(location.href);
+  await gatewayFromManifest(<name>Manifest)(toGateContext(location, params));
+},
 ```
 
 ### 5. Sub-units (components, forms, hooks)

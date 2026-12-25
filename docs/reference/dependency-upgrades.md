@@ -42,7 +42,7 @@ dialog stack behind, and a ci-policy guard fails on them (see [One copy of Radix
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `protobufjs` **>=7.6.4 <8**        | `posthog-js` → OpenTelemetry OTLP stack pulls it transitively (tree-shaken out of the shipped bundle). Floors past the `<=7.5.7` unbounded-recursion DoS advisory; bounded to the 7.x line (the `<8` ceiling keeps the same-major intent while letting patches flow).                                                                                                                                                                                                                                                                                                    |
 | `basic-ftp` **>=5.3.1 <6**         | Originally for `@size-limit/preset-app` → puppeteer → `get-uri`, which pulled an older `basic-ftp` (path traversal / DoS advisories). **That path was removed** (see the decisions log), so nothing in the tree resolves `basic-ftp` today and the floor is currently inert. Retained deliberately as defence-in-depth: it costs one line, it re-arms automatically if any future dependency pulls `basic-ftp` back in, and it is pinned by `tests/security/static-security-config.security.test.ts`. Bounded floor on the 5.x line — allows patches, not the 6.x major. |
-| `minimatch` **>=11.0.1 <12**       | `eslint-plugin-sonarjs` v3 first pulled a vulnerable `minimatch@10.1.x` (ReDoS); the 10.x line is in turn hit by GHSA-g3hv-75wg-m249 (globparts amplification DoS), fixed only in **11.0.1**. Bounded to the 11.x line; every consumer (eslint, typescript-eslint, glob) passes lint and tests on it.                                                                                                                                                                                                                                                                    |
+| `minimatch` **>=11.0.8 <12**       | `eslint-plugin-sonarjs` v3 first pulled a vulnerable `minimatch@10.1.x` (ReDoS); the 10.x line is in turn hit by GHSA-g3hv-75wg-m249 (globparts amplification DoS), fixed only in 11.0.1, and the 11.0 line by GHSA-cf2h-pxjq-68xw (HIGH), fixed in **11.0.8**. Bounded to the 11.x line; every consumer (eslint, typescript-eslint, glob) passes lint and tests on it.                                                                                                                                                                                                  |
 | `@opentelemetry/core` **>=2.8.0**  | `netlify-cli` → `@netlify/blobs` → `@netlify/otel` pulled `@opentelemetry/core@2.7.1`, hit by GHSA-8988-4f7v-96qf (unbounded memory allocation). Dev/deploy CLI only — never shipped to clients — and below the `--audit-level=high` gate, so this is a floor rather than an exact pin.                                                                                                                                                                                                                                                                                  |
 | `@fastify/static` **>=10.1.2 <11** | `netlify-cli` pulled `@fastify/static@9.1.3`, hit by GHSA-83w8-p2f5-377r (route-guard bypass via path traversal) and GHSA-8pvw-jcv7-9cmj (authorization bypass via non-canonical URL paths — fixed only in **10.1.2**). Dev-only CLI; bounded to the 10.x line.                                                                                                                                                                                                                                                                                                          |
 | `brace-expansion` **>=5.0.8 <6**   | Reached through the `minimatch` override's 11.x line; `<5.0.8` is hit by GHSA-mh99-v99m-4gvg (unbounded expansion → OOM DoS). Bounded floor on the 5.x line.                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -57,9 +57,13 @@ Revisit these when Dependabot or direct dependency upgrades remove the need.
 
 ## Test DOM compatibility
 
-`jsdom` stays pinned to an exact version in `package.json` (`30.1.2` today), so it moves
-only through a reviewed bump. The old hold at `30.0.1` is over: the tree has since moved
-to `30.1.1` and now `30.1.2` with the full suite green.
+`jsdom` stays pinned to an exact version in `package.json` (`31.3.0` today), so it moves
+only through a reviewed bump. The old hold at `30.0.1` is over: the tree moved to `30.1.x`
+and then to `31.3.0`.
+
+`jsdom` 31 computes real styles, so a closing drawer's `animation-name` reached Radix Presence,
+which waits for an `animationend` jsdom never fires; `tests/utils/setup.ts` turns every animation
+off for the tests.
 
 That hold recorded a symptom from PR #290 (2026-09-20) that was never diagnosed:
 `30.1.0` failed 14 menu-interaction tests, and a test could pass alone yet fail after a
@@ -172,9 +176,9 @@ second list:
 The table below lists the same GHSA ids as `auditConfig.ignoreGhsas`
 (`tests/ci/audit-accepted-advisories.policy.test.ts` keeps them equal).
 
-| Advisory                                                                                        | Path                                                                                                                | Why accepted                                                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `deepmerge` >=4.2.0 <=4.3.1 — GHSA-gcqx-w48m-w2h4 (low, prototype poisoning in `mergeObject()`) | `shadcn` (CLI), `workbox-build` → `@rollup/plugin-node-resolve`, `netlify-cli` → `@netlify/config` — dev/build only | 4.3.1 is the newest release and no patched version exists; it merges this repository's own config, never untrusted input, and never ships to clients. **Patched locally** by `patches/deepmerge@4.3.1.patch` (`patchedDependencies`), so the bug is closed; the id stays listed because `pnpm audit` matches by version |
+| Advisory                                | Path | Why accepted |
+| --------------------------------------- | ---- | ------------ |
+| _None — no advisory is accepted today._ |      |              |
 
 `image-size` <=2.0.2 (GHSA-w3rx-r6r6-pgpr, GHSA-5p2g-fcmc-qvqq) and `extract-zip` <=2.0.1
 (GHSA-jmr9-qjv8-65gv), the two earlier entries, left the tree with later `netlify-cli`
@@ -182,12 +186,41 @@ releases — neither is in `pnpm-lock.yaml` any more. `braces` <=3.0.3 (GHSA-vfj
 left the accepted list on 2026-10-24: the advisory endpoint no longer reports the locked 3.0.3,
 so the full-tree run failed the entry as unused. `node-forge` <=1.4.0 (GHSA-86w9-cpqp-85rv) left on
 2026-11-03 the same way: no locked package reports it any more, and 1.4.2 carries the fix.
+`deepmerge` <=4.3.1 (GHSA-gcqx-w48m-w2h4) left on 2026-12-25: the registry no longer reports it.
+`patches/deepmerge@4.3.1.patch` stays, because 4.3.1 is still the newest release and the patch
+closes the bug.
 
 The weekly `scheduled-deps-audit.yml` run is blocking on both steps, because a scheduled
 run blocks no merge and a red run is how a finding stays visible: a new advisory, or an
 accepted one that now has a fix.
 
 ## Upgrade decisions log
+
+### Advisory sweep, non-major and major groups (2026-12-25) — ADOPTED
+
+- **What:** `pnpm deps:audit:prod` failed on `dompurify` (HIGH GHSA-hrxw-jjj6-2g2j, shipped through
+  `posthog-js`) and `pnpm deps:audit` on 36 findings, among them the critical `vite` dev-server
+  advisory. Direct dependencies moved in the same sweep.
+- **Direct:** `vite` **^8.4.2** (CRITICAL GHSA-p4f5-76q4-ffq7), the npm-non-major group, pnpm 12.30.1.
+- **Majors:** `i18next` 27, `react-i18next` 18, `@hookform/resolvers` 7, `@stripe/react-stripe-js` 8,
+  `@testing-library/jest-dom` 8, `jsdom` 31.
+- **Floors raised:** `dompurify` >=3.5.0, `ws` >=8.23.0, `http-proxy-middleware` >=4.2.2,
+  `minimatch` >=11.0.8, `hono` >=4.13.26, `@hono/node-server` >=2.1.6, `axios` >=1.22.0 and the four
+  confined `glob` entries >=14.0.6.
+- **Floors added:** `cross-spawn` >=7.1.1 (CRITICAL GHSA-ghv9-86vm-4v8m, Windows), `es-toolkit`
+  > =1.53.1, `terser` >=5.51.3, `postcss-selector-parser@7` >=7.1.8 and `semver` 6.3.2 / 7.8.6.
+- **Across a parent's major (dev only):** `tar` >=8.0.2 (22 high, under `netlify-cli`) and `parse5`
+  8.1.1 or newer (under `jsdom`, and `cheerio` ← `tailwindcss-mcp-server`). No fix exists on the older
+  lines.
+- **Not lifted (dev only):** `domutils` <=4.0.2 (2 high) and `css-what` <8.1.0 (3 moderate), under
+  `cheerio` ← `tailwindcss-mcp-server`. Their fixes ship only on majors that break `cheerio` 1.2, the
+  newest release: every selector throws. They reach no build and no shipped code, so the weekly
+  full-tree audit reports them until `cheerio` moves; the production audit is clean.
+- **Accepted list:** `deepmerge` removed, so the list is empty; its local patch stays.
+- **Code the majors needed:** `i18next` 27 no longer assigns a `TFunction` to a hand-written
+  `(key, values?) => string`, and refuses an `undefined` options argument: a helper that takes `t`
+  types it `TFunction`. `jsdom` 31: see [Test DOM compatibility](#test-dom-compatibility).
+- **One copy of Radix:** `pnpm dedupe` ran after the bumps (see [One copy of Radix](#one-copy-of-radix)).
 
 ### Advisory floors — @hono/node-server, qs, glob, minimatch; deepmerge accepted (2026-11-05) — ADOPTED
 

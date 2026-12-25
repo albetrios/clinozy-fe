@@ -96,11 +96,10 @@ overrides:
   # PAX-header extraction escapes), fixed only in 8.0.2. Dev only: netlify-cli > @vercel/nft >
   # @mapbox/node-pre-gyp. Remove when node-pre-gyp moves to tar 8.
   tar: '>=8.0.2 <9'
-  # Across cheerio's majors (tailwindcss-mcp-server and jsdom, dev only): css-what <8.1.0 (3 moderate),
-  # domutils <=4.0.2 (2 high, 4 moderate; deeply nested documents) and parse5 <8.1.1 (high,
-  # GHSA-wp8c-jm64-5g84) are fixed only on the next major. Remove each when cheerio moves to it.
-  css-what: '>=8.1.0 <9'
-  domutils: '>=4.1.0 <5'
+  # Across cheerio's and jsdom's major (dev only): parse5 <8.1.1 — GHSA-wp8c-jm64-5g84 (high) is
+  # fixed only in 8.1.1. NOT lifted: domutils <=4.0.2 and css-what <8.1.0, fixed only on majors that
+  # break cheerio 1.2 (the newest), which tailwindcss-mcp-server reads the Tailwind docs with; they
+  # reach no build and no shipped code. Lift them when cheerio moves.
   parse5: '>=8.1.1 <9'
   # Across the parent's pin: markdownlint 0.42.0 (markdownlint-cli2, dev only) pins re2js
   # 2.8.6 exactly, and GHSA-gg6h-894w-4m9c is fixed in the 2.8.7 patch — confined to that

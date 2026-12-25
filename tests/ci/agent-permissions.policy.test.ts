@@ -112,6 +112,10 @@ describe('Claude Code permission rules', () => {
     for (const rule of [
       'Bash(git push --force *)',
       'Bash(git push -f *)',
+      // Wherever the flag sits, and a `+refspec`, which forces without one.
+      'Bash(git push * --force*)',
+      'Bash(git push * -f*)',
+      'Bash(git push * +*)',
       'Bash(rm -rf *)',
       'mcp__github__delete_file',
     ]) {

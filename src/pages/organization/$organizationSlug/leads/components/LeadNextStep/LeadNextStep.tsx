@@ -478,7 +478,7 @@ export function LeadNextStep({
   const clock = useAppClock();
   const tone = LEAD_STATUS_TONES[lead.status];
   const words: Words = {
-    t: (key, values) => t(key, values),
+    t: (key, values) => t(key, values ?? {}),
     moment: (instant) => clock.moment(instant),
     date: (date) => clock.date(date),
   };

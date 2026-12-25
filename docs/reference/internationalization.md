@@ -114,6 +114,9 @@ English key in every namespace (and must not hold keys English has dropped).
 Plural coverage is judged **per category against `Intl.PluralRules` for the target
 language**, not against English's two-form shape — accepting any of bare / `_one` /
 `_other` is exactly what let a missing `_many` fall through to English.
+A list value (a JSON array, read with `returnObjects`) must also match English's
+**shape** item by item: a component that reads `[bold part, rest]` pairs shows
+nothing for a pack that still holds plain strings.
 `PARTIAL_UI_LOCALES` is reserved for languages that temporarily ship only
 `common.json`; it is empty when all languages have full coverage. The locale
 sets are read from `src/lib/i18n/locales.ts`, so the gate can't drift from the

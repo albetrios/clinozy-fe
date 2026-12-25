@@ -425,6 +425,9 @@ const RENAME_SKIP_FILES = new Set([
   'CHANGELOG-dev.md',
   'pnpm-lock.yaml',
   'sbom.cyclonedx.json',
+  // The developer's own gitignored permission list: machine-local history, never
+  // product identity, and write-protected in sandboxed agent sessions.
+  '.claude/settings.local.json',
 ]);
 
 /**
