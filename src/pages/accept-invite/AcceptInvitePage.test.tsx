@@ -233,11 +233,48 @@ describe('AcceptInvitePage', () => {
       expect(
         screen.getByRole('heading', { level: 1, name: 'This invitation can’t be used' }),
       ).toBeInTheDocument();
-      expect(screen.getByTestId('accept-invite-retry')).toHaveClass('h-9', 'rounded-lg');
-      const login = screen.getByTestId('accept-invite-login');
-      expect(login.tagName).toBe('A');
-      expect(login).toHaveAttribute('href', '/login');
+      // An invitation that is gone stays gone: no Try again, and — signed in — the way on is
+      // the person's clinics, not the sign-in page.
+      expect(screen.queryByTestId('accept-invite-retry')).not.toBeInTheDocument();
+      const wayOn = screen.getByTestId('accept-invite-way-on');
+      expect(wayOn.tagName).toBe('A');
+      expect(wayOn).toHaveClass('h-9', 'rounded-lg');
+      expect(wayOn).toHaveAttribute('href', '/organization');
       expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it.each([400, 404, 409, 410])(
+      'offers no Try again for a %i — it can never work',
+      async (status) => {
+        acceptInvitationMock.mockRejectedValue(new HttpError('No', status, '/x', 'POST'));
+        renderWithProviders(<AcceptInvitePage />);
+
+        await screen.findByTestId('accept-invite-error');
+        expect(screen.queryByTestId('accept-invite-retry')).not.toBeInTheDocument();
+      },
+    );
+
+    it.each([0, 429, 503])('offers Try again for a %i', async (status) => {
+      acceptInvitationMock.mockRejectedValue(
+        new HttpError('Later', status, '/x', 'POST'),
+      );
+      renderWithProviders(<AcceptInvitePage />);
+
+      expect(await screen.findByTestId('accept-invite-retry')).toHaveClass('h-9');
+      expect(screen.getByTestId('accept-invite-way-on')).toBeInTheDocument();
+    });
+
+    it('sends someone whose session ended meanwhile to sign in', async () => {
+      acceptInvitationMock.mockImplementation(async () => {
+        getAccessTokenMock.mockReturnValue(null);
+        throw new HttpError('Gone', 410, '/x', 'POST');
+      });
+      renderWithProviders(<AcceptInvitePage />);
+
+      expect(await screen.findByTestId('accept-invite-way-on')).toHaveAttribute(
+        'href',
+        '/login',
+      );
     });
   });
 

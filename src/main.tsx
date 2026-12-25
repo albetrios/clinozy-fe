@@ -5,7 +5,6 @@ import '@/lib/i18n/i18n.ts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { initSentry } from '@/app/observability/sentry.ts';
 import {
   preloadBootRoutes,
   preloadSignedInShell,
@@ -46,7 +45,6 @@ import {
   useConsentStore,
 } from '@/shared/store/useConsentStore/index.ts';
 import { startViewAsWriteHold } from '@/shared/store/useUIStore/index.ts';
-import { startOrganizationAccessFollow } from '@/shared/tenancy/organization-access.ts';
 import { resolveOrganizationFromSubdomain } from '@/shared/tenancy/tenancy-service.ts';
 
 import App from './App.tsx';
@@ -89,9 +87,12 @@ function initObservabilityWhenIdle(): void {
   });
 
   const run = () => {
-    // sentry.ts is already entry-resident (App.tsx imports reportReactError);
-    // the heavy @sentry/react SDK stays lazy behind an import() inside initSentry.
-    initSentry(router).catch(() => undefined);
+    // sentry.ts (init, integrations, filters) stays off the first paint behind this import();
+    // the heavy @sentry/react SDK is a further import() inside initSentry. Only the small
+    // boundary reporter (report-react-error.ts) is entry-resident, via App.tsx.
+    import('@/app/observability/sentry.ts')
+      .then(({ initSentry }) => initSentry(router))
+      .catch(() => undefined);
     startAnalytics();
   };
 
@@ -174,7 +175,11 @@ void startAuthBootstrap();
 // with, so the first submit already has somewhere to send the warm-up.
 registerSignedInShellWarmup(() => void preloadSignedInShell());
 
-preloadBootRoutes({ likelySignedIn: hasSessionHint(), signingIn });
+preloadBootRoutes({
+  likelySignedIn: hasSessionHint(),
+  signingIn,
+  pathname: window.location.pathname,
+});
 
 // Initialize observability/analytics after splash dismiss + idle (auth funnels stay lean).
 initObservabilityWhenIdle();
@@ -189,8 +194,11 @@ startViewAsWriteHold();
 
 // A role downgraded or a membership ended elsewhere: on clinozy-be's first 403 that questions the
 // caller's access to the clinic, read the access again and, when it changed, drop that clinic's
-// cache and run the guards again — never the old role's records from cache.
-startOrganizationAccessFollow({ revalidate: () => router.invalidate() });
+// cache and run the guards again — never the old role's records from cache. Off the entry chunk:
+// this load has just read the access, so starting a moment later misses nothing.
+import('@/shared/tenancy/organization-access.ts')
+  .then((m) => m.startOrganizationAccessFollow({ revalidate: () => router.invalidate() }))
+  .catch(() => undefined);
 
 // Recover from a lazy chunk that a newer deploy has already renamed away: one
 // reload onto the current build per buildId, never over a field being typed in.

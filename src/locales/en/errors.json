@@ -88,7 +88,11 @@
       "createSuccess": "Created {{name}}",
       "createdSwitchFailed": "{{name}} was created, but we couldn't open it. Pick it from the organization switcher.",
       "logoUpdated": "Logo updated.",
-      "logoRemoved": "Logo removed."
+      "logoRemoved": "Logo removed.",
+      "nameRequired": "Organization name is required",
+      "nameTooLong": "Organization name cannot be longer than 100 characters",
+      "slugTooLong": "Workspace URL cannot be longer than 50 characters",
+      "slugFormat": "Use letters and numbers, with single dashes between them."
     },
     "account": {
       "copyFailed": "Could not copy to clipboard",

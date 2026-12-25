@@ -70,6 +70,17 @@ function assertSafeFileName(fileName: string): void {
   }
 }
 
+/** Refuses to go on once a clinic switch moved the token off `organizationId`. */
+function assertStillUnder(organizationId: string | null): void {
+  if (tokenOrganization() !== organizationId) {
+    throw new AppError(
+      FRONTEND_ERROR_CODES.WORKSPACE_SWITCHED,
+      409,
+      FRONTEND_ERROR_CODES.WORKSPACE_SWITCHED,
+    );
+  }
+}
+
 /**
  * Put a file in object storage and return the storage key the attach routes want.
  *
@@ -95,8 +106,8 @@ function assertSafeFileName(fileName: string): void {
  * - **Cancelling and switching (G-4):** `signal` cancels every step — the presign, the storage
  *   write (its XHR is aborted) and the confirm — and the call rejects with the signal's reason.
  *   An upload never confirms under another organization than the one it started under: when a
- *   workspace switch has moved the token's `org` claim by the time the bytes are stored, it
- *   stops with `WORKSPACE_SWITCHED` ("not saved because you switched clinic") instead.
+ *   workspace switch has moved the token's `org` claim by the time the bytes are stored or
+ *   confirmed, it stops with `WORKSPACE_SWITCHED` ("not saved because you switched clinic") instead.
  *
  * @param input - The file, its clinozy-be purpose (an organization-owned purpose also needs
  *   `organizationId`), an optional `onProgress` that receives the storage write's
@@ -130,13 +141,7 @@ export async function uploadFile(input: {
 
   await putBytes(presign, input.file, { onProgress: input.onProgress, signal });
 
-  if (tokenOrganization() !== startedUnder) {
-    throw new AppError(
-      FRONTEND_ERROR_CODES.WORKSPACE_SWITCHED,
-      409,
-      FRONTEND_ERROR_CODES.WORKSPACE_SWITCHED,
-    );
-  }
+  assertStillUnder(startedUnder);
   const confirmRes = await apiClient.post<unknown>(
     `${UPLOADS_API}/${encodeURIComponent(presign.id)}/confirm`,
     {},
@@ -151,6 +156,8 @@ export async function uploadFile(input: {
     );
   }
 
+  // What the caller does with the key next would go out with the new clinic's token.
+  assertStillUnder(startedUnder);
   return { key: presign.key };
 }
 

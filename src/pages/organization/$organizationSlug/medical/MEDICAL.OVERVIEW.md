@@ -6,7 +6,7 @@ store's slice of the payments ledger and its credits (KICKOFF §6.7; the intake�
 clinozy-be's medical store (its routes-final §11 rev 2 — D168).
 
 Gated like every clinic room: membership (`organization:read`) and the `app-medical`
-module, then `requireOrgStatus`; in-room View / Create / Edit / Delete come from
+module, after `requireOrgStatus`; in-room View / Create / Edit / Delete come from
 `useAppAccess` (KICKOFF §3.7) — without Create the split "New" and the toolbar's "New …" hide,
 without Edit the row actions that change a record go.
 

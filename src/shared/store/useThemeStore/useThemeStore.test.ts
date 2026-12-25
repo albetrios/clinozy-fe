@@ -158,6 +158,21 @@ describe('useThemeStore — persistence and the studio’s retirement (v8)', () 
     expect(document.documentElement).not.toHaveClass('dark');
   });
 
+  it('takes the mode another tab saved, at once', async () => {
+    useThemeStore.getState().setTheme('light');
+    localStorage.setItem(
+      'theme-preference',
+      JSON.stringify({ state: { theme: 'dark' }, version: 8 }),
+    );
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'something-else' }));
+    expect(useThemeStore.getState().theme).toBe('light');
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'theme-preference' }));
+    await vi.waitFor(() => expect(useThemeStore.getState().theme).toBe('dark'));
+    expect(document.documentElement).toHaveClass('dark');
+  });
+
   it('rehydrating puts the one look on the document', () => {
     const onRehydrate = useThemeStore.persist.getOptions().onRehydrateStorage;
     const apply = onRehydrate?.(useThemeStore.getState());

@@ -10,7 +10,7 @@ import { DataTableColumnHeader } from '@/shared/components/DataTableColumnHeader
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { RoomToolbar } from '@/shared/components/RoomToolbar/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
-import { PenLine, Receipt, Trash, Wallet } from '@/shared/icons/index.ts';
+import { FileIcon, PenLine, Receipt, Trash, Wallet } from '@/shared/icons/index.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { DataTable, type DataTableProps } from './DataTable.tsx';
@@ -33,6 +33,11 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+/** Rows are selectable only with something to do to them. */
+const EXPORT = [
+  { id: 'export', label: 'Export', icon: FileIcon, onSelect: () => undefined },
+];
 
 const COLUMNS = [{ accessorKey: 'name', header: 'Name' }];
 const DATA = [{ name: 'Ada' }, { name: 'Grace' }];
@@ -151,7 +156,7 @@ function KitHarness({ data }: Readonly<{ data: Person[] }>) {
         tableId="people"
         search={{ placeholder: 'Search people', label: 'Search people' }}
       />
-      <DataTable table={table} selectable />
+      <DataTable table={table} selectable bulkActions={EXPORT} />
       {/* The paging feature, driven the way a pager would (lists scroll in pages instead). */}
       <span>
         Page {table.state.pagination.pageIndex + 1} of {table.getPageCount()}
@@ -183,6 +188,20 @@ function renderedNames(): string[] {
 // runtime, so each registered feature is exercised through the kit's UI rather
 // than asserted structurally.
 describe('DataTable kit features', () => {
+  it('draws no checkboxes when the member has no bulk action to run on the rows', () => {
+    function Reader() {
+      const table = useTable({
+        features: dataTableFeatures,
+        data: DATA,
+        columns: COLUMNS,
+      });
+      return <DataTable table={table} selectable bulkActions={[]} />;
+    }
+    render(<Reader />);
+    expect(screen.getByText('Ada')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
   it('sorts rows when a column header is clicked: ascending, descending, off', async () => {
     const user = userEvent.setup();
     await renderKit([person(2), person(1), person(3)]);
@@ -327,7 +346,13 @@ function Room({ data, ...props }: RoomProps) {
     getRowId: (row) => row.id,
   });
   return (
-    <DataTable table={table} tableId="patients" recordsLabel="patients" {...props} />
+    <DataTable
+      table={table}
+      tableId="patients"
+      recordsLabel="patients"
+      bulkActions={EXPORT}
+      {...props}
+    />
   );
 }
 

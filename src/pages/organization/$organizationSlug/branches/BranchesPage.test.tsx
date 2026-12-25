@@ -222,8 +222,8 @@ describe('the Branches room (users.md:79–95)', () => {
     const [adajan] = await rows();
     if (!adajan) throw new Error('a row');
     expect(screen.queryByTestId('branches-new-branch')).toBeNull();
-    fireEvent.click(within(adajan).getByRole('checkbox'));
-    expect(screen.queryByTestId('branches-table-bulk-export')).toBeNull();
+    // Nothing to do to several rows at once: no checkboxes either.
+    expect(within(adajan).queryByRole('checkbox')).toBeNull();
   });
 
   it('sends a create link back with the permission toast to a viewer who may not create', async () => {

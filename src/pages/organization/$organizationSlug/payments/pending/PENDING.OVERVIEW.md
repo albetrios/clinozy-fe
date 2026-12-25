@@ -7,7 +7,7 @@ still has to give back or take — pending credits — as the Payments room's se
 A page of its own: a child folder of the Payments island on disk, registered as a **sibling** of
 the ledger in `app/routes/routeTree.tsx` (`path: 'payments/pending'` under the org shell),
 so the ledger never renders under it. Gated like the room — membership
-(`organization:read`) and the `app-payments` module, then `requireOrgStatus`; in-room
+(`organization:read`) and the `app-payments` module, after `requireOrgStatus`; in-room
 access is the member's own `payment:*` codes (`usePaymentAccess`; a View-as preview reads
 the previewed role's matrix).
 

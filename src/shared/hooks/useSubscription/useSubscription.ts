@@ -7,9 +7,19 @@ import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useCan } from '@/shared/hooks/useCan/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
 /** One toast id for cancel + resume — the two directions of one switch. */
 const SUBSCRIPTION_LIFECYCLE_TOAST = 'subscription-lifecycle';
+
+/**
+ * What a plan change, a cancel or a resume decides: everything read for the clinic's billing, and
+ * me/context, which carries the plan's hold on the clinic (the read-only notice).
+ */
+const planDecides = (organizationId: string | null) => [
+  billingQueryKeys.org(organizationId),
+  meContextQueryKey,
+];
 
 /**
  * Active subscription for the current organization — query + plan mutations.
@@ -55,6 +65,8 @@ export function useSelectBillingPlan() {
     }: {
       planId: string;
       billingCycle: BillingCycle;
+      /** The plan's display name, for the confirmation: the answer carries its id alone. */
+      planName: string;
     }) => {
       const existing = await billingApi.getActiveSubscription();
       if (existing) {
@@ -65,14 +77,11 @@ export function useSelectBillingPlan() {
       }
       return billingApi.createSubscription({ planId, billingCycle });
     },
-    invalidateKeys: [
-      billingQueryKeys.activeSubscription(orgId),
-      billingQueryKeys.subscriptions(orgId),
-    ],
-    successMessage: (subscription) =>
+    invalidateKeys: planDecides(orgId),
+    successMessage: (_subscription, { planName }) =>
       i18n.t(ERRORS_KEYS.frontend.hooks.subscription.changePlanSuccess, {
         ns: ERRORS_NS,
-        plan: subscription.planId ?? 'plan',
+        plan: planName,
       }),
   });
 }
@@ -86,7 +95,7 @@ export function useCancelSubscription() {
   const orgId = useOrganizationStore((s) => s.organizationId);
   return useAppMutation({
     mutationFn: (subscriptionId: string) => billingApi.cancelSubscription(subscriptionId),
-    invalidateKeys: [billingQueryKeys.activeSubscription(orgId)],
+    invalidateKeys: planDecides(orgId),
     // Was silent: the dialog closed and NOTHING said the subscription had been
     // cancelled — the one write on this panel that costs the user money
     // (SET-14).
@@ -101,7 +110,7 @@ export function useResumeSubscription() {
   const orgId = useOrganizationStore((s) => s.organizationId);
   return useAppMutation({
     mutationFn: (subscriptionId: string) => billingApi.resumeSubscription(subscriptionId),
-    invalidateKeys: [billingQueryKeys.activeSubscription(orgId)],
+    invalidateKeys: planDecides(orgId),
     successMessage: i18n.t(ERRORS_KEYS.frontend.hooks.subscription.resumeSuccess, {
       ns: ERRORS_NS,
     }),

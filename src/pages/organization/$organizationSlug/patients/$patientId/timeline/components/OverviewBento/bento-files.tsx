@@ -15,7 +15,10 @@ import {
   useAddContactNote,
   useContactActivities,
 } from '@/shared/hooks/useContactActivities/index.ts';
-import { usePatientPhotos } from '@/shared/hooks/usePatientPhotos/index.ts';
+import {
+  useFreshPhotoLinks,
+  usePatientPhotos,
+} from '@/shared/hooks/usePatientPhotos/index.ts';
 import { usePatientReports } from '@/shared/hooks/usePatientReports/index.ts';
 import { Camera, FileIcon, MessageSquare } from '@/shared/icons/index.ts';
 
@@ -120,6 +123,7 @@ export function PhotosBentoCard({
   const { patientId, photos: uploads } = usePatientFileContext();
   // The server leaves the Private album out for a member who may not open it.
   const photos = usePatientPhotos(patientId, { limit: THUMBS });
+  const onLinkFailed = useFreshPhotoLinks(patientId);
   const toGeneral = onUpload
     ? (files: FileList | readonly File[]) => uploads.upload(files, 'general')
     : null;
@@ -170,7 +174,7 @@ export function PhotosBentoCard({
                   data-testid={`${testId}-thumb`}
                   className="bg-muted hover:border-muted-foreground relative aspect-square overflow-hidden rounded-lg border transition-colors"
                 >
-                  <PhotoThumb src={photo.thumbnailUrl} />
+                  <PhotoThumb src={photo.thumbnailUrl} onLinkFailed={onLinkFailed} />
                   <span
                     data-slot="pill"
                     className="bg-card/90 text-tiny text-muted-foreground-strong absolute start-1 bottom-1 flex h-4.5 items-center rounded-full px-1.5 font-medium"

@@ -6,11 +6,13 @@ import { type Session, sessionWireSchema, toSession } from './session-contracts.
 
 const SESSIONS_API = `${API_BASE_PATH}/auth/me/sessions`;
 
+/** Fetches the signed-in user's active sessions, skipping malformed rows. */
 export async function listSessions(): Promise<Session[]> {
   const res = await apiClient.get<unknown>(SESSIONS_API);
   return parseListTolerant(sessionWireSchema, res.data, 'sessions').map(toSession);
 }
 
+/** Signs out one of the user's sessions by id. */
 export async function revokeSession(id: string): Promise<void> {
   await apiClient.delete<unknown>(`${SESSIONS_API}/${id}`);
 }

@@ -1,12 +1,16 @@
 import {
   createMemoryHistory,
   createRouter,
+  type ErrorComponentProps,
   isRedirect,
   redirect,
 } from '@tanstack/react-router';
+import { act, render, screen } from '@testing-library/react';
+import type { ComponentType, ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requireOrgStatus, requireSuspendedOrgStatus } from '@/app/guards/org-gates.ts';
+import { queryClient } from '@/core/http/queryClient.ts';
 import { composePageTitle } from '@/lib/routes/page-head.ts';
 import type { PageManifest } from '@/lib/routes/page-manifest.ts';
 import { manifest as appointmentManifest } from '@/pages/organization/$organizationSlug/appointments/$appointmentId/appointment-id.manifest.ts';
@@ -22,8 +26,14 @@ import { manifest as suspendedManifest } from '@/pages/organization/$organizatio
 import { manifest as taskManifest } from '@/pages/organization/$organizationSlug/tasks/$taskId/task-id.manifest.ts';
 import { manifest as taskCreateManifest } from '@/pages/organization/$organizationSlug/tasks/create/create.manifest.ts';
 import { validateTasksSearch } from '@/pages/organization/$organizationSlug/tasks/tasks.search.ts';
+import type * as BranchesApi from '@/shared/api/app/branches-api.ts';
+import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import type * as AppHomeModule from '@/shared/app/app-home.ts';
+import { RouteErrorBoundary } from '@/shared/components/RouteErrorBoundary/index.ts';
+import { AppError, ForbiddenError } from '@/shared/errors/AppError.ts';
+import { FRONTEND_ERROR_CODES } from '@/shared/errors/frontend-error-codes.ts';
 import { navCandidates } from '@/shared/hooks/useAppNav/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import {
   clearStashedInviteToken,
   readStashedInviteToken,
@@ -54,7 +64,11 @@ const shellLoads = vi.hoisted(() => ({
   invoices: vi.fn(),
   emptyHome: vi.fn(),
   login: vi.fn(),
+  leads: vi.fn(),
+  today: vi.fn(),
+  onboarding: vi.fn(),
 }));
+const fetchActiveBranches = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 const appHomeRoute = vi.hoisted(() => vi.fn());
 const notifyInfo = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/layouts/AuthLayout/index.ts', () => {
@@ -70,6 +84,28 @@ vi.mock('@/pages/login/login.route.tsx', () => {
   shellLoads.login();
   return { Component: () => null };
 });
+// A returning visit warms the page its URL names, never onboarding first.
+vi.mock('@/pages/organization/$organizationSlug/leads/leads.route.tsx', () => {
+  shellLoads.leads();
+  return { Component: () => null };
+});
+vi.mock('@/pages/organization/$organizationSlug/today/today.route.tsx', () => {
+  shellLoads.today();
+  return { Component: () => null };
+});
+vi.mock('@/pages/onboarding/onboarding.route.tsx', () => {
+  shellLoads.onboarding();
+  return { Component: () => null };
+});
+// The suspended island, as the organization shell's error screen draws it.
+vi.mock('@/pages/organization/$organizationSlug/suspended/suspended.route.tsx', () => ({
+  Component: () => <div data-testid="suspended-page-stub" />,
+}));
+// The shell's first read, prefetched by its loader.
+vi.mock('@/shared/api/app/branches-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof BranchesApi>()),
+  fetchActiveBranches,
+}));
 // The islands the signed-in shells and the invoices host render inside their own
 // components — the router's chunk preloader cannot see them, so their loaders must.
 vi.mock('@/pages/organization/$organizationSlug/organization-slug.route.tsx', () => {
@@ -194,6 +230,37 @@ describe('router configuration', () => {
     // TanStack removes the preload method after the component is cached.
     await loader?.();
     for (const key of keys) expect(shellLoads[key]).toHaveBeenCalledOnce();
+  });
+
+  describe('the shell loader prefetches the clinic’s branches', () => {
+    const shellLoader = () =>
+      router.routesById['/organization/$organizationSlug'].options
+        .loader as () => unknown;
+
+    afterEach(() => {
+      queryClient.clear();
+      fetchActiveBranches.mockClear();
+      useOrganizationStore.setState({ organizationId: null });
+    });
+
+    it('reads them once for the active clinic; the mounted hook reuses the entry', async () => {
+      useOrganizationStore.setState({ organizationId: 'org_prefetch' });
+
+      await shellLoader()();
+      await vi.waitFor(() =>
+        expect(queryClient.getQueryData(branchQueryKeys.active('org_prefetch'))).toEqual(
+          [],
+        ),
+      );
+
+      await shellLoader()();
+      expect(fetchActiveBranches).toHaveBeenCalledOnce();
+    });
+
+    it('reads nothing before a clinic is active', async () => {
+      await shellLoader()();
+      expect(fetchActiveBranches).not.toHaveBeenCalled();
+    });
   });
 
   it('hands the root its lazy 404 page itself, so the router warms it before a notFound() renders', () => {
@@ -349,6 +416,31 @@ describe('router configuration', () => {
       shellLoads.login.mockClear();
     });
 
+    // Lazy islands load once per module instance, so these two run before the
+    // first-sign-in warm-up below fetches onboarding and the rooms.
+    it('warms the room a returning visitor’s URL names — not onboarding, not Today', async () => {
+      preloadBootRoutes({
+        likelySignedIn: true,
+        pathname: '/organization/acme/leads',
+      });
+
+      await vi.waitFor(() => expect(shellLoads.leads).toHaveBeenCalledOnce(), {
+        timeout: 10_000,
+      });
+      expect(shellLoads.today).not.toHaveBeenCalled();
+      expect(shellLoads.onboarding).not.toHaveBeenCalled();
+      expect(shellLoads.login).not.toHaveBeenCalled();
+    });
+
+    it('warms Today for a returning visit to `/`, without onboarding first', async () => {
+      preloadBootRoutes({ likelySignedIn: true, pathname: '/' });
+
+      await vi.waitFor(() => expect(shellLoads.today).toHaveBeenCalledOnce(), {
+        timeout: 10_000,
+      });
+      expect(shellLoads.onboarding).not.toHaveBeenCalled();
+    });
+
     // The login island is fetched once per module instance (`lazyRouteComponent`
     // drops its preload once the chunk is cached), so the two "never the sign-in
     // side" checks run before the guest warm-up fetches it.
@@ -366,6 +458,8 @@ describe('router configuration', () => {
     it('resolves when the signed-in shell is warmed directly', async () => {
       await expect(preloadSignedInShell()).resolves.toBeUndefined();
 
+      // A FIRST sign-in lands on onboarding, so this warm-up still fetches it first.
+      expect(shellLoads.onboarding).toHaveBeenCalledOnce();
       // Same side as the signed-in boot hint: never the sign-in island.
       expect(shellLoads.login).not.toHaveBeenCalled();
     });
@@ -507,6 +601,124 @@ async function thrownBy(run: () => Promise<void> | void): Promise<unknown> {
     return error;
   }
 }
+
+// A suspended clinic leaves its owner only `organization:read` / `update`, so a leaf that asked
+// for its permission first answered them with the no-access page instead of the suspended one.
+describe('a suspended clinic reaches its suspended page before any permission is asked', () => {
+  const SHELL = '/organization/$organizationSlug';
+  /** It runs its own mirror guard after the gateway. */
+  const STATUS_PAGE = `${SHELL}/suspended`;
+
+  interface RouteNode {
+    id: string;
+    parentRoute?: RouteNode;
+    options: { beforeLoad?: unknown };
+  }
+  const routes = router.routesById as unknown as Record<string, RouteNode>;
+
+  /** When one route's own `beforeLoad` first ran the status guard and the gateway, if at all. */
+  async function guardsRunBy(id: string): Promise<{ status?: number; gateway?: number }> {
+    vi.mocked(requireOrgStatus).mockReset();
+    gatewayFromManifest.mockClear();
+    if (routes[id]?.options.beforeLoad) {
+      await thrownBy(() => beforeLoadOf(id)(gateArgs(false)));
+    }
+    return {
+      status: vi.mocked(requireOrgStatus).mock.invocationCallOrder[0],
+      gateway: gatewayFromManifest.mock.invocationCallOrder[0],
+    };
+  }
+
+  /**
+   * Every clinic route that asks a gateway, other than the status page — found by running each
+   * one, so a room added later is in the list without anyone adding it here.
+   */
+  async function gatedClinicRoutes(): Promise<string[]> {
+    const gated: string[] = [];
+    for (const id of Object.keys(routes)) {
+      if (!id.startsWith(`${SHELL}/`) || id === STATUS_PAGE) continue;
+      if ((await guardsRunBy(id)).gateway !== undefined) gated.push(id);
+    }
+    return gated;
+  }
+
+  afterEach(() => {
+    vi.mocked(requireOrgStatus).mockReset();
+    gatewayFromManifest.mockClear();
+  });
+
+  it('runs requireOrgStatus before the gateway of every clinic route that asks one', async () => {
+    const gated = await gatedClinicRoutes();
+    expect(gated.length).toBeGreaterThan(0);
+    // The rooms, their tab layouts and the dialog routes alike.
+    expect(gated).toEqual(
+      expect.arrayContaining(
+        ['/users', '/medical', '/stock', '/leads/create'].map(
+          (path) => `${SHELL}${path}`,
+        ),
+      ),
+    );
+    const unguarded: string[] = [];
+    for (const id of gated) {
+      const { status, gateway } = await guardsRunBy(id);
+      if (status === undefined || status > (gateway ?? 0)) unguarded.push(id);
+    }
+    expect(unguarded).toEqual([]);
+  });
+
+  it('sends a suspended clinic on without asking the gateway', async () => {
+    const suspended = redirect({
+      to: '/organization/$organizationSlug/suspended',
+      params: { organizationSlug: 'acme' },
+    });
+    vi.mocked(requireOrgStatus).mockImplementation(() => {
+      throw suspended;
+    });
+    expect(await thrownBy(() => beforeLoadOf(`${SHELL}/users`)(gateArgs(false)))).toBe(
+      suspended,
+    );
+    expect(gatewayFromManifest).not.toHaveBeenCalled();
+  });
+});
+
+// clinozy-be refuses a member's switch into a suspended clinic; the guard turns that refusal into
+// ORGANIZATION_SUSPENDED, and the shell draws the suspended page for it — not the 404.
+describe("the organization shell's error screen", () => {
+  const ShellError = router.routesById['/organization/$organizationSlug'].options
+    .errorComponent as ComponentType<ErrorComponentProps>;
+
+  it('draws the suspended page, as the page’s main, for a refused switch into one', async () => {
+    await act(async () => {
+      render(
+        <ShellError
+          error={
+            new AppError(
+              'Organization suspended',
+              403,
+              FRONTEND_ERROR_CODES.ORGANIZATION_SUSPENDED,
+            )
+          }
+          reset={vi.fn()}
+        />,
+      );
+    });
+    expect(screen.getByRole('main')).toContainElement(
+      await screen.findByTestId('suspended-page-stub'),
+    );
+  });
+
+  it('hands every other error to the route error screen, as before', () => {
+    const reset = vi.fn();
+    for (const error of [new Error('boom'), new ForbiddenError()]) {
+      const element = (ShellError as (props: ErrorComponentProps) => ReactElement)({
+        error,
+        reset,
+      });
+      expect(element.type).toBe(RouteErrorBoundary);
+      expect(element.props).toMatchObject({ error, reset });
+    }
+  });
+});
 
 describe("Branches' old home redirects into the Branches room (change-branches-in-navbar)", () => {
   const OLD = '/organization/$organizationSlug/users/branches/$';
@@ -679,7 +891,7 @@ describe('the Leads dialog routes (KICKOFF §4, D24, S:22–25)', () => {
     [`${LEADS}/create`, leadCreateManifest],
     [`${LEADS}/$leadId`, leadManifest],
   ] as const)(
-    '%s runs the room gateway on its own manifest, then the status guard',
+    '%s runs the status guard, then the room gateway on its own manifest',
     async (id, manifest) => {
       await beforeLoadOf(id)({
         location: { href: '/organization/acme/leads/create' },
@@ -774,7 +986,7 @@ describe('the Appointments dialog routes (KICKOFF §4, D24, D27, S:26–29)', ()
     [`${APPOINTMENTS}/create`, appointmentCreateManifest],
     [`${APPOINTMENTS}/$appointmentId`, appointmentManifest],
   ] as const)(
-    '%s runs the room gateway on its own manifest, then the status guard',
+    '%s runs the status guard, then the room gateway on its own manifest',
     async (id, manifest) => {
       await beforeLoadOf(id)({
         location: { href: '/organization/acme/appointments/create' },
@@ -910,7 +1122,7 @@ describe('the Tasks dialog routes (KICKOFF §4, D24, S:95–97)', () => {
     expectKeptSearch(routeOf(`${TASKS}/create`));
   });
 
-  it('gates New task on its own manifest, then the status guard', async () => {
+  it('runs the status guard, then gates New task on its own manifest', async () => {
     await beforeLoadOf(`${TASKS}/create`)({
       location: { href: '/organization/acme/tasks/create' },
       params: { organizationSlug: 'acme' },
@@ -924,7 +1136,7 @@ describe('the Tasks dialog routes (KICKOFF §4, D24, S:95–97)', () => {
     );
   });
 
-  it('runs the room gateway on the drawer’s own manifest, then the status guard', async () => {
+  it('runs the status guard, then the room gateway on the drawer’s own manifest', async () => {
     await beforeLoadOf(`${TASKS}/$taskId`)({
       location: { href: '/organization/acme/tasks/T1' },
       params: { organizationSlug: 'acme', taskId: 'T1' },
@@ -1072,7 +1284,7 @@ describe('the patient file routes (KICKOFF §6.6, §4; S:33–34)', () => {
     );
   });
 
-  it('runs the room gateway on the file’s manifest, then the status guard', async () => {
+  it('runs the status guard, then the room gateway on the file’s manifest', async () => {
     await beforeLoadOf(FILE)({
       location: { href: '/organization/acme/patients/P1/visits' },
       params: { organizationSlug: 'acme', patientId: 'P1' },

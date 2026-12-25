@@ -30,6 +30,13 @@
     "loadFailed": "Non siamo riusciti a caricare le impostazioni di sicurezza. Riprova.",
     "heading": "Sicurezza",
     "description": "Autenticazione a due fattori e passkey.",
+    "teamTwoFactor": {
+      "title": "Questa clinica richiede l’autenticazione a due fattori",
+      "body": "Il proprietario chiede a tutti di usare l’autenticazione a due fattori. Attivala in Impostazioni → Sicurezza: la clinica si apre appena hai finito.",
+      "bodyEnabled": "Il proprietario chiede a tutti di usare l’autenticazione a due fattori. La tua è attiva, ma questo accesso non l’ha usata: accedi di nuovo con il tuo codice per aprire la clinica.",
+      "setUp": "Configura l’autenticazione a due fattori",
+      "signInAgain": "Accedi di nuovo"
+    },
     "mfa": {
       "title": "Autenticazione a due fattori",
       "description": "Richiedi un codice autenticatore all'accesso.",
@@ -144,7 +151,12 @@
       "cancelInvitePending": "Annullamento dell'invito a {{email}}…",
       "movedTitle": "I membri ora sono in Utenti",
       "movedBody": "Invita persone, cambia i loro ruoli, sospendile o rimuovile, e invia di nuovo o annulla gli inviti — tutto dal Team.",
-      "open": "Apri Utenti"
+      "open": "Apri Utenti",
+      "status": {
+        "active": "Attivo",
+        "invited": "Invitato",
+        "suspended": "Sospeso"
+      }
     },
     "roles": {
       "title": "Ruoli",
@@ -463,6 +475,13 @@
           "total": "Totale",
           "status": "Stato",
           "actions": "Azioni"
+        },
+        "status": {
+          "paid": "Pagata",
+          "open": "Aperta",
+          "void": "Annullata",
+          "draft": "Bozza",
+          "uncollectible": "Inesigibile"
         }
       },
       "cancellation": {

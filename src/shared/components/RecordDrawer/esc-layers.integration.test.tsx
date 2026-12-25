@@ -330,6 +330,10 @@ const ACTIONS: DataTableRowAction[] = [
   },
 ];
 
+const BULK_ACTIONS = [
+  { id: 'archive', label: 'Archive', icon: Trash, onSelect: () => undefined },
+];
+
 /** A list whose rows open a drawer, with selection, row menus and the command menu. */
 function PeoplePage() {
   const [opened, setOpened] = useState<string | null>(null);
@@ -345,6 +349,7 @@ function PeoplePage() {
         table={table}
         tableId="people"
         selectable
+        bulkActions={BULK_ACTIONS}
         rowActions={() => ACTIONS}
         onRowClick={(row) => setOpened(row.original.name)}
       />

@@ -2,15 +2,19 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useId, useRef } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type UseFormSetError } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
+import { translateFormMessage } from '@/lib/i18n/translate-form-message.ts';
 import { organizationHome } from '@/lib/routes/index.ts';
 import { DrawerField, DrawerInput } from '@/shared/components/DrawerField/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
+import { apiErrorReason } from '@/shared/errors/HttpError.ts';
+import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
+import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
 import { resetFormInPlace } from '@/shared/hooks/useEditingRecord/index.ts';
 import { LAYOUT_KEYS, LAYOUT_NS } from '@/shared/layouts/layout.constants.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -36,6 +40,36 @@ interface CreateOrganizationDialogProps {
 
 /** The empty form a new organization starts on — and is restarted on after a create. */
 const EMPTY_ORGANIZATION: CreateOrganizationInput = { name: '', slug: '' };
+
+/** clinozy-be's refusal of a URL another organization already has (409). */
+const ORGANIZATION_SLUG_EXISTS = 'organization_slug_exists';
+
+/** The form's two fields, as a refusal can name them. */
+type OrganizationField = keyof CreateOrganizationInput;
+
+/**
+ * A refused create as the form's own field errors: the 400's `errors[]` that name `body.name` or
+ * `body.slug` (`mapValidationErrors`), and the taken URL (409 `organization_slug_exists`, worded
+ * by `mapFrontendError`) under the URL field. The URL's only when one was typed: with none, the
+ * slug was made from the name, and nothing in the empty field can fix it. Empty for anything else,
+ * so the caller keeps its toast and nothing is swallowed.
+ */
+function fieldErrorsOf(
+  error: unknown,
+  sentSlug: boolean,
+): Partial<Record<OrganizationField, string>> {
+  const found: Partial<Record<OrganizationField, string>> = {};
+  const collect: UseFormSetError<CreateOrganizationInput> = (name, { message }) => {
+    if (!message) return;
+    if (name === 'name' || (name === 'slug' && sentSlug)) found[name] ??= message;
+  };
+  mapValidationErrors(error, collect);
+  if (sentSlug && apiErrorReason(error) === ORGANIZATION_SLUG_EXISTS) {
+    found.slug ??= mapFrontendError(error);
+  }
+  return found;
+}
+
 /**
  * The drawer that creates a new organization, from the org switcher or the
  * picker (L-65: every centred modal is a drawer). On success it refreshes the
@@ -66,6 +100,7 @@ export function CreateOrganizationDialog({
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = form;
   const { ref: registerNameRef, ...nameField } = register('name');
@@ -78,18 +113,29 @@ export function CreateOrganizationDialog({
     if (submittingRef.current) return;
     submittingRef.current = true;
     try {
-      const requestedSlug = data.slug?.trim();
+      const typedSlug = data.slug?.trim();
+      const requestedSlug = typedSlug === '' ? undefined : typedSlug;
       let org: Awaited<ReturnType<typeof createOrganization>>;
       try {
-        org = await createOrganization({
-          name: data.name,
-          slug: requestedSlug === '' ? undefined : requestedSlug,
-        });
+        org = await createOrganization({ name: data.name, slug: requestedSlug });
       } catch (error) {
         // ONLY the create is a form-level failure — a taken slug, a rejected
         // name. Surface what actually went wrong instead of a generic "check
-        // the form", and keep the user here so they can correct it.
-        notifyError(error);
+        // the form", and keep the user here so they can correct it: under the
+        // field it names when it names one of ours, else as a toast.
+        const fields = fieldErrorsOf(error, requestedSlug !== undefined);
+        const named = (['name', 'slug'] as const).filter((field) => fields[field]);
+        if (named.length === 0) {
+          notifyError(error);
+          return;
+        }
+        for (const [index, field] of named.entries()) {
+          setError(
+            field,
+            { type: 'server', message: fields[field] },
+            { shouldFocus: index === 0 },
+          );
+        }
         return;
       }
 
@@ -175,7 +221,7 @@ export function CreateOrganizationDialog({
         <DrawerField
           label={tLayout(LAYOUT_KEYS.app.orgCreate.nameLabel)}
           htmlFor="new-org-name"
-          error={errors.name?.message}
+          error={translateFormMessage(errors.name?.message)}
           errorTestId="create-organization-dialog-name-error"
         >
           <DrawerInput
@@ -195,12 +241,12 @@ export function CreateOrganizationDialog({
         <DrawerField
           label={tLayout(LAYOUT_KEYS.app.orgCreate.slugLabel)}
           htmlFor="new-org-slug"
-          error={errors.slug?.message}
+          error={translateFormMessage(errors.slug?.message)}
           errorTestId="create-organization-dialog-slug-error"
         >
           {/*
-            Optional, but not unvalidated: the schema rejects anything outside
-            `[a-z0-9-]`. This field used to render no error at all — no
+            Optional, but not unvalidated: the schema refuses what clinozy-be's slug
+            rule refuses (`ORGANIZATION_SLUG_PATTERN`). This field used to render no error at all — no
             `aria-invalid`, no message — so a user who typed their
             organization's NAME here (the natural thing to do under a label
             reading "Workspace URL") pressed Create and watched nothing

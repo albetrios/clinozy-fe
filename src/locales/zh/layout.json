@@ -24,7 +24,8 @@
       "invited": "邀请",
       "invitedRow": "已邀请 · {{roles}}",
       "invitationCount": "邀请：{{count}}",
-      "defaultBadge": "默认"
+      "defaultBadge": "默认",
+      "suspendedBadge": "已暂停"
     },
     "signInClinic": {
       "menuLabel": "登录时打开",

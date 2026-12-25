@@ -100,10 +100,15 @@ async function openTab(
   return view;
 }
 
-/** Select every row of the tab and say whether the bulk bar offers Export. */
+/**
+ * Select every row of the tab and say whether the bulk bar offers Export. A member with nothing
+ * to do to several rows has no checkboxes at all.
+ */
 async function exportOffered(tab: StockTestTab) {
   const user = setup();
-  await user.click(screen.getByTestId(`stock-${tab}-table-select-all`));
+  const selectAll = screen.queryByTestId(`stock-${tab}-table-select-all`);
+  if (selectAll === null) return false;
+  await user.click(selectAll);
   await screen.findByTestId(`stock-${tab}-table-bulk-bar`);
   return screen.queryByTestId(`stock-${tab}-table-bulk-export`) !== null;
 }

@@ -29,6 +29,13 @@
     "loadFailed": "Couldn't load your security settings. Please try again.",
     "heading": "Security",
     "description": "Two-factor authentication and passkeys.",
+    "teamTwoFactor": {
+      "title": "This clinic needs two-factor authentication",
+      "body": "Its owner asks everyone to use two-factor authentication. Set it up in Settings → Security — the clinic opens as soon as you finish.",
+      "bodyEnabled": "Its owner asks everyone to use two-factor authentication. Yours is on, but this sign-in skipped it — sign in again with your code to open the clinic.",
+      "setUp": "Set up two-factor authentication",
+      "signInAgain": "Sign in again"
+    },
     "mfa": {
       "title": "Two-factor authentication",
       "description": "Require an authenticator code at sign-in.",
@@ -142,7 +149,12 @@
       "cancelInvitePending": "Cancelling the invitation to {{email}}…",
       "movedTitle": "Members now live in Users",
       "movedBody": "Invite people, change their roles, pause or remove them, and resend or cancel invitations — all from the Team.",
-      "open": "Open Users"
+      "open": "Open Users",
+      "status": {
+        "active": "Active",
+        "invited": "Invited",
+        "suspended": "Suspended"
+      }
     },
     "roles": {
       "title": "Roles",
@@ -459,6 +471,13 @@
           "total": "Total",
           "status": "Status",
           "actions": "Actions"
+        },
+        "status": {
+          "paid": "Paid",
+          "open": "Open",
+          "void": "Void",
+          "draft": "Draft",
+          "uncollectible": "Uncollectible"
         }
       },
       "cancellation": {

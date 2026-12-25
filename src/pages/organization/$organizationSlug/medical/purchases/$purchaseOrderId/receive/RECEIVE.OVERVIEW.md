@@ -4,7 +4,7 @@ Route: `/organization/$organizationSlug/medical/purchases/$purchaseOrderId/recei
 D24): Receive goods (`S:60`): tick what arrived, with each batch and expiry, and add what came that was not ordered ("+ Add unexpected item", L-64). The route renders nothing: the Purchases page reads the URL and opens the
 drawer over the list, so a refresh or a shared link reopens it; an unknown id leaves the list
 in place with "<Record> not found" (`S:115`). Gated like the room — membership
-(`organization:read`) and the `app-medical` module, then `requireOrgStatus`.
+(`organization:read`) and the `app-medical` module, after `requireOrgStatus`.
 
 ## Files
 

@@ -58,6 +58,8 @@ import { useStockItemColumns } from './hooks/useStockItemColumns/index.ts';
 import { itemFilterKey, itemParamsOf, LASTS_DAYS_TO } from './items.params.ts';
 
 const TABLE_ID = STOCK_TABLE_IDS.items;
+/** One id for "can't do that to this item", so pressing again replaces the toast (house rule 7). */
+const BLOCKED_TOAST_ID = 'stock-item-blocked';
 
 /**
  * The Lasts section: one runway tier at a time — "Within a week" in the
@@ -167,7 +169,9 @@ function useItemActions(rows: readonly StockItemRow[]) {
     setMoving({ item, type, open: true });
   const openUse = (item: StockItemRow, trigger?: HTMLElement) => {
     if (item.level === 'out') {
-      notify.info(t(STOCK_DRAWER_KEYS.use.outOfStock, { name: item.name }));
+      notify.info(t(STOCK_DRAWER_KEYS.use.outOfStock, { name: item.name }), {
+        id: BLOCKED_TOAST_ID,
+      });
       return;
     }
     // The popover anchors to the row's Use button; from the row menu, a Log usage drawer.
@@ -177,7 +181,7 @@ function useItemActions(rows: readonly StockItemRow[]) {
   const askDelete = (item: StockItemRow) => {
     const block = itemDeleteBlock(item);
     if (block) {
-      notify.info(blockText(block));
+      notify.info(blockText(block), { id: BLOCKED_TOAST_ID });
       return;
     }
     setDeleting({ kind: 'item', id: item.id, name: item.name, from: 'row' });

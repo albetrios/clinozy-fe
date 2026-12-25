@@ -208,6 +208,7 @@ describe('CrossRoomDialogs (KICKOFF §4, A-P1)', () => {
     await waitFor(() =>
       expect(notifyMock.info).toHaveBeenCalledExactlyOnceWith(
         'You do not have permission to perform this action.',
+        { id: 'cross-room-refused' },
       ),
     );
     await waitFor(() =>

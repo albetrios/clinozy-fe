@@ -88,7 +88,11 @@
       "createSuccess": "{{name}} 생성됨",
       "createdSwitchFailed": "{{name}}을(를) 만들었지만 열지 못했습니다. 조직 전환기에서 선택해 주세요.",
       "logoUpdated": "로고를 업데이트했습니다.",
-      "logoRemoved": "로고를 삭제했습니다."
+      "logoRemoved": "로고를 삭제했습니다.",
+      "nameRequired": "조직 이름은 필수입니다",
+      "nameTooLong": "조직 이름은 100자를 넘을 수 없습니다",
+      "slugTooLong": "워크스페이스 URL은 50자를 넘을 수 없습니다",
+      "slugFormat": "영문자와 숫자를 사용하고, 사이에는 하이픈을 하나씩만 넣으세요."
     },
     "account": {
       "copyFailed": "클립보드에 복사할 수 없습니다",

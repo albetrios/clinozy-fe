@@ -395,13 +395,13 @@ See grep in `src/` or sections above for: `onboarding-*`, `accept-invite-*`, `or
 
 ### Accept invite
 
-| Test ID                 | Element       |
-| ----------------------- | ------------- |
-| `accept-invite-page`    | Page root     |
-| `accept-invite-loading` | Spinner state |
-| `accept-invite-success` | Success state |
-| `accept-invite-error`   | Error state   |
-| `accept-invite-login`   | Go to sign in |
+| Test ID                 | Element                                          |
+| ----------------------- | ------------------------------------------------ |
+| `accept-invite-page`    | Page root                                        |
+| `accept-invite-loading` | Spinner state                                    |
+| `accept-invite-success` | Success state                                    |
+| `accept-invite-error`   | Error state                                      |
+| `accept-invite-way-on`  | Select organization (signed in) or Go to sign in |
 
 ---
 

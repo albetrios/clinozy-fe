@@ -10,6 +10,10 @@ rather than shown this page. The route stays outside `requireOrgStatus` so a
 suspended organization can render without looping, and the inverse guard keeps
 that exemption from meaning "unguarded in both directions".
 
+A member whose switch into the clinic clinozy-be refuses never reaches this route: the
+`$organizationSlug` shell's error component renders the same page for them
+(`ORGANIZATION_SUSPENDED`, `app/guards/GUARDS.OVERVIEW.md`).
+
 ## Files
 
 | File                    | Responsibility                                                |

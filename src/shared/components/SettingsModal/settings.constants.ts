@@ -32,6 +32,13 @@ export const SETTINGS_KEYS = {
     loadFailed: 'security.loadFailed',
     heading: 'security.heading',
     description: 'security.description',
+    teamTwoFactor: {
+      title: 'security.teamTwoFactor.title',
+      body: 'security.teamTwoFactor.body',
+      bodyEnabled: 'security.teamTwoFactor.bodyEnabled',
+      setUp: 'security.teamTwoFactor.setUp',
+      signInAgain: 'security.teamTwoFactor.signInAgain',
+    },
     stepUp: {
       title: 'security.stepUp.title',
       description: 'security.stepUp.description',
@@ -153,6 +160,11 @@ export const SETTINGS_KEYS = {
       changeRole: 'panels.members.changeRole',
       suspend: 'panels.members.suspend',
       reactivate: 'panels.members.reactivate',
+      status: {
+        active: 'panels.members.status.active',
+        invited: 'panels.members.status.invited',
+        suspended: 'panels.members.status.suspended',
+      },
       removeAction: 'panels.members.removeAction',
       removeAria: 'panels.members.removeAria',
       removeTitle: 'panels.members.removeTitle',
@@ -468,6 +480,13 @@ export const SETTINGS_KEYS = {
           total: 'panels.billing.invoices.columns.total',
           status: 'panels.billing.invoices.columns.status',
           actions: 'panels.billing.invoices.columns.actions',
+        },
+        status: {
+          paid: 'panels.billing.invoices.status.paid',
+          open: 'panels.billing.invoices.status.open',
+          void: 'panels.billing.invoices.status.void',
+          draft: 'panels.billing.invoices.status.draft',
+          uncollectible: 'panels.billing.invoices.status.uncollectible',
         },
       },
       cancellation: {

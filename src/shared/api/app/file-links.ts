@@ -80,6 +80,16 @@ export function stableFileUrl(fileKey: string, fileUrl: string | null): string |
   return fileUrl;
 }
 
+/**
+ * Forget a kept link that would not load, so the next read of its file gives a new one — a kept
+ * link is otherwise handed out again while it is young, and the photo would fail again.
+ */
+export function forgetFileLink(url: string): void {
+  for (const [fileKey, kept] of keptLinks) {
+    if (kept.url === url) keptLinks.delete(fileKey);
+  }
+}
+
 /** The query options of a read that carries links: read again before they lapse, and on return. */
 export const FILE_LINK_QUERY_OPTIONS = {
   refetchInterval: FILE_LINK_REFRESH_MS,

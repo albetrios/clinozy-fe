@@ -3,7 +3,10 @@ import {
   getMyPermissions,
   toOrganizationPermissions,
 } from '@/shared/api/organization-api.ts';
-import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import {
+  toOrganizationStatus,
+  useOrganizationStore,
+} from '@/shared/store/useOrganizationStore/index.ts';
 
 import {
   type MeContext,
@@ -40,7 +43,7 @@ export async function findMembershipBySlug(slug: string): Promise<Organization |
           id: row.id,
           name: row.name,
           slug: row.slug,
-          status: row.status === 'SUSPENDED' ? 'suspended' : 'active',
+          status: toOrganizationStatus(row.status),
           logoUrl: row.logoUrl,
         })
       : null;
@@ -59,10 +62,33 @@ export async function findMembershipBySlug(slug: string): Promise<Organization |
    * once and let the fresh answer decide. Only then is `null` the truth, and the
    * route renders a 404 identical to an unknown slug (existence is never leaked).
    */
-  const fresh = await fetchMyOrganizationSummaries();
-  queryClient.setQueryData(myOrganizationsQueryKey, fresh);
+  const fresh = await refetchMyOrganizations();
   const fromFresh = fresh.find((o) => o.slug === slug);
   return fromFresh ? toOrganization(fromFresh) : null;
+}
+
+/**
+ * Whether the person's list, fetched afresh, marks the clinic suspended (SUSPENDED or
+ * ARCHIVED — `toOrganizationStatus`).
+ *
+ * @remarks
+ * For a switch clinozy-be refused: it refuses a member's switch into a suspended clinic with the same
+ * reason-less 403 as a membership that has ended, and only the list tells the two apart. The
+ * cached list cannot — it is served as-is for the whole session (`staleTime: 'static'`, which an
+ * invalidation does not make stale), so a clinic suspended since it was fetched still reads active
+ * in it. The fresh list replaces the cached one, so the switcher drops a membership that has ended.
+ */
+export async function isMembershipSuspended(organizationId: string): Promise<boolean> {
+  const fresh = await refetchMyOrganizations();
+  const row = fresh.find((o) => o.id === organizationId);
+  return row !== undefined && toOrganizationStatus(row.status) === 'suspended';
+}
+
+/** Fetch the caller's list over the network and cache it in place of the one held. */
+async function refetchMyOrganizations(): Promise<OrganizationSummary[]> {
+  const fresh = await fetchMyOrganizationSummaries();
+  queryClient.setQueryData(myOrganizationsQueryKey, fresh);
+  return fresh;
 }
 
 let permissionsLoadedFor: string | null = null;

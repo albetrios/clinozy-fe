@@ -24,7 +24,8 @@
       "invited": "Inviti",
       "invitedRow": "Invitato · {{roles}}",
       "invitationCount": "Inviti: {{count}}",
-      "defaultBadge": "Predefinita"
+      "defaultBadge": "Predefinita",
+      "suspendedBadge": "Sospesa"
     },
     "signInClinic": {
       "menuLabel": "Si apre all'accesso",

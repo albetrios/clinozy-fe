@@ -89,6 +89,20 @@ export function sentryTracePropagationTargets(apiBaseUrl: string): RegExp[] {
   return targets;
 }
 
+/**
+ * The response statuses `httpClientIntegration` reports: every 5xx but 503. A 503 is clinozy-be
+ * shedding load (the overload guard, the pooled-connection deadline) — the backend reports its
+ * own outage, and the client already retries it after `Retry-After`; one browser issue per URL
+ * would only echo it.
+ */
+export const SENTRY_FAILED_REQUEST_STATUS_CODES: [number, number][] = [
+  [500, 502],
+  [504, 599],
+];
+
+/** The overload answer the browser never reports — see `SENTRY_FAILED_REQUEST_STATUS_CODES`. */
+const SERVICE_UNAVAILABLE_STATUS = 503;
+
 function buildIntegrations(
   Sentry: SentryModule,
   router: AnyRouter,
@@ -96,9 +110,14 @@ function buildIntegrations(
 ) {
   const integrations = [
     Sentry.tanstackRouterBrowserTracingIntegration(router),
-    Sentry.httpClientIntegration(),
+    Sentry.httpClientIntegration({
+      failedRequestStatusCodes: SENTRY_FAILED_REQUEST_STATUS_CODES,
+    }),
     Sentry.captureConsoleIntegration({ levels: ['error', 'warn'] }),
-    Sentry.reportingObserverIntegration(),
+    // Crashes and interventions only: a deprecation report names an API some script
+    // (often a browser extension or vendor SDK) still calls — `StorageType.persistent` —
+    // never a defect of ours to fix from an issue.
+    Sentry.reportingObserverIntegration({ types: ['crash', 'intervention'] }),
     Sentry.extraErrorDataIntegration({ depth: 5 }),
     Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
     // No feedbackIntegration: "Report a bug" is our own widget (shared/components/BugReport), which
@@ -218,6 +237,12 @@ export async function initSentry(router: AnyRouter): Promise<void> {
       /^\[Mutation Error\]/,
       /^\[HTTP\] Retry attempt/,
       /^\[vite\]/,
+      // Cloudflare Turnstile's own console lines (api.js): 110200 a host off the
+      // widget's domain list (preview deploys), 300030 a hung widget, and its
+      // "Ignored message from unexpected source" postMessage chatter. The widget's
+      // `error-callback` already clears the token and re-shows the challenge
+      // (InvisibleTurnstile), and the gated request surfaces clinozy-be's captcha error.
+      /^\[Cloudflare Turnstile\]/,
     ],
 
     // A clicked element is named by its path, which spells its aria-label, title, alt and
@@ -228,9 +253,14 @@ export async function initSentry(router: AnyRouter): Promise<void> {
     beforeSend(event, hint) {
       // Expected client outcomes (validation 400/422, auth 401/403, missing
       // 404/409/429) are handled UX states, not defects — only transport
-      // failures and 5xx responses are signal.
+      // failures and 5xx responses are signal. A 503 is the backend shedding
+      // load, which it reports itself.
       const cause = hint?.originalException;
-      if (cause instanceof HttpError && cause.status < 500) return null;
+      if (
+        cause instanceof HttpError &&
+        (cause.status < 500 || cause.status === SERVICE_UNAVAILABLE_STATUS)
+      )
+        return null;
       return scrubEventUrls(scrubEventElementText(event));
     },
 
@@ -258,35 +288,4 @@ export async function initSentry(router: AnyRouter): Promise<void> {
   useAuthStore.subscribe(() => syncUserContext(Sentry));
   useOrganizationStore.subscribe(() => syncOrganizationTags(Sentry));
   followRecordingConsent(Sentry, recording);
-}
-
-/**
- * Report a React error boundary failure with component stack linkage.
- * Lazy-imports Sentry to keep the entry preload graph lean.
- */
-export function reportReactError(
-  error: unknown,
-  errorInfo: { componentStack?: string | null },
-): void {
-  if (!platformConfig.sentryDsn) return;
-
-  import('@sentry/react')
-    .then((Sentry) => {
-      const user = useAuthStore.getState().user;
-      const org = useOrganizationStore.getState();
-
-      Sentry.withScope((scope) => {
-        if (user) scope.setUser({ id: user.id });
-        if (org.organizationId) {
-          scope.setTag('organization_id', org.organizationId);
-          scope.setTag('organization_slug', org.organizationSlug ?? 'unknown');
-        }
-        Sentry.captureReactException(error, {
-          componentStack: errorInfo.componentStack ?? '',
-        });
-      });
-    })
-    .catch(() => {
-      /* error reporting must never throw */
-    });
 }

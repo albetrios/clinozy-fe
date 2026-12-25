@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { PhotoThumb } from './PhotoThumb.tsx';
@@ -39,8 +39,13 @@ describe('PhotoThumb', () => {
   });
 
   it('falls back when the link fails to load, and tries a new link again', () => {
-    const { container, rerender } = render(<PhotoThumb src={LINK} />);
+    const onLinkFailed = vi.fn();
+    const { container, rerender } = render(
+      <PhotoThumb src={LINK} onLinkFailed={onLinkFailed} />,
+    );
     fireEvent.error(container.querySelector('img') as HTMLImageElement);
+    // The screen reads a fresh link for it.
+    expect(onLinkFailed).toHaveBeenCalledExactlyOnceWith(LINK);
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('svg')).not.toBeNull();
     rerender(<PhotoThumb src={`${LINK}&X-Amz-Signature=next`} />);

@@ -37,7 +37,7 @@
     "slugPlaceholder": "acme",
     "urlPreview": "ستكون مساحة عملك على <1>{{productDomain}}/{{slug}}</1>",
     "slugFallback": "your-workspace",
-    "slugInvalid": "استخدم الأحرف الصغيرة والأرقام والشرطات فقط."
+    "slugInvalid": "استخدم الحروف والأرقام، مع شرطة واحدة فقط بينها."
   },
   "done": {
     "nameLabel": "الاسم",

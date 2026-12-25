@@ -46,7 +46,10 @@ at Finish, as a generic error (ONB-6). An empty slug stays valid — the backend
 ## Finish flow (idempotent + best-effort)
 
 `finish()` is safe to retry. The created org id is stashed in the store the moment creation
-succeeds, so a retry after a partial failure **reuses** it instead of creating a duplicate.
+succeeds, so a retry after a partial failure **reuses** it instead of creating a duplicate; a
+name typed since is saved to it once it is active. A joined clinic that requires 2FA refuses the
+switch (`mfa_required`): the wizard still finishes and lands on its URL, whose route offers the
+set-up.
 The profile (first + last name) is persisted **best-effort** (`authApi.updateProfile`, a
 warning toast naming Settings when it fails) and a PostHog `onboarding_completed` event fires
 with no properties — neither ever blocks entry to the workspace. No invitation and no role is

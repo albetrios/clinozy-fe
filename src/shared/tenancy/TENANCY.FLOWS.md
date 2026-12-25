@@ -50,8 +50,11 @@ Entry point: `organization-resolver.ts` · Ends at: a redirect target, never an 
 
 Re-mints the global access token and re-points every derived surface at the new org.
 
-1. `switchToOrganization(orgId)` → `liveSwitch('/auth/switch-to-organization', …)`.
-2. `liveSwitch` bumps `switchGeneration`, POSTs, and **discards** the response if a
+1. `switchToOrganization(orgId)` → `liveSwitch('/auth/switch-to-organization', …)`. A call for
+   the organization the latest open switch is already moving to joins it and gets its answer:
+   one POST, so neither caller goes on before the token has moved.
+2. `liveSwitch` bumps `switchGeneration`, waits for chat messages still being sent (10 s at
+   most, `unsent-work.ts`), POSTs, and **discards** the response if a
    newer switch superseded it in flight (stale generation → return `undefined`).
 3. On the winning switch: `setAccessToken` + `scheduleTokenRefresh` +
    `applyActiveOrg` (updates `me/context` cache: active org, permissions, role).
@@ -70,3 +73,21 @@ Guard: monotonic `switchGeneration` · Ends at: new token + derived context.
    application as an org switch.
 
 Entry point: `switch.ts` · Guard: `personalOrganizationId` present.
+
+## Leave the active clinic
+
+1. The leave (`POST /organization/leave`) lands; the token still carries that clinic's `org`
+   claim, and me/context would 404 on it.
+2. `renewSessionAfterLeaving()` cancels the clinic's reads still out
+   (`cancelOrganizationQueries`), drops the session context (the refresh switches back to the
+   organization the cached context names), lets a refresh in flight settle, then
+   `refreshAccessToken()` — clinozy-be falls back to the person's next clinic, or none — and
+   cancels again once the token has moved.
+3. `hydrateSessionContext()` reads me/context with the new token, which moves the store onto the
+   next clinic; then `removeOrganizationQueries` drops everything cached under the one left.
+4. The caller navigates to the picker. A renewal that fails runs `window.location.assign('/')`
+   and never settles: the boot refresh does the same move.
+
+Entry point: `useLeaveOrganization` (`shared/hooks/useMembers`) · Guard: the leave's Undo window
+is cancelled by a clinic switch (`useDeferredRowRemoval`) · Ends at: the next clinic's token and
+context, or none.

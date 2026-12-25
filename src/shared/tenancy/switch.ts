@@ -6,7 +6,7 @@ import { queryClient } from '@/core/http/queryClient.ts';
 import { ANALYTICS_EVENTS } from '@/shared/analytics/analytics.constants.ts';
 import { captureAnalyticsEvent } from '@/shared/analytics/capture.ts';
 import { scheduleTokenRefresh } from '@/shared/auth/refresh-timer.ts';
-import { settleInFlightRefresh } from '@/shared/auth/service.ts';
+import { refreshAccessToken, settleInFlightRefresh } from '@/shared/auth/service.ts';
 import { setAccessToken } from '@/shared/auth/token.ts';
 
 import {
@@ -18,7 +18,12 @@ import {
   toOrganization,
 } from './me-context.ts';
 import { deriveOrgContext, getActiveOrganizationId } from './organization-context.ts';
-import { cancelOrganizationQueries } from './organization-queries.ts';
+import {
+  cancelOrganizationQueries,
+  removeOrganizationQueries,
+} from './organization-queries.ts';
+import { hydrateSessionContext, invalidateSessionContext } from './session-context.ts';
+import { unsentWork } from './unsent-work.ts';
 
 const switchWire = z.object({
   access_token: z.string().min(1),
@@ -58,8 +63,18 @@ function applyActiveOrg(
  */
 let switchGeneration = 0;
 
+/** How long a switch waits for messages still being sent in the workspace being left. */
+const UNSENT_WORK_WAIT_MS = 10_000;
+
 /** The organization the latest switch still in flight is moving to; `null` when none is. */
 let switchTarget: string | null = null;
+
+/**
+ * The latest switch to an organization until it is answered. A second caller for the same
+ * organization gets this answer: a switch of its own would supersede the first, whose caller then
+ * went on with the token of the workspace being left.
+ */
+let openSwitch: Promise<MeContext | undefined> | null = null;
 
 /**
  * The organization a switch still in flight is moving to, or `null` when none is.
@@ -94,10 +109,14 @@ async function liveSwitch(
   switchGeneration += 1;
   const generation = switchGeneration;
   switchTarget = target;
+  openSwitch = null;
   // Reads of the workspace being left that are still out would land, or be retried, around a
   // token that is about to be retired.
   cancelReadsOfWorkspaceLeft(target);
   try {
+    // A message still being sent belongs to the workspace being left: let it go out under its token.
+    await unsentWork.settle?.(UNSENT_WORK_WAIT_MS);
+    if (generation !== switchGeneration) return undefined;
     // A refresh answered after the switch would put back a token for the workspace being left.
     await settleInFlightRefresh();
     if (generation !== switchGeneration) return undefined;
@@ -109,6 +128,9 @@ async function liveSwitch(
     // Again at the token flip, in the same task as it: a read the workspace being left started
     // while the POST was out must not be retried with the new token and cached under its key.
     cancelReadsOfWorkspaceLeft(target);
+    // me/context carries no organization in its key: read under the old token, its late answer would
+    // name the workspace being left in the cache, over the one applied below.
+    void queryClient.cancelQueries({ queryKey: meContextQueryKey });
     setAccessToken(wire.access_token);
     scheduleTokenRefresh();
     return applyActiveOrg(
@@ -117,7 +139,10 @@ async function liveSwitch(
       wire.global_role,
     );
   } finally {
-    if (generation === switchGeneration) switchTarget = null;
+    if (generation === switchGeneration) {
+      switchTarget = null;
+      openSwitch = null;
+    }
   }
 }
 
@@ -137,9 +162,19 @@ async function liveSwitch(
  * the non-member 404 (`switchOrNotFound` in route-guards.ts). What the
  * workspace being left still has out is cancelled at the start and again at
  * the token flip (`cancelReadsOfWorkspaceLeft`), so none of it is cached under
- * its key with the new token.
+ * its key with the new token. A call for the organization the latest open switch is already
+ * moving to joins it: one request, one answer for both.
  */
-export async function switchToOrganization(
+export function switchToOrganization(
+  organizationId: string,
+): Promise<MeContext | undefined> {
+  if (openSwitch && switchTarget === organizationId) return openSwitch;
+  // `liveSwitch` clears `openSwitch` as it starts, before this assignment.
+  openSwitch = startSwitchToOrganization(organizationId);
+  return openSwitch;
+}
+
+async function startSwitchToOrganization(
   organizationId: string,
 ): Promise<MeContext | undefined> {
   const result = await liveSwitch(
@@ -183,4 +218,50 @@ export async function switchToPersonal(): Promise<MeContext | undefined> {
     });
   }
   return result;
+}
+
+/**
+ * Move the session off the clinic the person just left — the one the token still carries — onto
+ * the next one clinozy-be picks.
+ *
+ * @remarks
+ * - **Why a refresh:** `GET /auth/me/context` answers 404 on the left workspace's `org` claim, so
+ *   `/` would land on a 404. `POST /auth/refresh` re-checks the session's workspace and falls
+ *   back to the next one (pinned → last switched → newest team → none). {@link refreshAccessToken}
+ *   is the one path to it.
+ * - **The order, each step for the one after it:**
+ *   1. Cancel what the workspace left still has out. The store names it until the session context
+ *      is read again, and a read retried after the refresh would go out with the next workspace's
+ *      token while its answer is cached under the left one's key — the switch's own rule
+ *      (`cancelReadsOfWorkspaceLeft`). Again once the token has moved, for reads that were
+ *      answered 401 and retried with it.
+ *   2. Drop the cached session context: the refresh switches back to the organization the cached
+ *      context names, which here is the one just left.
+ *   3. Let a refresh already in flight settle first — {@link refreshAccessToken} would join it, and
+ *      one sent before the leave landed can mint a token for the workspace left.
+ *   4. Read the session context with the new token ({@link hydrateSessionContext}), which moves
+ *      the store onto the next workspace — as a switch's answer does — so a read started from
+ *      here on (a live poll, a refetch on focus) is keyed to the workspace its token carries, and
+ *      `/` resolves from the cache. Then drop what is cached under the left workspace: a read
+ *      keyed to it while the context was out went with the new token, and the member no longer
+ *      holds the access it was read under (`removeOrganizationQueries`, as `organization-access.ts`
+ *      does for an ended membership).
+ * - **A renewal that fails** — the refresh or the context read — hands the tab to a full load of
+ *   `/`, whose boot refresh does the same move, and never settles: the caller's close, navigation
+ *   and toast belong to a tab that is going away.
+ */
+export async function renewSessionAfterLeaving(): Promise<void> {
+  const left = getActiveOrganizationId();
+  cancelOrganizationQueries(left);
+  invalidateSessionContext();
+  try {
+    await settleInFlightRefresh();
+    await refreshAccessToken();
+    cancelOrganizationQueries(left);
+    await hydrateSessionContext();
+  } catch {
+    window.location.assign('/');
+    return new Promise<never>(() => undefined);
+  }
+  if (left) removeOrganizationQueries(left);
 }

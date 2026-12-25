@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
+
+import i18n from '@/lib/i18n/i18n.ts';
+import { ensureLocale } from '@/lib/i18n/load-namespace.ts';
 
 const INVOICE = {
   id: 'in_1',
@@ -80,7 +83,7 @@ describe('BillingInvoicesTable', () => {
     renderTable();
     // Each row reads date · total · status · action; the due date (Feb 1) went with its column.
     expect(screen.getByTestId('billing-invoices-table')).toHaveTextContent(
-      'Jan 1, 2026$12.00paidView invoice',
+      'Jan 1, 2026$12.00PaidView invoice',
     );
     expect(screen.getByTestId('billing-invoices-table')).not.toHaveTextContent('Feb 1');
   });
@@ -134,5 +137,23 @@ describe('BillingInvoicesTable', () => {
       </QueryClientProvider>,
     );
     expect(queryByTestId('billing-invoices-card')).not.toBeInTheDocument();
+  });
+
+  it('says an invoice’s status in the reader’s language, never the raw code', async () => {
+    answer([INVOICE, { ...INVOICE, id: 'in_2', status: 'uncollectible' }]);
+    await ensureLocale('es');
+    await act(async () => {
+      await i18n.changeLanguage('es');
+    });
+    try {
+      renderTable();
+      expect(screen.getByText('Pagada')).toBeInTheDocument();
+      expect(screen.getByText('Incobrable')).toBeInTheDocument();
+      expect(screen.queryByText('uncollectible')).not.toBeInTheDocument();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    }
   });
 });

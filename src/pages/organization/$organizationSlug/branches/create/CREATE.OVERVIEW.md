@@ -10,7 +10,7 @@ its areas as chips — from the bundled directory (`usePinPlace` and `PinAreaChi
 setup does; feat-write-less, D13); an unknown PIN says so and fills nothing. Name, the address,
 Area, City, a six-digit PIN code, Phone and Email are required, as clinozy-be requires them; the branch and its team go in one `POST /app/branches`, and a name
 another branch has (409) outlines Name. Gated like Branches — `branch:read` and the
-`app-branches` module, then `requireOrgStatus`; "New branch" itself needs `branch:create` —
+`app-branches` module, after `requireOrgStatus`; "New branch" itself needs `branch:create` —
 without it the link lands back on the list with the permission toast. The drawer is the room's
 `../components/BranchDrawer/`, opened by the page through `../hooks/useBranchesDialogRoute/`.
 

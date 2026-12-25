@@ -4,6 +4,7 @@ export {
   type PatientPhotosById,
   type PatientPhotoUpdateVars,
   useDeletePatientPhoto,
+  useFreshPhotoLinks,
   usePatientPhoto,
   usePatientPhotos,
   usePatientPhotosByIds,

@@ -5,7 +5,7 @@ arriving, waiting, with the doctor, in treatment, at checkout and at the pharmac
 desk's work queue beside it (KICKOFF §6.2; L-48).
 
 Gated like every clinic room: membership (`organization:read`) and the `app-today` module
-(on in production since Today and Tasks left `FIXTURE_BACKED_APP_MODULES`, D155), then
+(on in production since Today and Tasks left `FIXTURE_BACKED_APP_MODULES`, D155), after
 `requireOrgStatus`; every role sees Today. In-room actions follow `useAppAccess`
 (KICKOFF §3.7): "New booking" needs Leads Create, "Book" Leads View, "Check in" and "Send in"
 Appointments Edit, "Walk-in" Appointments Create, "Open session" Patients View and the treatments gate (Doctor, Therapist),

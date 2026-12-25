@@ -27,9 +27,11 @@ export type LocaleFormatInput = {
 
 export type FormatDateMeta = {
   /**
-   * Treat a `Date` input as a civil calendar day (local Y-M-D). When an
-   * explicit display TZ is set, format noon-UTC on that day so the day number
-   * cannot shift. Opt-in — absolute instants must not use this.
+   * Treat a `Date` input as a civil calendar day (its local Y-M-D) and show
+   * that day whatever the display timezone: it is formatted from its own
+   * fields in UTC (noon), as {@link FormatDateMeta.wallClock} is, so no zone —
+   * west of UTC or 12 hours and more east of it — moves the day. Opt-in —
+   * absolute instants must not use this.
    */
   civilDay?: boolean;
   /**
@@ -42,21 +44,21 @@ export type FormatDateMeta = {
 };
 
 /**
- * `Date` values from calendars/placeholders are civil days (local Y-M-D), not
- * absolute instants. Opt in via {@link FormatDateMeta.civilDay}.
+ * A local `Date`'s own reading as the same reading in UTC, to be formatted in
+ * UTC so no display zone moves it: a wall clock keeps its time, a civil day
+ * (calendars, placeholders — {@link FormatDateMeta.civilDay}) is pinned to noon.
  */
-function resolveFormatInstant(
-  iso: string | Date,
-  timeZone: string | undefined,
-  civilDay: boolean,
-): Date {
-  if (typeof iso === 'string') {
-    return new Date(iso);
-  }
-  if (!(civilDay && timeZone)) {
-    return iso;
-  }
-  return new Date(Date.UTC(iso.getFullYear(), iso.getMonth(), iso.getDate(), 12, 0, 0));
+function asUtcReading(date: Date, keepTime: boolean): Date {
+  return new Date(
+    Date.UTC(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      keepTime ? date.getHours() : 12,
+      keepTime ? date.getMinutes() : 0,
+      keepTime ? date.getSeconds() : 0,
+    ),
+  );
 }
 
 /**
@@ -71,21 +73,13 @@ export function formatDateValue(
   options?: Intl.DateTimeFormatOptions,
   meta?: FormatDateMeta,
 ): string {
-  const wallClock = meta?.wallClock === true && iso instanceof Date;
-  // A wall-clock value is formatted from its own fields in UTC, so no zone moves it.
-  const timeZone = wallClock ? 'UTC' : resolvedTimeZone(prefs.timeZone);
-  const date = wallClock
-    ? new Date(
-        Date.UTC(
-          iso.getFullYear(),
-          iso.getMonth(),
-          iso.getDate(),
-          iso.getHours(),
-          iso.getMinutes(),
-          iso.getSeconds(),
-        ),
-      )
-    : resolveFormatInstant(iso, timeZone, meta?.civilDay === true);
+  const wallClock = meta?.wallClock === true;
+  // A wall-clock value or a civil day is formatted from its own fields in UTC, so no zone moves it.
+  const asWritten = iso instanceof Date && (wallClock || meta?.civilDay === true);
+  const timeZone = asWritten ? 'UTC' : resolvedTimeZone(prefs.timeZone);
+  let date: Date;
+  if (typeof iso === 'string') date = new Date(iso);
+  else date = asWritten ? asUtcReading(iso, wallClock) : iso;
   if (Number.isNaN(date.getTime())) return '—';
   const locale = intlLocaleFor(prefs.formatLocale);
   const baseOptions = options ?? dateFormatOptions(prefs.dateFormat, prefs.hourCycle);

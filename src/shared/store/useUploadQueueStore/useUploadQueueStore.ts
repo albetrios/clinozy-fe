@@ -8,6 +8,7 @@ import {
 } from '@/shared/components/UploadTray/upload-tray.constants.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { guardUnsentWork } from '@/shared/tenancy/guard-unsent-work.ts';
 
 /** How many files move at once; the rest wait their turn at 0%. */
 export const UPLOAD_CONCURRENCY = 3;
@@ -127,8 +128,9 @@ function pump(): void {
     if (free <= 0) return;
     if (row.status !== 'queued') continue;
     free -= 1;
-    // `runRow` marks the row moving before its first await, so it counts from here on.
-    void runRow(row.id);
+    // `runRow` marks the row moving before its first await, so it counts from here on. Closing
+    // the tab asks first while a file moves; a clinic switch ends it instead of waiting.
+    guardUnsentWork(runRow(row.id), { holdsSwitch: false });
   }
 }
 

@@ -2,6 +2,9 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
+import i18n from '@/lib/i18n/i18n.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useWorkspaceSwitchStore } from '@/shared/store/useWorkspaceSwitchStore/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
@@ -33,6 +36,9 @@ vi.mock('@/shared/tenancy/my-organizations.ts', async (importOriginal) => {
     createOrganization: (...args: unknown[]) => createOrganization(...args),
   };
 });
+
+/** An errors-namespace line as the bundle renders it — never the English literal. */
+const errorsCopy = (key: string) => i18n.t(key, { ns: ERRORS_NS, lng: 'en' });
 
 const notifyError = vi.fn();
 const notifySuccess = vi.fn();
@@ -158,7 +164,9 @@ describe('CreateOrganizationDialog', () => {
       await user.click(screen.getByTestId('create-organization-dialog-submit'));
 
       const error = await screen.findByTestId('create-organization-dialog-slug-error');
-      expect(error).toHaveTextContent('Lowercase letters, numbers, and hyphens only');
+      expect(error).toHaveTextContent(
+        errorsCopy(ERRORS_KEYS.frontend.organization.slugFormat),
+      );
       expect(error).toHaveAttribute('role', 'alert');
       expect(screen.getByTestId('create-organization-dialog-slug')).toHaveAttribute(
         'aria-invalid',
@@ -187,7 +195,7 @@ describe('CreateOrganizationDialog', () => {
 
       expect(
         await screen.findByTestId('create-organization-dialog-slug-error'),
-      ).toHaveTextContent('Workspace URL cannot be longer than 50 characters');
+      ).toHaveTextContent(errorsCopy(ERRORS_KEYS.frontend.organization.slugTooLong));
       expect(createOrganization).not.toHaveBeenCalled();
     });
 
@@ -219,6 +227,54 @@ describe('CreateOrganizationDialog', () => {
       ).not.toBeInTheDocument();
     });
 
+    /**
+     * The form allowed a dash at either end and two in a row, which clinozy-be's
+     * `SLUG_REGEX` refuses — the person then got only a vague "Invalid values" toast.
+     */
+    it.each(['-shop-', 'shop-', '-shop', 'a--b'])(
+      'refuses %s under the URL field before sending',
+      async (typed) => {
+        const user = userEvent.setup();
+        renderWithProviders(<CreateOrganizationDialog open onOpenChange={() => {}} />);
+
+        await user.type(
+          await screen.findByTestId('create-organization-dialog-name'),
+          'Shop',
+        );
+        await user.type(screen.getByTestId('create-organization-dialog-slug'), typed);
+        await user.click(screen.getByTestId('create-organization-dialog-submit'));
+
+        expect(
+          await screen.findByTestId('create-organization-dialog-slug-error'),
+        ).toHaveTextContent('Use letters and numbers, with single dashes between them.');
+        expect(createOrganization).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['my-shop', 'my-shop'],
+      ['shop2', 'shop2'],
+      // The server takes only lower case: typed capitals are lowered, not refused.
+      ['My-Shop', 'my-shop'],
+    ])('sends %s as %s', async (typed, sent) => {
+      const user = userEvent.setup();
+      renderWithProviders(<CreateOrganizationDialog open onOpenChange={() => {}} />);
+
+      await user.type(
+        await screen.findByTestId('create-organization-dialog-name'),
+        'Shop',
+      );
+      await user.type(screen.getByTestId('create-organization-dialog-slug'), typed);
+      await user.click(screen.getByTestId('create-organization-dialog-submit'));
+
+      await vi.waitFor(() =>
+        expect(createOrganization).toHaveBeenCalledWith({ name: 'Shop', slug: sent }),
+      );
+      expect(
+        screen.queryByTestId('create-organization-dialog-slug-error'),
+      ).not.toBeInTheDocument();
+    });
+
     it('still treats an empty Workspace URL as "pick one for me"', async () => {
       // The field is optional; making its failure visible must not make blank
       // a failure.
@@ -237,6 +293,138 @@ describe('CreateOrganizationDialog', () => {
           slug: undefined,
         }),
       );
+      expect(
+        screen.queryByTestId('create-organization-dialog-slug-error'),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  // ── the server's refusal of a field shows under that field ──────────
+
+  describe("the server's refusal of a field shows under it", () => {
+    const submitShop = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.type(
+        await screen.findByTestId('create-organization-dialog-name'),
+        'Shop',
+      );
+      await user.type(screen.getByTestId('create-organization-dialog-slug'), 'shop');
+      await user.click(screen.getByTestId('create-organization-dialog-submit'));
+    };
+
+    it('puts a 400 naming body.slug under the URL field, focused, with no toast', async () => {
+      createOrganization.mockRejectedValueOnce(
+        new HttpError('Bad Request', 400, '/tenancy/organizations', 'POST', {
+          error: {
+            type: 'validation_error',
+            detail: 'Invalid values for fields in request',
+            errors: [
+              {
+                field: 'body.slug',
+                message: 'Slug must be lowercase alphanumeric and hyphens only',
+              },
+            ],
+          },
+        }),
+      );
+      const user = userEvent.setup();
+      const onOpenChange = vi.fn();
+      renderWithProviders(<CreateOrganizationDialog open onOpenChange={onOpenChange} />);
+      await submitShop(user);
+
+      expect(
+        await screen.findByTestId('create-organization-dialog-slug-error'),
+      ).toHaveTextContent('Slug must be lowercase alphanumeric and hyphens only');
+      expect(screen.getByTestId('create-organization-dialog-slug')).toHaveFocus();
+      expect(notifyError).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    });
+
+    it('puts a taken URL (409 organization_slug_exists) under the URL field', async () => {
+      createOrganization.mockRejectedValueOnce(
+        new HttpError('Conflict', 409, '/tenancy/organizations', 'POST', {
+          error: {
+            reason: 'organization_slug_exists',
+            detail: 'Organization with slug "shop" already exists',
+          },
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<CreateOrganizationDialog open onOpenChange={() => {}} />);
+      await submitShop(user);
+
+      expect(
+        await screen.findByTestId('create-organization-dialog-slug-error'),
+      ).toHaveTextContent(errorsCopy(ERRORS_KEYS.api.reasons.organizationSlugExists));
+      expect(screen.getByTestId('create-organization-dialog-slug')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(notifyError).not.toHaveBeenCalled();
+    });
+
+    it('keeps the toast for a taken URL when no URL was typed — the server made it', async () => {
+      // With the field empty the URL is made from the name: nothing in the empty field can fix
+      // a 409 about it.
+      createOrganization.mockRejectedValueOnce(
+        new HttpError('Conflict', 409, '/tenancy/organizations', 'POST', {
+          error: { reason: 'organization_slug_exists', detail: 'No free slug' },
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<CreateOrganizationDialog open onOpenChange={() => {}} />);
+      await user.type(
+        await screen.findByTestId('create-organization-dialog-name'),
+        'Shop',
+      );
+      await user.click(screen.getByTestId('create-organization-dialog-submit'));
+
+      await vi.waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1));
+      expect(createOrganization).toHaveBeenCalledWith({ name: 'Shop', slug: undefined });
+      expect(
+        screen.queryByTestId('create-organization-dialog-slug-error'),
+      ).not.toBeInTheDocument();
+    });
+
+    it("says an empty name is required, in the reader's words", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<CreateOrganizationDialog open onOpenChange={() => {}} />);
+      await screen.findByTestId('create-organization-dialog-name');
+      await user.click(screen.getByTestId('create-organization-dialog-submit'));
+
+      expect(
+        await screen.findByTestId('create-organization-dialog-name-error'),
+      ).toHaveTextContent(errorsCopy(ERRORS_KEYS.frontend.organization.nameRequired));
+      expect(createOrganization).not.toHaveBeenCalled();
+    });
+
+    it('keeps the toast for a refusal that names no field of the form', async () => {
+      createOrganization.mockRejectedValueOnce(
+        new HttpError('Bad Request', 400, '/tenancy/organizations', 'POST', {
+          error: {
+            type: 'validation_error',
+            errors: [{ field: 'body.logo_color', message: 'Invalid colour' }],
+          },
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<CreateOrganizationDialog open onOpenChange={() => {}} />);
+      await submitShop(user);
+
+      await vi.waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1));
+      expect(
+        screen.queryByTestId('create-organization-dialog-slug-error'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('keeps the toast for a server failure', async () => {
+      createOrganization.mockRejectedValueOnce(
+        new HttpError('Server Error', 500, '/tenancy/organizations', 'POST', {}),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<CreateOrganizationDialog open onOpenChange={() => {}} />);
+      await submitShop(user);
+
+      await vi.waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1));
       expect(
         screen.queryByTestId('create-organization-dialog-slug-error'),
       ).not.toBeInTheDocument();

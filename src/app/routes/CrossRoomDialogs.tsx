@@ -32,6 +32,9 @@ import { localizedRoute } from './localized-route.ts';
 
 // Each room's drawer host — its dialog-route reader and its drawer — with the
 // room's copy, loaded the first time a drawer of that room opens elsewhere.
+/** One id, so a second refused drawer replaces the toast rather than stacking it (house rule 7). */
+const REFUSED_TOAST_ID = 'cross-room-refused';
+
 const InvoicesHost = lazyRouteComponent(
   () => import('@/pages/organization/$organizationSlug/invoices/invoices.route.tsx'),
   'Component',
@@ -122,7 +125,7 @@ function CrossRoomDialogHost({ dialog }: { dialog: CrossRoomDialogLocation }) {
       },
       () => {
         if (!live) return;
-        notify.info(t(ERRORS_KEYS.api.http403));
+        notify.info(t(ERRORS_KEYS.api.http403), { id: REFUSED_TOAST_ID });
         close();
       },
     );

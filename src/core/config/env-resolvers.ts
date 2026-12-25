@@ -1,6 +1,7 @@
 /** OAuth provider ids exposed on `/login` (env-only — no backend config fetch). */
 const OAUTH_PROVIDER_IDS = ['google', 'github', 'apple'] as const;
 
+/** An OAuth provider the login screen can offer (`google`, `github` or `apple`). */
 export type OAuthProviderId = (typeof OAUTH_PROVIDER_IDS)[number];
 
 /**
@@ -86,6 +87,7 @@ export function resolveThemeLock(flag: string | undefined): boolean {
   return flag === 'true';
 }
 
+/** Whether each OAuth provider's sign-in button is enabled, keyed by provider id. */
 export type OAuthProviderFlags = Record<OAuthProviderId, boolean>;
 
 /** Per-provider OAuth toggles from env. */

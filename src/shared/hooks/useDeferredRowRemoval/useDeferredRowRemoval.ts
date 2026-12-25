@@ -1,4 +1,9 @@
-import { type InfiniteData, type QueryKey, useQueryClient } from '@tanstack/react-query';
+import {
+  hashKey,
+  type InfiniteData,
+  type QueryKey,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
@@ -184,7 +189,9 @@ export interface DeferredRowRemovalInput {
  *    its failure path muted and no undo left to press. The pending removal is
  *    CANCELLED instead — the row comes back and the user is told, rather than a
  *    confirmed delete silently happening (or silently not happening) after the
- *    surface is gone.
+ *    surface is gone. A change of list — the member switched clinic while the page stayed
+ *    mounted — cancels too: the write would go out with the next clinic's token, and "leave
+ *    this clinic" would leave the wrong one.
  * 4. **Undo is keyed per row, not per cache.** Removals overlap, so each
  *    schedule records only where ITS row sat and restores only that row. A
  *    whole-cache snapshot cannot: B's is captured while A is already out, so
@@ -199,27 +206,33 @@ export function useDeferredRowRemoval<TRow extends { id: string }>(queryKey: Que
   const queryClient = useQueryClient();
   /** Scheduled commits that have not settled yet, keyed by row id. */
   const pending = useRef(new Map<string, DeferredCommit>());
-
-  useEffect(() => {
-    const scheduled = pending.current;
-    return () => {
-      // Iteration order is irrelevant: each handle restores only its own row,
-      // so cancelling overlapping removals in any order leaves them all back.
-      for (const [rowId, commit] of scheduled) {
-        // Only claim "undone" when this call really did cancel. `cancel()` is
-        // inert once the commit is under way, and this toast carries a
-        // different id from the commit's — so an unguarded call could sit
-        // "Undone" beside that very write's confirmation.
-        if (!commit.cancel()) continue;
-        // Say so. A destructive action the user confirmed and then did not get
-        // is exactly the thing that must never happen quietly.
-        notify.info(i18n.t(ERRORS_KEYS.toast.undone, { ns: ERRORS_NS }), {
-          id: `deferred-cancelled-${rowId}`,
-        });
-      }
-      scheduled.clear();
-    };
+  const cancelPending = useCallback(() => {
+    // Iteration order is irrelevant: each handle restores only its own row,
+    // so cancelling overlapping removals in any order leaves them all back.
+    for (const [rowId, commit] of pending.current) {
+      // Only claim "undone" when this call really did cancel. `cancel()` is
+      // inert once the commit is under way, and this toast carries a
+      // different id from the commit's — so an unguarded call could sit
+      // "Undone" beside that very write's confirmation.
+      if (!commit.cancel()) continue;
+      // Say so. A destructive action the user confirmed and then did not get
+      // is exactly the thing that must never happen quietly.
+      notify.info(i18n.t(ERRORS_KEYS.toast.undone, { ns: ERRORS_NS }), {
+        id: `deferred-cancelled-${rowId}`,
+      });
+    }
+    pending.current.clear();
   }, []);
+
+  // Point 3: the owner goes away, or the list becomes another one.
+  useEffect(() => cancelPending, [cancelPending]);
+  const listHash = hashKey(queryKey);
+  const scheduledIn = useRef(listHash);
+  useEffect(() => {
+    if (scheduledIn.current === listHash) return;
+    scheduledIn.current = listHash;
+    cancelPending();
+  }, [cancelPending, listHash]);
 
   return useCallback(
     (input: DeferredRowRemovalInput) => {

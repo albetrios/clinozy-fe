@@ -11,6 +11,8 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OrganizationPermission } from '@/core/rbac/policies.ts';
+import i18n from '@/lib/i18n/i18n.ts';
+import { ensureLocale } from '@/lib/i18n/load-namespace.ts';
 import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -280,6 +282,25 @@ describe('OrganizationMembersPanel — the Users room (D17)', () => {
     expect(screen.getByTestId('users-room-link-members')).toBeInTheDocument();
     expect(screen.queryByTestId('members-list')).toBeNull();
     expect(useMembersMock).not.toHaveBeenCalled();
+  });
+
+  it('says a member’s status in the reader’s language, never the raw code', async () => {
+    useMembersMock.mockReturnValue(membersQueryResult({ rows: [MEMBER, INVITED] }));
+    setPermissions(['organization:read']);
+    await ensureLocale('es');
+    await act(async () => {
+      await i18n.changeLanguage('es');
+    });
+    try {
+      render(<OrganizationMembersPanel />);
+      expect(screen.getByText('Activo')).toBeInTheDocument();
+      expect(screen.getByText('Invitado')).toBeInTheDocument();
+      expect(screen.queryByText('active')).not.toBeInTheDocument();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    }
   });
 
   it('keeps the members list for a member the room is shut to — no membership:read', () => {

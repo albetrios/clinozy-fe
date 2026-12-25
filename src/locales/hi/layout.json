@@ -24,7 +24,8 @@
       "invited": "आमंत्रित",
       "invitedRow": "आमंत्रित · {{roles}}",
       "invitationCount": "आमंत्रण: {{count}}",
-      "defaultBadge": "डिफ़ॉल्ट"
+      "defaultBadge": "डिफ़ॉल्ट",
+      "suspendedBadge": "निलंबित"
     },
     "signInClinic": {
       "menuLabel": "साइन-इन पर खुलता है",

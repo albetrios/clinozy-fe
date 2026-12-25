@@ -88,7 +88,11 @@
       "createSuccess": "已创建 {{name}}",
       "createdSwitchFailed": "已创建 {{name}}，但无法打开。请在组织切换器中选择它。",
       "logoUpdated": "已更新标志。",
-      "logoRemoved": "已移除标志。"
+      "logoRemoved": "已移除标志。",
+      "nameRequired": "组织名称为必填项",
+      "nameTooLong": "组织名称不能超过 100 个字符",
+      "slugTooLong": "工作空间 URL 不能超过 50 个字符",
+      "slugFormat": "请使用字母和数字，中间用单个连字符分隔。"
     },
     "account": {
       "copyFailed": "无法复制到剪贴板",

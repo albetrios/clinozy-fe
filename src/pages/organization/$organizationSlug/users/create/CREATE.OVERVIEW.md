@@ -8,7 +8,7 @@ sends an invitation by email — no admin-set password, and no name: the person 
 every role picked — the first is the main role — and the clinic details: mobile, colour,
 branches (the one open branch when there is one), days, hours and commission. An email already
 in the clinic (`409 membership_already_exists`) outlines Email. Gated like the room —
-`membership:read` and the `app-users` module, then `requireOrgStatus`; "New user" itself needs
+`membership:read` and the `app-users` module, after `requireOrgStatus`; "New user" itself needs
 `membership:create` and `role:read` — without them the link lands back on the Team with the
 permission toast. The drawer is the island's `../components/UserDrawer/`, opened by the
 page through `../hooks/useUsersDialogRoute/`.
