@@ -148,6 +148,7 @@ export const ERRORS_KEYS = {
         disableFailed: 'frontend.hooks.mfa.disableFailed',
         enableSuccess: 'frontend.hooks.mfa.enableSuccess',
         disableSuccess: 'frontend.hooks.mfa.disableSuccess',
+        alreadyOff: 'frontend.hooks.mfa.alreadyOff',
       },
       members: {
         updateRoleFailed: 'frontend.hooks.members.updateRoleFailed',
@@ -174,6 +175,7 @@ export const ERRORS_KEYS = {
         createSuccess: 'frontend.hooks.apiKeys.createSuccess',
         renameSuccess: 'frontend.hooks.apiKeys.renameSuccess',
         revokeSuccess: 'frontend.hooks.apiKeys.revokeSuccess',
+        turnOnSuccess: 'frontend.hooks.apiKeys.turnOnSuccess',
       },
       sessions: {
         signOutFailed: 'frontend.hooks.sessions.signOutFailed',

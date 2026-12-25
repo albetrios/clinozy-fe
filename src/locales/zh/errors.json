@@ -121,7 +121,8 @@
       "mfa": {
         "disableFailed": "无法关闭双因素认证",
         "enableSuccess": "双因素认证已启用",
-        "disableSuccess": "双因素认证已关闭"
+        "disableSuccess": "双因素认证已关闭",
+        "alreadyOff": "双因素认证此前已关闭"
       },
       "members": {
         "updateRoleFailed": "无法更新角色",
@@ -147,7 +148,8 @@
         "revokeFailed": "无法撤销 API 密钥",
         "createSuccess": "API 密钥已创建",
         "renameSuccess": "API 密钥已重命名",
-        "revokeSuccess": "API 密钥已撤销"
+        "revokeSuccess": "API 密钥已撤销",
+        "turnOnSuccess": "API 密钥已开启"
       },
       "sessions": {
         "signOutFailed": "无法退出该会话",

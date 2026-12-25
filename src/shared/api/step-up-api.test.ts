@@ -72,26 +72,50 @@ describe('step-up-api', () => {
   });
 });
 
-describe('isStepUpRequiredError', () => {
-  const stepUpBody = {
-    error: { code: 'forbidden', detail: 'Recent step-up authentication is required' },
-  };
+/** A 403 the way clinozy-be words it, with or without its machine reason. */
+const refusal = (error: { reason?: string; detail?: string }, status = 403) =>
+  new HttpError('Forbidden', status, '/x', 'POST', { error });
 
-  it('matches a 403 whose detail names step-up', () => {
-    const error = new HttpError('Forbidden', 403, '/x', 'POST', stepUpBody);
-    expect(isStepUpRequiredError(error)).toBe(true);
+describe('isStepUpRequiredError', () => {
+  it.each([
+    'recent_step_up_required',
+    'strong_step_up_required',
+    'second_factor_not_settled',
+  ])('goes by the reason %s, whatever the words are', (reason) => {
+    expect(isStepUpRequiredError(refusal({ reason, detail: '本人確認が必要です' }))).toBe(
+      true,
+    );
+  });
+
+  // Copied from clinozy-be `locales/{en,es}/errors.json`: a server that sends no reason
+  // yet is still understood in both languages it answers in.
+  it.each([
+    ['en, recent', 'Recent step-up authentication is required for this action'],
+    [
+      'en, strong',
+      'This action requires a recent step-up with your password or MFA; an email-code step-up is not sufficient.',
+    ],
+    [
+      'es, recent',
+      'Se requiere una autenticación de confirmación reciente para esta acción',
+    ],
+    [
+      'es, strong',
+      'Esta acción requiere una confirmación reciente con tu contraseña o MFA; una confirmación por código de correo no es suficiente.',
+    ],
+  ])('falls back to the wording (%s)', (_case, detail) => {
+    expect(isStepUpRequiredError(refusal({ detail }))).toBe(true);
   });
 
   it('rejects other 403s, other statuses, and non-HTTP errors', () => {
+    expect(isStepUpRequiredError(refusal({ detail: 'You cannot do that' }))).toBe(false);
     expect(
       isStepUpRequiredError(
-        new HttpError('Forbidden', 403, '/x', 'POST', {
-          error: { detail: 'You cannot do that' },
-        }),
+        refusal({ reason: 'mfa_required', detail: 'Two-factor is required here' }),
       ),
     ).toBe(false);
     expect(
-      isStepUpRequiredError(new HttpError('Nope', 401, '/x', 'POST', stepUpBody)),
+      isStepUpRequiredError(refusal({ reason: 'recent_step_up_required' }, 401)),
     ).toBe(false);
     expect(isStepUpRequiredError(new Error('boom'))).toBe(false);
   });

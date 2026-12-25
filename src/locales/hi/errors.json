@@ -121,7 +121,8 @@
       "mfa": {
         "disableFailed": "दो-कारक प्रमाणीकरण अक्षम नहीं हो सका",
         "enableSuccess": "दो-कारक प्रमाणीकरण सक्षम",
-        "disableSuccess": "दो-कारक प्रमाणीकरण अक्षम"
+        "disableSuccess": "दो-कारक प्रमाणीकरण अक्षम",
+        "alreadyOff": "दो-कारक प्रमाणीकरण पहले से अक्षम था"
       },
       "members": {
         "updateRoleFailed": "भूमिका अपडेट नहीं हो सकी",
@@ -147,7 +148,8 @@
         "revokeFailed": "API कुंजी रद्द नहीं की जा सकी",
         "createSuccess": "API कुंजी बनाई गई",
         "renameSuccess": "API कुंजी का नाम बदला गया",
-        "revokeSuccess": "API कुंजी रद्द की गई"
+        "revokeSuccess": "API कुंजी रद्द की गई",
+        "turnOnSuccess": "API कुंजी चालू की गई"
       },
       "sessions": {
         "signOutFailed": "उस सत्र से साइन आउट नहीं हो सका",

@@ -52,7 +52,8 @@
       "scanHint": "Google Authenticator、1Password、または他の TOTP アプリを開き、このコードをスキャンしてください。",
       "errors": {
         "setupFailed": "設定を開始できませんでした。もう一度お試しください。",
-        "invalidCode": "コードが一致しませんでした。現在の6桁コードを入力してください。"
+        "invalidCode": "コードが一致しませんでした。新しいQRコードをスキャンして、もう一度お試しください。",
+        "setupExpired": "この設定は期限切れのため、新しいQRコードを表示しました。スキャンして、表示される6桁のコードを入力してください。"
       }
     },
     "passkeys": {
@@ -99,8 +100,11 @@
       "verify": "確認",
       "verifying": "確認中…",
       "invalid": "一致しませんでした。もう一度お試しください。",
-      "passwordRequired": "この操作にはパスワードまたは認証コードが必要です。",
-      "sendFailed": "コードを送信できませんでした。もう一度お試しください。"
+      "setUpFirst": "この操作には二要素認証が必要です。先に設定してから、もう一度お試しください。",
+      "refusedAgain": "この操作にはより確実な確認が必要です：パスワード、または追加してから3日以上たった認証アプリのコード。",
+      "notSettled": "認証アプリを追加してから3日たっていないため、まだこの操作を確認できません。3日が過ぎてからもう一度お試しください。",
+      "sendFailed": "コードを送信できませんでした。もう一度お試しください。",
+      "sendWait_other": "このアドレスには先ほどコードを送信しました。{{count}}秒後に新しいコードを送信します。"
     }
   },
   "dialog": {
@@ -290,6 +294,7 @@
     "integrations": {
       "searchPlaceholder": "API キーを検索…",
       "webhookUrlPlaceholder": "https://example.com/hooks",
+      "webhookUrlInUse": "別の Webhook がすでにこの URL を使用しています。そちらを編集するか、別の URL を入力してください。",
       "title": "連携",
       "description": "API キーと Webhook。",
       "descriptionApiKeysOnly": "API キー。",
@@ -301,6 +306,15 @@
       "apiKeysNoResultsDescription": "検索に一致する API キーがありません。",
       "apiKeyFallback": "この API キー",
       "addedOn": "<1></1> に追加",
+      "apiKeyNeverExpires": "無期限",
+      "apiKeyExpiresOn": "<1></1> に期限切れ予定",
+      "apiKeyExpiredOn": "<1></1> に期限切れ",
+      "apiKeyTurnedOff": "オフ",
+      "apiKeyTurnOn": "オンにする",
+      "apiKeyTurnOnAria": "{{name}} をオンにする",
+      "apiKeyTurnedOffNote": "オフのキーは機能しません。再び使うにはオンにしてください。",
+      "apiKeyExpiredNote": "期限切れのキーはもう機能しません。新しいキーを作成してから、このキーを失効させてください。",
+      "apiKeyCreatorOutranks": "より上位のロールの人が作成しました。その人に変更を依頼してください。",
       "createApiKey": "APIキーを作成",
       "createApiKeyTitle": "APIキーを作成する",
       "createApiKeyDescription": "キーに名前を付け、できることと有効期間を選びます。",

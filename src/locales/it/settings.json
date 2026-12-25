@@ -54,7 +54,8 @@
       "scanHint": "Apri Google Authenticator, 1Password o un'altra app TOTP e scansiona questo codice.",
       "errors": {
         "setupFailed": "Impossibile avviare la configurazione. Riprova.",
-        "invalidCode": "Quel codice non corrisponde. Inserisci il codice attuale a 6 cifre."
+        "invalidCode": "Quel codice non corrisponde. Scansiona il nuovo codice QR e riprova.",
+        "setupExpired": "Questa configurazione è scaduta, ecco quindi un nuovo codice QR. Scansionalo, poi inserisci il codice a 6 cifre che mostra."
       }
     },
     "passkeys": {
@@ -102,8 +103,13 @@
       "verify": "Verifica",
       "verifying": "Verifica…",
       "invalid": "Non corrisponde. Riprova.",
-      "passwordRequired": "Questa azione richiede la password o un codice autenticatore.",
-      "sendFailed": "Non è stato possibile inviare il codice. Riprova."
+      "setUpFirst": "Questa azione richiede l'autenticazione a due fattori. Configurala prima, poi riprova.",
+      "refusedAgain": "Questa azione richiede una conferma più sicura: la password o un codice 2FA di un'app aggiunta più di 3 giorni fa.",
+      "notSettled": "Hai aggiunto l'app di autenticazione meno di 3 giorni fa, quindi non può ancora confermare questa azione. Riprova quando saranno passati 3 giorni.",
+      "sendFailed": "Non è stato possibile inviare il codice. Riprova.",
+      "sendWait_one": "Abbiamo appena inviato un codice a questo indirizzo. Ne invieremo uno nuovo tra {{count}} secondo.",
+      "sendWait_many": "Abbiamo appena inviato un codice a questo indirizzo. Ne invieremo uno nuovo tra {{count}} secondi.",
+      "sendWait_other": "Abbiamo appena inviato un codice a questo indirizzo. Ne invieremo uno nuovo tra {{count}} secondi."
     }
   },
   "dialog": {
@@ -294,6 +300,7 @@
     "integrations": {
       "searchPlaceholder": "Cerca chiavi API…",
       "webhookUrlPlaceholder": "https://example.com/hooks",
+      "webhookUrlInUse": "Un altro webhook usa già questo URL. Modifica quello o inserisci un URL diverso.",
       "title": "Integrazioni",
       "description": "Chiavi API e webhook.",
       "descriptionApiKeysOnly": "Chiavi API.",
@@ -305,6 +312,15 @@
       "apiKeysNoResultsDescription": "Nessuna chiave API corrisponde alla ricerca.",
       "apiKeyFallback": "questa chiave API",
       "addedOn": "aggiunta il <1></1>",
+      "apiKeyNeverExpires": "non scade mai",
+      "apiKeyExpiresOn": "scade il <1></1>",
+      "apiKeyExpiredOn": "scaduta il <1></1>",
+      "apiKeyTurnedOff": "Disattivata",
+      "apiKeyTurnOn": "Attiva",
+      "apiKeyTurnOnAria": "Attiva {{name}}",
+      "apiKeyTurnedOffNote": "Una chiave disattivata non funziona. Attivala per usarla di nuovo.",
+      "apiKeyExpiredNote": "Una chiave scaduta non funziona più. Creane una nuova, poi revocala.",
+      "apiKeyCreatorOutranks": "Creata da qualcuno con un ruolo superiore. Chiedi a questa persona di modificarla.",
       "createApiKey": "Crea chiave API",
       "createApiKeyTitle": "Crea una chiave API",
       "createApiKeyDescription": "Dai un nome alla chiave, scegli cosa può fare e quanto dura.",

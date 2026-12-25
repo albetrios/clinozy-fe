@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { copySensitiveText } from '@/lib/sensitive-clipboard.ts';
-import type { MfaEnrollment } from '@/shared/api/mfa-api.ts';
+import {
+  MFA_CODE_WRONG_REASON,
+  MFA_ENROLL_EXPIRED_REASON,
+  type MfaEnrollment,
+} from '@/shared/api/mfa-api.ts';
 import type { Passkey } from '@/shared/api/passkey-contracts.ts';
 import { TonePill } from '@/shared/components/Cells/TonePill/index.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
@@ -31,6 +35,8 @@ import { useStepUpGuard } from '@/shared/components/StepUpDialog/index.ts';
 import { TotpCodeInput } from '@/shared/components/TotpCodeInput/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { SectionErrorBoundary } from '@/shared/components/WidgetErrorBoundary/index.ts';
+import { mapApiError } from '@/shared/errors/errorHandler.ts';
+import { apiErrorReason, isUnauthorized } from '@/shared/errors/HttpError.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import {
   useBeginMfaEnrollment,
@@ -57,10 +63,76 @@ function mfaSetupCopy(recoveryShown: boolean) {
     : { title: mfa.setupTitle, sub: mfa.setupDescription };
 }
 
+/** A set-up started again after a refused code: the enrollment that code spent, and its line. */
+interface MfaRestart {
+  spent: MfaEnrollment | null;
+  line: string;
+}
+
+/**
+ * The line a refused set-up code shows under the NEXT QR code, or `undefined` for a failure that
+ * is not about the code (offline, a 5xx). A bare 401 is a server that sends no reason yet.
+ */
+function restartLineOf(error: unknown): string | undefined {
+  switch (apiErrorReason(error)) {
+    case MFA_CODE_WRONG_REASON:
+      return SETTINGS_KEYS.security.mfa.errors.invalidCode;
+    case MFA_ENROLL_EXPIRED_REASON:
+      return SETTINGS_KEYS.security.mfa.errors.setupExpired;
+    default:
+      return isUnauthorized(error)
+        ? SETTINGS_KEYS.security.mfa.errors.invalidCode
+        : undefined;
+  }
+}
+
+/**
+ * A restart's line, once it is true: "Scan the new QR code" shows with the new one on screen — at
+ * once, or after the step-up the restart needed — never over the spent secret's.
+ */
+function shownRestartLine(
+  restart: MfaRestart | null,
+  enrollment: MfaEnrollment | null,
+): string | undefined {
+  return restart && enrollment !== restart.spent ? restart.line : undefined;
+}
+
+/** The card's one button: turn two-factor off, or start setting it up. */
+function MfaAction({
+  enabled,
+  busy,
+  onSetUp,
+  onDisable,
+}: {
+  enabled: boolean;
+  busy: boolean;
+  onSetUp: () => void;
+  onDisable: () => void;
+}) {
+  const { t } = useTranslation(SETTINGS_NS);
+  return enabled ? (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={onDisable}
+      disabled={busy}
+      data-testid="mfa-disable"
+    >
+      {t(SETTINGS_KEYS.security.mfa.disable)}
+    </Button>
+  ) : (
+    <Button size="sm" onClick={onSetUp} disabled={busy} data-testid="mfa-setup">
+      <ShieldCheck data-icon="inline-start" />
+      {t(SETTINGS_KEYS.security.mfa.setup)}
+    </Button>
+  );
+}
+
 /**
  * Two-factor card: QR enroll → 6-digit OTP → recovery codes + disable. Setup
  * is a child drawer stacked on Settings (L-65): Back returns to Security, and
- * the recovery codes' own Done closes it.
+ * the recovery codes' own Done closes it. Each staged secret takes ONE code, so a
+ * refused one starts the set-up again in place: a new QR, and why under the box.
  */
 function MfaCard() {
   const { t } = useTranslation(SETTINGS_NS);
@@ -80,9 +152,12 @@ function MfaCard() {
   const [code, setCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [restart, setRestart] = useState<MfaRestart | null>(null);
   const [disableOpen, setDisableOpen] = useState(false);
   const [secretCopied, setSecretCopied] = useState(false);
   const setupCopy = mfaSetupCopy(recoveryCodes !== null);
+  const restartLine = shownRestartLine(restart, enrollment);
+  const codeError = restartLine ? t(restartLine) : confirmError;
 
   function closeSetup() {
     setSetupOpen(false);
@@ -90,36 +165,63 @@ function MfaCard() {
     setCode('');
     setRecoveryCodes(null);
     setConfirmError(null);
+    setRestart(null);
     setSecretCopied(false);
+  }
+
+  /** Stages a new secret; nothing is said while it waits on a step-up. */
+  async function beginSetup({
+    onBegun,
+    onFailed,
+  }: {
+    onBegun?: () => void;
+    onFailed: () => void;
+  }) {
+    // Enrollment is step-up gated; the bootstrap email-code factor is allowed
+    // here (it exists exactly so a passwordless account can enroll its first
+    // second factor).
+    await guard(
+      async () => {
+        const result = await begin.mutateAsync();
+        setSecretCopied(false);
+        setEnrollment(result);
+        onBegun?.();
+      },
+      { onError: onFailed },
+    );
   }
 
   function handleStartSetup() {
     setCode('');
     setConfirmError(null);
+    setRestart(null);
     setRecoveryCodes(null);
-    setSecretCopied(false);
-    // Enrollment is step-up gated; the bootstrap email-code factor is allowed
-    // here (it exists exactly so a passwordless account can enroll its first
-    // second factor).
-    void guard(
-      () =>
-        begin.mutateAsync().then((result) => {
-          setEnrollment(result);
-          setSetupOpen(true);
-        }),
-      {
-        onError: () => notify.error(t(SETTINGS_KEYS.security.mfa.errors.setupFailed)),
-      },
-    );
+    void beginSetup({
+      onBegun: () => setSetupOpen(true),
+      onFailed: () => notify.error(t(SETTINGS_KEYS.security.mfa.errors.setupFailed)),
+    });
   }
 
-  function handleSubmitCode(nextCode = code) {
-    if (nextCode.length < 6) return;
+  async function handleSubmitCode(nextCode = code) {
+    // A code typed while the next set-up is on its way belongs to the spent one.
+    if (nextCode.length < 6 || isGuarding) return;
     setConfirmError(null);
-    confirm
-      .mutateAsync(nextCode)
-      .then((result) => setRecoveryCodes(result.recoveryCodes))
-      .catch(() => setConfirmError(t(SETTINGS_KEYS.security.mfa.errors.invalidCode)));
+    setRestart(null);
+    try {
+      const result = await confirm.mutateAsync(nextCode);
+      setRecoveryCodes(result.recoveryCodes);
+    } catch (error) {
+      const line = restartLineOf(error);
+      if (line === undefined) {
+        setConfirmError(mapApiError(error));
+        return;
+      }
+      setCode('');
+      setRestart({ spent: enrollment, line });
+      await beginSetup({
+        onFailed: () => setConfirmError(t(SETTINGS_KEYS.security.mfa.errors.setupFailed)),
+      });
+    }
   }
 
   async function handleCopySecret() {
@@ -133,29 +235,6 @@ function MfaCard() {
       notify.error(t(SETTINGS_KEYS.security.mfa.errors.setupFailed));
     }
   }
-
-  // Only rendered once the status is KNOWN — see mfaStatus above.
-  const mfaAction = mfaEnabled ? (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() => setDisableOpen(true)}
-      disabled={isGuarding}
-      data-testid="mfa-disable"
-    >
-      {t(SETTINGS_KEYS.security.mfa.disable)}
-    </Button>
-  ) : (
-    <Button
-      size="sm"
-      onClick={handleStartSetup}
-      disabled={begin.isPending || isGuarding}
-      data-testid="mfa-setup"
-    >
-      <ShieldCheck data-icon="inline-start" />
-      {t(SETTINGS_KEYS.security.mfa.setup)}
-    </Button>
-  );
 
   return (
     <SettingsCard
@@ -193,7 +272,15 @@ function MfaCard() {
             />
           </div>
         ) : null}
-        {mfaStatus.isSuccess ? mfaAction : null}
+        {/* Only once the status is KNOWN — see mfaStatus above. */}
+        {mfaStatus.isSuccess ? (
+          <MfaAction
+            enabled={mfaEnabled}
+            busy={begin.isPending || isGuarding}
+            onSetUp={handleStartSetup}
+            onDisable={() => setDisableOpen(true)}
+          />
+        ) : null}
       </div>
 
       <RecordDrawer
@@ -204,8 +291,11 @@ function MfaCard() {
         content={MFA_SETUP_PROFILE}
         stacked
         saveLabel={t(SETTINGS_KEYS.security.mfa.verifyEnable)}
-        onSave={() => handleSubmitCode()}
-        saveDisabled={code.length < 6 || confirm.isPending}
+        onSave={() => void handleSubmitCode()}
+        savingLabel={t(SETTINGS_KEYS.security.stepUp.verifying)}
+        // Held while the code is checked: closing then would lose the recovery codes.
+        saveState={confirm.isPending ? 'saving' : 'idle'}
+        saveDisabled={code.length < 6 || isGuarding}
         saveTestId="mfa-verify"
         hideFooter={recoveryCodes !== null}
         testId="mfa-setup-dialog"
@@ -223,14 +313,14 @@ function MfaCard() {
             <DrawerField
               label={t(SETTINGS_KEYS.security.mfa.codeLabel)}
               htmlFor="mfa-code"
-              error={confirmError ?? undefined}
+              error={codeError ?? undefined}
             >
               <TotpCodeInput
                 id="mfa-code"
                 value={code}
                 onChange={setCode}
-                onComplete={handleSubmitCode}
-                invalid={!!confirmError}
+                onComplete={(value) => void handleSubmitCode(value)}
+                invalid={codeError !== null}
                 testId="mfa-code"
                 aria-label={t(SETTINGS_KEYS.security.mfa.codeAria)}
               />

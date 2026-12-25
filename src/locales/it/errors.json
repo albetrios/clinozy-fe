@@ -121,7 +121,8 @@
       "mfa": {
         "disableFailed": "Impossibile disattivare l'autenticazione a due fattori",
         "enableSuccess": "Autenticazione a due fattori attivata",
-        "disableSuccess": "Autenticazione a due fattori disattivata"
+        "disableSuccess": "Autenticazione a due fattori disattivata",
+        "alreadyOff": "L'autenticazione a due fattori era già disattivata"
       },
       "members": {
         "updateRoleFailed": "Impossibile aggiornare il ruolo",
@@ -147,7 +148,8 @@
         "revokeFailed": "Impossibile revocare la chiave API",
         "createSuccess": "Chiave API creata",
         "renameSuccess": "Chiave API rinominata",
-        "revokeSuccess": "Chiave API revocata"
+        "revokeSuccess": "Chiave API revocata",
+        "turnOnSuccess": "Chiave API attivata"
       },
       "sessions": {
         "signOutFailed": "Impossibile disconnettere quella sessione",

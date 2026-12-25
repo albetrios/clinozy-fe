@@ -33,7 +33,10 @@ export function useBeginMfaEnrollment() {
   });
 }
 
-/** Confirm enrollment with a TOTP code; refreshes status on success. */
+/**
+ * Confirm enrollment with a TOTP code; refreshes status on success. No error toast: the set-up
+ * drawer says a refused code under the code box, and a toast on top would say it twice.
+ */
 export function useConfirmMfaEnrollment() {
   return useAppMutation({
     mutationFn: (code: string) => api.confirmMfaEnrollment(code),
@@ -41,16 +44,21 @@ export function useConfirmMfaEnrollment() {
     successMessage: i18n.t(ERRORS_KEYS.frontend.hooks.mfa.enableSuccess, {
       ns: ERRORS_NS,
     }),
+    notifyOnError: false,
   });
 }
 
-/** Disable MFA; refreshes status on success. */
+/** Disable MFA; refreshes status on success, and says so when it was already off. */
 export function useDisableMfa() {
   return useAppMutation({
     mutationFn: () => api.disableMfa(),
     invalidateKeys: [mfaQueryKey],
-    successMessage: i18n.t(ERRORS_KEYS.frontend.hooks.mfa.disableSuccess, {
-      ns: ERRORS_NS,
-    }),
+    successMessage: (outcome) =>
+      i18n.t(
+        outcome === 'alreadyOff'
+          ? ERRORS_KEYS.frontend.hooks.mfa.alreadyOff
+          : ERRORS_KEYS.frontend.hooks.mfa.disableSuccess,
+        { ns: ERRORS_NS },
+      ),
   });
 }

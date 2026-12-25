@@ -53,7 +53,8 @@
       "scanHint": "Open Google Authenticator, 1Password, or another TOTP app and scan this code.",
       "errors": {
         "setupFailed": "Could not start setup. Please try again.",
-        "invalidCode": "That code didn’t match. Enter the current 6-digit code."
+        "invalidCode": "That code didn’t match. Scan the new QR code and try again.",
+        "setupExpired": "This setup expired, so here is a new QR code. Scan it, then enter the 6-digit code it shows."
       }
     },
     "passkeys": {
@@ -100,8 +101,12 @@
       "verify": "Verify",
       "verifying": "Verifying…",
       "invalid": "That didn’t match. Please try again.",
-      "passwordRequired": "This action needs your password or an authenticator code.",
-      "sendFailed": "We couldn't send the code. Please try again."
+      "setUpFirst": "This action needs two-factor authentication. Set it up first, then try again.",
+      "refusedAgain": "This action needs a stronger confirmation: your password, or a 2FA code from an app you added more than 3 days ago.",
+      "notSettled": "You added your authenticator app less than 3 days ago, so it can’t confirm this action yet. Try again once 3 days have passed.",
+      "sendFailed": "We couldn't send the code. Please try again.",
+      "sendWait_one": "A code went to this address a moment ago. We’ll send a fresh one in {{count}} second.",
+      "sendWait_other": "A code went to this address a moment ago. We’ll send a fresh one in {{count}} seconds."
     }
   },
   "dialog": {
@@ -291,6 +296,7 @@
     "integrations": {
       "searchPlaceholder": "Search API keys…",
       "webhookUrlPlaceholder": "https://example.com/hooks",
+      "webhookUrlInUse": "Another webhook already uses this URL. Edit that one, or enter a different URL.",
       "title": "Integrations",
       "description": "API keys and webhooks.",
       "descriptionApiKeysOnly": "API keys.",
@@ -302,6 +308,15 @@
       "apiKeysNoResultsDescription": "No API keys match your search.",
       "apiKeyFallback": "this API key",
       "addedOn": "added <1></1>",
+      "apiKeyNeverExpires": "never expires",
+      "apiKeyExpiresOn": "expires <1></1>",
+      "apiKeyExpiredOn": "expired <1></1>",
+      "apiKeyTurnedOff": "Turned off",
+      "apiKeyTurnOn": "Turn on",
+      "apiKeyTurnOnAria": "Turn on {{name}}",
+      "apiKeyTurnedOffNote": "A turned-off key does not work. Turn it on to use it again.",
+      "apiKeyExpiredNote": "An expired key no longer works. Create a new one, then revoke it.",
+      "apiKeyCreatorOutranks": "Made by someone with a higher role. Ask them to change it.",
       "createApiKey": "Create API key",
       "createApiKeyTitle": "Create an API key",
       "createApiKeyDescription": "Name the key, choose what it may do, and set how long it lasts.",
