@@ -2,6 +2,7 @@ import type * as SentryReact from '@sentry/react';
 import type { AnyRouter } from '@tanstack/react-router';
 
 import { platformConfig } from '@/core/config/env.ts';
+import { sentryReleaseName } from '@/lib/app-version.ts';
 import { getCspConnectSrcOrigin } from '@/lib/csp-api-origin.ts';
 import {
   scrubEventElementText,
@@ -163,7 +164,10 @@ export async function initSentry(router: AnyRouter): Promise<void> {
   Sentry.init({
     dsn: platformConfig.sentryDsn,
     environment: platformConfig.environment,
-    release: platformConfig.appVersion,
+    // The name the build uploaded its source maps under (vite.config.ts).
+    release: platformConfig.appBuildId
+      ? sentryReleaseName(platformConfig.appVersion, platformConfig.appBuildId)
+      : platformConfig.appVersion,
     enabled: true,
     integrations: buildIntegrations(Sentry, router, { recording }),
 

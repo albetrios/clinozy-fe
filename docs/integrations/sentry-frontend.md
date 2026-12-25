@@ -94,13 +94,13 @@ neither add nor stop it mid-session — so a changed answer reaches it at the ne
 
 ## Environment variables
 
-| Variable            | Where                             | Purpose                                             |
-| ------------------- | --------------------------------- | --------------------------------------------------- |
-| `VITE_SENTRY_DSN`   | GitHub Environment / `.env.local` | Client DSN — **required for any events**            |
-| `SENTRY_AUTH_TOKEN` | CI / local build only             | Upload source maps — only when a build asks¹        |
-| `SENTRY_ORG`        | CI / local build only             | Org slug for source map plugin                      |
-| `SENTRY_PROJECT`    | CI / local build only             | Project slug for source map plugin                  |
-| `VITE_APP_VERSION`  | Build                             | Release name in Sentry (matches source map release) |
+| Variable            | Where                             | Purpose                                      |
+| ------------------- | --------------------------------- | -------------------------------------------- |
+| `VITE_SENTRY_DSN`   | GitHub Environment / `.env.local` | Client DSN — **required for any events**     |
+| `SENTRY_AUTH_TOKEN` | CI / local build only             | Upload source maps — only when a build asks¹ |
+| `SENTRY_ORG`        | CI / local build only             | Org slug for source map plugin               |
+| `SENTRY_PROJECT`    | CI / local build only             | Project slug for source map plugin           |
+| `VITE_APP_VERSION`  | Build                             | First part of the Sentry release name        |
 
 ¹ The deploy workflow's `SENTRY_UPLOAD_SOURCEMAPS=true`, or `pnpm build --sentry`; a token in an
 env file alone uploads nothing ([sentry-sourcemaps.md](./sentry-sourcemaps.md)).
@@ -136,7 +136,9 @@ Use this table when configuring Sentry dashboards, alerts, and sampling.
 
 **Build context:** tag `app.build_id` from `VITE_APP_BUILD_ID`.
 
-**Release:** `VITE_APP_VERSION` — ties issues to deployed version + source maps.
+**Release:** `<VITE_APP_VERSION>+<VITE_APP_BUILD_ID>` (`sentryReleaseName`), the same name the
+source-map upload uses — ties issues to the deployed build, so one resolved in a release reopens
+when a later build reports it.
 
 ### Performance (transactions & spans)
 
@@ -245,7 +247,7 @@ When creating or tuning the Sentry project for this app:
 4. **Session Replay:** Enable + confirm masking meets your policy
 5. **Profiling:** Enable for browser profiling samples
 6. **Logs:** Enable Logs product for `consoleLoggingIntegration` output
-7. **Releases:** Match release name to `VITE_APP_VERSION`
+7. **Releases:** Named `<VITE_APP_VERSION>+<VITE_APP_BUILD_ID>` by the build and the browser alike
 8. **Source maps:** Follow [sentry-sourcemaps.md](./sentry-sourcemaps.md)
 9. **Inbound filters:** Optional — ignore browser extension noise in Sentry UI
 10. **Teams / ownership:** Route `organization_slug` tag filters to on-call

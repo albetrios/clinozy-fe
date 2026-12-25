@@ -8,6 +8,8 @@ import { notify, type NotifyOptions } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
+export { apiErrorReason } from '@/shared/errors/HttpError.ts';
+
 /**
  * Global error handler — reports errors to Sentry with user/organization context.
  * Only sends user.id for identification (no email/PII).
@@ -118,15 +120,6 @@ function readEnvelope(data: unknown): ApiErrorEnvelope {
     detail: typeof err.detail === 'string' ? err.detail : undefined,
     message: typeof body.message === 'string' ? body.message : undefined,
   };
-}
-
-/**
- * The machine-readable error `reason` code (clinozy-be error envelope) for
- * branching logic — e.g. mapping a specific failure to a field error. Returns
- * `undefined` when absent or the error is not an HTTP error.
- */
-export function apiErrorReason(error: unknown): string | undefined {
-  return isHttpError(error) ? readEnvelope(error.data).reason : undefined;
 }
 
 /**

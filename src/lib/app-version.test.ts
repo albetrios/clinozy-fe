@@ -1,4 +1,19 @@
-import { advertisedMinimumVersion, compareReleaseVersions } from './app-version.ts';
+import {
+  advertisedMinimumVersion,
+  compareReleaseVersions,
+  sentryReleaseName,
+} from './app-version.ts';
+
+describe('sentryReleaseName', () => {
+  it('names one release per build of a version', () => {
+    expect(sentryReleaseName('1.24.0', '1798-ab12')).toBe('1.24.0+1798-ab12');
+  });
+
+  it('falls back to 0.0.0 for a build without a version', () => {
+    expect(sentryReleaseName(undefined, '1798-ab12')).toBe('0.0.0+1798-ab12');
+    expect(sentryReleaseName('', '1798-ab12')).toBe('0.0.0+1798-ab12');
+  });
+});
 
 describe('compareReleaseVersions', () => {
   it.each([

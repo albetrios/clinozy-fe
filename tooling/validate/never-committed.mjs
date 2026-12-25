@@ -8,10 +8,9 @@
  *   git diff --cached --name-only --diff-filter=d | node tooling/validate/never-committed.mjs
  *
  * Prints each listed path that must not be committed and exits 1; exits 0 when there is none.
- * Tested by `never-committed.test.mjs`, the before-commit step included.
+ * Exits 2 when the check itself fails (it could not read the list), so a caller never mistakes a
+ * crash for a finding. Tested by `never-committed.test.mjs`, the before-commit step included.
  */
-import { readFileSync } from 'node:fs';
-
 import { isMain, parseCommandLine } from '../ci/script.mjs';
 
 /** The committed env template — the one `.env*` file that is tracked. */
@@ -57,15 +56,37 @@ export function neverCommittedPaths(paths) {
   return paths.filter((path) => isNeverCommitted(path));
 }
 
+/** The exit code when the check itself fails, apart from 1 (files found). */
+export const CHECK_FAILED_EXIT_CODE = 2;
+
+/**
+ * All of standard input, read as a stream. `readFileSync(0)` throws `EAGAIN` when stdin is a
+ * non-blocking pipe whose writer has not finished — a large `git diff` on a CI runner — while the
+ * stream waits for the data.
+ *
+ * @returns {Promise<string>}
+ */
+async function readStandardInput() {
+  if (process.stdin.isTTY) return '';
+  process.stdin.setEncoding('utf8');
+  let text = '';
+  for await (const chunk of process.stdin) text += chunk;
+  return text;
+}
+
 if (isMain(import.meta.url)) {
-  parseCommandLine(process.argv.slice(2));
-  const listed = process.stdin.isTTY ? '' : readFileSync(0, 'utf8');
-  const found = neverCommittedPaths(
-    listed
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean),
-  );
-  for (const path of found) console.log(path);
-  process.exitCode = found.length > 0 ? 1 : 0;
+  try {
+    parseCommandLine(process.argv.slice(2));
+    const found = neverCommittedPaths(
+      (await readStandardInput())
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean),
+    );
+    for (const path of found) console.log(path);
+    process.exitCode = found.length > 0 ? 1 : 0;
+  } catch (error) {
+    console.error(`never-committed: the check could not run: ${String(error)}`);
+    process.exitCode = CHECK_FAILED_EXIT_CODE;
+  }
 }

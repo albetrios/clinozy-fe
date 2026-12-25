@@ -50,7 +50,7 @@ jobs:
       # a `Merge ...` title is rejected.
       - name: Validate PR title (conventional commits)
         if: ${{ !startsWith(github.event.pull_request.title, 'Merge ') }}
-        uses: amannn/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50 # v6
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -132,11 +132,17 @@ jobs:
           # diff: every .env* but .env.example (deploys inject env from GitHub Environments),
           # .sentryclirc, the E2E auth-header cache and the Netlify CLI state. The one list is
           # tooling/validate/never-committed.mjs — the before-commit guard (step 8) reads it too.
-          # The script needs no dependencies, so the runner's own Node runs it.
-          if ! FOUND=$({ git diff --name-only "origin/${BASE_REF}...HEAD" 2>/dev/null || true; } \
-            | node tooling/validate/never-committed.mjs); then
+          # The script needs no dependencies, so the runner's own Node runs it. Exit 1 means
+          # files were found; any other failure is the check itself, reported as that.
+          STATUS=0
+          FOUND=$({ git diff --name-only "origin/${BASE_REF}...HEAD" 2>/dev/null || true; } \
+            | node tooling/validate/never-committed.mjs) || STATUS=$?
+          if [ "$STATUS" -eq 1 ]; then
             echo "::error::Files that must never be committed are in the PR diff: $FOUND"
             echo "Remove them from the branch. Only .env.example is committed; every other .env*, .sentryclirc, tests/e2e/.e2e-auth-headers.json and .netlify/state.json is gitignored."
+            exit 1
+          elif [ "$STATUS" -ne 0 ]; then
+            echo "::error::The never-committed check could not run (exit $STATUS); see its error above. Re-run the job."
             exit 1
           fi
 

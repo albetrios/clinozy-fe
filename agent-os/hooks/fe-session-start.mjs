@@ -367,6 +367,21 @@ function hookHealth() {
   return `\n- Hook pruning candidates (silent 30+ days / never fired): ${candidates.join(' ')} — review with \`pnpm agent-os:hooks:report\` (agent-os/hooks/README.md)`;
 }
 
+/**
+ * A line telling the agent to rename an agent session branch (claude/*, codex/*) before the first
+ * push — pre-push, the guard hook and the GitHub ruleset refuse one — or `''` on any other branch,
+ * or when git cannot answer.
+ */
+function agentBranchNote() {
+  const branch = spawnSync('git', ['symbolic-ref', '--short', '-q', 'HEAD'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+  });
+  const name = branch.status === 0 ? (branch.stdout || '').trim() : '';
+  if (!/^(?:claude|codex)\//.test(name)) return '';
+  return `\n- This session is on ${name}: rename it with \`git branch -m <type>/<short-description>\` before the first push — pre-push, the guard hook and GitHub refuse claude/* and codex/*.`;
+}
+
 async function sessionContext(source) {
   const requiredMajor = requiredNodeMajor();
   const node = provisionNode(requiredMajor);
@@ -379,6 +394,7 @@ async function sessionContext(source) {
   const githubCli = githubCliStatus();
   const gitleaks = gitleaksStatus();
   const health = hookHealth();
+  const branchNote = agentBranchNote();
   const provisioned = node.adequate && dependencies === 'installed' ? 'yes' : 'no';
   const nodeNote = node.adequate
     ? ''
@@ -386,7 +402,7 @@ async function sessionContext(source) {
   return [
     `clinozy-fe session ready (hooks from ${repositoryRoot}) — environment provisioned: ${provisioned}.`,
     `- Node ${node.version} (need >=${requiredMajor}) · deps ${dependencies} · gh ${githubCli} · mcp ${mcp} · gitleaks ${gitleaks}${nodeNote}${health}`,
-    `- Frontend: ${frontend}`,
+    `- Frontend: ${frontend}${branchNote}`,
     '- Dev: pnpm dev (Vite :5173) + clinozy-be on :3000. Bootstrap: pnpm setup:local. Gates: pnpm health (all phases) · pnpm tsc · pnpm lint · pnpm validate:tokens · pnpm validate:structure · pnpm validate:testids · pnpm validate:theme-axis · pnpm test',
     '- Skill-first: consult agent-os/skills/fe-skill-registry/SKILL.md, then the listed skill(s) for the files you change.',
     '',

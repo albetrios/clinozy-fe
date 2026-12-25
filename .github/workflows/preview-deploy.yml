@@ -41,7 +41,9 @@ env:
 jobs:
   deploy:
     name: Deploy or tear down the preview
+    # PREVIEW_DEPLOYS_ENABLED='false' pauses PR previews (see preview.yml).
     if: >-
+      vars.PREVIEW_DEPLOYS_ENABLED != 'false' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
@@ -108,7 +110,7 @@ jobs:
           persist-credentials: false
           path: site
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.HAS_NETLIFY == 'true' && steps.pull-request.outputs.action != 'none'
         with:
           node-version-file: site/.nvmrc

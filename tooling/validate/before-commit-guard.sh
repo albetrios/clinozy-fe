@@ -59,7 +59,13 @@ step_7() {
 # tooling/validate/never-committed.mjs, which the pr-governance CI guard reads too. Catches a
 # forced `git add -f` before it can leak a secret. A check that cannot run blocks the commit.
 step_8() {
-  STAGED_SECRETS=$(git diff --cached --name-only --diff-filter=d | node tooling/validate/never-committed.mjs) && return 0
+  STEP_8_STATUS=0
+  STAGED_SECRETS=$(git diff --cached --name-only --diff-filter=d | node tooling/validate/never-committed.mjs) || STEP_8_STATUS=$?
+  [ "$STEP_8_STATUS" -eq 0 ] && return 0
+  if [ "$STEP_8_STATUS" -ne 1 ]; then
+    echo "ERROR: the never-committed check could not run (exit $STEP_8_STATUS); see its error above."
+    return 1
+  fi
   echo "ERROR: these gitignored files hold secrets or machine state and must never be committed:"
   echo "$STAGED_SECRETS"
   echo "Unstage them (git restore --staged <file>). Provide real values via GitHub Environments (deploy) or your local .env.local."

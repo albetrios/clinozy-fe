@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  apiErrorReason,
   HttpError,
   isClientRefusal,
   isHttpError,
   isNotFound,
+  isRecordChanged,
   isUnauthorized,
 } from './HttpError.ts';
 
@@ -67,5 +69,31 @@ describe('HttpError — the response body stays out of telemetry (SEC-01)', () =
     expect(error.data).toEqual({ error: { detail: 'No contact matches Priya' } });
     expect(Object.keys(error)).not.toContain('data');
     expect(JSON.stringify({ ...error })).not.toContain('Priya');
+  });
+});
+
+describe('apiErrorReason', () => {
+  it('reads the refusal reason from the body', () => {
+    const error = new HttpError('x', 401, '/u', 'POST', {
+      error: { code: 'UNAUTHORIZED', reason: 'code_expired' },
+    });
+    expect(apiErrorReason(error)).toBe('code_expired');
+  });
+
+  it('is undefined without a reason or for a non-HTTP error', () => {
+    expect(apiErrorReason(new HttpError('x', 500, '/u', 'GET', {}))).toBeUndefined();
+    expect(apiErrorReason(new Error('x'))).toBeUndefined();
+  });
+});
+
+describe('isRecordChanged', () => {
+  const refused = (status: number, reason: string) =>
+    new HttpError('Conflict', status, '/app/x', 'PATCH', { error: { reason } });
+
+  it('spots a record_changed conflict, and only that reason', () => {
+    expect(isRecordChanged(refused(409, 'record_changed'))).toBe(true);
+    expect(isRecordChanged(refused(409, 'name_taken'))).toBe(false);
+    expect(isRecordChanged(refused(400, 'record_changed'))).toBe(false);
+    expect(isRecordChanged(new Error('x'))).toBe(false);
   });
 });

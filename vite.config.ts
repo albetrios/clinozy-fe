@@ -17,6 +17,7 @@ import { i18nBuild } from './plugins/i18n-build.ts';
 import { productIdentityHtml } from './plugins/product-identity-html.ts';
 import { securityTxt } from './plugins/security-txt.ts';
 import { versionJson } from './plugins/version-json.ts';
+import { sentryReleaseName } from './src/lib/app-version.ts';
 
 export default defineConfig(({ command, mode }) => {
   // A build is always a production build. With NODE_ENV=development exported in
@@ -161,7 +162,7 @@ export default defineConfig(({ command, mode }) => {
                 // <version>+<buildId> — unique per build so trunk builds don't
                 // collapse into one Sentry release (which would mix sourcemaps).
                 // The `environment` tag separates dev/prod.
-                name: `${env.VITE_APP_VERSION || '0.0.0'}+${buildId}`,
+                name: sentryReleaseName(env.VITE_APP_VERSION, buildId),
               },
               sourcemaps: {
                 filesToDeleteAfterUpload: ['./dist/assets/*.map'],

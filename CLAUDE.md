@@ -181,7 +181,7 @@ Colocated unit tests (`src/**/*.test.{ts,tsx}`), `tests/` for helpers, security,
 
 ## Git branch naming
 
-Working branches are `<type>/<short-description>`; `main` is the only long-lived branch (`.husky/pre-push`). A web session starts on a throwaway `claude/<slug>` branch: **rename it before the first push** (`git branch -m <type>/<short-description>`), because the cloud git proxy rejects every branch delete. The full rule and deriving the name: [`.github/CLAUDE.md`](.github/CLAUDE.md).
+Working branches are `<type>/<short-description>`; `main` is the only long-lived branch (`.husky/pre-push`). A web session starts on a throwaway `claude/<slug>` branch: **rename it before the first push** (`git branch -m <type>/<short-description>`): pre-push, the guard hook and a GitHub ruleset refuse `claude/*` and `codex/*` branches, and the cloud git proxy rejects every branch delete. The full rule and deriving the name: [`.github/CLAUDE.md`](.github/CLAUDE.md).
 
 ## Driving a pull request
 

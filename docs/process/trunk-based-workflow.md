@@ -50,13 +50,17 @@ is 2–5 kebab-case words (≤ 40 chars) matching the commit subject and PR titl
 `docs/american-spelling-organization`, `feat/billing-invoice-route`,
 `fix/org-slug-guard-refresh`.
 
-Claude Code web session branches (`claude/*`) are allowlisted as a **fallback**. A web session
-boots on a platform-generated `claude/<slug>` that carries no meaning; rename it with
+Agent session branches (`claude/*`, `codex/*`) are **refused**. A web session boots on a
+platform-generated `claude/<slug>` that carries no meaning; rename it with
 `git branch -m <type>/<short-description>` **before** the first push. The cloud git proxy does
 **not** pin a session to that branch — a push under any conventional name succeeds — but it does
 refuse every form of branch **delete** (403), so a `claude/*` branch that has already been pushed
-cannot be removed from inside the session. One-off bypass of the name check:
-`SKIP_BRANCH_CHECK=1 git push`. Enforced by [`.husky/pre-push`](../../.husky/pre-push) and the
+cannot be removed from inside the session. Three layers refuse one: `.husky/pre-push` will not push
+it, the guard hook (`agent-os/hooks/_fe-guard-rules.mjs`) denies creating, renaming to or pushing
+it, and the GitHub ruleset [`agent-branch-names.json`](../../.github/rulesets/agent-branch-names.json)
+refuses creating it on the server. One-off bypass of the local name check:
+`SKIP_BRANCH_CHECK=1 git push` (the ruleset still refuses an agent session branch). Enforced by
+[`.husky/pre-push`](../../.husky/pre-push) and the
 [`fe-git-branch-naming`](../../agent-os/rules/fe-git-branch-naming.mdc) rule (parity with clinozy-be).
 
 Hotfixes are **fix-forward on `main`** (no release branches) — see below.

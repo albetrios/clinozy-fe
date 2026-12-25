@@ -193,3 +193,17 @@ describe('PR previews and the development environment (H-1)', () => {
     expect(cleanup).not.toMatch(/environment:|netlify|secrets\./);
   });
 });
+
+describe('PREVIEW_DEPLOYS_ENABLED pauses PR previews', () => {
+  it("every preview job stops while the repository variable is 'false', and runs while it is unset", () => {
+    for (const [code, job] of [
+      [withoutComments(build), 'build'],
+      [withoutComments(build), 'closed'],
+      [withoutComments(deploy), 'deploy'],
+    ] as const) {
+      expect(jobBlock(code, job), job).toContain(
+        "vars.PREVIEW_DEPLOYS_ENABLED != 'false'",
+      );
+    }
+  });
+});

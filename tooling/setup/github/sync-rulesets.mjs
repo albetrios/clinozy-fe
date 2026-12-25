@@ -6,7 +6,9 @@
  *   - If a ruleset with the same `name` does not exist on the repo, it is POSTed.
  *   - If one with the same `name` already exists, it is PUT (full replace).
  *
- * Single trunk: the only committed ruleset targets `main` (`.github/rulesets/main.json`).
+ * Single trunk: the one protected branch is `main` (`.github/rulesets/main.json`); the other
+ * committed ruleset, `agent-branch-names.json`, refuses creating an agent session branch
+ * (claude/**, codex/**).
  *
  * Modes:
  *   - default      : create-or-update each committed ruleset on the remote.
