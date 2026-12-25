@@ -52,6 +52,11 @@ function isSearchShortcut(event: KeyboardEvent): boolean {
  * always open, 40px, without the "/" hint. Typing reaches the URL's `q` 300ms
  * after the last key — clearing reaches it at once — and a `q` changed
  * elsewhere (Back, a shared link) shows here.
+ *
+ * @remarks
+ * The URL answers late, and answers each query this box wrote: such an answer is never written
+ * back over the text, which may have moved on since. A change from elsewhere is adopted, and a
+ * query still waiting for its 300ms is dropped with it.
  */
 export function RoomSearch({
   placeholder,
@@ -70,31 +75,45 @@ export function RoomSearch({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const [text, setText] = useState(applied);
-  // The `q` this box last wrote, and the URL's `q` it last saw: a change it
-  // did not write came from elsewhere, so the box shows it.
-  const [written, setWritten] = useState(applied);
   const [seen, setSeen] = useState(applied);
+  /** The queries this box wrote that the URL has not shown yet, oldest first. */
+  const [sent, setSent] = useState<readonly string[]>([]);
+  /** How many times the box took a `q` from elsewhere: a query typed before the last is dropped. */
+  const [adoptions, setAdoptions] = useState(0);
   if (applied !== seen) {
     setSeen(applied);
-    if (applied !== written) {
-      setWritten(applied);
+    // The latest of a repeated query: the URL skips some, and an older one left behind would
+    // later pass a change from elsewhere for this box's own.
+    const echo = sent.lastIndexOf(applied);
+    setSent(echo === -1 ? [] : sent.slice(echo + 1));
+    if (echo === -1 && (queryOf(text, SEARCH_QUERY_MAX) ?? '') !== applied) {
       setText(applied);
+      setAdoptions(adoptions + 1);
     }
   }
   const write = (query: string) => {
-    setWritten(query);
+    // Already asked for: the URL would not change, so its answer would never come.
+    if (query === (sent.at(-1) ?? applied)) return;
+    setSent((before) => [...before, query]);
     patchSearch({ q: query === '' ? undefined : query });
   };
+  // The timer fires renders later: it writes with what the box knows then.
+  const latest = useRef({ write, adoptions });
+  useEffect(() => {
+    latest.current = { write, adoptions };
+  });
 
   const onType = (value: string) => {
     setText(value);
     clearTimeout(timer.current);
     const query = queryOf(value, SEARCH_QUERY_MAX) ?? '';
     if (query === '') {
-      if (written !== '') write('');
+      write('');
       return;
     }
-    timer.current = setTimeout(() => write(query), ROOM_SEARCH_DEBOUNCE_MS);
+    timer.current = setTimeout(() => {
+      if (latest.current.adoptions === adoptions) latest.current.write(query);
+    }, ROOM_SEARCH_DEBOUNCE_MS);
   };
 
   useEffect(() => () => clearTimeout(timer.current), []);
