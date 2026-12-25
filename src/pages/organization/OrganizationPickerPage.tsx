@@ -171,7 +171,7 @@ function OrganizationListError({
   refetch,
 }: {
   error: unknown;
-  refetch: () => unknown;
+  refetch: () => Promise<unknown>;
 }) {
   const { t } = useTranslation(AUTH_NS);
   useEffect(() => {
