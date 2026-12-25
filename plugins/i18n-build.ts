@@ -32,6 +32,30 @@ function loadNamespaceJson(uiLocale: string, ns: I18nNamespace): Record<string, 
   return {};
 }
 
+/**
+ * The part of the `settings` namespace the first paint needs: the dialog chrome, the nav
+ * and the Appearance panel (the root-mounted Appearance dialog). Every other panel loads
+ * with the Settings chunk. Both build modes ship this slice and nothing more.
+ */
+export function settingsShellOf(
+  settings: Record<string, unknown>,
+): Record<string, unknown> {
+  const { dialog, nav, panels } = settings;
+  return {
+    dialog,
+    nav,
+    panels: { appearance: (panels as Record<string, unknown> | undefined)?.appearance },
+  };
+}
+
+/**
+ * `@/locales/<locale>/settings.json?shell` — that file cut to {@link settingsShellOf}, for
+ * the multi-locale bootstrap. A plain JSON import of `panels` inlines every panel's copy
+ * (about 15 kB) into the entry chunk: a bundler cannot drop the unread keys of an object literal.
+ */
+export const SETTINGS_SHELL_QUERY = '?shell';
+const SETTINGS_SHELL_FILE = /\/src\/locales\/[^/]+\/settings\.json\?shell$/;
+
 /** `…/src/locales/<locale>/<namespace>.json`, separators normalised. */
 const LOCALE_FILE = /\/src\/locales\/([^/]+)\/([^/]+)\.json$/;
 
@@ -59,15 +83,9 @@ function renderSingleLocaleModule(bcp47: string): string {
       loadNamespaceJson(uiLocale, ns),
     ]),
   );
-  const { dialog, nav, panels } = loadNamespaceJson(
-    uiLocale,
-    I18N_NAMESPACES.settings,
+  namespaces.settings = settingsShellOf(
+    loadNamespaceJson(uiLocale, I18N_NAMESPACES.settings),
   );
-  namespaces.settings = {
-    dialog,
-    nav,
-    panels: { appearance: (panels as Record<string, unknown> | undefined)?.appearance },
-  };
   for (const ns of [I18N_NAMESPACES.auth, I18N_NAMESPACES.onboarding]) {
     namespaces[ns] = { manifest: loadNamespaceJson(uiLocale, ns).manifest };
   }
@@ -149,6 +167,15 @@ export function i18nBuild(options: I18nBuildPluginOptions = {}): Plugin {
       return undefined;
     },
     load(id) {
+      if (SETTINGS_SHELL_FILE.test(id.replaceAll('\\', '/'))) {
+        const file = id.slice(0, -SETTINGS_SHELL_QUERY.length);
+        this.addWatchFile(file);
+        const settings = JSON.parse(readFileSync(file, 'utf8')) as Record<
+          string,
+          unknown
+        >;
+        return `export default ${JSON.stringify(settingsShellOf(settings))};`;
+      }
       if (mode === 'single' && id === VIRTUAL_ID) {
         return renderSingleLocaleModule(bcp47);
       }
