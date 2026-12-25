@@ -69,7 +69,10 @@
       "membershipAlreadyExists": "Diese Person ist bereits in der Praxis.",
       "organizationSlugExists": "Diese Arbeitsbereichs-URL ist bereits vergeben. Wähle eine andere.",
       "disposableEmail": "Verwende eine dauerhafte E-Mail-Adresse – Wegwerfadressen werden nicht akzeptiert.",
-      "organizationReadOnly": "Schreibgeschützt — der Tarif dieser Klinik ist nicht aktiv. Wählen Sie einen Tarif, um Änderungen vorzunehmen."
+      "organizationReadOnly": "Schreibgeschützt — der Tarif dieser Klinik ist nicht aktiv. Wählen Sie einen Tarif, um Änderungen vorzunehmen.",
+      "subscriptionNotPastDue": "Für diesen Tarif ist keine Zahlung überfällig.",
+      "noOpenInvoice": "Es gibt keine offene Rechnung.",
+      "defaultCardInUse": "Ihr Tarif wird über diese Karte abgerechnet. Legen Sie zuerst eine andere Karte als Standard fest und entfernen Sie dann diese."
     }
   },
   "frontend": {

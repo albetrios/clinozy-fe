@@ -271,7 +271,22 @@
       "uploadLogo": "Carica logo",
       "uploading": "Caricamento…",
       "removeLogo": "Rimuovi",
-      "logoReadOnly": "Solo gli amministratori dell'organizzazione possono cambiare il logo."
+      "logoReadOnly": "Solo gli amministratori dell'organizzazione possono cambiare il logo.",
+      "transferTitle": "Trasferisci la proprietà",
+      "transferDescription": "Affida questa clinica a un altro membro attivo. Diventerà il proprietario e gestirà il piano; tu diventerai amministratore.",
+      "transferEmpty": "Nessun altro membro attivo può ancora subentrare. Invita prima qualcuno.",
+      "transferPick": "Nuovo proprietario",
+      "transferLoadFailed": "Impossibile caricare i membri. Riprova.",
+      "transferConfirmTitle": "Rendere {{name}} proprietario di {{clinic}}?",
+      "transferConfirmBody": "Diventi subito amministratore. Solo {{name}} può restituirti la proprietà.",
+      "transferred": "{{name}} è ora il proprietario",
+      "typeToConfirm": "Digita {{clinic}} per confermare",
+      "cancel": "Annulla",
+      "deleteTitle": "Elimina la clinica",
+      "deleteDescription": "Chiude la clinica per tutti i membri e annulla il piano. Non si può annullare.",
+      "deleteConfirmTitle": "Eliminare {{clinic}}?",
+      "deleteConfirmBody": "Tutti perdono subito l'accesso a pazienti, appuntamenti e pagamenti, e il piano viene annullato. Non si può annullare.",
+      "deleted": "{{clinic}} è stata eliminata"
     },
     "clinic": {
       "title": "Organizzazione · Clinica",
@@ -470,7 +485,13 @@
         "adding": "Caricamento…",
         "cardFallback": "Carta",
         "expires": "Scade il {{month}}/{{year}}",
-        "defaultBadge": "Predefinito"
+        "defaultBadge": "Predefinito",
+        "makeDefault": "Imposta come predefinita",
+        "madeDefault": "Il tuo piano ora viene addebitato su {{card}}",
+        "remove": "Rimuovi",
+        "removeTitle": "Rimuovere {{card}}?",
+        "removeBody": "Questa carta non sarà più salvata per questa clinica. Potrai aggiungerla di nuovo.",
+        "removed": "{{card}} rimossa"
       },
       "paymentForm": {
         "saveMethod": "Salva metodo di pagamento",

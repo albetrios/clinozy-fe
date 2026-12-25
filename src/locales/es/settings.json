@@ -271,7 +271,22 @@
       "uploadLogo": "Subir logotipo",
       "uploading": "Subiendo…",
       "removeLogo": "Quitar",
-      "logoReadOnly": "Solo los administradores de la organización pueden cambiar el logotipo."
+      "logoReadOnly": "Solo los administradores de la organización pueden cambiar el logotipo.",
+      "transferTitle": "Transferir la propiedad",
+      "transferDescription": "Entrega esta clínica a otro miembro activo. Pasará a ser el propietario y gestionará el plan; tú serás administrador.",
+      "transferEmpty": "Aún no hay otro miembro activo que pueda asumirla. Invita primero a alguien.",
+      "transferPick": "Nuevo propietario",
+      "transferLoadFailed": "No se pudieron cargar los miembros. Inténtalo de nuevo.",
+      "transferConfirmTitle": "¿Hacer a {{name}} propietario de {{clinic}}?",
+      "transferConfirmBody": "Pasas a ser administrador al instante. Solo {{name}} puede devolverte la propiedad.",
+      "transferred": "{{name}} es ahora el propietario",
+      "typeToConfirm": "Escribe {{clinic}} para confirmar",
+      "cancel": "Cancelar",
+      "deleteTitle": "Eliminar la clínica",
+      "deleteDescription": "Cierra la clínica para todos sus miembros y cancela su plan. No se puede deshacer.",
+      "deleteConfirmTitle": "¿Eliminar {{clinic}}?",
+      "deleteConfirmBody": "Todos pierden al instante el acceso a sus pacientes, citas y pagos, y el plan se cancela. No se puede deshacer.",
+      "deleted": "Se eliminó {{clinic}}"
     },
     "clinic": {
       "title": "Organización · Clínica",
@@ -470,7 +485,13 @@
         "adding": "Cargando…",
         "cardFallback": "Tarjeta",
         "expires": "Vence {{month}}/{{year}}",
-        "defaultBadge": "Predeterminado"
+        "defaultBadge": "Predeterminado",
+        "makeDefault": "Hacer predeterminada",
+        "madeDefault": "Tu plan se cobrará ahora en {{card}}",
+        "remove": "Quitar",
+        "removeTitle": "¿Quitar {{card}}?",
+        "removeBody": "Esta tarjeta dejará de estar guardada para esta clínica. Podrás volver a añadirla.",
+        "removed": "Se quitó {{card}}"
       },
       "paymentForm": {
         "saveMethod": "Guardar método de pago",

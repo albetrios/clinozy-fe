@@ -1607,7 +1607,11 @@
       "resubscribe": "Se réabonner",
       "trialEnds": "Votre essai se termine le {{date}}.",
       "pastDue": "Votre dernier paiement n’a pas abouti. Mettez à jour votre moyen de paiement pour conserver {{name}}.",
-      "incomplete": "Votre premier paiement n’a pas encore abouti."
+      "incomplete": "Votre premier paiement n’a pas encore abouti.",
+      "payNow": "Payer maintenant",
+      "paid": "Paiement reçu. Votre abonnement s'affichera comme actif dans un instant.",
+      "payFailed": "Le paiement n'a pas abouti. Essayez une autre carte.",
+      "payConfirm": "Votre banque vous demande de confirmer ce paiement. Terminez sur la page de Stripe."
     },
     "confirm": {
       "keep": "Garder {{name}}",

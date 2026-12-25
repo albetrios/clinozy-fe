@@ -104,6 +104,22 @@ export const billingPaymentSetupWireSchema = z.object({
   client_secret: z.string().nullable(),
 });
 
+/** Validates how a retried overdue payment went; a refusal is an answer, not an error. */
+export const billingPaymentRetryWireSchema = z.object({
+  status: z.enum(['paid', 'failed', 'requires_action']),
+  next_action_url: z.string().nullable(),
+  failure_message: z.string().optional(),
+});
+
+/** How a retried overdue payment went. */
+export type BillingPaymentRetry = {
+  status: 'paid' | 'failed' | 'requires_action';
+  /** Stripe's own page to confirm the payment on, for `requires_action`. */
+  nextActionUrl: string | null;
+  /** Why the card was refused, in the reader's language, for `failed`. */
+  failureMessage: string | null;
+};
+
 /** An invoice as the billing screens show it, with amounts parsed to numbers. */
 export type BillingInvoice = {
   id: string;

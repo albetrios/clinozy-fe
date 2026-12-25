@@ -1,7 +1,8 @@
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
 import {
+  authenticateViaEmailCodeAndLand,
   createTeamOrgAndOpenToday,
   navigateInApp,
   registerNewUserAndGoToToday,
@@ -10,6 +11,7 @@ import { byTestId, openAccountMenu, openSettingsHash } from '@/tests/utils/e2e-h
 import {
   createSessionViaEmailCode,
   pollInvitationTokenFromMailOutbox,
+  pollVerificationCodeFromMailOutbox,
   uniqueE2eEmail,
   verifyDatabaseConnection,
 } from '@/tests/utils/e2e-session.ts';
@@ -18,6 +20,74 @@ import { echoedInvitationToken } from '@/tests/utils/e2e-verification-code.ts';
 
 const HOST = 'http://localhost:3000';
 const API = `${HOST}/api/v1`;
+
+/**
+ * Invites `email` through the Users room's "New user" — the members surface (D17) — and answers
+ * its roster row and `accept`, which joins the clinic as the invitee over the API. The add-member
+ * answer carries the invitation id, and the raw token where clinozy-be echoes it; elsewhere the
+ * token is read from the email.
+ */
+async function inviteFromUsersRoom(
+  page: Page,
+  { slug, email }: { slug: string; email: string },
+): Promise<{ row: Locator; accept: (invitee: APIRequestContext) => Promise<void> }> {
+  await navigateInApp(page, `/organization/${slug}/users/create`);
+  await expect(page.getByTestId('user-drawer')).toBeVisible({ timeout: 10_000 });
+  await byTestId(page, 'user-drawer-email').fill(email);
+  const invite = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      response.url().includes('/tenancy/organization/memberships'),
+    { timeout: 15_000 },
+  );
+  await byTestId(page, 'user-drawer-save').click();
+  const invited = await invite;
+  expect(invited.status()).toBe(200);
+  const row = page.getByTestId('users-team-table-row').filter({ hasText: email });
+  await expect(row).toHaveCount(1, { timeout: 15_000 });
+
+  const { data } = (await invited.json()) as { data: { invitation: { id: string } } };
+  const token =
+    (await echoedInvitationToken(invited)) ??
+    (await pollInvitationTokenFromMailOutbox(email));
+  return {
+    row,
+    accept: async (inviteeApi) => {
+      const invitee = await createSessionViaEmailCode(inviteeApi, email);
+      const accept = await inviteeApi.post(
+        `${API}/tenancy/membership-invitations/${data.invitation.id}/accept`,
+        {
+          // An accept is a write that requires its idempotency key (the `I` column of
+          // docs/routes.txt); without one clinozy-be answers 422.
+          headers: bearerHeaders(invitee.accessToken, true),
+          data: { token },
+        },
+      );
+      expect(accept.ok(), `accept failed: ${accept.status()}`).toBe(true);
+    },
+  };
+}
+
+/**
+ * Runs `act`, which clinozy-be answers with "confirm it's you", and passes that box with the
+ * emailed code — the one check every account has. The code to enter is the one sent after `act`.
+ */
+async function withStepUp(
+  page: Page,
+  email: string,
+  act: () => Promise<void>,
+): Promise<void> {
+  const signInCode = await pollVerificationCodeFromMailOutbox(email);
+  await act();
+  await expect(page.getByTestId('step-up-sent-to')).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(() => pollVerificationCodeFromMailOutbox(email), { timeout: 20_000 })
+    .not.toBe(signInCode);
+  await page
+    .getByTestId('step-up-code')
+    .fill(await pollVerificationCodeFromMailOutbox(email));
+  await page.getByTestId('step-up-submit').click();
+}
 
 /**
  * Organization lifecycle edges beyond create/switch: rename, member role
@@ -114,50 +184,15 @@ test.describe('Organization lifecycle — rename, role change, removal', () => {
       // A new clinic's Free plan holds only the owner's seat: give it room to invite.
       await grantInvitableSeats(slug);
 
-      // Invite through the Users room's "New user" — the members surface (D17).
-      await navigateInApp(page, `/organization/${slug}/users/create`);
-      await expect(page.getByTestId('user-drawer')).toBeVisible({ timeout: 10_000 });
-      await byTestId(page, 'user-drawer-email').fill(inviteeEmail);
-      const invite = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          response.url().includes('/tenancy/organization/memberships'),
-        { timeout: 15_000 },
-      );
-      await byTestId(page, 'user-drawer-save').click();
-      const invited = await invite;
-      expect(invited.status()).toBe(200);
-      const row = page
-        .getByTestId('users-team-table-row')
-        .filter({ hasText: inviteeEmail });
-      await expect(row).toHaveCount(1, { timeout: 15_000 });
-
-      // Accept via API as the invitee. The add-member answer carries the invitation id, and
-      // the raw token where clinozy-be echoes it; elsewhere the token is read from the email.
-      const invitedBody = (await invited.json()) as {
-        data: { invitation: { id: string } };
-      };
-      const invitationId = invitedBody.data.invitation.id;
-      const invitationToken =
-        (await echoedInvitationToken(invited)) ??
-        (await pollInvitationTokenFromMailOutbox(inviteeEmail));
+      const invited = await inviteFromUsersRoom(page, { slug, email: inviteeEmail });
       inviteeApi = await playwright.request.newContext({ baseURL: HOST });
-      const invitee = await createSessionViaEmailCode(inviteeApi, inviteeEmail);
-      const accept = await inviteeApi.post(
-        `${API}/tenancy/membership-invitations/${invitationId}/accept`,
-        {
-          // An accept is a write that requires its idempotency key (the `I` column of
-          // docs/routes.txt); without one clinozy-be answers 422.
-          headers: bearerHeaders(invitee.accessToken, true),
-          data: { token: invitationToken },
-        },
-      );
-      expect(accept.ok(), `accept failed: ${accept.status()}`).toBe(true);
+      await invited.accept(inviteeApi);
 
       // Owner promotes the member to Admin from their drawer — on the roster read after the
       // accept. A remount alone keeps the cached roster while it is fresh, and a drawer opened
       // on the invitee's row saves with its old `updated_at`: clinozy-be refuses that as
       // `record_changed` (the stale-save guard), so the page loads the roster again.
+      const row = invited.row;
       await page.reload();
       await expect(row).toHaveCount(1, { timeout: 15_000 });
       await expect(row).not.toContainText(/invited/i, { timeout: 15_000 });
@@ -180,5 +215,57 @@ test.describe('Organization lifecycle — rename, role change, removal', () => {
     } finally {
       await inviteeApi?.dispose();
     }
+  });
+
+  test('the owner hands the clinic to a member, then has nothing left to hand over', async ({
+    page,
+    playwright,
+  }) => {
+    test.setTimeout(180_000);
+    const memberEmail = uniqueE2eEmail('lifecycle-heir');
+    const inviteeApi = await playwright.request.newContext({ baseURL: HOST });
+    try {
+      const { email } = await authenticateViaEmailCodeAndLand(page);
+      const { slug, name } = await createTeamOrgAndOpenToday(page);
+      await grantInvitableSeats(slug);
+      const invited = await inviteFromUsersRoom(page, { slug, email: memberEmail });
+      await invited.accept(inviteeApi);
+
+      await page.goto(`/organization/${slug}/today#settings/organization/general`);
+      const transfer = page.getByTestId('org-transfer');
+      await transfer.getByRole('radio').filter({ hasText: memberEmail }).click();
+      await page.getByTestId('org-transfer-open').click();
+      await expect(page.getByTestId('org-transfer-confirm')).toBeDisabled();
+      await page.getByTestId('org-transfer-typed').fill(name);
+      await withStepUp(page, email, () =>
+        page.getByTestId('org-transfer-confirm').click(),
+      );
+
+      // An Admin now: both owner-only cards leave the open page, which stays usable.
+      await expect(transfer).toHaveCount(0, { timeout: 15_000 });
+      await expect(page.getByTestId('org-delete')).toHaveCount(0);
+      await expect(page.getByTestId('org-name')).toBeEnabled();
+    } finally {
+      await inviteeApi.dispose();
+    }
+  });
+
+  test('the owner deletes the clinic and lands outside it', async ({ page }) => {
+    test.setTimeout(150_000);
+    const { email } = await authenticateViaEmailCodeAndLand(page);
+    const { slug, name } = await createTeamOrgAndOpenToday(page);
+
+    await openSettingsHash(page, 'organization', 'general');
+    await page.getByTestId('org-delete-open').click();
+    await expect(page.getByTestId('org-delete-confirm')).toBeDisabled();
+    await page.getByTestId('org-delete-typed').fill(name);
+    await withStepUp(page, email, () => page.getByTestId('org-delete-confirm').click());
+
+    await expect(page).not.toHaveURL((url) => url.pathname.split('/')[2] === slug, {
+      timeout: 20_000,
+    });
+    // Gone for good: its address no longer opens it.
+    await page.goto(`/organization/${slug}/today`);
+    await expect(page.getByTestId('today-page')).toHaveCount(0);
   });
 });

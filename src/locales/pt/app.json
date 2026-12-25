@@ -1607,7 +1607,11 @@
       "resubscribe": "Assinar novamente",
       "trialEnds": "Seu teste termina em {{date}}.",
       "pastDue": "Seu último pagamento não foi concluído. Atualize sua forma de pagamento para manter o {{name}}.",
-      "incomplete": "Seu primeiro pagamento ainda não foi concluído."
+      "incomplete": "Seu primeiro pagamento ainda não foi concluído.",
+      "payNow": "Pagar agora",
+      "paid": "Pagamento recebido. Seu plano aparecerá como ativo em instantes.",
+      "payFailed": "O pagamento não foi concluído. Tente outro cartão.",
+      "payConfirm": "Seu banco pede que você confirme este pagamento. Conclua na página da Stripe."
     },
     "confirm": {
       "keep": "Manter {{name}}",

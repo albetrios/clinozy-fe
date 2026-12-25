@@ -267,7 +267,22 @@
       "uploadLogo": "Logo hochladen",
       "uploading": "Wird hochgeladen…",
       "removeLogo": "Entfernen",
-      "logoReadOnly": "Nur Administratoren der Organisation können das Logo ändern."
+      "logoReadOnly": "Nur Administratoren der Organisation können das Logo ändern.",
+      "transferTitle": "Inhaberschaft übertragen",
+      "transferDescription": "Übergeben Sie diese Klinik an ein anderes aktives Mitglied. Es wird Inhaber und verwaltet den Tarif; Sie werden Administrator.",
+      "transferEmpty": "Noch kann kein anderes aktives Mitglied übernehmen. Laden Sie zuerst jemanden ein.",
+      "transferPick": "Neuer Inhaber",
+      "transferLoadFailed": "Die Mitglieder konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+      "transferConfirmTitle": "{{name}} zum Inhaber von {{clinic}} machen?",
+      "transferConfirmBody": "Sie werden sofort Administrator. Nur {{name}} kann die Inhaberschaft zurückgeben.",
+      "transferred": "{{name}} ist jetzt Inhaber",
+      "typeToConfirm": "Geben Sie zur Bestätigung {{clinic}} ein",
+      "cancel": "Abbrechen",
+      "deleteTitle": "Klinik löschen",
+      "deleteDescription": "Schließt die Klinik für alle Mitglieder und kündigt den Tarif. Das lässt sich nicht rückgängig machen.",
+      "deleteConfirmTitle": "{{clinic}} löschen?",
+      "deleteConfirmBody": "Alle verlieren sofort den Zugriff auf Patienten, Termine und Zahlungen, und der Tarif wird gekündigt. Das lässt sich nicht rückgängig machen.",
+      "deleted": "{{clinic}} wurde gelöscht"
     },
     "clinic": {
       "title": "Organisation · Klinik",
@@ -465,7 +480,13 @@
         "adding": "Wird geladen…",
         "cardFallback": "Karte",
         "expires": "Gültig bis {{month}}/{{year}}",
-        "defaultBadge": "Standard"
+        "defaultBadge": "Standard",
+        "makeDefault": "Als Standard festlegen",
+        "madeDefault": "Ihr Tarif wird jetzt über {{card}} abgerechnet",
+        "remove": "Entfernen",
+        "removeTitle": "{{card}} entfernen?",
+        "removeBody": "Diese Karte wird für diese Klinik nicht mehr gespeichert. Sie können sie später wieder hinzufügen.",
+        "removed": "{{card}} entfernt"
       },
       "paymentForm": {
         "saveMethod": "Zahlungsmethode speichern",

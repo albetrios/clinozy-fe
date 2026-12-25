@@ -1607,7 +1607,11 @@
       "resubscribe": "Volver a suscribirse",
       "trialEnds": "Tu prueba termina el {{date}}.",
       "pastDue": "Tu último pago no se completó. Actualiza tu método de pago para conservar {{name}}.",
-      "incomplete": "Tu primer pago aún no se ha completado."
+      "incomplete": "Tu primer pago aún no se ha completado.",
+      "payNow": "Pagar ahora",
+      "paid": "Pago recibido. Tu plan aparecerá activo en un momento.",
+      "payFailed": "El pago no se completó. Prueba con otra tarjeta.",
+      "payConfirm": "Tu banco te pide confirmar este pago. Complétalo en la página de Stripe."
     },
     "confirm": {
       "keep": "Mantener {{name}}",

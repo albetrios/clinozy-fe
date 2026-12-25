@@ -1,1 +1,5 @@
-export { useBillingPaymentMethods } from './useBillingPaymentMethods.ts';
+export {
+  useBillingPaymentMethods,
+  useMakeDefaultPaymentMethod,
+  useRemovePaymentMethod,
+} from './useBillingPaymentMethods.ts';

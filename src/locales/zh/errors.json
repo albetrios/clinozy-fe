@@ -69,7 +69,10 @@
       "membershipAlreadyExists": "此人已在诊所中。",
       "organizationSlugExists": "该工作空间 URL 已被占用，请选择其他 URL。",
       "disposableEmail": "请使用长期有效的邮箱地址——不接受一次性邮箱。",
-      "organizationReadOnly": "只读——此诊所的方案未生效。请选择方案后再进行更改。"
+      "organizationReadOnly": "只读——此诊所的方案未生效。请选择方案后再进行更改。",
+      "subscriptionNotPastDue": "此套餐没有逾期付款。",
+      "noOpenInvoice": "没有未付账单。",
+      "defaultCardInUse": "您的套餐从此卡扣款。请先将另一张卡设为默认，再移除此卡。"
     }
   },
   "frontend": {

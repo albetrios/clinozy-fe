@@ -85,8 +85,53 @@ async function navigationFallback(): Promise<Response> {
   );
 }
 
+/** How long a page load waits for the network before the precached shell opens instead. */
+const NAVIGATION_PATIENCE_MS = 2_000;
+
+/**
+ * Page loads that wait for the network however long it takes, because a shell of an
+ * older release would do harm:
+ * - `/callback/<provider>` spends a one-time code at boot; an older shell can reload onto
+ *   the new release (core/version) halfway through, and the code is gone.
+ * - `/accept-invite/<id>` carries a single-use token and accepts it at boot, for the same reason.
+ * - a reload is how a tab moves to the new release, and it is tried once per release.
+ */
+function needsDeployedShell(request: Request): boolean {
+  const { pathname } = new URL(request.url);
+  return (
+    request.cache !== 'default' ||
+    pathname.startsWith('/callback/') ||
+    pathname.startsWith('/accept-invite/')
+  );
+}
+
+// A slow network is not a failed one: the fetch neither answers nor rejects, and the
+// person looks at a blank tab (over 7 s on a sign-in visit). So the
+// precached shell opens once the patience runs out; core/version moves it to the newest
+// release if it is an older one. With no shell cached there is nothing to do but wait.
+async function answerNavigation(request: Request): Promise<Response> {
+  const network = fetch(request);
+  if (!needsDeployedShell(request)) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const outOfPatience = new Promise<Response | undefined>((resolve) => {
+      timer = setTimeout(
+        () => resolve(matchPrecache('index.html')),
+        NAVIGATION_PATIENCE_MS,
+      );
+    });
+    const settled = network.then(
+      () => undefined,
+      () => undefined,
+    );
+    const shell = await Promise.race([settled, outOfPatience]);
+    clearTimeout(timer);
+    if (shell) return shell;
+  }
+  return network.catch(navigationFallback);
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).catch(navigationFallback));
+    event.respondWith(answerNavigation(event.request));
   }
 });

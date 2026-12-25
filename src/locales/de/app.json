@@ -1586,7 +1586,11 @@
       "resubscribe": "Wieder abonnieren",
       "trialEnds": "Ihre Testphase endet am {{date}}.",
       "pastDue": "Ihre letzte Zahlung ist nicht durchgegangen. Aktualisieren Sie Ihre Zahlungsmethode, um {{name}} zu behalten.",
-      "incomplete": "Ihre erste Zahlung ist noch nicht durchgegangen."
+      "incomplete": "Ihre erste Zahlung ist noch nicht durchgegangen.",
+      "payNow": "Jetzt bezahlen",
+      "paid": "Zahlung erhalten. Ihr Tarif wird gleich als aktiv angezeigt.",
+      "payFailed": "Die Zahlung ist fehlgeschlagen. Versuchen Sie eine andere Karte.",
+      "payConfirm": "Ihre Bank verlangt eine Bestätigung dieser Zahlung. Schließen Sie sie auf der Stripe-Seite ab."
     },
     "confirm": {
       "keep": "{{name}} behalten",

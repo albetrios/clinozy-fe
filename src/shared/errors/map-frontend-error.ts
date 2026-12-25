@@ -74,6 +74,9 @@ const REASON_TO_ERRORS_KEY: Record<string, string> = {
   membership_already_exists: ERRORS_KEYS.api.reasons.membershipAlreadyExists,
   organization_slug_exists: ERRORS_KEYS.api.reasons.organizationSlugExists,
   disposable_email: ERRORS_KEYS.api.reasons.disposableEmail,
+  subscription_not_past_due: ERRORS_KEYS.api.reasons.subscriptionNotPastDue,
+  no_open_invoice: ERRORS_KEYS.api.reasons.noOpenInvoice,
+  default_card_in_use: ERRORS_KEYS.api.reasons.defaultCardInUse,
   // A clinic write refused because the clinic's plan is not active (403). Any other 403 keeps
   // the server's detail or the generic permission message.
   [ORGANIZATION_READ_ONLY_REASON]: ERRORS_KEYS.api.reasons.organizationReadOnly,

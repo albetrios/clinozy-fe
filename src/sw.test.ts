@@ -36,8 +36,12 @@ async function loadWorker() {
 }
 
 /** Dispatches a fetch event; resolves with what the worker answered, or undefined if it passed. */
-function dispatchFetch(listeners: Map<string, Listener>, mode: RequestMode) {
-  const request = { mode, url: `${ORIGIN}/login?redirect=%2F` };
+function dispatchFetch(
+  listeners: Map<string, Listener>,
+  mode: RequestMode,
+  { path = '/login?redirect=%2F', cache = 'default' as RequestCache } = {},
+) {
+  const request = { mode, cache, url: `${ORIGIN}${path}` };
   const respondWith = vi.fn();
   listeners.get('fetch')?.({ request, respondWith });
   const answer = respondWith.mock.calls[0]?.[0] as Promise<Response> | undefined;
@@ -111,6 +115,71 @@ describe('service worker', () => {
       const { answer } = dispatchFetch(listeners, 'navigate');
 
       await expect(answer?.then((response) => response.status)).resolves.toBe(503);
+    });
+
+    describe('on a network that does not answer', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      /** Opens a page whose network answer comes only when `deliver` is called. */
+      async function openPage(options?: { path?: string; cache?: RequestCache }) {
+        const { listeners } = await loadWorker();
+        let deliver!: (response: Response) => void;
+        vi.mocked(globalThis.fetch).mockReturnValue(
+          new Promise((resolve) => {
+            deliver = resolve;
+          }),
+        );
+        const shown = vi.fn<(body: string) => void>();
+        const { answer } = dispatchFetch(listeners, 'navigate', options);
+        void answer?.then((response) => response.text()).then(shown);
+        return { deliver, shown };
+      }
+
+      it('opens the precached app shell after two seconds', async () => {
+        precached({ 'index.html': 'precached shell' });
+        const { shown } = await openPage();
+
+        await vi.advanceTimersByTimeAsync(1_999);
+        expect(shown).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(shown).toHaveBeenCalledExactlyOnceWith('precached shell');
+      });
+
+      it.each([
+        ['with no shell cached', {}, undefined],
+        [
+          'on a sign-in callback, whose code works once',
+          { 'index.html': 'precached shell' },
+          { path: '/callback/google?code=abc' },
+        ],
+        [
+          'on an invitation link, whose token works once',
+          { 'index.html': 'precached shell' },
+          { path: '/accept-invite/inv_1?token=abc' },
+        ],
+        [
+          'on a reload, which is after the newest release',
+          { 'index.html': 'precached shell' },
+          { cache: 'no-cache' as RequestCache },
+        ],
+      ])('keeps waiting %s', async (_case, entries, options) => {
+        precached(entries);
+        const { deliver, shown } = await openPage(options);
+
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(shown).not.toHaveBeenCalled();
+        deliver(new Response('deployed shell'));
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(shown).toHaveBeenCalledExactlyOnceWith('deployed shell');
+      });
     });
 
     it('leaves every other request to the registered routes', async () => {

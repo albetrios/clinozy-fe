@@ -69,7 +69,10 @@
       "membershipAlreadyExists": "Questa persona è già nella clinica.",
       "organizationSlugExists": "Questo URL dello spazio è già in uso. Scegline un altro.",
       "disposableEmail": "Usa un indirizzo email permanente: quelli usa e getta non sono accettati.",
-      "organizationReadOnly": "Sola lettura — il piano di questa clinica non è attivo. Scegli un piano per apportare modifiche."
+      "organizationReadOnly": "Sola lettura — il piano di questa clinica non è attivo. Scegli un piano per apportare modifiche.",
+      "subscriptionNotPastDue": "Questo piano non ha pagamenti scaduti.",
+      "noOpenInvoice": "Non ci sono fatture da pagare.",
+      "defaultCardInUse": "Il tuo piano viene addebitato su questa carta. Imposta prima un'altra carta come predefinita, poi rimuovi questa."
     }
   },
   "frontend": {

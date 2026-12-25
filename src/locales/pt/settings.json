@@ -271,7 +271,22 @@
       "uploadLogo": "Enviar logo",
       "uploading": "Enviando…",
       "removeLogo": "Remover",
-      "logoReadOnly": "Apenas administradores da organização podem alterar o logo."
+      "logoReadOnly": "Apenas administradores da organização podem alterar o logo.",
+      "transferTitle": "Transferir a propriedade",
+      "transferDescription": "Passe esta clínica para outro membro ativo. Ele passa a ser o proprietário e gere o plano; você passa a administrador.",
+      "transferEmpty": "Ainda não há outro membro ativo que possa assumir. Convide alguém primeiro.",
+      "transferPick": "Novo proprietário",
+      "transferLoadFailed": "Não foi possível carregar os membros. Tente novamente.",
+      "transferConfirmTitle": "Tornar {{name}} proprietário de {{clinic}}?",
+      "transferConfirmBody": "Você passa a administrador imediatamente. Só {{name}} pode devolver a propriedade.",
+      "transferred": "{{name}} é agora o proprietário",
+      "typeToConfirm": "Digite {{clinic}} para confirmar",
+      "cancel": "Cancelar",
+      "deleteTitle": "Excluir a clínica",
+      "deleteDescription": "Fecha a clínica para todos os membros e cancela o plano. Não é possível desfazer.",
+      "deleteConfirmTitle": "Excluir {{clinic}}?",
+      "deleteConfirmBody": "Todos perdem imediatamente o acesso a pacientes, consultas e pagamentos, e o plano é cancelado. Não é possível desfazer.",
+      "deleted": "{{clinic}} foi excluída"
     },
     "clinic": {
       "title": "Organização · Clínica",
@@ -470,7 +485,13 @@
         "adding": "Carregando…",
         "cardFallback": "Cartão",
         "expires": "Vence em {{month}}/{{year}}",
-        "defaultBadge": "Padrão"
+        "defaultBadge": "Padrão",
+        "makeDefault": "Tornar padrão",
+        "madeDefault": "Seu plano agora é cobrado em {{card}}",
+        "remove": "Remover",
+        "removeTitle": "Remover {{card}}?",
+        "removeBody": "Este cartão deixará de estar salvo para esta clínica. Você pode adicioná-lo de novo depois.",
+        "removed": "{{card}} removido"
       },
       "paymentForm": {
         "saveMethod": "Salvar forma de pagamento",

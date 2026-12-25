@@ -265,7 +265,22 @@
       "uploadLogo": "ロゴをアップロード",
       "uploading": "アップロード中…",
       "removeLogo": "削除",
-      "logoReadOnly": "ロゴを変更できるのは組織の管理者のみです。"
+      "logoReadOnly": "ロゴを変更できるのは組織の管理者のみです。",
+      "transferTitle": "所有権を譲渡",
+      "transferDescription": "このクリニックを別の有効なメンバーに引き継ぎます。相手がオーナーとなりプランを管理し、あなたは管理者になります。",
+      "transferEmpty": "引き継げる有効なメンバーがまだいません。先に招待してください。",
+      "transferPick": "新しいオーナー",
+      "transferLoadFailed": "メンバーを読み込めませんでした。もう一度お試しください。",
+      "transferConfirmTitle": "{{name}} さんを {{clinic}} のオーナーにしますか？",
+      "transferConfirmBody": "あなたはすぐに管理者になります。所有権を戻せるのは {{name}} さんだけです。",
+      "transferred": "{{name}} さんがオーナーになりました",
+      "typeToConfirm": "確認のため {{clinic}} と入力してください",
+      "cancel": "キャンセル",
+      "deleteTitle": "クリニックを削除",
+      "deleteDescription": "全メンバーに対してクリニックを閉鎖し、プランを解約します。元に戻せません。",
+      "deleteConfirmTitle": "{{clinic}} を削除しますか？",
+      "deleteConfirmBody": "全員が患者、予約、支払いにすぐアクセスできなくなり、プランは解約されます。元に戻せません。",
+      "deleted": "{{clinic}} を削除しました"
     },
     "clinic": {
       "title": "組織 · クリニック",
@@ -462,7 +477,13 @@
         "adding": "読み込み中…",
         "cardFallback": "カード",
         "expires": "有効期限 {{month}}/{{year}}",
-        "defaultBadge": "既定"
+        "defaultBadge": "既定",
+        "makeDefault": "デフォルトにする",
+        "madeDefault": "プランの請求先が {{card}} になりました",
+        "remove": "削除",
+        "removeTitle": "{{card}} を削除しますか？",
+        "removeBody": "このカードはこのクリニックに保存されなくなります。後で再度追加できます。",
+        "removed": "{{card}} を削除しました"
       },
       "paymentForm": {
         "saveMethod": "支払い方法を保存",

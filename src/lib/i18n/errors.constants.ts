@@ -97,6 +97,9 @@ export const ERRORS_KEYS = {
       organizationSlugExists: 'api.reasons.organizationSlugExists',
       disposableEmail: 'api.reasons.disposableEmail',
       organizationReadOnly: 'api.reasons.organizationReadOnly',
+      subscriptionNotPastDue: 'api.reasons.subscriptionNotPastDue',
+      noOpenInvoice: 'api.reasons.noOpenInvoice',
+      defaultCardInUse: 'api.reasons.defaultCardInUse',
     },
   },
   frontend: {

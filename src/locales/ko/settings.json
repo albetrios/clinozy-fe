@@ -265,7 +265,22 @@
       "uploadLogo": "로고 업로드",
       "uploading": "업로드 중…",
       "removeLogo": "제거",
-      "logoReadOnly": "조직 관리자만 로고를 변경할 수 있습니다."
+      "logoReadOnly": "조직 관리자만 로고를 변경할 수 있습니다.",
+      "transferTitle": "소유권 이전",
+      "transferDescription": "이 클리닉을 다른 활성 구성원에게 넘깁니다. 상대방이 소유자가 되어 요금제를 관리하고, 회원님은 관리자가 됩니다.",
+      "transferEmpty": "아직 넘겨받을 수 있는 다른 활성 구성원이 없습니다. 먼저 구성원을 초대하세요.",
+      "transferPick": "새 소유자",
+      "transferLoadFailed": "구성원을 불러오지 못했습니다. 다시 시도해 주세요.",
+      "transferConfirmTitle": "{{name}}님을 {{clinic}}의 소유자로 지정할까요?",
+      "transferConfirmBody": "회원님은 즉시 관리자가 됩니다. {{name}}님만 소유권을 되돌려줄 수 있습니다.",
+      "transferred": "{{name}}님이 이제 소유자입니다",
+      "typeToConfirm": "확인하려면 {{clinic}}을(를) 입력하세요",
+      "cancel": "취소",
+      "deleteTitle": "클리닉 삭제",
+      "deleteDescription": "모든 구성원에게 클리닉이 닫히고 요금제가 취소됩니다. 되돌릴 수 없습니다.",
+      "deleteConfirmTitle": "{{clinic}}을(를) 삭제할까요?",
+      "deleteConfirmBody": "모든 구성원이 환자, 예약, 결제에 즉시 접근할 수 없게 되며 요금제가 취소됩니다. 되돌릴 수 없습니다.",
+      "deleted": "{{clinic}}이(가) 삭제되었습니다"
     },
     "clinic": {
       "title": "조직 · 클리닉",
@@ -462,7 +477,13 @@
         "adding": "불러오는 중…",
         "cardFallback": "카드",
         "expires": "만료 {{month}}/{{year}}",
-        "defaultBadge": "기본"
+        "defaultBadge": "기본",
+        "makeDefault": "기본으로 설정",
+        "madeDefault": "이제 요금제가 {{card}}(으)로 청구됩니다",
+        "remove": "삭제",
+        "removeTitle": "{{card}}을(를) 삭제할까요?",
+        "removeBody": "이 카드는 더 이상 이 클리닉에 저장되지 않습니다. 나중에 다시 추가할 수 있습니다.",
+        "removed": "{{card}}이(가) 삭제되었습니다"
       },
       "paymentForm": {
         "saveMethod": "결제 수단 저장",

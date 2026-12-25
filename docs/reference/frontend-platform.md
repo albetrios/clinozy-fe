@@ -172,6 +172,11 @@ write path for API calls.
   the splash's offline hold (`AppSplashSlot`) when `navigator.onLine` is false,
   `OfflineIndicator` after boot, real errors and retries otherwise.
   `public/offline.html` is the last resort, for a worker with no shell cached.
+  A network that is only **slow** gets two seconds, then the same shell opens and
+  `core/version` moves it to the newest release if it is an older one. Three loads
+  wait for the network however long it takes: `/callback/<provider>` and
+  `/accept-invite/<id>`, whose one-time code or token an update reload would waste, and a
+  reload, which is how a tab reaches the new release.
   Precached files sit under revisioned cache keys (`?__WB_REVISION__=…`): look them
   up with `matchPrecache('<file>')`, never `caches.match('/<file>')`, which misses.
   Pinned by `src/sw.test.ts`.

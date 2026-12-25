@@ -1,5 +1,6 @@
 import * as billingApi from '@/shared/api/billing-api.ts';
 import { billingQueryKeys } from '@/shared/api/billing-query-keys.ts';
+import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -11,5 +12,25 @@ export function useBillingPaymentMethods(enabled = true) {
     enabled,
     // The card renders a QueryBoundary for exactly this failure.
     notifyOnError: false,
+  });
+}
+
+/** Makes a saved card the one the plan is charged to; the caller names the card in its toast. */
+export function useMakeDefaultPaymentMethod() {
+  const orgId = useOrganizationStore((s) => s.organizationId);
+  return useAppMutation({
+    mutationFn: (paymentMethodId: string) =>
+      billingApi.makeDefaultPaymentMethod(paymentMethodId),
+    invalidateKeys: [billingQueryKeys.paymentMethods(orgId)],
+  });
+}
+
+/** Removes a saved card; the caller names the card in its toast. */
+export function useRemovePaymentMethod() {
+  const orgId = useOrganizationStore((s) => s.organizationId);
+  return useAppMutation({
+    mutationFn: (paymentMethodId: string) =>
+      billingApi.removePaymentMethod(paymentMethodId),
+    invalidateKeys: [billingQueryKeys.paymentMethods(orgId)],
   });
 }

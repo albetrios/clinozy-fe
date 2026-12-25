@@ -21,6 +21,7 @@ import {
   acceptInvitation,
   createApiKey,
   createRole,
+  deleteOrganization,
   deleteRole,
   getMyPermissions,
   getRolePermissions,
@@ -38,6 +39,7 @@ import {
   revokeApiKey,
   revokeInvitation,
   toOrganizationPermissions,
+  transferOwnership,
   turnOnApiKey,
   updateMember,
   updateRole,
@@ -233,6 +235,17 @@ describe('organization-api memberships', () => {
     postMock.mockResolvedValue({ data: null });
     await leaveOrganization();
     expect(postMock).toHaveBeenCalledWith('/api/v1/tenancy/organization/leave', {});
+  });
+
+  it('transferOwnership names the new owner; deleteOrganization deletes the active one', async () => {
+    postMock.mockResolvedValue({ data: null });
+    await transferOwnership('usr_1');
+    await deleteOrganization();
+    expect(postMock).toHaveBeenCalledWith(
+      '/api/v1/tenancy/organization/transfer-ownership',
+      { new_owner_user_id: 'usr_1' },
+    );
+    expect(deleteMock).toHaveBeenCalledWith('/api/v1/tenancy/organization');
   });
 
   it('inviteMember POSTs email, role_ids and the clinic details', async () => {

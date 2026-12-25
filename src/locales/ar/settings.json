@@ -283,7 +283,22 @@
       "uploadLogo": "رفع شعار",
       "uploading": "جارٍ الرفع…",
       "removeLogo": "إزالة",
-      "logoReadOnly": "يمكن لمسؤولي المؤسسة فقط تغيير الشعار."
+      "logoReadOnly": "يمكن لمسؤولي المؤسسة فقط تغيير الشعار.",
+      "transferTitle": "نقل الملكية",
+      "transferDescription": "سلّم هذه العيادة إلى عضو نشط آخر. سيصبح المالك ويدير الخطة، وستصبح أنت مشرفًا.",
+      "transferEmpty": "لا يوجد عضو نشط آخر يمكنه تولي الملكية بعد. ادعُ شخصًا أولًا.",
+      "transferPick": "المالك الجديد",
+      "transferLoadFailed": "تعذر تحميل الأعضاء. يُرجى المحاولة مرة أخرى.",
+      "transferConfirmTitle": "هل تريد جعل {{name}} مالك {{clinic}}؟",
+      "transferConfirmBody": "ستصبح مشرفًا على الفور. لا يمكن إلا لـ {{name}} إعادة الملكية إليك.",
+      "transferred": "{{name}} هو المالك الآن",
+      "typeToConfirm": "اكتب {{clinic}} للتأكيد",
+      "cancel": "إلغاء",
+      "deleteTitle": "حذف العيادة",
+      "deleteDescription": "يغلق العيادة أمام جميع أعضائها ويلغي خطتها. لا يمكن التراجع عن ذلك.",
+      "deleteConfirmTitle": "هل تريد حذف {{clinic}}؟",
+      "deleteConfirmBody": "سيفقد الجميع فورًا الوصول إلى المرضى والمواعيد والمدفوعات، وستُلغى الخطة. لا يمكن التراجع عن ذلك.",
+      "deleted": "تم حذف {{clinic}}"
     },
     "clinic": {
       "title": "المؤسسة · العيادة",
@@ -485,7 +500,13 @@
         "adding": "جارٍ التحميل…",
         "cardFallback": "بطاقة",
         "expires": "تنتهي في {{month}}/{{year}}",
-        "defaultBadge": "افتراضية"
+        "defaultBadge": "افتراضية",
+        "makeDefault": "تعيين كافتراضية",
+        "madeDefault": "ستُحصَّل خطتك الآن من {{card}}",
+        "remove": "إزالة",
+        "removeTitle": "هل تريد إزالة {{card}}؟",
+        "removeBody": "لن تبقى هذه البطاقة محفوظة لهذه العيادة. يمكنك إضافتها مرة أخرى لاحقًا.",
+        "removed": "تمت إزالة {{card}}"
       },
       "paymentForm": {
         "saveMethod": "حفظ طريقة الدفع",

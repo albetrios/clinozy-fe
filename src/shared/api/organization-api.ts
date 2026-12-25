@@ -277,6 +277,24 @@ export async function leaveOrganization(): Promise<void> {
 }
 
 /**
+ * Hand the active organization to another active member (`POST /organization/transfer-ownership`):
+ * the owner only, after a recent step-up; the former owner becomes an Admin.
+ */
+export async function transferOwnership(newOwnerUserId: string): Promise<void> {
+  await apiClient.post<unknown>(`${ORG_API}/transfer-ownership`, {
+    new_owner_user_id: newOwnerUserId,
+  });
+}
+
+/**
+ * Delete the active organization (`DELETE /tenancy/organization`): the owner only, after a recent
+ * step-up. It closes for every member at once and its subscription is canceled.
+ */
+export async function deleteOrganization(): Promise<void> {
+  await apiClient.delete<unknown>(ORG_API);
+}
+
+/**
  * Invite a member by email (`POST /tenancy/organization/memberships`, `membership:create`,
  * team organizations only): clinozy-be creates an **invited** membership with the roles and any
  * clinic details given, and emails the invitee a link. The row joins the members list as

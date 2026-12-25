@@ -1586,7 +1586,11 @@
       "resubscribe": "Resubscribe",
       "trialEnds": "Your trial ends on {{date}}.",
       "pastDue": "Your last payment didn't go through. Update your payment method to keep {{name}}.",
-      "incomplete": "Your first payment hasn't gone through yet."
+      "incomplete": "Your first payment hasn't gone through yet.",
+      "payNow": "Pay now",
+      "paid": "Payment received. Your plan shows as active in a moment.",
+      "payFailed": "The payment didn't go through. Try another card.",
+      "payConfirm": "Your bank wants you to confirm this payment. Finish it on Stripe's page."
     },
     "confirm": {
       "keep": "Keep {{name}}",

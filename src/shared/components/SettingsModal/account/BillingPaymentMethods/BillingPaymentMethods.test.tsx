@@ -51,6 +51,8 @@ vi.mock('@/shared/hooks/useBillingPaymentMethods/index.ts', () => ({
     isLoading: false,
     isError: false,
   }),
+  useMakeDefaultPaymentMethod: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRemovePaymentMethod: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 import { BillingPaymentMethods } from './BillingPaymentMethods.tsx';
