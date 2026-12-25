@@ -229,15 +229,15 @@ describe('PatientPaymentsPage', () => {
     const user = userEvent.setup();
     renderSection(['payment:read']);
     await entryRow('PAY-5');
-    await user.click(await screen.findByTestId('patient-payments-table-select-all'));
     expect(
-      screen.queryByTestId('patient-payments-table-bulk-export'),
+      screen.queryByTestId('patient-payments-table-select-all'),
     ).not.toBeInTheDocument();
     act(() =>
       useOrganizationStore
         .getState()
         .setPermissions(['organization:read', 'payment:read', 'payment:export']),
     );
+    await user.click(await screen.findByTestId('patient-payments-table-select-all'));
     expect(
       await screen.findByTestId('patient-payments-table-bulk-export'),
     ).toBeInTheDocument();

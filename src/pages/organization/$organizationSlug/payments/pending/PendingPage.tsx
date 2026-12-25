@@ -352,7 +352,6 @@ export function PendingPage() {
           label={t(PAYMENTS_KEYS.tabs.pending)}
           recordsLabel={t(PAYMENTS_KEYS.pending.records)}
           fold
-          selectable
           minWidth={PENDING_MIN_WIDTH}
           onRowClick={(row) => openCredit(row.original)}
           getRowTone={(row) => pendingRowTone(row.original)}

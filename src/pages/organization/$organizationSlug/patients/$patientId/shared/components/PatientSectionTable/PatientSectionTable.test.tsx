@@ -149,9 +149,9 @@ describe('PatientSectionTable (KICKOFF §6.6 Section tables)', () => {
         .getState()
         .setPermissions(['organization:read', 'patient:read']);
     });
-    await user.click(await screen.findByTestId('patient-visits-table-select-all'));
+    expect(await screen.findAllByTestId('patient-visits-table-row')).toHaveLength(2);
     expect(
-      screen.queryByTestId('patient-visits-table-bulk-export'),
+      screen.queryByTestId('patient-visits-table-select-all'),
     ).not.toBeInTheDocument();
 
     act(() =>
@@ -159,17 +159,17 @@ describe('PatientSectionTable (KICKOFF §6.6 Section tables)', () => {
         .getState()
         .setPermissions(['organization:read', 'patient:read', 'patient:export']),
     );
+    await user.click(await screen.findByTestId('patient-visits-table-select-all'));
     expect(
       await screen.findByTestId('patient-visits-table-bulk-export'),
     ).toBeInTheDocument();
   });
 
-  it('offers no Export to a member without the export ability', async () => {
-    const user = userEvent.setup();
+  it('offers no Export, and no checkboxes, to a member without the export ability', async () => {
     renderInPatientFile(<VisitsProbe rows={VISITS} />, { role: 'front_desk' });
-    await user.click(await screen.findByTestId('patient-visits-table-select-all'));
+    expect(await screen.findAllByTestId('patient-visits-table-row')).toHaveLength(2);
     expect(
-      screen.queryByTestId('patient-visits-table-bulk-export'),
+      screen.queryByTestId('patient-visits-table-select-all'),
     ).not.toBeInTheDocument();
   });
 });

@@ -330,8 +330,8 @@ describe('access by the member’s codes (research §7)', () => {
     const probe = rowOf('P0 Probe offer');
     expect(within(probe).getByTestId('offers-row-action-pause')).toBeInTheDocument();
     expect(within(probe).queryByTestId('offers-row-action-delete')).toBeNull();
-    fireEvent.click(within(probe).getByRole('checkbox'));
-    expect(screen.queryByTestId('offers-table-bulk-export')).not.toBeInTheDocument();
+    // Nothing to do to several rows at once: no checkboxes either.
+    expect(within(probe).queryByRole('checkbox')).toBeNull();
   });
 
   it('gives a member with `organization:read` alone nothing to change', async () => {

@@ -168,7 +168,10 @@ export interface DataTableProps<TData extends RowData> {
   isRowActive?: (row: TableRow<TData>) => boolean;
   /** The row's actions, sticky at the inline end (their own line on a phone). */
   rowActions?: (row: TableRow<TData>) => readonly DataTableRowAction[];
-  /** Row selection with a bulk bar — from `md` only (D31). */
+  /**
+   * Row selection with a bulk bar — from `md` only (D31), and only with a bulk action to run:
+   * checkboxes that lead to an empty bar say a member may do what they may not.
+   */
   selectable?: boolean;
   bulkActions?: readonly DataTableBulkAction<TData>[];
   /** Infinite scroll over cursor pages (D7): wire a `useInfiniteQuery`. */
@@ -674,7 +677,8 @@ function DataTableInner<TData extends RowData>(props: DataTableProps<TData>) {
   const rows = table.getRowModel().rows;
   const body = tableEntries(rows, props.groups?.keyOf);
   const columns = table.getVisibleLeafColumns();
-  const selection = useTableSelection(table, rows, options.selectable && !isPhone);
+  const canSelect = options.selectable && (props.bulkActions?.length ?? 0) > 0;
+  const selection = useTableSelection(table, rows, canSelect && !isPhone);
   // The first page is loading and no row is here yet: the placeholder rows.
   const loadingEmpty = Boolean(props.loading) && rows.length === 0;
   const actions = useActionsSummary({
