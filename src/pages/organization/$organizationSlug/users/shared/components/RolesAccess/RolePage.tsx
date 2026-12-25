@@ -154,7 +154,7 @@ export function RolePage(props: RolePageProps) {
             data-testid="users-roles-back"
             className="text-foreground-soft size-10 flex-none rounded-xl p-0"
           >
-            <ChevronLeft className="size-4" />
+            <ChevronLeft className="size-4 rtl:rotate-180" />
           </Button>
         ) : null}
         <span

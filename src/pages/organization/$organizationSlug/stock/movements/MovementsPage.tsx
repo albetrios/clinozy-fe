@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import { personLetter } from '@/shared/components/Cells/PersonAvatar/index.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import {
@@ -50,7 +51,7 @@ function itemChoice(
   return {
     id: item.id,
     name: item.name,
-    initials: Array.from(item.name.trim())[0]?.toLocaleUpperCase() ?? '',
+    initials: personLetter(item.name),
     tone: category.tone ?? 'stone',
     role: `${displayId.stockItem(item.seq)} · ${category.label}`,
   };
