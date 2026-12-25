@@ -31,6 +31,9 @@ card below is a signed-in state; a guest never sees it.
 5. If that follow-up fails, the membership still stands: report the error, warn the user
    (`partial` state + `notify.warning`), and hand off to `/` — the resolver — never to
    `/login` (INV-1). See `agent-os/rules/fe-resilient-interactions.mdc` section 6.
+6. A refused accept (a 4xx other than 429: expired, revoked, unknown, another email) shows the
+   problem card without Try again — the answer never changes. The way on is the organization
+   picker while signed in, else sign-in.
 
 ## Gotcha — the `aliveRef` is set on every mount
 
@@ -51,6 +54,6 @@ first commit and never double-mounts.
 | `accept-invite-loading`    | Spinner while the accept is in flight.                       |
 | `accept-invite-success`    | Check icon — shown for both `success` and `partial`.         |
 | `accept-invite-error`      | Error icon on the problem card.                              |
-| `accept-invite-retry`      | Try again — single-flight; a double-click sends one accept.  |
-| `accept-invite-login`      | Go to sign in.                                               |
+| `accept-invite-retry`      | Try again (dropped connection, 5xx, 429) — single-flight.    |
+| `accept-invite-way-on`     | Select organization while signed in, else Go to sign in.     |
 | `accept-invite-card-error` | `SectionErrorBoundary` fallback when the status card throws. |
