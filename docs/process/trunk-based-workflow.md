@@ -18,8 +18,8 @@ a long-lived branch**.
 | **main** | `production` (releases) | The trunk. Every PR merges here; releases cut from it. |
 
 `main` also drives the `development` environment — **every src-path push to `main` deploys the
-development alias** (`development--clinozy-fe.netlify.app`; post-merge CI's deploy job is
-path-filtered, so docs-only pushes skip it), keeping the alias on trunk HEAD. Production
+development site** (`development--app.clinozy.com`; post-merge CI's deploy job is
+path-filtered, so docs-only pushes skip it), keeping it on trunk HEAD. Production
 (`clinozy-fe.netlify.app`) serves the latest **release tag** only.
 
 ---
@@ -86,7 +86,7 @@ flowchart TB
 ```
 
 **Integrate often** (merge to `main`), **release on cadence** (merge the Release PR).
-A feature merge is not a release — it refreshes the preview + the development alias only.
+A feature merge is not a release — it refreshes the development site only.
 
 ---
 
@@ -180,6 +180,6 @@ work on a branch instead of a flag.
 ## Summary
 
 - **One trunk:** `main`. Feature branches squash-merge to it and auto-delete.
-- **Deploys:** every src-path `main` push → development alias; releases only → production (one approval).
+- **Deploys:** every src-path `main` push → the development site; releases only → production (one approval).
 - **Ship:** open or refresh the Release PR (`gh workflow run post-merge-ci.yml -f release_pr=true -f skip_deploy=true`), then merge the standing `chore(main): release X.Y.Z` Release PR.
 - **Rollback:** **Rollback deploy** (instant restore, no rebuild) or **Release deploy** `{tag}` (rebuild).

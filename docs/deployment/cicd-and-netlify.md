@@ -182,7 +182,7 @@ Backend must allow CORS from the frontend origin (Netlify site URL / custom doma
 
 - **Site:** Netlify hosts the pre-built `dist/` only. No build runs on Netlify.
 - **Config:** `netlify.toml` (publish dir, SPA redirect, headers). Build command there is unused when deploying from GitHub (workflow runs build and uploads `dist/`).
-- **Deploys:** (1) **GitHub Actions** — `post-merge-ci.yml` deploys the `development` alias on every `main` src push; `release-deploy.yml` deploys `--prod` when a release is published (pinned to the tag); `rollback-deploy.yml` restores a previous prod deploy instantly. (2) **CLI** — `pnpm run deploy:netlify:prod` for manual deploy.
+- **Deploys:** (1) **GitHub Actions** — `post-merge-ci.yml` deploys the development site on every `main` src push; `release-deploy.yml` deploys `--prod` when a release is published (pinned to the tag); `rollback-deploy.yml` restores a previous prod deploy instantly. (2) **CLI** — `pnpm run deploy:netlify:prod` for manual deploy.
 
 ### Build-time env (GitHub Secrets)
 
@@ -248,7 +248,7 @@ Both run `pnpm build` then `netlify deploy --no-build` (with or without `--prod`
 
 ## CI (GitHub Actions)
 
-> **Pausing PR previews.** Previews are on. Setting the repository variable `PREVIEW_DEPLOYS_ENABLED` to `false` stops the jobs of `preview.yml` and `preview-deploy.yml`, so a PR gets no Netlify build, deploy or comment; **development** (push to `main`, `post-merge-ci.yml`) and **production** (`release-deploy.yml`) deploy as before. Delete the variable to resume.
+> **PR previews are paused.** `preview.yml` and `preview-deploy.yml` run their jobs only while the repository variable `PREVIEW_DEPLOYS_ENABLED` is `true`, so a PR gets no Netlify build, deploy or comment. Netlify deploys only **development** (push to `main`, `post-merge-ci.yml`) and **production** (`release-deploy.yml`). Resume by setting the variable to `true`.
 
 | Workflow                                                                                              | Trigger                               | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -262,7 +262,7 @@ Both run `pnpm build` then `netlify deploy --no-build` (with or without `--prod`
 | **Release-flow guards** (`.github/workflows/scheduled-release-guards.yml`)                            | Weekly (Mon) schedule + manual        | Weekly GitHub environment protection + ruleset drift check (committed `.github/environments/*.json` + `.github/rulesets/*.json` vs GitHub — the Netlify deploy pre-flight refuses to deploy on drift). (The branch-ancestry canary is gone — single trunk.)                                                                                                                                                                                    |
 | **Dependabot auto-merge** (`.github/workflows/dependabot-approval.yml` → `dependabot-auto-merge.yml`) | PR review submitted → `workflow_run`  | Approval-triggered squash auto-merge for the low-risk `npm-non-major` Dependabot group only. The review run holds nothing; main's `dependabot-auto-merge.yml` checks again from the API that the PR is Dependabot's, in the group, approved at its head by an `OWNER` / `MEMBER` / `COLLABORATOR` (H-3) and green on its @smoke e2e, then arms the merge with the PAT (`--match-head-commit`).                                                 |
 
-**Build runs only on GitHub.** Netlify never runs a build; it only serves the uploaded `dist/` (every `main` src push → development alias via post-merge CI; a published release → production via `release-deploy.yml`, pinned to the tag). Netlify is the current deploy target of record.
+**Build runs only on GitHub.** Netlify never runs a build; it only serves the uploaded `dist/` (every `main` src push → the development site via post-merge CI; a published release → production via `release-deploy.yml`, pinned to the tag). Netlify is the current deploy target of record.
 
 **Only the E2E workflow boots clinozy-be.** `e2e-backend.yml` runs Playwright against the
 backend's latest GHCR image (the @smoke set on `main`, the full suite nightly; see
@@ -288,10 +288,10 @@ Single trunk (`main`) drives both GitHub Environments by **purpose**, not by bra
 
 | Trigger                        | GitHub Environment | Release channel                  | Netlify deploy                                         |
 | ------------------------------ | ------------------ | -------------------------------- | ------------------------------------------------------ |
-| every push to `main`           | `development`      | —                                | Alias deploy: `development--clinozy-fe.netlify.app`    |
+| every push to `main`           | `development`      | —                                | Own site: `development--app.clinozy.com`               |
 | a release (`vX.Y.Z`) on `main` | `production`       | Stable releases (`CHANGELOG.md`) | Production deploy (`--prod`): `clinozy-fe.netlify.app` |
 
-**One Netlify project (`clinozy-fe`) serves both** on the same site via deploy contexts. Both GitHub Environments carry the same `NETLIFY_SITE_ID`; only `VITE_API_BASE_URL` differs.
+**Each environment has its own Netlify site.** Development deploys `--prod` to `clinozy-fe-development`, because Netlify serves a custom domain only on a site's production deploy: its GitHub Environment sets `NETLIFY_DEPLOY_PRODUCTION=true` and its own `NETLIFY_SITE_ID`. Production deploys to `clinozy-fe`. The post-deploy smoke reads the custom domain, so `development--app.clinozy.com` needs its DNS record (a CNAME to `clinozy-fe-development.netlify.app`).
 
 - Feature PRs target **`main`** and squash-merge. Ship by merging the standing release-please Release PR (opened or refreshed on demand: `gh workflow run post-merge-ci.yml -f release_pr=true -f skip_deploy=true`).
 - PR CI (`pr-ci.yml`), PR Governance (`pr-governance.yml`), and Preview build (`preview.yml`) run on PRs to `main`; Preview deploy (`preview-deploy.yml`) follows each Preview build from `main`.

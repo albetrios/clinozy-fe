@@ -41,9 +41,9 @@ env:
 jobs:
   deploy:
     name: Deploy or tear down the preview
-    # PREVIEW_DEPLOYS_ENABLED='false' pauses PR previews (see preview.yml).
+    # PAUSED unless the repository variable PREVIEW_DEPLOYS_ENABLED is 'true' (see preview.yml).
     if: >-
-      vars.PREVIEW_DEPLOYS_ENABLED != 'false' &&
+      vars.PREVIEW_DEPLOYS_ENABLED == 'true' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&

@@ -43,18 +43,18 @@ flowchart LR
 
 ## Branch & environment flow
 
-Single trunk (`main`) drives both GitHub environments by **purpose**, not by branch: every push to `main` deploys to **`development`** (Netlify alias), and a published **release** (release-please tag) deploys to **`production`** (Netlify `--prod`).
+Single trunk (`main`) drives both GitHub environments by **purpose**, not by branch: every push to `main` deploys to **`development`** (its own Netlify site), and a published **release** (release-please tag) deploys to **`production`** (Netlify `--prod`).
 
 ### Normal flow
 
 - **Feature branches**
   - Branch from `main`, open a PR back into `main`, squash-merge (auto-deletes the branch on merge).
   - The **PR CI workflow** (`.github/workflows/pr-ci.yml`) runs on PRs to `main` (lint, type-check, tests, build, security).
-  - The **Preview build** (`.github/workflows/preview.yml`) builds `dist/` with no secret and uploads it; **Preview deploy** (`.github/workflows/preview-deploy.yml`, from `main`) publishes it to the PR's `pr-<n>` alias for manual testing.
+  - The **Preview build** (`.github/workflows/preview.yml`) builds `dist/` with no secret and uploads it; **Preview deploy** (`.github/workflows/preview-deploy.yml`, from `main`) publishes it to the PR's `pr-<n>` alias for manual testing. Paused: both run only while the repository variable `PREVIEW_DEPLOYS_ENABLED` is `true`.
 
 - **After merge to `main`**
   - **Post-merge CI** (`.github/workflows/post-merge-ci.yml`) runs on push to `main`:
-    - Every push → GitHub environment **`development`** → Netlify **alias** deploy (`development--clinozy-fe.netlify.app`, ungated).
+    - Every push → GitHub environment **`development`** → Netlify deploy to its own site (`development--app.clinozy.com`, ungated).
     - Runs single-channel **release-please** on demand — when a Release PR merges, or when dispatched with `gh workflow run post-merge-ci.yml -f release_pr=true -f skip_deploy=true` to open or refresh the one standing `chore(main): release X.Y.Z` Release PR (an ordinary merge no longer refreshes it).
     - Does **not** re-run tests — pr-ci already gated the SHA.
 
@@ -155,9 +155,9 @@ environment variables, which no build reads. The keys and how they reach the bui
 
 | Trigger           | GitHub Environment   | Netlify target                          |
 | ----------------- | -------------------- | --------------------------------------- |
-| Merge to `main`   | `development`        | `development--<site>.netlify.app`       |
+| Merge to `main`   | `development`        | The development site (`--prod`)         |
 | Published release | `production`         | The live site (`netlify deploy --prod`) |
-| Pull request      | `development` values | `pr-<n>--<site>.netlify.app`            |
+| Pull request      | `development` values | `pr-<n>--<site>.netlify.app` (paused)   |
 
 Each workflow builds once (`pnpm build`), validates the env, attests production's bytes, and uploads that
 `dist/` with `netlify deploy --no-build`.
@@ -231,7 +231,7 @@ On **push to `main`**, **Post-merge CI** (`.github/workflows/post-merge-ci.yml`)
    - `.github/release-please/config.json` + `manifest.json` → stable releases (`CHANGELOG.md`).
    - Calculates the next version from conventional commits into one standing `chore(main): release X.Y.Z` Release PR, opened or refreshed on demand (`gh workflow run post-merge-ci.yml -f release_pr=true -f skip_deploy=true`); merging it by hand (squash) creates a tag + GitHub Release. Release PRs are **not** auto-merged (release on cadence).
 2. Deploys via the reusable Netlify workflow, split by purpose:
-   - **Every push to `main`** → GitHub environment **`development`** → **alias** deploy (`development--clinozy-fe.netlify.app`, ungated).
+   - **Every push to `main`** → GitHub environment **`development`** → deploy to its own Netlify site (`development--app.clinozy.com`, ungated).
    - **A release** (release-please tag) → GitHub environment **`production`** → `--prod` deploy (`clinozy-fe.netlify.app`), via `release-deploy.yml` when the release is published.
    - Builds with `pnpm build`, deploys when `VITE_API_BASE_URL`, `NETLIFY_AUTH_TOKEN`, and `NETLIFY_SITE_ID` are set on that environment.
    - Post-deploy smoke checks `version.json` and `/login`; then `pnpm deploy:probe-live` checks the
@@ -244,7 +244,7 @@ On **push to `main`**, **Post-merge CI** (`.github/workflows/post-merge-ci.yml`)
 
 In other words:
 
-- **Push to `main`** → release-please Release-PR refresh + Netlify alias deploy to the development environment.
+- **Push to `main`** → release-please Release-PR refresh + Netlify deploy to the development site.
 - **Merge the Release PR** → tag + stable release-please, SBOM attach, and the published release's Netlify `--prod` deploy to production.
 
 ---
