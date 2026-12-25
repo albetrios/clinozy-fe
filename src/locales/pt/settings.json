@@ -30,6 +30,13 @@
     "loadFailed": "Não foi possível carregar suas configurações de segurança. Tente novamente.",
     "heading": "Segurança",
     "description": "Autenticação de dois fatores e passkeys.",
+    "teamTwoFactor": {
+      "title": "Esta clínica exige autenticação de dois fatores",
+      "body": "O proprietário pede que todos usem a autenticação de dois fatores. Configure-a em Configurações → Segurança — a clínica abre assim que você terminar.",
+      "bodyEnabled": "O proprietário pede que todos usem a autenticação de dois fatores. A sua está ativada, mas este login não a usou — entre novamente com seu código para abrir a clínica.",
+      "setUp": "Configurar a autenticação de dois fatores",
+      "signInAgain": "Entrar novamente"
+    },
     "mfa": {
       "title": "Autenticação de dois fatores",
       "description": "Exigir um código do autenticador ao entrar.",
@@ -144,7 +151,12 @@
       "cancelInvitePending": "Cancelando o convite para {{email}}…",
       "movedTitle": "Os membros agora ficam em Usuários",
       "movedBody": "Convide pessoas, altere as funções delas, pause ou remova, e reenvie ou cancele convites — tudo pela Equipe.",
-      "open": "Abrir Usuários"
+      "open": "Abrir Usuários",
+      "status": {
+        "active": "Ativo",
+        "invited": "Convidado",
+        "suspended": "Suspenso"
+      }
     },
     "roles": {
       "title": "Funções",
@@ -463,6 +475,13 @@
           "total": "Total",
           "status": "Status",
           "actions": "Ações"
+        },
+        "status": {
+          "paid": "Paga",
+          "open": "Em aberto",
+          "void": "Anulada",
+          "draft": "Rascunho",
+          "uncollectible": "Incobrável"
         }
       },
       "cancellation": {

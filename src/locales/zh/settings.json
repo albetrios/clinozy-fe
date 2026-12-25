@@ -28,6 +28,13 @@
     "loadFailed": "无法加载你的安全设置。请重试。",
     "heading": "安全",
     "description": "双因素认证与通行密钥。",
+    "teamTwoFactor": {
+      "title": "此诊所要求双因素认证",
+      "body": "诊所所有者要求所有人使用双因素认证。请在 设置 → 安全 中完成设置，完成后诊所会立即打开。",
+      "bodyEnabled": "诊所所有者要求所有人使用双因素认证。你已开启，但本次登录跳过了它——请使用验证码重新登录以打开诊所。",
+      "setUp": "设置双因素认证",
+      "signInAgain": "重新登录"
+    },
     "mfa": {
       "title": "双因素认证",
       "description": "登录时需要验证器代码。",
@@ -141,7 +148,12 @@
       "cancelInvitePending": "正在取消发送给 {{email}} 的邀请…",
       "movedTitle": "成员已移至“用户”",
       "movedBody": "邀请成员、更改角色、暂停或移除成员，以及重新发送或取消邀请，都可以在“团队”中完成。",
-      "open": "打开用户"
+      "open": "打开用户",
+      "status": {
+        "active": "启用",
+        "invited": "已邀请",
+        "suspended": "已暂停"
+      }
     },
     "roles": {
       "title": "角色",
@@ -457,6 +469,13 @@
           "total": "合计",
           "status": "状态",
           "actions": "操作"
+        },
+        "status": {
+          "paid": "已支付",
+          "open": "待支付",
+          "void": "已作废",
+          "draft": "草稿",
+          "uncollectible": "无法收回"
         }
       },
       "cancellation": {

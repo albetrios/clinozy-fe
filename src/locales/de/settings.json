@@ -29,6 +29,13 @@
     "loadFailed": "Ihre Sicherheitseinstellungen konnten nicht geladen werden. Bitte erneut versuchen.",
     "heading": "Sicherheit",
     "description": "Zwei-Faktor-Authentifizierung und Passkeys.",
+    "teamTwoFactor": {
+      "title": "Diese Klinik erfordert Zwei-Faktor-Authentifizierung",
+      "body": "Der Inhaber verlangt von allen die Zwei-Faktor-Authentifizierung. Richten Sie sie unter Einstellungen → Sicherheit ein – die Klinik öffnet sich, sobald Sie fertig sind.",
+      "bodyEnabled": "Der Inhaber verlangt von allen die Zwei-Faktor-Authentifizierung. Ihre ist aktiv, aber diese Anmeldung hat sie übersprungen – melden Sie sich erneut mit Ihrem Code an, um die Klinik zu öffnen.",
+      "setUp": "Zwei-Faktor-Authentifizierung einrichten",
+      "signInAgain": "Erneut anmelden"
+    },
     "mfa": {
       "title": "Zwei-Faktor-Authentifizierung",
       "description": "Bei der Anmeldung einen Authenticator-Code verlangen.",
@@ -142,7 +149,12 @@
       "cancelInvitePending": "Einladung an {{email}} wird zurückgezogen…",
       "movedTitle": "Mitglieder finden Sie jetzt unter Benutzer",
       "movedBody": "Laden Sie Personen ein, ändern Sie ihre Rollen, pausieren oder entfernen Sie sie und senden Sie Einladungen erneut oder widerrufen Sie sie — alles im Team.",
-      "open": "Benutzer öffnen"
+      "open": "Benutzer öffnen",
+      "status": {
+        "active": "Aktiv",
+        "invited": "Eingeladen",
+        "suspended": "Gesperrt"
+      }
     },
     "roles": {
       "title": "Rollen",
@@ -459,6 +471,13 @@
           "total": "Gesamt",
           "status": "Status",
           "actions": "Aktionen"
+        },
+        "status": {
+          "paid": "Bezahlt",
+          "open": "Offen",
+          "void": "Storniert",
+          "draft": "Entwurf",
+          "uncollectible": "Uneinbringlich"
         }
       },
       "cancellation": {

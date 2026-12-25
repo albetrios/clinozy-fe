@@ -1,10 +1,17 @@
-import type { ErrorComponentProps } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { type ErrorComponentProps, useRouter } from '@tanstack/react-router';
+import { type ReactNode, Suspense, useEffect, useEffectEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
+import { onceAsync, useRetryableLazy } from '@/lib/lazy-module.ts';
 import { cn } from '@/lib/utils.ts';
+import { RateLimitNotice } from '@/shared/components/RateLimitNotice/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { isOrganizationMfaRequired } from '@/shared/errors/HttpError.ts';
+import {
+  getRateLimitRetryAfterSeconds,
+  isRateLimitError,
+} from '@/shared/errors/rate-limit.ts';
 import { AlertTriangle } from '@/shared/icons/index.ts';
 
 /**
@@ -217,38 +224,88 @@ export function FallbackState({
 }
 
 /**
+ * Fetched only when a route meets the 2FA refusal, with its copy: every route's error component
+ * lives in the entry chunk, and a screen this rare need not ride on every first paint.
+ */
+const loadTwoFactorRequired = onceAsync(() =>
+  import('./two-factor-required-screen.ts').then((screen) =>
+    screen.loadTwoFactorRequiredScreen(),
+  ),
+);
+
+/** How long a 429 without a retry delay waits before the route loads again. */
+const DEFAULT_WAIT_SECONDS = 5;
+
+/**
  * Route-level error component wired as `errorComponent` on every route in
  * routeTree.tsx. Scopes a render/loader crash to the island that threw it: the
- * blush trouble tile, "This page hit an error", the thrown message, then Try
+ * blush trouble tile, "This page hit an error", our own line, then Try
  * again and Go home.
+ *
+ * @remarks
+ * - **Try again** runs the route's guards and loaders again (`router.invalidate()`): their error
+ *   stays on the match, so `reset()` alone only drew the same one again.
+ * - **The thrown message is never shown** — it is the server's or a developer's English. The error
+ *   reaches the error reporter through React's own report of a caught error.
+ * - **A 429 is not a crash:** the "too many requests" notice counts down the server's retry delay
+ *   (5 s when it sends none) and the route loads again by itself.
+ * - **Neither is a 403 `mfa_required`:** the clinic requires two-factor authentication this session
+ *   has not proved, so {@link loadTwoFactorRequired}'s screen offers the way in instead of a Try
+ *   again that only asks again. When its chunk fails to load, the parent route's boundary shows
+ *   this card, and its Try again mounts this boundary afresh — a new `lazy()` that fetches the
+ *   screen again (a module-scope one would replay the failure for the page's life, SHELL-3).
  */
 export function RouteErrorBoundary({ error, reset }: Readonly<ErrorComponentProps>) {
   const { t } = useTranslation(ERRORS_NS);
+  const router = useRouter();
+  const { Component: TwoFactorRequired } = useRetryableLazy(loadTwoFactorRequired);
+  const rateLimited = isRateLimitError(error);
+  const retry = () => {
+    void router.invalidate();
+    reset();
+  };
+  const onWaitOver = useEffectEvent(retry);
+  useEffect(() => {
+    if (!isRateLimitError(error)) return;
+    const waitSeconds = getRateLimitRetryAfterSeconds(error) ?? DEFAULT_WAIT_SECONDS;
+    const id = window.setTimeout(() => onWaitOver(), waitSeconds * 1000);
+    return () => window.clearTimeout(id);
+  }, [error]);
+
+  if (isOrganizationMfaRequired(error)) {
+    return (
+      <Suspense fallback={null}>
+        <TwoFactorRequired onRetry={retry} />
+      </Suspense>
+    );
+  }
 
   return (
-    <FallbackState
-      testId="route-error-boundary"
-      className="min-h-[50vh] justify-center py-16"
-      tone="blush"
-      icon={<AlertTriangle />}
-      title={t(ERRORS_KEYS.route.pageTitle)}
-      description={
-        error instanceof Error ? error.message : t(ERRORS_KEYS.route.pageMessage)
-      }
-      actions={
-        <>
-          <Button
-            onClick={reset}
-            data-testid="route-error-retry"
-            className={FALLBACK_BUTTON_CLASS}
-          >
-            {t(ERRORS_KEYS.route.tryAgain)}
-          </Button>
-          <Button variant="outline" asChild className={FALLBACK_BUTTON_CLASS}>
-            <a href="/">{t(ERRORS_KEYS.route.goHome)}</a>
-          </Button>
-        </>
-      }
-    />
+    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 py-16">
+      <FallbackState
+        testId="route-error-boundary"
+        tone="blush"
+        icon={<AlertTriangle />}
+        title={t(ERRORS_KEYS.route.pageTitle)}
+        description={rateLimited ? undefined : t(ERRORS_KEYS.route.pageMessage)}
+        actions={
+          <>
+            <Button
+              onClick={retry}
+              data-testid="route-error-retry"
+              className={FALLBACK_BUTTON_CLASS}
+            >
+              {t(ERRORS_KEYS.route.tryAgain)}
+            </Button>
+            <Button variant="outline" asChild className={FALLBACK_BUTTON_CLASS}>
+              <a href="/">{t(ERRORS_KEYS.route.goHome)}</a>
+            </Button>
+          </>
+        }
+      />
+      {rateLimited ? (
+        <RateLimitNotice error={error} className="mx-4 max-w-80 text-center" />
+      ) : null}
+    </div>
   );
 }

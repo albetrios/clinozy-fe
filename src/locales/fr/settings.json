@@ -30,6 +30,13 @@
     "loadFailed": "Impossible de charger vos paramètres de sécurité. Veuillez réessayer.",
     "heading": "Sécurité",
     "description": "Authentification à deux facteurs et clés d'accès.",
+    "teamTwoFactor": {
+      "title": "Cette clinique exige l’authentification à deux facteurs",
+      "body": "Son propriétaire demande à chacun d’utiliser l’authentification à deux facteurs. Activez-la dans Paramètres → Sécurité : la clinique s’ouvre dès que vous avez terminé.",
+      "bodyEnabled": "Son propriétaire demande à chacun d’utiliser l’authentification à deux facteurs. La vôtre est activée, mais cette connexion ne l’a pas utilisée : reconnectez-vous avec votre code pour ouvrir la clinique.",
+      "setUp": "Configurer l’authentification à deux facteurs",
+      "signInAgain": "Se reconnecter"
+    },
     "mfa": {
       "title": "Authentification à deux facteurs",
       "description": "Exiger un code d'authentificateur à la connexion.",
@@ -144,7 +151,12 @@
       "cancelInvitePending": "Annulation de l'invitation envoyée à {{email}}…",
       "movedTitle": "Les membres sont désormais dans Utilisateurs",
       "movedBody": "Invitez des personnes, changez leurs rôles, mettez-les en pause ou retirez-les, et renvoyez ou annulez les invitations — le tout depuis l’Équipe.",
-      "open": "Ouvrir Utilisateurs"
+      "open": "Ouvrir Utilisateurs",
+      "status": {
+        "active": "Actif",
+        "invited": "Invité",
+        "suspended": "Suspendu"
+      }
     },
     "roles": {
       "title": "Rôles",
@@ -463,6 +475,13 @@
           "total": "Total",
           "status": "Statut",
           "actions": "Actions"
+        },
+        "status": {
+          "paid": "Payée",
+          "open": "Ouverte",
+          "void": "Annulée",
+          "draft": "Brouillon",
+          "uncollectible": "Irrécouvrable"
         }
       },
       "cancellation": {
