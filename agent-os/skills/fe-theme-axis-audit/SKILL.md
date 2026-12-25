@@ -67,6 +67,7 @@ Categorize each hit:
 | H   | Primitive re-slots a `<Button>` | e.g. the since-removed `ui/carousel`'s arrows carried `data-slot="carousel-previous"`, so the `button` rule missed them → add the primitive's OWN slot to the axis block |
 | I   | Pseudo-element draws the shape  | `before:rounded-full` cannot carry a slot → target `[data-slot='…']::before` in `index.css` |
 | J   | Fixed-size spacing (Density)    | `p-[24px]` / `gap-[6px]` → a scale step (`p-6`, `gap-1.5`); gate check 7. A `flushBody` drawer repeats one step (`6`) on each of its panes |
+| K   | Wrong step for the design       | A valid named step that is not the prototype's value (a 16px card where it draws 12). The gates pass it, so compare each surface with its prototype element; map px → step with `fe-design-ditto` → Corner radius |
 
 ---
 
