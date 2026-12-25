@@ -37,7 +37,7 @@
     "slugPlaceholder": "acme",
     "urlPreview": "Ihr Arbeitsbereich ist erreichbar unter <1>{{productDomain}}/{{slug}}</1>",
     "slugFallback": "ihr-arbeitsbereich",
-    "slugInvalid": "Nur Kleinbuchstaben, Zahlen und Bindestriche verwenden."
+    "slugInvalid": "Verwenden Sie Buchstaben und Zahlen, mit einzelnen Bindestrichen dazwischen."
   },
   "done": {
     "nameLabel": "Name",

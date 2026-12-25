@@ -88,7 +88,11 @@
       "createSuccess": "{{name}} créé",
       "createdSwitchFailed": "{{name}} a été créée, mais nous n'avons pas pu l'ouvrir. Sélectionnez-la dans le sélecteur d'organisations.",
       "logoUpdated": "Logo mis à jour.",
-      "logoRemoved": "Logo supprimé."
+      "logoRemoved": "Logo supprimé.",
+      "nameRequired": "Le nom de l'organisation est obligatoire",
+      "nameTooLong": "Le nom de l'organisation ne peut pas dépasser 100 caractères",
+      "slugTooLong": "L'URL de l'espace ne peut pas dépasser 50 caractères",
+      "slugFormat": "Utilisez des lettres et des chiffres, avec un seul tiret entre eux."
     },
     "account": {
       "copyFailed": "Impossible de copier dans le presse-papiers",

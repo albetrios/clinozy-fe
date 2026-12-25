@@ -37,7 +37,7 @@
     "slugPlaceholder": "acme",
     "urlPreview": "Your workspace will live at <1>{{productDomain}}/{{slug}}</1>",
     "slugFallback": "your-workspace",
-    "slugInvalid": "Use lowercase letters, numbers and hyphens only."
+    "slugInvalid": "Use letters and numbers, with single dashes between them."
   },
   "done": {
     "nameLabel": "Name",

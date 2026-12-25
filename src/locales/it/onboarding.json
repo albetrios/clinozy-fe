@@ -37,7 +37,7 @@
     "slugPlaceholder": "acme",
     "urlPreview": "Il tuo spazio sarà disponibile su <1>{{productDomain}}/{{slug}}</1>",
     "slugFallback": "il-tuo-spazio",
-    "slugInvalid": "Usa solo lettere minuscole, numeri e trattini."
+    "slugInvalid": "Usa lettere e numeri, con un solo trattino tra loro."
   },
   "done": {
     "nameLabel": "Nome",
