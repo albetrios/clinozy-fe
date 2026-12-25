@@ -201,7 +201,7 @@ accepted one that now has a fix.
 - **What:** `pnpm deps:audit:prod` failed on `dompurify` (HIGH GHSA-hrxw-jjj6-2g2j, shipped through
   `posthog-js`) and `pnpm deps:audit` on 36 findings, among them the critical `vite` dev-server
   advisory. Direct dependencies moved in the same sweep.
-- **Direct:** `vite` **^8.4.2** (CRITICAL GHSA-p4f5-76q4-ffq7), the npm-non-major group, pnpm 12.10.1.
+- **Direct:** `vite` **^8.4.2** (CRITICAL GHSA-p4f5-76q4-ffq7), the npm-non-major group, pnpm 12.30.1.
 - **Majors:** `i18next` 27, `react-i18next` 18, `@hookform/resolvers` 7, `@stripe/react-stripe-js` 8,
   `@testing-library/jest-dom` 8, `jsdom` 31.
 - **Floors raised:** `dompurify` >=3.5.0, `ws` >=8.23.0, `http-proxy-middleware` >=4.2.2,
@@ -209,9 +209,13 @@ accepted one that now has a fix.
   confined `glob` entries >=14.0.6.
 - **Floors added:** `cross-spawn` >=7.1.1 (CRITICAL GHSA-ghv9-86vm-4v8m, Windows), `es-toolkit`
   > =1.53.1, `terser` >=5.51.3, `postcss-selector-parser@7` >=7.1.8 and `semver` 6.3.2 / 7.8.6.
-- **Across a parent's major (dev only):** `tar` >=8.0.2 (22 high, under `netlify-cli`), `parse5`
-  > =8.1.1, `domutils` >=4.1.0 and `css-what` >=8.1.0 (under `cheerio` ← `tailwindcss-mcp-server`;
-  > `parse5` also under `jsdom`). No fix exists on the older lines.
+- **Across a parent's major (dev only):** `tar` >=8.0.2 (22 high, under `netlify-cli`) and `parse5`
+  8.1.1 or newer (under `jsdom`, and `cheerio` ← `tailwindcss-mcp-server`). No fix exists on the older
+  lines.
+- **Not lifted (dev only):** `domutils` <=4.0.2 (2 high) and `css-what` <8.1.0 (3 moderate), under
+  `cheerio` ← `tailwindcss-mcp-server`. Their fixes ship only on majors that break `cheerio` 1.2, the
+  newest release: every selector throws. They reach no build and no shipped code, so the weekly
+  full-tree audit reports them until `cheerio` moves; the production audit is clean.
 - **Accepted list:** `deepmerge` removed, so the list is empty; its local patch stays.
 - **Code the majors needed:** `i18next` 27 no longer assigns a `TFunction` to a hand-written
   `(key, values?) => string`, and refuses an `undefined` options argument: a helper that takes `t`

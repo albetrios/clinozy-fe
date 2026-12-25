@@ -206,7 +206,9 @@ describe('SectionBarShell — All sections', () => {
   it('lists every viewable room and pins one to the bar', async () => {
     const user = userEvent.setup();
     renderShell();
-    await user.click(await screen.findByTestId('all-sections-trigger'));
+    // The first render is replaced once its lazy parts land: press the button that stays.
+    await within(await header()).findByTestId('nav-leads');
+    await user.click(screen.getByTestId('all-sections-trigger'));
     const dialog = await screen.findByRole('dialog', { name: /all sections/i });
     expect(within(dialog).getAllByRole('link')).toHaveLength(ROOMS.length);
     const pin = within(dialog).getByTestId('all-sections-pin-tasks');

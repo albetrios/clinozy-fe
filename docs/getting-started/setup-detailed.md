@@ -60,7 +60,7 @@ pnpm dev
 | 1   | **Git**        | any recent                                | Yes         | Version control + Husky hooks       |
 | 2   | **Node.js**    | **24.23.0** (24 Active LTS; see `.nvmrc`) | Yes         | JavaScript runtime                  |
 | 3   | **Corepack**   | (ships with Node)                         | Yes         | Enables pnpm without global install |
-| 4   | **pnpm**       | **12.10.1** (`packageManager` pin)        | Yes         | Package manager (via Corepack)      |
+| 4   | **pnpm**       | **12.30.1** (`packageManager` pin)        | Yes         | Package manager (via Corepack)      |
 | 5   | **Gitleaks**   | any recent                                | Recommended | Pre-commit secret scanning          |
 | 6   | **Semgrep**    | any recent                                | Optional    | Static analysis security scanning   |
 | 7   | **Playwright** | (installed via pnpm)                      | Optional    | E2E browser testing                 |
@@ -236,7 +236,7 @@ node -v
 
 ## Step 3 — Enable pnpm via Corepack
 
-This project uses **pnpm 12.10.1** as its package manager (declared in `package.json` → `"packageManager": "pnpm@12.10.1+sha512…"`). Corepack ships with Node.js and manages the correct pnpm version for you automatically. pnpm reads its settings (overrides, allowed build scripts, `engineStrict`, release-age exclusions) only from `pnpm-workspace.yaml`.
+This project uses **pnpm 12.30.1** as its package manager (declared in `package.json` → `"packageManager": "pnpm@12.30.1+sha512…"`). Corepack ships with Node.js and manages the correct pnpm version for you automatically. pnpm reads its settings (overrides, allowed build scripts, `engineStrict`, release-age exclusions) only from `pnpm-workspace.yaml`.
 
 <details>
 <summary><strong>macOS</strong></summary>
@@ -266,7 +266,7 @@ corepack enable
 > **Note for nvm-windows users:** If `corepack` is not found, it may not be included in your Node installation. Install pnpm directly instead:
 >
 > ```powershell
-> npm install -g pnpm@12.10.1
+> npm install -g pnpm@12.30.1
 > ```
 
 </details>
@@ -275,7 +275,7 @@ corepack enable
 
 ```bash
 pnpm -v
-# Should output 12.10.1
+# Should output 12.30.1
 ```
 
 Corepack reads the `"packageManager"` field from `package.json` and automatically downloads and uses the exact pnpm version when you run any `pnpm` command inside this project.
@@ -511,12 +511,12 @@ sudo corepack enable
 nvm-windows may not include Corepack. Install pnpm directly:
 
 ```powershell
-npm install -g pnpm@12.10.1
+npm install -g pnpm@12.30.1
 ```
 
 ### pnpm version mismatch warning
 
-Corepack reads the `"packageManager"` field from `package.json` and enforces `pnpm@12.10.1`. If you have a different global pnpm, Corepack takes precedence inside this project.
+Corepack reads the `"packageManager"` field from `package.json` and enforces `pnpm@12.30.1`. If you have a different global pnpm, Corepack takes precedence inside this project.
 
 ### Port 5173 already in use
 
