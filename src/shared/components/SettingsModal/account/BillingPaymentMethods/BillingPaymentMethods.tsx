@@ -183,11 +183,8 @@ export function BillingPaymentMethods({
     const known = queryClient.getQueryData<BillingPaymentMethod[]>(queryKey);
     try {
       await queryClient.invalidateQueries({ queryKey });
-      const cards = await queryClient.fetchQuery({
-        queryKey,
-        queryFn: billingApi.listBillingPaymentMethods,
-        staleTime: 10_000,
-      });
+      // The card list on this page is read again by the line above, so the cache holds the answer.
+      const cards = queryClient.getQueryData<BillingPaymentMethod[]>(queryKey) ?? [];
       if (cards.some((card) => card.isDefault)) return;
       // Back from Stripe's own page the list before is not known: only a sole card is then sure to
       // be the added one, and with more the reader picks with "Make default".
