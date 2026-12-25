@@ -202,6 +202,15 @@ write path for API calls.
 
 Do not silently drop failed writes — show error + retry affordance.
 
+### Service worker registration
+
+`plugins/service-worker-registration.ts` emits `/registerSW.js` and loads it deferred from
+`index.html` (production builds only, like the worker itself); `VitePWA` keeps
+`injectRegister: false`. The script registers `/sw.js` on `load` and **catches** a refusal
+(workers off, a private window, a failed `sw.js` fetch) with an `info` line — the plugin's own
+script called `register()` bare, so every refusal was an unhandled rejection in Sentry. Pinned by
+`tests/ci/service-worker-registration.policy.test.ts`.
+
 ### Service worker emergency reset
 
 Users cannot clear site data, so a misbehaving worker is fixed by a deploy. The

@@ -115,7 +115,9 @@ function collectApiClientEndpoints() {
       const raw = match[1] ?? match[2] ?? '';
       const resolved = raw
         .replace(/\$\{(?:BASE|API_BASE_PATH)\}/g, API_BASE_PATH)
-        .replace(/\$\{[^}]+\}/g, ':param');
+        .replace(/\$\{[^}]+\}/g, ':param')
+        // The query string is not part of the route: `/x?a=:param` is `/x`.
+        .split('?')[0];
       // Generic data-provider style paths (fully dynamic) carry no contract.
       if (!resolved.startsWith('/api/')) continue;
       // A bare `${API_BASE_PATH}${path}` helper is fully dynamic past the

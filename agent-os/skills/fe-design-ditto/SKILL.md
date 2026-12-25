@@ -155,6 +155,33 @@ Map the preset md onto the handoff contract
   `src/shared/theme/presets.ts`, `PRESET_PRIMARY` in `public/theme-init.js`.
 - Fonts must be **self-hosted** — CSP is `font-src 'self'`; a CDN link is blocked.
 
+#### Corner radius — per element, from the prototype
+
+Read each element's **own** radius in the prototype (its inline `border-radius` or its
+stylesheet rule) and cite the line (`H:<line>`) in a comment. Never apply a role guess
+("cards are 12") over it. Map the pixel value to the nearest named step — the scale is
+`--radius-*` in `src/index.css`, `lg` = 0.5rem:
+
+| Prototype px | Step | Typical element |
+| ------------ | ---- | --------------- |
+| 1–3 | `rounded-xs` | small swatch, highlighted text, progress segment |
+| 4 | `rounded-sm` | key hint, tiny icon button |
+| 6 | `rounded-md` | input, option row, menu |
+| 8–10 | `rounded-lg` | button, field-style trigger, row |
+| 12–14 | `rounded-xl` | card, panel |
+| 16 | `rounded-2xl` | bottom-sheet top corners |
+| 24 | `rounded-3xl` | a large floating card |
+| 32 | `rounded-4xl` | no screen uses it today |
+| 999 | `rounded-full` + `data-slot="pill"` | chip, badge, avatar |
+
+- A tie (10px, 14px) goes **down** (`lg`, `xl`).
+- One control kind takes one step per surface (the close and back buttons match).
+- A nested surface is never rounder than its parent.
+- A skeleton takes the radius of what it stands in for: a field `md`, a card `xl`,
+  an avatar round.
+- `3xl`/`4xl` need the prototype's own 24 or 32 behind them; on anything else they are
+  a bug.
+
 Then build each screen in this order — it front-loads the expensive decisions:
 
 1. **Interaction shell** — sheet/dialog/drawer, plus its mobile variant.
@@ -299,6 +326,7 @@ Each produced a real rebuild in this repo.
 | 10 | Shipped a brand colour failing AA for text | Step 4 — recompute ratios |
 | 11 | Adopted a design's shell and lost the org switcher / settings entry | Step 4b slotting table |
 | 12 | Kept the old shell beside the new one as a preview variant; the default drifted and dead shells piled up | Step 4b — one design per surface |
+| 13 | Corners off the design: a card rounder than drawn, a skeleton unlike its field, mismatched close/back buttons — every class a valid named step, so no gate caught it | Step 4 Corner radius map — the element's own prototype value, cited by `H:` line |
 
 ## Anti-patterns
 

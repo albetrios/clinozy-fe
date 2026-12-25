@@ -3,7 +3,7 @@ import enCommon from '@/locales/en/common.json';
 import enErrors from '@/locales/en/errors.json';
 import enLayout from '@/locales/en/layout.json';
 import { manifest as onboardingManifest } from '@/locales/en/onboarding.json';
-import { dialog, nav, panels } from '@/locales/en/settings.json';
+import settingsShell from '@/locales/en/settings.json?shell';
 
 import type { LocaleBuildProfile } from './build-config.ts';
 import type { I18nLocale } from './locales.ts';
@@ -306,11 +306,7 @@ export function getBootstrapResources(): Record<string, Partial<NamespaceResourc
       [I18N_NAMESPACES.errors]: enErrors,
       [I18N_NAMESPACES.auth]: { manifest: authManifest },
       [I18N_NAMESPACES.onboarding]: { manifest: onboardingManifest },
-      [I18N_NAMESPACES.settings]: {
-        dialog,
-        nav,
-        panels: { appearance: panels.appearance },
-      },
+      [I18N_NAMESPACES.settings]: settingsShell,
     },
   };
 }

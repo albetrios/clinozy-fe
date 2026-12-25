@@ -478,12 +478,7 @@ describe('ContactQuickPick — a short picker (change-compact-contact-picker)', 
 
   it('mirrors the rail’s keys on a right-to-left page: ← is forward', async () => {
     vi.mocked(fetchRecentContacts).mockResolvedValue([KAVYA, ASHA]);
-    const computed = window.getComputedStyle;
-    const spy = vi
-      .spyOn(window, 'getComputedStyle')
-      .mockImplementation((element) =>
-        Object.assign(computed(element), { direction: 'rtl' }),
-      );
+    document.documentElement.dir = 'rtl';
     try {
       const { user } = renderPick();
       await screen.findByTestId('who-hit-10236');
@@ -494,7 +489,7 @@ describe('ContactQuickPick — a short picker (change-compact-contact-picker)', 
         'true',
       );
     } finally {
-      spy.mockRestore();
+      document.documentElement.removeAttribute('dir');
     }
   });
 

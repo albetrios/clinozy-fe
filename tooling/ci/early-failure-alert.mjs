@@ -22,6 +22,7 @@
  * (pr-ci.yml `quality-gate` job): `node tooling/ci/early-failure-alert.mjs --clear`.
  */
 
+import { setTimeout as sleep } from 'node:timers/promises';
 import { isMain, parseCommandLine } from './script.mjs';
 
 export const ALERT_CONTEXT = 'Early failure alert';
@@ -130,7 +131,7 @@ async function watch() {
       console.log('early-failure-alert: stopped watching at the time limit');
       return;
     }
-    await new Promise((resolve) => setTimeout(resolve, POLL_MILLISECONDS));
+    await sleep(POLL_MILLISECONDS);
   }
 }
 

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -424,10 +425,7 @@ function ApiKeysSection() {
  * (`statusCode === null`, e.g. DNS or TLS failure). Collapsing the last two would tell an
  * operator the endpoint answered when nothing did.
  */
-function describeTestResult(
-  result: WebhookTestResult,
-  translate: (key: string, options?: Record<string, unknown>) => string,
-): string {
+function describeTestResult(result: WebhookTestResult, translate: TFunction): string {
   const integrations = SETTINGS_KEYS.panels.integrations;
   if (result.success) {
     return translate(integrations.testSucceeded, { status: result.statusCode });

@@ -3,8 +3,8 @@
  * Validates that i18n key paths referenced in `*_KEYS` constants exist in
  * locale JSON under `src/locales/en/`. Run: `pnpm validate:i18n`
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
@@ -90,6 +90,14 @@ function inferNamespace(filePath, fileText) {
   if (nsMatch) return NAMESPACE_FILES[nsMatch[1]] ?? nsMatch[1];
   const nsMatch2 = fileText.match(/_NS\s*=\s*['"]([\w-]+)['"]/);
   if (nsMatch2) return nsMatch2[1];
+  // A family re-exports its namespace from a shared module: `export { X_NS } from './x.ts'`.
+  const reExport = fileText.match(
+    /export\s*\{\s*\w+_NS\s*\}\s*from\s*['"](\.[^'"]+)['"]/,
+  );
+  if (reExport) {
+    const target = join(dirname(filePath), reExport[1]);
+    if (existsSync(target)) return inferNamespace(target, readFileSync(target, 'utf8'));
+  }
 
   const rel = relative(SRC, filePath);
   const segment = rel.split('/')[1];

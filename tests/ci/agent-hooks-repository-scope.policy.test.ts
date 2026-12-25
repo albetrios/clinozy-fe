@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -82,6 +82,35 @@ describe.runIf(process.platform !== 'win32')(
       expect(edit(join(SIBLING, 'src/shared/components/Example/Example.tsx'))).toBe(
         'silent',
       );
+    });
+
+    it('fe-guard-edits.mjs waits for input that arrives late instead of allowing the edit', async () => {
+      const turnDirectory = mkdtempSync(join(tmpdir(), 'fe-hook-scope-turn-'));
+      temporaryDirectories.push(turnDirectory);
+      const hook = spawn(process.execPath, [join(HOOKS, 'fe-guard-edits.mjs')], {
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: REPOSITORY_ROOT,
+          TMPDIR: turnDirectory,
+        },
+      });
+      let stdout = '';
+      hook.stdout.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString();
+      });
+      setTimeout(() => {
+        hook.stdin.end(
+          JSON.stringify({
+            tool_input: {
+              file_path: 'src/shared/components/Example/Example.tsx',
+              new_string: `className="${RAW_PALETTE}"`,
+            },
+          }),
+        );
+      }, 500);
+      await new Promise((resolve) => hook.on('close', resolve));
+
+      expect(decisionOf(stdout)).toBe('deny');
     });
 
     it('fe-guardrails.mjs warns only for this repository but blocks secrets everywhere', () => {

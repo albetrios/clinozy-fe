@@ -21,14 +21,22 @@
  * ENGLISH inside a translated UI — silently, with no crash and no raw key.
  * Accepting "any of bare / `_one` / `_other`" is exactly what let that through.
  *
+ * A list value (a JSON array) is compared by SHAPE too, item by item: its
+ * component reads the items in English's shape (say `[bold part, rest]` pairs),
+ * so a locale still holding another shape — plain strings — would pass the key
+ * check and show an empty list in that language.
+ *
  * The locale sets are read from `src/lib/i18n/locales.ts` so this gate can never
- * drift from the app config.
+ * drift from the app config. `I18N_PARITY_ROOT` points the gate at another tree
+ * (its tests' fixtures); unset, it checks this repository.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
+const ROOT =
+  process.env.I18N_PARITY_ROOT ??
+  join(fileURLToPath(new URL('.', import.meta.url)), '../..');
 const LOCALES_DIR = join(ROOT, 'src/locales');
 const CONFIG = join(ROOT, 'src/lib/i18n/locales.ts');
 
@@ -69,6 +77,16 @@ const loadNs = (locale, ns) => {
   } catch {
     return null;
   }
+};
+
+/** A value's structure without its words: `string`, `[string,string]`, `{a:string}`. */
+const shapeOf = (value) => {
+  if (Array.isArray(value)) return `[${value.map(shapeOf).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map((key) => `${key}:${shapeOf(value[key])}`).join(',')}}`;
+  }
+  return typeof value;
 };
 
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
@@ -195,6 +213,21 @@ for (const locale of ALL_LOCALES) {
       failures.push(
         `${locale}/${ns}.json has ${dead.length} unreachable plural key(s) — '${locale}' selects only ` +
           `${[...locCategories].join('/')}: ${dead.slice(0, 8).join(', ')}${dead.length > 8 ? ', …' : ''}`,
+      );
+    }
+
+    // A list whose items differ in shape from English's renders nothing (or the
+    // wrong thing) where its component expects English's shape.
+    const misshapen = Object.keys(enFlat).filter(
+      (key) =>
+        key in locFlat &&
+        (Array.isArray(enFlat[key]) || Array.isArray(locFlat[key])) &&
+        shapeOf(locFlat[key]) !== shapeOf(enFlat[key]),
+    );
+    if (misshapen.length) {
+      failures.push(
+        `${locale}/${ns}.json has ${misshapen.length} list(s) shaped unlike ${DEFAULT_LOCALE} ` +
+          `(${misshapen.map((key) => `${key}: ${shapeOf(enFlat[key])} expected, got ${shapeOf(locFlat[key])}`).join('; ')})`,
       );
     }
 

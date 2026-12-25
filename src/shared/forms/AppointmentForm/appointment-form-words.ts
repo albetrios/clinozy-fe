@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+
 import { isolateJoin, isolateValues } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type {
@@ -22,7 +24,7 @@ import type {
  */
 
 /** The `t` the words are made with. */
-export type FormTranslate = (key: string, values?: Record<string, unknown>) => string;
+export type FormTranslate = TFunction;
 
 const K = APPOINTMENT_FORM_KEYS;
 
