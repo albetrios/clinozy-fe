@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.1](https://github.com/albetrios/clinozy-fe/compare/v1.21.0...v1.21.1) (2026-12-26)
+
+
+### Fixed
+
+* **auth:** keep the signed-out sign-in page from reloading itself ([#296](https://github.com/albetrios/clinozy-fe/issues/296)) ([f45b698](https://github.com/albetrios/clinozy-fe/commit/f45b698e4efe13dc1ec06dbea2922965bdde3015))
+
 ## [1.21.0](https://github.com/albetrios/clinozy-fe/compare/v1.20.2...v1.21.0) (2026-12-26)
 
 
