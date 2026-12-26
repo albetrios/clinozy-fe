@@ -25,7 +25,7 @@ default is 30 s, and on a freshly booted container codegraph and headroom starte
 after launch; the first reply still waits at most 5 s for MCP servers.
 
 On-demand servers (`chrome-devtools`, `fe-context7`, `clinozy-be-api`, `fe-semgrep`,
-`shadcn`, `fe-sonarqube`, `tailwindcss`): `pnpm mcp:setup <name>`. `chrome-devtools`
+`shadcn`, `fe-sonarqube`): `pnpm mcp:setup <name>`. `chrome-devtools`
 reuses the Playwright Chromium (install once with
 `pnpm exec playwright install --with-deps chromium`; the launcher
 `tooling/dev/chrome-devtools-mcp.mjs` runs it headless and errors with that hint

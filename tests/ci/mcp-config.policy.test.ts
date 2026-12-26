@@ -76,7 +76,6 @@ const PNPM_EXEC_PACKAGES: Readonly<Record<string, string>> = {
   codegraph: '@colbymchenry/codegraph',
   'context7-mcp': '@upstash/context7-mcp',
   shadcn: 'shadcn',
-  'tailwindcss-server': 'tailwindcss-mcp-server',
 };
 
 describe('MCP servers run pinned versions (H-7)', () => {

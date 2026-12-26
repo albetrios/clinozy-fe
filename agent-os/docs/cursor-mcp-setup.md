@@ -13,7 +13,6 @@ flowchart LR
   subgraph mcps["clinozy-fe MCP servers"]
     C7[fe-context7]
     S[shadcn]
-    T[tailwindcss]
     BE[clinozy-be-api]
     SG[fe-semgrep]
     SQ[fe-sonarqube]
@@ -38,7 +37,6 @@ real, gitignored config is `.mcp.json` (the `.mcp.json` and
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | **fe-context7**     | Up-to-date library docs (React, Vite, TanStack Query, Zod, …).                                                                                                                                                  | devDep · `pnpm exec` · API key               |
 | **shadcn**          | Browse + add shadcn/ui components via CLI.                                                                                                                                                                      | devDep · `pnpm exec`                         |
-| **tailwindcss**     | Tailwind utilities, colors, docs, CSS-to-Tailwind conversion.                                                                                                                                                   | devDep · `pnpm exec`                         |
 | **clinozy-be-api**  | Discover the backend API this UI consumes (`call_api`) — the only                                                                                                                                               | hosted URL · backend on `:3000`              |
 |                     | cross-service link, and only when you opt to run the backend.                                                                                                                                                   |                                              |
 | **fe-semgrep**      | Static security scanning (mirrors the CI semgrep lane) — the `semgrep mcp` server built into the CLI (the old `semgrep-mcp` package is deprecated).                                                             | `uvx --from semgrep` (ephemeral, needs `uv`) |
@@ -56,8 +54,8 @@ real, gitignored config is `.mcp.json` (the `.mcp.json` and
 > deploy-platform servers (those belong to the backend). Add or remove servers in
 > `.mcp.json` freely; it is yours.
 >
-> **Project-local, container-safe, zero global installs.** The five CLI servers
-> (`fe-context7`, `shadcn`, `tailwindcss`, `fe-codegraph`, `chrome-devtools`) are
+> **Project-local, container-safe, zero global installs.** The four CLI servers
+> (`fe-context7`, `shadcn`, `fe-codegraph`, `chrome-devtools`) are
 > **`devDependencies`**, invoked via `pnpm exec` — `pnpm install` provides them in
 > any fresh container, pinned, with nothing on the global PATH.
 > `fe-semgrep`/`fe-headroom` run via `uvx` and `fe-sonarqube` via `docker` (ephemeral, not

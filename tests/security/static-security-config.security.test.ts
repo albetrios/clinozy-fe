@@ -449,7 +449,7 @@ describe('supply-chain dependency floors (no downgrade past a known CVE)', () =>
   });
 
   it('floors @modelcontextprotocol/sdk >=1.31.0 via pnpm override (OAuth credentials sent to a server-chosen authorization server — GHSA-6qxp-vccf-f47h)', () => {
-    // Reached through shadcn and tailwindcss-mcp-server (dev-only MCP tooling).
+    // Reached through shadcn (dev-only MCP tooling).
     expect(atLeast(override('@modelcontextprotocol/sdk'), [1, 31, 0])).toBe(true);
   });
 });
