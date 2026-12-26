@@ -110,6 +110,10 @@ const captchaRouteInstalled = new WeakSet<Page>();
 /**
  * Adds probed captcha headers to browser-initiated POST /api/v1/auth/* calls so UI login
  * flows work when clinozy-be enforces Turnstile (without waiting on the invisible widget).
+ *
+ * Playwright asks the newest route first, and `continue()` sends the request to the network at
+ * once: a mock a spec registered earlier on the same path never saw it. `fallback()` hands the
+ * request, headers added, to the next matching route, and to the network when there is none.
  */
 export async function installE2eCaptchaHeadersOnAuthApi(page: Page): Promise<void> {
   if (captchaRouteInstalled.has(page)) return;
@@ -118,10 +122,10 @@ export async function installE2eCaptchaHeadersOnAuthApi(page: Page): Promise<voi
   await page.route('**/api/v1/auth/**', async (route) => {
     const request = route.request();
     if (request.method() !== 'POST') {
-      await route.continue();
+      await route.fallback();
       return;
     }
-    await route.continue({
+    await route.fallback({
       headers: {
         ...request.headers(),
         ...headers,

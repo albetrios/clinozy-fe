@@ -22,11 +22,13 @@ import { useCaptchaIntent } from '@/shared/auth/captcha/useCaptchaIntent/index.t
 import { stashMfaHandoff } from '@/shared/auth/mfa-handoff.ts';
 import { isSafeRedirectPath } from '@/shared/auth/redirect-safety.ts';
 import { establishSession } from '@/shared/auth/service.ts';
-import { DrawerInput } from '@/shared/components/DrawerField/drawer-text-controls.tsx';
-// The field and its input by their own modules: the sign-in chunk stays free of the drawer controls.
+// The field by its own module and the plain Input, not DrawerInput: that one brings the microphone
+// (VoiceField, ~6 kB gzipped) onto every public page, for a field that takes no dictation.
+import { DRAWER_INPUT_CLASS } from '@/shared/components/DrawerField/drawer-field-controls.ts';
 import { DrawerField } from '@/shared/components/DrawerField/DrawerField.tsx';
 import { TotpCodeInput } from '@/shared/components/TotpCodeInput/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { Input } from '@/shared/components/ui/input.tsx';
 import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
 import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useCodeShake } from '@/shared/hooks/useCodeShake/index.ts';
@@ -289,9 +291,10 @@ function EmailStepForm({
             error={translateFormMessage(emailError?.message)}
             errorTestId={AUTH_FORM_TEST_IDS.emailError}
           >
-            <DrawerInput
+            <Input
               id="auth-email"
               type="email"
+              className={DRAWER_INPUT_CLASS}
               placeholder={t(AUTH_KEYS.common.emailPlaceholder)}
               autoComplete="email"
               aria-invalid={!!emailError}

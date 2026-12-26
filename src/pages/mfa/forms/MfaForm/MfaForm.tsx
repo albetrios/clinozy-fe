@@ -10,12 +10,13 @@ import { type MfaVerifyInput, mfaVerifySchema } from '@/shared/api/auth-contract
 import { clearMfaHandoff, readMfaHandoff } from '@/shared/auth/mfa-handoff.ts';
 import { safeRedirect } from '@/shared/auth/redirect-safety.ts';
 import { establishSession } from '@/shared/auth/service.ts';
-import { DrawerInput } from '@/shared/components/DrawerField/drawer-text-controls.tsx';
-// The field and its input by their own modules: the MFA chunk stays free of the drawer controls.
+// The field by its own module and the plain Input, not DrawerInput: that one brings the microphone.
+import { DRAWER_INPUT_CLASS } from '@/shared/components/DrawerField/drawer-field-controls.ts';
 import { DrawerField } from '@/shared/components/DrawerField/DrawerField.tsx';
 import { PublicCardHeader } from '@/shared/components/PublicFrame/index.ts';
 import { TotpCodeInput } from '@/shared/components/TotpCodeInput/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { Input } from '@/shared/components/ui/input.tsx';
 import { apiErrorReason } from '@/shared/errors/HttpError.ts';
 import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useCodeShake } from '@/shared/hooks/useCodeShake/index.ts';
@@ -171,10 +172,10 @@ export function MfaForm() {
             error={translateFormMessage(errors.code?.message)}
           >
             {useRecovery ? (
-              <DrawerInput
+              <Input
                 id="mfa-code"
                 type="text"
-                capitalize={false}
+                className={DRAWER_INPUT_CLASS}
                 spellCheck={false}
                 inputMode="text"
                 autoComplete="one-time-code"
