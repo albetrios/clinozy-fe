@@ -2,6 +2,7 @@ import { hashKey } from '@tanstack/react-query';
 
 import { onOrganizationAccessRefused, queryClient } from '@/core/http/queryClient.ts';
 import { toOrganizationPermissions } from '@/shared/api/organization-api.ts';
+import { getAccessToken } from '@/shared/auth/token.ts';
 import { isClientRefusal } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -82,9 +83,14 @@ async function followContext(
   await revalidate();
 }
 
-/** Read me/context again, silently, unless the tab is hidden or it was read a moment ago. */
+/**
+ * Read me/context again, silently, unless the tab is hidden, signed out, or it was read a moment
+ * ago. Signed out is asked of the token, not of the organization: the store names a placeholder
+ * one from boot on (`resolveOrganizationFromSubdomain`), and the refusal of a signed-out read
+ * ends the "session" — a reload of `/login` that loses what was typed there.
+ */
 function readAccessAgain(): void {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible' || getAccessToken() === null) return;
   if (!getActiveOrganizationId() || switchInFlightTo() !== null) return;
   void queryClient
     .query({

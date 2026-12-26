@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { queryClient } from '@/core/http/queryClient.ts';
+import { clearAccessToken, setAccessToken } from '@/shared/auth/token.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { useUIStore } from '@/shared/store/useUIStore/index.ts';
@@ -40,6 +41,7 @@ import {
   startOrganizationAccessFollow,
 } from './organization-access.ts';
 import { deriveOrgContext } from './organization-context.ts';
+import { resolveOrganizationFromSubdomain } from './tenancy-service.ts';
 
 const TS = '2026-01-01T00:00:00.000Z';
 const CLINIC = 'org_clinicaaaaaaaaaaaaaaaa';
@@ -110,6 +112,7 @@ describe('startOrganizationAccessFollow', () => {
 
   beforeEach(() => {
     resetOrganizationAccessFollowForTests();
+    setAccessToken('header.payload.signature');
     fetchMeContextMock.mockReset();
     fetchOrganizationsMock.mockReset();
     revalidate.mockReset();
@@ -124,6 +127,7 @@ describe('startOrganizationAccessFollow', () => {
 
   afterEach(() => {
     stop();
+    clearAccessToken();
     queryClient.clear();
     useOrganizationStore.getState().clearOrganization();
   });
@@ -250,6 +254,21 @@ describe('startOrganizationAccessFollow', () => {
       expect(fetchMeContextMock).toHaveBeenCalledOnce();
       expect(permissions()).toEqual([...PROMOTED].sort());
       expect(revalidate).toHaveBeenCalledOnce();
+    });
+
+    // Its refusal ends the "session": `/login` reloaded each minute and lost the typed email.
+    it('reads nothing signed out, though the store names the boot placeholder', async () => {
+      stop();
+      vi.useFakeTimers();
+      clearAccessToken();
+      queryClient.clear();
+      useOrganizationStore.getState().clearOrganization();
+      resolveOrganizationFromSubdomain();
+      expect(useOrganizationStore.getState().organizationId).not.toBeNull();
+      stop = startOrganizationAccessFollow({ revalidate });
+      await vi.advanceTimersByTimeAsync(120_000);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(fetchMeContextMock).not.toHaveBeenCalled();
     });
 
     it('reads it when the tab is shown again, unless it was read a moment ago', async () => {
