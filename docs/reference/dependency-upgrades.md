@@ -196,6 +196,18 @@ accepted one that now has a fix.
 
 ## Upgrade decisions log
 
+### `tailwindcss-mcp-server` removed (2026-12-26) — ADOPTED
+
+- **What:** the optional `tailwindcss` MCP server left `.mcp.example.json` and `devDependencies`. It was
+  the only path to `cheerio`, and so to `domutils` <=4.0.2 (2 high, 4 moderate) and `css-what` <8.1.0
+  (3 moderate), which kept the weekly full-tree audit red (clinozy-fe#252).
+- **Why removed, not lifted:** the fixes ship only on majors that break `cheerio` 1.2, the newest
+  release, and `tailwindcss-mcp-server` 0.1.1 is its newest. `fe-context7` answers Tailwind
+  documentation questions.
+- **Existing `.mcp.json` files:** `pnpm mcp:setup` never deletes an entry, so delete the `tailwindcss`
+  one by hand where it was scaffolded.
+- **Result:** `pnpm audit` — 0 advisories.
+
 ### Advisory sweep, non-major and major groups (2026-12-25) — ADOPTED
 
 - **What:** `pnpm deps:audit:prod` failed on `dompurify` (HIGH GHSA-hrxw-jjj6-2g2j, shipped through

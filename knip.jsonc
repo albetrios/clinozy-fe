@@ -47,7 +47,7 @@
   //  - lint-staged: invoked by tooling/validate/before-commit-guard.sh (pre-commit)
   //  - MCP server binaries: launched via `pnpm exec` in agent-os/mcp/mcp.json
   //    (symlinked as .mcp.json), never imported — @upstash/context7-mcp →
-  //    context7, shadcn → shadcn, tailwindcss-mcp-server → tailwindcss,
+  //    context7, shadcn → shadcn,
   //    @colbymchenry/codegraph → codegraph, chrome-devtools-mcp →
   //    chrome-devtools (spawned by tooling/dev/chrome-devtools-mcp.mjs).
   //  - @stryker-mutator/vitest-runner: imported by tooling/stryker/vitest-runner-shim.mjs,
@@ -60,7 +60,6 @@
     "lint-staged",
     "@upstash/context7-mcp",
     "shadcn",
-    "tailwindcss-mcp-server",
     "@colbymchenry/codegraph",
     "chrome-devtools-mcp",
     "@stryker-mutator/vitest-runner",

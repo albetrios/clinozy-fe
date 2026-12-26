@@ -16,10 +16,6 @@
       "command": "pnpm",
       "args": ["exec", "shadcn", "mcp"]
     },
-    "tailwindcss": {
-      "command": "pnpm",
-      "args": ["exec", "tailwindcss-server"]
-    },
     "clinozy-be-api": {
       "url": "http://localhost:3000/api/v1/mcp"
     },
