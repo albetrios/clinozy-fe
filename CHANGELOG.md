@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.21.0](https://github.com/albetrios/clinozy-fe/compare/v1.20.2...v1.21.0) (2026-12-26)
+
+
+### Added
+
+* **deploy:** pass VITE_AUTH_OAUTH_GITHUB to deployed and preview builds ([#291](https://github.com/albetrios/clinozy-fe/issues/291)) ([75ca6e9](https://github.com/albetrios/clinozy-fe/commit/75ca6e9a70055425a589c79affc40d18a6fcd074))
+* **settings:** pay an overdue plan, manage cards, transfer or delete a clinic ([#294](https://github.com/albetrios/clinozy-fe/issues/294)) ([d5e6d45](https://github.com/albetrios/clinozy-fe/commit/d5e6d45f3c374ec8fc70f733ff08dce142fb45af))
+
+
+### Fixed
+
+* **payments:** hold Record until the picked patient's invoices are read ([#290](https://github.com/albetrios/clinozy-fe/issues/290)) ([1a04a51](https://github.com/albetrios/clinozy-fe/commit/1a04a51e3e059f20d8b7c5903b22a8717bc81560))
+* **platform:** bring over the sister project's platform fixes ([#285](https://github.com/albetrios/clinozy-fe/issues/285)) ([83b95d6](https://github.com/albetrios/clinozy-fe/commit/83b95d6bd240678a5f039b0a323ee07575c76947))
+
 ## [1.20.2](https://github.com/albetrios/clinozy-fe/compare/v1.20.1...v1.20.2) (2026-11-07)
 
 
