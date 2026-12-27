@@ -27,6 +27,10 @@ describe('toCsv', () => {
     expect(toCsv(['v'], [['line1\nline2']])).toBe('v\n"line1\nline2"');
   });
 
+  it('quotes a lone carriage return, so what follows it never starts a cell of its own', () => {
+    expect(toCsv(['v'], [['Asha\r=1+1']])).toBe('v\n"Asha\r=1+1"');
+  });
+
   it('neutralizes formula-injection prefixes with a leading apostrophe', () => {
     expect(toCsv(['v'], [['=HYPERLINK("http://evil")']])).toBe(
       'v\n"\'=HYPERLINK(""http://evil"")"',

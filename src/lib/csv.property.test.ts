@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { toCsv } from './csv.ts';
@@ -68,11 +68,11 @@ describe('toCsv — property based', () => {
     );
   });
 
-  it('a cell containing a quote, comma, or newline is RFC4180-quoted', () => {
+  it('a cell containing a quote, comma, or line break is RFC4180-quoted', () => {
     fc.assert(
       fc.property(cellArb, (cell) => {
         const field = escapedCell(cell);
-        if (/[",\n]/.test(defuse(cell))) {
+        if (/[",\n\r]/.test(defuse(cell))) {
           expect(field.startsWith('"') && field.endsWith('"')).toBe(true);
         }
       }),

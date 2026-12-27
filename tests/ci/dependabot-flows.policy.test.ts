@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -193,6 +194,56 @@ describe('dependabot CI triage policy', () => {
   it('files its issue with the dependencies label beside ci-failure', () => {
     // The issue had it before the move to the shared action, which now takes more labels.
     expect(triage).toMatch(/mode: open[\s\S]*?labels: dependencies\n[\s\S]*?mode: close/);
+  });
+
+  it('finds the issues whose pull request is no longer open, and closes them through the action', () => {
+    // Dependabot closes a pull request it supersedes: it never goes green, so without this its
+    // issue stayed open for good (16 had piled up by 27 Dec 2026).
+    const step = triage.split('- name: List the merged or closed pull requests')[1];
+    const script = (
+      step?.split(/^ {8}run: \|\n/m)[1]?.split(/^ {2}\S/m)[0] ?? ''
+    ).replace(/^ {10}/gm, '');
+    expect(script).toContain('gh pr view');
+    expect(triage).toMatch(
+      /mode: close\n\s+title: 'Dependabot PR blocked by CI: PR #\$\{\{ matrix\.pull-request \}\}'/,
+    );
+    const directory = mkdtempSync(join(tmpdir(), 'dependabot-triage-'));
+    try {
+      const issues = [
+        { title: 'Dependabot PR blocked by CI: PR #101' },
+        { title: 'Security Dependabot PR blocked by CI: PR #102' },
+        { title: 'Dependabot PR blocked by CI: PR #103' },
+        { title: 'CodeQL analysis failing' },
+      ];
+      writeFileSync(join(directory, 'issues.json'), JSON.stringify(issues));
+      // A stand-in `gh`: #103 is open, #101 closed, #102 merged.
+      writeFileSync(
+        join(directory, 'gh'),
+        [
+          '#!/usr/bin/env bash',
+          'case "$1 $2" in',
+          '  "issue list") for last; do :; done; jq -r "$last" issues.json ;;',
+          '  "pr view") case "$3" in 101) echo CLOSED ;; 102) echo MERGED ;; *) echo OPEN ;; esac ;;',
+          'esac',
+        ].join('\n'),
+      );
+      chmodSync(join(directory, 'gh'), 0o755);
+      const output = join(directory, 'output.txt');
+      // eslint-disable-next-line sonarjs/no-os-command-from-path -- fixed 'bash' binary, no user input
+      const result = spawnSync('bash', ['-c', script], {
+        cwd: directory,
+        env: {
+          ...process.env,
+          PATH: `${directory}:${process.env.PATH ?? ''}`,
+          GITHUB_OUTPUT: output,
+        },
+        encoding: 'utf8',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(output, 'utf8')).toBe('pull-requests=[101,102]\n');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });
 
