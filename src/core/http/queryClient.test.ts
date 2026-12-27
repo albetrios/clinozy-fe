@@ -19,6 +19,7 @@ vi.mock('@/core/http/fetch-client.ts', () => ({
   }),
 }));
 
+import { platformConfig } from '@/core/config/env.ts';
 import { reportError } from '@/shared/errors/errorHandler.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 
@@ -52,6 +53,30 @@ describe('queryClient', () => {
     const mutation = { options: { mutationKey: ['m'], meta: undefined } } as never;
     onError?.(new Error('boom'), undefined, undefined, mutation);
     expect(reportError).toHaveBeenCalled();
+  });
+
+  it('logs a failed query or mutation by those words too: Sentry keeps console errors', () => {
+    const debugLogging = vi
+      .spyOn(platformConfig, 'debugLogging', 'get')
+      .mockReturnValue(true);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const key = ['app', 'contacts', 'org_acme', 'search', 'everyone', 'Priya'];
+    queryClient.getQueryCache().config.onError?.(new Error('boom'), {
+      queryKey: key,
+      queryHash: 'h',
+      meta: undefined,
+    } as never);
+    queryClient
+      .getMutationCache()
+      .config.onError?.(new Error('boom'), undefined, undefined, {
+        options: { mutationKey: key, meta: undefined },
+      } as never);
+    expect(logged.mock.calls).toEqual([
+      ['[Query Error]', 'app,contacts:', 'boom'],
+      ['[Mutation Error]', 'app,contacts:', 'boom'],
+    ]);
+    logged.mockRestore();
+    debugLogging.mockRestore();
   });
 
   // SEC-01: a people search's key ends with what was typed — Sentry hears its first words only.

@@ -107,7 +107,9 @@ export const queryClient = new QueryClient({
       // Only handle non-auth errors here — fetch client owns 401s
       if (!isUnauthorized(error)) {
         if (platformConfig.debugLogging) {
-          console.error(`[Query Error] ${query.queryKey.toString()}:`, error.message);
+          // The key's head only, as below: Sentry keeps console errors as breadcrumbs and
+          // logs, and a search key ends with what the person typed (a name, a mobile).
+          console.error('[Query Error]', `${keyHead(query.queryKey)}:`, error.message);
         }
         reportError(error, { queryKey: keyHead(query.queryKey) });
         // Queries that set meta.notifyOnError surface ONE toast (de-duped by
@@ -131,8 +133,8 @@ export const queryClient = new QueryClient({
       noticeAccessRefusal(error);
       if (!isUnauthorized(error)) {
         if (platformConfig.debugLogging) {
-          const key = mutation.options.mutationKey?.toString() ?? 'unknown';
-          console.error(`[Mutation Error] ${key}:`, error.message);
+          const key = keyHead(mutation.options.mutationKey);
+          console.error('[Mutation Error]', `${key}:`, error.message);
         }
         reportError(error, { mutationKey: keyHead(mutation.options.mutationKey) });
         // Opt-in: mutations that set meta.notifyOnError surface a toast (hooks
