@@ -1,24 +1,28 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
 import type * as OfferingsApiModule from '@/shared/api/app/offerings-api.ts';
 import type * as PatientPackagesApiModule from '@/shared/api/app/patient-packages-api.ts';
-import { listPatientPackages } from '@/shared/api/app/patient-packages-api.ts';
+import { listPatientBoughtOfferings } from '@/shared/api/app/patient-packages-api.ts';
 import type * as TreatmentsApiModule from '@/shared/api/app/treatments-api.ts';
 import { createTreatment, updateTreatment } from '@/shared/api/app/treatments-api.ts';
+import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
+import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 import { patientFile } from '@/tests/utils/patient-doubles.ts';
 
 import {
-  BOOKABLE_TREATMENTS,
+  paidPeel,
   patientPackage,
+  PEEL_ID,
   seededTreatmentsWorld,
   TEAM,
   TEST_PACKAGE_ID,
+  TEST_SINGLE_ID,
   TEST_TREATMENT_ID,
   treatmentRecord,
   type TreatmentsWorld,
@@ -65,11 +69,31 @@ vi.mock('@/shared/api/app/patient-packages-api.ts', async (importOriginal) => {
     ...packagesApiDouble(world),
   };
 });
-vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof OfferingsApiModule>()),
-  fetchAllOfferings: vi.fn(async () =>
-    BOOKABLE_TREATMENTS.map((treatment) => offeringRecord(treatment)),
-  ),
+vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => {
+  const { offeringsApiDouble } =
+    await import('../../__tests__/integration/treatment-doubles.ts');
+  return {
+    ...(await importOriginal<typeof OfferingsApiModule>()),
+    ...offeringsApiDouble(world),
+  };
+});
+// The open visit as a query over an in-memory record (its own read is `useVisits`' to test).
+const visits = vi.hoisted(() => ({ open: null as VisitRecord | null }));
+vi.mock('@/shared/hooks/useVisits/index.ts', async (importOriginal) => {
+  const { useQuery } = await import('@tanstack/react-query');
+  return {
+    ...(await importOriginal<object>()),
+    useOpenVisit: (patientId: string) =>
+      useQuery({
+        queryKey: ['test', 'open-visit', patientId],
+        queryFn: async () => visits.open,
+        enabled: patientId !== '',
+      }),
+  };
+});
+vi.mock('@/shared/api/app/today-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  moveFloorStage: vi.fn(async () => undefined),
 }));
 vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof DirectoryApiModule>()),
@@ -112,9 +136,9 @@ const WRITER: TreatmentsMember = {
   permissions: ['patient_treatment:create', 'patient_treatment:update', 'patient:update'],
 };
 
-async function openNew(member: TreatmentsMember = WRITER) {
+async function openNew(member: TreatmentsMember = WRITER, search = '') {
   const user = userEvent.setup();
-  const view = renderTreatments(url('/create'), { member });
+  const view = renderTreatments(url(`/create${search}`), { member });
   const drawer = await screen.findByTestId('treatment-drawer');
   return { ...view, user, drawer };
 }
@@ -131,6 +155,7 @@ const lastCreate = () => vi.mocked(createTreatment).mock.lastCall?.[0];
 beforeEach(() => {
   viewport.tier = 'desktop';
   for (const fn of Object.values(notifyMock)) fn.mockReset();
+  visits.open = null;
   Object.assign(world, seededTreatmentsWorld());
 });
 afterEach(() => resetTreatments());
@@ -257,11 +282,13 @@ describe('Treatment drawer (KICKOFF §6.6; S:38–39)', () => {
     await user.click(
       within(drawer).getByTestId(`treatment-drawer-package-${TEST_PACKAGE_ID}`),
     );
-    const reads = vi.mocked(listPatientPackages).mock.calls.length;
+    const reads = vi.mocked(listPatientBoughtOfferings).mock.calls.length;
     await user.click(within(drawer).getByTestId('treatment-drawer-save'));
     await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
     await waitFor(() =>
-      expect(vi.mocked(listPatientPackages).mock.calls.length).toBeGreaterThan(reads),
+      expect(vi.mocked(listPatientBoughtOfferings).mock.calls.length).toBeGreaterThan(
+        reads,
+      ),
     );
     expect(screen.getByTestId('treatment-drawer')).toBeInTheDocument();
   });
@@ -390,5 +417,364 @@ describe('Treatment drawer (KICKOFF §6.6; S:38–39)', () => {
     ).toEqual(['Log check-in']);
     await user.click(within(fill).getByTestId('treatment-drawer-quick-fill-check-in'));
     expect(await screen.findByTestId('check-in-drawer')).toBeInTheDocument();
+  });
+});
+
+const TIGHTENING_ID = 'off_tight0000000000000000';
+
+/** Six treatments on the price list, Skin tightening past the four chips, one of them a laser. */
+const LONG_LIST = [
+  offeringRecord({ id: PEEL_ID, name: 'Underarm Peel' }),
+  offeringRecord({ id: 'off_acne', name: 'Acne Peel' }),
+  offeringRecord({ id: 'off_botox', name: 'Botox' }),
+  offeringRecord({ id: 'off_carbon', name: 'Carbon Facial' }),
+  offeringRecord({ id: 'off_lhrarm', name: 'LHR Underarm', category: 'lhr' }),
+  offeringRecord({ id: TIGHTENING_ID, name: 'Skin tightening' }),
+];
+
+const nameField = (drawer: HTMLElement) =>
+  within(drawer).getByTestId('treatment-drawer-name');
+const purchaseChip = (drawer: HTMLElement, id = TEST_SINGLE_ID) =>
+  within(drawer).queryByTestId(`treatment-drawer-package-${id}`);
+
+type User = ReturnType<typeof userEvent.setup>;
+
+async function typeName(user: User, drawer: HTMLElement, name: string) {
+  await user.clear(nameField(drawer));
+  await user.type(nameField(drawer), name);
+}
+
+async function saveNew(user: User, drawer: HTMLElement) {
+  await user.click(within(drawer).getByTestId('treatment-drawer-save'));
+  await waitFor(() => expect(notifyMock.success).toHaveBeenCalledWith('Treatment saved'));
+  return lastCreate()?.input;
+}
+
+describe('New treatment — what the patient paid ahead (bug 2)', () => {
+  beforeEach(() => {
+    world.packages = [paidPeel(), patientPackage()];
+  });
+
+  it('shows one paid peel, uses it when the peel is picked, and saves it 1 of 1 used', async () => {
+    const { user, drawer } = await openNew();
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      within(drawer).getByTestId(`treatment-drawer-quick-fill-package-${TEST_SINGLE_ID}`),
+    ).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Underarm Peel' }));
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true');
+    expect(await saveNew(user, drawer)).toMatchObject({
+      packageId: TEST_SINGLE_ID,
+      offeringId: PEEL_ID,
+    });
+    expect(world.packages[0]).toMatchObject({ sessionsUsed: 1, sessionsLeft: 0 });
+  });
+
+  it('uses it for a typed name, and drops it for another treatment', async () => {
+    const { user, drawer } = await openNew();
+    await typeName(user, drawer, 'underarm  peel');
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(drawer).getByRole('button', { name: 'Back Peeling' }));
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'false');
+    expect((await saveNew(user, drawer))?.packageId).toBeNull();
+  });
+
+  it('stays cleared until the treatment changes', async () => {
+    const { user, drawer } = await openNew();
+    const peel = within(drawer).getByRole('button', { name: 'Underarm Peel' });
+    await user.click(peel);
+    await user.click(purchaseChip(drawer) as HTMLElement);
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'false');
+    // The same treatment again — picked, or a space typed after it — is no change.
+    await user.click(peel);
+    await user.type(nameField(drawer), ' ');
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'false');
+    await user.click(within(drawer).getByRole('button', { name: 'Back Peeling' }));
+    await user.click(peel);
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true');
+    // Cleared again, the session is billed on its own.
+    await user.click(purchaseChip(drawer) as HTMLElement);
+    expect(await saveNew(user, drawer)).toMatchObject({
+      packageId: null,
+      offeringId: PEEL_ID,
+    });
+  });
+
+  it('opens on the purchase that pays the last treatment’s next session', async () => {
+    world.treatments = [treatmentRecord({ name: 'Underarm Peel', offeringId: PEEL_ID })];
+    const { drawer } = await openNew();
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens on a purchase paid a moment ago, and stays open through a refresh', async () => {
+    world.treatments = [treatmentRecord({ name: 'Underarm Peel', offeringId: PEEL_ID })];
+    world.packages = [];
+    const user = userEvent.setup();
+    const { router, queryClient } = renderTreatments(url(''), { member: WRITER });
+    await waitFor(() => expect(listPatientBoughtOfferings).toHaveBeenCalled());
+    await screen.findAllByTestId('patient-treatments-table-row');
+    // Paid since the section read what she bought.
+    world.packages = [paidPeel()];
+    await act(() => router.navigate({ href: url('/create') }));
+    const drawer = await screen.findByTestId('treatment-drawer');
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true');
+    await user.type(nameField(drawer), ' neck');
+    const reads = vi.mocked(listPatientBoughtOfferings).mock.calls.length;
+    await act(() => queryClient.invalidateQueries());
+    expect(vi.mocked(listPatientBoughtOfferings).mock.calls.length).toBeGreaterThan(
+      reads,
+    );
+    expect(screen.getByTestId('treatment-drawer')).toBe(drawer);
+    expect(nameField(drawer)).toHaveValue('Underarm Peel neck');
+  });
+
+  it('never shows a used, expired or removed purchase, nor spends it', async () => {
+    world.packages = [
+      paidPeel({ status: 'used_up', sessionsUsed: 1, sessionsLeft: 0 }),
+      paidPeel({ id: 'poff_expired', status: 'expired' }),
+    ];
+    const { user, drawer } = await openNew();
+    expect(purchaseChip(drawer)).not.toBeInTheDocument();
+    expect(purchaseChip(drawer, 'poff_expired')).not.toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Underarm Peel' }));
+    expect(await saveNew(user, drawer)).toMatchObject({
+      packageId: null,
+      offeringId: PEEL_ID,
+    });
+  });
+
+  it('lets go of a purchase another desk used up meanwhile', async () => {
+    const { user, drawer } = await openNew();
+    await user.click(within(drawer).getByRole('button', { name: 'Underarm Peel' }));
+    world.packages = [paidPeel({ status: 'used_up', sessionsUsed: 1, sessionsLeft: 0 })];
+    world.refuseConflict = 'offering_used_up';
+    await user.click(within(drawer).getByTestId('treatment-drawer-save'));
+    await waitFor(() => expect(purchaseChip(drawer)).not.toBeInTheDocument());
+    world.refuseConflict = null;
+    expect((await saveNew(user, drawer))?.packageId).toBeNull();
+  });
+
+  it('names the single purchase an edited session spent', async () => {
+    world.treatments = [treatmentRecord({ packageId: TEST_SINGLE_ID })];
+    world.packages = [paidPeel({ status: 'used_up', sessionsUsed: 1, sessionsLeft: 0 })];
+    const { drawer } = await openEdit();
+    expect(within(drawer).getByTestId('treatment-drawer-package')).toHaveTextContent(
+      /Underarm Peel/,
+    );
+  });
+});
+
+describe('New treatment — the whole price list (bug 3)', () => {
+  beforeEach(() => {
+    world.offerings = LONG_LIST;
+  });
+
+  const list = (drawer: HTMLElement) =>
+    within(drawer).queryByTestId('treatment-drawer-name-list');
+
+  it('keeps four chips and no list while the chips say it all', async () => {
+    world.offerings = LONG_LIST.slice(0, 4);
+    const { drawer } = await openNew();
+    expect(list(drawer)).not.toBeInTheDocument();
+    expect(within(drawer).getAllByTestId(/^treatment-drawer-name-quick-/)).toHaveLength(
+      4,
+    );
+  });
+
+  it('searches and picks any treatment by keyboard, laser ones too', async () => {
+    const { user, drawer, baseElement } = await openNew();
+    expect(within(drawer).getAllByTestId(/^treatment-drawer-name-quick-/)).toHaveLength(
+      4,
+    );
+    const trigger = within(drawer).getByRole('button', { name: /Pick a treatment/ });
+    expect(trigger).toBe(list(drawer));
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const search = await screen.findByPlaceholderText('Search treatments');
+    for (const { id } of LONG_LIST) {
+      expect(
+        screen.getByTestId(`treatment-drawer-name-list-option-${id}`),
+      ).toBeInTheDocument();
+    }
+    await user.type(search, 'tight');
+    await user.keyboard('{Enter}');
+    expect(nameField(drawer)).toHaveValue('Skin tightening');
+    expect(list(drawer)).toHaveTextContent('Skin tightening');
+    expect(await axeForDialog(baseElement)).toHaveNoViolations();
+    expect(await saveNew(user, drawer)).toMatchObject({
+      name: 'Skin tightening',
+      offeringId: TIGHTENING_ID,
+    });
+  });
+
+  it('links a name typed like the list’s, and leaves a free one free', async () => {
+    const { user, drawer } = await openNew();
+    await typeName(user, drawer, 'skin  TIGHTENING ');
+    expect(list(drawer)).toHaveTextContent('Skin tightening');
+    await user.type(nameField(drawer), 'neck');
+    expect(list(drawer)).toHaveTextContent('Pick a treatment');
+    expect((await saveNew(user, drawer))?.offeringId).toBeNull();
+  });
+
+  it('opens on the last treatment linked by its name when it was saved without its link', async () => {
+    world.treatments = [treatmentRecord({ name: 'Skin tightening', offeringId: null })];
+    const { user, drawer } = await openNew();
+    expect((await saveNew(user, drawer))?.offeringId).toBe(TIGHTENING_ID);
+  });
+
+  it('opens without the list when its read fails', async () => {
+    world.failOfferings = true;
+    const { user, drawer } = await openNew();
+    expect(list(drawer)).not.toBeInTheDocument();
+    await typeName(user, drawer, 'Skin tightening');
+    expect((await saveNew(user, drawer))?.offeringId).toBeNull();
+  });
+
+  it('links an unlinked session on its edit', async () => {
+    world.treatments = [treatmentRecord({ name: 'Tightening', offeringId: null })];
+    const { user, drawer } = await openEdit();
+    await user.click(list(drawer) as HTMLElement);
+    await user.click(
+      await screen.findByTestId(`treatment-drawer-name-list-option-${TIGHTENING_ID}`),
+    );
+    await user.click(within(drawer).getByTestId('treatment-drawer-save'));
+    await waitFor(() => expect(notifyMock.success).toHaveBeenCalled());
+    expect(vi.mocked(updateTreatment).mock.lastCall?.[0].fields).toMatchObject({
+      name: 'Skin tightening',
+      offeringId: TIGHTENING_ID,
+    });
+  });
+
+  it('gives the list a 44px trigger on a phone', async () => {
+    viewport.tier = 'phone';
+    const { drawer } = await openNew();
+    expect(list(drawer)).toHaveClass('min-h-11');
+  });
+
+  it('holds the list on a view-only drawer', async () => {
+    const { drawer } = await openEdit({ role: 'front_desk' });
+    expect(list(drawer)).toBeDisabled();
+  });
+});
+
+describe('New treatment from the visit flow (bug 3)', () => {
+  const VISIT_ID = 'appt_priya000000000000000';
+  const visitFor = (booking: Parameters<typeof appointmentRow>[0]): VisitRecord => ({
+    appointmentId: VISIT_ID,
+    booking: appointmentRow({ id: VISIT_ID, status: 'checked_in', ...booking }),
+    stage: 'treatment',
+    stageAt: null,
+    pausedAt: null,
+  });
+  const openInFlow = () => openNew(WRITER, '?visit=open');
+
+  beforeEach(() => {
+    world.offerings = LONG_LIST;
+    visits.open = visitFor({ type: 'treatment', offeringId: TIGHTENING_ID });
+  });
+
+  it('starts on the booked treatment, session 1, and saves it linked at the visit', async () => {
+    const { user, drawer } = await openInFlow();
+    expect(nameField(drawer)).toHaveValue('Skin tightening');
+    expect(within(drawer).getByTestId('treatment-drawer-badges')).toHaveTextContent(
+      'Session 1',
+    );
+    expect(await saveNew(user, drawer)).toMatchObject({
+      name: 'Skin tightening',
+      offeringId: TIGHTENING_ID,
+      sessionNumber: 1,
+      appointmentId: VISIT_ID,
+      packageId: null,
+    });
+  });
+
+  it('counts on from the last done session of that offering, on the purchase that pays it', async () => {
+    world.treatments = [
+      treatmentRecord({ id: 'trt_other', sessionNumber: 8 }),
+      treatmentRecord({
+        id: 'trt_reversed',
+        offeringId: PEEL_ID,
+        status: 'reversed',
+        sessionNumber: 5,
+      }),
+      treatmentRecord({ id: 'trt_peel', offeringId: PEEL_ID, sessionNumber: 2 }),
+    ];
+    world.packages = [paidPeel()];
+    visits.open = visitFor({ type: 'treatment', offeringId: PEEL_ID });
+    const { user, drawer } = await openInFlow();
+    expect(nameField(drawer)).toHaveValue('Underarm Peel');
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true');
+    // Cleared, the session goes by the patient's own count.
+    await user.click(purchaseChip(drawer) as HTMLElement);
+    expect(within(drawer).getByTestId('treatment-drawer-badges')).toHaveTextContent(
+      'Session 3',
+    );
+  });
+
+  it('starts a booked package session on its package', async () => {
+    const pack = patientPackage();
+    visits.open = visitFor({ type: 'package_session', offeringId: pack.offeringId });
+    const { user, drawer } = await openInFlow();
+    expect(nameField(drawer)).toHaveValue(pack.name);
+    expect(purchaseChip(drawer, pack.id)).toHaveAttribute('aria-pressed', 'true');
+    expect((await saveNew(user, drawer))?.packageId).toBe(pack.id);
+  });
+
+  it('continues the last session once the booked one is done at the visit', async () => {
+    world.treatments = [
+      treatmentRecord(),
+      treatmentRecord({
+        id: 'trt_done',
+        offeringId: TIGHTENING_ID,
+        appointmentId: VISIT_ID,
+      }),
+    ];
+    const { drawer } = await openInFlow();
+    expect(nameField(drawer)).toHaveValue('LHR Full Face');
+  });
+
+  it('continues the last session on a consultation’s visit', async () => {
+    visits.open = visitFor({ type: 'consultation', offeringId: 'off_consult' });
+    const { drawer } = await openInFlow();
+    expect(nameField(drawer)).toHaveValue('LHR Full Face');
+  });
+});
+
+describe('“Next session of …” after a renewal (bug 5)', () => {
+  it('uses the renewed package', async () => {
+    const offeringId = 'off_lhrpack000000000000000';
+    world.treatments = [
+      treatmentRecord({ packageId: TEST_PACKAGE_ID, offeringId, sessionNumber: 7 }),
+    ];
+    world.packages = [
+      patientPackage({
+        id: 'poff_renewed',
+        sessionsTotal: 4,
+        sessionsUsed: 0,
+        sessionsLeft: 4,
+      }),
+      patientPackage({ status: 'used_up', sessionsUsed: 7, sessionsLeft: 0 }),
+    ];
+    const { user, drawer } = await openNew();
+    await user.clear(nameField(drawer));
+    expect(purchaseChip(drawer, 'poff_renewed')).toHaveAttribute('aria-pressed', 'false');
+    await user.click(within(drawer).getByTestId('treatment-drawer-quick-fill-next'));
+    expect((await saveNew(user, drawer))?.packageId).toBe('poff_renewed');
+    expect(world.packages[0]).toMatchObject({ sessionsUsed: 1, sessionsLeft: 3 });
+  });
+
+  it('records the session outside a purchase, billable, with none left', async () => {
+    world.treatments = [treatmentRecord({ packageId: TEST_PACKAGE_ID })];
+    world.packages = [
+      patientPackage({ status: 'used_up', sessionsUsed: 7, sessionsLeft: 0 }),
+      paidPeel(),
+    ];
+    const { user, drawer } = await openNew();
+    await user.click(within(drawer).getByTestId('treatment-drawer-quick-fill-next'));
+    expect(await saveNew(user, drawer)).toMatchObject({
+      packageId: null,
+      offeringId: 'off_lhr00000000000000000',
+      sessionNumber: 2,
+    });
   });
 });

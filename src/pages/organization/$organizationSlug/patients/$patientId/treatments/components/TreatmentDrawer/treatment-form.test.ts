@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
+import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
 
 import {
   patientPackage,
   treatmentRecord,
 } from '../../__tests__/integration/treatment-doubles.ts';
 import {
-  canSpendSession,
+  bookedTreatmentOf,
   newTreatmentForm,
   nextSessionForm,
+  offeringNamed,
   onPackageForm,
   rememberTemplate,
   startingTemplate,
@@ -162,13 +163,86 @@ describe('the treatment form', () => {
     });
   });
 
-  it('spends only an active package with a session left — the server’s counts', () => {
-    const rows: PatientPackageRow[] = [
-      patientPackage({ id: 'a' }),
-      patientPackage({ id: 'b', status: 'used_up', sessionsLeft: 0 }),
-      patientPackage({ id: 'c', status: 'expired' }),
-    ];
-    expect(rows.filter(canSpendSession).map((row) => row.id)).toEqual(['a']);
+  it('fills the next session on a renewed package, never on another offering’s (bug 5)', () => {
+    const current = newTreatmentForm('skin', { doctorId: null, therapistId: null });
+    const usedUp = patientPackage({ id: 'poff_lhr', status: 'used_up', sessionsLeft: 0 });
+    const renewed = patientPackage({ id: 'poff_new', offeringId: 'off_lhr' });
+    const other = patientPackage({ id: 'poff_other', offeringId: 'off_other' });
+    expect(nextSessionForm(LHR, current, [other, renewed, usedUp]).packageId).toBe(
+      'poff_new',
+    );
+    expect(nextSessionForm(LHR, current, [other, usedUp])).toMatchObject({
+      packageId: null,
+      offeringId: 'off_lhr',
+    });
+  });
+
+  it('starts a new treatment on the purchase that pays its last session’s offering', () => {
+    const staff = { doctorId: null, therapistId: null };
+    const single = patientPackage({ id: 'poff_single', offeringId: 'off_lhr' });
+    const purchases = [single, patientPackage({ id: 'poff_lhr' })];
+    // The last session's own purchase first, while it can spend.
+    expect(newTreatmentForm('skin', staff, LHR, { purchases }).packageId).toBe(
+      'poff_lhr',
+    );
+    expect(newTreatmentForm('skin', staff, LHR, { purchases: [single] }).packageId).toBe(
+      'poff_single',
+    );
+  });
+
+  it('links a typed name to the list, spaces and case aside (bug 3)', () => {
+    const names = [{ id: 'off_tight', name: 'Skin tightening' }];
+    expect(offeringNamed(names, '  skin   Tightening ')).toBe('off_tight');
+    expect(offeringNamed(names, 'Skin tightening face')).toBeNull();
+    expect(offeringNamed(names, '')).toBeNull();
+  });
+
+  describe('bookedTreatmentOf (bug 3)', () => {
+    const names = [{ id: 'off_tight', name: 'Skin tightening' }];
+    const visit = (booking: Parameters<typeof appointmentRow>[0]) => ({
+      appointmentId: 'appt_now',
+      booking: appointmentRow({
+        type: 'treatment',
+        offeringId: 'off_tight',
+        serviceLabel: 'Tightening, face',
+        ...booking,
+      }),
+    });
+    const reads = { sessions: [LHR], names, purchases: [] };
+
+    it('is the booked offering by its own name, else the booking’s words', () => {
+      expect(bookedTreatmentOf(visit({}), reads)).toEqual({
+        offeringId: 'off_tight',
+        name: 'Skin tightening',
+        last: undefined,
+      });
+      expect(bookedTreatmentOf(visit({}), { ...reads, names: [] })?.name).toBe(
+        'Tightening, face',
+      );
+      const pack = patientPackage();
+      expect(
+        bookedTreatmentOf(
+          visit({ type: 'package_session', offeringId: pack.offeringId }),
+          { ...reads, purchases: [pack] },
+        )?.name,
+      ).toBe(pack.name);
+    });
+
+    it('is none for a consultation, or a booking with no offering', () => {
+      expect(bookedTreatmentOf(visit({ type: 'consultation' }), reads)).toBeNull();
+      expect(bookedTreatmentOf(visit({ offeringId: null }), reads)).toBeNull();
+    });
+
+    it('is none once done at this visit — a reversed or earlier session does not count', () => {
+      const session = (patch: Parameters<typeof treatmentRecord>[0]) =>
+        treatmentRecord({ offeringId: 'off_tight', appointmentId: 'appt_now', ...patch });
+      const booked = (row: ReturnType<typeof treatmentRecord>) =>
+        bookedTreatmentOf(visit({}), { ...reads, sessions: [row] });
+      expect(booked(session({}))).toBeNull();
+      expect(booked(session({ status: 'reversed' }))).toMatchObject({ last: undefined });
+      const earlier = session({ appointmentId: 'appt_before', sessionNumber: 3 });
+      expect(booked(earlier)?.last).toBe(earlier);
+    });
   });
 
   it('stores teeth as their FDI codes back to back', () => {

@@ -1,10 +1,15 @@
 import type { TFunction } from 'i18next';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { isolateJoin } from '@/lib/bidi-isolate.ts';
-import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
+import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
+import {
+  canSpendSession,
+  type PatientPackageRow,
+  purchaseToSpend,
+} from '@/shared/api/app/patient-packages-contracts.ts';
 import { fetchTreatment, treatmentQueryKeys } from '@/shared/api/app/treatments-api.ts';
 import type {
   TreatmentCheckIn,
@@ -33,7 +38,7 @@ import {
   TREATMENT_TEST_ID,
 } from '../../treatments.constants.ts';
 import {
-  canSpendSession,
+  type BookedTreatment,
   newTreatmentForm,
   nextSessionForm,
   onPackageForm,
@@ -46,7 +51,6 @@ import {
 import { TreatmentReverseConfirm } from './treatment-reverse-confirm.tsx';
 import {
   TreatmentAftercareFields,
-  type TreatmentNameChip,
   TreatmentSessionFields,
 } from './treatment-step-fields.tsx';
 import { useTreatmentStepsView } from './treatment-steps-view.ts';
@@ -66,10 +70,15 @@ export interface TreatmentDrawerProps {
   patientId: string;
   /** The patient's last treatment — "Next session of …" and the template to start with. */
   last: TreatmentRecord | undefined;
-  /** The patient's packages (`usePatientPackages`) — "From package" offers those with a session left. */
+  /**
+   * What the patient bought (`usePatientBoughtOfferings`): packages and treatments paid ahead —
+   * "From package" offers those with a session left.
+   */
   packages: readonly PatientPackageRow[];
-  /** The treatments the name field offers as chips. */
-  names: readonly TreatmentNameChip[];
+  /** The clinic's bookable treatments: the name's chips, its list, and what a typed name links to. */
+  names: readonly AppointmentTreatment[];
+  /** What the open visit was booked for, still to be done — a new treatment starts on it. */
+  booked?: BookedTreatment | null;
   /** Who a new treatment starts with. */
   staff: { doctorId: string | null; therapistId: string | null };
   template: TreatmentTemplate;
@@ -97,7 +106,7 @@ export interface TreatmentDrawerProps {
 
 /**
  * The Quick fill chips (H:4828): "Log check-in" (edit), "Next session of …"
- * (new) and one per package that can still spend a session (new).
+ * (new) and one per purchase that can still spend a session (new).
  */
 function quickFillItems({
   form,
@@ -225,7 +234,7 @@ function useTreatmentSteps({
 }: {
   form: UseFormReturn<TreatmentFormValues>;
   values: TreatmentFormValues;
-  names: readonly TreatmentNameChip[];
+  names: readonly AppointmentTreatment[];
   /** The packages a new session may spend. */
   packages: readonly PatientPackageRow[];
   linkedPackage: PatientPackageRow | null;
@@ -347,6 +356,7 @@ export function TreatmentDrawer({
   last,
   packages,
   names,
+  booked,
   staff,
   template,
   writable,
@@ -359,7 +369,7 @@ export function TreatmentDrawer({
   const form = useForm<TreatmentFormValues>({
     defaultValues: opened
       ? treatmentFormOf(opened)
-      : newTreatmentForm(template, staff, last),
+      : newTreatmentForm(template, staff, last, { booked, purchases: packages }),
   });
   const words = DRAWER_WORDS[opened ? 'edit' : 'create'];
   const { record: treatment, reload } = useEditingRecord({
@@ -384,6 +394,15 @@ export function TreatmentDrawer({
     ? null
     : t(K.session, { session: values.sessionNumber });
   const readOnly = !writable;
+
+  // A purchase the server no longer lets a session spend (used up meanwhile, read again after its
+  // refusal) leaves the form with its chip — for the next one of the same treatment, if any.
+  const { packageId, offeringId } = values;
+  useEffect(() => {
+    if (opened || !packageId) return;
+    if (packages.some((row) => row.id === packageId && canSpendSession(row))) return;
+    form.setValue('packageId', purchaseToSpend(packages, { offeringId })?.id ?? null);
+  }, [opened, packageId, offeringId, packages, form]);
 
   const { saveState, save } = useTreatmentSave({
     form,

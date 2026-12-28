@@ -6,6 +6,10 @@ import {
   organizationTreatmentEdit,
 } from '@/lib/routes/patient-file-builders.ts';
 import {
+  type PatientPackageRow,
+  purchaseToSpend,
+} from '@/shared/api/app/patient-packages-contracts.ts';
+import {
   TREATMENT_LIMITS,
   type TreatmentRecord,
 } from '@/shared/api/app/treatments-contracts.ts';
@@ -48,11 +52,14 @@ export function useTreatmentRowActions({
   canCreate,
   canUpdate,
   canCheckIn,
-  spendablePackageIds,
+  purchases,
   onReverse,
 }: TreatmentRowAccess & {
-  /** The patient's packages that can still spend a session (the server's counts). */
-  spendablePackageIds: ReadonlySet<string>;
+  /**
+   * What the patient bought, packages and treatments paid ahead; null until read — Copy waits, so
+   * no session is recorded outside a purchase that would have paid it.
+   */
+  purchases: readonly PatientPackageRow[] | null;
   /** Opens "Reverse this treatment?". */
   onReverse: (treatment: TreatmentRecord) => void;
 }): (treatment: TreatmentRecord) => DataTableRowAction[] {
@@ -61,8 +68,9 @@ export function useTreatmentRowActions({
   const { organizationSlug = '', patientId = '' } = useParams({ strict: false });
   const create = useCreateTreatment();
 
-  // The same treatment again now, one session on — on its package while it can
-  // spend one, which then numbers the session (the server's), as a drawer save does.
+  // The same treatment again now, one session on — on its purchase while it can
+  // spend one, else another of the same offering (`purchaseToSpend`), which then
+  // numbers the session (the server's), as a drawer save does.
   const copy = (treatment: TreatmentRecord) => {
     const fields = treatmentFieldsOf(
       {
@@ -80,9 +88,10 @@ export function useTreatmentRowActions({
         input: {
           ...fields,
           packageId:
-            treatment.packageId && spendablePackageIds.has(treatment.packageId)
-              ? treatment.packageId
-              : null,
+            purchaseToSpend(purchases ?? [], {
+              offeringId: treatment.offeringId,
+              purchaseId: treatment.packageId,
+            })?.id ?? null,
         },
       },
       {
@@ -113,6 +122,7 @@ export function useTreatmentRowActions({
         label: t(K.actions.copyTreatment),
         icon: Copy,
         onSelect: () => copy(treatment),
+        disabled: purchases === null,
       });
     }
     if (canUpdate) {

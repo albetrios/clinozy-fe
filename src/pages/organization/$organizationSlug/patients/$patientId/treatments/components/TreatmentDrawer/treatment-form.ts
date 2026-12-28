@@ -1,5 +1,9 @@
 import type { Tone } from '@/shared/api/app/app-schema.ts';
-import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
+import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
+import {
+  type PatientPackageRow,
+  purchaseToSpend,
+} from '@/shared/api/app/patient-packages-contracts.ts';
 import {
   TREATMENT_LIMITS,
   type TreatmentAftercareCall,
@@ -8,6 +12,7 @@ import {
   type TreatmentRecord,
   type TreatmentTemplate,
 } from '@/shared/api/app/treatments-contracts.ts';
+import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
 
 /*
  * The Treatment drawer's form (KICKOFF §6.6; `patient-file.md:123–141,
@@ -22,7 +27,7 @@ export interface TreatmentFormValues {
   template: TreatmentTemplate;
   name: string;
   offeringId: string | null;
-  /** The patient's package the session spends (a new one only — §6 #20). */
+  /** The patient's purchase — a package, or a treatment paid ahead — the session spends (a new one only — §6 #20). */
   packageId: string | null;
   sessionNumber: number;
   doctorId: string | null;
@@ -191,11 +196,72 @@ export function withTemplate(
   return { ...values, template, areas: [], parameters: {} };
 }
 
-/** A new treatment: the template to start with, session 1, the next-day call. */
+/** A name as two of them are compared: outer spaces, runs of spaces and case aside. */
+const comparable = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** The price list's treatment a typed name is — equal to its name, spaces and case aside — or null. */
+export function offeringNamed(
+  names: readonly Pick<AppointmentTreatment, 'id' | 'name'>[],
+  typed: string,
+): string | null {
+  const name = comparable(typed);
+  return names.find((treatment) => comparable(treatment.name) === name)?.id ?? null;
+}
+
+/** The treatment a visit was booked for, as New treatment starts on it. */
+export interface BookedTreatment {
+  offeringId: string;
+  name: string;
+  /** The patient's last done session of that same offering — the new one is its next. */
+  last: TreatmentRecord | undefined;
+}
+
+/**
+ * What the visit was booked for, still to be done at it: a treatment's or a package session's
+ * offering — null for any other booking, and once a session of it is done at the visit.
+ */
+export function bookedTreatmentOf(
+  visit: Pick<VisitRecord, 'appointmentId' | 'booking'>,
+  {
+    sessions,
+    names,
+    purchases,
+  }: {
+    /** The patient's sessions, newest first. */
+    sessions: readonly TreatmentRecord[];
+    names: readonly Pick<AppointmentTreatment, 'id' | 'name'>[];
+    purchases: readonly PatientPackageRow[];
+  },
+): BookedTreatment | null {
+  const { type, offeringId, serviceLabel } = visit.booking;
+  if (!offeringId || (type !== 'treatment' && type !== 'package_session')) return null;
+  const done = sessions.filter(
+    (row) => row.status === 'done' && row.offeringId === offeringId,
+  );
+  if (done.some((row) => row.appointmentId === visit.appointmentId)) return null;
+  const name =
+    names.find((treatment) => treatment.id === offeringId)?.name ??
+    // A package is not on the treatments' list: the patient's purchase carries its name.
+    purchases.find((row) => row.offeringId === offeringId)?.name ??
+    serviceLabel;
+  return { offeringId, name, last: done[0] };
+}
+
+/**
+ * A new treatment: the template to start with, session 1, the next-day call — continuing the
+ * patient's last one, or on what the visit was booked for, and on the purchase that pays it.
+ */
 export function newTreatmentForm(
   template: TreatmentTemplate,
   staff: { doctorId: string | null; therapistId: string | null },
-  last?: TreatmentRecord,
+  patientLast?: TreatmentRecord,
+  {
+    booked = null,
+    purchases = [],
+  }: {
+    booked?: BookedTreatment | null;
+    purchases?: readonly PatientPackageRow[];
+  } = {},
 ): TreatmentFormValues {
   const blank: TreatmentFormValues = {
     template,
@@ -210,17 +276,21 @@ export function newTreatmentForm(
     remark: '',
     aftercareCall: 'next_day',
   };
-  if (!last) return blank;
+  const last = booked ? booked.last : patientLast;
+  const start = booked ?? last;
+  if (!start) return blank;
   // A new treatment continues the last one (H:4811): its name, its areas when
   // the template is the same, and the next session; the template's own fields
-  // start empty, and a package is the package chip's to pick.
-  const previous = treatmentFormOf(last);
+  // start empty.
+  const { name, offeringId } = start;
   return {
     ...blank,
-    name: previous.name,
-    offeringId: previous.offeringId,
-    areas: previous.template === template ? previous.areas : [],
-    sessionNumber: nextSession(last.sessionNumber),
+    name,
+    offeringId,
+    packageId:
+      purchaseToSpend(purchases, { offeringId, purchaseId: last?.packageId })?.id ?? null,
+    areas: last?.template === template ? areasOf(last) : [],
+    sessionNumber: last ? nextSession(last.sessionNumber) : 1,
   };
 }
 
@@ -260,30 +330,26 @@ export function treatmentFormOf(treatment: TreatmentRecord): TreatmentFormValues
   };
 }
 
-/** A package a new session can spend: active, with a session left (the server's counts). */
-export function canSpendSession(row: PatientPackageRow): boolean {
-  return row.status === 'active' && row.sessionsLeft > 0;
-}
-
 /**
- * The next session of a treatment (Quick fill "Next session of …"): on its package while that
- * package can still spend a session.
+ * The next session of a treatment (Quick fill "Next session of …"): on its purchase while that
+ * one can still spend a session, else on another of the same offering (`purchaseToSpend`).
  */
 export function nextSessionForm(
   last: TreatmentRecord,
   current: TreatmentFormValues,
-  packages: readonly PatientPackageRow[],
+  purchases: readonly PatientPackageRow[],
 ): TreatmentFormValues {
   const form = treatmentFormOf(last);
-  const onPackage = packages.some(
-    (row) => row.id === last.packageId && canSpendSession(row),
-  );
   return {
     ...current,
     template: form.template,
     name: form.name,
     offeringId: form.offeringId,
-    packageId: onPackage ? last.packageId : null,
+    packageId:
+      purchaseToSpend(purchases, {
+        offeringId: last.offeringId,
+        purchaseId: last.packageId,
+      })?.id ?? null,
     areas: form.areas,
     parameters: form.parameters,
     sessionNumber: nextSession(last.sessionNumber),

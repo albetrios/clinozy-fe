@@ -1,12 +1,15 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import type * as TreatmentsApiModule from '@/shared/api/app/treatments-api.ts';
 import { createTreatment } from '@/shared/api/app/treatments-api.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import { patientFile } from '@/tests/utils/patient-doubles.ts';
 
 import {
+  paidPeel,
+  patientPackage,
   seededTreatmentsWorld,
   TEST_PACKAGE_ID,
   treatmentRecord,
@@ -49,12 +52,10 @@ const latest = () => captured.at(-1);
 const onReverse = vi.fn();
 
 function Probe({
-  spendable = new Set<string>(),
+  purchases = [],
   ...access
-}: TreatmentRowAccess & { spendable?: ReadonlySet<string> }) {
-  captured.push(
-    useTreatmentRowActions({ ...access, spendablePackageIds: spendable, onReverse }),
-  );
+}: TreatmentRowAccess & { purchases?: readonly PatientPackageRow[] | null }) {
+  captured.push(useTreatmentRowActions({ ...access, purchases, onReverse }));
   return null;
 }
 
@@ -77,9 +78,9 @@ afterEach(() => resetTreatments());
 async function actionsFor(
   access: TreatmentRowAccess,
   treatment: TreatmentRecord = LHR,
-  spendable?: ReadonlySet<string>,
+  purchases?: readonly PatientPackageRow[] | null,
 ) {
-  const view = renderInTreatments(<Probe {...access} spendable={spendable} />, {
+  const view = renderInTreatments(<Probe {...access} purchases={purchases} />, {
     file: FILE,
   });
   await waitFor(() => expect(latest()).toBeDefined());
@@ -147,17 +148,63 @@ describe('useTreatmentRowActions (H:4754)', () => {
 
   it('copies onto its package only while the package can spend a session', async () => {
     const onPackage = { ...LHR, packageId: TEST_PACKAGE_ID };
-    const open = await actionsFor(EVERYTHING, onPackage, new Set([TEST_PACKAGE_ID]));
+    const open = await actionsFor(EVERYTHING, onPackage, [patientPackage()]);
     select(open.actions, 'copy');
     await waitFor(() =>
       expect(vi.mocked(createTreatment).mock.lastCall?.[0].input.packageId).toBe(
         TEST_PACKAGE_ID,
       ),
     );
-    const usedUp = await actionsFor(EVERYTHING, onPackage, new Set());
+    const usedUp = await actionsFor(EVERYTHING, onPackage, [
+      patientPackage({ status: 'used_up', sessionsLeft: 0 }),
+    ]);
     select(usedUp.actions, 'copy');
     await waitFor(() =>
       expect(vi.mocked(createTreatment).mock.lastCall?.[0].input.packageId).toBeNull(),
     );
+    // Still recorded, with its offering: it can be billed.
+    expect(vi.mocked(createTreatment).mock.lastCall?.[0].input.offeringId).toBe(
+      LHR.offeringId,
+    );
+  });
+
+  /** What Copy spent, for a session on the used-up package and these purchases. */
+  async function copiedOnto(purchases: readonly PatientPackageRow[]) {
+    vi.mocked(createTreatment).mockClear();
+    const { actions } = await actionsFor(
+      EVERYTHING,
+      { ...LHR, packageId: TEST_PACKAGE_ID },
+      purchases,
+    );
+    select(actions, 'copy');
+    await waitFor(() => expect(createTreatment).toHaveBeenCalledOnce());
+    return vi.mocked(createTreatment).mock.lastCall?.[0].input.packageId;
+  }
+
+  it('copies onto the renewed package of the same treatment, the one that ends first (bug 5)', async () => {
+    const offeringId = LHR.offeringId ?? '';
+    const empty = patientPackage({ offeringId, status: 'used_up', sessionsLeft: 0 });
+    const later = patientPackage({
+      id: 'poff_later',
+      offeringId,
+      validUntil: '2028-01-31',
+    });
+    const sooner = patientPackage({
+      id: 'poff_sooner',
+      offeringId,
+      validUntil: '2027-01-31',
+    });
+    expect(await copiedOnto([later, sooner, empty])).toBe('poff_sooner');
+    // With sessions left on the old one, that one goes first.
+    expect(await copiedOnto([sooner, patientPackage({ offeringId })])).toBe(
+      TEST_PACKAGE_ID,
+    );
+    // Another kind of purchase is never used.
+    expect(await copiedOnto([paidPeel(), empty])).toBeNull();
+  });
+
+  it('waits for the purchases before it copies', async () => {
+    const { actions } = await actionsFor(EVERYTHING, LHR, null);
+    expect(actions.find((action) => action.id === 'copy')?.disabled).toBe(true);
   });
 });

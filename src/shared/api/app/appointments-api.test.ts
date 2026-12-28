@@ -632,7 +632,7 @@ describe('fetchAppointmentSlots (the slot grid)', () => {
 });
 
 describe('bookableTreatmentsOf (the form’s "From offerings")', () => {
-  it('takes the active treatments of the one catalogue, A to Z, with their length', () => {
+  it('takes the active treatments and laser treatments of the one catalogue, A to Z, with their length', () => {
     const catalogue = [
       offeringRecord({ id: 'off_peel0000000000000000', name: 'Peel', durationMin: 45 }),
       offeringRecord({
@@ -647,6 +647,16 @@ describe('bookableTreatmentsOf (the form’s "From offerings")', () => {
         name: 'Serum',
         category: 'product',
       }),
+      offeringRecord({
+        id: 'off_laser00000000000000',
+        name: 'LHR Underarm',
+        category: 'lhr',
+      }),
+      offeringRecord({
+        id: 'off_pack000000000000000',
+        name: 'LHR pack',
+        category: 'package',
+      }),
     ];
 
     expect(bookableTreatmentsOf(catalogue)).toEqual([
@@ -656,6 +666,13 @@ describe('bookableTreatmentsOf (the form’s "From offerings")', () => {
         durationMin: 60,
         specialty: 'skin',
         tone: 'mint',
+      },
+      {
+        id: 'off_laser00000000000000',
+        name: 'LHR Underarm',
+        durationMin: 30,
+        specialty: 'skin',
+        tone: 'sage',
       },
       {
         id: 'off_peel0000000000000000',

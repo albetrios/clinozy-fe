@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  listPatientPackages,
+  listPatientBoughtOfferings,
   patientPackageQueryKeys,
 } from '@/shared/api/app/patient-packages-api.ts';
-import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
+import type { PatientPurchaseRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import { moveFloorStage } from '@/shared/api/app/today-api.ts';
 import {
   listPatientTreatments,
@@ -54,7 +54,7 @@ vi.mock('@/shared/api/app/today-api.ts', async (importOriginal) => ({
 }));
 vi.mock('@/shared/api/app/patient-packages-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  listPatientPackages: vi.fn(async () => []),
+  listPatientBoughtOfferings: vi.fn(async () => []),
 }));
 vi.mock('@/shared/api/app/treatments-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -121,7 +121,7 @@ async function openAt(path: string) {
 beforeEach(() => {
   visits.open = visitOf();
   visits.asked = [];
-  vi.mocked(listPatientPackages).mockResolvedValue([]);
+  vi.mocked(listPatientBoughtOfferings).mockResolvedValue([]);
   vi.mocked(listPatientTreatments).mockResolvedValue([]);
 });
 afterEach(() => {
@@ -215,7 +215,7 @@ describe('advanceAfter — the stage after a record (Q8, the plan’s proposal)'
     await waitFor(() => {
       expect(
         queryClient.getQueryData(
-          patientPackageQueryKeys.patient('org_test', TEST_PATIENT_ID),
+          patientPackageQueryKeys.bought('org_test', TEST_PATIENT_ID),
         ),
       ).toBeDefined();
       expect(
@@ -238,11 +238,34 @@ describe('advanceAfter — the stage after a record (Q8, the plan’s proposal)'
 
   it('counts a package that can still spend a session, on a follow-up', async () => {
     visits.open = visitOf('follow_up');
-    vi.mocked(listPatientPackages).mockResolvedValue([
-      { id: 'poff_pack', status: 'active', sessionsLeft: 2 } as PatientPackageRow,
+    vi.mocked(listPatientBoughtOfferings).mockResolvedValue([
+      { id: 'poff_pack', status: 'active', sessionsLeft: 2 } as PatientPurchaseRow,
     ]);
     await recorded('rx written');
     await waitFor(() => expect(moves()).toEqual([[APPOINTMENT_ID, 'treatment']]));
+  });
+
+  it('counts a single treatment paid ahead (bug 2)', async () => {
+    visits.open = visitOf('follow_up');
+    vi.mocked(listPatientBoughtOfferings).mockResolvedValue([
+      {
+        id: 'poff_single',
+        status: 'active',
+        sessionsLeft: 1,
+        isPackage: false,
+      } as PatientPurchaseRow,
+    ]);
+    await recorded('rx written');
+    await waitFor(() => expect(moves()).toEqual([[APPOINTMENT_ID, 'treatment']]));
+  });
+
+  it('goes to Checkout after the Rx when the paid treatment is used', async () => {
+    visits.open = visitOf('follow_up');
+    vi.mocked(listPatientBoughtOfferings).mockResolvedValue([
+      { id: 'poff_single', status: 'used_up', sessionsLeft: 0 } as PatientPurchaseRow,
+    ]);
+    await recorded('rx written');
+    await waitFor(() => expect(moves()).toEqual([[APPOINTMENT_ID, 'checkout']]));
   });
 
   it('goes to Checkout after the Rx once the session is recorded at the visit', async () => {

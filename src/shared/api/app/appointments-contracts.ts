@@ -340,8 +340,8 @@ export const appointmentSlotDayWire = z.object({
 });
 
 /**
- * A treatment the form offers under "From offerings" — an active treatment of the clinic's
- * offerings catalogue: its name becomes the service label, its length the booking's.
+ * A treatment the form offers under "From offerings" — an active treatment or laser treatment of
+ * the clinic's offerings catalogue: its name becomes the service label, its length the booking's.
  */
 export interface AppointmentTreatment {
   id: string;
@@ -351,16 +351,23 @@ export interface AppointmentTreatment {
   tone: Tone;
 }
 
+/** The offering categories a session is recorded for: treatments and laser treatments (LHR). */
+const SESSION_CATEGORIES: ReadonlySet<OfferingRecord['category']> = new Set([
+  'treatment',
+  'lhr',
+]);
+
 /**
- * The form's "From offerings" out of the clinic's one offerings catalogue (`useOfferings`): its
- * active treatments, A to Z.
+ * The treatments a visit can be booked and recorded for, out of the clinic's one offerings
+ * catalogue (`useOfferings`): its active treatments and laser treatments, A to Z — the
+ * appointment form's "From offerings" and New treatment's names.
  */
 export function bookableTreatmentsOf(
   catalogue: readonly OfferingRecord[],
 ): AppointmentTreatment[] {
   return offeringsByName(
     catalogue.filter(
-      (offering) => offering.category === 'treatment' && offering.isActive,
+      (offering) => SESSION_CATEGORIES.has(offering.category) && offering.isActive,
     ),
   ).map(({ id, name, durationMin, specialty, tone }) => ({
     id,

@@ -10,7 +10,7 @@ import {
 } from '@/shared/api/app/visits-contracts.ts';
 import { APP_SECTION_ROUTES } from '@/shared/app/app-home.ts';
 import { VISIT_REFERRER } from '@/shared/app/app-referrer.ts';
-import { usePatientPackages } from '@/shared/hooks/usePatientPackages/index.ts';
+import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
 import { useTodayMoves } from '@/shared/hooks/useTodayFloor/index.ts';
 import { usePatientTreatments } from '@/shared/hooks/useTreatments/index.ts';
 import { useOpenVisit } from '@/shared/hooks/useVisits/index.ts';
@@ -56,13 +56,14 @@ export interface VisitFlowReturn {
 
 /**
  * The visit's stage move after a record (Q8): what decides whether a session is still due — the
- * sessions recorded at it and the patient's packages (the server's counts) — read only in the
+ * sessions recorded at it and what the patient bought, packages and treatments paid ahead (the
+ * server's counts) — read only in the
  * flow, and Today's own stage move.
  */
 function useAdvanceAfter(patientId: string, visit: VisitRecord | null) {
   const { viewable } = usePatientFileContext();
   const reads = visit !== null;
-  const packages = usePatientPackages(patientId, { enabled: reads });
+  const purchases = usePatientBoughtOfferings(patientId, { enabled: reads });
   const treatments = usePatientTreatments(patientId, {
     enabled: reads && viewable.includes('treatments'),
     // Only a stage decision reads it; the flow's Treatment card shows its failure.
@@ -79,12 +80,12 @@ function useAdvanceAfter(patientId: string, visit: VisitRecord | null) {
       const sessionDue = isSessionDue({
         visit,
         sessionRecorded,
-        packages: packages.data ?? [],
+        packages: purchases.data ?? [],
       });
       const stage = stageAfterRecord(kind, { visit, sessionDue });
       if (stage) mutate({ appointmentId: visit.appointmentId, stage });
     },
-    [visit, treatments.data, packages.data, mutate],
+    [visit, treatments.data, purchases.data, mutate],
   );
 }
 

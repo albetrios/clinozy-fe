@@ -9,14 +9,16 @@ import type * as PatientPackagesApiModule from '@/shared/api/app/patient-package
 import type * as TreatmentsApiModule from '@/shared/api/app/treatments-api.ts';
 import { createTreatment, reverseTreatment } from '@/shared/api/app/treatments-api.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
-import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 import { patientFile } from '@/tests/utils/patient-doubles.ts';
 
 import {
-  BOOKABLE_TREATMENTS,
+  paidPeel,
+  patientPackage,
+  PEEL_ID,
   seededTreatmentsWorld,
   TEAM,
   TEST_PACKAGE_ID,
+  TEST_SINGLE_ID,
   TEST_TREATMENT_ID,
   treatmentRecord,
   type TreatmentsWorld,
@@ -62,12 +64,14 @@ vi.mock('@/shared/api/app/patient-packages-api.ts', async (importOriginal) => {
     ...packagesApiDouble(world),
   };
 });
-vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof OfferingsApiModule>()),
-  fetchAllOfferings: vi.fn(async () =>
-    BOOKABLE_TREATMENTS.map((treatment) => offeringRecord(treatment)),
-  ),
-}));
+vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => {
+  const { offeringsApiDouble } =
+    await import('./__tests__/integration/treatment-doubles.ts');
+  return {
+    ...(await importOriginal<typeof OfferingsApiModule>()),
+    ...offeringsApiDouble(world),
+  };
+});
 vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof DirectoryApiModule>()),
   fetchTeamDirectory: vi.fn(async () => TEAM),
@@ -80,6 +84,11 @@ vi.mock('@/shared/tenancy/my-membership.ts', async (importOriginal) => ({
 const FILE = patientFile();
 const url = (rest = '') => treatmentsUrl(FILE, rest);
 const action = (id: string) => `patient-treatments-row-action-${id}`;
+/** Copy as next session, once the purchases it spends are read. */
+async function copySession(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => expect(screen.getByTestId(action('copy'))).toBeEnabled());
+  await user.click(screen.getByTestId(action('copy')));
+}
 const rows = () => screen.findAllByTestId('patient-treatments-table-row');
 
 beforeEach(() => {
@@ -155,7 +164,7 @@ describe('PatientTreatmentsPage', () => {
   it('copies a session as the next one — the number the server gave it', async () => {
     const user = userEvent.setup();
     renderTreatments(url());
-    await user.click(await screen.findByTestId(action('copy')));
+    await copySession(user);
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith('Session 2 added'),
     );
@@ -172,12 +181,50 @@ describe('PatientTreatmentsPage', () => {
     ];
     const user = userEvent.setup();
     renderTreatments(url());
-    await user.click(await screen.findByTestId(action('copy')));
+    await copySession(user);
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith('Session 2 added'),
     );
     expect(vi.mocked(createTreatment).mock.lastCall?.[0].input.packageId).toBe(
       TEST_PACKAGE_ID,
+    );
+  });
+
+  it('copies onto the renewed package when the old one is used up (bug 5)', async () => {
+    world.treatments = [
+      treatmentRecord({ packageId: TEST_PACKAGE_ID, sessionNumber: 7 }),
+    ];
+    world.packages = [
+      patientPackage({
+        id: 'poff_renewed',
+        offeringId: treatmentRecord().offeringId ?? '',
+        sessionsTotal: 4,
+        sessionsUsed: 0,
+        sessionsLeft: 4,
+      }),
+      patientPackage({ status: 'used_up', sessionsUsed: 7, sessionsLeft: 0 }),
+    ];
+    const user = userEvent.setup();
+    renderTreatments(url());
+    await copySession(user);
+    await waitFor(() =>
+      expect(notifyMock.success).toHaveBeenCalledWith('Session 1 added'),
+    );
+    expect(vi.mocked(createTreatment).mock.lastCall?.[0].input.packageId).toBe(
+      'poff_renewed',
+    );
+    expect(world.packages[0]?.sessionsUsed).toBe(1);
+  });
+
+  it('copies onto a single treatment paid ahead (bug 2)', async () => {
+    world.treatments = [treatmentRecord({ name: 'Underarm Peel', offeringId: PEEL_ID })];
+    world.packages = [paidPeel()];
+    const user = userEvent.setup();
+    renderTreatments(url());
+    await copySession(user);
+    await waitFor(() => expect(notifyMock.success).toHaveBeenCalled());
+    expect(vi.mocked(createTreatment).mock.lastCall?.[0].input.packageId).toBe(
+      TEST_SINGLE_ID,
     );
   });
 
