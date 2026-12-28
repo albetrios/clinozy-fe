@@ -54,10 +54,10 @@ The brief's acceptance criteria on the running app at 375 and 1440 px, colocated
 
 | #   | Work item                                                              | Kind       | Depends on    | Skill/driver                          | Acceptance                   | Assignee | Status |
 | --- | ---------------------------------------------------------------------- | ---------- | ------------- | ------------------------------------- | ---------------------------- | -------- | ------ |
-| 1   | Bugs 2 and 5: every purchase read, one spending rule, the new words    | foundation | —             | fe-test-generation, fe-i18n-constants | unit tests                   | Claude   | open   |
-| 2   | Bug 1: the visit's bill counts what is left                            | structural | —             | fe-design-ditto                       | brief 1                      | Claude   | open   |
-| 3   | Bug 4: the consultation's fee, its rule, the bill and the booking form | structural | 1             | fe-http-forms-errors                  | brief 4                      | Claude   | open   |
-| 4   | Bugs 2, 3 and 5: New treatment, Quick fill and Copy                    | structural | 1             | shadcn, fe-http-forms-errors          | brief 2, 3, 5                | Claude   | open   |
-| 5   | Bugs 2, 3, 4 and 5: the visit steps                                    | structural | 1, 2, 3       | fe-design-ditto                       | brief 2, 3, 4, 5             | Claude   | open   |
-| 6   | Replay every criterion on the running app                              | verify     | 1, 2, 3, 4, 5 | fe-playwright-e2e                     | all criteria                 | Claude   | open   |
-| 7   | Review agents and the Close gates                                      | gate       | 6             | fe-pre-pr-sweep                       | gates green, no open finding | Claude   | open   |
+| 1   | Bugs 2 and 5: every purchase read, one spending rule, the new words    | foundation | —             | fe-test-generation, fe-i18n-constants | unit tests                   | Claude   | done   |
+| 2   | Bug 1: the visit's bill counts what is left                            | structural | —             | fe-design-ditto                       | brief 1                      | Claude   | done   |
+| 3   | Bug 4: the consultation's fee, its rule, the bill and the booking form | structural | 1             | fe-http-forms-errors                  | brief 4                      | Claude   | done   |
+| 4   | Bugs 2, 3 and 5: New treatment, Quick fill and Copy                    | structural | 1             | shadcn, fe-http-forms-errors          | brief 2, 3, 5                | Claude   | done   |
+| 5   | Bugs 2, 3, 4 and 5: the visit steps                                    | structural | 1, 2, 3       | fe-design-ditto                       | brief 2, 3, 4, 5             | Claude   | done   |
+| 6   | Replay every criterion on the running app                              | verify     | 1, 2, 3, 4, 5 | fe-playwright-e2e                     | all criteria                 | Claude   | done   |
+| 7   | Review agents and the Close gates                                      | gate       | 6             | fe-pre-pr-sweep                       | gates green, no open finding | Claude   | done   |
