@@ -19,6 +19,8 @@ import {
   type PatientFileSectionSlug,
 } from '@/shared/app/patient-file-sections.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { clearDrafts } from '@/shared/hooks/useKeptDraft/index.ts';
+import { resetOutboxes } from '@/shared/hooks/useThread/index.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import {
   APPOINTMENT_TODAY,
@@ -90,7 +92,17 @@ vi.mock('@/shared/api/app/contact-activities-api.ts', async (importOriginal) => 
   })),
   sendContactActivity: vi.fn(async ({ body }: { body: string }) => {
     server.notes.unshift(teamNote('msg_posted', body));
-    return { id: 'msg_posted' };
+    return {
+      id: 'msg_posted',
+      channel: 'note',
+      direction: 'sent',
+      body,
+      deliveryStatus: 'sent',
+      isSystem: false,
+      authorId: null,
+      taskId: null,
+      sentAt: '2026-10-03T06:00:00.000Z',
+    };
   }),
 }));
 vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
@@ -424,6 +436,8 @@ beforeEach(() => {
   ]);
 });
 afterEach(() => {
+  clearDrafts();
+  resetOutboxes();
   resetPatientFile();
   useLocaleStore.setState({ locale: 'en' });
 });

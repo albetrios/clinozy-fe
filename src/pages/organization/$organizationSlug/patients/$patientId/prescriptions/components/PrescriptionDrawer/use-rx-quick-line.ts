@@ -6,10 +6,9 @@ import type {
   RxCatalog,
   RxCatalogMedicine,
 } from '@/shared/api/app/prescriptions-contracts.ts';
-import {
-  nameNumbers,
-  type QuickLineItem,
-  type QuickLineProps,
+import type {
+  QuickLineItem,
+  QuickLineProps,
 } from '@/shared/components/QuickLine/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -91,10 +90,6 @@ export function useRxQuickLine(
   const labels = useRxLabels();
   const tags = useRxLineTags();
   const medicines = useMemo(() => catalog?.medicines ?? [], [catalog]);
-  const numbers = useMemo(
-    () => nameNumbers(medicines.map((medicine) => medicine.name)),
-    [medicines],
-  );
   const toItem = (medicine: RxCatalogMedicine): QuickLineItem<RxCatalogMedicine> => {
     const dosage = medicine.last
       ? labels.directions(rxFormLineOf(medicine.last, labels.dayWords)) ||
@@ -126,7 +121,7 @@ export function useRxQuickLine(
     placeholder: t(K.quick.placeholder),
     hint: t(K.quick.hint),
     parse: (text) => {
-      const { words, values } = parseRxLine(text, numbers);
+      const { words, values } = parseRxLine(text, medicines);
       return { words, values, tags: tags(values) };
     },
     matches: (words) => matchRxMedicines(medicines, words).map(toItem),

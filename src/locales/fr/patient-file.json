@@ -461,7 +461,7 @@
       "toggle": "Bloc",
       "toggleHint": "Saisir ou coller plusieurs médicaments à la fois",
       "label": "Bloc Rx",
-      "hint": "Un médicament par ligne · collez une ordonnance entière",
+      "hint": "Un médicament par ligne · x8 pour la quantité · collez une ordonnance entière",
       "placeholder": "flu 0-0-1 af 10d\nketo scalp\nminox scalp hs",
       "found": "Trouvé dans la liste",
       "typed": "Absent de la liste · ajouté tel quel",

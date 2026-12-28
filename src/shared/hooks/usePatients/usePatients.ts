@@ -1,7 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
+
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
 import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
-import { contactQueryKeys, findContactByPhone } from '@/shared/api/app/contacts-api.ts';
+import { contactQueryKeys, findContactsByPhone } from '@/shared/api/app/contacts-api.ts';
 import { leadQueryKeys } from '@/shared/api/app/leads-api.ts';
+import type { SentPersonChange } from '@/shared/api/app/patient-person.ts';
 import {
   createPatient,
   deletePatient,
@@ -67,21 +71,39 @@ export function usePatient(id: string | undefined) {
 }
 
 /**
- * The person already on a number (E.164) — the drawer asks once the Mobile field has ten
+ * The people already on a number (E.164) — the drawer asks once the Mobile field has ten
  * digits; idle while `phone` is null. Their `patientId` says whether they have a file. A failed
  * lookup shows no notice, so it raises no toast either.
  */
-export function usePersonByPhone(phone: string | null) {
+export function usePeopleByPhone(phone: string | null) {
   const organizationId = useOrganizationId();
   return useAppQuery({
     queryKey: patientQueryKeys.byPhone(organizationId, phone ?? ''),
-    queryFn: () => findContactByPhone(phone ?? ''),
+    queryFn: () => findContactsByPhone(phone ?? ''),
     enabled: phone !== null && organizationId !== null,
     notifyOnError: false,
   });
 }
 
 // ── Writes ──
+
+/**
+ * What one save has sent so far, kept across its failed tries: the next try tells its own half
+ * from a colleague's by it. `key` names what the save started from; another key starts empty, and
+ * so does the save after one that went through.
+ */
+function useSentSoFar<T>() {
+  const log = useRef<{ key: string; sent: T[] }>({ key: '', sent: [] });
+  return async <TData>(
+    key: string,
+    write: (sent: T[]) => Promise<TData>,
+  ): Promise<TData> => {
+    if (log.current.key !== key) log.current = { key, sent: [] };
+    const saved = await write(log.current.sent);
+    log.current = { key: '', sent: [] };
+    return saved;
+  };
+}
 
 /** What a create sends: the drawer's fields and who the patient is. */
 export interface PatientCreateVars {
@@ -92,13 +114,22 @@ export interface PatientCreateVars {
 /**
  * Create a patient — not optimistic (the drawer shows "Saving…"); the list refetches with the
  * new patient first (D28). No toast of its own: the full drawer says "Patient #3509 created"
- * with "Open file".
+ * with "Open file". On someone the clinic knows, what was typed about them is saved on their
+ * contact first.
  */
 export function useCreatePatient(
   options: CrudMutationOptions<PatientRecord, PatientCreateVars> = {},
 ) {
+  const withSent = useSentSoFar<SentPersonChange>();
   return useAppMutation<PatientRecord, PatientCreateVars>({
-    mutationFn: (vars, action) => createPatient({ ...vars, ...action }),
+    mutationFn: (vars, action) => {
+      const { person } = vars;
+      const seen =
+        person !== 'new' && 'contactId' in person ? person.known?.seen : undefined;
+      return withSent(`${seen?.id}|${seen?.updatedAt}`, (sent) =>
+        createPatient({ ...vars, ...action, sent }),
+      );
+    },
     invalidateKeys: PATIENT_WRITE_KEYS,
     ...options,
   });
@@ -112,14 +143,29 @@ export interface PatientUpdateVars {
 
 /**
  * Save a patient — not optimistic; the person's change and the file's, each refused when
- * someone saved it meanwhile (`409 record_changed`). The drawer names the patient in its toast
- * ("Priya Shah saved").
+ * someone saved it meanwhile (`409 record_changed`), our own half of a cut save excepted. The
+ * drawer names the patient in its toast ("Priya Shah saved"). A failed save refreshes the reads
+ * too: one of its halves may be in.
  */
 export function useUpdatePatient(
   options: CrudMutationOptions<PatientRecord, PatientUpdateVars> = {},
 ) {
+  const queryClient = useQueryClient();
+  const withSent = useSentSoFar<PatientFields>();
   return useAppMutation<PatientRecord, PatientUpdateVars>({
-    mutationFn: (vars, action) => updatePatient({ ...vars, ...action }),
+    mutationFn: async (vars, action) => {
+      const { id, updatedAt, contactUpdatedAt } = vars.record;
+      try {
+        return await withSent(`${id}|${updatedAt}|${contactUpdatedAt}`, (sent) =>
+          updatePatient({ ...vars, ...action, sent }),
+        );
+      } catch (error) {
+        for (const queryKey of PATIENT_WRITE_KEYS) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+        throw error;
+      }
+    },
     invalidateKeys: PATIENT_WRITE_KEYS,
     ...options,
   });

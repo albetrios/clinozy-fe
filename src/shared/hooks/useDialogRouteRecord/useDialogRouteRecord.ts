@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
+import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { isNotFound } from '@/shared/errors/HttpError.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -20,8 +21,8 @@ export interface DialogRouteRecord<T> {
   refetch: () => void;
 }
 
-/** Every id may name a record — the default for a room still on fixtures (uuid ids). */
-const ANY_ID = () => true;
+/** clinozy-be's id shape: a cut or mistyped link's id can name no record. */
+const isPublicId = (id: string) => PUBLIC_ID.test(id);
 
 /**
  * The dialog-route deep-link pattern (KICKOFF §4, `S:115`). A URL-driven drawer
@@ -37,7 +38,7 @@ export function useDialogRouteRecord<T>({
   fetchRecord,
   recordLabel,
   onMissing,
-  isWellFormed = ANY_ID,
+  isWellFormed = isPublicId,
 }: {
   /** The dialog route's id param; undefined while the route is not matched. */
   id: string | undefined;
@@ -47,9 +48,9 @@ export function useDialogRouteRecord<T>({
   recordLabel: string;
   onMissing: () => void;
   /**
-   * Whether the id can name a record at all. A room on clinozy-be passes its public-id shape
-   * (`PUBLIC_ID`): a link from the fixture days or a mistyped one is then "not found" at once
-   * and never sent — the API would refuse it with a 400, not a 404. Every id by default.
+   * Whether the id can name a record at all — clinozy-be's public-id shape (`PUBLIC_ID`) by
+   * default: a cut or mistyped link is then "not found" at once and never sent — the API would
+   * refuse it with a 400, not a 404. A room passes its own only to be stricter.
    */
   isWellFormed?: (id: string) => boolean;
 }): DialogRouteRecord<T> {

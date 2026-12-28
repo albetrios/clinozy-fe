@@ -121,7 +121,7 @@ describe('useRxSave — the Prescription drawer’s write', () => {
   });
 
   it('writes a draft with only the named rows, blank notes as none — at the visit’s booking', async () => {
-    const written = prescriptionRecord({ id: 'rx_new00000000000000000000' });
+    const written = prescriptionRecord({ id: 'rx_new000000000000000000' });
     rxApi.createPrescription.mockResolvedValue(written);
     const { result, onDone } = render({ values: newRx(), appointmentId: APPOINTMENT_ID });
 

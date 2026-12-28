@@ -178,7 +178,7 @@ describe('Report view (KICKOFF §6.6; S:43)', () => {
   });
 
   it('goes back to Reports when the report is gone', async () => {
-    const { router } = renderReports(reportsUrl('/prep_gone0000000000000000'));
+    const { router } = renderReports(reportsUrl('/prep_gone00000000000000000'));
     await waitFor(() => expect(router.state.location.pathname).toBe(reportsUrl()));
     expect(notifyMock.info).toHaveBeenCalledWith(
       'Report not found · it may have been deleted',

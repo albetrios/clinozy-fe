@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
@@ -12,8 +11,8 @@ import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import {
   CONTACT_NOTE_MAX,
   CONTACT_NOTES_FILTER,
-  useAddContactNote,
   useContactActivities,
+  useNoteComposer,
 } from '@/shared/hooks/useContactActivities/index.ts';
 import {
   useFreshPhotoLinks,
@@ -24,6 +23,7 @@ import { Camera, FileIcon, MessageSquare } from '@/shared/icons/index.ts';
 
 import { useTableDay } from '../../../shared/components/PatientSectionTable/index.ts';
 import { PhotoThumb } from '../../../shared/components/PhotoThumb/index.ts';
+import { UnsentNoteStatus } from '../../../shared/components/UnsentNoteStatus/index.ts';
 import { usePhotoDrop } from '../../../shared/hooks/usePhotoDrop/index.ts';
 import { usePhotoPaste } from '../../../shared/hooks/usePhotoPaste/index.ts';
 import { useStaffLookup } from '../../../shared/hooks/useStaffLookup/index.ts';
@@ -256,7 +256,8 @@ export function ReportsBentoCard({ onOpen, onNew }: NewCardLinks) {
 /**
  * Team notes (H:778, H:4999; §6 #3): the person's `note`
  * entries on clinozy-be (`GET /app/contacts/:contact_id/activities?type=note`,
- * the newest three, the server's count) with their author and time; the
+ * the newest three, the server's count) with their author and time, under any
+ * the server does not have yet ("Sending…", "Not sent" with Retry); the
  * composer — "Write a note for the team…" and "Post", Enter posting it
  * (`…/activities/add-note`) — for a member who adds notes; "No notes yet".
  */
@@ -265,20 +266,15 @@ export function NotesBentoCard({ onOpen, canPost }: CardLinks & { canPost: boole
   const { file } = usePatientFileContext();
   const contactId = file?.patient.contactId;
   const notes = useContactActivities(contactId, CONTACT_NOTES_FILTER, { limit: LISTED });
-  const add = useAddContactNote(contactId);
+  const composer = useNoteComposer(contactId);
   const staff = useStaffLookup();
   const clock = useAppClock();
-  const [body, setBody] = useState('');
-  const rows = notes.entries.slice(0, LISTED);
+  const rows = [
+    ...composer.unsent.map((unsent) => ({ note: unsent.note, unsent })),
+    ...notes.entries.slice(0, LISTED).map((note) => ({ note, unsent: undefined })),
+  ];
   const title = t(TIMELINE_KEYS.cards.notes);
   const K = TIMELINE_KEYS.notes;
-  const post = () => {
-    const text = body.trim();
-    if (!(text && contactId)) return;
-    setBody('');
-    // A refused note comes off the list (its error toasts) and back into the box.
-    add.mutate({ body: text }, { onError: () => setBody((now) => now || text) });
-  };
   return (
     <BentoCard
       card="notes"
@@ -292,12 +288,12 @@ export function NotesBentoCard({ onOpen, canPost }: CardLinks & { canPost: boole
           className="flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            post();
+            composer.submit();
           }}
         >
           <DrawerInput
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
+            value={composer.text}
+            onChange={(event) => composer.setText(event.target.value)}
             maxLength={CONTACT_NOTE_MAX}
             placeholder={t(K.placeholder)}
             aria-label={t(K.label)}
@@ -318,7 +314,7 @@ export function NotesBentoCard({ onOpen, canPost }: CardLinks & { canPost: boole
       ) : null}
       {rows.length > 0 ? (
         <div className="flex flex-col gap-2">
-          {rows.map((note) => {
+          {rows.map(({ note, unsent }) => {
             const author = staff(note.authorId);
             return (
               <div key={note.id} className="flex items-start gap-2.5">
@@ -334,11 +330,14 @@ export function NotesBentoCard({ onOpen, canPost }: CardLinks & { canPost: boole
                   <span className="text-body leading-[1.45] break-words">
                     {note.body}
                   </span>
-                  <span className="text-caption text-muted-foreground">
-                    {t(K.by, {
-                      name: author ? shortPersonName(author.name) : '—',
-                      date: clock.moment(note.occurredAt),
-                    })}
+                  <span className="text-caption text-muted-foreground flex flex-wrap gap-x-2">
+                    <span>
+                      {t(K.by, {
+                        name: author ? shortPersonName(author.name) : '—',
+                        date: clock.moment(note.occurredAt),
+                      })}
+                    </span>
+                    {unsent ? <UnsentNoteStatus unsent={unsent} /> : null}
                   </span>
                 </span>
               </div>

@@ -461,7 +461,7 @@
       "toggle": "Blocco",
       "toggleHint": "Scrivi o incolla più farmaci insieme",
       "label": "Blocco Rx",
-      "hint": "Un farmaco per riga · incolla un’intera ricetta",
+      "hint": "Un farmaco per riga · x8 per la quantità · incolla un’intera ricetta",
       "placeholder": "flu 0-0-1 af 10d\nketo scalp\nminox scalp hs",
       "found": "Trovato nell’elenco",
       "typed": "Non in elenco · aggiunto così com’è",

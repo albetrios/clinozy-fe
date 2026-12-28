@@ -357,7 +357,17 @@
     "duplicate": "Mismo móvil que {{name}} · {{id}}",
     "useExisting": "Usar el existente",
     "summaryEmpty": "Nuevo paciente",
-    "knownPerson": "{{name}} ya está en tus contactos · la ficha se abre a su nombre"
+    "knownPerson": "{{name}} ya está en tus contactos · la ficha se abre a su nombre",
+    "person": {
+      "who": "¿Para quién es esta ficha?",
+      "someoneElse": "{{name}} · otra persona con este móvil",
+      "differs": "Los datos guardados de {{name}} son distintos · elige cuáles conservar",
+      "saved": "Guardado: {{value}}",
+      "typed": "Escrito: {{value}}",
+      "keepsSaved": "Tu rol no puede cambiar sus datos guardados · se quedan como están",
+      "unanswered": "Responde primero la pregunta debajo del móvil",
+      "reading": "Aún se están leyendo sus datos guardados · inténtalo de nuevo en un momento"
+    }
   },
   "recordDrawer": {
     "cancel": "Cancelar",
@@ -706,7 +716,8 @@
       "read": "Leído",
       "queued": "En cola",
       "notSent": "No enviado",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "discard": "Descartar"
     },
     "sender": {
       "call": "{{name}} · llamada",

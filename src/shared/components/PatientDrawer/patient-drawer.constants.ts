@@ -105,6 +105,25 @@ export const PATIENT_DRAWER_KEYS = {
   useExisting: 'patientDrawer.useExisting',
   /** "Riya Mehta is already in your contacts · the file opens on them". */
   knownPerson: 'patientDrawer.knownPerson',
+  /** What the mobile check asks about someone the clinic knows. */
+  person: {
+    /** "Who is this file for?" — another name on a known number. */
+    who: 'patientDrawer.person.who',
+    /** "Aarav Shah · someone else on this mobile". */
+    someoneElse: 'patientDrawer.person.someoneElse',
+    /** "Meena Shah’s saved details differ · pick what to keep". */
+    differs: 'patientDrawer.person.differs',
+    /** "Saved: 5 Old Road". */
+    saved: 'patientDrawer.person.saved',
+    /** "Typed: 12 Law Garden". */
+    typed: 'patientDrawer.person.typed',
+    /** A member who may not change a contact. */
+    keepsSaved: 'patientDrawer.person.keepsSaved',
+    /** Save with a question still open. */
+    unanswered: 'patientDrawer.person.unanswered',
+    /** Save before the lead’s person is read. */
+    reading: 'patientDrawer.person.reading',
+  },
   /** The footer summary with no name yet. */
   summaryEmpty: 'patientDrawer.summaryEmpty',
 } as const;

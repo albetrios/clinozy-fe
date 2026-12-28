@@ -357,7 +357,17 @@
     "duplicate": "Stesso cellulare di {{name}} · {{id}}",
     "useExisting": "Usa quello esistente",
     "summaryEmpty": "Nuovo paziente",
-    "knownPerson": "{{name}} è già nei tuoi contatti · la scheda si apre a suo nome"
+    "knownPerson": "{{name}} è già nei tuoi contatti · la scheda si apre a suo nome",
+    "person": {
+      "who": "Per chi è questa scheda?",
+      "someoneElse": "{{name}} · un’altra persona con questo cellulare",
+      "differs": "I dati salvati di {{name}} sono diversi · scegli quali tenere",
+      "saved": "Salvato: {{value}}",
+      "typed": "Scritto: {{value}}",
+      "keepsSaved": "Il tuo ruolo non può modificare i suoi dati salvati · restano come sono",
+      "unanswered": "Rispondi prima alla domanda sotto il cellulare",
+      "reading": "Lettura dei dati salvati in corso · riprova tra un momento"
+    }
   },
   "recordDrawer": {
     "cancel": "Annulla",
@@ -706,7 +716,8 @@
       "read": "Letto",
       "queued": "In coda",
       "notSent": "Non inviato",
-      "retry": "Riprova"
+      "retry": "Riprova",
+      "discard": "Scarta"
     },
     "sender": {
       "call": "{{name}} · chiamata",

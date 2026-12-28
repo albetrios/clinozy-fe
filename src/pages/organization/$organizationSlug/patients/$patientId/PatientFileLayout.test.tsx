@@ -474,6 +474,26 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
     );
   });
 
+  it('says "Patient not found" for a cut link at once, asking the server nothing (bug 77)', async () => {
+    const { router } = renderPatientFile(patientFileUrl(TEST_PATIENT_ID.slice(0, 12)));
+    await waitFor(() => expect(router.state.location.pathname).toBe(LIST));
+    expect(notifyMock.info).toHaveBeenCalledWith(
+      'Patient not found · it may have been deleted',
+    );
+    expect(notifyMock.info).toHaveBeenCalledTimes(1);
+    expect(fetchPatientFile).not.toHaveBeenCalled();
+    expect(notifyMock.error).not.toHaveBeenCalled();
+  });
+
+  it('leaves a cut link for the list for a member with few sections too', async () => {
+    const { router } = renderPatientFile(
+      patientFileUrl(TEST_PATIENT_ID.slice(0, 12), '/visits'),
+      { role: 'accountant' },
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe(LIST));
+    expect(router.state.location.pathname).toBe(LIST);
+  });
+
   it('keeps the file where it is and offers Retry when the read fails otherwise', async () => {
     vi.mocked(fetchPatientFile).mockRejectedValue(new TypeError('Failed to fetch'));
     const { router } = renderPatientFile(at('/visits'));

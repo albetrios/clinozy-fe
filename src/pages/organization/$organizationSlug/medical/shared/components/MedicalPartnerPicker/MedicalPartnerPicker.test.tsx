@@ -74,7 +74,7 @@ const setup = () =>
 
 const ALVI_ID = 'mfr_alvi00000000000000000';
 const ACME_ID = 'mfr_acme00000000000000000';
-const OM_ID = 'sup_ompharma00000000000000';
+const OM_ID = 'sup_ompharma0000000000000';
 const RAVI_ID = 'mrep_ravi00000000000000000';
 
 /** A one-pick field over `kind`, its pick shown beside it. */
@@ -138,7 +138,7 @@ beforeEach(() => {
   vi.mocked(fetchAllSuppliers).mockResolvedValue([
     supplierRow(),
     supplierRow({
-      id: 'sup_nhpharma00000000000000',
+      id: 'sup_nhpharma0000000000000',
       name: 'NH Pharma',
       manufacturers: [],
       manufacturerIds: [],

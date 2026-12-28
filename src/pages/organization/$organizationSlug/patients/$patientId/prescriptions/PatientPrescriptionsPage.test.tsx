@@ -67,7 +67,7 @@ const url = prescriptionsUrl;
 const action = (id: string) => `patient-prescriptions-row-action-${id}`;
 /** Rx #499, approved. */
 const APPROVED = prescriptionRecord({
-  id: 'rx_rx49900000000000000000',
+  id: 'rx_rx4990000000000000000',
   seq: 499,
   date: '2026-09-20',
   status: 'approved',
@@ -253,7 +253,7 @@ describe('PatientPrescriptionsPage', () => {
   });
 
   it('goes back to the section when the prescription is gone', async () => {
-    const { router } = renderPrescriptions(url('/rx_gone0000000000000000/edit'));
+    const { router } = renderPrescriptions(url('/rx_gone00000000000000000/edit'));
     await waitFor(() => expect(router.state.location.pathname).toBe(url('')));
     expect(notifyMock.info).toHaveBeenCalledWith(
       'Prescription not found · it may have been deleted',

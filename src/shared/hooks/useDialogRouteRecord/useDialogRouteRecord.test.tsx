@@ -30,7 +30,8 @@ async function fetchRecord(id: string) {
 function renderRecord(
   id: string | undefined,
   onMissing = vi.fn(),
-  isWellFormed?: (id: string) => boolean,
+  // The records here have short ids; the default shape has a test of its own.
+  isWellFormed: ((id: string) => boolean) | undefined = () => true,
 ) {
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -80,6 +81,32 @@ describe('useDialogRouteRecord', () => {
     );
     rerender({ id: 'gone' });
     expect(notifyMock.info).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns a cut or mistyped id away by default, without a read (bug 77)', async () => {
+    const client = new QueryClient();
+    const onMissing = vi.fn();
+    const read = vi.fn(fetchRecord);
+    renderHook(
+      () =>
+        useDialogRouteRecord({
+          id: 'appt_4f9a1c',
+          queryKey: (key) => ['lead', key],
+          fetchRecord: read,
+          recordLabel: 'Appointment',
+          onMissing,
+        }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    await waitFor(() => expect(onMissing).toHaveBeenCalledTimes(1));
+    expect(notifyMock.info).toHaveBeenCalledWith(
+      'Appointment not found · it may have been deleted',
+    );
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('turns an id `isWellFormed` refuses away as not found, toasting once, without a read', async () => {

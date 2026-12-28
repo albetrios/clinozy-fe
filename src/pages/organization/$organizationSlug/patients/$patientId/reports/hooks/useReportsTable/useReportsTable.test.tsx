@@ -11,7 +11,7 @@ import { useReportsTable } from './useReportsTable.tsx';
 let client: QueryClient;
 const ROWS = [
   reportDouble(),
-  reportDouble({ id: 'prep_consent0000000000000', type: 'consent', fileKeys: [] }),
+  reportDouble({ id: 'prep_consent00000000000000', type: 'consent', fileKeys: [] }),
 ];
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;

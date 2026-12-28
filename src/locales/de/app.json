@@ -356,7 +356,17 @@
     "duplicate": "Gleiche Mobilnummer wie {{name}} · {{id}}",
     "useExisting": "Vorhandenen verwenden",
     "summaryEmpty": "Neuer Patient",
-    "knownPerson": "{{name}} ist schon in Ihren Kontakten · die Akte wird für diese Person angelegt"
+    "knownPerson": "{{name}} ist schon in Ihren Kontakten · die Akte wird für diese Person angelegt",
+    "person": {
+      "who": "Für wen ist diese Akte?",
+      "someoneElse": "{{name}} · eine andere Person mit dieser Mobilnummer",
+      "differs": "Die gespeicherten Angaben von {{name}} weichen ab · wählen Sie, was gelten soll",
+      "saved": "Gespeichert: {{value}}",
+      "typed": "Eingegeben: {{value}}",
+      "keepsSaved": "Ihre Rolle darf die gespeicherten Angaben nicht ändern · sie bleiben, wie sie sind",
+      "unanswered": "Beantworten Sie zuerst die Frage unter der Mobilnummer",
+      "reading": "Die gespeicherten Angaben werden noch geladen · versuchen Sie es gleich noch einmal"
+    }
   },
   "recordDrawer": {
     "cancel": "Abbrechen",
@@ -702,7 +712,8 @@
       "read": "Gelesen",
       "queued": "In Warteschlange",
       "notSent": "Nicht gesendet",
-      "retry": "Erneut senden"
+      "retry": "Erneut senden",
+      "discard": "Verwerfen"
     },
     "sender": {
       "call": "{{name}} · Anruf",

@@ -14,12 +14,12 @@ vi.mock('@/shared/api/app/patients-api.ts', async (importOriginal) => ({
 }));
 vi.mock('@/shared/api/app/contacts-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  findContactByPhone: vi.fn(),
+  findContactsByPhone: vi.fn(),
 }));
 vi.mock('@/shared/notify/index.ts', () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn(), undo: vi.fn() },
 }));
-import { findContactByPhone } from '@/shared/api/app/contacts-api.ts';
+import { findContactsByPhone } from '@/shared/api/app/contacts-api.ts';
 import {
   createPatient,
   deletePatient,
@@ -45,7 +45,7 @@ import {
   useDeletePatient,
   usePatient,
   usePatientList,
-  usePersonByPhone,
+  usePeopleByPhone,
   useRestorePatient,
   useUpdatePatient,
 } from './usePatients.ts';
@@ -129,22 +129,24 @@ describe('usePatient', () => {
   });
 });
 
-describe('usePersonByPhone', () => {
+describe('usePeopleByPhone', () => {
   it('looks the number up once there is one', async () => {
-    vi.mocked(findContactByPhone).mockResolvedValue({
-      ...contactHit({ patientId: TEST_PATIENT_ID }),
-      ...EMPTY_CONTACT_PROFILE,
-      patientNumber: 3508,
-    });
-    const { result, rerender } = renderHook(({ phone }) => usePersonByPhone(phone), {
+    vi.mocked(findContactsByPhone).mockResolvedValue([
+      {
+        ...contactHit({ patientId: TEST_PATIENT_ID }),
+        ...EMPTY_CONTACT_PROFILE,
+        patientNumber: 3508,
+      },
+    ]);
+    const { result, rerender } = renderHook(({ phone }) => usePeopleByPhone(phone), {
       wrapper,
       initialProps: { phone: null as string | null },
     });
-    expect(findContactByPhone).not.toHaveBeenCalled();
+    expect(findContactsByPhone).not.toHaveBeenCalled();
 
     rerender({ phone: '+919825011241' });
-    await waitFor(() => expect(result.current.data?.patientNumber).toBe(3508));
-    expect(findContactByPhone).toHaveBeenCalledWith('+919825011241');
+    await waitFor(() => expect(result.current.data?.[0]?.patientNumber).toBe(3508));
+    expect(findContactsByPhone).toHaveBeenCalledWith('+919825011241');
   });
 });
 
@@ -159,6 +161,7 @@ describe('writes', () => {
     expect(createPatient).toHaveBeenCalledWith({
       fields: FIELDS,
       person: 'new',
+      sent: [],
       idempotencyKey: expect.any(String),
     });
     expect(invalidate).toHaveBeenCalledWith(
@@ -176,6 +179,7 @@ describe('writes', () => {
     expect(updatePatient).toHaveBeenCalledWith({
       record,
       fields: FIELDS,
+      sent: [],
       idempotencyKey: expect.any(String),
     });
   });

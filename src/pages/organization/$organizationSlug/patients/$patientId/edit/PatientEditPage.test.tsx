@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchPersonAppointments } from '@/shared/api/app/appointments-api.ts';
-import { findContactByPhone } from '@/shared/api/app/contacts-api.ts';
+import { findContactsByPhone } from '@/shared/api/app/contacts-api.ts';
 import {
   deletePatient,
   fetchPatient,
@@ -45,7 +45,7 @@ vi.mock('@/shared/api/app/patients-api.ts', async (importOriginal) => ({
 }));
 vi.mock('@/shared/api/app/contacts-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  findContactByPhone: vi.fn(),
+  findContactsByPhone: vi.fn(),
 }));
 // The Visits section behind the drawer reads the person's bookings.
 vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
@@ -77,7 +77,7 @@ async function openEdit(from: string, { loaded = true }: { loaded?: boolean } = 
 beforeEach(() => {
   for (const fn of Object.values(notifyMock)) fn.mockReset();
   vi.mocked(fetchPersonAppointments).mockResolvedValue([]);
-  vi.mocked(findContactByPhone).mockResolvedValue(null);
+  vi.mocked(findContactsByPhone).mockResolvedValue([]);
   vi.mocked(fetchPatient).mockResolvedValue(patientRecord());
   vi.mocked(updatePatient).mockImplementation(async ({ record, fields }) => ({
     ...record,
@@ -143,6 +143,7 @@ describe('PatientEditPage', () => {
     expect(updatePatient).toHaveBeenCalledWith({
       record: patientRecord(),
       fields: expect.objectContaining({ firstName: 'Priya', lastName: 'Patel' }),
+      sent: [],
       idempotencyKey: expect.any(String),
     });
     expect(notifyMock.success).toHaveBeenCalledWith('Priya Patel saved');

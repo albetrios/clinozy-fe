@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { occurrenceKeys } from '@/lib/occurrence-keys.ts';
 import { cn } from '@/lib/utils.ts';
 import type { RxCatalogMedicine } from '@/shared/api/app/prescriptions-contracts.ts';
-import { nameNumbers } from '@/shared/components/QuickLine/index.ts';
 import { saveShortcutKeys } from '@/shared/components/RecordDrawer/record-drawer-save-shortcut.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { Textarea } from '@/shared/components/ui/textarea.tsx';
@@ -176,8 +175,7 @@ export function RxPadPanel({
     inputRef.current?.focus();
   }, []);
 
-  const numbers = nameNumbers(catalog.map((medicine) => medicine.name));
-  const pad = readRxPad(text, catalog, numbers);
+  const pad = readRxPad(text, catalog);
   const readable = readableRxPadLines(pad);
   // A line is its text — "·2" for a line written twice.
   const lineKeys = occurrenceKeys(pad.lines.map((line) => line.text));

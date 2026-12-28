@@ -21,7 +21,7 @@ import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 import { TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
 
 /** Priya's LHR Full Face session. */
-export const TEST_TREATMENT_ID = 'trt_lhr00000000000000000';
+export const TEST_TREATMENT_ID = 'trt_lhr000000000000000000';
 
 /** Priya's LHR package (the patient offering). */
 export const TEST_PACKAGE_ID = 'poff_lhr0000000000000000';

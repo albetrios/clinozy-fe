@@ -26,7 +26,7 @@ vi.mock('@/shared/api/app/leads-api.ts', async (importOriginal) => {
 const LEADS = '/organization/acme/leads';
 const ANAYA = leadRecord();
 /** A well-formed lead id no lead has. */
-const UNKNOWN = 'lead_gone0000000000000000';
+const UNKNOWN = 'lead_gone00000000000000000';
 
 /** What the hook answered, minus the record itself (its name stands in). */
 function summary(route: LeadsDialogRoute) {

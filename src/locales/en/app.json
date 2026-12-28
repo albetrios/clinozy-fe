@@ -356,7 +356,17 @@
     "duplicate": "Same mobile as {{name}} · {{id}}",
     "useExisting": "Use existing",
     "summaryEmpty": "New patient",
-    "knownPerson": "{{name}} is already in your contacts · the file opens on them"
+    "knownPerson": "{{name}} is already in your contacts · the file opens on them",
+    "person": {
+      "who": "Who is this file for?",
+      "someoneElse": "{{name}} · someone else on this mobile",
+      "differs": "{{name}}’s saved details differ · pick what to keep",
+      "saved": "Saved: {{value}}",
+      "typed": "Typed: {{value}}",
+      "keepsSaved": "Your role can’t change their saved details · they stay as they are",
+      "unanswered": "Answer the question under Mobile first",
+      "reading": "Still reading their saved details · try again in a moment"
+    }
   },
   "recordDrawer": {
     "cancel": "Cancel",
@@ -702,7 +712,8 @@
       "read": "Read",
       "queued": "Queued",
       "notSent": "Not sent",
-      "retry": "Retry"
+      "retry": "Retry",
+      "discard": "Discard"
     },
     "sender": {
       "call": "{{name}} · call",

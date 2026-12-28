@@ -193,10 +193,12 @@ function SystemLine({ text, when }: { text: string; when: string }) {
 function Delivery({
   view,
   onRetry,
+  onDiscard,
   format,
 }: {
   view: DeliveryView;
   onRetry: (() => void) | undefined;
+  onDiscard: (() => void) | undefined;
   format: ChatFormat;
 }) {
   const { t } = format;
@@ -218,6 +220,16 @@ function Delivery({
               className="border-tone-blush-border bg-tone-blush text-tone-blush-foreground text-micro h-5.5 rounded-full border px-2.5 font-medium"
             >
               {t(keys.delivery.retry)}
+            </button>
+          ) : null}
+          {onDiscard ? (
+            <button
+              type="button"
+              data-testid={ids.discard}
+              onClick={onDiscard}
+              className="underline underline-offset-2"
+            >
+              {t(keys.delivery.discard)}
             </button>
           ) : null}
         </>
@@ -243,6 +255,8 @@ interface BubbleData {
   who: ReactNode;
   delivery: DeliveryView;
   onRetry?: () => void;
+  /** Give up a message that never left; none for one the server holds. */
+  onDiscard?: () => void;
 }
 
 /**
@@ -304,7 +318,12 @@ function MessageBubble({ data, format }: { data: BubbleData; format: ChatFormat 
           <span dir="auto" className="whitespace-nowrap tabular-nums">
             {data.at}
           </span>
-          <Delivery view={data.delivery} onRetry={data.onRetry} format={format} />
+          <Delivery
+            view={data.delivery}
+            onRetry={data.onRetry}
+            onDiscard={data.onDiscard}
+            format={format}
+          />
         </div>
       </div>
     </div>
@@ -376,6 +395,8 @@ export interface ChatThreadProps {
   resendingId: string | null;
   /** Send again a message this client could not send. */
   onRetry: (clientId: string) => void;
+  /** Give up a message that was not sent. */
+  onDiscard: (clientId: string) => void;
   /** A history chip with a target was clicked (the host opens it). */
   onOpenHistory?: (target: ChatHistoryTarget) => void;
   /**
@@ -403,6 +424,7 @@ export function ChatThread({
   onResend,
   resendingId,
   onRetry,
+  onDiscard,
   onOpenHistory,
   selfName = null,
 }: ChatThreadProps) {
@@ -445,6 +467,7 @@ export function ChatThread({
         ) : null,
         delivery: message.state === 'failed' ? { kind: 'failed' } : { kind: 'sending' },
         onRetry: () => onRetry(message.clientId),
+        onDiscard: () => onDiscard(message.clientId),
       };
     }
     const { message } = entry;

@@ -43,7 +43,10 @@ route renders nothing; this page reads the URL (`hooks/usePatientsDialogRoute/`)
 the shared `PatientDrawer` (`@/shared/components/PatientDrawer/`) over the list, prefilled
 from `?name=&phone=&fromLead=` (`fromLead` a lead's public id: the file opens on its
 person). The drawer creates the patient with a new person, or on the person the clinic
-already knows on that mobile (`POST /app/patients` with `contact_id`). On create the drawer
+already knows on that mobile (`POST /app/patients` with `contact_id`): what was typed about them
+fills what their contact lacked, a detail that differs from theirs is asked about first, and another
+name on the number asks who the file is for — one of the people on it, or someone else, who joins
+their household (`household_contact_id`). On create the drawer
 closes, the list stays and refetches, and the toast "Patient #3509 created" offers "Open
 file" (D28, Q-P6); "Create & add another" saves and restarts it empty. A member without
 Create who follows the link lands back on the list with the permission toast. The same

@@ -7,14 +7,9 @@ import { useTranslation } from 'react-i18next';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
 import { fetchPatient, patientQueryKeys } from '@/shared/api/app/patients-api.ts';
-import {
-  patientName,
-  type PatientPersonInput,
-  type PatientRecord,
-} from '@/shared/api/app/patients-contracts.ts';
+import { patientName, type PatientRecord } from '@/shared/api/app/patients-contracts.ts';
 import { defaultBranchId } from '@/shared/app/app-branch.ts';
 import { appCommandNavigation } from '@/shared/app/app-command-targets.ts';
-import { toAppPhone } from '@/shared/app/app-phone.ts';
 import type { PickedFile } from '@/shared/components/DrawerField/index.ts';
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import { PatientDeleteConfirm } from '@/shared/components/PatientDeleteConfirm/index.ts';
@@ -28,8 +23,7 @@ import {
   useEditingRecord,
 } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
-import { useLead } from '@/shared/hooks/useLeads/index.ts';
-import { usePatient, usePersonByPhone } from '@/shared/hooks/usePatients/index.ts';
+import { usePatient } from '@/shared/hooks/usePatients/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -54,6 +48,8 @@ import {
   PatientDuplicateNotice,
   PatientKnownPersonNotice,
 } from './PatientDrawerParts.tsx';
+import { PatientPersonQuestions } from './PatientPersonNotice.tsx';
+import { type PatientPersonState, usePatientPerson } from './use-patient-person.ts';
 import { type PatientSaveOutcome, usePatientSave } from './use-patient-save.ts';
 
 /** What every use of the drawer passes. */
@@ -130,49 +126,6 @@ function sessionPrefill(
   if (props.mode === 'create') return props.prefill;
   if (props.mode === 'quick') return { name: props.query, ...props.prefill };
   return undefined;
-}
-
-/**
- * The duplicate-mobile check (Q-P7): a mobile that loses focus as a valid ten digits is looked
- * up (`GET /app/contacts?phone=`); the notice shows while the field still holds it. The person
- * on it is a patient already (`patient`, other than the one being edited) or someone the clinic
- * knows without a file (`known` — a new file opens on them).
- */
-function useDuplicateMobile(phone: string, editingId: string | null) {
-  const [checked, setChecked] = useState<string | null>(null);
-  const lookup = usePersonByPhone(checked);
-  const person =
-    checked !== null && toAppPhone(phone) === checked ? (lookup.data ?? null) : null;
-  const patientId = person?.patientId ?? null;
-  const other = patientId !== null && patientId !== editingId;
-  return {
-    patient:
-      other && person
-        ? { id: patientId, name: person.name, seq: person.patientNumber }
-        : null,
-    known: person && patientId === null && editingId === null ? person : null,
-    check: (digits: string) => {
-      const phone = toAppPhone(digits);
-      // The same number again (the server refused it as taken): ask once more.
-      if (phone !== null && phone === checked) void lookup.refetch();
-      else setChecked(phone);
-    },
-  };
-}
-
-/**
- * Who a new patient is: the lead's person when the drawer opened from a lead, else the person
- * already on the mobile, else a new one.
- */
-function usePersonInput(
-  leadId: string | undefined,
-  known: { id: string } | null,
-): () => PatientPersonInput {
-  const lead = useLead(leadId);
-  return () => {
-    const contactId = lead.data?.contactId ?? known?.id;
-    return contactId ? { contactId } : 'new';
-  };
 }
 
 /** An edit's patient read again — the stale save's "Reload". */
@@ -310,27 +263,27 @@ function useSaveOutcome(props: PatientDrawerProps, onAnother: () => void) {
  * record), someone the clinic knows without a file, or nothing.
  */
 function MobileCheckNotice({
-  duplicate,
+  person,
   action,
   testId,
 }: {
-  duplicate: ReturnType<typeof useDuplicateMobile>;
+  person: PatientPersonState;
   action: ReturnType<typeof useSaveOutcome>['existingAction'];
   testId: string;
 }) {
-  const existingRecord = usePatient(duplicate.patient?.id).data ?? null;
-  if (duplicate.patient) {
+  const existingRecord = usePatient(person.patient?.id).data ?? null;
+  if (person.patient) {
     return (
       <PatientDuplicateNotice
-        person={duplicate.patient}
+        person={person.patient}
         actionLabel={action.label}
         onAction={existingRecord ? () => action.run(existingRecord) : undefined}
         testId={testId}
       />
     );
   }
-  if (duplicate.known) {
-    return <PatientKnownPersonNotice name={duplicate.known.name} testId={testId} />;
+  if (person.known) {
+    return <PatientKnownPersonNotice name={person.known.name} testId={testId} />;
   }
   return null;
 }
@@ -371,18 +324,28 @@ function PatientDrawerSession(props: SessionProps) {
     branches: openBranches,
     homeBranchId,
   });
-  const duplicate = useDuplicateMobile(values.phone, editing?.id ?? null);
-  const person = usePersonInput(prefill?.leadId, duplicate.known);
+  const input = (from: PatientFormValues) =>
+    patientInputOf(from, { defaultBranchId: startingBranchId });
+  const fields = input(values);
+  const typedName = patientFormName(values);
+  const person = usePatientPerson({
+    leadId: prefill?.leadId,
+    editingId: editing?.id ?? null,
+    name: typedName,
+    phone: values.phone,
+    fields,
+  });
   const { finish, existingAction } = useSaveOutcome(props, onAnother);
   const { saveState, save } = usePatientSave({
     form,
     patient: record,
-    input: () => patientInputOf(form.getValues(), { defaultBranchId: startingBranchId }),
-    person,
+    input: () => input(form.getValues()),
+    person: person.input,
+    personProblem: person.problem,
     photos: photos.map((photo) => photo.file),
     onStep: setOpenStep,
-    onConflict: () => duplicate.check(form.getValues('phone')),
-    onStale: record ? () => void reload() : undefined,
+    onConflict: () => person.check(form.getValues('phone')),
+    onStale: record ? () => void reload() : person.reload,
     onDone: finish,
   });
 
@@ -402,13 +365,22 @@ function PatientDrawerSession(props: SessionProps) {
           branches={openBranches}
           homeBranchId={homeBranchId}
           today={today}
-          onMobileBlur={() => duplicate.check(form.getValues('phone'))}
+          onMobileBlur={() => person.check(form.getValues('phone'))}
           duplicate={
-            <MobileCheckNotice
-              duplicate={duplicate}
-              action={existingAction}
-              testId={chrome.testId}
-            />
+            <>
+              <MobileCheckNotice
+                person={person}
+                action={existingAction}
+                testId={chrome.testId}
+              />
+              <PatientPersonQuestions
+                state={person}
+                typedName={typedName}
+                fields={fields}
+                onAnswer={() => form.clearErrors('phone')}
+                testId={chrome.testId}
+              />
+            </>
           }
         />
       ),
@@ -479,7 +451,9 @@ function PatientDrawerSession(props: SessionProps) {
  * fill presets; a mobile that loses focus with ten digits is looked up, and a
  * patient already on it shows "Same mobile as …" (Q-P7) — a warning, never a
  * block; someone the clinic knows without a file says the new file opens on
- * them. Save never disables: an empty First name or Mobile opens step 1 with
+ * them, and what was typed about them is saved on them — a detail that differs
+ * from theirs, or another name on the number, is asked about first
+ * (`use-patient-person.ts`). Save never disables: an empty First name or Mobile opens step 1 with
  * "Add name and mobile". A create files the first photos in General and
  * toasts "Patient #3509 created" with "Open file" (D28, Q-P6); "Create & add
  * another" restarts the drawer empty. An edit writes the person and the file.

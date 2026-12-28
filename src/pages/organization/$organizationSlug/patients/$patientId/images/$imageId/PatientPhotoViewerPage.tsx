@@ -120,6 +120,7 @@ function useViewerPhotos(onPhoto: (id: string) => void) {
     }
   };
   return {
+    imageId,
     read,
     photo,
     index: found < 0 ? null : found,
@@ -140,13 +141,13 @@ function useViewerPhotos(onPhoto: (id: string) => void) {
 export function PatientPhotoViewerPage() {
   const access = usePhotoAccess();
   const links = useViewerLinks();
-  const { read, photo, index, total, step } = useViewerPhotos(links.photo);
+  const { imageId, read, photo, index, total, step } = useViewerPhotos(links.photo);
   const metaOf = usePhotoMeta();
   const onLinkFailed = useFreshPhotoLinks(usePatientFileContext().patientId);
   const [deleting, setDeleting] = useState<PatientPhoto | null>(null);
   // Deleting it here: the confirm runs to the end, then the viewer leaves quietly.
   const [deleted, setDeleted] = useState(false);
-  useMissingPhoto(deleting === null && !deleted ? read.error : null, () =>
+  useMissingPhoto(imageId, deleting === null && !deleted ? read.error : null, () =>
     links.section(true),
   );
 

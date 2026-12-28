@@ -447,7 +447,7 @@
       "toggle": "Pad",
       "toggleHint": "Write or paste many medicines at once",
       "label": "Rx Pad",
-      "hint": "One medicine a line · paste a whole prescription",
+      "hint": "One medicine a line · x8 for the quantity · paste a whole prescription",
       "placeholder": "flu 0-0-1 af 10d\nketo scalp\nminox scalp hs",
       "found": "Found in the list",
       "typed": "Not in the list · added as typed",

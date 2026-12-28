@@ -15,6 +15,7 @@ import {
   resetAppFixtures,
 } from '@/shared/api/app/fixtures/world.fixtures.ts';
 import type { ChatPerson } from '@/shared/api/app/messages-contracts.ts';
+import { clearDrafts } from '@/shared/hooks/useKeptDraft/index.ts';
 import { resetOutboxes } from '@/shared/hooks/useThread/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
@@ -24,7 +25,6 @@ import { fsi } from '@/tests/utils/bidi-marks.ts';
 
 import { CHAT_COLUMN_TEST_IDS as ids } from './chat-column.constants.ts';
 import type { ChatContact } from './chat-composer.ts';
-import { clearDrafts } from './chat-drafts.ts';
 import { ChatColumn, type ChatColumnProps } from './ChatColumn.tsx';
 
 /*

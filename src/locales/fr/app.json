@@ -357,7 +357,17 @@
     "duplicate": "Même mobile que {{name}} · {{id}}",
     "useExisting": "Utiliser l’existant",
     "summaryEmpty": "Nouveau patient",
-    "knownPerson": "{{name}} est déjà dans vos contacts · le dossier s’ouvre à son nom"
+    "knownPerson": "{{name}} est déjà dans vos contacts · le dossier s’ouvre à son nom",
+    "person": {
+      "who": "Pour qui est ce dossier ?",
+      "someoneElse": "{{name}} · une autre personne avec ce mobile",
+      "differs": "Les informations enregistrées de {{name}} sont différentes · choisissez lesquelles garder",
+      "saved": "Enregistré : {{value}}",
+      "typed": "Saisi : {{value}}",
+      "keepsSaved": "Votre rôle ne peut pas modifier ses informations enregistrées · elles restent telles quelles",
+      "unanswered": "Répondez d’abord à la question sous le mobile",
+      "reading": "Lecture de ses informations enregistrées en cours · réessayez dans un instant"
+    }
   },
   "recordDrawer": {
     "cancel": "Annuler",
@@ -706,7 +716,8 @@
       "read": "Lu",
       "queued": "En attente",
       "notSent": "Non envoyé",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "discard": "Abandonner"
     },
     "sender": {
       "call": "{{name}} · appel",

@@ -17,7 +17,9 @@ collapsed at first and brought into view as they open (`@/lib/reveal-in-scroller
   `diagnosis`, Treatment suggestions `treatment_suggestion`, Future suggestions
   `future_suggestion` (`../shared/patient-clinical.ts`). Enter adds a chip (one `POST`), ×
   removes one (a delete with reason `not_needed`, Q24) and its toast "<chip> removed" offers
-  Undo (`restore`); either shows at once and comes back if refused (its error toasts). The
+  Undo (`restore`); either shows at once (a chip still saving is faded, and closing the tab asks first) and comes back if
+  refused (its error toasts), a refused chip's words into the card's input. A half-typed chip is kept while
+  another section is open. The
   API's findings and safety checks have no card in the design, so none shows. The Diagnosis
   card is free text, as drawn — no pick from the `/app/patient-diagnoses` catalogue. A note
   carries no "added since the last visit" marker, so the chips added during this visit to the

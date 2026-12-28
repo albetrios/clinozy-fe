@@ -44,6 +44,7 @@ export const CHAT_COLUMN_KEYS = {
     queued: 'chatColumn.delivery.queued',
     notSent: 'chatColumn.delivery.notSent',
     retry: 'chatColumn.delivery.retry',
+    discard: 'chatColumn.delivery.discard',
   },
   sender: {
     call: 'chatColumn.sender.call',
@@ -192,6 +193,7 @@ export const CHAT_COLUMN_TEST_IDS = {
   system: 'chat-system-line',
   bubble: 'chat-bubble',
   retry: 'chat-bubble-retry',
+  discard: 'chat-bubble-discard',
   starter: 'chat-starter',
   composer: 'chat-composer',
   modes: 'chat-modes',

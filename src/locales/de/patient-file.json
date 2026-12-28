@@ -447,7 +447,7 @@
       "toggle": "Block",
       "toggleHint": "Mehrere Medikamente auf einmal schreiben oder einfügen",
       "label": "Rx-Block",
-      "hint": "Ein Medikament pro Zeile · ganzes Rezept einfügen",
+      "hint": "Ein Medikament pro Zeile · x8 für die Menge · ganzes Rezept einfügen",
       "placeholder": "flu 0-0-1 af 10d\nketo scalp\nminox scalp hs",
       "found": "In der Liste gefunden",
       "typed": "Nicht in der Liste · wie eingegeben hinzugefügt",
