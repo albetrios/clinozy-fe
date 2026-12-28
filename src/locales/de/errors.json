@@ -60,8 +60,8 @@
     "recordChanged": "Jemand anderes hat das inzwischen gespeichert. Lade neu, um die Änderungen zu sehen, und nimm deine dann erneut vor.",
     "recordChangedSinceTry": "Das wurde geändert, nachdem Sie es geöffnet haben, vielleicht durch Ihr eigenes früheres Speichern. Laden Sie neu, prüfen Sie es und nehmen Sie Ihre Änderungen dann erneut vor.",
     "unanswered": "Die Verbindung brach ab, bevor die Antwort kam. Prüfen Sie, ob es geklappt hat, bevor Sie es erneut versuchen.",
-    "notSent": "Sie sind offline, deshalb wurde das nicht gespeichert. Versuchen Sie es erneut, sobald Sie wieder online sind.",
-    "earlierSaveLanded": "Ihr erstes Speichern hat geklappt, deshalb wurde dies nicht hinzugefügt. Schließen Sie das Fenster und öffnen Sie den gespeicherten Eintrag, um ihn zu ändern.",
+    "notSent": "Es gab keine Verbindung, deshalb wurde das nicht gespeichert. Versuchen Sie es erneut, sobald Sie wieder online sind.",
+    "earlierSaveLanded": "Ihr erstes Speichern ist bereits angekommen, deshalb wurde dies nicht hinzugefügt. Prüfen Sie die Liste und ändern Sie dort den gespeicherten Eintrag.",
     "reasons": {
       "missingPermission": "Dafür hast du keine Berechtigung. Frag die Inhaberin bzw. den Inhaber der Praxis oder eine Admin-Person.",
       "ownerMembershipFixed": "Rollen und Status der Praxisinhaberin bzw. des Praxisinhabers lassen sich nicht ändern. Übertrage zuerst die Inhaberschaft.",

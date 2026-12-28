@@ -160,7 +160,9 @@ export function useAppointmentSave({
   const created = useRef<{ person: string; contactId: string } | null>(null);
   /** The booking as this opening's own last write left it: a retry goes on from there. */
   const landed = useRef<AppointmentRow | null>(null);
-  const createContact = useCreateContact({ oneRecord: true, notifyOnError: false });
+  // Not `oneRecord`: a contact that had landed is not the booking. The same number again is
+  // refused as that contact's (`contact_phone_exists`), never taken for a saved booking.
+  const createContact = useCreateContact({ notifyOnError: false });
   const booking = useBookAppointment({ notifyOnError: false });
   const update = useUpdateAppointment({ notifyOnError: false });
   // An edit whose status moves too is said once both are saved.

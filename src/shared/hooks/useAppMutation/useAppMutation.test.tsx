@@ -886,6 +886,30 @@ describe('useAppMutation', () => {
       expect(receipts).toEqual([{ amount: 1200 }, { amount: 1000 }]);
     });
 
+    it('a named opening keeps its key to itself: the next opening is another record', async () => {
+      const keys: string[] = [];
+      const { result, rerender } = renderHook(
+        ({ opening }) =>
+          useAppMutation({
+            oneRecord: opening,
+            mutationFn: async (vars: Receipt, action): Promise<Receipt> => {
+              keys.push(action.idempotencyKey);
+              if (keys.length === 1) throw lostAnswer();
+              return vars;
+            },
+            notifyOnError: false,
+          }),
+        {
+          wrapper: makeWrapper(new QueryClient()),
+          initialProps: { opening: 'invite-1' },
+        },
+      );
+      await expect(result.current.mutateAsync({ amount: 1 })).rejects.toThrow();
+      rerender({ opening: 'invite-2' });
+      await result.current.mutateAsync({ amount: 2 });
+      expect(keys[1]).not.toBe(keys[0]);
+    });
+
     it('a second record started beside a retry has its own key', async () => {
       const keys: string[] = [];
       let sends = 0;

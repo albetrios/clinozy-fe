@@ -560,6 +560,21 @@ describe('useAppointmentSave — a new person whose booking was refused is booke
     expect(onDone).toHaveBeenCalledWith({ kind: 'created', appointment: booked });
   });
 
+  it('a contact whose answer was lost is never taken for the booking', async () => {
+    contactsApi.createContact
+      .mockReset()
+      .mockRejectedValueOnce(new HttpError('Failed to fetch', 0, '/app/contacts', 'POST'))
+      .mockResolvedValueOnce(MEERA_CONTACT);
+    appointmentsApi.createAppointment.mockResolvedValue(booked);
+    const { result, onDone } = render();
+    await act(() => result.current.save(newPerson()));
+    await act(() => result.current.save(newPerson({ newPhone: '9811122244' })));
+    const [first, second] = contactsApi.createContact.mock.calls;
+    // Another number is another contact to the server, not a corrected booking it would refuse.
+    expect(second?.[0].idempotencyKey).not.toBe(first?.[0].idempotencyKey);
+    expect(onDone).toHaveBeenCalledWith({ kind: 'created', appointment: booked });
+  });
+
   it('a double click books once: one contact, one booking', async () => {
     let release!: (row: AppointmentRow) => void;
     appointmentsApi.createAppointment.mockImplementationOnce(

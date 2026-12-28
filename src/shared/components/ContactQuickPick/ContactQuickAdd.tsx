@@ -42,6 +42,8 @@ export interface ContactQuickAddProps {
   onAdd: (draft: QuickAddDraft) => void | Promise<void>;
   /** "More details": the full contact editor, from these values. */
   onMoreDetails?: (draft: QuickAddDraft) => void;
+  /** Whether anything is typed here and not added yet — `false` again once it is gone. */
+  onTyping?: (typing: boolean) => void;
   /** "Back to search" — the search keeps what was typed. */
   onBack: () => void;
   testId: string;
@@ -63,6 +65,7 @@ export function ContactQuickAdd({
   requirePhone,
   onAdd,
   onMoreDetails,
+  onTyping,
   onBack,
   testId,
 }: ContactQuickAddProps) {
@@ -83,6 +86,12 @@ export function ContactQuickAdd({
   useEffect(() => {
     (draft.name ? phoneRef : nameRef).current?.focus();
   }, [draft.name]);
+
+  const typing = Boolean(name.trim() || phone || instagram.trim());
+  useEffect(() => {
+    onTyping?.(typing);
+    return () => onTyping?.(false);
+  }, [onTyping, typing]);
 
   const values = (): QuickAddDraft => ({
     name: name.trim().slice(0, QUICK_ADD_NAME_MAX),

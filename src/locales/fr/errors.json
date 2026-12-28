@@ -60,8 +60,8 @@
     "recordChanged": "Quelqu’un d’autre a enregistré ceci entre-temps. Rechargez pour voir ses modifications, puis refaites les vôtres.",
     "recordChangedSinceTry": "Ceci a changé depuis que vous l’avez ouvert, peut-être par votre propre enregistrement précédent. Rechargez pour vérifier, puis refaites vos modifications.",
     "unanswered": "La connexion a été coupée avant la réponse. Vérifiez si l’action a abouti avant de réessayer.",
-    "notSent": "Vous êtes hors ligne, ceci n’a donc pas été enregistré. Réessayez une fois la connexion rétablie.",
-    "earlierSaveLanded": "Votre premier enregistrement a abouti, celui-ci n’a donc pas été ajouté. Fermez cette fenêtre et ouvrez l’élément enregistré pour le modifier.",
+    "notSent": "Il n’y avait pas de connexion, ceci n’a donc pas été enregistré. Réessayez une fois la connexion rétablie.",
+    "earlierSaveLanded": "Votre premier enregistrement est déjà arrivé, celui-ci n’a donc pas été ajouté. Vérifiez la liste, puis modifiez-y l’élément enregistré.",
     "reasons": {
       "missingPermission": "Vous n'avez pas l'autorisation de faire cela. Demandez au propriétaire de la clinique ou à un administrateur.",
       "ownerMembershipFixed": "Les rôles et le statut du propriétaire de la clinique ne peuvent pas être modifiés. Transférez d'abord la propriété.",

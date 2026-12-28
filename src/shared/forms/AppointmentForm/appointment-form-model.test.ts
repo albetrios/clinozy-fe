@@ -407,6 +407,24 @@ describe('what the form derives', () => {
     ).toBe('scheduled');
   });
 
+  it('Reschedule of a passed Confirmed booking is Scheduled again: nobody confirmed today', () => {
+    const passed = { ...peel, status: 'confirmed' as const, date: '2026-10-01' };
+    const moved = rescheduleDraftOf(passed, '2026-10-03');
+    expect(moved).toMatchObject({ date: '2026-10-03', status: 'scheduled' });
+    expect(moveRouteOf(moved, passed)).toBeNull();
+    // Its day still ahead, nothing moved: as saved.
+    expect(rescheduleDraftOf(passed, '2026-09-30').status).toBe('confirmed');
+  });
+
+  it('a known person’s corrected name is no booking edit; another person is', () => {
+    const start = booked();
+    const who = start.who as NonNullable<typeof start.who>;
+    expect(isDraftDirty({ ...start, who: { ...who, name: 'Riya M.' } }, start)).toBe(
+      false,
+    );
+    expect(isDraftDirty({ ...start, who: null }, start)).toBe(true);
+  });
+
   it('marks the steps done and the primary’s label (H:5983)', () => {
     expect(detailsDone(booked())).toBe(true);
     expect(detailsDone(booked({ doctorId: null }))).toBe(false);

@@ -45,8 +45,10 @@ export function useEditingRecord<TRecord, TValues extends FieldValues>({
       const fresh = await queryClient.query({
         ...read(record, organizationId),
         staleTime: 0,
-        // Offline it says so at once; a paused read would leave "Reload" without an answer.
+        // Offline it ends by saying so; a paused read would leave "Reload" without an answer, and
+        // the fetch client has tried again already.
         networkMode: 'always',
+        retry: false,
       });
       setRecord(fresh);
       resetFormInPlace(form, formOf(fresh));

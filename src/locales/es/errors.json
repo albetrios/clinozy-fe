@@ -60,8 +60,8 @@
     "recordChanged": "Otra persona guardó esto mientras tanto. Vuelve a cargar para ver sus cambios y luego haz los tuyos de nuevo.",
     "recordChangedSinceTry": "Esto cambió después de que lo abrieras, quizá por tu propio guardado anterior. Vuelve a cargar para comprobarlo y luego haz tus cambios de nuevo.",
     "unanswered": "La conexión se cortó antes de recibir la respuesta. Comprueba si se completó antes de volver a intentarlo.",
-    "notSent": "No tienes conexión, así que esto no se guardó. Inténtalo de nuevo cuando vuelvas a tenerla.",
-    "earlierSaveLanded": "Tu primer guardado sí se completó, así que este no se añadió. Cierra esto y abre el registro guardado para cambiarlo.",
+    "notSent": "No había conexión, así que esto no se guardó. Inténtalo de nuevo cuando vuelvas a tenerla.",
+    "earlierSaveLanded": "Tu primer guardado ya llegó a los registros de la clínica, así que este no se añadió. Revisa la lista y cambia allí el registro guardado.",
     "reasons": {
       "missingPermission": "No tienes permiso para hacer esto. Pídeselo al propietario de la clínica o a un administrador.",
       "ownerMembershipFixed": "No se pueden cambiar los roles ni el estado del propietario de la clínica. Transfiere primero la propiedad.",

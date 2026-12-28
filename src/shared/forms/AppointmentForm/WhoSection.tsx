@@ -73,6 +73,8 @@ export interface WhoSectionProps {
   onOpenLead: (leadId: string) => void;
   /** The inline editor's Save — the person's contact; resolves when saved. */
   onSaveContact: (who: WhoDraft, edit: WhoEdit) => Promise<void>;
+  /** A new person is half typed in the search's quick add. */
+  onTypingPerson?: (typing: boolean) => void;
 }
 
 /**
@@ -83,11 +85,9 @@ export interface WhoSectionProps {
  */
 function WhoSearch({
   onChange,
+  onTypingPerson,
   disabled,
-}: {
-  onChange: (change: AppointmentFormChange) => void;
-  disabled: boolean;
-}) {
+}: Pick<WhoSectionProps, 'onChange' | 'onTypingPerson' | 'disabled'>) {
   const { t } = useTranslation(APPOINTMENT_FORM_NS);
   return (
     <ContactQuickPick
@@ -121,6 +121,7 @@ function WhoSearch({
         });
         if (phone) onChange({ kind: 'newPhone', digits: phone });
       }}
+      onTyping={onTypingPerson}
       testId={IDS.who}
       testIds={{
         search: IDS.whoSearch,
@@ -315,6 +316,7 @@ export function WhoSection({
   disabled,
   onOpenLead,
   onSaveContact,
+  onTypingPerson,
 }: WhoSectionProps) {
   const { t } = useTranslation(APPOINTMENT_FORM_NS);
   const [editing, setEditing] = useState(false);
@@ -322,7 +324,11 @@ export function WhoSection({
   if (!who) {
     return (
       <div className="flex flex-none flex-col gap-2">
-        <WhoSearch disabled={disabled} onChange={onChange} />
+        <WhoSearch
+          disabled={disabled}
+          onChange={onChange}
+          onTypingPerson={onTypingPerson}
+        />
       </div>
     );
   }

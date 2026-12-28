@@ -29,6 +29,21 @@ afterEach(() => {
 });
 
 describe('notify', () => {
+  it('shows a dismissed id again under a new name: Sonner would drop it while it slides out', async () => {
+    notify.info('load the renderer');
+    await activate();
+    notify.error('first', { id: 'save-failed' });
+    expect(notify.dismiss('save-failed')).toBe('save-failed');
+    expect(notify.error('second', { id: 'save-failed' })).toBe('save-failed');
+    const shown = runtimeMock.show.mock.calls
+      .filter(([, message]) => message === 'first' || message === 'second')
+      .map(([, , options]) => options.id);
+    expect(new Set(shown).size).toBe(2);
+    // The caller's id still takes away the one on screen.
+    notify.dismiss('save-failed');
+    expect(runtimeMock.dismiss.mock.calls).toEqual(shown.map((id) => [id]));
+  });
+
   it('retains each level and stable IDs while its renderer is not ready', async () => {
     const ids = [
       notify.success('ok'),

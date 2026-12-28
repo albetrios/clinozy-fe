@@ -66,20 +66,32 @@ describe('useSaveAttempt', () => {
     expect(dismissMock).toHaveBeenCalledExactlyOnceWith('save-failed');
   });
 
-  it('gives the next failure an id of its own: a dismissed one would be dropped', () => {
-    const { result } = render();
-    failWith(result, lost());
-    failWith(result, lost());
-    const ids = errorMock.mock.calls.map(([, options]) => options.id);
-    expect(dismissMock).toHaveBeenCalledExactlyOnceWith(ids[0]);
-    expect(ids[1]).not.toBe(ids[0]);
-  });
-
   it('takes it away when the form closes', () => {
     const { result, unmount } = render();
     failWith(result, lost());
     unmount();
     expect(dismissMock).toHaveBeenCalledExactlyOnceWith('save-failed');
+  });
+
+  it('a save that fails after its form closed says how it ended, with no Retry', () => {
+    const { result, unmount } = render();
+    const attempt = result.current;
+    act(() => {
+      attempt.begin();
+    });
+    unmount();
+    expect(attempt.fail(lost(), { retry: vi.fn() })).toBe(true);
+    expect(errorMock).toHaveBeenCalledExactlyOnceWith(
+      'The connection dropped before the answer came. Check whether it went through before you try again.',
+    );
+  });
+
+  it('stays unsure over a refusal that never reached the write', () => {
+    const { result } = render();
+    failWith(result, lost());
+    failWith(result, answer(429));
+    failWith(result, offline());
+    expect(result.current.saveState).toBe('unsure');
   });
 
   it('says "Not saved" only when that is known', () => {
@@ -112,7 +124,7 @@ describe('useSaveAttempt', () => {
     failWith(result, lost());
     expect(failWith(result, answer(422, { code: 'idempotency_key_reuse' }))).toBe(true);
     expect(result.current.saveState).toBe('landed');
-    expect(errorMock.mock.lastCall?.[0]).toMatch(/^Your first save went through/);
+    expect(errorMock.mock.lastCall?.[0]).toMatch(/^Your first save already reached/);
   });
 
   it('leaves a plain refusal to the form', () => {

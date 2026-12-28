@@ -246,7 +246,7 @@ export function useInvoiceSave({
   const formatRupees = useRupeeFormat();
   const create = useCreateInvoice({ oneRecord: true, notifyOnError: false });
   const update = useUpdateInvoice({ notifyOnError: false });
-  const createContact = useCreateContact({ oneRecord: true, notifyOnError: false });
+  const createContact = useCreateContact({ notifyOnError: false });
   const rows = form.getValues('items');
 
   const check = (

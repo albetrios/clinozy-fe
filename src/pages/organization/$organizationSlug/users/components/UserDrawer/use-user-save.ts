@@ -138,7 +138,7 @@ export function useUserSave({
   onDone,
 }: UseUserSaveOptions) {
   const writes = { suppressSuccessToast: true, notifyOnError: false } as const;
-  const invite = useInviteMember(writes);
+  const invite = useInviteMember({ ...writes, oneRecord: true });
   const update = useUpdateMember(writes);
   const check = useUserChecks();
   const queryClient = useQueryClient();

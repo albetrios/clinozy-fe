@@ -147,14 +147,17 @@ Three properties to know before relying on it:
 - **A form that makes one record passes `oneRecord: true`** to its create hook. A failed attempt's
   idempotency key is kept for the next one **whatever the values**: when the first attempt had
   landed, clinozy-be refuses the corrected one (`422 idempotency_key_reuse`,
-  `isEarlierSaveLanded`) instead of writing a second record. Never set it on a hook whose calls
-  act on different records, such as a list's row action.
+  `isEarlierSaveLanded`) instead of writing a second record. The kept key lives as long as the
+  hook, so mount the hook with the form; where it outlives one opening, pass the opening's own name
+  instead of `true` (`InviteMemberDialog`). Never set it on a hook whose calls act on different
+  records — a list's row action, or a first step such as the contact of a new booking.
 - **Someone else saved first** (`409 record_changed`): the cached record is marked old, and the
   toast offers "Reload". An open form is never refreshed under the person's text; closing it
   refreshes the lists.
 - **One save at a time per form** — [`useSaveAttempt`](../../src/shared/hooks/useSaveAttempt),
   which `useDrawerSave`, the appointment form and the lead drawers share: a new save, a success or
-  closing the form takes the old "Retry" away.
+  closing the form takes the old "Retry" away. A save that fails after its form closed only says how
+  it ended. A write that reports itself, with no form around it, uses `notifyWriteError`.
 
 ## Invalidation is fired, not awaited
 

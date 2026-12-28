@@ -22,6 +22,7 @@ import {
 } from '@/shared/api/app/prescriptions-contracts.ts';
 import { todayQueryKeys } from '@/shared/api/app/today-api.ts';
 import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
+import { afterPartlySaved } from '@/shared/errors/HttpError.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
@@ -222,7 +223,7 @@ function useApproveAfterWrite() {
       void queryClient.invalidateQueries({
         queryKey: prescriptionQueryKeys.lists(organizationId),
       });
-      throw error;
+      throw afterPartlySaved(error);
     }
   };
 }

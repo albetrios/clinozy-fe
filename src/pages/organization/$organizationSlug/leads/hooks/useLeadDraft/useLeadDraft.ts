@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type {
   LeadInterest,
@@ -138,6 +138,13 @@ export function useLeadDraft(lead: LeadRecord): LeadDraftState {
       if (!said) notifyError(error);
     }
   };
+  // Another lead in the same drawer: the last one's failed save, and its Retry, end with it.
+  const { reset } = attempt;
+  const resetAttempt = useRef(reset);
+  useLayoutEffect(() => {
+    resetAttempt.current = reset;
+  });
+  useEffect(() => () => resetAttempt.current(), [lead.id]);
   // The toast's Retry saves the draft as it is now.
   const latestSave = useRef(save);
   useLayoutEffect(() => {
@@ -152,6 +159,10 @@ export function useLeadDraft(lead: LeadRecord): LeadDraftState {
     saveState: attempt.saveState,
     save: () => void save(),
     discard: () => {
+      // The lost save may have landed: read the lead again rather than show it as it was.
+      if (attempt.saveState === 'unsure') {
+        void queryClient.invalidateQueries({ queryKey: leadQueryKeys.all });
+      }
       setState((previous) => ({
         ...previous,
         draft: draftOf(record),

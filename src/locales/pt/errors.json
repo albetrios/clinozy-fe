@@ -60,8 +60,8 @@
     "recordChanged": "Outra pessoa salvou isto nesse meio-tempo. Recarregue para ver as alterações dela e depois refaça as suas.",
     "recordChangedSinceTry": "Isto mudou depois que você abriu, talvez por um salvamento seu anterior. Recarregue para conferir e depois refaça suas alterações.",
     "unanswered": "A conexão caiu antes da resposta. Confira se deu certo antes de tentar de novo.",
-    "notSent": "Você está offline, então isto não foi salvo. Tente de novo quando a conexão voltar.",
-    "earlierSaveLanded": "Seu primeiro salvamento deu certo, então este não foi adicionado. Feche e abra o registro salvo para alterá-lo.",
+    "notSent": "Não havia conexão, então isto não foi salvo. Tente de novo quando a conexão voltar.",
+    "earlierSaveLanded": "Seu primeiro salvamento já tinha chegado, então este não foi adicionado. Confira a lista e altere lá o registro salvo.",
     "reasons": {
       "missingPermission": "Você não tem permissão para fazer isso. Peça ao proprietário da clínica ou a um administrador.",
       "ownerMembershipFixed": "Não é possível alterar as funções e o status do proprietário da clínica. Transfira a propriedade primeiro.",

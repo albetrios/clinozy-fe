@@ -7,13 +7,12 @@ import {
   RECORD_DRAWER_KEYS,
   RECORD_DRAWER_NS,
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
-import { notifyError } from '@/shared/errors/errorHandler.ts';
+import { notifyError, notifyWriteError } from '@/shared/errors/errorHandler.ts';
 import {
   isClientRefusal,
   isEarlierSaveLanded,
   isOutcomeUnknown,
   isRecordChanged,
-  isStillInFlight,
 } from '@/shared/errors/HttpError.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -58,46 +57,33 @@ export interface SaveAttempt {
  * A record changed since it was read is someone else's change, unless a try of this form failed
  * before: then it may be the form's own, and nobody is blamed.
  *
- * @param toastId The failure toast's id — one per form; a later failure's adds a number.
+ * @param toastId The failure toast's id — one per form, so a second failure replaces the first.
  */
 export function useSaveAttempt(toastId: string): SaveAttempt {
   const { t } = useTranslation([RECORD_DRAWER_NS, ERRORS_NS]);
   const [saveState, setSaveState] = useState<DrawerSaveState>('idle');
   const running = useRef(false);
-  /** The failure toast on screen, by its id; none once it was taken away. */
-  const shownId = useRef<string | null>(null);
-  const failures = useRef(0);
+  const toasted = useRef(false);
+  const mounted = useRef(true);
   const failedBefore = useRef(false);
   const maybeSaved = useRef(false);
 
   const clearToast = () => {
-    if (shownId.current === null) return;
-    notify.dismiss(shownId.current);
-    shownId.current = null;
-  };
-
-  /**
-   * The id a failure's toast goes out with. A dismissed id is not used again: Sonner drops a
-   * toast raised under one that is still sliding out, and the second failure would say nothing.
-   */
-  const nextToastId = () => {
-    if (shownId.current === null) {
-      shownId.current =
-        failures.current === 0 ? toastId : `${toastId}-${failures.current}`;
-      failures.current += 1;
-    }
-    return shownId.current;
+    if (!toasted.current) return;
+    toasted.current = false;
+    notify.dismiss(toastId);
   };
 
   // The form closed: a Retry left on screen would save what was discarded.
-  useEffect(
-    () => () => {
-      if (shownId.current === null) return;
-      notify.dismiss(shownId.current);
-      shownId.current = null;
-    },
-    [],
-  );
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (!toasted.current) return;
+      toasted.current = false;
+      notify.dismiss(toastId);
+    };
+  }, [toastId]);
 
   const begin = () => {
     if (running.current) return false;
@@ -116,11 +102,12 @@ export function useSaveAttempt(toastId: string): SaveAttempt {
 
   const sayStale = (error: unknown, onStale: (() => void) | undefined) => {
     const options = {
-      id: nextToastId(),
+      id: toastId,
       ...(onStale && {
         action: { label: t(ERRORS_KEYS.api.reload, { ns: ERRORS_NS }), onClick: onStale },
       }),
     };
+    toasted.current = true;
     if (failedBefore.current) {
       notify.error(t(ERRORS_KEYS.api.recordChangedSinceTry, { ns: ERRORS_NS }), options);
     } else {
@@ -131,27 +118,38 @@ export function useSaveAttempt(toastId: string): SaveAttempt {
 
   const fail = (error: unknown, { retry, onStale, message }: SaveFailure) => {
     running.current = false;
-    if (isEarlierSaveLanded(error)) {
-      setSaveState('landed');
-      notifyError(error, { id: nextToastId() });
+    if (!mounted.current) {
+      // Its form is gone, so there is nothing to retry from: only how it ended.
+      notifyWriteError(error);
       return true;
     }
-    // `conflict_in_flight` is no refusal: the first send of this save has not answered yet.
-    if (isClientRefusal(error) && !isStillInFlight(error)) {
+    if (isEarlierSaveLanded(error)) {
+      setSaveState('landed');
+      toasted.current = true;
+      notifyError(error, { id: toastId });
+      return true;
+    }
+    // `conflict_in_flight` is no refusal — the first send has not answered yet — nor is a read
+    // refused beside the write: both leave the outcome unknown.
+    if (isClientRefusal(error) && !isOutcomeUnknown(error)) {
       setSaveState('idle');
-      maybeSaved.current = false;
-      if (!isRecordChanged(error)) return false;
+      if (!isRecordChanged(error)) {
+        // Part of a save in several requests may have landed before the refused one.
+        failedBefore.current = true;
+        return false;
+      }
       sayStale(error, onStale);
       return true;
     }
     failedBefore.current = true;
     if (isOutcomeUnknown(error)) maybeSaved.current = true;
     setSaveState(maybeSaved.current ? 'unsure' : 'failed');
+    toasted.current = true;
     const words = maybeSaved.current
       ? t(RECORD_DRAWER_KEYS.saveUnsure, { ns: RECORD_DRAWER_NS })
       : (message ?? t(RECORD_DRAWER_KEYS.saveFailed, { ns: RECORD_DRAWER_NS }));
     notify.error(words, {
-      id: nextToastId(),
+      id: toastId,
       action: { label: t(ERRORS_KEYS.widget.retry, { ns: ERRORS_NS }), onClick: retry },
     });
     return true;
@@ -160,7 +158,7 @@ export function useSaveAttempt(toastId: string): SaveAttempt {
   const reset = () => {
     if (running.current) return;
     clearToast();
-    failedBefore.current = false;
+    // Not `failedBefore`: a change found later may still be that try's own.
     maybeSaved.current = false;
     setSaveState('idle');
   };

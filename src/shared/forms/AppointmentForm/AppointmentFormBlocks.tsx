@@ -136,9 +136,12 @@ function useWhoActions(state: AppointmentFormState) {
 export function WhoBlock({
   state,
   exits,
+  onTypingPerson,
 }: {
   state: AppointmentFormState;
   exits: AppointmentFormExits;
+  /** A new person is half typed in the search's quick add. */
+  onTypingPerson: (typing: boolean) => void;
 }) {
   const { pickWho, saveContact } = useWhoActions(state);
   return (
@@ -151,6 +154,7 @@ export function WhoBlock({
       canChange={state.mode === 'create' && !state.readOnly && !state.prefill.lockedWho}
       disabled={state.inert}
       onOpenLead={exits.openLead}
+      onTypingPerson={onTypingPerson}
       onSaveContact={saveContact}
     />
   );

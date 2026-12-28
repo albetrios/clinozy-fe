@@ -141,9 +141,6 @@ export function mapApiError(error: unknown): string {
   if (isEarlierSaveLanded(error)) return tError(ERRORS_KEYS.api.earlierSaveLanded);
 
   if (isHttpError(error)) {
-    if (error.method !== 'GET' && isOutcomeUnknown(error)) {
-      return tError(ERRORS_KEYS.api.unanswered);
-    }
     const env = readEnvelope(error.data);
     const serverMessage = env.detail ?? env.message;
     if (typeof serverMessage === 'string') {
@@ -167,6 +164,16 @@ export function mapApiError(error: unknown): string {
  */
 export function notifyError(error: unknown, ...opts: [opts?: NotifyOptions]): void {
   notify.error(mapApiError(error), ...opts);
+}
+
+/**
+ * Toast a failed write that reports itself (no form around it to say more): as
+ * {@link notifyError}, except that a write whose answer never came is said to be unknown —
+ * "Check whether it went through" — rather than failed.
+ */
+export function notifyWriteError(error: unknown, ...opts: [opts?: NotifyOptions]): void {
+  if (isOutcomeUnknown(error)) notify.error(tError(ERRORS_KEYS.api.unanswered), ...opts);
+  else notifyError(error, ...opts);
 }
 
 /**

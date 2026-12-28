@@ -1,10 +1,15 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Role } from '@/shared/api/app/app-schema.ts';
 import type { AppBranch } from '@/shared/api/app/branches-contracts.ts';
-import { branchListKey, fetchBranches } from '@/shared/api/app/branches-manage-api.ts';
+import {
+  branchListKey,
+  fetchBranches,
+  replaceBranchMembers,
+} from '@/shared/api/app/branches-manage-api.ts';
 import { fetchAllMembers } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
@@ -16,6 +21,7 @@ import {
   useEditingRecord,
 } from '@/shared/hooks/useEditingRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { BRANCHES_KEYS, BRANCHES_NS } from '../../branches.constants.ts';
 import { useSaveBranch } from '../../hooks/useBranchWrites/index.ts';
@@ -82,6 +88,16 @@ const teamAtBranch = (
   member: Pick<TeamMember, 'status' | 'branchIds'>,
   branchId: string,
 ) => member.status === 'active' && member.branchIds.includes(branchId);
+
+/** Whether two teams are the same people, in any order. */
+const sameTeam = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id) => b.includes(id));
+
+/** Someone else changed the branch or its team since the form read them: nothing is written. */
+const branchChanged = () =>
+  new HttpError('Branch changed meanwhile', 409, '/app/branches', 'PATCH', {
+    error: { reason: 'record_changed' },
+  });
 
 /** What a save ended with: a branch added, or one saved — by its name. */
 export type BranchSaveOutcome =
@@ -150,7 +166,9 @@ const readEditedBranch =
  * already exists" (409) outlines Name; someone else's save
  * first (409 `record_changed`) offers Reload; a refused field opens its step; a
  * dropped connection keeps the draft with "Retry save". The save goes against the branch the form
- * was read from, never a copy refreshed behind it, so nobody's change is overwritten unseen. One toast on success:
+ * was read from, never a copy refreshed behind it. The team is one whole set the server takes
+ * without a version, so it is read again first: a branch or team someone changed meanwhile is
+ * refused here, before anything is written. One toast on success:
  * "Vesu branch added" / "Vesu saved".
  */
 export function useBranchSave({
@@ -163,13 +181,45 @@ export function useBranchSave({
 }: UseBranchSaveOptions) {
   const { t } = useTranslation(BRANCHES_NS);
   const queryClient = useQueryClient();
-  const saveBranch = useSaveBranch();
+  const saveBranch = useSaveBranch({ creating: opened === null });
+  const organizationId = useOrganizationStore((state) => state.organizationId);
   const { record: edited, reload } = useEditingRecord({
     record: opened,
     form,
     formOf: ({ branch, teamIds }) => branchFormOf(branch, teamIds),
     read: readEditedBranch(queryClient),
   });
+
+  /** The branch as this form's own team write left it: a retry goes on from there. */
+  const ownWrite = useRef<{ from: EditedBranch; branch: EditedBranch } | null>(null);
+  /** The team was sent before: finding it already in place is this form's doing. */
+  const teamSent = useRef(false);
+
+  /**
+   * Write the team first when the form changed it — a default must work at the branch — and
+   * answer the branch as it then is: clinozy-be clears a default who left, which moves the
+   * branch's own `updated_at`.
+   */
+  const withTeamSaved = async (
+    read: EditedBranch,
+    teamIds: readonly string[],
+  ): Promise<EditedBranch> => {
+    const known = ownWrite.current?.from === read ? ownWrite.current.branch : read;
+    if (sameTeam(teamIds, known.teamIds)) return known;
+    const readNow = readEditedBranch(queryClient)(known, organizationId).queryFn;
+    let now = await readNow();
+    if (!(teamSent.current && sameTeam(now.teamIds, teamIds))) {
+      const moved =
+        now.branch.updatedAt !== known.branch.updatedAt ||
+        !sameTeam(now.teamIds, known.teamIds);
+      if (moved) throw branchChanged();
+      teamSent.current = true;
+      await replaceBranchMembers(known.branch.id, teamIds);
+      now = await readNow();
+    }
+    ownWrite.current = { from: read, branch: now };
+    return now;
+  };
 
   return useDrawerSave<BranchFormValues, BranchSaveOutcome>({
     form,
@@ -209,9 +259,11 @@ export function useBranchSave({
       const team = members.filter((member) =>
         values.teamIds.includes(member.membershipId),
       );
+      const save = branchSaveOf(values, { team, presetOf });
+      const against = edited && (await withTeamSaved(edited, save.memberIds ?? []));
       const saved = await saveBranch.mutateAsync({
-        ...(edited ? { branch: edited.branch, memberIdsBefore: edited.teamIds } : {}),
-        ...branchSaveOf(values, { team, presetOf }),
+        ...(against ? { branch: against.branch, memberIdsBefore: save.memberIds } : {}),
+        ...save,
       });
       return { kind: edited ? 'saved' : 'added', name: saved.name };
     },

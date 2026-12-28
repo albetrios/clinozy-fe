@@ -151,6 +151,9 @@ function followCallerAbort(
   return () => signal.removeEventListener('abort', onAbort);
 }
 
+/** Write methods carry an auto-generated X-Idempotency-Key (server de-dupes). */
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -159,6 +162,9 @@ async function fetchWithTimeout(
 ): Promise<Response> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  // A write's answer is short: its deadline covers the body too, so a stalled one cannot hold a
+  // form on "Saving…". Aborting an answer already read does nothing. A read may be a long export.
+  const coversBody = WRITE_METHODS.has(init.method ?? 'GET');
   const stopFollowing = followCallerAbort(callerSignal, controller);
   try {
     const res = await fetch(url, {
@@ -166,9 +172,12 @@ async function fetchWithTimeout(
       signal: controller.signal,
       credentials: defaultConfig.credentials,
     });
+    if (!coversBody) clearTimeout(timeoutId);
     return res;
-  } finally {
+  } catch (error) {
     clearTimeout(timeoutId);
+    throw error;
+  } finally {
     stopFollowing();
   }
 }
@@ -361,7 +370,13 @@ async function parseJsonBody<T>(
   url: string,
   method: string,
 ): Promise<HttpResponse<T>> {
-  const text = await response.text();
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (error) {
+    // The answer broke off after its head: a write has landed, and what it said is not known.
+    throw new HttpError((error as Error).message, response.status, url, method);
+  }
   if (!text) {
     return { data: undefined as T };
   }
@@ -432,9 +447,6 @@ function switchedOrganization(issuedFor: string | null, token: string | null): b
   const current = organizationOf(token);
   return issuedFor !== null && current !== null && current !== issuedFor;
 }
-
-/** Write methods carry an auto-generated X-Idempotency-Key (server de-dupes). */
-const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
  * Asked before a write leaves: a refusal `reason` keeps it here, thrown as a `403` whose

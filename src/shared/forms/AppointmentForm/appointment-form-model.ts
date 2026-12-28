@@ -230,11 +230,15 @@ export function draftOf(row: AppointmentRow): AppointmentDraft {
 
 /**
  * Reschedule: the booking's person, service, doctor and slot — its date, or
- * today when it has passed (H:5895).
+ * today when it has passed (H:5895). A day moved here is a move: a Confirmed booking is Scheduled
+ * again, as the server makes it — nobody has confirmed the new day.
  */
 export function rescheduleDraftOf(row: AppointmentRow, today: string): AppointmentDraft {
   const draft = draftOf(row);
-  return row.date < today ? { ...draft, date: today } : draft;
+  if (row.date >= today) return draft;
+  const moved = { ...draft, date: today };
+  const saved = { date: row.date, time: row.startTime, status: row.status };
+  return { ...moved, status: statusBeforePick(moved, saved) };
 }
 
 /**
@@ -475,12 +479,20 @@ export function rescheduleNote(
   return { was: saved, confirmAgain: saved.status === 'confirmed' };
 }
 
+/**
+ * Who a draft is for, comparable. A known person's name is their contact's, saved from its own
+ * editor: changing it is no booking edit.
+ */
+function whoKey(who: WhoDraft | null): string {
+  if (!who) return '';
+  const ids = [who.kind, who.contactId, who.patientId];
+  return (who.contactId ? ids : [...ids, who.name]).join(':');
+}
+
 /** Comparable values of a draft — what "dirty" compares (Q-P1). */
 function fingerprint(draft: AppointmentDraft) {
   return {
-    who: draft.who
-      ? `${draft.who.kind}:${draft.who.contactId}:${draft.who.patientId}:${draft.who.name}`
-      : '',
+    who: whoKey(draft.who),
     newPhone: draft.newPhone,
     type: draft.type,
     serviceLabel: draft.serviceLabel,

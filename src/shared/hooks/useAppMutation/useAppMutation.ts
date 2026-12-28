@@ -1,5 +1,6 @@
 import {
   type InfiniteData,
+  type QueryClient,
   type QueryKey,
   useMutation,
   useQueryClient,
@@ -9,7 +10,11 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { isStepUpRequiredError } from '@/shared/api/step-up-api.ts';
-import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
+import {
+  apiErrorReason,
+  notifyError,
+  notifyWriteError,
+} from '@/shared/errors/errorHandler.ts';
 import { isEarlierSaveLanded, isRecordChanged } from '@/shared/errors/HttpError.ts';
 import { ORGANIZATION_READ_ONLY_REASON } from '@/shared/errors/map-frontend-error.ts';
 import { notify, type NotifyOptions } from '@/shared/notify/index.ts';
@@ -66,6 +71,8 @@ export interface WriteReportOptions {
   suppressSuccessToast?: boolean;
   /** Toast a failure (default true); off when the caller shows it in place. */
   notifyOnError?: boolean;
+  /** A form that makes one record ({@link AppMutationOptions.oneRecord}). */
+  oneRecord?: boolean | string;
 }
 
 /**
@@ -103,10 +110,11 @@ export interface AppMutationOptions<TData, TVars, TCache = unknown, TRow = unkno
    * This hook makes a record (a receipt, a booking): after a failed attempt the next one is the
    * same record corrected, whatever its values, and keeps the key until one succeeds. When the
    * first attempt had landed although its answer was lost, clinozy-be then refuses the corrected
-   * one (`isEarlierSaveLanded`) instead of making a second record. Not for a hook whose calls act
-   * on different records.
+   * one (`isEarlierSaveLanded`) instead of making a second record. The kept key lives as long as
+   * the hook: `true` for a hook that mounts with its form, else the opening's own name, so the
+   * next opening starts afresh. Not for a hook whose calls act on different records.
    */
-  oneRecord?: boolean;
+  oneRecord?: boolean | string;
   /** Extra success side effect (e.g. close a dialog). Runs once the write lands. */
   onSuccess?: (data: TData, vars: TVars) => void | Promise<void>;
   /** Optimistically patch a cached list; rolled back automatically on error. */
@@ -202,6 +210,29 @@ function variablesKey(vars: unknown): string | null {
   }
 }
 
+/**
+ * Put the pre-mutation snapshots back after a failure, and read them again: a snapshot may be
+ * older than the refetch `onMutate` cancelled.
+ */
+function rollBack({
+  queryClient,
+  context,
+  singleKey,
+}: {
+  queryClient: QueryClient;
+  context: OptimisticContext | undefined;
+  /** The list a `single` snapshot belongs to. */
+  singleKey: QueryKey | undefined;
+}) {
+  const restored: [QueryKey, unknown][] = [];
+  if (context?.kind === 'many') restored.push(...context.snapshots);
+  else if (context && singleKey) restored.push([singleKey, context.previous]);
+  for (const [key, data] of restored) {
+    queryClient.setQueryData(key, data);
+    void queryClient.invalidateQueries({ queryKey: key, exact: true });
+  }
+}
+
 /** One-shot wrapper — a second invocation is ignored, so the callback runs once. */
 function once<TArgs extends unknown[]>(
   callback: ((...args: TArgs) => void) | undefined,
@@ -257,16 +288,16 @@ export function useAppMutation<
    */
   const actionKeysRef = useRef(new Map<string, string>());
   /** `oneRecord`: the key of the attempt that failed last, for the next one to take over. */
-  const failedKeyRef = useRef<string | null>(null);
+  const failedRef = useRef<{ key: string; opening: boolean | string } | null>(null);
   /** Reads again what a stale refusal found behind the server — run when the form closes. */
   const behindRef = useRef<(() => void) | null>(null);
   useEffect(() => () => behindRef.current?.(), []);
   const actionFor = (vars: TVars): MutationAction => {
-    const failedKey = failedKeyRef.current;
-    if (failedKey !== null) {
-      // Taken, not shared: a second record started beside this retry gets its own key.
-      failedKeyRef.current = null;
-      return { idempotencyKey: failedKey };
+    const failed = failedRef.current;
+    // Taken, not shared: a second record started beside this retry gets its own key.
+    failedRef.current = null;
+    if (failed && failed.opening === options.oneRecord) {
+      return { idempotencyKey: failed.key };
     }
     const key = variablesKey(vars);
     if (key === null) return { idempotencyKey: crypto.randomUUID() };
@@ -305,28 +336,18 @@ export function useAppMutation<
     if (movedOn || isEarlierSaveLanded(error)) refetchKeys();
     return null;
   };
-  /**
-   * Put the pre-mutation snapshots back after a failure, and read them again: a snapshot may be
-   * older than the refetch `onMutate` cancelled.
-   */
-  const rollBack = (context: OptimisticContext | undefined) => {
-    const restored: [QueryKey, unknown][] = [];
-    if (context?.kind === 'many') restored.push(...context.snapshots);
-    else if (context?.kind === 'single' && optimistic) {
-      restored.push([optimistic.queryKey, context.previous]);
-    }
-    for (const [key, data] of restored) {
-      queryClient.setQueryData(key, data);
-      void queryClient.invalidateQueries({ queryKey: key, exact: true });
-    }
-  };
   const mutation = useMutation<TData, Error, TVars, OptimisticContext | undefined>({
     mutationFn: async (vars) => {
       const action = actionFor(vars);
       try {
         return await options.mutationFn(vars, action);
       } catch (error) {
-        if (options.oneRecord) failedKeyRef.current = action.idempotencyKey;
+        if (options.oneRecord) {
+          failedRef.current = {
+            key: action.idempotencyKey,
+            opening: options.oneRecord,
+          };
+        }
         throw error;
       }
     },
@@ -400,7 +421,7 @@ export function useAppMutation<
       await options.onSuccess?.(data, vars);
     },
     onError: (error, _vars, context) => {
-      rollBack(context);
+      rollBack({ queryClient, context, singleKey: optimistic?.queryKey });
       // Refused because the clinic's plan went read-only: me/context says so
       // too by now, so read it again and the shell's plan notice shows beside
       // the toast instead of a minute later.
@@ -420,7 +441,7 @@ export function useAppMutation<
             },
           });
         } else {
-          notifyError(error, ...toastArgs(options.toastId));
+          notifyWriteError(error, ...toastArgs(options.toastId));
         }
       }
     },
