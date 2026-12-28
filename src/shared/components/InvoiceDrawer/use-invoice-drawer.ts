@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
+import { type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { readBeforeSaving } from '@/core/http/queryClient.ts';
@@ -184,8 +184,6 @@ interface VisitPrefillInput {
   catalog: InvoiceCatalog;
   /** The branch the form files under now. */
   branchId: string | null;
-  /** The screen's branch, which a new bill opens on. */
-  screenBranchId: string | null;
   /** The branches the member may bill at; null while they load. */
   branches: readonly { id: string }[] | null;
 }
@@ -193,14 +191,10 @@ interface VisitPrefillInput {
 /** The states in which the visit's bill takes its consultation — filled in, or picked by the desk. */
 const ASKS_FEE: ReadonlySet<VisitConsultation['state']> = new Set(['ready', 'pick']);
 
-/** File the bill under `to` while it is on no branch or `from` — one the person picked stays; whether it moved. */
-function fileUnder(
-  form: InvoiceForm,
-  { to, from }: { to: string | undefined; from: string | null },
-): boolean {
-  const now = form.getValues('branchId');
-  if (!to || now === to || (now && now !== from)) return false;
-  form.setValue('branchId', to);
+/** File the bill under `branchId`; whether that moved it. */
+function fileUnder(form: InvoiceForm, branchId: string | undefined): boolean {
+  if (!branchId || form.getValues('branchId') === branchId) return false;
+  form.setValue('branchId', branchId);
   return true;
 }
 
@@ -242,15 +236,7 @@ export interface VisitPrefill {
  */
 export function useVisitPrefill(
   form: InvoiceForm,
-  {
-    patientId,
-    appointmentId,
-    type,
-    catalog,
-    branchId,
-    screenBranchId,
-    branches,
-  }: VisitPrefillInput,
+  { patientId, appointmentId, type, catalog, branchId, branches }: VisitPrefillInput,
 ): VisitPrefill {
   const client = useQueryClient();
   const organizationId = useOrganizationId();
@@ -264,6 +250,9 @@ export function useVisitPrefill(
     (consultation !== undefined || isClientRefusal(consultationRead.error)) &&
     (booking.data !== undefined || booking.isError) &&
     branches !== null;
+  // Only the person's own pick marks the field; one they picked stays.
+  const branchPicked =
+    useFormState({ control: form.control }).dirtyFields.branchId === true;
   const visitBranch = branches?.find(
     (branch) => branch.id === booking.data?.branchId,
   )?.id;
@@ -287,8 +276,7 @@ export function useVisitPrefill(
       return;
     }
     // The catalogue follows the branch: the lines are filled once it lists the visit's.
-    const moved =
-      !branchedRef.current && fileUnder(form, { to: visitBranch, from: screenBranchId });
+    const moved = !(branchedRef.current || branchPicked) && fileUnder(form, visitBranch);
     branchedRef.current = true;
     if (moved) return;
     if (type === 'consultation' && sessions.length > 0) {
@@ -317,7 +305,7 @@ export function useVisitPrefill(
     type,
     patientId,
     branchId,
-    screenBranchId,
+    branchPicked,
     visitBranch,
     form,
   ]);

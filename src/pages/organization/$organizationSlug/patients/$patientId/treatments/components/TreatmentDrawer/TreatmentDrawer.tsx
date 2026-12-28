@@ -123,6 +123,7 @@ function quickFillItems({
   editing,
   sessions,
   packages,
+  packagesRead,
   sold,
   onLogCheckIn,
   t,
@@ -131,6 +132,7 @@ function quickFillItems({
   editing: boolean;
   sessions: readonly TreatmentRecord[];
   packages: readonly PatientPackageRow[];
+  packagesRead: boolean;
   sold: ReadonlySet<string> | null;
   onLogCheckIn: (() => void) | undefined;
   t: TFunction;
@@ -157,7 +159,13 @@ function quickFillItems({
       label: t(K.quickFill.next, { name: last.name }),
       tone: 'sky',
       onSelect: () =>
-        fill(nextSessionForm(last, form.getValues(), { purchases: packages, sold })),
+        fill(
+          nextSessionForm(last, form.getValues(), {
+            purchases: packages,
+            // Purchases that could not be read may still pay for it: the save asks again.
+            sold: packagesRead ? sold : null,
+          }),
+        ),
     });
   }
   for (const row of packages) {
@@ -471,6 +479,7 @@ export function TreatmentDrawer({
           editing: Boolean(treatment),
           sessions,
           packages: spendable,
+          packagesRead,
           sold,
           onLogCheckIn,
           t,

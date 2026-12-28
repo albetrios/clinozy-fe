@@ -25,7 +25,7 @@ Reverse. Its URL-driven dialogs (L-45; `S:38–39`) render nothing — the secti
 | "Feedback on this treatment"  | `GET …/check-ins?patient_treatment_id=` (one read for the open drawer)                         | `useTreatmentFeedback`                                               |
 | What the patient bought       | `GET …/offerings` (`usePatientBoughtOfferings`) — packages and treatments paid ahead           | "From package", Quick fill, Copy                                     |
 | The clinic's treatments       | `GET /app/offerings` (`useBookableTreatments`: active treatments and laser treatments, A to Z) | the name's four chips, its searchable list, the link of a typed name |
-| Record / Copy as next session | `POST …/treatments` — on a package `patient_offering_id`, the server numbers it                | `useCreateTreatment`                                                 |
+| Record / Copy as next session | `POST …/treatments` — on a package `patient_offering_id`, the server numbers it                | `useCreateTreatment`; Copy `useCreateNextTreatment`                  |
 | Save changes                  | `PATCH …/treatments/:id` with `expected_updated_at` (a package session keeps its number)       | `useUpdateTreatment`                                                 |
 | Reverse                       | `POST …/treatments/:id/reverse {reason}` — the row stays, the session comes back               | `useReverseTreatment`                                                |
 
@@ -35,8 +35,7 @@ while it can spend, else an active one of the same offering — the one that end
 oldest — never another offering's; with none the session is recorded on its own and can be billed.
 The drawer applies it whenever the treatment changes (a chip, the list, an exact typed name, the
 treatment it opens on), and "Next session of …" applies it too; the person can clear it, and it
-stays cleared until the treatment changes. A session on a purchase may be renamed: only another
-treatment of the list takes it off. Copy as next session reads the purchases as it saves
+stays cleared until the treatment changes. Whole words added to the name the form was filled with (opened on, picked, Quick fill) keep it; any other name lets it go, however it was typed. Copy as next session reads the purchases as it saves
 (`useCreateNextTreatment`) and records nothing when they cannot be read. The design's Delete with Undo is Reverse — final, so its toast has no Undo (Q7).
 
 ## What a new treatment starts on
@@ -45,11 +44,13 @@ The treatment the open visit was booked for (`useVisitFlowReturn().visit`: a tre
 session), by its offering, else by the booking's words — linked when the clinic lists that name, by
 name alone when it does not, and none for the generic "Treatment", "LHR Treatment" and "Package
 session" — unless it is already done at this visit; otherwise the patient's last done session,
-continued. One off the clinic's list with no purchase to pay for it keeps its name, unlinked.
+continued. One the clinic no longer sells (packages count as sold), with no purchase to
+pay for it, keeps its name, unlinked — in "Next session of …", Copy and Repeat too.
 
 The session number is the next after the patient's last done session of that treatment, else 1, and
 follows a change of treatment until the person sets one. The name stays free text: equal to a name
-on the clinic's list (spaces and case aside) it carries that offering, any other name none.
+on the clinic's list (spaces and case aside) it carries that offering, as the name of
+a package she holds does; any other name none, but for words added to a purchase's own.
 
 A new treatment shows its skeleton until the sessions and the purchases are read again (an edit
 opens on the copy held). When the purchases cannot be read it opens all the same, and the save

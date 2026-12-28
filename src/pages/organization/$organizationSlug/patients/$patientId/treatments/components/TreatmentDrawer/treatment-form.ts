@@ -40,6 +40,11 @@ export interface TreatmentFormValues {
   sessionNumber: number;
   /** The person set the number themself: another treatment leaves it alone. Never saved. */
   sessionByHand: boolean;
+  /**
+   * What the form was last filled with, not typed: the name and what it spends. Typing is judged
+   * against it alone, so the way a name was typed never matters; null for a blank form or an edit.
+   */
+  filled: Pick<TreatmentFormValues, 'name' | 'offeringId' | 'packageId'> | null;
   doctorId: string | null;
   therapistId: string | null;
   /** The template's area chips (Skin body parts, Physio regions), by key. */
@@ -284,9 +289,37 @@ const GENERIC_SERVICES = [
   'LHR Treatment',
 ].map((name) => ({ id: name, name }));
 
-/** Whether `typed` is still `name` with words of the person's own after it. */
+/** Whether `typed` is still `name`, with or without whole words of the person's own after it. */
 export function continuesName(typed: string, name: string): boolean {
-  return comparableName(typed).startsWith(comparableName(name));
+  const [now, was] = [comparableName(typed), comparableName(name)];
+  if (!was || !now.startsWith(was)) return false;
+  return !/^[\p{L}\p{N}\p{M}]/u.test(now.slice(was.length));
+}
+
+/**
+ * The treatment a typed name is: one on the clinic's list, or a purchase of the patient's, by its
+ * exact name; else what the form was filled with, while the name only adds words to it and a
+ * purchase pays for it; else none — a free name, spending nothing.
+ */
+export function typedTreatment(
+  typed: string,
+  {
+    names,
+    purchases,
+    filled,
+  }: {
+    names: TreatmentNames;
+    purchases: readonly PatientPackageRow[];
+    filled: TreatmentFormValues['filled'];
+  },
+): { offeringId: string | null; name: string; packageId?: string | null } {
+  const bought = purchases.find(
+    (row) => comparableName(row.name) === comparableName(typed),
+  );
+  const offeringId = offeringNamed(names, typed) ?? bought?.offeringId ?? null;
+  const isAnother = offeringId !== null && offeringId !== filled?.offeringId;
+  if (!isAnother && filled?.packageId && continuesName(typed, filled.name)) return filled;
+  return { offeringId, name: typed };
 }
 
 /** What {@link treatmentStartOf} reads. */
@@ -364,6 +397,7 @@ export function newTreatmentForm(
     packageId: null,
     sessionNumber: 1,
     sessionByHand: false,
+    filled: null,
     doctorId: staff.doctorId,
     therapistId: staff.therapistId,
     areas: [],
@@ -382,6 +416,7 @@ export function newTreatmentForm(
     name,
     offeringId,
     packageId: purchase?.id ?? null,
+    filled: { name, offeringId, packageId: purchase?.id ?? null },
     areas: last?.template === template ? areasOf(last) : [],
     sessionNumber: last ? nextSession(last.sessionNumber) : 1,
   };
@@ -415,6 +450,7 @@ export function treatmentFormOf(treatment: TreatmentRecord): TreatmentFormValues
     packageId: treatment.packageId,
     sessionNumber: treatment.sessionNumber,
     sessionByHand: false,
+    filled: null,
     doctorId: treatment.doctorId,
     therapistId: treatment.therapistId,
     areas: areasOf(treatment),
@@ -441,16 +477,18 @@ export function nextSessionForm(
     offeringId: last.offeringId,
     purchaseId: last.packageId,
   });
+  const offeringId = offeringToKeep(form.offeringId, { sold, purchase });
   return {
     ...current,
     template: form.template,
     name: form.name,
-    offeringId: offeringToKeep(form.offeringId, { sold, purchase }),
+    offeringId,
     packageId: purchase?.id ?? null,
     areas: form.areas,
     parameters: form.parameters,
     sessionNumber: nextSession(last.sessionNumber),
     sessionByHand: false,
+    filled: { name: form.name, offeringId, packageId: purchase?.id ?? null },
     doctorId: form.doctorId,
     therapistId: form.therapistId,
   };
@@ -470,6 +508,7 @@ export function onPackageForm(
     name: row.name,
     offeringId: row.offeringId,
     packageId: row.id,
+    filled: { name: row.name, offeringId: row.offeringId, packageId: row.id },
     sessionNumber: values.sessionByHand
       ? values.sessionNumber
       : sessionNumberOf(sessions, row),

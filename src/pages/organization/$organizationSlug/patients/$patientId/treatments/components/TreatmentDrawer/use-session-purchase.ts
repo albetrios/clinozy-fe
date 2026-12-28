@@ -54,6 +54,10 @@ export function useSessionPurchase({
     const purchase = purchaseFor(current, { sessions, purchases });
     form.setValue('packageId', purchase?.id ?? null);
     form.setValue('offeringId', offeringToKeep(current.offeringId, { sold, purchase }));
+    const { filled } = current;
+    if (filled && filled.offeringId === current.offeringId) {
+      form.setValue('filled', { ...filled, packageId: purchase?.id ?? null });
+    }
   };
 
   // Answered at least once: a refresh that fails keeps the copy, and what the person cleared.

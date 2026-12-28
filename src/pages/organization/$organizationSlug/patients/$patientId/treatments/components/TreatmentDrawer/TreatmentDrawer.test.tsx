@@ -858,20 +858,61 @@ describe('New treatment — the name of a session on a purchase', () => {
     });
   });
 
-  it('leaves the purchase for a name that is not its treatment’s, however it was typed', async () => {
-    world.treatments = [treatmentRecord({ name: 'Underarm Peel', offeringId: PEEL_ID })];
-    world.packages = [paidPeel()];
-    const { user, drawer } = await openNew();
-    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true');
-    await typeName(user, drawer, 'Mole removal');
-    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'false');
-    // Typed from scratch, a name may pass through a listed one on its way.
-    await typeName(user, drawer, 'Underarm Peel consultation kit');
-    expect(await saveNew(user, drawer)).toMatchObject({
-      name: 'Underarm Peel consultation kit',
-      packageId: null,
-      offeringId: null,
+  describe('typed over what the form opened on', () => {
+    const typed = async (text: string, blank = false) => {
+      world.treatments = blank
+        ? []
+        : [treatmentRecord({ name: 'Underarm Peel', offeringId: PEEL_ID })];
+      world.packages = [paidPeel()];
+      const { user, drawer } = await openNew();
+      if (text.startsWith('+')) await user.type(nameField(drawer), text.slice(1));
+      else await typeName(user, drawer, text);
+      return saveNew(user, drawer);
+    };
+    const SPENT = { packageId: paidPeel().id, offeringId: PEEL_ID };
+    const FREE = { packageId: null, offeringId: null };
+
+    it.each([
+      ['words added', '+ left side', SPENT],
+      ['a letter taken back and typed again, then words', '+{Backspace}l left', SPENT],
+      ['the same name from scratch, then words', 'underarm  peel (left)', SPENT],
+      ['another word that starts alike', 'Underarm Peeling gel', FREE],
+      ['another treatment’s name', 'Mole removal', FREE],
+    ])('%s', async (_what, text, expected) => {
+      expect(await typed(text)).toMatchObject(expected);
     });
+
+    it('takes no purchase on the way through a listed name on a blank form', async () => {
+      expect(await typed('Underarm Peel consultation kit', true)).toMatchObject(FREE);
+    });
+
+    it('goes to a longer name on the list, not the shorter one it starts with', async () => {
+      world.offerings.push(
+        offeringRecord({
+          id: 'off_deluxe',
+          name: 'Underarm Peel deluxe',
+          category: 'treatment',
+          isActive: true,
+        }),
+      );
+      expect(await typed('+ deluxe')).toMatchObject({
+        packageId: null,
+        offeringId: 'off_deluxe',
+      });
+    });
+  });
+
+  it('keeps a package picked by Quick fill after typing, and a renamed last session’s', async () => {
+    world.packages = [patientPackage(), paidPeel()];
+    const { user, drawer } = await openNew();
+    await typeName(user, drawer, 'Underarm Peel');
+    await user.click(
+      within(drawer).getByTestId(
+        `treatment-drawer-quick-fill-package-${TEST_PACKAGE_ID}`,
+      ),
+    );
+    await user.type(nameField(drawer), ' left side');
+    expect(await saveNew(user, drawer)).toMatchObject({ packageId: TEST_PACKAGE_ID });
   });
 
   it('keeps the name alone of a next session the clinic no longer sells', async () => {

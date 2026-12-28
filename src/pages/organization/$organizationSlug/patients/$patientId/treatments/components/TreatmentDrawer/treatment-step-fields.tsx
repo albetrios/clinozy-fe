@@ -1,13 +1,9 @@
-import { type ChangeEvent, useId, useState } from 'react';
+import { type ChangeEvent, useId } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { localDateOf } from '@/shared/api/app/app-time.ts';
-import {
-  type AppointmentTreatment,
-  comparableName,
-  offeringNamed,
-} from '@/shared/api/app/appointments-contracts.ts';
+import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
 import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import {
   TREATMENT_LIMITS,
@@ -38,12 +34,12 @@ import { PatientStaffPicker } from '../../../shared/components/PatientStaffPicke
 import { TREATMENT_KEYS, TREATMENT_NS } from '../../treatments.constants.ts';
 import {
   AFTERCARE_CALLS,
-  continuesName,
   offeringToKeep,
   onPackageForm,
   purchaseFor,
   sessionNumberOf,
   type TreatmentFormValues,
+  typedTreatment,
 } from './treatment-form.ts';
 
 const K = TREATMENT_KEYS;
@@ -150,7 +146,6 @@ function PackageField({
   sessions,
   linkedPackage,
   sold,
-  onPick,
 }: {
   form: UseFormReturn<TreatmentFormValues>;
   values: TreatmentFormValues;
@@ -158,8 +153,6 @@ function PackageField({
   sessions: readonly TreatmentRecord[];
   linkedPackage: PatientPackageRow | null;
   sold: ReadonlySet<string> | null;
-  /** A purchase was tapped. */
-  onPick: () => void;
 }) {
   const { t } = useTranslation(TREATMENT_NS);
   if (linkedPackage) {
@@ -187,7 +180,6 @@ function PackageField({
         }))}
         value={values.packageId}
         onChange={(packageId) => {
-          onPick();
           const row = packages.find((entry) => entry.id === packageId);
           const next = row
             ? onPackageForm(form.getValues(), row, sessions)
@@ -202,6 +194,7 @@ function PackageField({
           form.setValue('name', next.name, { shouldDirty: true });
           form.setValue('offeringId', next.offeringId, { shouldDirty: true });
           form.setValue('packageId', next.packageId, { shouldDirty: true });
+          form.setValue('filled', next.filled);
           form.setValue('sessionNumber', next.sessionNumber, { shouldDirty: true });
         }}
         clearable
@@ -217,8 +210,8 @@ function PackageField({
  * there are more) · Session number · Doctor · Therapist (a second tap clears) ·
  * From package. A typed name equal to one on the list is that offering; a new
  * session takes the purchase that pays its offering, until the person clears it,
- * and the next number of that treatment, unless they set one. A session on a
- * purchase may be renamed: only another treatment on the list takes it off.
+ * and the next number of that treatment, unless they set one. Words added to the
+ * name the form was filled with keep its purchase; any other name lets it go.
  */
 export function TreatmentSessionFields({
   form,
@@ -255,44 +248,32 @@ export function TreatmentSessionFields({
   const setStaff = (field: 'doctorId' | 'therapistId', id: string | null) =>
     form.setValue(field, id, { shouldDirty: true });
   // Only another treatment moves the purchase: one the person cleared stays cleared.
-  const linkTreatment = (treatment: { offeringId: string | null; name: string }) => {
+  const linkTreatment = (treatment: ReturnType<typeof typedTreatment>) => {
     const current = form.getValues();
     const { offeringId } = treatment;
     if (offeringId && offeringId === current.offeringId) return;
     form.setValue('offeringId', offeringId, { shouldDirty: true });
     if (editing) return;
-    const purchase = purchaseFor(treatment, { sessions, purchases: packages });
+    const purchase =
+      packages.find((row) => row.id === treatment.packageId) ??
+      purchaseFor(treatment, { sessions, purchases: packages });
     form.setValue('packageId', purchase?.id ?? null, { shouldDirty: true });
     if (current.sessionByHand) return;
     form.setValue('sessionNumber', sessionNumberOf(sessions, treatment), {
       shouldDirty: true,
     });
   };
-  /** The treatment in the form was linked by typing its name, not picked or opened on. */
-  const [linkedByTyping, setLinkedByTyping] = useState(false);
-  const typeTreatment = (name: string) => {
-    const before = form.getValues('offeringId');
-    const offeringId =
-      offeringNamed(names, name) ??
-      // A package is on no list of treatments: the patient's own names it.
-      packages.find((row) => comparableName(row.name) === comparableName(name))
-        ?.offeringId ??
-      null;
-    // Words added to what the session spends keep it; a name typed from scratch may pass through
-    // another treatment's on its way, so what typing alone linked goes with the next letter.
-    const held = packages.find((row) => row.id === form.getValues('packageId'));
-    if (!offeringId && held && !linkedByTyping && continuesName(name, held.name)) {
-      return;
-    }
-    if (offeringId !== before) setLinkedByTyping(offeringId !== null);
-    linkTreatment({ offeringId, name });
+  const typeTreatment = (typed: string) => {
+    const { filled } = form.getValues();
+    linkTreatment(typedTreatment(typed, { names, purchases: packages, filled }));
   };
   const pickTreatment = (offeringId: string) => {
     const picked = names.find((treatment) => treatment.id === offeringId);
     if (!picked) return;
-    setLinkedByTyping(false);
     form.setValue('name', picked.name, { shouldDirty: true });
     linkTreatment({ offeringId: picked.id, name: picked.name });
+    const { name, offeringId: linked, packageId } = form.getValues();
+    form.setValue('filled', { name, offeringId: linked, packageId });
   };
   return (
     <DrawerStepBody readOnly={readOnly}>
@@ -377,7 +358,6 @@ export function TreatmentSessionFields({
           sessions={sessions}
           linkedPackage={linkedPackage}
           sold={sold}
-          onPick={() => setLinkedByTyping(false)}
         />
       </DrawerFieldGrid>
     </DrawerStepBody>

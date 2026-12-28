@@ -66,6 +66,46 @@ export interface VisitBill {
 }
 
 /**
+ * The bill made by hand for each session of a name off the price list, by the session's id: such
+ * a session links to no line, so it takes one unit of a line that sold a single treatment after
+ * it and is still unspent — not a consultation's, nor a package sold beside it. Each unit goes to
+ * one session, the oldest first.
+ */
+function billsByHand({
+  sessions,
+  invoices,
+  purchases,
+}: {
+  sessions: readonly TreatmentRecord[];
+  invoices: readonly InvoiceRecord[];
+  purchases: readonly PatientPackageRow[];
+}): ReadonlyMap<string, InvoiceRecord> {
+  const at = (row: { createdAt: string }) => Date.parse(row.createdAt);
+  const unspent = (line: InvoiceLine) =>
+    line.treatmentIds.length === 0 &&
+    purchases.some(
+      (row) =>
+        row.id === line.patientOfferingId &&
+        row.sessionsTotal === line.qty &&
+        row.sessionsUsed === 0,
+    );
+  const units = invoices
+    .map((invoice) => ({
+      invoice,
+      left: invoice.items.filter(unspent).reduce((sum, line) => sum + line.qty, 0),
+    }))
+    .sort((a, b) => at(a.invoice) - at(b.invoice));
+  const bills = new Map<string, InvoiceRecord>();
+  for (const session of [...sessions].sort((a, b) => at(a) - at(b))) {
+    const unit = units.find(({ invoice, left }) => left > 0 && at(invoice) > at(session));
+    if (!unit) continue;
+    unit.left -= 1;
+    bills.set(session.id, unit.invoice);
+  }
+  return bills;
+}
+
+/**
  * The visit's bill from its sessions (done at its booking) and the patient's invoices of its day:
  * every invoice whose lines carry one of the sessions or its consultation, what is still to bill,
  * and whether purchases made before covered it all — with what those still owe.
@@ -95,36 +135,19 @@ export function visitBill({
     sessions.some((session) => session.packageId === row.id),
   );
   const toBill = sessions.filter((session) => session.isBilled === false);
-  // A name off the price list links to no line: a bill made by hand since then has it — on a
-  // single treatment's line, still unspent. Not a consultation's, nor a package sold beside it.
-  const isSingle = (line: InvoiceLine) =>
-    line.treatmentIds.length === 0 &&
-    purchases.some(
-      (row) =>
-        row.id === line.patientOfferingId &&
-        row.sessionsTotal === line.qty &&
-        row.sessionsUsed === 0,
-    );
-  const isByHand = (invoice: InvoiceRecord, session: TreatmentRecord) =>
-    Date.parse(invoice.createdAt) > Date.parse(session.createdAt) &&
-    invoice.items.some(isSingle);
   const free = sessions.filter((session) => session.isBilled === null);
-  const unlisted = free.filter(
-    (session) => !invoices.some((invoice) => isByHand(invoice, session)),
-  );
-  const byHand = invoices.filter(
-    (invoice) =>
-      !billed.some((visitInvoice) => visitInvoice.id === invoice.id) &&
-      free.some((session) => isByHand(invoice, session)),
-  );
+  const byHand = billsByHand({ sessions: free, invoices, purchases });
+  for (const invoice of new Set(byHand.values())) {
+    if (!billed.some((row) => row.id === invoice.id)) billed.push(invoice);
+  }
   const covered =
     billed.length === 0 &&
     toBill.length === 0 &&
     sessions.some((session) => session.isBilled === true);
   return {
-    invoices: [...billed, ...byHand],
+    invoices: billed,
     toBill,
-    unlisted,
+    unlisted: free.filter((session) => !byHand.has(session.id)),
     consultation,
     covered,
     billedAhead:

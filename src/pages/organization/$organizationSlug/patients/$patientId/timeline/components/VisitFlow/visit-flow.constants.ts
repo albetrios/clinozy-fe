@@ -96,7 +96,7 @@ export const VISIT_FLOW_KEYS = {
     billedEarlier: 'visitFlow.invoice.billedEarlier',
     /** "Skin tightening is not on the price list – add it to the bill". */
     unlisted: 'visitFlow.invoice.unlisted',
-    /** "Add the consultation fee to the bill" — none, or several, on the price list. */
+    /** "Add the consultation fee to the bill" — several on the price list. */
     consultation: 'visitFlow.invoice.consultation',
     empty: 'visitFlow.invoice.empty',
     /** "#7 · ₹1,533.41". */

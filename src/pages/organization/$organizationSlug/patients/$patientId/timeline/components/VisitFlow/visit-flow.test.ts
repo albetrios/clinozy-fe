@@ -307,6 +307,39 @@ describe('visitBill (D156)', () => {
     }
   });
 
+  it('gives one bill made by hand to one free name, the oldest first (bug 3)', () => {
+    const free = (id: string, createdAt: string) => ({
+      ...TODAY,
+      id,
+      createdAt,
+      offeringId: null,
+      isBilled: null,
+    });
+    const first = free('trt_first', '2026-09-20T05:00:00.000Z');
+    const second = free('trt_second', '2026-09-20T05:10:00.000Z');
+    const forUnits = (qty: number) => {
+      const invoice = billing([]);
+      return visitBill({
+        sessions: [second, first],
+        invoices: [
+          {
+            ...invoice,
+            createdAt: '2026-09-20T06:00:00.000Z',
+            items: invoice.items.map((line) => ({
+              ...line,
+              qty,
+              patientOfferingId: 'poff_sold',
+            })),
+          },
+        ],
+        purchases: [{ ...PACKAGE, id: 'poff_sold', sessionsTotal: qty, sessionsUsed: 0 }],
+      });
+    };
+    expect(forUnits(1).unlisted).toEqual([second]);
+    expect(isVisitBilled(forUnits(1))).toBe(false);
+    expect(forUnits(2).unlisted).toEqual([]);
+  });
+
   it('tells a treatment billed ahead from a package, and what either still owes (bugs 1, 2)', () => {
     const single = {
       ...PACKAGE,

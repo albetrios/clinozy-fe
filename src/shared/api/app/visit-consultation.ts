@@ -116,23 +116,39 @@ const byArrival = (a: AppointmentRecord, b: AppointmentRecord) =>
  */
 function visitBilledBy(
   invoice: InvoiceRecord,
-  waiting: readonly AppointmentRecord[],
-  visits: readonly AppointmentRecord[],
+  {
+    waiting,
+    visits,
+    asks,
+  }: {
+    waiting: readonly AppointmentRecord[];
+    visits: readonly AppointmentRecord[];
+    /** Whether a visit has a fee by today's price list: only those take one of another day. */
+    asks: (visit: AppointmentRecord) => boolean;
+  },
 ): AppointmentRecord | undefined {
   const billedAt = Date.parse(invoice.createdAt);
-  const sameDay = waiting.filter((visit) => visit.date === invoice.date);
+  const thatDay = waiting.filter((visit) => visit.date === invoice.date);
+  // One that is free by now may have been charged then: it comes after those that ask.
+  const asking = thatDay.filter(asks);
+  const sameDay = asking.length > 0 ? asking : thatDay;
   const here = sameDay.filter(
     (visit) => tookPlace(visit) && arrivedAt(visit) <= billedAt,
   );
   const isOver = (visit: AppointmentRecord) =>
     visit.completedAt !== null && Date.parse(visit.completedAt) < billedAt;
-  const lastBefore = visits.filter((visit) => visit.date < invoice.date).at(-1);
+  const lastBefore = visits
+    .filter((visit) => visit.date < invoice.date && asks(visit))
+    .at(-1);
   return (
     here.find((visit) => !isOver(visit)) ??
     here.at(-1) ??
     sameDay[0] ??
     waiting.find((visit) => visit.id === lastBefore?.id) ??
-    waiting.find((visit) => firstDay(visit) <= invoice.date && invoice.date < visit.date)
+    waiting.find(
+      (visit) =>
+        asks(visit) && firstDay(visit) <= invoice.date && invoice.date < visit.date,
+    )
   );
 }
 
@@ -151,11 +167,7 @@ function billingInvoice({
     offerings.filter((row) => row.category === 'consultation').map((row) => row.id),
   );
   const others = bookings.filter(
-    (row) =>
-      row.id !== booking.id &&
-      row.type === 'consultation' &&
-      tookPlace(row) &&
-      asksFee(row, offerings),
+    (row) => row.id !== booking.id && row.type === 'consultation' && tookPlace(row),
   );
   const visits = [booking, ...others].sort(byArrival);
   let waiting = visits;
@@ -167,7 +179,11 @@ function billingInvoice({
   );
   for (const invoice of oldestFirst) {
     for (let left = consultationUnits(invoice, consultationIds); left > 0; left -= 1) {
-      const billed = visitBilledBy(invoice, waiting, visits);
+      const billed = visitBilledBy(invoice, {
+        waiting,
+        visits,
+        asks: (visit) => visit.id === booking.id || asksFee(visit, offerings),
+      });
       if (!billed) break;
       if (billed.id === booking.id) return invoice;
       waiting = waiting.filter((visit) => visit !== billed);

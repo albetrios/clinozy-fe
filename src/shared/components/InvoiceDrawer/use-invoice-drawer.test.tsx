@@ -286,7 +286,6 @@ describe('useVisitPrefill — a visit’s bill, on what the server says now', ()
           type,
           catalog: useInvoiceCatalog(type, null),
           branchId: form.watch('branchId'),
-          screenBranchId: branchId,
           branches: load.branches ? [{ id: VISIT.branchId }, { id: 'brn_other' }] : null,
         });
         return { form, visit };
@@ -320,7 +319,9 @@ describe('useVisitPrefill — a visit’s bill, on what the server says now', ()
     const { result, rerender } = render('brn_other');
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(result.current.form.getValues('items')).toEqual([blankLine()]);
-    act(() => result.current.form.setValue('branchId', 'brn_picked'));
+    act(() =>
+      result.current.form.setValue('branchId', 'brn_picked', { shouldDirty: true }),
+    );
     load.branches = true;
     rerender();
     await waitFor(() =>

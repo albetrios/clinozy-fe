@@ -421,7 +421,6 @@ function useSessionParts(
     type: values.type,
     catalog: reads.catalog,
     branchId: values.branchId,
-    screenBranchId: branchId,
     branches: session.branchesPending ? null : session.branches,
   });
   useBranchPrefill(form, branchId);
