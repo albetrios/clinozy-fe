@@ -176,9 +176,40 @@ export function useSendMessage(
     notifyOnError,
   });
 
-  const deliver = useCallback(
-    (message: OutboxMessage) => {
+  /** The server has a message: into the reads first, then out of the outbox — no frame without it. */
+  const accept = useCallback(
+    async (message: OutboxMessage, sent: ChatMessage) => {
       const threadKey = messageQueryKeys.thread(personKey);
+      const notesKey = contactActivityQueryKeys.contact(organizationId, contactId);
+      // A read asked for before the write would answer without it, and count as fresh.
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: threadKey }),
+        queryClient.cancelQueries({ queryKey: notesKey }),
+      ]);
+      if (message.channel === 'note') {
+        addToNotes(queryClient, { organizationId, contactId }, sent);
+      }
+      queryClient.setQueryData<ChatThreadRead>(threadKey, (read) =>
+        // A thread nobody has opened is read whole when they do.
+        read ? { ...read, messages: [...read.messages, sent] } : read,
+      );
+      dropOutbox(personKey, message.clientId);
+      const refreshed = [
+        threadKey,
+        notesKey,
+        ...MESSAGE_SIDE_EFFECT_KEYS,
+        contactQueryKeys.all,
+      ];
+      for (const queryKey of refreshed) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+      onSent?.();
+    },
+    [organizationId, contactId, personKey, queryClient, onSent],
+  );
+
+  const deliver = useCallback(
+    (message: OutboxMessage) =>
       mutate(
         {
           contactId,
@@ -187,34 +218,11 @@ export function useSendMessage(
           body: message.body,
         },
         {
-          onSuccess: async (sent) => {
-            const notesKey = contactActivityQueryKeys.contact(organizationId, contactId);
-            // A read asked for before the write would answer without it, and count as fresh.
-            await Promise.all([
-              queryClient.cancelQueries({ queryKey: threadKey }),
-              queryClient.cancelQueries({ queryKey: notesKey }),
-            ]);
-            // Into the reads first, then out of the outbox — no frame without it.
-            if (message.channel === 'note') {
-              addToNotes(queryClient, { organizationId, contactId }, sent);
-            }
-            queryClient.setQueryData<ChatThreadRead>(threadKey, (read) =>
-              // A thread nobody has opened is read whole when they do.
-              read ? { ...read, messages: [...read.messages, sent] } : read,
-            );
-            dropOutbox(personKey, message.clientId);
-            void queryClient.invalidateQueries({ queryKey: threadKey });
-            void queryClient.invalidateQueries({ queryKey: notesKey });
-            for (const queryKey of [...MESSAGE_SIDE_EFFECT_KEYS, contactQueryKeys.all]) {
-              void queryClient.invalidateQueries({ queryKey });
-            }
-            onSent?.();
-          },
+          onSuccess: (sent) => void accept(message, sent),
           onError: () => markOutbox(personKey, message.clientId, 'failed'),
         },
-      );
-    },
-    [mutate, organizationId, contactId, personKey, queryClient, onSent],
+      ),
+    [mutate, contactId, personKey, accept],
   );
 
   /** Send a message; blank text sends nothing. */

@@ -441,7 +441,7 @@ function personChangeFrom(
   const listed = (entries: readonly { phone: string }[]) =>
     entries
       .map((entry) => entry.phone)
-      .sort()
+      .sort((one, other) => one.localeCompare(other))
       .join();
   const samePhones =
     current.phone === fields.phone && listed(current.phones) === listed(phones);
