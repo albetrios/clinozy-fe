@@ -102,11 +102,15 @@ export function InviteMemberDialog({
   const { ref: registerEmailRef, ...emailField } = register('email');
 
   const onSubmit = async (data: InviteInput) => {
-    await invite.mutateAsync({
-      email: data.email,
-      roleIds: [data.roleId],
-      ...memberDefaults,
-    });
+    try {
+      await invite.mutateAsync({
+        email: data.email,
+        roleIds: [data.roleId],
+        ...memberDefaults,
+      });
+    } catch {
+      return; // The invite's own toast said why; the form stays for another try.
+    }
     resetFormInPlace(form, { email: '', roleId: defaultRoleId });
     setOpen(false);
     onInvited?.();

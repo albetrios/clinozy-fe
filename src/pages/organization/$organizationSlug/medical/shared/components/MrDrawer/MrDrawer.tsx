@@ -334,6 +334,50 @@ const readMr = (mr: MrRow, organizationId: string | null): EditingRecordRead<MrR
   queryFn: () => fetchMedicalRep(mr.id),
 });
 
+/** The save: a new record or an edit against the version read, and "Reload" when it is stale. */
+function useMrSave({
+  form,
+  record,
+  reload,
+  onStep,
+  onDone,
+}: {
+  form: UseFormReturn<MrFormValues>;
+  record: MrRow | null;
+  reload: () => Promise<void>;
+  /** Open the step that holds a field a check or the server named. */
+  onStep: (stepId: string) => void;
+  onDone: (saved: MrRow) => void;
+}) {
+  const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  const { t: tPatient } = useTranslation(PATIENT_DRAWER_NS);
+  const create = useCreateMedicalRep({
+    oneRecord: true,
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  const update = useUpdateMedicalRep({
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  return useDrawerSave<MrFormValues, MrRow>({
+    form,
+    fieldOrder: ['name', 'phone', 'nextVisitOn', 'manufacturerIds'],
+    toastId: 'rep-save-failed',
+    check: (current) =>
+      phoneIsInvalid(current.phone)
+        ? { fields: ['phone'], message: tPatient(PATIENT_DRAWER_KEYS.mobileInvalid) }
+        : null,
+    onStale: record ? () => void reload() : undefined,
+    onField: (field) => onStep(field === 'manufacturerIds' ? 'represents' : 'mr'),
+    write: () => {
+      const input = inputOf(form.getValues());
+      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
+    },
+    onDone,
+  });
+}
+
 /** One opening of the drawer: the form, its steps and its save. */
 function MrSession({
   open,
@@ -350,7 +394,6 @@ function MrSession({
   testId: string;
 }) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
-  const { t: tPatient } = useTranslation(PATIENT_DRAWER_NS);
   const idPrefix = `mr-${useId().replace(/:/g, '')}`;
   const { readOnly, canDelete } = useMedicalDrawerAccess(mr !== null);
   const pickers = useMedicalPickers();
@@ -363,29 +406,11 @@ function MrSession({
   const [openStep, setOpenStep] = useState<string>('mr');
   const [deleting, setDeleting] = useState(false);
 
-  const create = useCreateMedicalRep({
-    oneRecord: true,
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const update = useUpdateMedicalRep({
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const { saveState, save } = useDrawerSave<MrFormValues, MrRow>({
+  const { saveState, save } = useMrSave({
     form,
-    fieldOrder: ['name', 'phone', 'nextVisitOn', 'manufacturerIds'],
-    toastId: 'rep-save-failed',
-    check: (current) =>
-      phoneIsInvalid(current.phone)
-        ? { fields: ['phone'], message: tPatient(PATIENT_DRAWER_KEYS.mobileInvalid) }
-        : null,
-    onStale: record ? () => void reload() : undefined,
-    onField: (field) => setOpenStep(field === 'manufacturerIds' ? 'represents' : 'mr'),
-    write: () => {
-      const input = inputOf(form.getValues());
-      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
-    },
+    record,
+    reload,
+    onStep: setOpenStep,
     onDone: (saved) => (onSaved ? onSaved(saved) : onClose()),
   });
 

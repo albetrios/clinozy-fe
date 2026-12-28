@@ -470,6 +470,54 @@ const readSupplier = (
   queryFn: () => fetchSupplier(supplier.id),
 });
 
+/** The save: a new record or an edit against the version read, and "Reload" when it is stale. */
+function useSupplierSave({
+  form,
+  record,
+  reload,
+  onStep,
+  onDone,
+}: {
+  form: UseFormReturn<SupplierFormValues>;
+  record: SupplierRow | null;
+  reload: () => Promise<void>;
+  /** Open the step that holds a field a check or the server named. */
+  onStep: (stepId: string) => void;
+  onDone: (saved: SupplierRow) => void;
+}) {
+  const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  const { t: tPatient } = useTranslation(PATIENT_DRAWER_NS);
+  const create = useCreateSupplier({
+    oneRecord: true,
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  const update = useUpdateSupplier({ notifyOnError: false, successMessage: t(K.saved) });
+  return useDrawerSave<SupplierFormValues, SupplierRow>({
+    form,
+    fieldOrder: ['name', 'phone', 'gstNumber', 'email', 'address', 'manufacturerIds'],
+    toastId: 'supplier-save-failed',
+    onStale: record ? () => void reload() : undefined,
+    check: (current) => {
+      if (phoneIsInvalid(current.phone)) {
+        return {
+          fields: ['phone'],
+          message: tPatient(PATIENT_DRAWER_KEYS.mobileInvalid),
+        };
+      }
+      return emailIsInvalid(current.email)
+        ? { fields: ['email'], message: t(K.fields.emailInvalid) }
+        : null;
+    },
+    onField: (field) => onStep(stepOfField(field)),
+    write: () => {
+      const input = inputOf(form.getValues());
+      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
+    },
+    onDone,
+  });
+}
+
 /** One opening of the drawer: the form, its steps and its save. */
 function SupplierSession({
   open,
@@ -488,7 +536,6 @@ function SupplierSession({
   testId: string;
 }) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
-  const { t: tPatient } = useTranslation(PATIENT_DRAWER_NS);
   const formatRupees = useRupeeFormat();
   const idPrefix = `supplier-${useId().replace(/:/g, '')}`;
   const { readOnly, canDelete } = useMedicalDrawerAccess(supplier !== null);
@@ -510,33 +557,11 @@ function SupplierSession({
   const [openStep, setOpenStep] = useState<string>('supplier');
   const [deleting, setDeleting] = useState(false);
 
-  const create = useCreateSupplier({
-    oneRecord: true,
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const update = useUpdateSupplier({ notifyOnError: false, successMessage: t(K.saved) });
-  const { saveState, save } = useDrawerSave<SupplierFormValues, SupplierRow>({
+  const { saveState, save } = useSupplierSave({
     form,
-    fieldOrder: ['name', 'phone', 'gstNumber', 'email', 'address', 'manufacturerIds'],
-    toastId: 'supplier-save-failed',
-    onStale: record ? () => void reload() : undefined,
-    check: (current) => {
-      if (phoneIsInvalid(current.phone)) {
-        return {
-          fields: ['phone'],
-          message: tPatient(PATIENT_DRAWER_KEYS.mobileInvalid),
-        };
-      }
-      return emailIsInvalid(current.email)
-        ? { fields: ['email'], message: t(K.fields.emailInvalid) }
-        : null;
-    },
-    onField: (field) => setOpenStep(stepOfField(field)),
-    write: () => {
-      const input = inputOf(form.getValues());
-      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
-    },
+    record,
+    reload,
+    onStep: setOpenStep,
     onDone: (saved) => (onSaved ? onSaved(saved) : onClose()),
   });
 

@@ -353,6 +353,46 @@ const readManufacturer = (
   queryFn: () => fetchManufacturer(maker.id),
 });
 
+/** The save: a new record or an edit against the version read, and "Reload" when it is stale. */
+function useManufacturerSave({
+  form,
+  record,
+  reload,
+  onStep,
+  onDone,
+}: {
+  form: UseFormReturn<ManufacturerFormValues>;
+  record: ManufacturerRow | null;
+  reload: () => Promise<void>;
+  /** Open the step that holds a field a check or the server named. */
+  onStep: (stepId: string) => void;
+  onDone: (saved: ManufacturerRow) => void;
+}) {
+  const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  const create = useCreateManufacturer({
+    oneRecord: true,
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  const update = useUpdateManufacturer({
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  return useDrawerSave<ManufacturerFormValues, ManufacturerRow>({
+    form,
+    fieldOrder: ['name', 'tone', 'supplierIds', 'mrIds'],
+    toastId: 'manufacturer-save-failed',
+    onStale: record ? () => void reload() : undefined,
+    onField: (field) =>
+      onStep(field === 'name' || field === 'tone' ? 'maker' : 'connections'),
+    write: () => {
+      const input = inputOf(form.getValues());
+      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
+    },
+    onDone,
+  });
+}
+
 /** One opening of the drawer: the form, its steps and its save. */
 function ManufacturerSession({
   open,
@@ -386,26 +426,11 @@ function ManufacturerSession({
   const [openStep, setOpenStep] = useState<string>('maker');
   const [deleting, setDeleting] = useState(false);
 
-  const create = useCreateManufacturer({
-    oneRecord: true,
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const update = useUpdateManufacturer({
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const { saveState, save } = useDrawerSave<ManufacturerFormValues, ManufacturerRow>({
+  const { saveState, save } = useManufacturerSave({
     form,
-    fieldOrder: ['name', 'tone', 'supplierIds', 'mrIds'],
-    toastId: 'manufacturer-save-failed',
-    onStale: record ? () => void reload() : undefined,
-    onField: (field) =>
-      setOpenStep(field === 'name' || field === 'tone' ? 'maker' : 'connections'),
-    write: () => {
-      const input = inputOf(form.getValues());
-      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
-    },
+    record,
+    reload,
+    onStep: setOpenStep,
     onDone: (saved) => (onSaved ? onSaved(saved) : onClose()),
   });
 
