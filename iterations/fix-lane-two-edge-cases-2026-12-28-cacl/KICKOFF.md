@@ -55,10 +55,10 @@ The brief's acceptance criteria on the running app at 375 and 1440 px, colocated
 
 | #   | Work item                                                          | Kind       | Depends on    | Skill/driver                            | Acceptance                   | Assignee | Status |
 | --- | ------------------------------------------------------------------ | ---------- | ------------- | --------------------------------------- | ---------------------------- | -------- | ------ |
-| 1   | Bugs 68 and 4: one record per opening, no stale Retry              | structural | —             | fe-http-forms-errors, fe-i18n-constants | brief 68, 4                  | Claude   | open   |
-| 2   | Bugs 70 and 76: offline saves fail at once; Back held while saving | structural | 1             | fe-http-forms-errors                    | brief 70, 76                 | Claude   | open   |
-| 3   | Bug 72: Reload after someone else's save, everywhere               | structural | 1             | fe-http-forms-errors                    | brief 72                     | Claude   | open   |
-| 4   | Bugs 73 and 32: a booking saved in two parts                       | structural | 1             | fe-http-forms-errors                    | brief 73, 32                 | Claude   | open   |
-| 5   | Bugs 69, 36 and 78: the appointment form screen                    | screen     | —             | shadcn, web-design-guidelines           | brief 69, 36, 78             | Claude   | open   |
-| 6   | Replay every criterion on the running app                          | verify     | 1, 2, 3, 4, 5 | fe-playwright-e2e                       | all criteria                 | Claude   | open   |
-| 7   | Review agents and the Close gates                                  | gate       | 6             | fe-pre-pr-sweep                         | gates green, no open finding | Claude   | open   |
+| 1   | Bugs 68 and 4: one record per opening, no stale Retry              | structural | —             | fe-http-forms-errors, fe-i18n-constants | brief 68, 4                  | Claude   | done   |
+| 2   | Bugs 70 and 76: offline saves fail at once; Back held while saving | structural | 1             | fe-http-forms-errors                    | brief 70, 76                 | Claude   | done   |
+| 3   | Bug 72: Reload after someone else's save, everywhere               | structural | 1             | fe-http-forms-errors                    | brief 72                     | Claude   | done   |
+| 4   | Bugs 73 and 32: a booking saved in two parts                       | structural | 1             | fe-http-forms-errors                    | brief 73, 32                 | Claude   | done   |
+| 5   | Bugs 69, 36 and 78: the appointment form screen                    | screen     | —             | shadcn, web-design-guidelines           | brief 69, 36, 78             | Claude   | done   |
+| 6   | Replay every criterion on the running app                          | verify     | 1, 2, 3, 4, 5 | fe-playwright-e2e                       | all criteria                 | Claude   | done   |
+| 7   | Review agents and the Close gates                                  | gate       | 6             | fe-pre-pr-sweep                         | gates green, no open finding | Claude   | done   |
