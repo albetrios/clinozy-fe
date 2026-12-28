@@ -116,7 +116,7 @@ describe('the Leads dialog routes (D24, S:22–25)', () => {
 
   it('answers an unknown lead with the list, no drawer, and "Lead not found" (S:115)', async () => {
     const { router } = renderLeadsRoutes(
-      `${LEADS}/lead_gone0000000000000000?view=all&hold=open`,
+      `${LEADS}/lead_gone00000000000000000?view=all&hold=open`,
       LeadsPage,
     );
     await waitFor(() => expect(router.state.location.pathname).toBe(LEADS));

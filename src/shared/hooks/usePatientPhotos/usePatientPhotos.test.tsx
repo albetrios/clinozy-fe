@@ -140,7 +140,7 @@ describe('usePatientPhotos', () => {
 
 describe('usePatientPhoto', () => {
   it('reads one photo, standing in with the page’s copy while it runs', async () => {
-    const listed = photo('pimg_a', { caption: 'From the page' });
+    const listed = photo('pimg_a00000000000000000000', { caption: 'From the page' });
     vi.mocked(listPatientPhotos).mockResolvedValueOnce(page([listed]));
     const answers: ((value: PatientPhoto) => void)[] = [];
     vi.mocked(fetchPatientPhoto).mockReturnValueOnce(
@@ -152,15 +152,18 @@ describe('usePatientPhoto', () => {
     const list = renderHook(() => usePatientPhotos(PATIENT_ID, {}), { wrapper: Wrapper });
     await waitFor(() => expect(list.result.current.isSuccess).toBe(true));
 
-    const { result } = renderHook(() => usePatientPhoto(PATIENT_ID, 'pimg_a'), {
-      wrapper: Wrapper,
-    });
+    const { result } = renderHook(
+      () => usePatientPhoto(PATIENT_ID, 'pimg_a00000000000000000000'),
+      {
+        wrapper: Wrapper,
+      },
+    );
     expect(result.current.data?.caption).toBe('From the page');
     act(() => answers[0]?.({ ...listed, caption: 'From its read' }));
     await waitFor(() => expect(result.current.data?.caption).toBe('From its read'));
     expect(fetchPatientPhoto).toHaveBeenCalledWith({
       patientId: PATIENT_ID,
-      imageId: 'pimg_a',
+      imageId: 'pimg_a00000000000000000000',
     });
   });
 });

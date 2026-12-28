@@ -168,6 +168,8 @@ describe('PatientFileBar', () => {
     });
     await user.click(await screen.findByTestId('patient-file-start-visit'));
     expect(onStartVisit).toHaveBeenCalledOnce();
+    // On a phone it has a row of its own: in Back's column it would push the name aside (bug 79).
+    expect(screen.getByText('Visit in progress · Resume')).toHaveClass('col-span-3');
     await user.click(screen.getByText('Visit in progress · Resume'));
     expect(onResumeVisit).toHaveBeenCalledOnce();
     await user.click(screen.getByTestId('patient-file-add'));

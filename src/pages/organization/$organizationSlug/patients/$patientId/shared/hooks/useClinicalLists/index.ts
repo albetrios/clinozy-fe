@@ -1,1 +1,7 @@
-export { type ClinicalLists, useClinicalLists } from './useClinicalLists.ts';
+export {
+  CHIP_SEPARATOR,
+  clinicalDraftKey,
+  type ClinicalLists,
+  smartNoteDraftKey,
+  useClinicalLists,
+} from './useClinicalLists.ts';

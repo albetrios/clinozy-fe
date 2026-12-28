@@ -64,20 +64,20 @@ vi.mock('@/shared/notify/index.ts', async (importOriginal) => ({
 
 /** The patient's three photos: one per album, the General one filed under a visit. */
 const GENERAL = photoDouble({
-  id: 'pimg_general000000000000a',
+  id: 'pimg_general0000000000000a',
   appointmentId: PHOTO_VISIT_ID,
   serviceLabel: 'Hydrafacial',
   bodyPart: 'face',
 });
 const LHR = photoDouble({
-  id: 'pimg_lhr0000000000000000a',
+  id: 'pimg_lhr00000000000000000a',
   album: 'lhr',
   displayName: 'IMG_5102',
   fileName: 'IMG_5102.png',
   stage: 'before',
 });
 const PRIVATE = photoDouble({
-  id: 'pimg_private000000000000a',
+  id: 'pimg_private0000000000000a',
   album: 'private',
   displayName: 'IMG_5103',
 });

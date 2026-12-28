@@ -461,7 +461,7 @@
       "toggle": "Bloco",
       "toggleHint": "Escreva ou cole vários medicamentos de uma vez",
       "label": "Bloco Rx",
-      "hint": "Um medicamento por linha · cole uma receita inteira",
+      "hint": "Um medicamento por linha · x8 para a quantidade · cole uma receita inteira",
       "placeholder": "flu 0-0-1 af 10d\nketo scalp\nminox scalp hs",
       "found": "Encontrado na lista",
       "typed": "Fora da lista · adicionado como digitado",

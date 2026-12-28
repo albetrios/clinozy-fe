@@ -9,7 +9,13 @@ import type { DeleteReason } from './app-schema.ts';
 import { appToday } from './app-time.ts';
 import { fetchContact, fetchContactsByIds } from './contacts-api.ts';
 import {
-  patientChangeOf,
+  holdsSentChange,
+  type KnownPerson,
+  knownPersonChange,
+  type SentPersonChange,
+} from './patient-person.ts';
+import {
+  editChangeOf,
   patientCreateBodyOf,
   type PatientFields,
   type PatientListParams,
@@ -101,6 +107,43 @@ export async function fetchPatient(patientId: string): Promise<PatientRecord> {
 }
 
 /**
+ * What the desk typed about someone the clinic already knows, on their contact — before their file
+ * is made, so a cut in between leaves nothing half done: the next try finds its own change there
+ * and goes on. `409 record_changed` when a colleague changed them since the drawer read them.
+ */
+async function writeKnownPerson({
+  known,
+  fields,
+  sent,
+  idempotencyKey,
+}: {
+  known: KnownPerson;
+  fields: PatientFields;
+  sent: SentPersonChange[];
+  idempotencyKey: string;
+}): Promise<void> {
+  const contact = await fetchContact(known.seen.id);
+  const change = knownPersonChange(known, contact, fields);
+  if (!change) return;
+  const expected = holdsSentChange(known, contact, sent)
+    ? contact.updatedAt
+    : known.seen.updatedAt;
+  sent.push({ person: known, fields });
+  await api.patch('/app/contacts/{contact_id}', {
+    params: { contact_id: contact.id },
+    body: { ...change, expected_updated_at: expected },
+    // What is sent can shrink between tries (a half that landed): another body, another key.
+    idempotencyKey: [idempotencyKey, 'contact', expected, fieldCodes(change)].join(':'),
+  });
+}
+
+/** A change's fields, short — an idempotency key takes 255 characters. */
+const fieldCodes = (change: object) =>
+  Object.keys(change)
+    .map((field) => field.replaceAll('_', '').slice(0, 10))
+    .join('.');
+
+/**
  * A new patient — on a person the clinic knows (`contact_id`) or with a new one. `409
  * contact_is_patient` when the person already has a file, `409 contact_phone_exists` when a new
  * person's number is someone else's.
@@ -108,12 +151,18 @@ export async function fetchPatient(patientId: string): Promise<PatientRecord> {
 export async function createPatient({
   fields,
   person,
+  sent = [],
   idempotencyKey,
 }: {
   fields: PatientFields;
   person: PatientPersonInput;
+  /** The changes to the known person this save has sent so far, its failed tries too; added to. */
+  sent?: SentPersonChange[];
   idempotencyKey: string;
 }): Promise<PatientRecord> {
+  if (person !== 'new' && 'contactId' in person && person.known) {
+    await writeKnownPerson({ known: person.known, fields, sent, idempotencyKey });
+  }
   const response = await api.post('/app/patients', {
     body: patientCreateBodyOf(fields, person),
     idempotencyKey,
@@ -126,29 +175,36 @@ export async function createPatient({
  * An edit: the person's change (`PATCH /app/contacts/:contact_id`), then the file's (`PATCH
  * /app/patients/:patient_id`) — each only when something of it changed, each with its read's
  * `updated_at` (`409 record_changed` when it changed since) and its own key from the action's.
+ * After a try that failed, the patient is read again first: a half that try did save is not sent
+ * twice, nor taken for a colleague's (`editChangeOf`).
  */
 export async function updatePatient({
   record,
   fields,
+  sent = [],
   idempotencyKey,
 }: {
   record: PatientRecord;
   fields: PatientFields;
+  /** The fields this save has sent so far, its failed tries too; added to. */
+  sent?: PatientFields[];
   idempotencyKey: string;
 }): Promise<PatientRecord> {
-  const change = patientChangeOf(record, fields);
-  if (change.person) {
+  const current = sent.length > 0 ? await fetchPatient(record.id) : record;
+  const { person, file } = editChangeOf({ record, current, sent, fields });
+  sent.push(fields);
+  if (person) {
     await api.patch('/app/contacts/{contact_id}', {
       params: { contact_id: record.contactId },
-      body: { ...change.person, expected_updated_at: record.contactUpdatedAt },
-      idempotencyKey: `${idempotencyKey}:contact`,
+      body: { ...person.change, expected_updated_at: person.expected },
+      idempotencyKey: `${idempotencyKey}:contact:${person.expected}`,
     });
   }
-  if (change.file) {
+  if (file) {
     await api.patch('/app/patients/{patient_id}', {
       params: { patient_id: record.id },
-      body: { ...change.file, expected_updated_at: record.updatedAt },
-      idempotencyKey: `${idempotencyKey}:patient`,
+      body: { ...file.change, expected_updated_at: file.expected },
+      idempotencyKey: `${idempotencyKey}:patient:${file.expected}`,
     });
   }
   return fetchPatient(record.id);

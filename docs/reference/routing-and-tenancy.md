@@ -378,7 +378,7 @@ running the same gate as the page under it (gateway, then the org status guard),
 titles the document from it. The rooms' own pages and tabs reach the entry the same way — one
 lazy module, `src/app/routes/room-routes.ts` (`roomRoute(name)`), which the org shell's loader
 warms. A URL-driven drawer route reads its record through `useDialogRouteRecord`: an id
-that matches nothing leaves the parent page behind, toasts "<Record> not found ·
+that matches nothing — or cannot, a cut or mistyped one, which is never asked for — leaves the parent page behind, toasts "<Record> not found ·
 it may have been deleted" and replaces the URL with the parent. A room tab reads all
 of its dialog routes through `useRoomDialogRoute` (`shared/hooks/useRoomDialogRoute/`):
 a create with its prefill — read from the same location as the path, so the drawer's

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { clearDrafts, giveBackDraft } from '@/shared/hooks/useKeptDraft/index.ts';
 import { MessageSquare } from '@/shared/icons/index.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 import {
@@ -10,6 +11,7 @@ import {
   lastSpeechRecognition,
 } from '@/tests/utils/speech-recognition-doubles.ts';
 
+import { CHIP_SEPARATOR } from '../../../shared/hooks/useClinicalLists/index.ts';
 import type { ClinicalChip } from '../../../shared/patient-clinical.ts';
 import { ClinicalChipCard, type ClinicalChipCardProps } from './ClinicalChipCard.tsx';
 
@@ -41,6 +43,7 @@ async function renderCard(props: Partial<ClinicalChipCardProps> = {}) {
       onAdd={onAdd}
       onRemove={onRemove}
       canEdit
+      draftKey="clinical:test"
       testId={ID}
       {...props}
     />,
@@ -51,6 +54,7 @@ async function renderCard(props: Partial<ClinicalChipCardProps> = {}) {
 
 describe('ClinicalChipCard (H:780; patient-file.md:53)', () => {
   afterEach(() => {
+    clearDrafts();
     vi.unstubAllGlobals();
   });
 
@@ -84,6 +88,20 @@ describe('ClinicalChipCard (H:780; patient-file.md:53)', () => {
     await user.type(input, 'tanning on face{Enter}');
     await user.type(input, '   {Enter}');
     expect(onAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds refused chips that came back to the box each on its own', async () => {
+    giveBackDraft('clinical:test', 'Acne', CHIP_SEPARATOR);
+    giveBackDraft('clinical:test', 'Pigmentation, both cheeks', CHIP_SEPARATOR);
+    const { onAdd, user } = await renderCard();
+    const input = screen.getByTestId(`${ID}-input`);
+    expect(input).toHaveValue('Pigmentation, both cheeks; Acne');
+    await user.type(input, '{Enter}');
+    expect(onAdd.mock.calls.map(([text]) => text)).toEqual([
+      'Pigmentation, both cheeks',
+      'Acne',
+    ]);
+    expect(input).toHaveValue('');
   });
 
   it('adds a spoken phrase as chips at once, one per part, a repeat ignored', async () => {

@@ -339,7 +339,7 @@ export function PatientPhotoDetailsPage() {
       search: true,
       replace: true,
     });
-  useMissingPhoto(read.error, close);
+  useMissingPhoto(imageId, read.error, close);
   if (!(read.data && resolved)) return null;
   return (
     <PhotoDetailsForm

@@ -61,9 +61,9 @@ const setup = () =>
 
 const VENDORS_URL = '/organization/acme/stock/vendors';
 // Public ids as the URL takes them (`<prefix>_<21 [a-z0-9]>`).
-const ANKUR_ID = 'svnd_ankurpharma000000000';
+const ANKUR_ID = 'svnd_ankurpharma0000000000';
 const IBREIA_ID = 'svnd_ibreia000000000000000';
-const QUICK_ID = 'svnd_quickvendor000000000';
+const QUICK_ID = 'svnd_quickvendor0000000000';
 const OLDEST_BILL_ID = 'spur_ankuroldest000000000a';
 
 /** Ankur Pharma, owed ₹1,500 over two purchases; Ibreia, owed nothing; a quick vendor with no phone. */

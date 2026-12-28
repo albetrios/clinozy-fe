@@ -433,7 +433,7 @@
       "toggle": "パッド",
       "toggleHint": "複数の薬をまとめて入力・貼り付け",
       "label": "Rx パッド",
-      "hint": "1行に1つの薬 · 処方箋をまるごと貼り付け",
+      "hint": "1行に1つの薬 · 数量は x8 · 処方箋をまるごと貼り付け",
       "placeholder": "flu 0-0-1 af 10d\nketo scalp\nminox scalp hs",
       "found": "リストにあり",
       "typed": "リストにない · 入力どおり追加",

@@ -21,6 +21,7 @@ import type {
   ContactProfile,
   ContactSummary,
 } from './contacts-contracts.ts';
+import type { KnownPerson } from './patient-person.ts';
 
 /*
  * The Patients domain on clinozy-be (`/app/patients`, api-integration §5.4). A patient file
@@ -280,8 +281,13 @@ export interface PatientFields {
   consents: PatientConsent[];
 }
 
-/** Who a new patient is: someone the clinic already knows (a lead's person), or a new person. */
-export type PatientPersonInput = { contactId: string } | 'new';
+/**
+ * Who a new patient is: someone the clinic already knows (a lead's person) — with what the drawer
+ * saw of them, so the typed details join theirs — a new person, or a new one on the number of
+ * someone known, in their household (the only people a number may belong to; server rule CT3).
+ */
+export type PatientPersonInput =
+  { contactId: string; known?: KnownPerson } | { householdOf: string } | 'new';
 
 /** The person's part of the drawer's fields as the contact routes take it. */
 function personBodyOf(
@@ -319,16 +325,25 @@ function fileBodyOf(fields: PatientFields) {
   } satisfies ApiPatientChange;
 }
 
-/** A new patient as `POST /app/patients` takes it — on their known contact, or a new one. */
+/**
+ * A new patient as `POST /app/patients` takes it — on their known contact (whose typed details
+ * are a write of their own, `knownPersonChange`), or a new one.
+ */
 export function patientCreateBodyOf(
   fields: PatientFields,
   person: PatientPersonInput,
 ): ApiPatientCreate {
-  if (person !== 'new') return { contact_id: person.contactId, ...fileBodyOf(fields) };
+  if (person !== 'new' && 'contactId' in person) {
+    return { contact_id: person.contactId, ...fileBodyOf(fields) };
+  }
   const phones = [fields.phone, fields.phone2]
     .filter((phone): phone is string => Boolean(phone))
     .map((phone, index) => ({ phone, is_primary: index === 0, is_on_whatsapp: true }));
-  return { contact: personBodyOf(fields, phones), ...fileBodyOf(fields) };
+  const household = person === 'new' ? {} : { household_contact_id: person.householdOf };
+  return {
+    contact: { ...personBodyOf(fields, phones), ...household },
+    ...fileBodyOf(fields),
+  };
 }
 
 /** Whether any pair differs — what each half of an edit compares, value by value. */
@@ -405,6 +420,88 @@ export function patientChangeOf(
       [person.has_marketing_consent, record.hasMarketingConsent],
     ]);
   return { file: fileChanged ? file : null, person: personChanged ? person : null };
+}
+
+/** One half of an edit: what it changes, and the time stamp of what it starts from. */
+interface EditHalf<TChange> {
+  change: TChange;
+  expected: string;
+}
+
+/**
+ * The person's change of an edit from where they stand now, the numbers always worked out from the
+ * record as read: a number an earlier try took off or put on is not mistaken for another of theirs.
+ */
+function personChangeFrom(
+  record: PatientRecord,
+  current: PatientRecord,
+  fields: PatientFields,
+): ApiContactChange | null {
+  const phones = editedPhones(record, fields);
+  const listed = (entries: readonly { phone: string }[]) =>
+    entries
+      .map((entry) => entry.phone)
+      .sort((one, other) => one.localeCompare(other))
+      .join();
+  const samePhones =
+    current.phone === fields.phone && listed(current.phones) === listed(phones);
+  // The numbers are settled above; the rest is compared with the person as they are.
+  const rest = patientChangeOf(
+    { ...current, phone: fields.phone, phone2: fields.phone2 },
+    fields,
+  ).person;
+  if (rest) return { ...rest, phones };
+  return samePhones ? null : { phones };
+}
+
+/**
+ * An edit's two writes, a failed try's own half allowed for. A half that changed since it was read
+ * and holds just what an earlier try sent is this drawer's own save, cut before its answer: the
+ * edit goes on from there. Any other half starts from the record as read, so the server refuses it
+ * when a colleague changed it (`409 record_changed`).
+ */
+export function editChangeOf({
+  record,
+  current,
+  sent,
+  fields,
+}: {
+  /** The patient as the drawer read them. */
+  record: PatientRecord;
+  /** The patient as they stand now; the record itself on a first try. */
+  current: PatientRecord;
+  /** The fields of the tries so far. */
+  sent: readonly PatientFields[];
+  fields: PatientFields;
+}): {
+  file: EditHalf<ApiPatientChange> | null;
+  person: EditHalf<ApiContactChange> | null;
+} {
+  const ownPerson =
+    current.contactUpdatedAt !== record.contactUpdatedAt &&
+    sent.some(
+      (earlier) =>
+        patientChangeOf(record, earlier).person !== null &&
+        personChangeFrom(record, current, earlier) === null,
+    );
+  const ownFile =
+    current.updatedAt !== record.updatedAt &&
+    sent.some(
+      (earlier) =>
+        patientChangeOf(record, earlier).file !== null &&
+        patientChangeOf(current, earlier).file === null,
+    );
+  const person = ownPerson
+    ? personChangeFrom(record, current, fields)
+    : patientChangeOf(record, fields).person;
+  const file = patientChangeOf(ownFile ? current : record, fields).file;
+  return {
+    person: person && {
+      change: person,
+      expected: (ownPerson ? current : record).contactUpdatedAt,
+    },
+    file: file && { change: file, expected: (ownFile ? current : record).updatedAt },
+  };
 }
 
 // ── List reads ──

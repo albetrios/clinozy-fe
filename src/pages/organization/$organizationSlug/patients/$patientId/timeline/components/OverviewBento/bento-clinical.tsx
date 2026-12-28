@@ -64,7 +64,10 @@ function ClinicalGroups({ lists }: { lists: ClinicalLists }) {
                     <TonePill
                       tone={tone}
                       title={item.text}
-                      className="h-auto max-w-full py-0.5 leading-[1.35] whitespace-normal"
+                      className={cn(
+                        'h-auto max-w-full py-0.5 leading-[1.35] whitespace-normal',
+                        item.pending && 'opacity-60',
+                      )}
                     >
                       <span className="line-clamp-2 [overflow-wrap:anywhere] whitespace-normal">
                         {item.text}

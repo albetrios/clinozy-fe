@@ -806,7 +806,7 @@ describe('the prescription composer (feat-prescription-composer)', () => {
       prescriptions: [
         prescriptionRecord(),
         prescriptionRecord({
-          id: 'rx_rx49900000000000000000',
+          id: 'rx_rx4990000000000000000',
           seq: 499,
           date: '2026-09-01',
           status: 'approved',

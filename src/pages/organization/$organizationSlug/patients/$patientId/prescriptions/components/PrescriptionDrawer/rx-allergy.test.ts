@@ -52,6 +52,16 @@ describe('allergyStems — the words an allergy is read by', () => {
     );
   });
 
+  it('reads every family by any of its members, the short stems too (bug 21)', () => {
+    for (const member of ['Cefixime', 'cephalexin', 'Allergic to Cefuroxime']) {
+      expect(allergyStems(member)).toEqual(expect.arrayContaining(['cef', 'ceph']));
+    }
+    expect(allergyStems('Amoxicillin')).toContain('ampicillin');
+    expect(allergyStems('Doxycycline')).toContain('minocycline');
+    expect(allergyStems('Ibuprofen')).toContain('diclofenac');
+    expect(allergyStems('Cetirizine')).toEqual(['cetirizine']);
+  });
+
   it('reads nothing from words too short or generic', () => {
     expect(allergyStems('Drug')).toEqual([]);
     expect(allergyStems('egg')).toEqual([]);
@@ -78,6 +88,16 @@ describe('rxAllergyMatches — the lines that match the patient’s allergies', 
       ['Doxycycline 100', ['Tetracyclines']],
       ['Zifi 200', ['Cephalosporin']],
     ]);
+  });
+
+  it('warns on a sister medicine of the one the patient is allergic to (bug 21)', () => {
+    const named = (allergy: string, medicineName: string) =>
+      rxAllergyMatches([line(medicineName)], CATALOG, [allergy]).map(
+        (match) => match.allergies,
+      );
+    expect(named('Cefixime', 'Cephalexin')).toEqual([['Cefixime']]);
+    expect(named('Cephalexin', 'Zifi 200')).toEqual([['Cephalexin']]);
+    expect(named('Cefixime', 'Cetirizine 10')).toEqual([]);
   });
 
   it('reads a typed name the store lacks by its name alone, in any case', () => {

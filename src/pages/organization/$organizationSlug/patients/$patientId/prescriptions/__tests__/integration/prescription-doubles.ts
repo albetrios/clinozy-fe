@@ -26,7 +26,7 @@ import { DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
 import { TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
 
 /** Rx #500's id. */
-export const TEST_PRESCRIPTION_ID = 'rx_rx50000000000000000000';
+export const TEST_PRESCRIPTION_ID = 'rx_rx5000000000000000000';
 
 /** One line — Flubolt 400, one at night after meals, eight in all — unless told otherwise. */
 export function prescriptionLine(

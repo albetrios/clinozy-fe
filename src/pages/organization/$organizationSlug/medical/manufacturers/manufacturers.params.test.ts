@@ -15,7 +15,7 @@ describe('manufacturers.params (the Manufacturers read from the URL)', () => {
       manufacturerParamsOf(
         validateMedicalSearch({
           q: 'sun',
-          suppliers: [TEST_SUPPLIER_ID, 'sup_other000000000000000000'],
+          suppliers: [TEST_SUPPLIER_ID, 'sup_other0000000000000000'],
           mrs: TEST_MR_ID,
           sort: 'name:desc',
         }),

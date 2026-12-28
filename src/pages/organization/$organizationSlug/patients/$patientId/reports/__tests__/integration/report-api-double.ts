@@ -32,7 +32,7 @@ export function reportFileDouble(fileKey: string): PatientReportFile {
 export function reportDouble(overrides: Partial<PatientReport> = {}): PatientReport {
   const fileKeys = overrides.fileKeys ?? ['organization-files/org_test/cbc.pdf'];
   return {
-    id: 'prep_cbc00000000000000000',
+    id: 'prep_cbc000000000000000000',
     patientId: PATIENT_ID,
     type: 'lab',
     name: 'CBC + Thyroid profile',

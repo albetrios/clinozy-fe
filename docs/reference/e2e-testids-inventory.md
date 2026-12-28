@@ -655,15 +655,18 @@ New patient, Edit patient and quick-add are one `PatientDrawer`; `<d>` is `patie
 (quick-add: `patient-quick-add`). Its steps are `contact` and `clinic`. A chip group's chips are
 `<group>-<value>` (`patient-drawer-types-lhr`, `patient-drawer-status-new`).
 
-| Test ID                                                             | Element                                                                                          | Source                             |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| `<d>-first-name` / `<d>-last-name` / `<d>-mobile` / `<d>-phone2`    | Step 1's name and mobile fields                                                                  | `shared/components/PatientDrawer/` |
-| `<d>-address` / `<d>-home-branch` / `<d>-gender` / `<d>-birth-date` | Address, Home branch chips (several branches only), Gender, date                                 | PatientDrawer                      |
-| `<d>-duplicate` / `<d>-duplicate-action`                            | "Same mobile as … · #…" and its "Open file" / "Use existing", or "… is already in your contacts" | PatientDrawer                      |
-| `<d>-types` / `<d>-status` / `<d>-conversion` / `<d>-referrer-type` | Step 2's chip groups                                                                             | PatientDrawer                      |
-| `<d>-referred-by` / `<d>-notes` / `<d>-consent`                     | Referred by, Notes, the Consent chips                                                            | PatientDrawer                      |
-| `<d>-follow-up-date` / `<d>-follow-up-time` / `<d>-follow-up-<id>`  | Follow-up pickers and a quick chip (`tomorrow` … `month`)                                        | PatientDrawer                      |
-| `<d>-photos` / `<d>-photos-input`                                   | First photos drop zone and its file input                                                        | PatientDrawer                      |
+| Test ID                                                             | Element                                                                                                                          | Source                             |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `<d>-first-name` / `<d>-last-name` / `<d>-mobile` / `<d>-phone2`    | Step 1's name and mobile fields                                                                                                  | `shared/components/PatientDrawer/` |
+| `<d>-address` / `<d>-home-branch` / `<d>-gender` / `<d>-birth-date` | Address, Home branch chips (several branches only), Gender, date                                                                 | PatientDrawer                      |
+| `<d>-duplicate` / `<d>-duplicate-action`                            | "Same mobile as … · #…" and its "Open file" / "Use existing", or "… is already in your contacts"                                 | PatientDrawer                      |
+| `<d>-person`                                                        | What the mobile check asks about someone the clinic knows                                                                        | PatientDrawer                      |
+| `<d>-who` / `<d>-who-<contactId>` / `<d>-who-someone-else`          | "Who is this file for?" and its answers                                                                                          | PatientDrawer                      |
+| `<d>-keep-<detail>` / `-saved` / `-typed`                           | A typed detail that differs from the saved one: which to keep (`address`, `gender`, `birth`, `referredByName`, `referralSource`) | PatientDrawer                      |
+| `<d>-types` / `<d>-status` / `<d>-conversion` / `<d>-referrer-type` | Step 2's chip groups                                                                                                             | PatientDrawer                      |
+| `<d>-referred-by` / `<d>-notes` / `<d>-consent`                     | Referred by, Notes, the Consent chips                                                                                            | PatientDrawer                      |
+| `<d>-follow-up-date` / `<d>-follow-up-time` / `<d>-follow-up-<id>`  | Follow-up pickers and a quick chip (`tomorrow` … `month`)                                                                        | PatientDrawer                      |
+| `<d>-photos` / `<d>-photos-input`                                   | First photos drop zone and its file input                                                                                        | PatientDrawer                      |
 
 ### Contact editor (shared, launch L-35)
 
@@ -925,6 +928,7 @@ ids above (`<t>-table`, `<t>-table-row`, `<t>-table-select-all`, `<t>-table-bulk
 | `patient-package-<packageId>` · `-book` · `-edit` | A package card (`data-status`) · "Book next" · "Edit" (Edit package)            | `packages/PatientPackagesPage.tsx`               |
 | `patient-notes-input` · `patient-notes-add`       | Team notes' composer · "Add note"                                               | `notes/PatientNotesPage.tsx`                     |
 | `patient-note-<noteId>` · `patient-notes-more`    | A note's card (no delete) · "Load more"                                         | `notes/PatientNotesPage.tsx`                     |
+| `patient-note-retry-<clientId>`                   | "Retry" of a note the server did not take (Team notes, the Overview's card)     | `shared/components/UnsentNoteStatus/`            |
 
 ### Patient file Overview (launch L-46)
 

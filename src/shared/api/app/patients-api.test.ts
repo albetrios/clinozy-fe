@@ -6,6 +6,8 @@ vi.mock('@/core/http/api.ts', () => ({
 import { api } from '@/core/http/api.ts';
 
 import { appInstant } from './app-time.ts';
+import { contactWire, toContact } from './contacts-contracts.ts';
+import type { PersonAnswers, SentPersonChange } from './patient-person.ts';
 import {
   createPatient,
   deletePatient,
@@ -340,6 +342,316 @@ describe('createPatient', () => {
   });
 });
 
+describe('createPatient on someone the clinic knows', () => {
+  const LEAD_SEEN = '2026-10-01T07:00:00.000Z';
+  /** Priya while she is only a lead's person: a name and a number. */
+  const lead = (patch: Record<string, unknown> = {}) =>
+    contactWithPhones({
+      patient_id: null,
+      patient_number: null,
+      gender: null,
+      date_of_birth: null,
+      age: null,
+      address: null,
+      has_marketing_consent: false,
+      phones: [{ phone: '+919876543210', is_primary: true, is_on_whatsapp: false }],
+      ...patch,
+    });
+  const known = (seen: Record<string, unknown> = {}, answers: PersonAnswers = {}) => ({
+    contactId: CONTACT_ID,
+    known: { seen: toContact(contactWire.parse(lead(seen))), answers },
+  });
+  const answerContact = (row: unknown) =>
+    vi.mocked(api.get).mockResolvedValueOnce({ data: row } as never);
+  const sentToContact = () => vi.mocked(api.patch).mock.calls.at(-1)?.[1];
+
+  it('fills what their contact had empty before opening the file — nothing typed is dropped', async () => {
+    answerContact(lead());
+    answerContact(contactWithPhones());
+    vi.mocked(api.post).mockResolvedValueOnce({ data: patientWireRow() } as never);
+
+    await createPatient({
+      fields: priyaFields({ dateOfBirth: null, age: 34, referralSource: 'instagram' }),
+      person: known(),
+      idempotencyKey: 'key-9',
+    });
+
+    expect(api.patch).toHaveBeenCalledWith('/app/contacts/{contact_id}', {
+      params: { contact_id: CONTACT_ID },
+      body: {
+        phones: [
+          { phone: '+919876543210', is_primary: true, is_on_whatsapp: false },
+          { phone: '+919876500000', is_primary: false, is_on_whatsapp: true },
+        ],
+        has_marketing_consent: true,
+        address: 'Adajan',
+        gender: 'female',
+        age: 34,
+        referral_source: 'instagram',
+        referred_by_contact_id: null,
+        expected_updated_at: LEAD_SEEN,
+      },
+      idempotencyKey: expect.stringMatching(
+        /^key-9:contact:2026-10-01T07:00:00\.000Z:phones\./,
+      ),
+    });
+    expect(api.post).toHaveBeenCalledWith(
+      '/app/patients',
+      expect.objectContaining({
+        body: expect.objectContaining({ contact_id: CONTACT_ID }),
+      }),
+    );
+  });
+
+  it('writes a differing detail only when the desk picked the typed one', async () => {
+    const saved = { address: '5 Old Road', gender: 'male' };
+    answerContact(lead(saved));
+    answerContact(contactWithPhones());
+    vi.mocked(api.post).mockResolvedValueOnce({ data: patientWireRow() } as never);
+
+    await createPatient({
+      fields: priyaFields(),
+      person: known(saved, { address: 'typed', gender: 'saved' }),
+      idempotencyKey: 'key-10',
+    });
+
+    const body = (sentToContact() as { body: Record<string, unknown> }).body;
+    expect(body).toMatchObject({ address: 'Adajan' });
+    expect(body).not.toHaveProperty('gender');
+  });
+
+  it('sends nothing to a contact that holds it all, and a missing last name to one without', async () => {
+    const same = {
+      gender: 'female',
+      date_of_birth: '1995-10-27',
+      age: 30,
+      address: ' adajan',
+      has_marketing_consent: true,
+    };
+    answerContact(lead(same));
+    answerContact(contactWithPhones());
+    vi.mocked(api.post).mockResolvedValue({ data: patientWireRow() } as never);
+    await createPatient({
+      fields: priyaFields({ phone2: null }),
+      person: known(same),
+      idempotencyKey: 'key-11',
+    });
+    expect(api.patch).not.toHaveBeenCalled();
+
+    answerContact(lead({ ...same, last_name: null }));
+    answerContact(contactWithPhones());
+    await createPatient({
+      fields: priyaFields({ phone2: null }),
+      person: known({ ...same, last_name: null }),
+      idempotencyKey: 'key-12',
+    });
+    expect(sentToContact()).toMatchObject({ body: { last_name: 'Shah' } });
+  });
+
+  it('goes on from its own half after a cut save, with what was corrected meanwhile', async () => {
+    const sent: SentPersonChange[] = [];
+    const person = known();
+    answerContact(lead());
+    vi.mocked(api.post).mockRejectedValueOnce(new Error('offline'));
+    await expect(
+      createPatient({ fields: priyaFields(), person, sent, idempotencyKey: 'key-13' }),
+    ).rejects.toThrow('offline');
+
+    // The contact took the first try's details; the desk corrects the address.
+    const LANDED = '2026-10-03T04:31:00.000Z';
+    answerContact(
+      contactWithPhones({ patient_id: null, patient_number: null, updated_at: LANDED }),
+    );
+    answerContact(contactWithPhones());
+    vi.mocked(api.post).mockResolvedValueOnce({ data: patientWireRow() } as never);
+    await createPatient({
+      fields: priyaFields({ address: '14 Law Garden' }),
+      person,
+      sent,
+      idempotencyKey: 'key-14',
+    });
+    expect(sentToContact()).toMatchObject({
+      body: { address: '14 Law Garden', expected_updated_at: LANDED },
+    });
+  });
+
+  it('is refused when a colleague changed the person since they were seen', async () => {
+    answerContact(lead({ address: 'Theirs', updated_at: '2026-10-03T04:31:00.000Z' }));
+    answerContact(contactWithPhones());
+    vi.mocked(api.post).mockResolvedValueOnce({ data: patientWireRow() } as never);
+    await createPatient({
+      fields: priyaFields(),
+      person: known(),
+      idempotencyKey: 'key-15',
+    });
+    // The old time stamp: clinozy-be answers `409 record_changed`.
+    expect(sentToContact()).toMatchObject({ body: { expected_updated_at: LEAD_SEEN } });
+  });
+
+  it('opens a new person in the household of the one on the number', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce({ data: patientWireRow() } as never);
+    answerContact(contactWithPhones());
+    await createPatient({
+      fields: priyaFields({ firstName: 'Aarav' }),
+      person: { householdOf: CONTACT_ID },
+      idempotencyKey: 'key-16',
+    });
+    expect(vi.mocked(api.post).mock.calls[0]?.[1]).toMatchObject({
+      body: { contact: { first_name: 'Aarav', household_contact_id: CONTACT_ID } },
+    });
+  });
+});
+
+describe('updatePatient after a cut save', () => {
+  const READ_AT = '2026-10-01T07:00:00.000Z';
+  const LANDED = '2026-10-03T04:31:00.000Z';
+
+  /** Priya as read, then the patient as they stand at the next read. */
+  async function editPriya(now: {
+    file?: Record<string, unknown>;
+    person?: Record<string, unknown>;
+  }) {
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({ data: patientWireRow() } as never)
+      .mockResolvedValueOnce({ data: contactWithPhones() } as never);
+    const record = await fetchPatient(PATIENT_ID);
+    vi.mocked(api.get).mockImplementation((async (path: string) =>
+      path.startsWith('/app/patients')
+        ? { data: patientWireRow(now.file) }
+        : { data: contactWithPhones(now.person) }) as never);
+    return record;
+  }
+  const calls = (path: string) =>
+    vi.mocked(api.patch).mock.calls.filter(([called]) => called === path);
+
+  it('goes through with a corrected address once its own first half had landed (bug 26)', async () => {
+    const record = await editPriya({
+      person: { address: '12 Law Garden', updated_at: LANDED },
+    });
+    const sent: PatientFields[] = [];
+    vi.mocked(api.patch)
+      .mockResolvedValueOnce({ data: {} } as never)
+      .mockRejectedValueOnce(new Error('offline'));
+    const typed = { address: '12 Law Garden', notes: 'Prefers mornings' };
+    await expect(
+      updatePatient({
+        record,
+        fields: priyaFields(typed),
+        sent,
+        idempotencyKey: 'try-1',
+      }),
+    ).rejects.toThrow('offline');
+
+    vi.mocked(api.patch).mockResolvedValue({ data: {} } as never);
+    await updatePatient({
+      record,
+      fields: priyaFields({ ...typed, address: '14 Law Garden' }),
+      sent,
+      idempotencyKey: 'try-2',
+    });
+    expect(calls('/app/contacts/{contact_id}').at(-1)?.[1]).toMatchObject({
+      body: { address: '14 Law Garden', expected_updated_at: LANDED },
+    });
+    expect(calls('/app/patients/{patient_id}').at(-1)?.[1]).toMatchObject({
+      body: {
+        notes: 'Prefers mornings',
+        expected_updated_at: '2026-10-01T08:00:00.000Z',
+      },
+    });
+  });
+
+  it('sends only the missing half when nothing was changed for the retry', async () => {
+    const record = await editPriya({
+      person: { address: '12 Law Garden', updated_at: LANDED },
+    });
+    await updatePatient({
+      record,
+      fields: priyaFields({ address: '12 Law Garden', notes: 'Prefers mornings' }),
+      sent: [priyaFields({ address: '12 Law Garden', notes: 'Prefers mornings' })],
+      idempotencyKey: 'try-2',
+    });
+    expect(calls('/app/contacts/{contact_id}')).toHaveLength(0);
+    expect(calls('/app/patients/{patient_id}')).toHaveLength(1);
+  });
+
+  describe('with a third number', () => {
+    const entry = (phone: string, isPrimary = false) => ({
+      phone,
+      is_primary: isPrimary,
+      is_on_whatsapp: true,
+    });
+    const FIRST = '+919876543210';
+    const SECOND = '+919876500000';
+    const THIRD = '+919800000003';
+    /** Edit three numbers; the first try landed as `landed`, its answer lost. */
+    async function retry(landed: string[], first: string | null, then: string | null) {
+      const record = await editPriya({
+        person: {
+          phones: landed.map((phone, index) => entry(phone, index === 0)),
+          updated_at: LANDED,
+        },
+      });
+      await updatePatient({
+        record: {
+          ...record,
+          phones: [FIRST, SECOND, THIRD].map((phone, index) => ({
+            phone,
+            isPrimary: index === 0,
+            isOnWhatsapp: true,
+          })),
+        },
+        fields: priyaFields({ phone2: then, notes: 'x' }),
+        sent: [priyaFields({ phone2: first, notes: 'x' })],
+        idempotencyKey: 'try-2',
+      });
+      const [, init] = calls('/app/contacts/{contact_id}').at(-1) ?? [];
+      return (init as { body: { phones: { phone: string }[] } } | undefined)?.body;
+    }
+
+    it('keeps it after a cleared Mobile 2 — nothing is sent again', async () => {
+      expect(await retry([FIRST, THIRD], null, null)).toBeUndefined();
+    });
+
+    it('sends nothing again after a replaced one, whatever order the server lists', async () => {
+      const ninth = '+919811111119';
+      expect(await retry([FIRST, THIRD, ninth], ninth, ninth)).toBeUndefined();
+    });
+
+    it('takes the first try’s number off when Mobile 2 is corrected again', async () => {
+      const body = await retry(
+        [FIRST, THIRD, '+919811111119'],
+        '+919811111119',
+        '+919822222222',
+      );
+      expect(body).toMatchObject({ expected_updated_at: LANDED });
+      expect(body?.phones.map((phone) => phone.phone)).toEqual([
+        FIRST,
+        '+919822222222',
+        THIRD,
+      ]);
+    });
+  });
+
+  it('still lets the server refuse a colleague’s change made meanwhile', async () => {
+    const record = await editPriya({
+      person: { address: 'Theirs', updated_at: LANDED },
+      file: { notes: 'Theirs', updated_at: LANDED },
+    });
+    await updatePatient({
+      record,
+      fields: priyaFields({ address: '14 Law Garden', notes: 'Mine' }),
+      sent: [priyaFields({ address: '12 Law Garden', notes: 'Mine' })],
+      idempotencyKey: 'try-2',
+    });
+    expect(calls('/app/contacts/{contact_id}')[0]?.[1]).toMatchObject({
+      body: { expected_updated_at: READ_AT },
+    });
+    expect(calls('/app/patients/{patient_id}')[0]?.[1]).toMatchObject({
+      body: { expected_updated_at: '2026-10-01T08:00:00.000Z' },
+    });
+  });
+});
+
 describe('updatePatient', () => {
   async function readPriya() {
     vi.mocked(api.get)
@@ -369,7 +681,7 @@ describe('updatePatient', () => {
         first_name: 'Priyanka',
         expected_updated_at: '2026-10-01T07:00:00.000Z',
       }),
-      idempotencyKey: 'key-3:contact',
+      idempotencyKey: 'key-3:contact:2026-10-01T07:00:00.000Z',
     });
   });
 
@@ -390,7 +702,7 @@ describe('updatePatient', () => {
         has_photo_consent: true,
         expected_updated_at: '2026-10-01T08:00:00.000Z',
       }),
-      idempotencyKey: 'key-4:patient',
+      idempotencyKey: 'key-4:patient:2026-10-01T08:00:00.000Z',
     });
   });
 

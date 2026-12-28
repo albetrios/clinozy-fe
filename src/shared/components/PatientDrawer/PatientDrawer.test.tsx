@@ -3,8 +3,9 @@ import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Role } from '@/shared/api/app/app-schema.ts';
-import { findContactByPhone } from '@/shared/api/app/contacts-api.ts';
+import { fetchContact, findContactsByPhone } from '@/shared/api/app/contacts-api.ts';
 import type {
+  Contact,
   ContactProfile,
   ContactSummary,
 } from '@/shared/api/app/contacts-contracts.ts';
@@ -64,7 +65,8 @@ vi.mock('@/shared/api/app/patients-api.ts', async (importOriginal) => ({
 }));
 vi.mock('@/shared/api/app/contacts-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  findContactByPhone: vi.fn(),
+  fetchContact: vi.fn(),
+  findContactsByPhone: vi.fn(),
 }));
 vi.mock('@/shared/api/app/leads-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -121,6 +123,17 @@ const RIYA_DIGITS = '9825011241';
 /** The lead a New patient link can come from, and its person. */
 const LEAD_ID = 'lead_anaya0000000000000000';
 const LEAD_CONTACT_ID = 'con_anaya0000000000000000';
+const ANAYA: Contact = {
+  ...contactHit({
+    id: LEAD_CONTACT_ID,
+    firstName: 'Anaya',
+    lastName: 'Desai',
+    name: 'Anaya Desai',
+    primaryPhone: '+919876500005',
+  }),
+  ...EMPTY_CONTACT_PROFILE,
+  phones: [{ phone: '+919876500005', isPrimary: true, isOnWhatsapp: true }],
+};
 
 /** The id and number clinozy-be gives the next patient. */
 const NEW_PATIENT_ID = 'pat_new00000000000000000';
@@ -203,7 +216,7 @@ async function fillRequired(
 /** Let the last duplicate-number lookup answer, and the drawer render its answer. */
 async function lookupAnswered() {
   await act(async () => {
-    await vi.mocked(findContactByPhone).mock.results.at(-1)?.value;
+    await vi.mocked(findContactsByPhone).mock.results.at(-1)?.value;
   });
 }
 
@@ -239,7 +252,8 @@ beforeEach(() => {
       patientRecord({
         id: NEW_PATIENT_ID,
         seq: 3509,
-        contactId: person === 'new' ? NEW_CONTACT_ID : person.contactId,
+        contactId:
+          person !== 'new' && 'contactId' in person ? person.contactId : NEW_CONTACT_ID,
         consents: [],
       }),
       fields,
@@ -253,12 +267,12 @@ beforeEach(() => {
     saved.set(next.id, next);
     return structuredClone(next);
   });
-  vi.mocked(findContactByPhone).mockReset();
-  vi.mocked(findContactByPhone).mockImplementation(
-    async (phone) =>
-      [DHARTI_PERSON, RIYA_PERSON].find((person) => person.primaryPhone === phone) ??
-      null,
+  vi.mocked(findContactsByPhone).mockReset();
+  vi.mocked(findContactsByPhone).mockImplementation(async (phone) =>
+    [DHARTI_PERSON, RIYA_PERSON].filter((person) => person.primaryPhone === phone),
   );
+  vi.mocked(fetchContact).mockReset();
+  vi.mocked(fetchContact).mockResolvedValue(ANAYA);
   vi.mocked(fetchLead).mockReset();
   vi.mocked(fetchLead).mockImplementation(
     async (leadId) => ({ id: leadId, contactId: LEAD_CONTACT_ID }) as LeadRecord,
@@ -407,6 +421,7 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
         consents: [],
       },
       person: 'new',
+      sent: [],
       idempotencyKey: expect.any(String),
     });
     expect(onCreated.mock.calls[0]?.[0]).toMatchObject({
@@ -469,7 +484,7 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
     await fillRequired(user, { mobile: DHARTI_DIGITS });
     await user.tab();
     const notice = await screen.findByTestId('patient-drawer-duplicate');
-    expect(findContactByPhone).toHaveBeenCalledWith(DHARTI.phone);
+    expect(findContactsByPhone).toHaveBeenCalledWith(DHARTI.phone);
     expect(notice).toHaveTextContent('Same mobile as Dharti Galani · #3508');
     // "Open file" once the patient on it is read.
     expect(
@@ -493,7 +508,10 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
     await user.click(screen.getByTestId('patient-drawer-save'));
     await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
     // The new file is the known person's, not a new contact.
-    expect(lastCreate().person).toEqual({ contactId: RIYA_PERSON.id });
+    expect(lastCreate().person).toEqual({
+      contactId: RIYA_PERSON.id,
+      known: { seen: RIYA_PERSON, answers: {} },
+    });
     expect(onCreated.mock.calls[0]?.[0]).toMatchObject({ contactId: RIYA_PERSON.id });
   });
 
@@ -504,7 +522,134 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
     await user.type(await screen.findByTestId('patient-drawer-mobile'), '9876500005');
     await user.click(screen.getByTestId('patient-drawer-save'));
     await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+    expect(lastCreate().person).toEqual({
+      contactId: LEAD_CONTACT_ID,
+      known: { seen: ANAYA, answers: {} },
+    });
+  });
+
+  it('asks which value to keep for a typed detail that differs, and waits for the answer', async () => {
+    vi.mocked(findContactsByPhone).mockResolvedValue([
+      { ...RIYA_PERSON, address: '5 Old Road', gender: null },
+    ]);
+    const user = setUser();
+    const { onCreated } = renderCreate();
+    await fillRequired(user, { first: 'Riya', mobile: RIYA_DIGITS });
+    await user.type(screen.getByTestId('patient-drawer-address'), '12 Law Garden');
+    await user.click(screen.getByTestId('patient-drawer-gender-female'));
+    const typed = await screen.findByTestId('patient-drawer-keep-address-typed');
+    expect(typed).toHaveTextContent('Typed: 12 Law Garden');
+    expect(screen.getByTestId('patient-drawer-keep-address-saved')).toHaveTextContent(
+      'Saved: 5 Old Road',
+    );
+    // An empty saved detail is filled without a question.
+    expect(screen.queryByTestId('patient-drawer-keep-gender')).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('patient-drawer-save'));
+    expect(notifyMock.warning).toHaveBeenCalledWith(
+      'Answer the question under Mobile first',
+    );
+    expect(createPatient).not.toHaveBeenCalled();
+
+    await user.click(typed);
+    expect(await axeForDialog(await drawer())).toHaveNoViolations();
+    await user.click(screen.getByTestId('patient-drawer-save'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+    expect(lastCreate().person).toMatchObject({
+      contactId: RIYA_PERSON.id,
+      known: { answers: { address: 'typed' } },
+    });
+  });
+
+  it('asks who the file is for when another name is typed on a known number', async () => {
+    const user = setUser();
+    const { onCreated } = renderCreate();
+    await fillRequired(user, { first: 'Aarav', mobile: RIYA_DIGITS });
+    await user.tab();
+    const other = await screen.findByTestId('patient-drawer-who-someone-else');
+    expect(screen.getByTestId('patient-drawer-person')).toHaveTextContent(
+      'Who is this file for?',
+    );
+    await user.click(screen.getByTestId('patient-drawer-save'));
+    expect(createPatient).not.toHaveBeenCalled();
+
+    await user.click(other);
+    await user.click(screen.getByTestId('patient-drawer-save'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+    // A new person in the household the number belongs to, never a file in her name.
+    expect(lastCreate().person).toEqual({ householdOf: RIYA_PERSON.id });
+  });
+
+  it('opens the file on the person picked among those on one number', async () => {
+    const son = { ...RIYA_PERSON, id: 'con_aarav0000000000000000', name: 'Aarav Mehta' };
+    vi.mocked(findContactsByPhone).mockResolvedValue([DHARTI_PERSON, son, RIYA_PERSON]);
+    const user = setUser();
+    const { onCreated } = renderCreate();
+    await fillRequired(user, { first: 'Rhea', mobile: RIYA_DIGITS });
+    await user.tab();
+    await user.click(await screen.findByTestId(`patient-drawer-who-${son.id}`));
+    await user.click(screen.getByTestId('patient-drawer-save'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+    expect(lastCreate().person).toMatchObject({ contactId: son.id });
+  });
+
+  it('waits for the lead’s person rather than drop what was typed about them', async () => {
+    vi.mocked(fetchContact).mockRejectedValueOnce(new HttpError('Bad', 400, '/x', 'GET'));
+    const user = setUser();
+    const { onCreated } = renderCreate({ name: 'Anaya Desai', leadId: LEAD_ID });
+    await user.type(await screen.findByTestId('patient-drawer-mobile'), '9876500005');
+    await user.type(screen.getByTestId('patient-drawer-address'), '12 Law Garden');
+    await waitFor(() => expect(fetchContact).toHaveBeenCalled());
+    await user.click(screen.getByTestId('patient-drawer-save'));
+    expect(createPatient).not.toHaveBeenCalled();
+    // The save asked for them again; the next one has them.
+    await waitFor(async () => {
+      await user.click(screen.getByTestId('patient-drawer-save'));
+      expect(onCreated).toHaveBeenCalled();
+    });
+    expect(lastCreate().person).toMatchObject({ known: { seen: ANAYA } });
+  });
+
+  it('never makes a second person of a lead who has a file already', async () => {
+    vi.mocked(fetchContact).mockResolvedValue({ ...ANAYA, patientId: DHARTI.id });
+    const user = setUser();
+    const { onCreated } = renderCreate({ name: 'Anaya Desai', leadId: LEAD_ID });
+    await user.type(await screen.findByTestId('patient-drawer-mobile'), '9876500099');
+    await screen.findByTestId('patient-drawer-duplicate');
+    await user.click(screen.getByTestId('patient-drawer-save'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
     expect(lastCreate().person).toEqual({ contactId: LEAD_CONTACT_ID });
+  });
+
+  it('asks when two people on the number have the typed name', async () => {
+    vi.mocked(findContactsByPhone).mockResolvedValue([
+      RIYA_PERSON,
+      { ...RIYA_PERSON, id: 'con_rtwo00000000000000000' },
+    ]);
+    const user = setUser();
+    renderCreate();
+    await fillRequired(user, { first: 'Riya Mehta', mobile: RIYA_DIGITS });
+    await user.tab();
+    expect(await screen.findByTestId('patient-drawer-who')).toBeInTheDocument();
+  });
+
+  it('leaves the saved details alone for a member who may not change a contact', async () => {
+    useOrganizationStore
+      .getState()
+      .setPermissions(['organization:read', 'patient:read', 'patient:create']);
+    vi.mocked(findContactsByPhone).mockResolvedValue([
+      { ...RIYA_PERSON, address: '5 Old Road' },
+    ]);
+    const user = setUser();
+    const { onCreated } = renderCreate();
+    await fillRequired(user, { first: 'Riya', mobile: RIYA_DIGITS });
+    await user.type(screen.getByTestId('patient-drawer-address'), '12 Law Garden');
+    expect(await screen.findByTestId('patient-drawer-person')).toHaveTextContent(
+      'Your role can’t change their saved details',
+    );
+    await user.click(screen.getByTestId('patient-drawer-save'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+    expect(lastCreate().person).toEqual({ contactId: RIYA_PERSON.id });
   });
 
   it('"Create & add another" saves, then restarts the drawer empty', async () => {
@@ -602,6 +747,8 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
   it('shows the duplicate notice when the server refuses the mobile as taken', async () => {
     const user = setUser();
     renderCreate();
+    // Nobody is on the mobile when it is checked; someone is by the time it is saved.
+    vi.mocked(findContactsByPhone).mockResolvedValueOnce([]);
     await fillRequired(user, { mobile: DHARTI_DIGITS });
     await user.click(screen.getByTestId('patient-drawer-step-contact-next'));
     vi.mocked(createPatient).mockRejectedValueOnce(
@@ -722,6 +869,7 @@ describe('PatientDrawer — Edit patient', () => {
         status: 'regular',
         consents: ['data', 'photos'],
       }),
+      sent: [],
       idempotencyKey: expect.any(String),
     });
     expect(notifyMock.success).toHaveBeenCalledWith('Dharti Patel saved');
@@ -743,7 +891,7 @@ describe('PatientDrawer — Edit patient', () => {
     const mobile = await screen.findByTestId('patient-drawer-mobile');
     await user.click(mobile);
     await user.tab();
-    await waitFor(() => expect(findContactByPhone).toHaveBeenCalledWith(raam.phone));
+    await waitFor(() => expect(findContactsByPhone).toHaveBeenCalledWith(raam.phone));
     await lookupAnswered();
     expect(screen.queryByTestId('patient-drawer-duplicate')).not.toBeInTheDocument();
 
@@ -759,7 +907,7 @@ describe('PatientDrawer — Edit patient', () => {
     await user.type(mobile, RIYA_DIGITS);
     await user.tab();
     await waitFor(() =>
-      expect(findContactByPhone).toHaveBeenCalledWith(RIYA_PERSON.primaryPhone),
+      expect(findContactsByPhone).toHaveBeenCalledWith(RIYA_PERSON.primaryPhone),
     );
     await lookupAnswered();
     expect(screen.queryByTestId('patient-drawer-duplicate')).not.toBeInTheDocument();

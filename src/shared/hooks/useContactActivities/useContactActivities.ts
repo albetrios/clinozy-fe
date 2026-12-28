@@ -1,27 +1,17 @@
-import type { InfiniteData } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import {
   type ContactActivityEntry,
   type ContactActivityFilter,
-  type ContactActivityPage,
   contactActivityQueryKeys,
   listContactActivities,
-  sendContactActivity,
 } from '@/shared/api/app/contact-activities-api.ts';
+import type { ChatPerson } from '@/shared/api/app/messages-contracts.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
-import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useCursorList } from '@/shared/hooks/useCursorList/index.ts';
+import { useKeptDraft } from '@/shared/hooks/useKeptDraft/index.ts';
+import { useSendMessage, useThreadOutbox } from '@/shared/hooks/useThread/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
-
-/** A person's team notes: the `note` entries of their stream (§6 #3). */
-export const CONTACT_NOTES_FILTER: ContactActivityFilter = { type: ['note'] };
-
-/**
- * What a note write refreshes: the person's thread and every stream read (`['app',
- * 'messages']` — the Activity column shows the note too).
- */
-const NOTE_WRITE_KEYS = [['app', 'messages']];
 
 /** {@link useContactActivities}: the pages read so far, the server's total, the paging. */
 export interface ContactActivityList {
@@ -90,58 +80,77 @@ export function useContactActivityAccess(): ContactActivityAccess {
   }, [access]);
 }
 
-/** Add note: the text, trimmed and not blank (the route's `body`). */
-export interface ContactNoteVars {
-  body: string;
-}
-
 /** A note's most: the composer's 500 (H:834, H:778), inside the route's 1,000. */
 export const CONTACT_NOTE_MAX = 500;
 
-/** A note still on its way: tops the notes at once, its author the signed-in member (`''`). */
-function draftNote(body: string): ContactActivityEntry {
-  return {
-    id: `draft-${crypto.randomUUID()}`,
-    type: 'note',
-    group: 'messages',
-    body,
-    occurredAt: new Date().toISOString(),
-    authorId: '',
-    link: null,
-  };
+/** Where a person's half-typed team note is kept (`useKeptDraft`). */
+const noteDraftKey = (contactId: string) => `note:${contactId}`;
+
+/** A team note on its way, as the notes list shows one, and where it stands. */
+export interface UnsentNote {
+  note: ContactActivityEntry;
+  state: 'sending' | 'failed';
+  /** Send it again; none while it is on its way. */
+  retry?: () => void;
+  /** Give it up; none while it is on its way. */
+  discard?: () => void;
+}
+
+/** {@link useNoteComposer}: the box, "Add", and the notes the server does not have yet. */
+export interface NoteComposer {
+  text: string;
+  setText: (text: string) => void;
+  /** Send what is typed; a blank note sends nothing. */
+  submit: () => void;
+  /** Newest first, to show over the saved ones. */
+  unsent: UnsentNote[];
 }
 
 /**
- * Add a team note to a person's stream (`POST …/activities/add-note`; §6 #3) — optimistic: it
- * tops every read of their notes at once, and goes again if the server refuses it (the error
- * toasts). There is no delete and no Undo: the API has no way back for a note (G4).
+ * Write team notes on a person's stream (`POST …/activities/add-note`; §6 #3), through the chat's
+ * outbox ({@link useSendMessage}): a note reads "Sending…" until the server has it, then "Not
+ * sent" with Retry if it was refused — it is never shown as saved before it is, and typing the
+ * next one takes nothing from it. The half-typed text is the person's, kept while the member
+ * looks elsewhere, and one for every screen with a composer. There is no delete and no Undo: the
+ * API has no way back for a note (G4).
  */
-export function useAddContactNote(contactId: string | null | undefined) {
-  const organizationId = useOrganizationId();
+export function useNoteComposer(contactId: string | null | undefined): NoteComposer {
   const contact = contactId ?? '';
-  return useAppMutation<unknown, ContactNoteVars>({
-    mutationFn: ({ body }, action) =>
-      sendContactActivity({ contactId: contact, channel: 'note', body, ...action }),
-    invalidateKeys: NOTE_WRITE_KEYS,
-    optimisticQueries: {
-      queryKey: contactActivityQueryKeys.list(
-        organizationId,
-        contact,
-        CONTACT_NOTES_FILTER,
-      ),
-      update: (data, { body }) => {
-        const read = data as InfiniteData<ContactActivityPage>;
-        const [first, ...rest] = read.pages;
-        if (!first) return data;
-        const draft = draftNote(body);
-        return {
-          ...read,
-          pages: [
-            { ...first, rows: [draft, ...first.rows], total: (first.total ?? 0) + 1 },
-            ...rest,
-          ],
-        };
+  const person = useMemo<ChatPerson>(
+    () => ({ kind: 'contact', contactId: contact }),
+    [contact],
+  );
+  const [text, setText] = useKeptDraft(noteDraftKey(contact));
+  const { send, retry, discard } = useSendMessage(person, { notifyOnError: true });
+  const outbox = useThreadOutbox(person);
+  const unsent = outbox
+    .filter((message) => message.channel === 'note')
+    .map((message): UnsentNote => ({
+      note: {
+        id: message.clientId,
+        type: 'note',
+        group: 'messages',
+        body: message.body,
+        occurredAt: message.at,
+        // The signed-in member (`useStaffLookup`).
+        authorId: '',
+        link: null,
       },
+      state: message.state,
+      ...(message.state === 'failed' && {
+        retry: () => retry(message.clientId),
+        discard: () => discard(message.clientId),
+      }),
+    }))
+    .reverse();
+  return {
+    text,
+    setText,
+    submit: () => {
+      if (!(contact && text.trim())) return;
+      send('note', text);
+      setText('');
     },
-  });
+    unsent,
+  };
 }

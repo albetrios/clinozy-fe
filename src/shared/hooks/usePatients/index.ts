@@ -6,7 +6,7 @@ export {
   useDeletePatient,
   usePatient,
   usePatientList,
-  usePersonByPhone,
+  usePeopleByPhone,
   useRestorePatient,
   useUpdatePatient,
 } from './usePatients.ts';

@@ -433,7 +433,7 @@
       "toggle": "패드",
       "toggleHint": "여러 약을 한 번에 쓰거나 붙여넣기",
       "label": "Rx 패드",
-      "hint": "한 줄에 약 하나 · 처방전 전체 붙여넣기",
+      "hint": "한 줄에 약 하나 · 수량은 x8 · 처방전 전체 붙여넣기",
       "placeholder": "flu 0-0-1 af 10d\nketo scalp\nminox scalp hs",
       "found": "목록에 있음",
       "typed": "목록에 없음 · 입력한 대로 추가",

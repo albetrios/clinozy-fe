@@ -292,7 +292,7 @@ export function PatientFileBar({
           type="button"
           onClick={onResumeVisit}
           data-slot="pill"
-          className="bg-tone-sage text-tone-sage-foreground col-start-1 row-start-3 inline-flex h-6 max-w-full flex-none items-center gap-1.5 justify-self-start rounded-full px-2.5 text-xs font-medium whitespace-nowrap"
+          className="bg-tone-sage text-tone-sage-foreground col-span-3 row-start-3 inline-flex h-6 max-w-full flex-none items-center gap-1.5 justify-self-start rounded-full px-2.5 text-xs font-medium whitespace-nowrap"
         >
           <span aria-hidden="true" className="bg-success size-1.75 rounded-full" />
           {t(K.visitPill)}

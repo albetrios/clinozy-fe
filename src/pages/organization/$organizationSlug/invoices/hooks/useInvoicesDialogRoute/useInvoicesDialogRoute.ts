@@ -8,7 +8,6 @@ import {
   organizationInvoiceEdit,
 } from '@/lib/routes/invoice-builders.ts';
 import { organizationPayments } from '@/lib/routes/payments-builders.ts';
-import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { fetchInvoice, invoiceQueryKeys } from '@/shared/api/app/invoices-api.ts';
 import type { InvoiceDetail } from '@/shared/api/app/invoices-contracts.ts';
 import { referrerHref, safeReferrer } from '@/shared/app/app-referrer.ts';
@@ -64,9 +63,6 @@ export interface InvoicesDialogRouteState {
 }
 
 const CREATE_PATH = /\/invoices\/create\/?$/;
-
-/** An invoice id the API can name (`invc_…`) — a fixture-day link is "not found" at once. */
-const isPublicId = (id: string) => PUBLIC_ID.test(id);
 const EDIT_PATH = /\/invoices\/[^/]+\/edit\/?$/;
 
 /**
@@ -149,7 +145,6 @@ export function useInvoicesDialogRoute(): InvoicesDialogRouteState {
     fetchRecord: fetchInvoice,
     recordLabel: t(INVOICE_DRAWER_KEYS.record, { ns: INVOICE_DRAWER_NS }),
     onMissing: close,
-    isWellFormed: isPublicId,
   });
 
   const isCreate = invoiceId === undefined && CREATE_PATH.test(pathname);
@@ -164,7 +159,6 @@ export function useInvoicesDialogRoute(): InvoicesDialogRouteState {
     fetchRecord: fetchInvoice,
     recordLabel: t(INVOICE_DRAWER_KEYS.record, { ns: INVOICE_DRAWER_NS }),
     onMissing: close,
-    isWellFormed: isPublicId,
   });
   const refusedFor = useRef<string | null>(null);
   useEffect(() => {

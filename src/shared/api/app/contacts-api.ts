@@ -99,16 +99,30 @@ export async function fetchContactsByIds(
   return people;
 }
 
+/** The most people read on one number — a household's. */
+const PEOPLE_PER_PHONE = 10;
+
 /**
- * The person on a number (E.164), if the clinic knows one, with their file's number — the
- * patient drawer's duplicate check.
+ * Everyone the clinic knows on a number (E.164) — a number can belong to several people of one
+ * household — with their files' numbers: the patient drawer's check of the mobile.
  */
+export async function findContactsByPhone(
+  phone: string,
+  limit = PEOPLE_PER_PHONE,
+): Promise<(ContactSummary & ContactProfile)[]> {
+  const response = await api.get('/app/contacts', { query: { phone, limit } });
+  return z
+    .array(contactRowWire)
+    .parse(response.data ?? [])
+    .map((row) => ({ ...toContactSummary(row), ...toContactProfile(row) }));
+}
+
+/** The person on a number (E.164), if the clinic knows one — a quick add's duplicate check. */
 export async function findContactByPhone(
   phone: string,
 ): Promise<(ContactSummary & ContactProfile) | null> {
-  const response = await api.get('/app/contacts', { query: { phone, limit: 1 } });
-  const [row] = z.array(contactRowWire).parse(response.data ?? []);
-  return row ? { ...toContactSummary(row), ...toContactProfile(row) } : null;
+  const [person] = await findContactsByPhone(phone, 1);
+  return person ?? null;
 }
 
 /** A whole contact number: "C-12345", "c12345", "#12345". */

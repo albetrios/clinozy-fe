@@ -357,7 +357,17 @@
     "duplicate": "Mesmo celular de {{name}} · {{id}}",
     "useExisting": "Usar o existente",
     "summaryEmpty": "Novo paciente",
-    "knownPerson": "{{name}} já está nos seus contatos · a ficha abre no nome dessa pessoa"
+    "knownPerson": "{{name}} já está nos seus contatos · a ficha abre no nome dessa pessoa",
+    "person": {
+      "who": "Para quem é esta ficha?",
+      "someoneElse": "{{name}} · outra pessoa com este celular",
+      "differs": "Os dados salvos de {{name}} são diferentes · escolha quais manter",
+      "saved": "Salvo: {{value}}",
+      "typed": "Digitado: {{value}}",
+      "keepsSaved": "Sua função não pode alterar os dados salvos · eles ficam como estão",
+      "unanswered": "Responda primeiro à pergunta abaixo do celular",
+      "reading": "Os dados salvos ainda estão sendo lidos · tente de novo em um instante"
+    }
   },
   "recordDrawer": {
     "cancel": "Cancelar",
@@ -706,7 +716,8 @@
       "read": "Lida",
       "queued": "Na fila",
       "notSent": "Não enviada",
-      "retry": "Tentar de novo"
+      "retry": "Tentar de novo",
+      "discard": "Descartar"
     },
     "sender": {
       "call": "{{name}} · ligação",

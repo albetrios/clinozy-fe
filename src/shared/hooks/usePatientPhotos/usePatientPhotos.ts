@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
+import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
 import { FILE_LINK_QUERY_OPTIONS, forgetFileLink } from '@/shared/api/app/file-links.ts';
 import {
@@ -160,7 +161,7 @@ function cachedPhoto(
 
 /**
  * One photo (`GET …/images/:patient_image_id`) — the viewer's and Photo details' read; idle
- * without an id. While it runs, the photo a list page already holds stands in, so the viewer
+ * without an id a photo can have. While it runs, the photo a list page already holds stands in, so the viewer
  * opens and steps at once. No toast when it fails: the screen turns a missing photo into
  * "Photo not found".
  */
@@ -172,7 +173,7 @@ export function usePatientPhoto(patientId: string, imageId: string) {
     queryFn: () => fetchPatientPhoto({ patientId, imageId }),
     placeholderData: () => cachedPhoto(queryClient, organizationId, patientId, imageId),
     ...FILE_LINK_QUERY_OPTIONS,
-    enabled: organizationId !== null && patientId !== '' && imageId !== '',
+    enabled: organizationId !== null && patientId !== '' && PUBLIC_ID.test(imageId),
     // The screen renders this failure itself (see above).
     notifyOnError: false,
   });
