@@ -1144,7 +1144,8 @@
       "typeLines": {
         "consultation": "O valor da consulta entra na fatura no fechamento",
         "follow_up": "Normalmente gratuito · sem fatura, a menos que algo seja adicionado",
-        "other": "Diga o que é nas observações abaixo"
+        "other": "Diga o que é nas observações abaixo",
+        "consultationPick": "Escolha o valor da consulta na fatura no fechamento"
       },
       "treatment": "Tratamento",
       "pickTreatment": "Escolha um tratamento",

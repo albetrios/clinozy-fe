@@ -1144,7 +1144,8 @@
       "typeLines": {
         "consultation": "La tarifa de consulta se añade a la factura al cobrar",
         "follow_up": "Normalmente gratis · sin factura salvo que se añada algo",
-        "other": "Indica qué es en Notas, abajo"
+        "other": "Indica qué es en Notas, abajo",
+        "consultationPick": "Elige la tarifa de consulta en la factura al cobrar"
       },
       "treatment": "Tratamiento",
       "pickTreatment": "Elige un tratamiento",

@@ -1,4 +1,5 @@
 import {
+  listPatientBoughtOfferings,
   listPatientPackages,
   listPatientPurchases,
   patientPackageQueryKeys,
@@ -24,6 +25,20 @@ export function usePatientPackages(patientId: string, { enabled = true } = {}) {
   return useAppQuery({
     queryKey: patientPackageQueryKeys.patient(organizationId, patientId),
     queryFn: () => listPatientPackages(patientId),
+    enabled: enabled && patientId !== '' && organizationId !== null,
+  });
+}
+
+/**
+ * Every bought offering a session can be recorded on — packages and single treatments paid ahead
+ * (`GET …/offerings`, every page): New treatment, Copy and the visit flow choose with
+ * `purchaseToSpend`; idle without a patient or an organization.
+ */
+export function usePatientBoughtOfferings(patientId: string, { enabled = true } = {}) {
+  const organizationId = useOrganizationStore((state) => state.organizationId);
+  return useAppQuery({
+    queryKey: patientPackageQueryKeys.bought(organizationId, patientId),
+    queryFn: () => listPatientBoughtOfferings(patientId),
     enabled: enabled && patientId !== '' && organizationId !== null,
   });
 }

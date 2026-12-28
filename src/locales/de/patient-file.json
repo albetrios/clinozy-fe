@@ -1174,7 +1174,10 @@
       "empty": "Noch nichts abzurechnen",
       "done": "{{number}} · {{total}}",
       "ready_one": "{{count}} Position bereit",
-      "ready_other": "{{count}} Positionen bereit"
+      "ready_other": "{{count}} Positionen bereit",
+      "unlisted": "{{name}} steht nicht auf der Preisliste – zur Rechnung hinzufügen",
+      "billedEarlier": "Bereits abgerechnet · nichts abzurechnen",
+      "consultation": "Beratungsgebühr zur Rechnung hinzufügen"
     },
     "collect": {
       "action": "{{amount}} kassieren",

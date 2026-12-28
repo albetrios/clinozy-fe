@@ -1134,7 +1134,10 @@
       "covered": "已由套餐覆盖 · 无需开票",
       "empty": "暂无可开票项目",
       "done": "{{number}} · {{total}}",
-      "ready_other": "{{count}} 项已就绪"
+      "ready_other": "{{count}} 项已就绪",
+      "unlisted": "{{name}} 不在价目表中 – 请将其加入账单",
+      "billedEarlier": "此前已开票 · 无需开票",
+      "consultation": "请将问诊费加入账单"
     },
     "collect": {
       "action": "收款 {{amount}}",

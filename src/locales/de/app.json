@@ -1128,7 +1128,8 @@
       "typeLines": {
         "consultation": "Die Beratungsgebühr wird beim Abschluss zur Rechnung hinzugefügt",
         "follow_up": "Meist kostenlos · keine Rechnung, außer es kommt etwas hinzu",
-        "other": "Beschreiben Sie es unten in den Notizen"
+        "other": "Beschreiben Sie es unten in den Notizen",
+        "consultationPick": "Die Beratungsgebühr beim Abschluss auf der Rechnung auswählen"
       },
       "treatment": "Behandlung",
       "pickTreatment": "Behandlung wählen",

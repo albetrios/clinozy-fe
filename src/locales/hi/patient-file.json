@@ -1174,7 +1174,10 @@
       "empty": "अभी बिल करने को कुछ नहीं",
       "done": "{{number}} · {{total}}",
       "ready_one": "{{count}} आइटम तैयार",
-      "ready_other": "{{count}} आइटम तैयार"
+      "ready_other": "{{count}} आइटम तैयार",
+      "unlisted": "{{name}} मूल्य सूची में नहीं है – इसे बिल में जोड़ें",
+      "billedEarlier": "पहले ही बिल हो चुका · बिल करने को कुछ नहीं",
+      "consultation": "परामर्श शुल्क बिल में जोड़ें"
     },
     "collect": {
       "action": "{{amount}} वसूलें",

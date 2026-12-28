@@ -1134,7 +1134,10 @@
       "covered": "パッケージで対応 · 請求なし",
       "empty": "まだ請求するものはありません",
       "done": "{{number}} · {{total}}",
-      "ready_other": "{{count}} 品目の準備完了"
+      "ready_other": "{{count}} 品目の準備完了",
+      "unlisted": "{{name}} は料金表にありません – 請求書に追加してください",
+      "billedEarlier": "請求済み · 請求なし",
+      "consultation": "診察料を請求書に追加してください"
     },
     "collect": {
       "action": "{{amount}} を集金",

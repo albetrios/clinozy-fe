@@ -1112,7 +1112,8 @@
       "typeLines": {
         "consultation": "결제 시 상담료가 청구서에 추가됩니다",
         "follow_up": "보통 무료 · 추가 항목이 없으면 청구서 없음",
-        "other": "아래 메모에 내용을 적어 주세요"
+        "other": "아래 메모에 내용을 적어 주세요",
+        "consultationPick": "결제 시 청구서에서 상담료를 선택하세요"
       },
       "treatment": "시술",
       "pickTreatment": "시술 선택",

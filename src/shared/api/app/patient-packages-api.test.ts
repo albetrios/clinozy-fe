@@ -6,6 +6,7 @@ vi.mock('@/core/http/api.ts', () => ({
 import { api } from '@/core/http/api.ts';
 
 import {
+  listPatientBoughtOfferings,
   listPatientPackages,
   listPatientPurchases,
   patientPackageQueryKeys,
@@ -67,6 +68,9 @@ beforeEach(() => {
 
 describe('patient package keys', () => {
   it('sit under the patients’ key, the purchases under the patient’s packages', () => {
+    expect(patientPackageQueryKeys.bought('org', PATIENT).slice(0, -1)).toEqual(
+      patientPackageQueryKeys.patient('org', PATIENT),
+    );
     expect(patientPackageQueryKeys.all.slice(0, 2)).toEqual([...patientQueryKeys.all]);
     expect(patientPackageQueryKeys.purchases('org', PATIENT).slice(0, 5)).toEqual([
       ...patientPackageQueryKeys.patient('org', PATIENT),
@@ -101,6 +105,24 @@ describe('listPatientPackages', () => {
       PACKAGE_ROW,
       { ...PACKAGE_ROW, id: 'poff_two', status: 'expired', validUntil: null },
     ]);
+  });
+});
+
+describe('listPatientBoughtOfferings', () => {
+  it('reads every page of every kind, so a single treatment paid ahead is in it (bug 2)', async () => {
+    vi.mocked(api.get)
+      .mockResolvedValueOnce(
+        page([offeringRow({ sessions_total: 1, sessions_used: 0, is_package: false })], {
+          next: 'cursor',
+          has_more: true,
+        }) as never,
+      )
+      .mockResolvedValueOnce(page([offeringRow()]) as never);
+    const rows = await listPatientBoughtOfferings(PATIENT);
+    expect(rows.map((row) => row.isPackage)).toEqual([false, true]);
+    for (const [, options] of vi.mocked(api.get).mock.calls) {
+      expect(options).not.toHaveProperty('query.is_package');
+    }
   });
 });
 

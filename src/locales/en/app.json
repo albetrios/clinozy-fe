@@ -1128,7 +1128,8 @@
       "typeLines": {
         "consultation": "Consultation fee is added to the invoice at checkout",
         "follow_up": "Usually free · no invoice unless something is added",
-        "other": "Say what it is in Notes below"
+        "other": "Say what it is in Notes below",
+        "consultationPick": "Pick the consultation fee on the bill at checkout"
       },
       "treatment": "Treatment",
       "pickTreatment": "Pick a treatment",

@@ -1214,7 +1214,10 @@
       "done": "{{number}} · {{total}}",
       "ready_many": "{{count}} voci pronte",
       "ready_one": "{{count}} voce pronta",
-      "ready_other": "{{count}} voci pronte"
+      "ready_other": "{{count}} voci pronte",
+      "unlisted": "{{name}} non è nel listino prezzi – aggiungilo alla fattura",
+      "billedEarlier": "Già fatturato · niente da fatturare",
+      "consultation": "Aggiungi la tariffa della consulenza alla fattura"
     },
     "collect": {
       "action": "Incassa {{amount}}",

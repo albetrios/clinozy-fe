@@ -1,5 +1,6 @@
 export {
   type PatientPackageUpdateVars,
+  usePatientBoughtOfferings,
   usePatientPackages,
   usePatientPurchases,
   useUpdatePatientPackage,

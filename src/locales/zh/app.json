@@ -1112,7 +1112,8 @@
       "typeLines": {
         "consultation": "结账时问诊费会加入账单",
         "follow_up": "通常免费 · 除非另有添加，否则不开账单",
-        "other": "请在下方备注中说明"
+        "other": "请在下方备注中说明",
+        "consultationPick": "结账时在账单上选择问诊费"
       },
       "treatment": "治疗",
       "pickTreatment": "选择治疗",
