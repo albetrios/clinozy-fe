@@ -4,6 +4,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { fetchOffering, offeringQueryKeys } from '@/shared/api/app/offerings-api.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
@@ -159,7 +160,7 @@ function useOfferingForm(
   const [record, setRecord] = useState(offering);
   const reload = async (saved: OfferingRecord) => {
     try {
-      const fresh = await queryClient.query({
+      const fresh = await readNow(queryClient, {
         queryKey: offeringQueryKeys.detail(organizationId, saved.id),
         queryFn: () => fetchOffering(saved.id),
         staleTime: 0,

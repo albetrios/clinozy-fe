@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { fetchInvoice, invoiceQueryKeys } from '@/shared/api/app/invoices-api.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import {
@@ -73,7 +74,7 @@ export function useInvoiceRowActions({
   const print = async (invoice: InvoiceRecord) => {
     try {
       await printInvoice(
-        await queryClient.query({
+        await readNow(queryClient, {
           queryKey: invoiceQueryKeys.detail(organizationId, invoice.id),
           queryFn: () => fetchInvoice(invoice.id),
         }),

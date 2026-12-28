@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
 import { pageOf } from '@/core/http/pagination.ts';
-import { queryClient } from '@/core/http/queryClient.ts';
+import { queryClient, readNow } from '@/core/http/queryClient.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -134,7 +134,7 @@ async function readSpecialties() {
 
 /** The specialty a new offering takes — the clinic's first; `null` lets the server choose. */
 async function clinicSpecialty() {
-  const specialties = await queryClient.query({
+  const specialties = await readNow(queryClient, {
     queryKey: offeringQueryKeys.specialties(activeOrganizationId()),
     queryFn: readSpecialties,
     staleTime: SPECIALTIES_STALE_MS,

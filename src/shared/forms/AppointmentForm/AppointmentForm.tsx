@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { organizationLead } from '@/lib/routes/leads-builders.ts';
@@ -131,22 +131,22 @@ function useCopiedToast(state: AppointmentFormState) {
 /** Where the form leaves to — it closes first, then navigates. */
 function useFormExits(
   onClose: () => void,
-  leaveRef: RefObject<((exit: () => void) => void) | null>,
+  leave: (exit: () => void) => void,
 ): AppointmentFormExits {
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
-  /** Through the drawer's own question: a typed form is never closed unasked. */
-  const leave = (go: () => Promise<void>) => {
-    leaveRef.current?.(() => {
+  const closeThen = (go: () => Promise<void>) =>
+    leave(() => {
       onClose();
       void go();
     });
-  };
   return {
     openLead: (leadId) =>
-      leave(() => navigate(organizationLead(organizationSlug, leadId))),
+      closeThen(() => navigate(organizationLead(organizationSlug, leadId))),
     openPatientFile: (path) =>
-      leave(() => navigate({ href: referrerHref(organizationSlug, `patients/${path}`) })),
+      closeThen(() =>
+        navigate({ href: referrerHref(organizationSlug, `patients/${path}`) }),
+      ),
   };
 }
 
@@ -277,14 +277,27 @@ function AppointmentFormSession(props: SessionProps) {
   const { ui, asking, closeCancel } = useFormUi(state);
   useCopiedToast(state);
   const leaveRef = useRef<((exit: () => void) => void) | null>(null);
-  const exits = useFormExits(props.onClose, leaveRef);
+  /**
+   * Every way out this form starts itself, through the drawer's own: held while a save runs, and
+   * a typed form is never left unasked.
+   */
+  const leave = (exit: () => void) => leaveRef.current?.(exit);
+  const exits = useFormExits(props.onClose, leave);
   // A new person half typed in the quick add is not in the draft yet, and still theirs to lose.
   const [typingPerson, setTypingPerson] = useState(false);
   const { saveState, save } = useFormSave(state, ui, {
     onSaved: props.onSaved,
     onClose: props.onClose,
   });
-  const chat = useChatAside(state, { onOpenAppointment: props.onOpenAppointment }, exits);
+  const { onOpenAppointment } = props;
+  const chat = useChatAside(
+    state,
+    {
+      onOpenAppointment:
+        onOpenAppointment && ((id) => leave(() => onOpenAppointment(id))),
+    },
+    exits,
+  );
   const footer = useFooterWords(state);
   const { row, draft } = state;
   const title = formTitle(t, state.mode, row);
@@ -321,7 +334,9 @@ function AppointmentFormSession(props: SessionProps) {
               ui={ui}
               exits={exits}
               onTypingPerson={setTypingPerson}
-              onCopy={state.readOnly ? undefined : copy}
+              onCopy={
+                state.readOnly || !copy ? undefined : (from) => leave(() => copy(from))
+              }
             />
           ) : (
             <SkeletonRows rows={6} label={title} rowClassName="h-9" />

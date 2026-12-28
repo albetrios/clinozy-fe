@@ -139,6 +139,22 @@ export function afterPartlySaved(error: unknown): unknown {
 }
 
 /**
+ * A failure of the read a save makes before it writes: nothing was sent, so "Not saved" is known.
+ * The other end of {@link afterPartlySaved}.
+ */
+export function beforeAnythingSaved(error: unknown): unknown {
+  if (!isHttpError(error)) return error;
+  const refused = error.status >= 400 && error.status < 500;
+  return new HttpError(
+    error.message,
+    refused ? error.status : 0,
+    error.url,
+    'PATCH',
+    refused ? error.data : { error: { reason: FRONTEND_ERROR_CODES.REQUEST_NOT_SENT } },
+  );
+}
+
+/**
  * Check if an error is a 404 — the record is unknown or deleted, so asking
  * again won't change it (no retry; "<Record> not found"). Anything else — a
  * dropped connection, a 5xx — is a failure to show, not a missing record.

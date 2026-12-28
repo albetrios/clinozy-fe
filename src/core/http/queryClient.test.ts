@@ -30,6 +30,7 @@ import {
   keyHead,
   onOrganizationAccessRefused,
   queryClient,
+  readNow,
 } from './queryClient.ts';
 
 /** A query object shaped the way the cache callback reads it. */
@@ -235,5 +236,37 @@ describe('queryClient', () => {
       expect(listener).toHaveBeenCalledTimes(2);
       expect(listener).toHaveBeenCalledWith(denied);
     });
+  });
+});
+
+describe('readNow', () => {
+  it('answers offline instead of pausing, even beside a screen’s own paused read', async () => {
+    onlineManager.setOnline(false);
+    const key = ['read-now', 'paused'];
+    const paused = queryClient.query({ queryKey: key, queryFn: () => 'later' });
+    paused.catch(() => undefined);
+    try {
+      const failing = vi.fn(async () => {
+        throw new HttpError('Failed to fetch', 0, '/x', 'GET');
+      });
+      await expect(
+        readNow(queryClient, { queryKey: key, queryFn: failing }),
+      ).rejects.toMatchObject({ status: 0 });
+      expect(failing).toHaveBeenCalledOnce();
+    } finally {
+      onlineManager.setOnline(true);
+      queryClient.removeQueries({ queryKey: key });
+    }
+  });
+
+  it('serves a copy that is fresh enough without asking', async () => {
+    const key = ['read-now', 'fresh'];
+    queryClient.setQueryData(key, 'kept');
+    const queryFn = vi.fn(() => 'asked');
+    await expect(
+      readNow(queryClient, { queryKey: key, queryFn, staleTime: 60_000 }),
+    ).resolves.toBe('kept');
+    expect(queryFn).not.toHaveBeenCalled();
+    queryClient.removeQueries({ queryKey: key });
   });
 });

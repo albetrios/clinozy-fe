@@ -3,6 +3,7 @@ import { type ReactNode, type SubmitEvent, useEffect, useState } from 'react';
 import { Controller, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import { BRANCH_LIMITS } from '@/shared/api/app/branches-contracts.ts';
 import { fetchBranches, saveBranch } from '@/shared/api/app/branches-manage-api.ts';
@@ -309,7 +310,7 @@ export function SetupLocationStep({
 
   /** The setup as it stands, written to the cache the drawer reads. */
   const readSetup = () =>
-    queryClient.query({
+    readNow(queryClient, {
       queryKey: onboardingSetupQueryKeys.detail(organizationId),
       queryFn: fetchOnboardingSetup,
       staleTime: 0,

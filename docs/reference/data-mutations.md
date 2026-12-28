@@ -141,6 +141,8 @@ Three properties to know before relying on it:
 
 - **Offline fails at once.** Writes run with `networkMode: 'always'` (`queryClient.ts`), so a save
   without internet says so instead of staying on "Saving…".
+  A read a person waits on — a save's first step, "Reload", a print — goes through `readNow`
+  (`queryClient.ts`): a plain `queryClient.query` pauses offline and never answers.
 - **"Not saved" is said only when it is known** — the server refused or failed the write, or the
   request never left (`REQUEST_NOT_SENT`). A dropped connection, a timeout or a gateway error is
   unknown (`isOutcomeUnknown`): the drawer says "Not sure it was saved".
@@ -157,7 +159,8 @@ Three properties to know before relying on it:
 - **One save at a time per form** — [`useSaveAttempt`](../../src/shared/hooks/useSaveAttempt),
   which `useDrawerSave`, the appointment form and the lead drawers share: a new save, a success or
   closing the form takes the old "Retry" away. A save that fails after its form closed only says how
-  it ended. A write that reports itself, with no form around it, uses `notifyWriteError`.
+  it ended. `notifyError` words a write whose answer was lost as unknown;
+  a screen that builds its own words uses `mapWriteError`.
 
 ## Invalidation is fired, not awaited
 

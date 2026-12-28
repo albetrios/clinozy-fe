@@ -895,6 +895,15 @@ describe('fetch-client', () => {
       online.mockRestore();
     });
 
+    it('offline, a save or a read answers at once instead of trying three more times (bug 70)', async () => {
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      fetchMock.mockRejectedValue(new TypeError('network'));
+      await expect(apiClient.put('/x', {})).rejects.toMatchObject({ status: 0 });
+      await expect(apiClient.get('/x')).rejects.toMatchObject({ status: 0 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      online.mockRestore();
+    });
+
     it('a timeout (AbortError) is not retried (3.3)', async () => {
       const abort = Object.assign(new Error('timeout'), { name: 'AbortError' });
       fetchMock.mockRejectedValueOnce(abort);

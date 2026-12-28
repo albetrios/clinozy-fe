@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
@@ -200,12 +200,17 @@ describe('useBranchSave — the branch drawer’s save', () => {
     describe('a changed team (written first: a default must work at the branch)', () => {
       /** clinozy-be: a team write clears a default who left, which moves the branch's stamp. */
       const server = (team: string[]) => {
-        const state = { team, stamp: '2026-09-02T05:00:00.000Z' };
+        const state = {
+          team,
+          stamp: '2026-09-02T05:00:00.000Z',
+          invited: [] as string[],
+          branch: {} as Record<string, unknown>,
+        };
         vi.mocked(api.get).mockImplementation((path: string) =>
           Promise.resolve({
             data:
               path === '/app/branches'
-                ? [branchWireRow({ updated_at: state.stamp })]
+                ? [branchWireRow({ updated_at: state.stamp, ...state.branch })]
                 : [],
           } as never),
         );
@@ -214,7 +219,7 @@ describe('useBranchSave — the branch drawer’s save', () => {
             (id) =>
               ({
                 id,
-                status: 'active',
+                status: state.invited.includes(id) ? 'invited' : 'active',
                 branchIds: [TEST_BRANCH_ID],
               }) as unknown as Member,
           ),
@@ -266,6 +271,53 @@ describe('useBranchSave — the branch drawer’s save', () => {
         expect(notifyMock.error.mock.lastCall?.[1].action.label).toBe('Reload');
       });
 
+      it('keeps invited people who work here: the form does not list them', async () => {
+        const state = server([NISHA, 'mem_invited00000000000000']);
+        state.invited = ['mem_invited00000000000000'];
+        const { result, onDone } = change();
+
+        await act(() => result.current.drawer.save());
+
+        expect(vi.mocked(api.put).mock.lastCall?.[1]).toMatchObject({
+          body: { membership_ids: [ARJUN, 'mem_invited00000000000000'] },
+        });
+        expect(onDone).toHaveBeenCalledOnce();
+      });
+
+      it('a retry after a lost team answer never saves over a colleague’s change', async () => {
+        const state = server([NISHA]);
+        const landed = vi.mocked(api.put).getMockImplementation();
+        vi.mocked(api.put).mockImplementationOnce((async (...args: [never, never]) => {
+          await landed?.(...args);
+          throw new HttpError('Failed to fetch', 0, '/app/branches', 'PUT');
+        }) as never);
+        const { result } = change();
+
+        await act(() => result.current.drawer.save());
+        expect(result.current.drawer.saveState).toBe('unsure');
+        state.branch = { phone: '+919000000009' };
+        await act(() => result.current.drawer.save());
+
+        expect(api.patch).not.toHaveBeenCalled();
+        expect(notifyMock.error.mock.lastCall?.[1].action.label).toBe('Reload');
+      });
+
+      it('offline it says "Not saved" at once: nothing was sent (bug 70)', async () => {
+        server([NISHA]);
+        onlineManager.setOnline(false);
+        try {
+          vi.mocked(fetchAllMembers).mockRejectedValue(
+            new HttpError('Failed to fetch', 0, '/app/team', 'GET'),
+          );
+          const { result } = change();
+          await act(() => result.current.drawer.save());
+          expect(result.current.drawer.saveState).toBe('failed');
+          expect(api.put).not.toHaveBeenCalled();
+        } finally {
+          onlineManager.setOnline(true);
+        }
+      });
+
       it('a retry after the branch part failed sends only that part', async () => {
         server([NISHA]);
         vi.mocked(api.patch).mockRejectedValueOnce(
@@ -274,7 +326,8 @@ describe('useBranchSave — the branch drawer’s save', () => {
         const { result, onDone } = change();
 
         await act(() => result.current.drawer.save());
-        expect(result.current.drawer.saveState).toBe('failed');
+        // The team is in place, so "Not saved" would be untrue.
+        expect(result.current.drawer.saveState).toBe('unsure');
         await act(() => result.current.drawer.save());
 
         expect(api.put).toHaveBeenCalledOnce();

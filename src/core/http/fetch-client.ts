@@ -233,6 +233,9 @@ async function parseErrorResponse(
   );
 }
 
+/** Whether the browser knows it has no connection. */
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
 /** Idempotent methods: safe to retry on connection/5xx (no body or same body). */
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']);
 
@@ -292,7 +295,7 @@ function backoffDelay(attempt: number, response?: Response): number | null {
  *
  * - **429** → honor `Retry-After` at most ONCE and only within the cap; never
  *   exponential-spam the limiter — otherwise surface to `RateLimitNotice` now.
- * - **timeouts / other errors** → never retried.
+ * - **timeouts / other errors** → never retried, nor is a dropped connection while offline.
  * - **connection errors + 5xx** → exponential backoff, idempotent methods only; a 5xx
  *   `Retry-After` sets the floor of the wait (see {@link backoffDelay}).
  */
@@ -313,6 +316,8 @@ function nextRetryDelay(args: {
       : null;
   }
   if (errorKind === 'timeout' || errorKind === 'other') return null;
+  // Still offline: no wait brings an answer, and a person may be watching "Saving…".
+  if (errorKind === 'connection' && isOffline()) return null;
   const retryable = errorKind === 'connection' || (status !== null && status >= 500);
   return retryable && IDEMPOTENT_METHODS.has(method)
     ? backoffDelay(attempt, response)
@@ -522,8 +527,7 @@ async function request<T>(
       : undefined;
 
   function fetchOnce(): Promise<Response> {
-    if (typeof navigator === 'undefined' || navigator.onLine !== false)
-      mayHaveLeft = true;
+    if (!isOffline()) mayHaveLeft = true;
     const headers = buildHeaders(url, idempotencyKey);
     const init: RequestInit = {
       method,

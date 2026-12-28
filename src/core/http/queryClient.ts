@@ -1,4 +1,11 @@
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import {
+  type DefaultError,
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  type QueryExecuteOptions,
+  type QueryKey,
+} from '@tanstack/react-query';
 
 import { HTTP } from '@/core/config/constants.ts';
 import { platformConfig } from '@/core/config/env.ts';
@@ -149,3 +156,29 @@ export const queryClient = new QueryClient({
     },
   }),
 });
+
+/**
+ * Read a query for something a person is waiting on — a save's first step, "Reload", a print:
+ * the cached copy when it is fresh enough, else the server's answer or its failure, at once.
+ *
+ * @remarks
+ * `client.query` alone pauses while the browser is offline and settles only when it is back, which
+ * would leave a form on "Saving…". The fetch client has its own retries, so none are added here.
+ */
+export async function readNow<
+  TQueryFnData,
+  TError = DefaultError,
+  TData = TQueryFnData,
+  TQueryData = TQueryFnData,
+  TQueryKey extends QueryKey = QueryKey,
+>(
+  client: QueryClient,
+  options: QueryExecuteOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>,
+): Promise<TData> {
+  const { queryKey } = options;
+  // A screen's own read of the key, paused, would be joined and waited for.
+  if (client.getQueryState(queryKey)?.fetchStatus === 'paused') {
+    await client.cancelQueries({ queryKey, exact: true });
+  }
+  return client.query({ ...options, networkMode: 'always', retry: false });
+}

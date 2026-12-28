@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
@@ -140,7 +141,7 @@ export function useStartVisit({ openBooking }: StartVisitOptions = {}) {
   const slotLabel = useAppointmentSlotLabel();
   return useAppMutation<AppointmentRow | null, StartVisitVars>({
     mutationFn: async ({ patientId, doctorId }, action) => {
-      const { patient } = await queryClient.query({
+      const { patient } = await readNow(queryClient, {
         queryKey: patientFileQueryKeys.detail(organizationId, patientId),
         queryFn: () => fetchPatientFile(patientId),
         staleTime: 'static',

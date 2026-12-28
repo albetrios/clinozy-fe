@@ -137,14 +137,19 @@ function serverSave({ save }: { save: BranchSave }): AppBranch {
   server.branches = before
     ? server.branches.map((row) => (row.id === saved.id ? saved : row))
     : [...server.branches, saved];
+  serverTeam(saved.id, save.memberIds ?? []);
+  return saved;
+}
+
+/** Who works at a branch, as one whole set. */
+function serverTeam(branchId: string, memberIds: readonly string[]) {
   server.roster = server.roster.map((person) => {
-    const others = person.branchIds.filter((id) => id !== saved.id);
+    const others = person.branchIds.filter((id) => id !== branchId);
     return {
       ...person,
-      branchIds: save.memberIds?.includes(person.id) ? [...others, saved.id] : others,
+      branchIds: memberIds.includes(person.id) ? [...others, branchId] : others,
     };
   });
-  return saved;
 }
 
 /** A room or machine of Vesu, as clinozy-be keeps it. */
@@ -318,6 +323,9 @@ beforeEach(() => {
   });
   api.fetchBranches.mockImplementation(async () => [...server.branches]);
   api.fetchActiveBranches.mockImplementation(async () => openBranches());
+  api.replaceBranchMembers.mockImplementation(async (id: string, memberIds: string[]) =>
+    serverTeam(id, memberIds),
+  );
   api.saveBranch.mockImplementation(async (input: { save: BranchSave }) =>
     serverSave(input),
   );

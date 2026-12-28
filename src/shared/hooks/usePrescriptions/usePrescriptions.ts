@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
 import {
   approvePrescription,
@@ -177,7 +178,7 @@ export function useLoadRxSheetClinic() {
   return (branchId: string | null) =>
     // `query({ staleTime: 'static' })`, not the deprecated `ensureQueryData`: the copy
     // the hook keeps is served as it is, and the network is touched only on a miss.
-    queryClient.query({
+    readNow(queryClient, {
       ...rxSheetClinicQuery(organizationId, branchId, readsBranch),
       staleTime: 'static',
       meta: { notifyOnError: true },

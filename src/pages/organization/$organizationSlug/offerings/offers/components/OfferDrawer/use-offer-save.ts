@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { fetchOffer, offerQueryKeys } from '@/shared/api/app/offerings-api.ts';
 import {
   isOfferCodeInUse,
@@ -92,7 +93,7 @@ function useEditingOffer(
   const [record, setRecord] = useState(offer);
   const reload = async () => {
     if (!record) return;
-    const fresh = await queryClient.query({
+    const fresh = await readNow(queryClient, {
       queryKey: offerQueryKeys.detail(organizationId, record.id),
       queryFn: () => fetchOffer(record.id),
       staleTime: 0,

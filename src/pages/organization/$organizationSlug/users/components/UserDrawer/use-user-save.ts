@@ -2,6 +2,7 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { fetchAllMembers, teamMemberOf } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
@@ -85,7 +86,7 @@ const readTeamMember =
   (member: TeamMember, organizationId: string | null): EditingRecordRead<TeamMember> => ({
     queryKey: [...orgQueryKeys.members(organizationId), 'detail', member.membershipId],
     queryFn: async () => {
-      const members = await queryClient.query({
+      const members = await readNow(queryClient, {
         queryKey: orgQueryKeys.membersAll(organizationId),
         queryFn: fetchAllMembers,
         staleTime: 0,

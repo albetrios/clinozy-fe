@@ -16,7 +16,7 @@ import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { TASK_RULE_KEYS, TASK_RULES_NS } from '@/shared/app/task-rules.constants.ts';
 import { taskFollowOnTarget, type TaskTarget } from '@/shared/app/task-targets.ts';
 import { shortPersonName } from '@/shared/components/Cells/index.ts';
-import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
+import { apiErrorReason, mapWriteError } from '@/shared/errors/errorHandler.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBranchHours } from '@/shared/hooks/useBranchHours/index.ts';
 import {
@@ -148,7 +148,7 @@ export function useTaskActions({
       return;
     }
     notify.error(
-      reason === MISSING_PERMISSION && needsLeads ? needsLeads : mapApiError(error),
+      reason === MISSING_PERMISSION && needsLeads ? needsLeads : mapWriteError(error),
     );
   };
 

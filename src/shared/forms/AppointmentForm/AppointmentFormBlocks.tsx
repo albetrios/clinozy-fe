@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { isolateValues } from '@/lib/bidi-isolate.ts';
 import {
   allowedNext,
@@ -107,7 +108,7 @@ function useWhoActions(state: AppointmentFormState) {
       return;
     }
     const contactId = who.contactId;
-    const contact = await queryClient.query({
+    const contact = await readNow(queryClient, {
       queryKey: contactQueryKeys.one(organizationId, contactId),
       queryFn: () => fetchContact(contactId),
       // Every other field goes back as read, so it is read now — never a five-minute-old copy.

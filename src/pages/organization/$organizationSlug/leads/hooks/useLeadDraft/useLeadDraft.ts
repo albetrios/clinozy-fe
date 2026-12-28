@@ -145,6 +145,11 @@ export function useLeadDraft(lead: LeadRecord): LeadDraftState {
     resetAttempt.current = reset;
   });
   useEffect(() => () => resetAttempt.current(), [lead.id]);
+  // A read showed the draft saved after all: there is nothing left to try again.
+  const settled = !dirty && ['unsure', 'failed'].includes(attempt.saveState);
+  useEffect(() => {
+    if (settled) resetAttempt.current();
+  }, [settled]);
   // The toast's Retry saves the draft as it is now.
   const latestSave = useRef(save);
   useLayoutEffect(() => {

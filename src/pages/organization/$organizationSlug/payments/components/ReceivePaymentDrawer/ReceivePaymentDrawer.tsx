@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { paiseOfRupees } from '@/lib/number-text.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { invoiceQueryKeys, listOpenInvoices } from '@/shared/api/app/invoices-api.ts';
@@ -208,7 +209,7 @@ async function readOpenInvoices(
   patientId: string,
 ): Promise<InvoiceRecord[]> {
   try {
-    return await queryClient.query({
+    return await readNow(queryClient, {
       queryKey: invoiceQueryKeys.every(organizationId, {
         patientId,
         status: ['unpaid', 'partial'],

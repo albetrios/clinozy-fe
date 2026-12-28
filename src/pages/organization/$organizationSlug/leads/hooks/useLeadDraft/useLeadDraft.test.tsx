@@ -255,6 +255,20 @@ describe('useLeadDraft', () => {
     expect(lastError()[0]).toMatch(/maybe by your own earlier save/);
   });
 
+  it('a read that shows the lost save landed leaves nothing to try again', async () => {
+    vi.mocked(updateLead).mockRejectedValueOnce(failure(0));
+    const lead = leadRecord({ source: 'google' });
+    const { result, rerender } = renderDraft(lead);
+    act(() => result.current.update({ source: 'walk_in' }));
+    await act(async () => result.current.save());
+    expect(result.current.saveState).toBe('unsure');
+    rerender({
+      lead: { ...lead, source: 'walk_in', updatedAt: '2026-10-05T05:00:00.000Z' },
+    });
+    await waitFor(() => expect(result.current.saveState).toBe('idle'));
+    expect(notify.dismiss).toHaveBeenCalledWith('lead-save-failed');
+  });
+
   it('another lead starts without the last one’s failed save', async () => {
     vi.mocked(updateLead).mockRejectedValueOnce(failure(503));
     const { result, rerender } = renderDraft(leadRecord({ source: 'google' }));

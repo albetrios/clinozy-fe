@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import type { Role } from '@/shared/api/app/app-schema.ts';
 import type { AppBranch } from '@/shared/api/app/branches-contracts.ts';
 import {
@@ -14,7 +15,11 @@ import { fetchAllMembers } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
-import { HttpError } from '@/shared/errors/HttpError.ts';
+import {
+  afterPartlySaved,
+  beforeAnythingSaved,
+  HttpError,
+} from '@/shared/errors/HttpError.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import {
   type EditingRecordRead,
@@ -83,15 +88,31 @@ const SERVER_FIELDS: Readonly<Record<string, BranchField>> = {
   defaultPharmacistMembershipId: 'defaults',
 };
 
-/** Whether a member of the Team works at a branch now — the drawer's own rule for its people. */
-const teamAtBranch = (
-  member: Pick<TeamMember, 'status' | 'branchIds'>,
-  branchId: string,
-) => member.status === 'active' && member.branchIds.includes(branchId);
-
 /** Whether two teams are the same people, in any order. */
 const sameTeam = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id) => b.includes(id));
+
+/** The default people, by the branch's own fields. */
+const DEFAULT_FIELDS = [
+  'defaultDoctorId',
+  'defaultDeskId',
+  'defaultTherapistId',
+  'defaultPharmacistId',
+] as const;
+
+/** The branch as a write of this team leaves it: a default who is not on it is cleared. */
+const afterTeamWrite = (branch: AppBranch, teamIds: readonly string[]): AppBranch => {
+  const next = { ...branch };
+  for (const field of DEFAULT_FIELDS) {
+    const id = next[field];
+    if (id !== null && !teamIds.includes(id)) next[field] = null;
+  }
+  return next;
+};
+
+/** Whether two reads of a branch say the same, whenever they were written. */
+const sameBranch = (a: AppBranch, b: AppBranch) =>
+  JSON.stringify({ ...a, updatedAt: '' }) === JSON.stringify({ ...b, updatedAt: '' });
 
 /** Someone else changed the branch or its team since the form read them: nothing is written. */
 const branchChanged = () =>
@@ -108,6 +129,11 @@ export interface EditedBranch {
   branch: AppBranch;
   /** The team is written only when the form's differs from it. */
   teamIds: readonly string[];
+  /**
+   * Invited and suspended people who work here: the form lists only who is active, and a team
+   * write must keep them.
+   */
+  awayIds?: readonly string[];
 }
 
 /** Options of {@link useBranchSave}. */
@@ -137,12 +163,12 @@ const readEditedBranch =
     queryKey: [...branchListKey(), 'editing', branch.id],
     queryFn: async () => {
       const [branches, members] = await Promise.all([
-        queryClient.query({
+        readNow(queryClient, {
           queryKey: branchListKey(),
           queryFn: fetchBranches,
           staleTime: 0,
         }),
-        queryClient.query({
+        readNow(queryClient, {
           queryKey: orgQueryKeys.membersAll(organizationId),
           queryFn: fetchAllMembers,
           staleTime: 0,
@@ -150,11 +176,12 @@ const readEditedBranch =
       ]);
       const fresh = branches.find((row) => row.id === branch.id);
       if (!fresh) throw new HttpError('Branch not found', 404, '/app/branches', 'GET');
+      const here = members.filter((member) => member.branchIds.includes(fresh.id));
+      const isActive = (member: (typeof here)[number]) => member.status === 'active';
       return {
         branch: fresh,
-        teamIds: members
-          .filter((member) => teamAtBranch(member, fresh.id))
-          .map((member) => member.id),
+        teamIds: here.filter(isActive).map((member) => member.id),
+        awayIds: here.filter((member) => !isActive(member)).map((member) => member.id),
       };
     },
   });
@@ -206,16 +233,28 @@ export function useBranchSave({
   ): Promise<EditedBranch> => {
     const known = ownWrite.current?.from === read ? ownWrite.current.branch : read;
     if (sameTeam(teamIds, known.teamIds)) return known;
-    const readNow = readEditedBranch(queryClient)(known, organizationId).queryFn;
-    let now = await readNow();
+    const readAgain = readEditedBranch(queryClient)(known, organizationId).queryFn;
+    let now: EditedBranch;
+    try {
+      now = await readAgain();
+    } catch (error) {
+      throw teamSent.current ? error : beforeAnythingSaved(error);
+    }
     if (!(teamSent.current && sameTeam(now.teamIds, teamIds))) {
       const moved =
         now.branch.updatedAt !== known.branch.updatedAt ||
         !sameTeam(now.teamIds, known.teamIds);
       if (moved) throw branchChanged();
       teamSent.current = true;
-      await replaceBranchMembers(known.branch.id, teamIds);
-      now = await readNow();
+      await replaceBranchMembers(known.branch.id, [
+        ...new Set([...teamIds, ...(now.awayIds ?? [])]),
+      ]);
+      now = await readAgain();
+    }
+    // Its newer version is this form's only when nothing but its own team write changed it.
+    const expected = afterTeamWrite(known.branch, [...teamIds, ...(now.awayIds ?? [])]);
+    if (!(sameTeam(now.teamIds, teamIds) && sameBranch(now.branch, expected))) {
+      throw branchChanged();
     }
     ownWrite.current = { from: read, branch: now };
     return now;
@@ -261,11 +300,16 @@ export function useBranchSave({
       );
       const save = branchSaveOf(values, { team, presetOf });
       const against = edited && (await withTeamSaved(edited, save.memberIds ?? []));
-      const saved = await saveBranch.mutateAsync({
-        ...(against ? { branch: against.branch, memberIdsBefore: save.memberIds } : {}),
-        ...save,
-      });
-      return { kind: edited ? 'saved' : 'added', name: saved.name };
+      try {
+        const saved = await saveBranch.mutateAsync({
+          ...(against ? { branch: against.branch, memberIdsBefore: save.memberIds } : {}),
+          ...save,
+        });
+        return { kind: edited ? 'saved' : 'added', name: saved.name };
+      } catch (error) {
+        // The team is in place already: "Not saved" would be untrue.
+        throw ownWrite.current?.from === edited ? afterPartlySaved(error) : error;
+      }
     },
     onDone: (outcome) => onDone(outcome),
     toastId: 'branch-save-failed',
