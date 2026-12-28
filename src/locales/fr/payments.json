@@ -79,6 +79,7 @@
     "dayClosedEdited_many": "{{ref}} · Journée clôturée · modifié {{count}}×",
     "dayClosedEdited_other": "{{ref}} · Journée clôturée · modifié {{count}}×",
     "creditEntry": "{{ref}} · Issu de {{credit}}",
+    "undoneEntry": "{{ref}} a déjà été annulé · supprimez d’abord sa contre-passation pour le modifier",
     "fixedEntry": "{{ref}} · son montant ne peut pas changer · supprimez-le le jour même pour l’annuler",
     "search": "Patient, bénéficiaire ou numéro PAY-",
     "count_one": "{{count}} écriture",

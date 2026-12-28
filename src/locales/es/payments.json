@@ -79,6 +79,7 @@
     "dayClosedEdited_many": "{{ref}} · Día cerrado · editado {{count}}×",
     "dayClosedEdited_other": "{{ref}} · Día cerrado · editado {{count}}×",
     "creditEntry": "{{ref}} · De {{credit}}",
+    "undoneEntry": "{{ref}} ya se deshizo · elimina primero su reversión para cambiarlo",
     "fixedEntry": "{{ref}} · su importe no se puede cambiar · elimínalo en su día para deshacerlo",
     "search": "Paciente, beneficiario o número PAY-",
     "count_one": "{{count}} movimiento",

@@ -1,4 +1,4 @@
-import type { QueryKey } from '@tanstack/react-query';
+import { type QueryKey, useQueryClient } from '@tanstack/react-query';
 
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
 import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
@@ -255,7 +255,8 @@ export interface PaymentDeleteVars {
 
 /**
  * Delete an open-day entry — optimistic: the row leaves every cached ledger page at once and
- * comes back if the write fails. The lists refresh, not the entry's own read. No toast of its
+ * comes back if the write fails. The lists refresh, not the entry's own read; the other entries'
+ * closed reads are dropped — a deleted reversal unlocks the entry it undid. No toast of its
  * own: the Reason confirm's `reason.undo` shows "PAY-310 removed" with Undo, which runs
  * {@link useRestorePayment}.
  */
@@ -263,6 +264,7 @@ export function useDeletePayment(
   options: CrudMutationOptions<void, PaymentDeleteVars> = {},
 ) {
   const organizationId = useOrganizationId();
+  const queryClient = useQueryClient();
   return useAppMutation<void, PaymentDeleteVars, unknown, LedgerRow>({
     mutationFn: ({ id, reason, note }) => deletePayment({ paymentId: id, reason, note }),
     invalidateKeys: moneyListKeys(organizationId),
@@ -271,6 +273,13 @@ export function useDeletePayment(
       update: (rows, { id }) => rows.filter((row) => row.id !== id),
     },
     ...options,
+    onSuccess: async (data, vars) => {
+      queryClient.removeQueries({
+        queryKey: paymentQueryKeys.details(organizationId),
+        type: 'inactive',
+      });
+      await options.onSuccess?.(data, vars);
+    },
   });
 }
 

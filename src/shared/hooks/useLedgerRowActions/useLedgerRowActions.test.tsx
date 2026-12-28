@@ -88,6 +88,14 @@ describe('useLedgerRowActions (payments.md:34)', () => {
     );
   });
 
+  it('offers nothing on an entry a reversal undid — its day open again', async () => {
+    const { result } = renderActions(ALL);
+    await waitFor(() => expect(result.current(ledgerRow())).toHaveLength(2));
+    expect(
+      result.current(ledgerRow({ reversedByPaymentId: 'pay_4xxwn45a73pygol64wr2b' })),
+    ).toEqual([]);
+  });
+
   it('offers Reverse on a closed day’s entry — once, never on a reversal, with payment:delete', async () => {
     const settled = ledgerRow({ isSettled: true });
     const { result, onReverse } = renderActions(ALL);

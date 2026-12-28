@@ -202,7 +202,7 @@ describe('the ledger’s wording (payments.md:29)', () => {
     );
   });
 
-  it('says why an entry can’t change: the credit it settled, else its closed day', () => {
+  it('says why an entry can’t change: its credit, its closed day, else its reversal', () => {
     const entry = ledgerRow();
     expect(ledgerEntryLock(entry, t)).toBeNull();
     expect(ledgerEntryLock({ ...entry, isSettled: true, editCount: 0 }, t)).toBe(
@@ -213,6 +213,14 @@ describe('the ledger’s wording (payments.md:29)', () => {
     );
     expect(ledgerEntryLock({ ...entry, pendingCreditSeq: 2 }, t)).toBe(
       'PAY-5 · From CR-2',
+    );
+    const undone = { ...entry, reversedByPaymentId: 'pay_4xxwn45a73pygol64wr2b' };
+    expect(ledgerEntryLock(undone, t)).toBe(
+      'PAY-5 was already undone · delete its reversal first to change it',
+    );
+    // On a closed day the day comes first: it is reopened before anything changes.
+    expect(ledgerEntryLock({ ...undone, isSettled: true, editCount: 0 }, t)).toBe(
+      'PAY-5 · Day closed',
     );
   });
 
