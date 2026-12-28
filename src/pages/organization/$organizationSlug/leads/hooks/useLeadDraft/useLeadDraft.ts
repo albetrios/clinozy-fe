@@ -145,11 +145,22 @@ export function useLeadDraft(lead: LeadRecord): LeadDraftState {
     resetAttempt.current = reset;
   });
   useEffect(() => () => resetAttempt.current(), [lead.id]);
-  // A read showed the draft saved after all: there is nothing left to try again.
-  const settled = !dirty && ['unsure', 'failed'].includes(attempt.saveState);
+  // Nothing left to try again: a read showed the draft saved after all, or the member put it back
+  // themselves — then the lost save may have landed, so the lead is read before the note goes.
+  const settled = dirty ? null : attempt.saveState;
   useEffect(() => {
-    if (settled) resetAttempt.current();
-  }, [settled]);
+    let current = true;
+    const finish = () => {
+      if (current) resetAttempt.current();
+    };
+    if (settled === 'failed') finish();
+    else if (settled === 'unsure') {
+      void queryClient.invalidateQueries({ queryKey: leadQueryKeys.all }).then(finish);
+    }
+    return () => {
+      current = false;
+    };
+  }, [settled, queryClient]);
   // The toast's Retry saves the draft as it is now.
   const latestSave = useRef(save);
   useLayoutEffect(() => {

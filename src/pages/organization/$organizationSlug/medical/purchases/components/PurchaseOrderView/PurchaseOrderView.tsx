@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { isolateText } from '@/lib/bidi-isolate.ts';
 import { paiseOfRupees } from '@/lib/number-text.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
@@ -312,11 +313,10 @@ function usePrintOrder(order: PurchaseOrderRow) {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationId();
   return () =>
-    void queryClient
-      .query({
-        queryKey: medicalQueryKeys.purchaseOrderSheet(organizationId, order.id),
-        queryFn: () => fetchPurchaseOrderSheet(order.id),
-      })
+    void readNow(queryClient, {
+      queryKey: medicalQueryKeys.purchaseOrderSheet(organizationId, order.id),
+      queryFn: () => fetchPurchaseOrderSheet(order.id),
+    })
       .then(printPurchaseOrder)
       .catch((error: unknown) => notifyError(error));
 }

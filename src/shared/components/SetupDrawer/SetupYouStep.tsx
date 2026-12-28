@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { readNow } from '@/core/http/queryClient.ts';
+import { readBeforeSaving } from '@/core/http/queryClient.ts';
 import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import { fetchBranches, saveBranch } from '@/shared/api/app/branches-manage-api.ts';
 import { offeringQueryKeys } from '@/shared/api/app/offerings-api.ts';
@@ -72,7 +72,7 @@ export function SetupYouStep({
     const role = roles.find((candidate) => candidate.isSystem && candidate.preset === as);
     if (!role) return;
     // Read fresh: a me/context cached before this workspace existed names another membership.
-    const me = await readNow(queryClient, {
+    const me = await readBeforeSaving(queryClient, {
       queryKey: meContextQueryKey,
       queryFn: fetchMeContext,
       staleTime: 0,

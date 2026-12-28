@@ -1,9 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { readNow } from '@/core/http/queryClient.ts';
 import { fetchOffer, offerQueryKeys } from '@/shared/api/app/offerings-api.ts';
 import {
   isOfferCodeInUse,
@@ -13,7 +11,7 @@ import { mapApiError } from '@/shared/errors/errorHandler.ts';
 import { HttpError, isHttpError } from '@/shared/errors/HttpError.ts';
 import { readValidationEntries } from '@/shared/errors/map-validation-errors.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
-import { resetFormInPlace } from '@/shared/hooks/useEditingRecord/index.ts';
+import { useEditingRecord } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useCreateOffer, useUpdateOffer } from '@/shared/hooks/useOffers/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -90,18 +88,18 @@ function useEditingOffer(
 ) {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationStore((state) => state.organizationId);
-  const [record, setRecord] = useState(offer);
+  const { record, reload: reloadForm } = useEditingRecord({
+    record: offer,
+    form,
+    formOf: offerFormOf,
+    read: ({ id }, activeId) => ({
+      queryKey: offerQueryKeys.detail(activeId, id),
+      queryFn: () => fetchOffer(id),
+    }),
+  });
   const reload = async () => {
-    if (!record) return;
-    const fresh = await readNow(queryClient, {
-      queryKey: offerQueryKeys.detail(organizationId, record.id),
-      queryFn: () => fetchOffer(record.id),
-      staleTime: 0,
-    });
-    setRecord(fresh);
-    // In place: every input shows what was saved, not what was typed (`resetFormInPlace`).
-    resetFormInPlace(form, offerFormOf(fresh));
-    await queryClient.invalidateQueries({
+    await reloadForm();
+    void queryClient.invalidateQueries({
       queryKey: offerQueryKeys.list(organizationId),
     });
   };

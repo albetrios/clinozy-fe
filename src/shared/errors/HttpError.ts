@@ -144,13 +144,15 @@ export function afterPartlySaved(error: unknown): unknown {
  */
 export function beforeAnythingSaved(error: unknown): unknown {
   if (!isHttpError(error)) return error;
-  const refused = error.status >= 400 && error.status < 500;
+  const unanswered = error.status === 0 || GATEWAY_STATUSES.has(error.status);
   return new HttpError(
     error.message,
-    refused ? error.status : 0,
+    unanswered ? 0 : error.status,
     error.url,
     'PATCH',
-    refused ? error.data : { error: { reason: FRONTEND_ERROR_CODES.REQUEST_NOT_SENT } },
+    unanswered
+      ? { error: { reason: FRONTEND_ERROR_CODES.REQUEST_NOT_SENT } }
+      : error.data,
   );
 }
 

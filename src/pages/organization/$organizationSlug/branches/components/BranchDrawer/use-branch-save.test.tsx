@@ -302,6 +302,30 @@ describe('useBranchSave — the branch drawer’s save', () => {
         expect(notifyMock.error.mock.lastCall?.[1].action.label).toBe('Reload');
       });
 
+      it('a team put back after a lost answer is written back, never taken for unchanged', async () => {
+        const state = server([NISHA, ARJUN]);
+        const landed = vi.mocked(api.put).getMockImplementation();
+        vi.mocked(api.put).mockImplementationOnce((async (...args: [never, never]) => {
+          await landed?.(...args);
+          throw new HttpError('Failed to fetch', 0, '/app/branches', 'PUT');
+        }) as never);
+        const branch = appBranch();
+        const form = branchFormOf(branch, [NISHA]);
+        const { result, onDone } = render({
+          branch,
+          values: form,
+          before: [NISHA, ARJUN],
+        });
+
+        await act(() => result.current.drawer.save());
+        expect(state.team).toEqual([NISHA]);
+        act(() => result.current.form.setValue('teamIds', [NISHA, ARJUN]));
+        await act(() => result.current.drawer.save());
+
+        expect(state.team).toEqual([NISHA, ARJUN]);
+        expect(onDone).toHaveBeenCalledOnce();
+      });
+
       it('offline it says "Not saved" at once: nothing was sent (bug 70)', async () => {
         server([NISHA]);
         onlineManager.setOnline(false);

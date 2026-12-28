@@ -143,6 +143,7 @@ Three properties to know before relying on it:
   without internet says so instead of staying on "Saving…".
   A read a person waits on — a save's first step, "Reload", a print — goes through `readNow`
   (`queryClient.ts`): a plain `queryClient.query` pauses offline and never answers.
+  `readBeforeSaving` is the same for a save's first step: its failure says nothing was saved.
 - **"Not saved" is said only when it is known** — the server refused or failed the write, or the
   request never left (`REQUEST_NOT_SENT`). A dropped connection, a timeout or a gateway error is
   unknown (`isOutcomeUnknown`): the drawer says "Not sure it was saved".

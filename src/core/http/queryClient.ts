@@ -17,6 +17,7 @@ import {
   reportError,
 } from '@/shared/errors/errorHandler.ts';
 import {
+  beforeAnythingSaved,
   type HttpError,
   isClientRefusal,
   isHttpError,
@@ -175,10 +176,36 @@ export async function readNow<
   client: QueryClient,
   options: QueryExecuteOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>,
 ): Promise<TData> {
-  const { queryKey } = options;
-  // A screen's own read of the key, paused, would be joined and waited for.
-  if (client.getQueryState(queryKey)?.fetchStatus === 'paused') {
-    await client.cancelQueries({ queryKey, exact: true });
+  const ask = () => client.query({ ...options, networkMode: 'always', retry: false });
+  // A screen's own read of the key would be joined, and waited for once it pauses: take over then.
+  const query = client.getQueryCache().find({ queryKey: options.queryKey, exact: true });
+  if (!query || query.state.fetchStatus === 'idle') return ask();
+  if (query.state.fetchStatus === 'paused') {
+    await query.cancel({ revert: true });
+    return ask();
   }
-  return client.query({ ...options, networkMode: 'always', retry: false });
+  let paused = false;
+  const stop = client.getQueryCache().subscribe((event) => {
+    if (paused || event.query !== query || query.state.fetchStatus !== 'paused') return;
+    paused = true;
+    void query.cancel({ revert: true });
+  });
+  try {
+    const joined = await ask();
+    if (!paused) return joined;
+  } catch (error) {
+    if (!paused) throw error;
+  } finally {
+    stop();
+  }
+  return ask();
 }
+
+/** {@link readNow} for a save's first step: a failure says that nothing was saved. */
+export const readBeforeSaving: typeof readNow = async (client, options) => {
+  try {
+    return await readNow(client, options);
+  } catch (error) {
+    throw beforeAnythingSaved(error);
+  }
+};

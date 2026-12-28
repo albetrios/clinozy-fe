@@ -269,6 +269,28 @@ describe('useLeadDraft', () => {
     expect(notify.dismiss).toHaveBeenCalledWith('lead-save-failed');
   });
 
+  it('a change put back by hand after a lost answer reads the lead again before the note goes', async () => {
+    vi.mocked(updateLead).mockRejectedValueOnce(failure(0));
+    const client = new QueryClient();
+    let read = () => {};
+    const invalidate = vi
+      .spyOn(client, 'invalidateQueries')
+      .mockReturnValue(new Promise<void>((resolve) => (read = resolve)));
+    const { result } = renderHook(() => useLeadDraft(leadRecord({ source: 'google' })), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    act(() => result.current.update({ source: 'walk_in' }));
+    await act(async () => result.current.save());
+    invalidate.mockClear();
+    act(() => result.current.update({ source: 'google' }));
+    expect(invalidate).toHaveBeenCalledOnce();
+    expect(result.current.saveState).toBe('unsure');
+    await act(async () => read());
+    expect(result.current.saveState).toBe('idle');
+  });
+
   it('another lead starts without the last one’s failed save', async () => {
     vi.mocked(updateLead).mockRejectedValueOnce(failure(503));
     const { result, rerender } = renderDraft(leadRecord({ source: 'google' }));

@@ -415,11 +415,23 @@ describe('ReceivePaymentDrawer — new (payments.md:95–110)', () => {
       />,
     );
     const retry = await screen.findByTestId(`${D}-invoice-retry`);
+    // Recorded now, it would be an advance beside an open invoice.
+    expect(part('save')).toBeDisabled();
     vi.mocked(listOpenInvoices).mockResolvedValue(OPEN);
     await user.click(retry);
     expect(
       await screen.findByTestId(`${D}-invoice-${TEST_INVOICE_ID}`),
     ).toBeInTheDocument();
+    // The oldest open invoice is picked, as when the read answers at once.
+    await waitFor(() => expect(part('save')).toBeEnabled());
+    await user.click(part('save'));
+    await waitFor(() =>
+      expect(receivePayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input: expect.objectContaining({ invoiceId: OPEN[0]?.id }),
+        }),
+      ),
+    );
   });
 
   it('says so when the invoice was paid meanwhile (409 more_than_due), keeping the drawer', async () => {

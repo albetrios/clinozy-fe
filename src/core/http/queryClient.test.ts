@@ -23,13 +23,14 @@ import { onlineManager } from '@tanstack/react-query';
 
 import { platformConfig } from '@/core/config/env.ts';
 import { reportError } from '@/shared/errors/errorHandler.ts';
-import { HttpError } from '@/shared/errors/HttpError.ts';
+import { HttpError, isOutcomeUnknown } from '@/shared/errors/HttpError.ts';
 
 import {
   isOrganizationAccessRefusal,
   keyHead,
   onOrganizationAccessRefused,
   queryClient,
+  readBeforeSaving,
   readNow,
 } from './queryClient.ts';
 
@@ -257,6 +258,44 @@ describe('readNow', () => {
       onlineManager.setOnline(true);
       queryClient.removeQueries({ queryKey: key });
     }
+  });
+
+  it('takes over a screen’s read that pauses while it is waited for', async () => {
+    const key = ['read-now', 'dropped'];
+    const lost = async () => {
+      throw new HttpError('Failed to fetch', 0, '/x', 'GET');
+    };
+    const screen = queryClient.query({
+      queryKey: key,
+      queryFn: lost,
+      retry: 2,
+      retryDelay: 20,
+    });
+    screen.catch(() => undefined);
+    try {
+      const answer = readNow(queryClient, { queryKey: key, queryFn: lost });
+      onlineManager.setOnline(false);
+      await expect(answer).rejects.toMatchObject({ status: 0 });
+    } finally {
+      onlineManager.setOnline(true);
+      queryClient.removeQueries({ queryKey: key });
+    }
+  });
+
+  it('a save’s first read that fails says nothing was saved', async () => {
+    const failing = (status: number) =>
+      readBeforeSaving(queryClient, {
+        queryKey: ['read-now', status],
+        queryFn: async () => {
+          throw new HttpError('failed', status, '/x', 'GET');
+        },
+      }).catch((error: unknown) => isOutcomeUnknown(error));
+    expect(await Promise.all([0, 403, 503, 504].map(failing))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('serves a copy that is fresh enough without asking', async () => {

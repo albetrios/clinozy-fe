@@ -161,6 +161,8 @@ function WhoEditor({
     setSaving(true);
     try {
       await onSave({ name: name.trim(), phone });
+    } catch {
+      // The save said why; the fields stay for another try.
     } finally {
       setSaving(false);
     }

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { readNow } from '@/core/http/queryClient.ts';
+import { readBeforeSaving } from '@/core/http/queryClient.ts';
 import { isolateValues } from '@/lib/bidi-isolate.ts';
 import {
   allowedNext,
@@ -22,6 +22,7 @@ import {
   RECORD_DRAWER_NS,
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { notifyError } from '@/shared/errors/errorHandler.ts';
 import {
   CONTACT_EDITOR_KEYS,
   contactFieldsOf,
@@ -108,11 +109,14 @@ function useWhoActions(state: AppointmentFormState) {
       return;
     }
     const contactId = who.contactId;
-    const contact = await readNow(queryClient, {
+    const contact = await readBeforeSaving(queryClient, {
       queryKey: contactQueryKeys.one(organizationId, contactId),
       queryFn: () => fetchContact(contactId),
       // Every other field goes back as read, so it is read now — never a five-minute-old copy.
       staleTime: 0,
+    }).catch((error: unknown) => {
+      notifyError(error);
+      throw error;
     });
     const value = contactValueOf(contact);
     const [primary, ...others] = value.phones;
