@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../medical-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  fetchSupplier: vi.fn(),
   fetchSupplierAccount: vi.fn(),
   fetchAllManufacturers: vi.fn(),
   fetchAllSuppliers: vi.fn(),
@@ -15,7 +17,10 @@ vi.mock('../../medical-records-api.ts', async (importOriginal) => ({
   updateSupplier: vi.fn(),
 }));
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
-import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import {
+  useOrganizationId,
+  useOrganizationStore,
+} from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import {
@@ -31,10 +36,16 @@ import {
   resetMedicalRoutes,
 } from '../../../__tests__/integration/medical-test-router.tsx';
 import {
+  pressToastAction,
+  staleRefusal,
+} from '../../../__tests__/integration/stale-save-doubles.ts';
+import {
   fetchAllManufacturers,
   fetchAllMedicalReps,
   fetchAllSuppliers,
+  fetchSupplier,
   fetchSupplierAccount,
+  medicalQueryKeys,
 } from '../../medical-api.ts';
 import { createSupplier, updateSupplier } from '../../medical-records-api.ts';
 import { SupplierDrawer } from './SupplierDrawer.tsx';
@@ -73,6 +84,17 @@ const PAID_UP = supplierRow({
   orderCount: 1,
   orderTotal: 1200,
 });
+
+/** The drawer as Medical › Suppliers opens it: on the supplier's own read. */
+function OpenedSupplier({ id, onClose }: { id: string; onClose: () => void }) {
+  const organizationId = useOrganizationId();
+  const { data } = useQuery({
+    queryKey: medicalQueryKeys.supplier(organizationId, id),
+    queryFn: () => fetchSupplier(id),
+    staleTime: Infinity,
+  });
+  return <SupplierDrawer mode="edit" supplier={data} open onClose={onClose} />;
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -233,6 +255,63 @@ describe('SupplierDrawer (medical.md:190–206)', () => {
       input: expect.objectContaining({ gstNumber: '24AAACN0000A1Z5' }),
       idempotencyKey: expect.any(String),
     });
+  });
+
+  it('a stale save offers Reload: the supplier as saved shows, and the next save is guarded by it', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    const fresh = supplierRow({
+      ...PAID_UP,
+      gstNumber: '24AAACN1111A1Z5',
+      payable: 500,
+      ageingDays: 1,
+      updatedAt: '2026-10-10T07:30:00.000Z',
+    });
+    vi.mocked(fetchSupplier).mockResolvedValueOnce(PAID_UP);
+    vi.mocked(fetchSupplier).mockResolvedValue(fresh);
+    vi.mocked(updateSupplier).mockRejectedValueOnce(staleRefusal());
+    vi.mocked(updateSupplier).mockResolvedValueOnce(fresh);
+    renderMedicalDrawer(<OpenedSupplier id={PAID_UP.id} onClose={onClose} />);
+    // Past the skeleton, which is a drawer of its own.
+    const name = await screen.findByTestId(`${D}-name`);
+    const drawer = screen.getByTestId(D);
+    expect(await within(drawer).findByTestId(`${D}-delete`)).toBeInTheDocument();
+    await user.type(name, ' Surat');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await pressToastAction(notifyMock.error)).toBe('Reload');
+    await waitFor(() =>
+      expect(within(drawer).getByTestId(`${D}-gst`)).toHaveValue('24AAACN1111A1Z5'),
+    );
+    expect(name).toHaveValue('NH Pharma');
+    // Owed money by now: no Delete.
+    expect(within(drawer).queryByTestId(`${D}-delete`)).not.toBeInTheDocument();
+
+    await user.type(name, ' Surat');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateSupplier).toHaveBeenLastCalledWith({
+      record: fresh,
+      input: expect.objectContaining({
+        name: 'NH Pharma Surat',
+        gstNumber: '24AAACN1111A1Z5',
+      }),
+      idempotencyKey: expect.any(String),
+    });
+  });
+
+  it('offers no Reload on a new supplier — there is nothing to read again', async () => {
+    const user = setup();
+    vi.mocked(createSupplier).mockRejectedValue(staleRefusal());
+    renderMedicalDrawer(
+      <SupplierDrawer mode="create" prefill={{ name: 'Om' }} open onClose={vi.fn()} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    await expect(pressToastAction(notifyMock.error)).rejects.toThrow('no toast');
   });
 
   it('offers Delete, and no Pay, on a supplier owed nothing', async () => {

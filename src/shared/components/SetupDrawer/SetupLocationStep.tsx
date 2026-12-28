@@ -3,6 +3,7 @@ import { type ReactNode, type SubmitEvent, useEffect, useState } from 'react';
 import { Controller, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readBeforeSaving, readNow } from '@/core/http/queryClient.ts';
 import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import { BRANCH_LIMITS } from '@/shared/api/app/branches-contracts.ts';
 import { fetchBranches, saveBranch } from '@/shared/api/app/branches-manage-api.ts';
@@ -308,8 +309,8 @@ export function SetupLocationStep({
   const [problems, setProblems] = useState<Problems>({});
 
   /** The setup as it stands, written to the cache the drawer reads. */
-  const readSetup = () =>
-    queryClient.query({
+  const readSetup = (read = readNow) =>
+    read(queryClient, {
       queryKey: onboardingSetupQueryKeys.detail(organizationId),
       queryFn: fetchOnboardingSetup,
       staleTime: 0,
@@ -320,7 +321,7 @@ export function SetupLocationStep({
       input: { values: LocationFormValues; changed: boolean },
       action,
     ) => {
-      const current = await readSetup();
+      const current = await readSetup(readBeforeSaving);
       if (current.liveChecks.main_branch) {
         // Made already — by this setup or elsewhere: what was typed over it goes to that branch.
         if (!input.changed) return;

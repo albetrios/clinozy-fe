@@ -21,7 +21,7 @@ import { PaymentReverseConfirm } from '@/shared/components/PaymentReverseConfirm
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
-import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
+import { apiErrorReason, mapWriteError } from '@/shared/errors/errorHandler.ts';
 import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
@@ -189,7 +189,7 @@ function useDayWrites({
   const report = (error: unknown, refusal: { reason: string; key: string }) => {
     refreshDay();
     notify.error(
-      apiErrorReason(error) === refusal.reason ? t(refusal.key) : mapApiError(error),
+      apiErrorReason(error) === refusal.reason ? t(refusal.key) : mapWriteError(error),
     );
   };
   return {

@@ -9,12 +9,20 @@ import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { InviteMemberDialog } from './InviteMemberDialog.tsx';
 
-const { inviteMutate, useRolesMock } = vi.hoisted(() => ({
+const { inviteMutate, openings, useRolesMock } = vi.hoisted(() => ({
   inviteMutate: vi.fn(),
+  /** The opening each invite was sent under. */
+  openings: [] as (string | undefined)[],
   useRolesMock: vi.fn(),
 }));
 vi.mock('@/shared/hooks/useInvitations/index.ts', () => ({
-  useInviteMember: () => ({ mutateAsync: inviteMutate, isPending: false }),
+  useInviteMember: (options?: { oneRecord?: string }) => ({
+    mutateAsync: (vars: unknown) => {
+      openings.push(options?.oneRecord);
+      return inviteMutate(vars);
+    },
+    isPending: false,
+  }),
 }));
 vi.mock('@/shared/hooks/useRoles/index.ts', () => ({
   useRoles: useRolesMock,
@@ -226,6 +234,34 @@ describe('InviteMemberDialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Select a role');
     expect(roleTrigger).toHaveAttribute('aria-invalid', 'true');
     expect(inviteMutate).not.toHaveBeenCalled();
+  });
+
+  it('each opening is an invite of its own: one that failed never refuses the next', async () => {
+    useRolesMock.mockReturnValue(rolesResult([role('rol_mem', 'Member')]));
+    openings.length = 0;
+    inviteMutate.mockReset().mockRejectedValue(new Error('no answer'));
+    renderWithProviders(<InviteMemberDialog defaultRoleId="rol_mem" />);
+    const user = userEvent.setup();
+    const send = async (email: string) => {
+      await user.click(await screen.findByTestId('invite-member-open'));
+      const field = await screen.findByTestId('invite-member-email');
+      await user.clear(field);
+      await user.type(field, email);
+      await user.click(screen.getByTestId('invite-member-submit'));
+    };
+    await send('first@x.test');
+    await waitFor(() => expect(inviteMutate).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByTestId('invite-member-submit'));
+    await waitFor(() => expect(inviteMutate).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByTestId('invite-member-dialog-dismiss'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('invite-member-dialog')).not.toBeInTheDocument(),
+    );
+    await send('second@x.test');
+    await waitFor(() => expect(inviteMutate).toHaveBeenCalledTimes(3));
+    const [first, again, next] = openings;
+    expect(again).toBe(first);
+    expect(next).not.toBe(first);
   });
 
   it('never overwrites a role the user already picked', async () => {

@@ -124,7 +124,7 @@ export function usePatientSave({
   onDone,
 }: UsePatientSaveOptions) {
   const { t } = useTranslation(PATIENT_DRAWER_NS);
-  const create = useCreatePatient({ notifyOnError: false });
+  const create = useCreatePatient({ oneRecord: true, notifyOnError: false });
   const update = useUpdatePatient({ notifyOnError: false });
   const { enqueue } = useUploadQueue();
 

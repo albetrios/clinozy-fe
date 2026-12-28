@@ -234,7 +234,11 @@ function useLeadChatAside({
 function useLeadDrawerLinks({
   lead,
   onPaneChange,
-}: Pick<LeadDrawerProps, 'lead' | 'onPaneChange'>) {
+  leave,
+}: Pick<LeadDrawerProps, 'lead' | 'onPaneChange'> & {
+  /** The drawer's guarded way out. */
+  leave: (exit: () => void) => void;
+}) {
   const [asked, setAsked] = useState<{ mode: LeadComposeMode; at: number }>();
   const navigate = useAppNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
@@ -248,12 +252,15 @@ function useLeadDrawerLinks({
     },
     openPatient: patientId
       ? () =>
-          void navigate(
-            organizationPatientSection(
-              organizationSlug,
-              patientId,
-              PATIENT_FILE_DEFAULT_SECTION,
-            ),
+          leave(
+            () =>
+              void navigate(
+                organizationPatientSection(
+                  organizationSlug,
+                  patientId,
+                  PATIENT_FILE_DEFAULT_SECTION,
+                ),
+              ),
           )
       : undefined,
   };
@@ -290,7 +297,12 @@ export function LeadDrawer({
   const draft = useLeadDraft(lead);
   const progress = useLeadProgress(lead);
   const [removing, setRemoving] = useState(false);
-  const links = useLeadDrawerLinks({ lead, onPaneChange });
+  const leaveRef = useRef<((exit: () => void) => void) | null>(null);
+  const links = useLeadDrawerLinks({
+    lead,
+    onPaneChange,
+    leave: (exit) => leaveRef.current?.(exit),
+  });
   const booking = useLeadBooking({ lead, canBook });
   const chat = useLeadChatAside({
     lead,
@@ -315,6 +327,7 @@ export function LeadDrawer({
         closeStyle="form"
         readOnly={!(canEdit || canDelete)}
         dirty={draft.dirty}
+        leaveRef={leaveRef}
         // "Discard" puts the draft back while it is dirty (H:1821); else "Cancel" closes.
         dismissLabel={draft.dirty ? t(LEADS_KEYS.drawer.footer.discard) : undefined}
         onDismiss={draft.dirty ? draft.discard : undefined}

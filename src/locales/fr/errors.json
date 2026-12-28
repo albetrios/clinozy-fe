@@ -58,6 +58,10 @@
     "http503": "Le service est temporairement indisponible. Réessayez plus tard.",
     "reload": "Recharger",
     "recordChanged": "Quelqu’un d’autre a enregistré ceci entre-temps. Rechargez pour voir ses modifications, puis refaites les vôtres.",
+    "recordChangedSinceTry": "Ceci a changé depuis que vous l’avez ouvert, peut-être par votre propre enregistrement précédent. Rechargez pour vérifier, puis refaites vos modifications.",
+    "unanswered": "La connexion a été coupée avant la réponse. Vérifiez si l’action a abouti avant de réessayer.",
+    "notSent": "Il n’y avait pas de connexion, ceci n’a donc pas été enregistré. Réessayez une fois la connexion rétablie.",
+    "earlierSaveLanded": "Votre premier enregistrement est déjà arrivé, celui-ci n’a donc pas été ajouté. Vérifiez la liste, puis modifiez-y l’élément enregistré.",
     "reasons": {
       "missingPermission": "Vous n'avez pas l'autorisation de faire cela. Demandez au propriétaire de la clinique ou à un administrateur.",
       "ownerMembershipFixed": "Les rôles et le statut du propriétaire de la clinique ne peuvent pas être modifiés. Transférez d'abord la propriété.",
@@ -72,7 +76,8 @@
       "organizationReadOnly": "Lecture seule — le forfait de cette clinique n'est pas actif. Choisissez un forfait pour apporter des modifications.",
       "subscriptionNotPastDue": "Cet abonnement n'a aucun paiement en retard.",
       "noOpenInvoice": "Aucune facture impayée à régler.",
-      "defaultCardInUse": "Votre abonnement est débité sur cette carte. Définissez d'abord une autre carte par défaut, puis retirez celle-ci."
+      "defaultCardInUse": "Votre abonnement est débité sur cette carte. Définissez d'abord une autre carte par défaut, puis retirez celle-ci.",
+      "transitionNotAllowed": "Le statut de l’élément a changé entre-temps, ce n’est donc plus possible. Son état actuel est maintenant affiché."
     }
   },
   "frontend": {

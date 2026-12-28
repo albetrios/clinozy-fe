@@ -106,6 +106,8 @@ export function CommandPaletteLazy() {
     const down = (e: KeyboardEvent) => {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
+        // A form saving holds every way out: leaving now would lose it if the save fails.
+        if (document.querySelector('[data-save-running]')) return;
         useUIStore.getState().toggleCommandPalette();
       }
     };

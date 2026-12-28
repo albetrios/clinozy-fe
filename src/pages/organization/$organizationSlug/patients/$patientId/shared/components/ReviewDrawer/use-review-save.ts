@@ -63,7 +63,7 @@ export function useReviewSave({
   onDone,
 }: UseReviewSaveOptions) {
   const { t } = useTranslation(REVIEW_NS);
-  const create = useCreateReview({ notifyOnError: false });
+  const create = useCreateReview({ oneRecord: true, notifyOnError: false });
   const update = useUpdateReview({ notifyOnError: false });
   const { enqueue } = useUploadQueue();
   const queryClient = useQueryClient();

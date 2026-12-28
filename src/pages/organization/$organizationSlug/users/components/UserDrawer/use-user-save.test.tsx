@@ -24,6 +24,7 @@ vi.mock('@/core/http/api.ts', () => ({
 }));
 
 import { api } from '@/core/http/api.ts';
+import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 
 import { useUserSave } from './use-user-save.ts';
 import { emptyUserForm, userFormOf, type UserFormValues } from './user-form.ts';
@@ -315,9 +316,82 @@ describe('useUserSave — the user drawer’s writes', () => {
 
       expect(notifyMock.error).toHaveBeenCalledWith(
         'Someone else saved this meanwhile. Reload to see their changes, then make yours again.',
-        { id: 'user-save-failed' },
+        {
+          id: 'user-save-failed',
+          action: { label: 'Reload', onClick: expect.any(Function) },
+        },
       );
       expect(result.current.drawer.saveState).toBe('idle');
+    });
+
+    /** Save Riya over someone else's change, then press the toast's "Reload". */
+    async function saveStaleAndReload(roster: Record<string, unknown>[]) {
+      vi.mocked(api.patch).mockRejectedValueOnce(
+        refusal(409, { reason: 'record_changed', detail: 'Changed by usr_x' }),
+      );
+      vi.mocked(api.get).mockResolvedValue({ data: roster, meta: {} } as never);
+      const member = riya({ isSelf: true });
+      const view = render({
+        member,
+        values: { ...userFormOf(member), tone: 'butter' },
+      });
+      await act(() => view.result.current.drawer.save());
+      const [, options] = notifyMock.error.mock.lastCall as [
+        string,
+        { action: { onClick: () => void } },
+      ];
+      await act(async () => options.action.onClick());
+      return view;
+    }
+
+    it('reads the member again through the Team on Reload; the next save sends the new updated_at', async () => {
+      const { result, onDone } = await saveStaleAndReload([
+        membershipWire({ id: 'mem_other0000000000000000', user_id: 'usr_other' }),
+        membershipWire({
+          status: 'active',
+          invitation: null,
+          phone: '+919825044121',
+          commission_percent: 7,
+          updated_at: '2026-10-12T06:00:00.000Z',
+        }),
+      ]);
+
+      expect(result.current.drawer.record).toMatchObject({
+        membershipId: MEMBERSHIP_ID,
+        isSelf: true,
+        updatedAt: '2026-10-12T06:00:00.000Z',
+      });
+      expect(result.current.form.getValues()).toMatchObject({
+        phone: '9825044121',
+        commissionPct: 7,
+        tone: 'sky',
+      });
+      // The Team behind the drawer has the fresh copy too, so opening it again shows it.
+      expect(client.getQueryData(orgQueryKeys.membersAll('org_test'))).toHaveLength(2);
+
+      vi.mocked(api.patch).mockResolvedValue({ data: membershipWire() } as never);
+      act(() => result.current.form.setValue('tone', 'butter'));
+      await act(() => result.current.drawer.save());
+
+      const [, init] = vi.mocked(api.patch).mock.lastCall as unknown as [
+        string,
+        { body: Record<string, unknown> },
+      ];
+      expect(init.body).toMatchObject({
+        tone: 'butter',
+        expected_updated_at: '2026-10-12T06:00:00.000Z',
+      });
+      expect(init.body.phone).toBeUndefined();
+      expect(onDone).toHaveBeenCalledTimes(1);
+    });
+
+    it('says a member removed meanwhile is not found on Reload, and keeps the draft', async () => {
+      const { result } = await saveStaleAndReload([]);
+
+      expect(notifyMock.error).toHaveBeenLastCalledWith(
+        'The requested resource was not found.',
+      );
+      expect(result.current.form.getValues('tone')).toBe('butter');
     });
   });
 

@@ -257,6 +257,7 @@ function VisitSession({
   const { isDirty } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>('visit');
   const log = useLogMrVisit({
+    oneRecord: true,
     notifyOnError: false,
     successMessage: (_visit, input) =>
       input.nextVisitOn

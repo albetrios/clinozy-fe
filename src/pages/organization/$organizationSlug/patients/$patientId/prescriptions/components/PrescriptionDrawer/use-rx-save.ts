@@ -124,7 +124,7 @@ export function useRxSave({
 }: UseRxSaveOptions) {
   const { t } = useTranslation(RX_NS);
   const { daysNote } = useRxLabels();
-  const create = useCreatePrescription({ notifyOnError: false });
+  const create = useCreatePrescription({ oneRecord: true, notifyOnError: false });
   const update = useUpdatePrescription({ notifyOnError: false });
   const server = rxServerFields(form.getValues('items'));
 

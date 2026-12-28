@@ -1,22 +1,10 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
-import type { DrawerSaveState } from '@/shared/components/DrawerFooter/index.ts';
-import {
-  RECORD_DRAWER_KEYS,
-  RECORD_DRAWER_NS,
-} from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
-import { mapApiError, notifyError } from '@/shared/errors/errorHandler.ts';
-import {
-  type HttpError,
-  isClientRefusal,
-  isHttpError,
-  isRecordChanged,
-  isStillInFlight,
-} from '@/shared/errors/HttpError.ts';
+import { mapApiError } from '@/shared/errors/errorHandler.ts';
+import { type HttpError, isHttpError } from '@/shared/errors/HttpError.ts';
 import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
+import { useSaveAttempt } from '@/shared/hooks/useSaveAttempt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 /** A rule the form breaks before anything is sent: the fields it names and its toast. */
@@ -61,10 +49,12 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
  * every exit. A `validation` error outlines its fields, opens the first one's
  * step and toasts its message; a stale save (`record_changed`) toasts in our words with "Reload"
  * (`onStale`); a `conflict` goes to the screen; another
- * refusal toasts the server's reason. A dropped connection — or a server
- * failure — keeps the draft with "Not saved · your changes are kept", "Retry
- * save", and a toast whose "Retry" saves again. On success the state stays
- * "saving": the drawer closes on the outcome, and nothing may leave first.
+ * refusal toasts the server's reason. A server failure or no internet keeps the
+ * draft with "Not saved · your changes are kept", an answer that never came with
+ * "Not sure it was saved"; both offer "Retry save" and a toast whose "Retry" saves
+ * the form as it is now ({@link useSaveAttempt}: one save at a time, and no old
+ * Retry outlives a newer save or the drawer). On success the state stays "saving":
+ * the drawer closes on the outcome, and nothing may leave first.
  */
 export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   form,
@@ -78,25 +68,9 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   onDone,
   toastId,
 }: UseDrawerSaveOptions<TValues, TOutcome>) {
-  const { t } = useTranslation([RECORD_DRAWER_NS, ERRORS_NS]);
-  const [saveState, setSaveState] = useState<DrawerSaveState>('idle');
+  const { saveState, begin, done, fail } = useSaveAttempt(toastId);
 
   const refused = (error: unknown) => {
-    setSaveState('idle');
-    if (isRecordChanged(error)) {
-      // Someone else saved first: our own words (the server's detail names a user id and a
-      // time — `mapApiError` maps the reason), and a way to load what they saved.
-      notifyError(error, {
-        id: toastId,
-        ...(onStale && {
-          action: {
-            label: t(ERRORS_KEYS.api.reload, { ns: ERRORS_NS }),
-            onClick: onStale,
-          },
-        }),
-      });
-      return;
-    }
     if (onConflict && isHttpError(error) && error.status === 409) {
       onConflict(error);
       return;
@@ -131,26 +105,25 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
       notify.warning(problem.message);
       return;
     }
+    if (!begin()) return;
     form.clearErrors();
-    setSaveState('saving');
     try {
-      onDone(await write(another), another);
+      const outcome = await write(another);
+      done();
+      onDone(outcome, another);
     } catch (error) {
-      // `conflict_in_flight` is no refusal: the first send of this save has not answered yet.
-      if (isClientRefusal(error) && !isStillInFlight(error)) {
-        refused(error);
-        return;
-      }
-      setSaveState('failed');
-      notify.error(t(RECORD_DRAWER_KEYS.saveFailed, { ns: RECORD_DRAWER_NS }), {
-        id: toastId,
-        action: {
-          label: t(ERRORS_KEYS.widget.retry, { ns: ERRORS_NS }),
-          onClick: () => void save(another),
-        },
+      const said = fail(error, {
+        retry: () => void latestSave.current(another),
+        onStale,
       });
+      if (!said) refused(error);
     }
   };
+  // The toast's Retry runs the form as it is now, not as it was when the save failed.
+  const latestSave = useRef(save);
+  useLayoutEffect(() => {
+    latestSave.current = save;
+  });
 
   return { saveState, save };
 }

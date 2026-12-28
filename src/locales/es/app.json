@@ -379,7 +379,10 @@
     "saveAndAdd": "Guardar y añadir otro",
     "delete": "Eliminar",
     "notSaved": "No guardado · tus cambios se conservan",
+    "unsure": "No sabemos si se guardó",
+    "landed": "Ya está guardado",
     "saveFailed": "No se pudo guardar · se perdió la conexión. Todo lo que escribiste sigue aquí.",
+    "saveUnsure": "La conexión se cortó antes de recibir la respuesta, así que quizá ya se guardó. Puedes reintentar: nunca se guarda dos veces.",
     "readOnly": "Solo lectura · tu rol no puede cambiar esto",
     "quickFill": "Relleno rápido",
     "step": {
@@ -1213,7 +1216,8 @@
       "passed": "Esa hora ya pasó · elige un horario futuro",
       "taken": "Acaba de ocuparse · elige otro horario",
       "doctor": "Elige un médico",
-      "branch": "No hay ninguna sede abierta para reservar"
+      "branch": "No hay ninguna sede abierta para reservar",
+      "statusNotSaved": "Tus cambios están guardados, pero la cita aún no está como «{{status}}». Reintentar lo completa."
     },
     "copied": "Copiada · elige fecha y hora"
   },

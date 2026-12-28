@@ -379,7 +379,10 @@
     "saveAndAdd": "Salvar e adicionar outro",
     "delete": "Excluir",
     "notSaved": "Não salvo · suas alterações foram mantidas",
+    "unsure": "Não sabemos se foi salvo",
+    "landed": "Já está salvo",
     "saveFailed": "Não foi possível salvar · conexão perdida. Tudo o que você digitou continua aqui.",
+    "saveUnsure": "A conexão caiu antes da resposta, então isto pode já estar salvo. Pode tentar de novo: nunca é salvo duas vezes.",
     "readOnly": "Somente visualização · sua função não pode alterar isto",
     "quickFill": "Preenchimento rápido",
     "step": {
@@ -1213,7 +1216,8 @@
       "passed": "Esse horário já passou · escolha um horário futuro",
       "taken": "Acabou de ser ocupado · escolha outro horário",
       "doctor": "Escolha um médico",
-      "branch": "Nenhuma unidade aberta para agendar"
+      "branch": "Nenhuma unidade aberta para agendar",
+      "statusNotSaved": "Suas alterações foram salvas, mas o status “{{status}}” ainda não. Tentar de novo conclui."
     },
     "copied": "Copiada · escolha data e hora"
   },

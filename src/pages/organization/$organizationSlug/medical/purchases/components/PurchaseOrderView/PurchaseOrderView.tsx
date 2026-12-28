@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { isolateText } from '@/lib/bidi-isolate.ts';
 import { paiseOfRupees } from '@/lib/number-text.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
@@ -156,11 +157,17 @@ function useColumns(): ItemsColumn<LinesForm, 'lines'>[] {
 
 /**
  * A received order's note — the one field it still changes (change-pharmacy-record-fields D10):
- * the desk writes "30 DAYS DUE" after the goods arrive and saves it on its own.
+ * the desk writes "30 DAYS DUE" after the goods arrive and saves it on its own. The box follows a
+ * note someone else saved meanwhile (after "Reload"), so a save over it is always seen.
  */
 function OrderNote({ order, testId }: { order: PurchaseOrderRow; testId: string }) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const [note, setNote] = useState(order.note ?? '');
+  const [read, setRead] = useState(order.note);
+  if (order.note !== read) {
+    setRead(order.note);
+    setNote(order.note ?? '');
+  }
   const save = useUpdatePurchaseOrderNote({ successMessage: t(K.noteSaved) });
   const changed = note.trim() !== (order.note ?? '');
   return (
@@ -306,11 +313,10 @@ function usePrintOrder(order: PurchaseOrderRow) {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationId();
   return () =>
-    void queryClient
-      .query({
-        queryKey: medicalQueryKeys.purchaseOrderSheet(organizationId, order.id),
-        queryFn: () => fetchPurchaseOrderSheet(order.id),
-      })
+    void readNow(queryClient, {
+      queryKey: medicalQueryKeys.purchaseOrderSheet(organizationId, order.id),
+      queryFn: () => fetchPurchaseOrderSheet(order.id),
+    })
       .then(printPurchaseOrder)
       .catch((error: unknown) => notifyError(error));
 }

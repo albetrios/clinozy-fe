@@ -16,9 +16,18 @@ import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 /**
  * Where the drawer's write stands: `saving` while it is in flight ("Saving…",
  * every exit held), `failed` after it was rejected ("Not saved · your changes
- * are kept" and "Retry save").
+ * are kept" and "Retry save"), `unsure` when no answer came ("Not sure it was
+ * saved", "Retry save"), `landed` once an earlier save turned out to have gone
+ * through ("Already saved").
  */
-export type DrawerSaveState = 'idle' | 'saving' | 'failed';
+export type DrawerSaveState = 'idle' | 'saving' | 'failed' | 'unsure' | 'landed';
+
+/** The footer's note after a save that did not simply succeed; none while idle or saving. */
+const SAVE_NOTES: Readonly<Partial<Record<DrawerSaveState, string>>> = {
+  failed: RECORD_DRAWER_KEYS.notSaved,
+  unsure: RECORD_DRAWER_KEYS.unsure,
+  landed: RECORD_DRAWER_KEYS.landed,
+};
 
 /** Props of {@link DrawerFooter}. */
 export interface DrawerFooterProps {
@@ -134,7 +143,8 @@ function PrimaryAction({
   const saving = saveState === 'saving';
   let label = saveLabel ?? t(RECORD_DRAWER_KEYS.save);
   if (saving) label = savingLabel ?? t(RECORD_DRAWER_KEYS.saving);
-  else if (saveState === 'failed') label = t(RECORD_DRAWER_KEYS.retrySave);
+  else if (saveState === 'failed' || saveState === 'unsure')
+    label = t(RECORD_DRAWER_KEYS.retrySave);
   return (
     <Button
       type={saveFormId ? 'submit' : 'button'}
@@ -166,6 +176,34 @@ function PrimaryAction({
   );
 }
 
+/** How the last save ended, when it did not simply succeed. */
+function SaveNote({
+  saveState,
+  notSavedLabel,
+  testId,
+}: Pick<EditActionsProps, 'saveState' | 'notSavedLabel' | 'testId'>) {
+  const { t } = useTranslation(RECORD_DRAWER_NS);
+  const note = saveState && SAVE_NOTES[saveState];
+  if (!note) return null;
+  return (
+    // A full row of buttons squeezes the note: it ellipsises rather than
+    // running under "Retry save" (the design's nowrap note overflowed).
+    <span
+      role="alert"
+      data-testid={`${testId}-not-saved`}
+      className="text-destructive inline-flex min-w-0 items-center gap-1.5 text-xs font-medium max-md:order-first max-md:basis-full max-md:justify-center"
+    >
+      <span
+        aria-hidden="true"
+        className="bg-destructive size-1.5 shrink-0 rounded-full"
+      />
+      <span className="truncate">
+        {(saveState === 'failed' && notSavedLabel) || t(note)}
+      </span>
+    </span>
+  );
+}
+
 /** Delete · Cancel / Back · Save & add another · the failure note · the primary. */
 function EditActions({
   stacked,
@@ -192,7 +230,6 @@ function EditActions({
   const { t } = useTranslation(RECORD_DRAWER_NS);
   const tier = useViewportTier();
   const saving = saveState === 'saving';
-  const failed = saveState === 'failed';
   const button = cn(FOOTER_BUTTON, compact && COMPACT_BUTTON);
 
   return (
@@ -234,23 +271,7 @@ function EditActions({
         </Button>
       ) : null}
 
-      {failed ? (
-        // A full row of buttons squeezes the note: it ellipsises rather than
-        // running under "Retry save" (the design's nowrap note overflowed).
-        <span
-          role="alert"
-          data-testid={`${testId}-not-saved`}
-          className="text-destructive inline-flex min-w-0 items-center gap-1.5 text-xs font-medium max-md:order-first max-md:basis-full max-md:justify-center"
-        >
-          <span
-            aria-hidden="true"
-            className="bg-destructive size-1.5 shrink-0 rounded-full"
-          />
-          <span className="truncate">
-            {notSavedLabel ?? t(RECORD_DRAWER_KEYS.notSaved)}
-          </span>
-        </span>
-      ) : null}
+      <SaveNote saveState={saveState} notSavedLabel={notSavedLabel} testId={testId} />
 
       {onSave || saveFormId ? (
         <PrimaryAction

@@ -25,6 +25,7 @@ const { notifyMock, appointmentsApi, contactsApi } = vi.hoisted(() => ({
     info: vi.fn(),
     warning: vi.fn(),
     undo: vi.fn(),
+    dismiss: vi.fn(),
   },
   appointmentsApi: {
     createAppointment: vi.fn(),
@@ -136,6 +137,7 @@ describe('useAppointmentSave — the write and its refusals', () => {
           mode: 'create',
           row: null,
           branchId: TEST_BRANCH_ID,
+          draft: draft(),
           onProblem,
           onDone,
           ...options,
@@ -410,17 +412,17 @@ describe('useAppointmentSave — the write and its refusals', () => {
     expect(result.current.saveState).toBe('idle');
   });
 
-  // The fetch client surfaces a dropped connection as status 0: "failed" and Retry, never a refusal.
-  it('keeps the draft when the connection dropped before an answer (status 0): "failed" and Retry', async () => {
+  // The fetch client surfaces a dropped connection as status 0: it may be booked, never "Not saved".
+  it('keeps the draft when the connection dropped before an answer (status 0): unsure, with Retry', async () => {
     appointmentsApi.createAppointment.mockRejectedValueOnce(
       new HttpError('Failed to fetch', 0, '/app/appointments', 'POST'),
     );
     const { result, onDone } = render();
     await act(() => result.current.save(draft()));
-    expect(result.current.saveState).toBe('failed');
+    expect(result.current.saveState).toBe('unsure');
     const [message, options] = notifyMock.error.mock.lastCall ?? [];
     expect(message).toBe(
-      'Couldn’t save · connection dropped. Everything you entered is still here.',
+      'The connection dropped before the answer came, so this may already be saved. Retry is safe: it never saves twice.',
     );
     expect(options).toMatchObject({ action: { label: 'Retry' } });
     expect(onDone).not.toHaveBeenCalled();
@@ -466,6 +468,7 @@ describe('useAppointmentSave — a new person whose booking was refused is booke
           mode: 'create',
           row: null,
           branchId: TEST_BRANCH_ID,
+          draft: newPerson(),
           onProblem: vi.fn(),
           onDone,
           onContactCreated,
@@ -557,6 +560,21 @@ describe('useAppointmentSave — a new person whose booking was refused is booke
     expect(onDone).toHaveBeenCalledWith({ kind: 'created', appointment: booked });
   });
 
+  it('a contact whose answer was lost is never taken for the booking', async () => {
+    contactsApi.createContact
+      .mockReset()
+      .mockRejectedValueOnce(new HttpError('Failed to fetch', 0, '/app/contacts', 'POST'))
+      .mockResolvedValueOnce(MEERA_CONTACT);
+    appointmentsApi.createAppointment.mockResolvedValue(booked);
+    const { result, onDone } = render();
+    await act(() => result.current.save(newPerson()));
+    await act(() => result.current.save(newPerson({ newPhone: '9811122244' })));
+    const [first, second] = contactsApi.createContact.mock.calls;
+    // Another number is another contact to the server, not a corrected booking it would refuse.
+    expect(second?.[0].idempotencyKey).not.toBe(first?.[0].idempotencyKey);
+    expect(onDone).toHaveBeenCalledWith({ kind: 'created', appointment: booked });
+  });
+
   it('a double click books once: one contact, one booking', async () => {
     let release!: (row: AppointmentRow) => void;
     appointmentsApi.createAppointment.mockImplementationOnce(
@@ -596,5 +614,136 @@ describe('useAppointmentSave — a new person whose booking was refused is booke
     expect(appointmentsApi.createAppointment.mock.lastCall?.[0].input.contactId).toBe(
       'con_meeraother00000000000',
     );
+  });
+});
+
+describe('useAppointmentSave — an edit saved in two parts (bugs 32 and 73)', () => {
+  let client: QueryClient;
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const saved = appointmentRow({
+    status: 'scheduled',
+    date: '2026-10-05',
+    startTime: '10:00',
+    updatedAt: '2026-10-01T05:00:00.000Z',
+  });
+  const LANDED = '2026-10-01T05:10:00.000Z';
+  const render = (row: AppointmentRow, current: AppointmentDraft) => {
+    const onDone = vi.fn();
+    const view = renderHook(
+      () =>
+        useAppointmentSave({
+          mode: 'edit',
+          row,
+          branchId: TEST_BRANCH_ID,
+          draft: current,
+          onProblem: vi.fn(),
+          onDone,
+        }),
+      { wrapper },
+    );
+    return { ...view, onDone };
+  };
+  const retry = async () => {
+    const [, options] = notifyMock.error.mock.lastCall ?? [];
+    await act(async () => options.action.onClick());
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(APPOINTMENT_NOW);
+    signInTestMember();
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    for (const fn of [...Object.values(notifyMock), ...Object.values(appointmentsApi)]) {
+      fn.mockReset();
+    }
+    // clinozy-be: a save over an older read is refused, and a moved booking is Scheduled again.
+    appointmentsApi.updateAppointment.mockImplementation(
+      async ({ fields, expectedUpdatedAt }) => {
+        if (appointmentsApi.updateAppointment.mock.calls.length > 1) {
+          throw refusal(409, 'record_changed', `changed since ${expectedUpdatedAt}`);
+        }
+        return { ...saved, ...fields, status: 'scheduled', updatedAt: LANDED };
+      },
+    );
+    appointmentsApi.moveAppointment.mockImplementation(async () => ({
+      ...saved,
+      status: 'confirmed',
+      updatedAt: '2026-10-01T05:11:00.000Z',
+    }));
+  });
+  afterEach(() => {
+    client.clear();
+    vi.useRealTimers();
+  });
+
+  it('retries only the status when the fields had landed: Confirmed, one message, nobody blamed', async () => {
+    const current = {
+      ...draftOf(saved),
+      reason: 'Laser session for upper lip',
+      status: 'confirmed' as const,
+    };
+    appointmentsApi.moveAppointment.mockRejectedValueOnce(
+      new HttpError('Service unavailable', 503, '/app/appointments', 'POST', {
+        error: { type: 'service_error' },
+      }),
+    );
+    const { result, onDone } = render(saved, current);
+
+    await act(() => result.current.save(current));
+
+    expect(notifyMock.success).not.toHaveBeenCalled();
+    expect(notifyMock.error).toHaveBeenCalledExactlyOnceWith(
+      'Your changes are saved, but the visit is not Confirmed yet. Retry finishes it.',
+      expect.objectContaining({ id: 'appointment-save-failed' }),
+    );
+    expect(result.current.saveState).toBe('failed');
+
+    await retry();
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+
+    expect(appointmentsApi.updateAppointment).toHaveBeenCalledOnce();
+    expect(appointmentsApi.moveAppointment).toHaveBeenCalledTimes(2);
+    expect(onDone.mock.lastCall?.[0].appointment.status).toBe('confirmed');
+    expect(notifyMock.error).toHaveBeenCalledOnce();
+  });
+
+  it('confirms a Confirmed booking moved to another time and confirmed again', async () => {
+    const confirmed = { ...saved, status: 'confirmed' as const };
+    const current = {
+      ...draftOf(confirmed),
+      time: '16:00',
+      status: 'confirmed' as const,
+    };
+    const { result, onDone } = render(confirmed, current);
+
+    await act(() => result.current.save(current));
+
+    expect(appointmentsApi.updateAppointment).toHaveBeenCalledOnce();
+    expect(appointmentsApi.moveAppointment).toHaveBeenCalledWith(
+      expect.objectContaining({ route: 'confirm' }),
+    );
+    expect(onDone.mock.lastCall?.[0].appointment.status).toBe('confirmed');
+  });
+
+  it('offers Reload when someone else saved the booking first', async () => {
+    appointmentsApi.updateAppointment.mockReset();
+    appointmentsApi.updateAppointment.mockRejectedValue(
+      refusal(409, 'record_changed', 'changed by usr_x'),
+    );
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const current = { ...draftOf(saved), reason: 'Rash' };
+    const { result, onDone } = render(saved, current);
+
+    await act(() => result.current.save(current));
+
+    expect(onDone).not.toHaveBeenCalled();
+    const [message, options] = notifyMock.error.mock.lastCall ?? [];
+    expect(message).toMatch(/^Someone else saved this meanwhile/);
+    expect(options.action.label).toBe('Reload');
+    invalidate.mockClear();
+    options.action.onClick();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: appointmentQueryKeys.all });
   });
 });

@@ -810,6 +810,165 @@ describe('useAppMutation', () => {
     });
   });
 
+  describe('a hook that makes one record (bug 4)', () => {
+    type Receipt = { amount: number };
+    const lostAnswer = () => new HttpError('Failed to fetch', 0, '/app/payments', 'POST');
+    /** clinozy-be's keys: a finished key replays its answer, or refuses other values. */
+    const server = () => {
+      const receipts: Receipt[] = [];
+      const done = new Map<string, Receipt>();
+      return {
+        receipts,
+        write: (vars: Receipt, key: string) => {
+          const earlier = done.get(key);
+          if (earlier && earlier.amount !== vars.amount) {
+            throw new HttpError('reused', 422, '/app/payments', 'POST', {
+              error: { code: 'idempotency_key_reuse', detail: 'reused' },
+            });
+          }
+          if (!earlier) {
+            done.set(key, vars);
+            receipts.push(vars);
+          }
+          return vars;
+        },
+      };
+    };
+    const render = (
+      client: QueryClient,
+      mutationFn: (vars: Receipt, action: { idempotencyKey: string }) => Promise<Receipt>,
+    ) =>
+      renderHook(
+        () =>
+          useAppMutation({
+            oneRecord: true,
+            mutationFn,
+            invalidateKeys: [['payments']],
+            notifyOnError: false,
+          }),
+        { wrapper: makeWrapper(client) },
+      );
+
+    it('refuses corrected values when the first save had landed: one record, lists read again', async () => {
+      const client = new QueryClient();
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      const { receipts, write } = server();
+      let answers = 0;
+      const { result } = render(client, async (vars, action) => {
+        const receipt = write(vars, action.idempotencyKey);
+        answers += 1;
+        if (answers === 1) throw lostAnswer();
+        return receipt;
+      });
+
+      await expect(result.current.mutateAsync({ amount: 1000 })).rejects.toThrow();
+      await expect(result.current.mutateAsync({ amount: 1200 })).rejects.toMatchObject({
+        status: 422,
+      });
+      // Pressed again: still one record.
+      await expect(result.current.mutateAsync({ amount: 1200 })).rejects.toThrow();
+      expect(receipts).toEqual([{ amount: 1000 }]);
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['payments'] });
+    });
+
+    it('saves the corrected values when the first one never arrived', async () => {
+      const { receipts, write } = server();
+      let sends = 0;
+      const { result } = render(new QueryClient(), async (vars, action) => {
+        sends += 1;
+        if (sends === 1) throw lostAnswer();
+        return write(vars, action.idempotencyKey);
+      });
+      await expect(result.current.mutateAsync({ amount: 1000 })).rejects.toThrow();
+      await result.current.mutateAsync({ amount: 1200 });
+      // The next record is its own action, the first values included.
+      await result.current.mutateAsync({ amount: 1000 });
+      expect(receipts).toEqual([{ amount: 1200 }, { amount: 1000 }]);
+    });
+
+    it('a named opening keeps its key to itself: the next opening is another record', async () => {
+      const keys: string[] = [];
+      const { result, rerender } = renderHook(
+        ({ opening }) =>
+          useAppMutation({
+            oneRecord: opening,
+            mutationFn: async (vars: Receipt, action): Promise<Receipt> => {
+              keys.push(action.idempotencyKey);
+              if (keys.length === 1) throw lostAnswer();
+              return vars;
+            },
+            notifyOnError: false,
+          }),
+        {
+          wrapper: makeWrapper(new QueryClient()),
+          initialProps: { opening: 'invite-1' },
+        },
+      );
+      await expect(result.current.mutateAsync({ amount: 1 })).rejects.toThrow();
+      rerender({ opening: 'invite-2' });
+      await result.current.mutateAsync({ amount: 2 });
+      expect(keys[1]).not.toBe(keys[0]);
+    });
+
+    it('a second record started beside a retry has its own key', async () => {
+      const keys: string[] = [];
+      let sends = 0;
+      const { result } = render(new QueryClient(), async (vars, action) => {
+        keys.push(action.idempotencyKey);
+        sends += 1;
+        if (sends === 1) throw lostAnswer();
+        return vars;
+      });
+      await expect(result.current.mutateAsync({ amount: 1000 })).rejects.toThrow();
+      await Promise.all([
+        result.current.mutateAsync({ amount: 1200 }),
+        result.current.mutateAsync({ amount: 70 }),
+      ]);
+      expect(keys[1]).toBe(keys[0]);
+      expect(keys[2]).not.toBe(keys[0]);
+    });
+  });
+
+  describe('someone else saved first (bug 72)', () => {
+    const stale = () =>
+      new HttpError('Conflict', 409, '/app/leads', 'PATCH', {
+        error: { reason: 'record_changed' },
+      });
+    const render = (client: QueryClient) =>
+      renderHook(
+        () =>
+          useAppMutation({
+            mutationFn: async (_vars: string) => Promise.reject(stale()),
+            invalidateKeys: [['leads']],
+          }),
+        { wrapper: makeWrapper(client) },
+      );
+
+    it('marks the record old without touching the open form, and offers Reload', async () => {
+      const client = new QueryClient();
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      const { result } = render(client);
+      await expect(result.current.mutateAsync('a')).rejects.toThrow();
+      expect(invalidate.mock.calls).toEqual([
+        [{ queryKey: ['leads'], refetchType: 'none' }],
+      ]);
+      const [message, options] = errorMock.mock.lastCall ?? [];
+      expect(message).toMatch(/^Someone else saved this meanwhile/);
+      expect(options.action.label).toBe('Reload');
+      options.action.onClick();
+      expect(invalidate).toHaveBeenLastCalledWith({ queryKey: ['leads'] });
+    });
+
+    it('reads it again when the form closes, so the next opening is not the old copy', async () => {
+      const client = new QueryClient();
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      const { result, unmount } = render(client);
+      await expect(result.current.mutateAsync('a')).rejects.toThrow();
+      unmount();
+      expect(invalidate).toHaveBeenLastCalledWith({ queryKey: ['leads'] });
+    });
+  });
+
   it('omits the options argument entirely when no toast id is set', async () => {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     const { result } = renderHook(

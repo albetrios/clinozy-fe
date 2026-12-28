@@ -2,7 +2,11 @@ import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { scrubSensitiveUrl } from '@/lib/telemetry-scrub.ts';
 import { AppError } from '@/shared/errors/AppError.ts';
-import { isHttpError } from '@/shared/errors/HttpError.ts';
+import {
+  isEarlierSaveLanded,
+  isHttpError,
+  isOutcomeUnknown,
+} from '@/shared/errors/HttpError.ts';
 import { resolveKnownFrontendError } from '@/shared/errors/map-frontend-error.ts';
 import { notify, type NotifyOptions } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
@@ -134,6 +138,8 @@ export function mapApiError(error: unknown): string {
 
   if (error instanceof AppError) return error.message;
 
+  if (isEarlierSaveLanded(error)) return tError(ERRORS_KEYS.api.earlierSaveLanded);
+
   if (isHttpError(error)) {
     const env = readEnvelope(error.data);
     const serverMessage = env.detail ?? env.message;
@@ -149,15 +155,32 @@ export function mapApiError(error: unknown): string {
 }
 
 /**
- * Toast a user-facing error through the single `notify` surface, with the
- * message run through {@link mapApiError}. Used by the global query/mutation
- * error handlers (opt-in via `meta.notifyOnError`) and any catch site that wants
- * the standard wording without re-deriving it. The options are the toast's own
- * (`id`, `action`, `duration`, …), handed to `notify.error` unchanged — and
- * none at all when none are given, so the call keeps its one-argument shape.
+ * The words for a failed write that reports itself: as {@link mapApiError}, except that a write
+ * whose answer never came is said to be unknown — "Check whether it went through" — rather than
+ * failed. For a read inside a write too: the write beside it may have landed.
+ */
+export function mapWriteError(error: unknown): string {
+  return isOutcomeUnknown(error)
+    ? tError(ERRORS_KEYS.api.unanswered)
+    : mapApiError(error);
+}
+
+/**
+ * Toast a user-facing error through the single `notify` surface, with the message run through
+ * {@link mapApiError}, or {@link mapWriteError} when the request that failed was a write. Used by
+ * the global query/mutation error handlers (opt-in via `meta.notifyOnError`) and any catch site
+ * that wants the standard wording without re-deriving it. The options are the toast's own
+ * (`id`, `action`, `duration`, …), handed to `notify.error` unchanged — and none at all when none
+ * are given, so the call keeps its one-argument shape.
  */
 export function notifyError(error: unknown, ...opts: [opts?: NotifyOptions]): void {
-  notify.error(mapApiError(error), ...opts);
+  const write = isHttpError(error) && error.method !== 'GET';
+  notify.error(write ? mapWriteError(error) : mapApiError(error), ...opts);
+}
+
+/** {@link notifyError} for a write's own failure, whichever of its requests failed. */
+export function notifyWriteError(error: unknown, ...opts: [opts?: NotifyOptions]): void {
+  notify.error(mapWriteError(error), ...opts);
 }
 
 /**

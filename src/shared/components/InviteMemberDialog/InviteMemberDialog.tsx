@@ -18,6 +18,7 @@ import {
   SETTINGS_NS,
 } from '@/shared/components/SettingsModal/settings.constants.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { resetFormInPlace } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useInviteMember } from '@/shared/hooks/useInvitations/index.ts';
 import { useRoles } from '@/shared/hooks/useRoles/index.ts';
@@ -82,7 +83,8 @@ export function InviteMemberDialog({
   const emailRef = useRef<HTMLInputElement | null>(null);
   /** The form the footer's Send submits — Enter in the email sends too. */
   const formId = `invite-form-${useId().replace(/:/g, '')}`;
-  const invite = useInviteMember();
+  const { session } = useDrawerSession(open);
+  const invite = useInviteMember({ oneRecord: `invite-${session}` });
   const roles = useRoles();
   const invitableRoles = (roles.rows ?? []).filter(isInvitableRole);
   const hasRoles = invitableRoles.length > 0;
@@ -100,11 +102,15 @@ export function InviteMemberDialog({
   const { ref: registerEmailRef, ...emailField } = register('email');
 
   const onSubmit = async (data: InviteInput) => {
-    await invite.mutateAsync({
-      email: data.email,
-      roleIds: [data.roleId],
-      ...memberDefaults,
-    });
+    try {
+      await invite.mutateAsync({
+        email: data.email,
+        roleIds: [data.roleId],
+        ...memberDefaults,
+      });
+    } catch {
+      return; // The invite's own toast said why; the form stays for another try.
+    }
     resetFormInPlace(form, { email: '', roleId: defaultRoleId });
     setOpen(false);
     onInvited?.();

@@ -129,18 +129,24 @@ function useCopiedToast(state: AppointmentFormState) {
 }
 
 /** Where the form leaves to — it closes first, then navigates. */
-function useFormExits(onClose: () => void): AppointmentFormExits {
+function useFormExits(
+  onClose: () => void,
+  leave: (exit: () => void) => void,
+): AppointmentFormExits {
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
+  const closeThen = (go: () => Promise<void>) =>
+    leave(() => {
+      onClose();
+      void go();
+    });
   return {
-    openLead: (leadId) => {
-      onClose();
-      void navigate(organizationLead(organizationSlug, leadId));
-    },
-    openPatientFile: (path) => {
-      onClose();
-      void navigate({ href: referrerHref(organizationSlug, `patients/${path}`) });
-    },
+    openLead: (leadId) =>
+      closeThen(() => navigate(organizationLead(organizationSlug, leadId))),
+    openPatientFile: (path) =>
+      closeThen(() =>
+        navigate({ href: referrerHref(organizationSlug, `patients/${path}`) }),
+      ),
   };
 }
 
@@ -218,6 +224,7 @@ function useFormSave(
     row: state.row ?? null,
     source: state.mode === 'create' ? state.source : undefined,
     branchId: state.branchId,
+    draft: state.draft,
     onProblem: (problem) => {
       if (problem === 'doctor') ui.setOpenStep('details');
       else if ((problem === 'slot' || problem === 'passed') && !state.locked) {
@@ -236,18 +243,20 @@ function FormBody({
   state,
   ui,
   exits,
+  onTypingPerson,
   onCopy,
 }: {
   state: AppointmentFormState;
   ui: AppointmentFormUi;
   exits: AppointmentFormExits;
+  onTypingPerson: (typing: boolean) => void;
   onCopy?: (row: AppointmentRow) => void;
 }) {
   const idPrefix = `appointment-${useId().replace(/:/g, '')}`;
   const row = state.edit ? state.row : undefined;
   return (
     <div data-testid={IDS.form} className="@container flex flex-col gap-3">
-      <WhoBlock state={state} exits={exits} />
+      <WhoBlock state={state} exits={exits} onTypingPerson={onTypingPerson} />
       {row ? (
         <StatusBlock
           state={state}
@@ -267,12 +276,28 @@ function AppointmentFormSession(props: SessionProps) {
   const state = useAppointmentFormState(props);
   const { ui, asking, closeCancel } = useFormUi(state);
   useCopiedToast(state);
-  const exits = useFormExits(props.onClose);
+  const leaveRef = useRef<((exit: () => void) => void) | null>(null);
+  /**
+   * Every way out this form starts itself, through the drawer's own: held while a save runs, and
+   * a typed form is never left unasked.
+   */
+  const leave = (exit: () => void) => leaveRef.current?.(exit);
+  const exits = useFormExits(props.onClose, leave);
+  // A new person half typed in the quick add is not in the draft yet, and still theirs to lose.
+  const [typingPerson, setTypingPerson] = useState(false);
   const { saveState, save } = useFormSave(state, ui, {
     onSaved: props.onSaved,
     onClose: props.onClose,
   });
-  const chat = useChatAside(state, { onOpenAppointment: props.onOpenAppointment }, exits);
+  const { onOpenAppointment } = props;
+  const chat = useChatAside(
+    state,
+    {
+      onOpenAppointment:
+        onOpenAppointment && ((id) => leave(() => onOpenAppointment(id))),
+    },
+    exits,
+  );
   const footer = useFooterWords(state);
   const { row, draft } = state;
   const title = formTitle(t, state.mode, row);
@@ -294,9 +319,13 @@ function AppointmentFormSession(props: SessionProps) {
         saveLabel={footer.saveLabel}
         onSave={state.started && !state.closed ? () => void save(draft) : undefined}
         saveState={saveState}
-        saveDisabled={state.edit && !state.dirty}
+        // A save that failed can always be tried again, even once a refresh shows nothing changed.
+        saveDisabled={
+          state.edit && !state.dirty && saveState !== 'unsure' && saveState !== 'failed'
+        }
         saveIncomplete={!draftComplete(draft)}
-        dirty={state.mode !== 'create' && state.dirty}
+        dirty={state.dirty || typingPerson}
+        leaveRef={leaveRef}
       >
         <TooltipProvider>
           {state.started ? (
@@ -304,7 +333,10 @@ function AppointmentFormSession(props: SessionProps) {
               state={state}
               ui={ui}
               exits={exits}
-              onCopy={state.readOnly ? undefined : copy}
+              onTypingPerson={setTypingPerson}
+              onCopy={
+                state.readOnly || !copy ? undefined : (from) => leave(() => copy(from))
+              }
             />
           ) : (
             <SkeletonRows rows={6} label={title} rowClassName="h-9" />

@@ -58,6 +58,10 @@
     "http503": "The service is temporarily unavailable. Please try again later.",
     "reload": "Reload",
     "recordChanged": "Someone else saved this meanwhile. Reload to see their changes, then make yours again.",
+    "recordChangedSinceTry": "This changed after you opened it, maybe by your own earlier save. Reload to check, then make your changes again.",
+    "unanswered": "The connection dropped before the answer came. Check whether it went through before you try again.",
+    "notSent": "There was no connection, so this was not saved. Try again once you’re back online.",
+    "earlierSaveLanded": "Your first save already reached the clinic’s records, so this one was not added. Check the list, then change the saved record there.",
     "reasons": {
       "missingPermission": "You don't have permission to do this. Ask the clinic's owner or an admin.",
       "ownerMembershipFixed": "The clinic owner's roles and status can't be changed. Transfer ownership first.",
@@ -72,7 +76,8 @@
       "organizationReadOnly": "Read-only — this clinic's plan isn't active. Choose a plan to make changes.",
       "subscriptionNotPastDue": "This plan has no overdue payment.",
       "noOpenInvoice": "There's no unpaid invoice to pay.",
-      "defaultCardInUse": "Your plan is charged to this card. Make another card the default first, then remove this one."
+      "defaultCardInUse": "Your plan is charged to this card. Make another card the default first, then remove this one.",
+      "transitionNotAllowed": "The record’s status changed meanwhile, so this is no longer possible. It now shows where it stands."
     }
   },
   "frontend": {

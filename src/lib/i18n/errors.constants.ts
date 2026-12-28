@@ -84,6 +84,14 @@ export const ERRORS_KEYS = {
      * names a user id and an ISO time.
      */
     recordChanged: 'api.recordChanged',
+    /** The same refusal after a save of the person's own that failed: it may be their own change. */
+    recordChangedSinceTry: 'api.recordChangedSinceTry',
+    /** A write whose answer never came: it may be saved. */
+    unanswered: 'api.unanswered',
+    /** A write tried offline: it never left. */
+    notSent: 'api.notSent',
+    /** A corrected retry of a save that had got through after all. */
+    earlierSaveLanded: 'api.earlierSaveLanded',
     /** clinozy-be's `error.reason` codes said in our own words (D83 #170 and the tenancy guards). */
     reasons: {
       missingPermission: 'api.reasons.missingPermission',
@@ -92,6 +100,7 @@ export const ERRORS_KEYS = {
       ownerRoleFixed: 'api.reasons.ownerRoleFixed',
       systemRoleFixed: 'api.reasons.systemRoleFixed',
       roleLocked: 'api.reasons.roleLocked',
+      transitionNotAllowed: 'api.reasons.transitionNotAllowed',
       seatLimitReached: 'api.reasons.seatLimitReached',
       membershipAlreadyExists: 'api.reasons.membershipAlreadyExists',
       organizationSlugExists: 'api.reasons.organizationSlugExists',

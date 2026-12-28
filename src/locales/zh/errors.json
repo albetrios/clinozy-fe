@@ -58,6 +58,10 @@
     "http503": "服务暂时不可用。请稍后重试。",
     "reload": "重新加载",
     "recordChanged": "其他人在此期间保存了此内容。请重新加载查看其更改，然后重新进行你的更改。",
+    "recordChangedSinceTry": "打开之后此内容已更改，可能是您自己之前的保存。请重新加载确认，然后重新进行您的更改。",
+    "unanswered": "连接在收到答复前断开。再次尝试之前，请先确认操作是否已完成。",
+    "notSent": "当时没有网络连接，因此未保存。恢复联网后请重试。",
+    "earlierSaveLanded": "您的第一次保存已经送达，因此这次没有添加。请查看列表，并在那里修改已保存的记录。",
     "reasons": {
       "missingPermission": "你没有执行此操作的权限。请联系诊所所有者或管理员。",
       "ownerMembershipFixed": "无法更改诊所所有者的角色和状态。请先转让所有权。",
@@ -72,7 +76,8 @@
       "organizationReadOnly": "只读——此诊所的方案未生效。请选择方案后再进行更改。",
       "subscriptionNotPastDue": "此套餐没有逾期付款。",
       "noOpenInvoice": "没有未付账单。",
-      "defaultCardInUse": "您的套餐从此卡扣款。请先将另一张卡设为默认，再移除此卡。"
+      "defaultCardInUse": "您的套餐从此卡扣款。请先将另一张卡设为默认，再移除此卡。",
+      "transitionNotAllowed": "在此期间记录的状态已改变，因此无法再执行此操作。现在显示的是当前状态。"
     }
   },
   "frontend": {

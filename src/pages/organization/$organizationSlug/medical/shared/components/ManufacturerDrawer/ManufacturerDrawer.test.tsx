@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../medical-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  fetchManufacturer: vi.fn(),
   fetchAllManufacturers: vi.fn(),
   fetchAllSuppliers: vi.fn(),
   fetchAllMedicalReps: vi.fn(),
@@ -30,9 +31,14 @@ import {
   resetMedicalRoutes,
 } from '../../../__tests__/integration/medical-test-router.tsx';
 import {
+  pressToastAction,
+  staleRefusal,
+} from '../../../__tests__/integration/stale-save-doubles.ts';
+import {
   fetchAllManufacturers,
   fetchAllMedicalReps,
   fetchAllSuppliers,
+  fetchManufacturer,
 } from '../../medical-api.ts';
 import { createManufacturer, updateManufacturer } from '../../medical-records-api.ts';
 import { ManufacturerDrawer } from './ManufacturerDrawer.tsx';
@@ -148,6 +154,55 @@ describe('ManufacturerDrawer (medical.md:208–222)', () => {
         supplierIds: [TEST_SUPPLIER_ID, NH_ID],
         mrIds: [TEST_MR_ID],
       },
+      idempotencyKey: expect.any(String),
+    });
+  });
+
+  it('a stale save offers Reload: the maker as saved shows, and the next save is guarded by it', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    const maker = manufacturerRow({ medicineCount: 0 });
+    const fresh = manufacturerRow({
+      name: 'SUN LIFE',
+      medicineCount: 3,
+      suppliers: [
+        { id: TEST_SUPPLIER_ID, name: 'Ankur Pharma' },
+        { id: NH_ID, name: 'NH Pharma' },
+      ],
+      updatedAt: '2026-10-10T07:30:00.000Z',
+    });
+    vi.mocked(updateManufacturer).mockRejectedValueOnce(staleRefusal());
+    vi.mocked(updateManufacturer).mockResolvedValueOnce(fresh);
+    vi.mocked(fetchManufacturer).mockResolvedValue(fresh);
+    renderMedicalDrawer(
+      <ManufacturerDrawer mode="edit" manufacturer={maker} open onClose={onClose} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    const name = within(drawer).getByTestId(`${D}-name`);
+    expect(within(drawer).getByTestId(`${D}-delete`)).toBeInTheDocument();
+    await user.type(name, ' X');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await pressToastAction(notifyMock.error)).toBe('Reload');
+    expect(fetchManufacturer).toHaveBeenCalledWith(maker.id);
+    await waitFor(() => expect(name).toHaveValue('SUN LIFE'));
+    expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent(
+      'SUN LIFE · 2 suppliers · 1 MR',
+    );
+    // Medicines name it by now: no Delete.
+    expect(within(drawer).queryByTestId(`${D}-delete`)).not.toBeInTheDocument();
+
+    await user.type(name, ' X');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateManufacturer).toHaveBeenLastCalledWith({
+      record: fresh,
+      input: expect.objectContaining({
+        name: 'SUN LIFE X',
+        supplierIds: [TEST_SUPPLIER_ID, NH_ID],
+      }),
       idempotencyKey: expect.any(String),
     });
   });

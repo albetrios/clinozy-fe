@@ -379,7 +379,10 @@
     "saveAndAdd": "Enregistrer et ajouter un autre",
     "delete": "Supprimer",
     "notSaved": "Non enregistré · vos modifications sont conservées",
+    "unsure": "Enregistrement incertain",
+    "landed": "Déjà enregistré",
     "saveFailed": "Enregistrement impossible · connexion perdue. Tout ce que vous avez saisi est toujours là.",
+    "saveUnsure": "La connexion a été coupée avant la réponse : c’est peut-être déjà enregistré. Vous pouvez réessayer, rien n’est jamais enregistré deux fois.",
     "readOnly": "Lecture seule · votre rôle ne peut pas modifier ceci",
     "quickFill": "Remplissage rapide",
     "step": {
@@ -1213,7 +1216,8 @@
       "passed": "Cette heure est passée · choisissez un créneau à venir",
       "taken": "Créneau tout juste pris · choisissez-en un autre",
       "doctor": "Choisissez un médecin",
-      "branch": "Aucune agence ouverte pour réserver"
+      "branch": "Aucune agence ouverte pour réserver",
+      "statusNotSaved": "Vos modifications sont enregistrées, mais pas encore le statut « {{status}} ». Réessayer termine l’opération."
     },
     "copied": "Copié · choisissez une date et une heure"
   },

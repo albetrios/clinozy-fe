@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../medical-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  fetchMedicalRep: vi.fn(),
   fetchAllManufacturers: vi.fn(),
   fetchAllSuppliers: vi.fn(),
   fetchAllMedicalReps: vi.fn(),
@@ -24,9 +25,14 @@ import {
   resetMedicalRoutes,
 } from '../../../__tests__/integration/medical-test-router.tsx';
 import {
+  pressToastAction,
+  staleRefusal,
+} from '../../../__tests__/integration/stale-save-doubles.ts';
+import {
   fetchAllManufacturers,
   fetchAllMedicalReps,
   fetchAllSuppliers,
+  fetchMedicalRep,
 } from '../../medical-api.ts';
 import { createMedicalRep, updateMedicalRep } from '../../medical-records-api.ts';
 import { MrDrawer } from './MrDrawer.tsx';
@@ -136,6 +142,44 @@ describe('MrDrawer (medical.md:224–237)', () => {
     expect(updateMedicalRep).toHaveBeenCalledWith({
       record: mr,
       input: expect.objectContaining({ name: 'Rahul Mehta S' }),
+      idempotencyKey: expect.any(String),
+    });
+  });
+
+  it('a stale save offers Reload: the MR as saved shows, and the next save is guarded by it', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    const mr = mrRow();
+    const fresh = mrRow({
+      name: 'Rahul M Mehta',
+      phone: '+919825044120',
+      updatedAt: '2026-10-10T07:30:00.000Z',
+    });
+    vi.mocked(updateMedicalRep).mockRejectedValueOnce(staleRefusal());
+    vi.mocked(updateMedicalRep).mockResolvedValueOnce(fresh);
+    vi.mocked(fetchMedicalRep).mockResolvedValue(fresh);
+    renderMedicalDrawer(<MrDrawer mode="edit" mr={mr} open onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const name = within(drawer).getByTestId(`${D}-name`);
+    await user.type(name, ' S');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await pressToastAction(notifyMock.error)).toBe('Reload');
+    expect(fetchMedicalRep).toHaveBeenCalledWith(mr.id);
+    await waitFor(() => expect(name).toHaveValue('Rahul M Mehta'));
+    expect(within(drawer).getByTestId(`${D}-phone`)).toHaveValue('98250 44120');
+
+    await user.type(name, ' S');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateMedicalRep).toHaveBeenLastCalledWith({
+      record: fresh,
+      input: expect.objectContaining({
+        name: 'Rahul M Mehta S',
+        phone: '+919825044120',
+      }),
       idempotencyKey: expect.any(String),
     });
   });

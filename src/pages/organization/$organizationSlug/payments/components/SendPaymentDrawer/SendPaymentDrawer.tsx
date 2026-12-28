@@ -339,7 +339,7 @@ function useSendSave({
   const formatRupees = useRupeeFormat();
   const { openBranches } = useBranches();
   const { preferences } = usePreferences();
-  const pay = usePayExpense({ notifyOnError: false });
+  const pay = usePayExpense({ oneRecord: true, notifyOnError: false });
   const update = useUpdatePayment({ notifyOnError: false });
   const fileAttachments = useFileAttachments();
   const onConflict = useConflict(form, onDayClosed, onStep);

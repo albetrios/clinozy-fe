@@ -1,3 +1,5 @@
+import { FRONTEND_ERROR_CODES } from '@/shared/errors/frontend-error-codes.ts';
+
 /**
  * Error thrown by the fetch-based HTTP client for non-2xx responses.
  * Used by reportError and mapApiError instead of axios.isAxiosError.
@@ -87,10 +89,72 @@ export function isClientRefusal(error: unknown): error is HttpError {
  * Whether the server is still running an earlier request sent with the same idempotency key
  * (`409`, code `conflict_in_flight`): that request has not answered yet and may still land.
  */
-export function isStillInFlight(error: unknown): boolean {
+function isStillInFlight(error: unknown): boolean {
   if (!isHttpError(error) || error.status !== 409) return false;
   const body = error.data as { error?: { code?: unknown } } | null | undefined;
   return body?.error?.code === 'conflict_in_flight';
+}
+
+/**
+ * Whether an earlier save of this record had reached the server although its answer was lost: the
+ * retry carried the same idempotency key with other values (`422`, code
+ * `idempotency_key_reuse`), so clinozy-be wrote nothing this time.
+ */
+export function isEarlierSaveLanded(error: unknown): boolean {
+  if (!isHttpError(error) || error.status !== 422) return false;
+  const body = error.data as { error?: { code?: unknown } } | null | undefined;
+  return body?.error?.code === 'idempotency_key_reuse';
+}
+
+/** A gateway's own answers: the server behind it may have finished the write all the same. */
+const GATEWAY_STATUSES = new Set([502, 504]);
+
+/**
+ * Whether a failed write may have been saved: no answer came (a dropped connection, a timeout), a
+ * gateway answered for the server, the first send is still running, or the answer could not be
+ * read. A read that failed inside a save says nothing about the write beside it, so it counts too.
+ * False when the request never left ({@link FRONTEND_ERROR_CODES.REQUEST_NOT_SENT}) and
+ * when the server itself refused or failed it.
+ */
+export function isOutcomeUnknown(error: unknown): boolean {
+  // A success whose body the contract could not parse: the write is done.
+  if (!isHttpError(error)) return error instanceof Error && error.name === 'ZodError';
+  if (isStillInFlight(error) || error.method === 'GET') return true;
+  if (error.status === 0) {
+    return apiErrorReason(error) !== FRONTEND_ERROR_CODES.REQUEST_NOT_SENT;
+  }
+  return (
+    (error.status >= 200 && error.status < 300) || GATEWAY_STATUSES.has(error.status)
+  );
+}
+
+/**
+ * A failure of a save's second request, once its first had landed: whatever became of this one,
+ * "Not saved" would be untrue, so it reads as {@link isOutcomeUnknown}. A refusal stays as it is —
+ * it says why.
+ */
+export function afterPartlySaved(error: unknown): unknown {
+  if (!isHttpError(error) || (error.status >= 400 && error.status < 500)) return error;
+  return new HttpError(error.message, 0, error.url, error.method);
+}
+
+/**
+ * A failure of the read a save makes before it writes: nothing was sent, so "Not saved" is known.
+ * The other end of {@link afterPartlySaved}.
+ */
+export function beforeAnythingSaved(error: unknown): unknown {
+  if (!isHttpError(error)) return error;
+  // Below 400: no answer at all, or one that broke off after its head.
+  const unanswered = error.status < 400 || GATEWAY_STATUSES.has(error.status);
+  return new HttpError(
+    error.message,
+    unanswered ? 0 : error.status,
+    error.url,
+    'PATCH',
+    unanswered
+      ? { error: { reason: FRONTEND_ERROR_CODES.REQUEST_NOT_SENT } }
+      : error.data,
+  );
 }
 
 /**

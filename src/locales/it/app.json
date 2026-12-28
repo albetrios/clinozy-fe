@@ -379,7 +379,10 @@
     "saveAndAdd": "Salva e aggiungi un altro",
     "delete": "Elimina",
     "notSaved": "Non salvato · le tue modifiche sono conservate",
+    "unsure": "Non è certo che sia salvato",
+    "landed": "Già salvato",
     "saveFailed": "Impossibile salvare · connessione interrotta. Tutto ciò che hai inserito è ancora qui.",
+    "saveUnsure": "La connessione è caduta prima della risposta, quindi potrebbe essere già salvato. Puoi riprovare: non viene mai salvato due volte.",
     "readOnly": "Sola lettura · il tuo ruolo non può modificarlo",
     "quickFill": "Compilazione rapida",
     "step": {
@@ -1213,7 +1216,8 @@
       "passed": "Quell’orario è passato · scegline uno futuro",
       "taken": "Appena occupato · scegli un altro orario",
       "doctor": "Scegli un medico",
-      "branch": "Nessuna sede aperta per prenotare"
+      "branch": "Nessuna sede aperta per prenotare",
+      "statusNotSaved": "Le modifiche sono salvate, ma lo stato «{{status}}» non ancora. Riprova per completare."
     },
     "copied": "Copiato · scegli data e ora"
   },

@@ -237,7 +237,7 @@ function useCreditSave({
 }) {
   const { t } = useTranslation(PAYMENTS_NS);
   const formatRupees = useRupeeFormat();
-  const create = useCreateCredit({ notifyOnError: false });
+  const create = useCreateCredit({ oneRecord: true, notifyOnError: false });
   const update = useUpdateCredit({ notifyOnError: false });
   const onConflict = (error: HttpError) => {
     if (credit && apiErrorReason(error) === 'credit_settled') {

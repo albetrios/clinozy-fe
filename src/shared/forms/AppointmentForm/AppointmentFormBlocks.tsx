@@ -1,8 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { readBeforeSaving } from '@/core/http/queryClient.ts';
 import { isolateValues } from '@/lib/bidi-isolate.ts';
 import {
+  allowedNext,
   APPOINTMENT_FORM_CANCEL_REASONS,
   type AppointmentFormCancelReason,
   cancelReasonToContract,
@@ -20,6 +22,7 @@ import {
   RECORD_DRAWER_NS,
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { notifyError } from '@/shared/errors/errorHandler.ts';
 import {
   CONTACT_EDITOR_KEYS,
   contactFieldsOf,
@@ -44,6 +47,7 @@ import {
   detailsDone,
   rescheduleNote,
   slotDone,
+  statusBeforePick,
   type WhoDraft,
 } from './appointment-form-model.ts';
 import { cancelReasonText, rescheduledText } from './appointment-form-words.ts';
@@ -105,9 +109,14 @@ function useWhoActions(state: AppointmentFormState) {
       return;
     }
     const contactId = who.contactId;
-    const contact = await queryClient.query({
+    const contact = await readBeforeSaving(queryClient, {
       queryKey: contactQueryKeys.one(organizationId, contactId),
       queryFn: () => fetchContact(contactId),
+      // Every other field goes back as read, so it is read now — never a five-minute-old copy.
+      staleTime: 0,
+    }).catch((error: unknown) => {
+      notifyError(error);
+      throw error;
     });
     const value = contactValueOf(contact);
     const [primary, ...others] = value.phones;
@@ -132,9 +141,12 @@ function useWhoActions(state: AppointmentFormState) {
 export function WhoBlock({
   state,
   exits,
+  onTypingPerson,
 }: {
   state: AppointmentFormState;
   exits: AppointmentFormExits;
+  /** A new person is half typed in the search's quick add. */
+  onTypingPerson: (typing: boolean) => void;
 }) {
   const { pickWho, saveContact } = useWhoActions(state);
   return (
@@ -147,6 +159,7 @@ export function WhoBlock({
       canChange={state.mode === 'create' && !state.readOnly && !state.prefill.lockedWho}
       disabled={state.inert}
       onOpenLead={exits.openLead}
+      onTypingPerson={onTypingPerson}
       onSaveContact={saveContact}
     />
   );
@@ -169,12 +182,12 @@ export function StatusBlock({
   const restore = useReinstateAppointment();
   const { draft, canEdit } = state;
   const canRestore = restoreGuard(row, { now: new Date(), canEdit }).allowed;
-  const cancellable =
-    canEdit && !['cancelled', 'completed', 'no_show'].includes(row.status);
+  // Offered only while the server takes it: never after check-in (the one transition table).
+  const cancellable = canEdit && allowedNext(row.status).includes('cancelled');
   const note = rescheduleNote(draft, state.saved);
   return (
     <VisitStatusSection
-      saved={row.status}
+      saved={state.saved ? statusBeforePick(draft, state.saved) : row.status}
       draft={draft.status}
       date={draft.date ?? row.date}
       today={state.today}

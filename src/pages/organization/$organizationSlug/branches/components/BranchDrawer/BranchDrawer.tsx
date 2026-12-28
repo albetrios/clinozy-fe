@@ -291,9 +291,8 @@ function BranchDrawerSession(props: BranchDrawerProps) {
   const placesView = useBranchPlacesView(placesId);
   const { saveState, save } = useBranchSave({
     form,
-    branch: row?.branch ?? null,
     // A new branch has nobody yet: its whole team is sent with it.
-    before: row ? initial.teamIds : [],
+    edited: row ? { branch: row.branch, teamIds: initial.teamIds } : null,
     members: props.members,
     presetOf: directory.preset,
     onStep: setOpenStep,

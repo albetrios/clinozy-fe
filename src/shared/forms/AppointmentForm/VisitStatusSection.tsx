@@ -129,7 +129,7 @@ function StatusTile({
         else onPick(tile.status);
       }}
       className={cn(
-        'text-detail relative flex h-10 min-w-0 items-center gap-2 rounded-lg border px-2.5 text-start transition-[background-color,border-color] duration-150',
+        'text-detail relative flex min-h-10 min-w-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-start leading-tight transition-[background-color,border-color] duration-150 max-md:min-h-11',
         TILE_LOOK[tile.step](tone),
         blocked && !current && 'text-disabled',
         !live && (cancelled ? 'cursor-default opacity-45' : 'cursor-default opacity-50'),
@@ -145,7 +145,9 @@ function StatusTile({
       >
         {done ? <Check className="size-3" /> : index + 1}
       </span>
-      <span className="min-w-0 truncate">{t(APPT.statuses[tile.status])}</span>
+      <span className="min-w-0 wrap-break-word hyphens-auto">
+        {t(APPT.statuses[tile.status])}
+      </span>
     </button>
   );
   if (!hint) return button;
@@ -288,7 +290,11 @@ export function VisitStatusSection({
       data-slot="visit-status"
       className="bg-card flex flex-none flex-col gap-2.5 rounded-xl border px-3.5 py-3"
     >
-      <div role="radiogroup" aria-label={t(K.group)} className="grid grid-cols-4 gap-1.5">
+      <div
+        role="radiogroup"
+        aria-label={t(K.group)}
+        className="grid grid-cols-2 gap-1.5 @lg:grid-cols-4"
+      >
         {tiles.map((tile, index) => (
           <StatusTile
             key={tile.status}

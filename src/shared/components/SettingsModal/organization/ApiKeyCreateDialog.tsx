@@ -15,7 +15,7 @@ import { useStepUpGuard } from '@/shared/components/StepUpDialog/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { Checkbox } from '@/shared/components/ui/checkbox.tsx';
 import { Label } from '@/shared/components/ui/label.tsx';
-import { mapApiError } from '@/shared/errors/errorHandler.ts';
+import { mapWriteError } from '@/shared/errors/errorHandler.ts';
 import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useCreateApiKey } from '@/shared/hooks/useApiKeys/index.ts';
 import { useAssignablePermissions } from '@/shared/hooks/useAssignablePermissions/index.ts';
@@ -195,7 +195,7 @@ export function ApiKeyCreateDialog() {
     void guard(async () => setCreated(await create.mutateAsync(input)), {
       // The dialog stays open on failure, so the reason belongs IN it —
       // beside the form the server rejected, not only in a toast that fades.
-      onError: (cause) => setError(mapApiError(cause)),
+      onError: (cause) => setError(mapWriteError(cause)),
     });
   }
 

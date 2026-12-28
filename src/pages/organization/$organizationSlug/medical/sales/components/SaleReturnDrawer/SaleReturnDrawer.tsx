@@ -314,6 +314,7 @@ function ReturnSession({
   const values = useFormValues(form);
   const [openStep, setOpenStep] = useState('back');
   const returnSale = useReturnSale({
+    oneRecord: true,
     notifyOnError: false,
     successMessage: (result) => savedMessage(result, t, formatRupees),
   });

@@ -26,6 +26,7 @@ import type {
 } from '@/shared/api/app/appointments-contracts.ts';
 import type * as OfferingsApiModule from '@/shared/api/app/offerings-api.ts';
 import { fetchAllOfferings } from '@/shared/api/app/offerings-api.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import type * as NotifyModule from '@/shared/notify/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
@@ -52,9 +53,8 @@ import {
   useAppointmentSlotLabel,
   useAppointmentSlots,
   useBookableTreatments,
+  useBookAppointment,
   useCancelAppointment,
-  useCopyAppointment,
-  useCreateAppointment,
   useMoveAppointment,
   usePersonAppointments,
   useReinstateAppointment,
@@ -429,13 +429,13 @@ describe('usePersonAppointments (the patient file’s Visits)', () => {
   it('reads the person again after a booking for them', async () => {
     const meera = NEW_BOOKING.contactId;
     const { result } = renderHook(
-      () => ({ visits: usePersonAppointments(meera), book: useCreateAppointment() }),
+      () => ({ visits: usePersonAppointments(meera), book: useBookAppointment() }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.visits.isSuccess).toBe(true));
     expect(result.current.visits.data).toEqual([]);
 
-    await act(() => result.current.book.mutateAsync(NEW_BOOKING));
+    await act(() => result.current.book.mutateAsync({ kind: 'new', input: NEW_BOOKING }));
 
     await waitFor(() =>
       expect(result.current.visits.data?.map((row) => row.id)).toEqual([
@@ -488,18 +488,18 @@ describe('withAppointmentStatus (the optimistic flip)', () => {
   });
 });
 
-describe('useCreateAppointment', () => {
+describe('useBookAppointment — a new booking', () => {
   it('books with the action’s key and refreshes the Agenda', async () => {
     const { result } = renderHook(
       () => ({
         list: useAppointmentList({ status: 'active', branchIds: [] }),
-        book: useCreateAppointment(),
+        book: useBookAppointment(),
       }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.list.isPending).toBe(false));
 
-    await act(() => result.current.book.mutateAsync(NEW_BOOKING));
+    await act(() => result.current.book.mutateAsync({ kind: 'new', input: NEW_BOOKING }));
 
     expect(createAppointment).toHaveBeenCalledWith({
       input: NEW_BOOKING,
@@ -519,9 +519,9 @@ describe('useCreateAppointment', () => {
       vi.mocked(createAppointment).mockResolvedValueOnce(
         appointmentRow({ seq: 2870, reminder }),
       );
-      const { result } = renderHook(() => useCreateAppointment(), { wrapper });
+      const { result } = renderHook(() => useBookAppointment(), { wrapper });
 
-      await act(() => result.current.mutateAsync(NEW_BOOKING));
+      await act(() => result.current.mutateAsync({ kind: 'new', input: NEW_BOOKING }));
 
       expect(lastSuccess()).toMatch(
         new RegExp(`^Booked #2870 · Tomorrow 10:30\\s?(AM|am)${tail}$`),
@@ -532,21 +532,24 @@ describe('useCreateAppointment', () => {
 
   it('says why a booking was refused, and books nothing', async () => {
     vi.mocked(createAppointment).mockRejectedValueOnce(new Error('connection dropped'));
-    const { result } = renderHook(() => useCreateAppointment(), { wrapper });
+    const { result } = renderHook(() => useBookAppointment(), { wrapper });
     await act(async () => {
-      await result.current.mutateAsync(NEW_BOOKING).catch(() => undefined);
+      await result.current
+        .mutateAsync({ kind: 'new', input: NEW_BOOKING })
+        .catch(() => undefined);
     });
     expect(notify.error).toHaveBeenCalledTimes(1);
     expect(notify.success).not.toHaveBeenCalled();
   });
 });
 
-describe('useCopyAppointment', () => {
+describe('useBookAppointment — a Copy', () => {
   it('books the same again on the new slot, with the booking’s toast', async () => {
-    const { result } = renderHook(() => useCopyAppointment(), { wrapper });
+    const { result } = renderHook(() => useBookAppointment(), { wrapper });
 
     await act(() =>
       result.current.mutateAsync({
+        kind: 'copy',
         appointmentId: RIYA.id,
         date: APPOINTMENT_TODAY,
         startTime: '16:00',
@@ -560,6 +563,27 @@ describe('useCopyAppointment', () => {
       idempotencyKey: expect.any(String),
     });
     expect(lastSuccess()).toMatch(/^Booked #2871 · Today 4:00\s?(PM|pm)$/);
+  });
+
+  it('a Copy edited after a lost answer keeps its key, so it is never a second booking', async () => {
+    vi.mocked(copyAppointment).mockRejectedValueOnce(
+      new HttpError('Failed to fetch', 0, '/app/appointments', 'POST'),
+    );
+    const { result } = renderHook(() => useBookAppointment(), { wrapper });
+    await act(async () => {
+      await result.current
+        .mutateAsync({
+          kind: 'copy',
+          appointmentId: RIYA.id,
+          date: APPOINTMENT_TODAY,
+          startTime: '16:00',
+        })
+        .catch(() => undefined);
+    });
+    await act(() => result.current.mutateAsync({ kind: 'new', input: NEW_BOOKING }));
+    const [copied] = vi.mocked(copyAppointment).mock.lastCall ?? [];
+    const [booked] = vi.mocked(createAppointment).mock.lastCall ?? [];
+    expect(booked?.idempotencyKey).toBe(copied?.idempotencyKey);
   });
 });
 
@@ -814,11 +838,11 @@ describe('the task rules after a booking write (D81 T7)', () => {
     const taskReads = () =>
       refresh.mock.calls.filter(([filters]) => filters?.queryKey?.[1] === 'tasks').length;
     const { result } = renderHook(
-      () => ({ book: useCreateAppointment(), move: useMoveAppointment() }),
+      () => ({ book: useBookAppointment(), move: useMoveAppointment() }),
       { wrapper },
     );
 
-    await act(() => result.current.book.mutateAsync(NEW_BOOKING));
+    await act(() => result.current.book.mutateAsync({ kind: 'new', input: NEW_BOOKING }));
     // Not at once: the rules run just after the commit.
     expect(taskReads()).toBe(0);
     await waitFor(() => expect(taskReads()).toBe(1), { timeout: 3_000 });

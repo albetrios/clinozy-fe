@@ -4,7 +4,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
-import { queryClient } from '@/core/http/queryClient.ts';
+import { queryClient, readBeforeSaving } from '@/core/http/queryClient.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { ANALYTICS_EVENTS } from '@/shared/analytics/analytics.constants.ts';
@@ -96,7 +96,7 @@ const ORGANIZATIONS_STALE_MS = 10_000;
  * old cache entry would drop a real organization and create a duplicate.
  */
 function readMyOrganizations(): Promise<OrganizationSummary[]> {
-  return queryClient.query({
+  return readBeforeSaving(queryClient, {
     queryKey: myOrganizationsQueryKey,
     queryFn: fetchMyOrganizationSummaries,
     staleTime: ORGANIZATIONS_STALE_MS,

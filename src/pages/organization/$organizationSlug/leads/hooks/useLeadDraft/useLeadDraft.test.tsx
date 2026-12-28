@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as LeadsApiModule from '@/shared/api/app/leads-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { leadRecord } from '../../__tests__/integration/leads-test-data.ts';
@@ -211,5 +212,93 @@ describe('useLeadDraft', () => {
     act(() => result.current.discard());
     expect(result.current.saveState).toBe('idle');
     expect(result.current.draft.source).toBe('whatsapp');
+  });
+
+  const failure = (status: number, reason?: string) =>
+    new HttpError(`HTTP ${status}`, status, '/app/leads', 'PATCH', {
+      error: { reason },
+    });
+  const lastError = () => vi.mocked(notify.error).mock.lastCall ?? [];
+
+  it('someone else saved first: Reload, then the draft keeps the change over the new read (bug 72)', async () => {
+    vi.mocked(updateLead).mockRejectedValueOnce(failure(409, 'record_changed'));
+    const lead = leadRecord({ source: 'google', interests: ['peel'] });
+    const { result, rerender } = renderDraft(lead);
+    act(() => result.current.update({ source: 'walk_in' }));
+    await act(async () => result.current.save());
+    const [message, options] = lastError();
+    expect(message).toMatch(/^Someone else saved this meanwhile/);
+    expect(options?.action?.label).toBe('Reload');
+
+    const theirs = { interests: ['lhr' as const], updatedAt: '2026-10-05T05:00:00.000Z' };
+    rerender({ lead: { ...lead, ...theirs } });
+    expect(result.current.draft).toMatchObject({ source: 'walk_in', interests: ['lhr'] });
+    await act(async () => result.current.save());
+    expect(vi.mocked(updateLead).mock.lastCall?.[0]).toMatchObject({
+      fields: { source: 'walk_in' },
+      expectedUpdatedAt: theirs.updatedAt,
+    });
+  });
+
+  it('a lost answer, discarded: a change found later is not blamed on someone else', async () => {
+    vi.mocked(updateLead)
+      .mockRejectedValueOnce(failure(0))
+      .mockRejectedValueOnce(failure(409, 'record_changed'));
+    const { result } = renderDraft(leadRecord({ source: 'google' }));
+    act(() => result.current.update({ source: 'walk_in' }));
+    await act(async () => result.current.save());
+    expect(result.current.saveState).toBe('unsure');
+    act(() => result.current.discard());
+    expect(result.current.saveState).toBe('idle');
+    act(() => result.current.update({ source: 'referral' }));
+    await act(async () => result.current.save());
+    expect(lastError()[0]).toMatch(/maybe by your own earlier save/);
+  });
+
+  it('a read that shows the lost save landed leaves nothing to try again', async () => {
+    vi.mocked(updateLead).mockRejectedValueOnce(failure(0));
+    const lead = leadRecord({ source: 'google' });
+    const { result, rerender } = renderDraft(lead);
+    act(() => result.current.update({ source: 'walk_in' }));
+    await act(async () => result.current.save());
+    expect(result.current.saveState).toBe('unsure');
+    rerender({
+      lead: { ...lead, source: 'walk_in', updatedAt: '2026-10-05T05:00:00.000Z' },
+    });
+    await waitFor(() => expect(result.current.saveState).toBe('idle'));
+    expect(notify.dismiss).toHaveBeenCalledWith('lead-save-failed');
+  });
+
+  it('a change put back by hand after a lost answer reads the lead again before the note goes', async () => {
+    vi.mocked(updateLead).mockRejectedValueOnce(failure(0));
+    const client = new QueryClient();
+    let read = () => {};
+    const invalidate = vi
+      .spyOn(client, 'invalidateQueries')
+      .mockReturnValue(new Promise<void>((resolve) => (read = resolve)));
+    const { result } = renderHook(() => useLeadDraft(leadRecord({ source: 'google' })), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    act(() => result.current.update({ source: 'walk_in' }));
+    await act(async () => result.current.save());
+    invalidate.mockClear();
+    act(() => result.current.update({ source: 'google' }));
+    expect(invalidate).toHaveBeenCalledOnce();
+    expect(result.current.saveState).toBe('unsure');
+    await act(async () => read());
+    expect(result.current.saveState).toBe('idle');
+  });
+
+  it('another lead starts without the last one’s failed save', async () => {
+    vi.mocked(updateLead).mockRejectedValueOnce(failure(503));
+    const { result, rerender } = renderDraft(leadRecord({ source: 'google' }));
+    act(() => result.current.update({ source: 'walk_in' }));
+    await act(async () => result.current.save());
+    expect(result.current.saveState).toBe('failed');
+    rerender({ lead: leadRecord({ id: 'lead_other000000000000000' }) });
+    await waitFor(() => expect(result.current.saveState).toBe('idle'));
+    expect(notify.dismiss).toHaveBeenCalledWith('lead-save-failed');
   });
 });

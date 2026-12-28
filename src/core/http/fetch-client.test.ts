@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HTTP } from '@/core/config/constants.ts';
 import { clearAccessToken, setAccessToken } from '@/shared/auth/token.ts';
-import { HttpError, isUnauthorized } from '@/shared/errors/HttpError.ts';
+import {
+  HttpError,
+  isOutcomeUnknown,
+  isUnauthorized,
+} from '@/shared/errors/HttpError.ts';
 
 // Full stub — no importOriginal. service.ts sits in an import cycle with this
 // module (service → queryClient → fetch-client → service), and importOriginal
@@ -876,6 +880,28 @@ describe('fetch-client', () => {
       expect(failure).toBeInstanceOf(HttpError);
       expect((failure as HttpError).status).toBe(0);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('a write tried offline says it never left; one sent online may have arrived (bug 4)', async () => {
+      const online = vi.spyOn(navigator, 'onLine', 'get');
+      const failureOf = async () => {
+        fetchMock.mockRejectedValueOnce(new TypeError('network'));
+        return apiClient.post('/x', {}).catch((error: unknown) => error);
+      };
+      online.mockReturnValue(false);
+      expect(isOutcomeUnknown(await failureOf())).toBe(false);
+      online.mockReturnValue(true);
+      expect(isOutcomeUnknown(await failureOf())).toBe(true);
+      online.mockRestore();
+    });
+
+    it('offline, a save or a read answers at once instead of trying three more times (bug 70)', async () => {
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      fetchMock.mockRejectedValue(new TypeError('network'));
+      await expect(apiClient.put('/x', {})).rejects.toMatchObject({ status: 0 });
+      await expect(apiClient.get('/x')).rejects.toMatchObject({ status: 0 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      online.mockRestore();
     });
 
     it('a timeout (AbortError) is not retried (3.3)', async () => {

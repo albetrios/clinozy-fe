@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
 import { pageOf } from '@/core/http/pagination.ts';
-import { queryClient } from '@/core/http/queryClient.ts';
+import { queryClient, readNow } from '@/core/http/queryClient.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -189,7 +189,7 @@ export async function fetchInvoiceTotals(
 
 /** The sheet's clinic and the member's branches — read once and cached. */
 async function sheetOf(branchId: string): Promise<InvoiceSheet> {
-  const sheet = await queryClient.query({
+  const sheet = await readNow(queryClient, {
     queryKey: invoiceQueryKeys.sheet(activeOrganizationId()),
     queryFn: async () => {
       const [organization, branches] = await Promise.all([
