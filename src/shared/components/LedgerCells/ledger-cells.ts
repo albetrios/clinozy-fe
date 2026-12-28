@@ -133,11 +133,16 @@ export function ledgerSubLine(
 
 /**
  * Why an entry can't be changed, or null while it can: a pending credit
- * settled it — "PAY-5601 · From CR-2", it is the credit's (H:5105) — or its
- * day is closed — "PAY-5509 · Day closed" (+ " · edited 2×", `S:87`).
+ * settled it — "PAY-5601 · From CR-2", it is the credit's (H:5105) — a reversal
+ * undid it, so the server refuses both a change and a delete until the reversal is
+ * deleted (`409 already_reversed`) — or its day is closed — "PAY-5509 · Day
+ * closed" (+ " · edited 2×", `S:87`).
  */
 export function ledgerEntryLock(
-  row: Pick<LedgerRow, 'seq' | 'isSettled' | 'pendingCreditSeq' | 'editCount'>,
+  row: Pick<
+    LedgerRow,
+    'seq' | 'isSettled' | 'pendingCreditSeq' | 'editCount' | 'reversedByPaymentId'
+  >,
   t: TFunction,
 ): string | null {
   const ref = displayId.payment(row.seq);
@@ -147,6 +152,7 @@ export function ledgerEntryLock(
       credit: displayId.pendingCredit(row.pendingCreditSeq),
     });
   }
+  if (row.reversedByPaymentId !== null) return t(LEDGER_KEYS.ledger.undoneEntry, { ref });
   if (!row.isSettled) return null;
   return row.editCount > 0
     ? t(LEDGER_KEYS.ledger.dayClosedEdited, { ref, count: row.editCount })

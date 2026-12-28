@@ -66,6 +66,8 @@ export const LEDGER_KEYS = {
     dayClosedEdited: 'ledger.dayClosedEdited',
     /** A settled credit's entry: "PAY-5601 · From CR-2" — it is the credit's (H:5105). */
     creditEntry: 'ledger.creditEntry',
+    /** An entry a live reversal undid: "PAY-5 was already undone · …" — locked until that is deleted. */
+    undoneEntry: 'ledger.undoneEntry',
     /** A refund's or a reversal's row click: its money is another write's — "PAY-9 · …". */
     fixedEntry: 'ledger.fixedEntry',
     /** The ledger's search — the person, the payee or the PAY- number (D81). */

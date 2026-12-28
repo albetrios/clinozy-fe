@@ -77,6 +77,7 @@
     "dayClosedEdited_one": "{{ref}} · Tag abgeschlossen · {{count}}× geändert",
     "dayClosedEdited_other": "{{ref}} · Tag abgeschlossen · {{count}}× geändert",
     "creditEntry": "{{ref}} · Aus {{credit}}",
+    "undoneEntry": "{{ref}} wurde bereits rückgängig gemacht · zum Ändern zuerst die Stornierung löschen",
     "fixedEntry": "{{ref}} · der Betrag lässt sich nicht ändern · zum Rückgängigmachen am selben Tag löschen",
     "search": "Patient, Empfänger oder PAY-Nummer",
     "count_one": "{{count}} Buchung",

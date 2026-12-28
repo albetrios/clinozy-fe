@@ -35,6 +35,8 @@ const DELETE_BLOCK_KEYS: Readonly<Record<string, string>> = {
   day_closed: K.blocked.dayClosed,
   /** A refund already gave this money back: taking it off would leave the invoice below zero. */
   more_than_paid: K.blocked.moreThanPaid,
+  /** Someone undid it meanwhile: its reversal goes first. */
+  already_reversed: LEDGER_KEYS.ledger.undoneEntry,
 };
 
 /** The entry a delete confirm is about, and the due its invoice goes back to. */
@@ -63,7 +65,8 @@ export interface PaymentDeleteConfirmProps {
  * one). The soft delete is optimistic and "PAY-310 removed" — "· invoice
  * balance restored" for such a receipt — offers Undo for 10s (D32, `S:1546`).
  * A refusal (`409 day_closed` — the day closed meanwhile, the entry is reversed instead;
- * `409 more_than_paid` — a refund already gave the money back) closes the confirm, says why in
+ * `409 more_than_paid` — a refund already gave the money back; `409 already_reversed` — a
+ * reversal undid it) closes the confirm, says why in
  * the room's words and refreshes the ledger; any other failure keeps it open.
  */
 export function PaymentDeleteConfirm({

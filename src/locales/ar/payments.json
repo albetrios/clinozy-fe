@@ -85,6 +85,7 @@
     "dayClosedEdited_many": "{{ref}} · اليوم مُقفل · عُدّل {{count}} مرة",
     "dayClosedEdited_other": "{{ref}} · اليوم مُقفل · عُدّل {{count}} مرة",
     "creditEntry": "{{ref}} · من {{credit}}",
+    "undoneEntry": "تم التراجع عن {{ref}} بالفعل · احذف القيد العكسي أولًا لتغييره",
     "fixedEntry": "{{ref}} · لا يمكن تغيير مبلغه · احذفه في يومه للتراجع عنه",
     "search": "مريض أو مستفيد أو رقم PAY-",
     "count_one": "قيد واحد",

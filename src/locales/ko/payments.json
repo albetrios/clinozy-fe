@@ -75,6 +75,7 @@
     "dayClosed": "{{ref}} · 마감된 날",
     "dayClosedEdited_other": "{{ref}} · 마감된 날 · {{count}}회 수정",
     "creditEntry": "{{ref}} · {{credit}}에서",
+    "undoneEntry": "{{ref}}은(는) 이미 취소되었습니다 · 변경하려면 먼저 취소 분개를 삭제하세요",
     "fixedEntry": "{{ref}} · 금액은 바꿀 수 없습니다 · 되돌리려면 당일에 삭제하세요",
     "search": "환자, 수취인 또는 PAY- 번호",
     "count_other": "{{count}}건"

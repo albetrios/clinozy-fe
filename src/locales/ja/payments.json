@@ -75,6 +75,7 @@
     "dayClosed": "{{ref}} · 日締め済み",
     "dayClosedEdited_other": "{{ref}} · 日締め済み · {{count}}回編集",
     "creditEntry": "{{ref}} · {{credit}} から",
+    "undoneEntry": "{{ref}} はすでに取消済みです · 変更するには先に取消の記録を削除してください",
     "fixedEntry": "{{ref}} · 金額は変更できません · 取り消すには当日中に削除してください",
     "search": "患者、支払先、PAY- 番号",
     "count_other": "{{count}} 件"

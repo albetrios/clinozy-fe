@@ -44,7 +44,8 @@ function reverseActions(
  * open day Edit (`payment:update`; a receipt, an expense or a supplier bill — a refund's and a
  * reversal's money is fixed) and Delete (`payment:delete`; the confirm names what the invoice
  * goes back to); on a closed day Reverse (`payment:delete`), once, never on a reversal. A pending
- * credit's entry offers nothing: it is the credit's.
+ * credit's entry offers nothing: it is the credit's; nor does one a reversal undid, until that
+ * reversal is deleted.
  */
 export function useLedgerRowActions({
   onEdit,
