@@ -2,17 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
+import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 import { invoiceRecord } from '@/tests/utils/payments-doubles.ts';
 
 import {
   isVisitBilled,
+  itemsToBill,
   nextSessionNumber,
   owingInvoices,
   rememberedSettings,
   repeatedSession,
-  spendablePackage,
   stepStates,
-  visitBill,
+  visitBill as wholeVisitBill,
 } from './visit-flow.ts';
 
 /** Priya's last laser session — session 3, on her package. */
@@ -113,21 +114,6 @@ describe('rememberedSettings (H:4875)', () => {
   });
 });
 
-describe('spendablePackage', () => {
-  it('is the package while it is active with a session left (the server’s counts)', () => {
-    expect(spendablePackage([PACKAGE], PACKAGE.id)).toBe(PACKAGE);
-  });
-
-  it('is none once used up or expired, for another package, or for no package', () => {
-    expect(
-      spendablePackage([{ ...PACKAGE, status: 'used_up', sessionsLeft: 0 }], PACKAGE.id),
-    ).toBeNull();
-    expect(spendablePackage([{ ...PACKAGE, status: 'expired' }], PACKAGE.id)).toBeNull();
-    expect(spendablePackage([PACKAGE], 'poff_other')).toBeNull();
-    expect(spendablePackage([PACKAGE], null)).toBeNull();
-  });
-});
-
 describe('repeatedSession (H:4875)', () => {
   it('is the last session again at this visit — its settings, areas and team — on its package', () => {
     expect(repeatedSession(LAST, PACKAGE, 'appt_today00000000000000')).toEqual({
@@ -159,6 +145,16 @@ describe('nextSessionNumber', () => {
 });
 
 describe('visitBill (D156)', () => {
+  /** The bill of `sessions` and `invoices`, with nothing bought before and no consultation. */
+  const visitBill = (input: Partial<Parameters<typeof wholeVisitBill>[0]>) =>
+    wholeVisitBill({
+      sessions: [],
+      invoices: [],
+      consultation: { state: 'none', offering: null, invoices: [] },
+      purchases: [],
+      openInvoices: [],
+      ...input,
+    });
   const TODAY = { ...LAST, id: 'trt_today0000000000000000', packageId: null };
   /** An invoice whose one line bills `ids`. */
   const billing = (ids: string[], id = 'invc_visit0000000000000000') => {
@@ -172,7 +168,7 @@ describe('visitBill (D156)', () => {
   it('finds the visit’s invoice by a session its lines bill', () => {
     const other = billing(['trt_other0000000000000000'], 'invc_other0000000000000000');
     const mine = billing([TODAY.id]);
-    expect(visitBill({ sessions: [TODAY], invoices: [other, mine] })).toEqual({
+    expect(visitBill({ sessions: [TODAY], invoices: [other, mine] })).toMatchObject({
       invoices: [mine],
       toBill: [TODAY],
       covered: false,
@@ -216,7 +212,7 @@ describe('visitBill (D156)', () => {
   });
 
   it('lists the sessions still to bill while no invoice carries them', () => {
-    expect(visitBill({ sessions: [TODAY], invoices: [billing([])] })).toEqual({
+    expect(visitBill({ sessions: [TODAY], invoices: [billing([])] })).toMatchObject({
       invoices: [],
       toBill: [TODAY],
       covered: false,
@@ -225,19 +221,85 @@ describe('visitBill (D156)', () => {
 
   it('is covered when a package bought before took every session; empty with none', () => {
     const onPackage = { ...TODAY, isBilled: true, packageId: PACKAGE.id };
-    expect(visitBill({ sessions: [onPackage], invoices: [] })).toEqual({
+    expect(visitBill({ sessions: [onPackage], invoices: [] })).toMatchObject({
       invoices: [],
       toBill: [],
       covered: true,
     });
     // A session of no offering bills nothing — and covers nothing.
-    expect(visitBill({ sessions: [{ ...TODAY, isBilled: null }], invoices: [] })).toEqual(
-      {
-        invoices: [],
-        toBill: [],
-        covered: false,
-      },
-    );
+    expect(
+      visitBill({ sessions: [{ ...TODAY, isBilled: null }], invoices: [] }),
+    ).toMatchObject({
+      invoices: [],
+      toBill: [],
+      covered: false,
+    });
     expect(visitBill({ sessions: [], invoices: [] }).covered).toBe(false);
+  });
+
+  it('counts the consultation’s fee beside the sessions, and its own bill once made (bug 4)', () => {
+    const fee = { offering: offeringRecord({ category: 'consultation' }), invoices: [] };
+    const ready = visitBill({ consultation: { ...fee, state: 'ready' } });
+    expect(itemsToBill(ready)).toBe(1);
+    expect(isVisitBilled(ready)).toBe(false);
+    expect(
+      itemsToBill(
+        visitBill({ sessions: [TODAY], consultation: { ...fee, state: 'ready' } }),
+      ),
+    ).toBe(2);
+    const invoice = invoiceRecord();
+    const billed = visitBill({
+      invoices: [invoice],
+      consultation: { ...fee, state: 'billed', invoices: [invoice] },
+    });
+    expect(billed.invoices).toEqual([invoice]);
+    expect(isVisitBilled(billed)).toBe(true);
+    // One bill with the session and the fee is one bill.
+    const both = billing([TODAY.id]);
+    expect(
+      visitBill({
+        sessions: [{ ...TODAY, isBilled: true }],
+        invoices: [both],
+        consultation: { ...fee, state: 'billed', invoices: [both] },
+      }).invoices,
+    ).toHaveLength(1);
+    expect(isVisitBilled(visitBill({ consultation: { ...fee, state: 'pick' } }))).toBe(
+      false,
+    );
+  });
+
+  it('is not billed while a name off the price list waits, even beside a paid bill (bug 3)', () => {
+    const free = { ...TODAY, id: 'trt_free', offeringId: null, isBilled: null };
+    const bill = visitBill({
+      sessions: [free, { ...TODAY, isBilled: true }],
+      invoices: [billing([TODAY.id])],
+    });
+    expect(bill.unlisted).toEqual([free]);
+    expect(isVisitBilled(bill)).toBe(false);
+  });
+
+  it('tells a treatment billed ahead from a package, and what either still owes (bugs 1, 2)', () => {
+    const single = {
+      ...PACKAGE,
+      id: 'poff_one',
+      sessionsTotal: 1,
+      invoiceId: 'invc_ahead',
+    };
+    const onSingle = { ...TODAY, isBilled: true, packageId: single.id };
+    const owes = invoiceRecord({ id: 'invc_ahead', due: 500 });
+    const other = invoiceRecord({ id: 'invc_unrelated', due: 90 });
+    const bill = visitBill({
+      sessions: [onSingle],
+      purchases: [single, PACKAGE],
+      openInvoices: [other, owes],
+    });
+    expect(bill).toMatchObject({ covered: true, billedAhead: true });
+    expect(owingInvoices(bill)).toEqual([owes]);
+    expect(
+      visitBill({
+        sessions: [{ ...onSingle, packageId: PACKAGE.id }],
+        purchases: [PACKAGE],
+      }).billedAhead,
+    ).toBe(false);
   });
 });

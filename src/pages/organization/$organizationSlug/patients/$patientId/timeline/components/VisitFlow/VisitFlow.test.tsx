@@ -9,6 +9,7 @@ import { moveAppointment } from '@/shared/api/app/appointments-api.ts';
 import type { ClinicalNote } from '@/shared/api/app/clinical-notes-contracts.ts';
 import { listInvoices } from '@/shared/api/app/invoices-api.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
+import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
 import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import {
   approvePrescription,
@@ -36,6 +37,7 @@ import {
   appointmentRow,
   DOCTOR_NISHA,
 } from '@/tests/utils/appointment-doubles.ts';
+import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 import {
   patientFile,
   TEST_CONTACT_ID,
@@ -75,6 +77,8 @@ const world = vi.hoisted(() => ({
   packages: [] as PatientPackageRow[],
   kits: [] as PrescriptionKit[],
   invoices: [] as InvoiceRecord[],
+  openInvoices: [] as InvoiceRecord[],
+  offerings: [] as OfferingRecord[],
   failNotes: false,
 }));
 vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
@@ -85,6 +89,12 @@ vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
     total: world.invoices.length,
     totals: null,
   })),
+  fetchAllInvoices: vi.fn(async () => world.invoices),
+  listOpenInvoices: vi.fn(async () => world.openInvoices),
+}));
+vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchAllOfferings: vi.fn(async () => world.offerings),
 }));
 vi.mock('@/shared/api/app/visits-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -192,12 +202,15 @@ vi.mock('@/shared/api/app/treatments-api.ts', async (importOriginal) => ({
 }));
 vi.mock('@/shared/api/app/patient-packages-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  listPatientPackages: vi.fn(async () => world.packages),
+  listPatientBoughtOfferings: vi.fn(async () =>
+    world.packages.map((row) => ({ ...row, isPackage: row.sessionsTotal > 1 })),
+  ),
 }));
 vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => {
   const { appointmentRow: row } = await import('@/tests/utils/appointment-doubles.ts');
   return {
     ...(await importOriginal<object>()),
+    fetchPersonAppointments: vi.fn(async () => []),
     moveAppointment: vi.fn(async () => {
       world.visit = null;
       return row({ status: 'completed' });
@@ -224,8 +237,20 @@ vi.mock('@/shared/tenancy/my-membership.ts', async (importOriginal) => ({
 const APPOINTMENT_ID = 'appt_priya000000000000000';
 const PACKAGE_ID = 'poff_lhr0000000000000000';
 
+/** The clinic's one consultation, ₹500. */
+const CONSULTATION = offeringRecord({
+  id: 'off_consult00000000000000',
+  name: 'Skin consultation',
+  category: 'consultation',
+  isActive: true,
+  branchIds: [],
+});
+
 /** Priya's visit today — checked in, with Dr. Nisha, for a booking of `type`. */
-function visitOf(overrides: Partial<VisitRecord> = {}, type = 'consultation' as const) {
+function visitOf(
+  overrides: Partial<VisitRecord> = {},
+  type: VisitRecord['booking']['type'] = 'follow_up',
+) {
   return {
     appointmentId: APPOINTMENT_ID,
     booking: appointmentRow({
@@ -361,6 +386,8 @@ beforeEach(() => {
     packages: [],
     kits: [HAIR_FALL_KIT],
     invoices: [],
+    openInvoices: [],
+    offerings: [CONSULTATION],
     failNotes: false,
   });
 });
@@ -762,6 +789,137 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     expect(step('collect')).toHaveTextContent('₹ •••• due');
     expect(screen.getByTestId('visit-flow-collect')).toBeInTheDocument();
     expect(screen.getByTestId('visit-flow-create-invoice')).toBeInTheDocument();
+  });
+
+  it('has the consultation’s fee ready, opens its bill, and shows it once made (bug 4)', async () => {
+    const { user, router, unmount } = await openFlow({
+      visit: visitOf({}, 'consultation'),
+    });
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('1 item ready'));
+    await user.click(screen.getByTestId('visit-flow-create-invoice'));
+    await waitFor(() =>
+      expect(shownLocation(router).search).toMatchObject({
+        type: 'consultation',
+        appointment: APPOINTMENT_ID,
+      }),
+    );
+    expect(notifyMock.info).not.toHaveBeenCalled();
+    unmount();
+    resetPatientFile();
+    world.invoices = [
+      invoiceRecord({ seq: 7, type: 'consultation', date: APPOINTMENT_TODAY, due: 200 }),
+    ];
+    await openFlow({ visit: visitOf({}, 'consultation') });
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('#7'));
+    expect(step('invoice')).toHaveAttribute('data-state', 'done');
+    expect(step('collect')).toHaveTextContent('₹ •••• due');
+    expect(screen.queryByTestId('visit-flow-create-invoice')).not.toBeInTheDocument();
+  });
+
+  it('asks the desk to pick the fee when the price list has several (bug 4)', async () => {
+    world.offerings = [CONSULTATION, { ...CONSULTATION, id: 'off_consultsecond0000000' }];
+    const { user, router } = await openFlow({ visit: visitOf({}, 'consultation') });
+    await waitFor(() =>
+      expect(step('invoice')).toHaveTextContent('Add the consultation fee to the bill'),
+    );
+    await user.click(screen.getByTestId('visit-flow-create-invoice'));
+    await waitFor(() =>
+      expect(shownLocation(router).search).toMatchObject({ type: 'consultation' }),
+    );
+  });
+
+  it('names a treatment off the price list, and opens a bill for it (bug 3)', async () => {
+    world.treatments = [
+      lastSession({
+        id: 'trt_free00000000000000000',
+        appointmentId: APPOINTMENT_ID,
+        name: 'Home facial',
+        offeringId: null,
+        isBilled: null,
+      }),
+    ];
+    const { user, router } = await openFlow();
+    await waitFor(() =>
+      expect(step('invoice')).toHaveTextContent(
+        'Home facial is not on the price list – add it to the bill',
+      ),
+    );
+    expect(step('collect')).toHaveTextContent('Invoice the visit first');
+    await user.click(screen.getByTestId('visit-flow-create-invoice'));
+    await waitFor(() =>
+      expect(shownLocation(router).pathname).toBe('/organization/acme/invoices/create'),
+    );
+    expect(shownLocation(router).search).not.toHaveProperty('appointment');
+  });
+
+  /** A bought offering of the last session's treatment. */
+  const bought = (overrides: Partial<PatientPackageRow>): PatientPackageRow => ({
+    id: PACKAGE_ID,
+    offeringId: 'off_lhr00000000000000000',
+    name: 'Laser hair reduction',
+    sessionsTotal: 4,
+    sessionsUsed: 0,
+    sessionsLeft: 4,
+    status: 'active',
+    validUntil: null,
+    invoiceId: 'invc_ahead000000000000000',
+    createdAt: '2026-09-01T05:00:00.000Z',
+    updatedAt: '2026-09-01T05:00:00.000Z',
+    ...overrides,
+  });
+
+  it('repeats on the renewed package once the last one is used up (bug 5)', async () => {
+    world.notes = [
+      checkNote('pcn_consent', 'Consent signed'),
+      checkNote('pcn_photos', 'Before photos taken'),
+      checkNote('pcn_allergies', 'Allergies & medicines checked'),
+    ];
+    world.treatments = [lastSession({ packageId: PACKAGE_ID, isBilled: true })];
+    world.packages = [
+      bought({ id: 'poff_renewed00000000000000' }),
+      bought({ sessionsUsed: 4, sessionsLeft: 0, status: 'used_up' }),
+    ];
+    const { user } = await openFlow();
+    await waitFor(() =>
+      expect(step('treatment')).toHaveTextContent(
+        'Uses 1 session of Laser hair reduction',
+      ),
+    );
+    await waitFor(() => expect(step('checks')).toHaveAttribute('data-state', 'done'));
+    await user.click(screen.getByTestId('visit-flow-repeat'));
+    await waitFor(() =>
+      expect(vi.mocked(createTreatment).mock.calls[0]?.[0].input.packageId).toBe(
+        'poff_renewed00000000000000',
+      ),
+    );
+  });
+
+  it('says a treatment billed ahead needs no bill, and what that bill still owes (bugs 1, 2)', async () => {
+    world.packages = [
+      bought({ sessionsTotal: 1, sessionsUsed: 1, sessionsLeft: 0, status: 'used_up' }),
+    ];
+    world.treatments = [
+      lastSession({
+        appointmentId: APPOINTMENT_ID,
+        isBilled: true,
+        packageId: PACKAGE_ID,
+      }),
+    ];
+    world.openInvoices = [
+      invoiceRecord({ id: 'invc_ahead000000000000000', due: 300 }),
+      invoiceRecord({ id: 'invc_unrelated0000000000', due: 90 }),
+    ];
+    const { user, router } = await openFlow();
+    await waitFor(() =>
+      expect(step('invoice')).toHaveTextContent('Billed earlier · nothing to bill'),
+    );
+    expect(step('collect')).toHaveTextContent('₹ •••• due');
+    await user.click(screen.getByTestId('visit-flow-collect'));
+    await waitFor(() =>
+      expect(shownLocation(router).search).toMatchObject({
+        invoice: 'invc_ahead000000000000000',
+      }),
+    );
   });
 
   it('is done once the visit’s invoice is paid, and when a package covered every session', async () => {

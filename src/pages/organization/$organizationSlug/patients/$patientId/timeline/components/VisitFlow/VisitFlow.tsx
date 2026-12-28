@@ -34,6 +34,7 @@ import {
 import {
   DARK_BUTTON,
   isVisitBilled,
+  itemsToBill,
   OUTLINE_BUTTON,
   owingInvoices,
   rememberedSettings,
@@ -95,7 +96,13 @@ function StepCard({
           >
             {t(K.steps[step])}
           </h3>
-          <span className="text-muted-foreground truncate text-xs leading-[1.3]">
+          <span
+            className={cn(
+              'text-muted-foreground text-xs leading-[1.3]',
+              // The bill's lines are read in full: what the desk must still add.
+              step === 'invoice' ? 'whitespace-pre-line' : 'truncate',
+            )}
+          >
             {status}
           </span>
         </span>
@@ -115,23 +122,35 @@ function readStatus(t: TFunction, read: VisitFlowRead<unknown>): string | null {
 /** An amount as the flow shows it: "₹ ••••" while the file is masked (Q-F4). */
 type ShowMoney = (rupees: number) => string;
 
+/** What the desk adds to the bill by hand: a consultation to pick, each name off the price list. */
+function billNotes(t: TFunction, bill: VisitBill): string[] {
+  const names = new Set(bill.unlisted.map((session) => session.name));
+  return [
+    ...(bill.consultation.state === 'pick' ? [t(K.invoice.consultation)] : []),
+    ...[...names].map((name) => t(K.invoice.unlisted, { name })),
+  ];
+}
+
 /**
- * Invoice's status: what is ready to bill — also once the visit has an invoice — else the visit's
- * invoices, else why nothing is billed.
+ * Invoice's lines, its status first: what is ready to bill — also once the visit has an invoice —
+ * then what the desk adds by hand; else the visit's invoices, else why nothing is billed.
  */
-function invoiceStatus(t: TFunction, bill: VisitBill, money: ShowMoney): string {
-  if (bill.toBill.length > 0) return t(K.invoice.ready, { count: bill.toBill.length });
+function invoiceLines(t: TFunction, bill: VisitBill, money: ShowMoney): string[] {
+  const ready = itemsToBill(bill);
+  const notes = billNotes(t, bill);
+  if (ready > 0) return [t(K.invoice.ready, { count: ready }), ...notes];
+  if (notes.length > 0) return notes;
   if (bill.invoices.length > 0) {
-    return bill.invoices
-      .map((invoice) =>
-        t(K.invoice.done, {
-          number: displayId.invoiceNumber(invoice.seq),
-          total: money(invoice.total),
-        }),
-      )
-      .join(', ');
+    const made = bill.invoices.map((invoice) =>
+      t(K.invoice.done, {
+        number: displayId.invoiceNumber(invoice.seq),
+        total: money(invoice.total),
+      }),
+    );
+    return [made.join(', ')];
   }
-  return t(bill.covered ? K.invoice.covered : K.invoice.empty);
+  if (bill.billedAhead) return [t(K.invoice.billedEarlier)];
+  return [t(bill.covered ? K.invoice.covered : K.invoice.empty)];
 }
 
 /** Collect's status: what the visit's invoices owe, nothing once all is billed and paid, else wait. */
@@ -163,7 +182,7 @@ function billSteps(
   }
   return {
     status: {
-      invoice: invoiceStatus(t, bill, money),
+      invoice: invoiceLines(t, bill, money).join('\n'),
       collect: collectStatus(t, bill, money),
     },
     done: {

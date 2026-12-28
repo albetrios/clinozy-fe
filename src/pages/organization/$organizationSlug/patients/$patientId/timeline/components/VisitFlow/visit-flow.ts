@@ -5,6 +5,7 @@ import {
   type TreatmentCreateInput,
   type TreatmentRecord,
 } from '@/shared/api/app/treatments-contracts.ts';
+import type { VisitConsultation } from '@/shared/api/app/visit-consultation.ts';
 
 import { VISIT_FLOW_STEPS, type VisitFlowStep } from './visit-flow.constants.ts';
 
@@ -46,50 +47,97 @@ export interface VisitBill {
   /**
    * The visit's invoices, as the list has them: those of the visit's day whose lines bill a session
    * recorded at it — the server links a session to the line that bills it
-   * (`patient_treatment_ids`, B28). A second treatment after the first bill makes a second one.
+   * (`patient_treatment_ids`, B28) — and those that bill its consultation. A second treatment after
+   * the first bill makes a second one.
    */
   invoices: InvoiceRecord[];
   /** The visit's sessions still to bill: of an offering, on no package (`is_billed` false). */
   toBill: TreatmentRecord[];
-  /** Every session the visit billed came out of a package bought before: nothing to bill. */
+  /** The visit's sessions of no offering — a name typed freely: the desk adds them by hand. */
+  unlisted: TreatmentRecord[];
+  /** The consultation the visit was booked for: its fee to bill, billed, or none. */
+  consultation: VisitConsultation;
+  /** Every session the visit billed came out of a purchase made before: nothing to bill. */
   covered: boolean;
+  /** Covered by single treatments billed ahead, not by a package. */
+  billedAhead: boolean;
+  /** The invoices of those purchases that still owe. */
+  owingBefore: InvoiceRecord[];
 }
 
 /**
  * The visit's bill from its sessions (done at its booking) and the patient's invoices of its day:
- * every invoice whose lines carry one of the sessions, the sessions still to bill, and whether a
- * package covered them all.
+ * every invoice whose lines carry one of the sessions or its consultation, what is still to bill,
+ * and whether purchases made before covered it all — with what those still owe.
  */
 export function visitBill({
   sessions,
   invoices,
+  consultation,
+  purchases,
+  openInvoices,
 }: {
   sessions: readonly TreatmentRecord[];
   invoices: readonly InvoiceRecord[];
+  consultation: VisitConsultation;
+  /** The patient's bought offerings — the ones the sessions spent name the invoice that sold them. */
+  purchases: readonly PatientPackageRow[];
+  /** The patient's invoices that still owe. */
+  openInvoices: readonly InvoiceRecord[];
 }): VisitBill {
   const ids = new Set(sessions.map((session) => session.id));
   const billed = invoices.filter((candidate) =>
     candidate.items.some((line) => line.treatmentIds.some((id) => ids.has(id))),
   );
+  const known = new Set(billed.map((invoice) => invoice.id));
+  billed.push(...consultation.invoices.filter((invoice) => !known.has(invoice.id)));
+  const spent = purchases.filter((row) =>
+    sessions.some((session) => session.packageId === row.id),
+  );
   const toBill = sessions.filter((session) => session.isBilled === false);
+  const covered =
+    billed.length === 0 &&
+    toBill.length === 0 &&
+    sessions.some((session) => session.isBilled === true);
   return {
     invoices: billed,
     toBill,
-    covered:
-      billed.length === 0 &&
-      toBill.length === 0 &&
-      sessions.some((session) => session.isBilled === true),
+    unlisted: sessions.filter((session) => session.isBilled === null),
+    consultation,
+    covered,
+    billedAhead:
+      covered && spent.length > 0 && spent.every((row) => row.sessionsTotal === 1),
+    owingBefore: openInvoices.filter(
+      (invoice) =>
+        spent.some((row) => row.invoiceId === invoice.id) &&
+        !billed.some((visitInvoice) => visitInvoice.id === invoice.id),
+    ),
   };
 }
 
-/** Whether the visit is billed: nothing left to bill, and an invoice or a package took it all. */
-export function isVisitBilled(bill: VisitBill): boolean {
-  return bill.toBill.length === 0 && (bill.invoices.length > 0 || bill.covered);
+/** How many items "Create invoice from visit" fills in: the sessions still to bill and the fee. */
+export function itemsToBill(bill: VisitBill): number {
+  return bill.toBill.length + (bill.consultation.state === 'ready' ? 1 : 0);
 }
 
-/** The visit's invoices that still owe — Collect takes them one at a time, the oldest first. */
+/** Whether the visit is billed: nothing left to bill, and an invoice or a purchase took it all. */
+export function isVisitBilled(bill: VisitBill): boolean {
+  return (
+    itemsToBill(bill) === 0 &&
+    bill.unlisted.length === 0 &&
+    bill.consultation.state !== 'pick' &&
+    (bill.invoices.length > 0 || bill.covered)
+  );
+}
+
+/**
+ * The invoices behind the visit that still owe — its own and those that sold what it used —
+ * Collect takes them one at a time, the oldest first.
+ */
 export function owingInvoices(bill: VisitBill): InvoiceRecord[] {
-  return bill.invoices.filter((invoice) => invoice.due > 0).sort((a, b) => a.seq - b.seq);
+  return [...bill.owingBefore, ...bill.invoices]
+    .filter((invoice) => invoice.due > 0)
+    .sort((a, b) => a.seq - b.seq);
 }
 
 /**
@@ -104,19 +152,6 @@ export function rememberedSettings(treatment: TreatmentRecord | null): string {
     .join(' · ');
 }
 
-/** A package the next session can spend: active, with a session left (the server's counts). */
-export function spendablePackage(
-  packages: readonly PatientPackageRow[],
-  packageId: string | null,
-): PatientPackageRow | null {
-  if (!packageId) return null;
-  return (
-    packages.find(
-      (row) => row.id === packageId && row.status === 'active' && row.sessionsLeft > 0,
-    ) ?? null
-  );
-}
-
 /** The session after `last`, as the client numbers one off a package (at most the API's 999). */
 export function nextSessionNumber(last: Pick<TreatmentRecord, 'sessionNumber'>): number {
   return Math.min(last.sessionNumber + 1, TREATMENT_LIMITS.session.max);
@@ -124,7 +159,7 @@ export function nextSessionNumber(last: Pick<TreatmentRecord, 'sessionNumber'>):
 
 /**
  * "⚡ Repeat" (H:4875): the last session again at this visit, with its settings, areas and team —
- * on its package while that package can still spend a session (the server then numbers it and
+ * on the purchase that can still spend one (`purchaseToSpend`; the server then numbers it and
  * takes its offering), else as its next session. Aftercare follows the last session's.
  */
 export function repeatedSession(
