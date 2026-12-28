@@ -198,6 +198,19 @@ function fileUnder(form: InvoiceForm, branchId: string | undefined): boolean {
   return true;
 }
 
+/** Whether a bill is as it opened: its type and patient, and no line named yet. */
+function isUntouched(
+  form: InvoiceForm,
+  opened: Pick<VisitPrefillInput, 'type' | 'patientId'>,
+  now: Pick<VisitPrefillInput, 'type' | 'patientId'>,
+): boolean {
+  return (
+    now.type === opened.type &&
+    now.patientId === opened.patientId &&
+    namedLines(form.getValues('items')).length === 0
+  );
+}
+
 /** A visit's bill as lines: its sessions still to bill, and its consultation while that is ready. */
 function prefilledLines({
   sessions,
@@ -267,11 +280,7 @@ export function useVisitPrefill(
   useEffect(() => {
     if (!(sessions && settled && listed) || filledRef.current) return;
     const opened = openedRef.current;
-    const untouched =
-      type === opened.type &&
-      patientId === opened.patientId &&
-      namedLines(form.getValues('items')).length === 0;
-    if (!untouched) {
+    if (!isUntouched(form, opened, { type, patientId })) {
       filledRef.current = true;
       return;
     }

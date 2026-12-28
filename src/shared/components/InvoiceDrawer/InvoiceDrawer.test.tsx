@@ -851,7 +851,6 @@ describe('InvoiceDrawer — Quick fill on clinozy-be', () => {
 /** The visit "Create invoice from visit" bills (D156). */
 const VISIT_ID = 'appt_kavya0000000000000000';
 
-/** A session done at the visit, of `offeringId`, still to bill (`is_billed` false). */
 /** The visit the drawer bills: the patient's booking of today, checked in. */
 function bookVisit(overrides: Partial<AppointmentRow> = {}) {
   const visit = appointmentRow({
@@ -869,6 +868,7 @@ function bookVisit(overrides: Partial<AppointmentRow> = {}) {
   vi.mocked(fetchPersonAppointments).mockReset().mockResolvedValue([visit]);
 }
 
+/** A session done at the visit, of `offeringId`, still to bill (`is_billed` false). */
 function sessionToBill(id: string, offeringId: string, name: string): TreatmentRecord {
   return {
     id,
@@ -955,6 +955,16 @@ describe('InvoiceDrawer — Create invoice from visit (?appointment=, D156)', ()
     offeringId: TEST_PEEL_ID,
     qty: 1,
     treatmentIds: [PEEL_SESSION.id],
+  });
+
+  it('opens on the treatment with its price (fix-visit-bill bug 3, D25)', async () => {
+    signIn();
+    vi.mocked(listVisitTreatmentsToBill).mockResolvedValue([PEEL_SESSION]);
+    visitDrawer();
+    const drawer = await panel();
+    await waitFor(() => expect(previewed()?.items).toEqual([PEEL_LINE]));
+    expect(drawer).toHaveTextContent('Research Peel');
+    await waitFor(() => expect(drawer).toHaveTextContent('Bill ₹1,947'));
   });
 
   it('adds the booked consultation after the sessions, named on a clinic invoice', async () => {
