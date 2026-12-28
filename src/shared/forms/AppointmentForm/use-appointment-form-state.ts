@@ -11,6 +11,7 @@ import type {
   AppointmentStaff,
   AppointmentTreatment,
 } from '@/shared/api/app/appointments-contracts.ts';
+import { consultationFeeOf } from '@/shared/api/app/visit-consultation.ts';
 import { defaultBranchId } from '@/shared/app/app-branch.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import {
@@ -20,6 +21,7 @@ import {
 } from '@/shared/hooks/useAppointments/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useContact } from '@/shared/hooks/useContacts/index.ts';
+import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useTeamDirectory } from '@/shared/hooks/useTeamDirectory/index.ts';
 
@@ -85,6 +87,8 @@ export interface AppointmentFormState {
   staff: readonly AppointmentStaff[];
   /** The clinic's active treatments ("From offerings"). */
   treatments: readonly AppointmentTreatment[];
+  /** Checkout cannot tell which consultation to bill at the branch — false while that loads. */
+  picksConsultation: boolean;
   branchId: string | null;
   isPatient: boolean;
   saved: SavedSlot | null;
@@ -229,10 +233,13 @@ function useDraftSession({
 function useCatalogs() {
   const team = useTeamDirectory();
   const treatments = useBookableTreatments();
+  // The same cache entry as the treatments, whole.
+  const offerings = useOfferings({ staleTime: 5 * 60_000 });
   return {
     staff: team.members,
     staffFetched: !team.isPending,
     treatments: treatments.data ?? NO_TREATMENTS,
+    offerings: offerings.data,
   };
 }
 
@@ -370,6 +377,14 @@ export function useAppointmentFormState(
     dirty: session !== null && isDraftDirty(draft, session.start),
     staff: catalogs.staff,
     treatments: catalogs.treatments,
+    picksConsultation:
+      catalogs.offerings !== undefined &&
+      branch.branchId !== null &&
+      consultationFeeOf({
+        offeringId: draft.offeringId,
+        branchId: branch.branchId,
+        offerings: catalogs.offerings,
+      }) === null,
     branchId: branch.branchId,
     saved: savedOf(row),
     edit: mode === 'edit',

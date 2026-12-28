@@ -13,6 +13,12 @@ vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
   fetchInvoice: vi.fn(),
   fetchInvoicePresets: vi.fn(),
   fetchInvoiceTotals: vi.fn(),
+  fetchAllInvoices: vi.fn(),
+}));
+vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchAppointment: vi.fn(),
+  fetchPersonAppointments: vi.fn(),
 }));
 vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -53,11 +59,17 @@ vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => ({
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
 import type { Role } from '@/shared/api/app/app-schema.ts';
+import {
+  fetchAppointment,
+  fetchPersonAppointments,
+} from '@/shared/api/app/appointments-api.ts';
+import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
 import * as branchesApi from '@/shared/api/app/branches-api.ts';
 import { fetchTeamDirectory } from '@/shared/api/app/directory-api.ts';
 import {
   createInvoice,
   deleteInvoice,
+  fetchAllInvoices,
   fetchInvoice,
   fetchInvoicePresets,
   fetchInvoiceTotals,
@@ -91,6 +103,7 @@ import { useUIStore } from '@/shared/store/useUIStore/index.ts';
 import { findMyMembershipId } from '@/shared/tenancy/my-membership.ts';
 import { holdPreset } from '@/tests/utils/app-preset-codes.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
+import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import {
   INVOICE_TEST_BRANCHES,
@@ -331,7 +344,9 @@ beforeEach(() => {
   vi.mocked(fetchTeamDirectory).mockResolvedValue(INVOICE_TEST_TEAM);
   vi.mocked(findMyMembershipId).mockResolvedValue(TEST_MONEY_AUTHOR_ID);
   vi.mocked(fetchPlan).mockResolvedValue({ suggestions: [], planTotal: 0 });
-  vi.mocked(listVisitTreatmentsToBill).mockResolvedValue([]);
+  vi.mocked(listVisitTreatmentsToBill).mockReset().mockResolvedValue([]);
+  vi.mocked(fetchAllInvoices).mockReset().mockResolvedValue([]);
+  bookVisit({ type: 'treatment' });
   vi.mocked(fetchInvoicePresets).mockResolvedValue({
     packages: [],
     lastByType: {},
@@ -837,6 +852,23 @@ describe('InvoiceDrawer — Quick fill on clinozy-be', () => {
 const VISIT_ID = 'appt_kavya0000000000000000';
 
 /** A session done at the visit, of `offeringId`, still to bill (`is_billed` false). */
+/** The visit the drawer bills: the patient's booking of today, checked in. */
+function bookVisit(overrides: Partial<AppointmentRow> = {}) {
+  const visit = appointmentRow({
+    id: VISIT_ID,
+    contactId: TEST_MONEY_CONTACT_ID,
+    patientId: TEST_MONEY_PATIENT_ID,
+    branchId: TEST_MONEY_BRANCH_ID,
+    date: '2026-10-10',
+    createdAt: '2026-10-08T08:00:00.000Z',
+    status: 'checked_in',
+    checkedInAt: '2026-10-10T04:00:00.000Z',
+    ...overrides,
+  });
+  vi.mocked(fetchAppointment).mockReset().mockResolvedValue(visit);
+  vi.mocked(fetchPersonAppointments).mockReset().mockResolvedValue([visit]);
+}
+
 function sessionToBill(id: string, offeringId: string, name: string): TreatmentRecord {
   return {
     id,
@@ -902,6 +934,151 @@ describe('InvoiceDrawer — Create invoice from visit (?appointment=, D156)', ()
     renderCreate({ patientId: TEST_MONEY_PATIENT_ID });
     await panel();
     expect(listVisitTreatmentsToBill).not.toHaveBeenCalled();
+    expect(fetchAppointment).not.toHaveBeenCalled();
+  });
+
+  const PEEL_SESSION = sessionToBill(
+    'trt_peelone00000000000000',
+    TEST_PEEL_ID,
+    'Research Peel',
+  );
+  const visitDrawer = (type?: 'clinic' | 'consultation') =>
+    renderCreate({ patientId: TEST_MONEY_PATIENT_ID, appointmentId: VISIT_ID, type });
+  const previewed = () => vi.mocked(previewInvoice).mock.lastCall?.[0];
+  const FEE_LINE = expect.objectContaining({
+    offeringId: TEST_CONSULTATION_ID,
+    qty: 1,
+    discountPct: 0,
+    treatmentIds: [],
+  });
+  const PEEL_LINE = expect.objectContaining({
+    offeringId: TEST_PEEL_ID,
+    qty: 1,
+    treatmentIds: [PEEL_SESSION.id],
+  });
+
+  it('adds the booked consultation after the sessions, named on a clinic invoice', async () => {
+    signIn();
+    bookVisit({ type: 'consultation' });
+    vi.mocked(listVisitTreatmentsToBill).mockResolvedValue([PEEL_SESSION]);
+    const user = setUser();
+    visitDrawer();
+    await waitFor(() => expect(previewed()?.items).toEqual([PEEL_LINE, FEE_LINE]));
+    expect(previewed()?.type).toBe('clinic');
+    await user.click(await screen.findByTestId('invoice-drawer-step-items-trigger'));
+    expect(await screen.findByTestId('invoice-drawer-items')).toHaveTextContent(
+      'Consultation',
+    );
+  });
+
+  it('bills the consultation alone on a consultation invoice, saved once', async () => {
+    signIn();
+    bookVisit({ type: 'consultation' });
+    const user = setUser();
+    const { onCreated } = visitDrawer('consultation');
+    await waitFor(() => expect(previewed()?.items).toEqual([FEE_LINE]));
+    await waitFor(() => expect(totals('bill')).toHaveTextContent('500'));
+    await user.click(screen.getByTestId('invoice-drawer-save'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
+    expect(vi.mocked(createInvoice).mock.lastCall?.[0].input).toMatchObject({
+      type: 'consultation',
+      items: [FEE_LINE],
+    });
+  });
+
+  it('turns a consultation invoice into a clinic one when a session is there too', async () => {
+    signIn();
+    bookVisit({ type: 'consultation' });
+    vi.mocked(listVisitTreatmentsToBill).mockResolvedValue([PEEL_SESSION]);
+    visitDrawer('consultation');
+    await waitFor(() => expect(previewed()?.items).toEqual([PEEL_LINE, FEE_LINE]));
+    expect(previewed()?.type).toBe('clinic');
+  });
+
+  it('leaves out a consultation another bill has', async () => {
+    signIn();
+    bookVisit({ type: 'consultation' });
+    vi.mocked(fetchAllInvoices).mockResolvedValue([invoiceRecord()]);
+    vi.mocked(listVisitTreatmentsToBill).mockResolvedValue([PEEL_SESSION]);
+    visitDrawer();
+    await waitFor(() => expect(previewed()?.items).toEqual([PEEL_LINE]));
+  });
+
+  it('waits for the consultation, and leaves a line added meanwhile as it is', async () => {
+    signIn();
+    bookVisit({ type: 'consultation' });
+    vi.mocked(listVisitTreatmentsToBill).mockResolvedValue([PEEL_SESSION]);
+    let answer: (rows: []) => void = vi.fn();
+    vi.mocked(fetchAllInvoices).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const user = setUser();
+    visitDrawer();
+    await quickAdd(user, 'lhr');
+    await waitFor(() =>
+      expect(previewed()?.items).toEqual([
+        expect.objectContaining({ offeringId: TEST_LHR_ID }),
+      ]),
+    );
+    const asked = vi.mocked(previewInvoice).mock.calls.length;
+    answer([]);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(vi.mocked(previewInvoice).mock.calls).toHaveLength(asked);
+  });
+
+  it('still bills the sessions for a member who may not read the booking', async () => {
+    signIn();
+    vi.mocked(fetchAppointment).mockRejectedValue(
+      refusal(403, { reason: 'missing_permission' }),
+    );
+    vi.mocked(listVisitTreatmentsToBill).mockResolvedValue([PEEL_SESSION]);
+    visitDrawer();
+    await waitFor(() => expect(previewed()?.items).toEqual([PEEL_LINE]));
+  });
+
+  it('creates nothing when the consultation was billed meanwhile, until its line goes', async () => {
+    signIn();
+    bookVisit({ type: 'consultation' });
+    const user = setUser();
+    const { onCreated } = visitDrawer('consultation');
+    await waitFor(() => expect(previewed()?.items).toEqual([FEE_LINE]));
+    await waitFor(() => expect(totals('bill')).toHaveTextContent('500'));
+    vi.mocked(createInvoice).mockClear();
+    vi.mocked(fetchAllInvoices).mockResolvedValue([invoiceRecord()]);
+    await user.click(screen.getByTestId('invoice-drawer-save'));
+    await waitFor(() =>
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        'A treatment on this invoice was billed meanwhile · remove it and save again',
+      ),
+    );
+    expect(createInvoice).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('invoice-drawer-items')).toHaveTextContent(
+      'Consultation',
+    );
+  });
+
+  it('says nothing was saved when the consultation cannot be read again', async () => {
+    signIn();
+    bookVisit({ type: 'consultation' });
+    const user = setUser();
+    visitDrawer('consultation');
+    await waitFor(() => expect(previewed()?.items).toEqual([FEE_LINE]));
+    await waitFor(() => expect(totals('bill')).toHaveTextContent('500'));
+    vi.mocked(createInvoice).mockClear();
+    vi.mocked(fetchAllInvoices).mockRejectedValue(
+      new HttpError('offline', 0, '/app/invoices', 'GET'),
+    );
+    await user.click(screen.getByTestId('invoice-drawer-save'));
+    await waitFor(() =>
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        'Couldn’t save · connection dropped. Everything you entered is still here.',
+        expect.objectContaining({ id: 'invoice-save-failed' }),
+      ),
+    );
+    expect(createInvoice).not.toHaveBeenCalled();
   });
 });
 
@@ -1122,6 +1299,16 @@ describe('InvoiceDrawer — Edit invoice on clinozy-be', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(onDeleted).not.toHaveBeenCalled();
     expect(notifyMock.undo).not.toHaveBeenCalled();
+  });
+
+  it('names and prices a consultation line on a saved clinic invoice', async () => {
+    signIn();
+    const user = setUser();
+    renderEdit(invoiceDetail(invoiceRecord({ type: 'clinic' })));
+    await user.click(await screen.findByTestId('invoice-drawer-step-items-trigger'));
+    const items = await screen.findByTestId('invoice-drawer-items');
+    expect(items).toHaveTextContent('Consultation');
+    await waitFor(() => expect(items).toHaveTextContent('500'));
   });
 });
 

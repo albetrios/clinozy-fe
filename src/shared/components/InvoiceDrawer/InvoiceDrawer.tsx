@@ -108,7 +108,8 @@ export interface InvoiceCreatePrefill {
   prescriptionId?: string | null;
   /**
    * `?appointment=` — the visit flow's "Create invoice from visit" (D156): the visit's sessions
-   * still to bill as lines, one per offering, each carrying the sessions it bills.
+   * still to bill as lines, one per offering, each carrying the sessions it bills, and its
+   * consultation while no bill has it.
    */
   appointmentId?: string | null;
   /**
@@ -413,10 +414,11 @@ function useSessionParts(
     patientId: reads.patientId,
     catalog: reads.catalog.items,
   });
-  useVisitPrefill(form, {
+  const visit = useVisitPrefill(form, {
     patientId: reads.patientId,
     appointmentId: input.appointmentId,
-    catalog: reads.catalog.items,
+    type: values.type,
+    catalog: reads.catalog,
   });
   useBranchPrefill(form, branchId);
   const team = useTeamPrefill({
@@ -470,6 +472,7 @@ function useSessionParts(
     figures: money.figures,
     refusedRows: preview.refusedRows,
     floorVisible: access.floorVisible,
+    billedMeanwhile: visit.billedMeanwhile,
     onStep,
     onStale: newRecord ? undefined : () => void session.reload(),
     onDone: (outcome) => {

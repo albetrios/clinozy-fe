@@ -56,6 +56,8 @@ export interface AppointmentDetailsProps {
   staff: readonly AppointmentStaff[];
   /** The clinic's active treatments ("From offerings"). */
   treatments: readonly AppointmentTreatment[];
+  /** Checkout cannot tell which consultation to bill: the line under Type says to pick it. */
+  picksConsultation?: boolean;
   /** View only — every control inert. */
   disabled: boolean;
   idPrefix: string;
@@ -68,13 +70,19 @@ export interface AppointmentDetailsProps {
 function TypeField({
   draft,
   onChange,
+  picksConsultation,
   disabled,
-}: Pick<AppointmentDetailsProps, 'draft' | 'onChange' | 'disabled'>) {
+}: Pick<
+  AppointmentDetailsProps,
+  'draft' | 'onChange' | 'picksConsultation' | 'disabled'
+>) {
   const { t } = useTranslation(APPOINTMENT_FORM_NS);
-  const line =
-    draft.type === 'treatment' || draft.type === 'package_session'
-      ? null
-      : t(K.typeLines[draft.type]);
+  const lineOf = () => {
+    if (draft.type === 'treatment' || draft.type === 'package_session') return null;
+    const picks = draft.type === 'consultation' && picksConsultation;
+    return t(K.typeLines[picks ? 'consultationPick' : draft.type]);
+  };
+  const line = lineOf();
   return (
     <StepField label={t(K.type)}>
       <DrawerChips
@@ -247,6 +255,7 @@ export function AppointmentDetails({
   onChange,
   staff,
   treatments,
+  picksConsultation,
   disabled,
   idPrefix,
 }: AppointmentDetailsProps) {
@@ -254,7 +263,12 @@ export function AppointmentDetails({
   const tone = serviceTone({ serviceLabel: draft.serviceLabel, type: draft.type });
   return (
     <div className="flex flex-col gap-4">
-      <TypeField draft={draft} onChange={onChange} disabled={disabled} />
+      <TypeField
+        draft={draft}
+        onChange={onChange}
+        picksConsultation={picksConsultation}
+        disabled={disabled}
+      />
       {draft.type === 'treatment' ? (
         <TreatmentField
           draft={draft}

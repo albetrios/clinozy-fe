@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import {
+  INVOICE_TEST_OFFERINGS,
+  TEST_CONSULTATION_ID,
+} from '@/tests/utils/invoice-doubles.ts';
 import { offeringRecord, offerRecord } from '@/tests/utils/offering-doubles.ts';
 
 import {
@@ -10,6 +14,7 @@ import {
   offerChangeOf,
   OFFERING_DEFAULTS,
   offeringChangeOf,
+  offeringsFor,
 } from './offerings-contracts.ts';
 
 /** A refusal as the fetch client raises it. */
@@ -64,5 +69,25 @@ describe('what a change sends', () => {
         offeringIds: offerRecord().offeringIds,
       }),
     ).toBeNull();
+  });
+});
+
+describe('what an invoice lists (KICKOFF §6.9 Items)', () => {
+  it('lists active offerings of the type: consultations alone for a consultation invoice', () => {
+    const inactive = offeringRecord({ id: 'off_gone', name: 'Gone', isActive: false });
+    const clinic = offeringsFor([...INVOICE_TEST_OFFERINGS, inactive], 'clinic', null);
+    expect(clinic.map((row) => row.name)).toEqual(['Research Peel', 'LHR Full Face']);
+    expect(
+      offeringsFor(INVOICE_TEST_OFFERINGS, 'consultation', null).map((row) => row.id),
+    ).toEqual([TEST_CONSULTATION_ID]);
+  });
+
+  it('lists only what a branch sells once one is picked', () => {
+    const elsewhere = offeringsFor(
+      [offeringRecord({ branchIds: ['brn_other'] })],
+      'clinic',
+      'brn_this',
+    );
+    expect(elsewhere).toEqual([]);
   });
 });

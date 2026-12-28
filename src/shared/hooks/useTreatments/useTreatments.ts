@@ -53,6 +53,8 @@ export function useVisitTreatmentsToBill(
     ),
     queryFn: () => listVisitTreatmentsToBill(patientId ?? '', appointmentId ?? ''),
     enabled: Boolean(patientId) && Boolean(appointmentId) && organizationId !== null,
+    // A bill starts from it: another desk may have billed a session since the last read.
+    staleTime: 0,
   });
 }
 

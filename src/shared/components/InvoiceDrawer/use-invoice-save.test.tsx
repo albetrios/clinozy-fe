@@ -160,6 +160,7 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
     floorVisible = false,
     stock,
     onStale,
+    billedMeanwhile,
   }: {
     values: InvoiceFormValues;
     invoice?: InvoiceRecord | null;
@@ -169,6 +170,7 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
     floorVisible?: boolean;
     stock?: number | null;
     onStale?: () => void;
+    billedMeanwhile?: () => Promise<boolean>;
   }) {
     const onStep = vi.fn();
     const onDone = vi.fn();
@@ -187,6 +189,7 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
             figures: drawerFigures,
             refusedRows,
             floorVisible,
+            billedMeanwhile,
             onStep,
             onStale,
             onDone,
@@ -655,6 +658,67 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
       expect(options.action.label).toBe('Reload');
       options.action.onClick();
       expect(onStale).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('the visit’s consultation, looked up again (D4)', () => {
+    const keys = () =>
+      invoicesApi.createInvoice.mock.calls.map(
+        ([sent]) => (sent as { idempotencyKey: string }).idempotencyKey,
+      );
+
+    it('creates nothing once another bill has it, says so on the items, and keeps the form', async () => {
+      const { result, onStep, onDone } = render({
+        values: clinicInvoice(),
+        billedMeanwhile: vi.fn().mockResolvedValue(true),
+      });
+      await act(() => result.current.drawer.save());
+      expect(invoicesApi.createInvoice).not.toHaveBeenCalled();
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        'A treatment on this invoice was billed meanwhile · remove it and save again',
+      );
+      expect(onStep).toHaveBeenCalledWith('items');
+      expect(onDone).not.toHaveBeenCalled();
+      expect(result.current.drawer.saveState).toBe('idle');
+      expect(result.current.form.getValues('items')).toHaveLength(3);
+    });
+
+    it('does not ask again after a lost answer: the retry replays its own bill', async () => {
+      const billedMeanwhile = vi
+        .fn()
+        .mockResolvedValueOnce(false)
+        .mockResolvedValue(true);
+      invoicesApi.createInvoice
+        .mockRejectedValueOnce(new HttpError('gone', 0, '/app/invoices', 'POST'))
+        .mockResolvedValueOnce(savedAs(invoiceRecord()));
+      const { result, onDone } = render({ values: clinicInvoice(), billedMeanwhile });
+      await act(() => result.current.drawer.save());
+      expect(result.current.drawer.saveState).toBe('unsure');
+      await act(() => result.current.drawer.save());
+      expect(onDone).toHaveBeenCalledOnce();
+      expect(billedMeanwhile).toHaveBeenCalledOnce();
+      expect(new Set(keys()).size).toBe(1);
+    });
+
+    it('asks again after a refusal: nothing was saved', async () => {
+      const billedMeanwhile = vi.fn().mockResolvedValue(false);
+      invoicesApi.createInvoice
+        .mockRejectedValueOnce(conflict('day_closed'))
+        .mockResolvedValueOnce(savedAs(invoiceRecord()));
+      const { result } = render({ values: clinicInvoice(), billedMeanwhile });
+      await act(() => result.current.drawer.save());
+      await act(() => result.current.drawer.save());
+      expect(billedMeanwhile).toHaveBeenCalledTimes(2);
+    });
+
+    it('never asks for an edit', async () => {
+      const billedMeanwhile = vi.fn().mockResolvedValue(true);
+      const invoice = invoiceRecord();
+      invoicesApi.updateInvoice.mockResolvedValue(savedAs(invoice));
+      const { result } = render({ values: clinicInvoice(), invoice, billedMeanwhile });
+      await act(() => result.current.drawer.save());
+      expect(billedMeanwhile).not.toHaveBeenCalled();
+      expect(invoicesApi.updateInvoice).toHaveBeenCalledOnce();
     });
   });
 });

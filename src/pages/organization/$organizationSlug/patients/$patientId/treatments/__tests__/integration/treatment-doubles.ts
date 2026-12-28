@@ -130,7 +130,7 @@ export const TEAM: DirectoryMember[] = [
 export const PEEL_ID = 'off_peel000000000000000000';
 
 /** The clinic's active treatments — the name chips. */
-export const BOOKABLE_TREATMENTS: AppointmentTreatment[] = [
+const BOOKABLE_TREATMENTS: AppointmentTreatment[] = [
   {
     id: PEEL_ID,
     name: 'Underarm Peel',

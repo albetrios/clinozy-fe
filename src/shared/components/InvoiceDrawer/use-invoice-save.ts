@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { useRef } from 'react';
 import type { FieldPath, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -8,7 +9,11 @@ import type {
 } from '@/shared/api/app/invoices-contracts.ts';
 import { PATIENT_DRAWER_KEYS } from '@/shared/components/PatientDrawer/patient-drawer.constants.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
-import type { HttpError } from '@/shared/errors/HttpError.ts';
+import {
+  HttpError,
+  isClientRefusal,
+  isOutcomeUnknown,
+} from '@/shared/errors/HttpError.ts';
 import {
   contactFieldsOf,
   emptyContactValue,
@@ -115,6 +120,16 @@ const CONFLICTS: ReadonlyMap<
 ]);
 
 /**
+ * The visit's consultation was billed since the drawer opened: nothing is sent. The server names
+ * no booking on a bill, so it cannot refuse this itself — it reads as its own refusal of a
+ * treatment billed meanwhile.
+ */
+const consultationBilled = () =>
+  new HttpError('Consultation billed meanwhile', 409, '/app/invoices', 'POST', {
+    error: { reason: 'treatment_billed' },
+  });
+
+/**
  * What a party with no contact yet still lacks, as a message key: an invoice's patient still
  * being read — or a sale's new customer, whose contact the save writes once it has a mobile.
  */
@@ -142,6 +157,8 @@ export interface UseInvoiceSaveOptions {
   refusedRows: readonly number[];
   /** The member sees the lowest price: the refusal names it. */
   floorVisible: boolean;
+  /** Whether another bill has the visit's consultation by now — asked just before a create. */
+  billedMeanwhile?: (values: InvoiceFormValues) => Promise<boolean>;
   /** Open a step — the one holding the field a check or the server named. */
   onStep: (step: InvoiceStepId) => void;
   /** Read the invoice again after a stale save (`409 record_changed`). */
@@ -220,7 +237,8 @@ export function belowLowestMessage({
  * missing patient opens its step first (the drawer's steps); then "Add at least one item" (the
  * Items step opens), a new customer's mobile, "Paid ₹X is more than the bill ₹Y" (an invoice's
  * bill is the server's preview), a new sale's stock — "Only 3 of Glycolac Cream in stock" — and
- * a line the preview found under its lowest price. Then `POST /app/invoices` (with "Paid now"),
+ * a line the preview found under its lowest price. A visit's consultation is looked up again, so a
+ * fee billed meanwhile is not billed twice (D4). Then `POST /app/invoices` (with "Paid now"),
  * `PATCH /app/invoices/:id` (what changed, with the read's `updated_at`) or the Medical room's
  * sale write (a new customer's contact saved first, `POST /app/contacts`); a refusal keeps the
  * draft: a field the server names goes on its field (`items/<n>` on its row), a `409` reason is
@@ -237,6 +255,7 @@ export function useInvoiceSave({
   figures,
   refusedRows,
   floorVisible,
+  billedMeanwhile,
   onStep,
   onStale,
   onDone,
@@ -248,6 +267,8 @@ export function useInvoiceSave({
   const update = useUpdateInvoice({ notifyOnError: false });
   const createContact = useCreateContact({ notifyOnError: false });
   const rows = form.getValues('items');
+  /** A create went out and its answer never came: the invoice may be saved. */
+  const unanswered = useRef(false);
 
   const check = (
     values: InvoiceFormValues,
@@ -309,6 +330,24 @@ export function useInvoiceSave({
     return contact.id;
   };
 
+  /**
+   * Bill it — unless the visit's consultation was billed meanwhile. A retry after a lost answer
+   * asks nothing: the bill it would find may be its own, and the kept key settles that.
+   */
+  const createOnce = async (values: InvoiceFormValues): Promise<InvoiceSaveResult> => {
+    const input = invoiceInputOf(values, fallbackBranchId);
+    if (!unanswered.current && (await billedMeanwhile?.(values))) {
+      throw consultationBilled();
+    }
+    try {
+      return await create.mutateAsync(input);
+    } catch (error) {
+      unanswered.current =
+        isOutcomeUnknown(error) || (unanswered.current && !isClientRefusal(error));
+      throw error;
+    }
+  };
+
   const write = async (): Promise<InvoiceDrawerOutcome> => {
     const values = form.getValues();
     if (sale) {
@@ -320,10 +359,12 @@ export function useInvoiceSave({
         await saleWrite.create(saleDraftOf(values, { contactId, fallbackBranchId })),
       );
     }
-    const input = invoiceInputOf(values, fallbackBranchId);
     const result = invoice
-      ? await update.mutateAsync({ invoice, input })
-      : await create.mutateAsync(input);
+      ? await update.mutateAsync({
+          invoice,
+          input: invoiceInputOf(values, fallbackBranchId),
+        })
+      : await createOnce(values);
     return outcomeOf(result);
   };
 

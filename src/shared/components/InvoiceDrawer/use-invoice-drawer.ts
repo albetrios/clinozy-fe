@@ -1,10 +1,14 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readBeforeSaving } from '@/core/http/queryClient.ts';
 import type { InvoiceType } from '@/shared/api/app/app-schema.ts';
 import type { InvoicePresets } from '@/shared/api/app/invoices-contracts.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
+import { isClientRefusal } from '@/shared/errors/HttpError.ts';
+import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useContact } from '@/shared/hooks/useContacts/index.ts';
 import { useInvoicePresets } from '@/shared/hooks/useInvoices/index.ts';
 import { useMyMembershipId } from '@/shared/hooks/useMyMembership/index.ts';
@@ -13,10 +17,17 @@ import { usePatient } from '@/shared/hooks/usePatients/index.ts';
 import { usePatientPrescriptions } from '@/shared/hooks/usePrescriptions/index.ts';
 import { useStackedDrawer } from '@/shared/hooks/useStackedDrawer/index.ts';
 import { useVisitTreatmentsToBill } from '@/shared/hooks/useTreatments/index.ts';
+import { readVisitConsultation } from '@/shared/hooks/useVisitConsultation/index.ts';
 import { notify } from '@/shared/notify/index.ts';
+import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { INVOICE_DRAWER_KEYS, INVOICE_DRAWER_NS } from './invoice-drawer.constants.ts';
-import type { InvoiceFormValues, InvoicePartyForm } from './invoice-form.ts';
+import {
+  type InvoiceFormValues,
+  type InvoicePartyForm,
+  namedLines,
+  sentLines,
+} from './invoice-form.ts';
 import {
   type InvoiceCatalogItem,
   lineFromCatalog,
@@ -24,6 +35,7 @@ import {
 } from './invoice-lines.ts';
 import { rxLines, visitLines } from './invoice-presets.ts';
 import { type SalePrescription, salePrescriptionOf } from './sale-form.ts';
+import type { InvoiceCatalog } from './use-invoice-catalog.ts';
 
 /*
  * The Invoice drawer's form-level behaviour beside its fields (KICKOFF §6.9): what arrives after
@@ -134,32 +146,119 @@ export function usePrescriptionPrefill(
   }, [preset, catalog, form, t]);
 }
 
+/** A visit's reads in time for a bill: answered since the drawer opened, never a cached copy. */
+const isFresh = (read: { isSuccess: boolean; isFetchedAfterMount: boolean }) =>
+  read.isSuccess && read.isFetchedAfterMount;
+
+/**
+ * What the visit's consultation asks of its bill, as the server stands on this opening
+ * ({@link readVisitConsultation}); idle without a visit. A failure says so with a Retry.
+ */
+function useOpeningConsultation(appointmentId: string | null) {
+  const client = useQueryClient();
+  const organizationId = useOrganizationId();
+  return useAppQuery({
+    // Outside the invoices' keys: the drawer's own save must not read it again.
+    queryKey: ['app', 'visit-consultation', organizationId, appointmentId],
+    queryFn: () =>
+      readVisitConsultation(client, {
+        organizationId,
+        appointmentId: appointmentId ?? '',
+      }),
+    enabled: appointmentId !== null && organizationId !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/** What {@link useVisitPrefill} fills the items from. */
+interface VisitPrefillInput {
+  patientId: string | null;
+  appointmentId: string | null;
+  /** The invoice's type as the form holds it. */
+  type: InvoiceType;
+  catalog: InvoiceCatalog;
+}
+
+/** The save's own look at the visit's consultation. */
+export interface VisitPrefill {
+  /**
+   * Whether the bill still holds the consultation it was filled with and another bill has it by
+   * now (D4). Rejects when it cannot be read — before anything is saved.
+   */
+  billedMeanwhile: (values: InvoiceFormValues) => Promise<boolean>;
+}
+
 /**
  * The visit flow's "Create invoice from visit" (`?appointment=`, D156): once the visit's sessions
- * still to bill are read (`GET /app/patients/:patient_id/treatments?appointment_id=
- * &is_billed=false`) and the catalogue is in, the items become one line per offering carrying
- * the sessions it bills ({@link visitLines}) — once; nothing to bill leaves the blank row.
+ * still to bill (`GET /app/patients/:patient_id/treatments?appointment_id=&is_billed=false`), its
+ * consultation and the catalogue are in, the items become one line per offering carrying the
+ * sessions it bills ({@link visitLines}), and one for the consultation while its fee is ready to
+ * bill — once, and never over what the person did meanwhile; nothing to bill leaves the blank
+ * row. Sessions found on a consultation invoice make it a clinic one, which takes both.
  */
 export function useVisitPrefill(
   form: InvoiceForm,
-  {
-    patientId,
-    appointmentId,
-    catalog,
-  }: {
-    patientId: string | null;
-    appointmentId: string | null;
-    catalog: readonly InvoiceCatalogItem[];
-  },
-): void {
-  const sessions = useVisitTreatmentsToBill(patientId, appointmentId).data;
+  { patientId, appointmentId, type, catalog }: VisitPrefillInput,
+): VisitPrefill {
+  const client = useQueryClient();
+  const organizationId = useOrganizationId();
+  const sessionsRead = useVisitTreatmentsToBill(patientId, appointmentId);
+  const consultationRead = useOpeningConsultation(patientId ? appointmentId : null);
+  const sessions = isFresh(sessionsRead) ? sessionsRead.data : undefined;
+  const consultation = isFresh(consultationRead) ? consultationRead.data : undefined;
+  // A member who may not read it still bills the sessions; any other failure waits for its Retry.
+  const settled = consultation !== undefined || isClientRefusal(consultationRead.error);
+  const { items, offerings } = catalog;
+  const listed = offerings.size > 0;
+  const openedRef = useRef({ type, patientId });
   const filledRef = useRef(false);
+  const consultationRef = useRef<{ patientId: string | null; offeringId: string }>(null);
+
   useEffect(() => {
-    if (!sessions || filledRef.current || catalog.length === 0) return;
+    if (!(sessions && settled && listed) || filledRef.current) return;
+    const opened = openedRef.current;
+    const untouched =
+      type === opened.type &&
+      patientId === opened.patientId &&
+      namedLines(form.getValues('items')).length === 0;
+    if (!untouched) {
+      filledRef.current = true;
+      return;
+    }
+    if (type === 'consultation' && sessions.length > 0) {
+      // The catalogue follows the type: the lines are filled once it lists the clinic's.
+      openedRef.current = { ...opened, type: 'clinic' };
+      form.setValue('type', 'clinic');
+      return;
+    }
     filledRef.current = true;
-    const lines = visitLines(sessions, catalog);
+    const lines = visitLines(sessions, items);
+    const fee = consultation?.state === 'ready' ? consultation.offering : null;
+    if (fee) {
+      const item = offeringCatalogItem(fee, form.getValues('branchId'), []);
+      lines.push(lineFromCatalog(item));
+      consultationRef.current = { patientId, offeringId: fee.id };
+    }
     if (lines.length > 0) form.setValue('items', lines);
-  }, [sessions, catalog, form]);
+  }, [sessions, consultation, settled, listed, items, type, patientId, form]);
+
+  return {
+    billedMeanwhile: async (values) => {
+      const filled = consultationRef.current;
+      const held =
+        filled !== null &&
+        values.party?.id === filled.patientId &&
+        sentLines(values.items).some(({ line }) => line.offeringId === filled.offeringId);
+      if (!held || appointmentId === null) return false;
+      const now = await readVisitConsultation(client, {
+        organizationId,
+        appointmentId,
+        read: readBeforeSaving,
+      });
+      return now.state === 'billed';
+    },
+  };
 }
 
 /** A new invoice files under the screen's branch once the branches have loaded. */

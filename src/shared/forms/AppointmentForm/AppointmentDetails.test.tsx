@@ -45,7 +45,13 @@ const TREATMENTS: AppointmentTreatment[] = [
 ];
 
 /** The details with their draft, as the form holds it. */
-function Details({ start }: { start: AppointmentDraft }) {
+function Details({
+  start,
+  picksConsultation,
+}: {
+  start: AppointmentDraft;
+  picksConsultation?: boolean;
+}) {
   const [draft, setDraft] = useState(start);
   // The Picker reads its options through a query.
   const [client] = useState(
@@ -62,6 +68,7 @@ function Details({ start }: { start: AppointmentDraft }) {
             }
             staff={[DOCTOR_NISHA, DOCTOR_ARJUN]}
             treatments={TREATMENTS}
+            picksConsultation={picksConsultation}
             disabled={false}
             idPrefix="test"
           />
@@ -100,6 +107,18 @@ describe('AppointmentDetails — step 1 (H:2764–2773)', () => {
     expect(
       await axe(container, { rules: { region: { enabled: false } } }),
     ).toHaveNoViolations();
+  });
+
+  it('says to pick the fee when checkout cannot tell which — on a consultation alone', async () => {
+    const u = user();
+    render(<Details start={emptyDraft('2026-10-05')} picksConsultation />);
+    expect(
+      screen.getByText('Pick the consultation fee on the bill at checkout'),
+    ).toBeVisible();
+    await u.click(screen.getByTestId(`${IDS.type}-follow_up`));
+    expect(
+      screen.getByText('Usually free · no invoice unless something is added'),
+    ).toBeVisible();
   });
 
   it('books a Package session with no package to pick — the length stays', async () => {

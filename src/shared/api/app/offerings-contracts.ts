@@ -6,6 +6,7 @@ import { apiErrorReason } from '@/shared/errors/errorHandler.ts';
 import { isHttpError } from '@/shared/errors/HttpError.ts';
 
 import {
+  type InvoiceType,
   type OfferingCategory,
   offeringCategorySchema,
   type OfferingSpecialty,
@@ -248,6 +249,27 @@ export function offeringsByName<T extends Pick<OfferingRecord, 'name'>>(
   catalogue: readonly T[],
 ): T[] {
   return [...catalogue].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The offerings an invoice of `type` lists at `branchId` (`payments.md:142`): active, sold there
+ * (an offering for every branch is), and of the type — a consultation invoice lists
+ * consultations only, a clinic one everything else.
+ */
+export function offeringsFor(
+  offerings: readonly OfferingRecord[],
+  type: InvoiceType,
+  branchId: string | null,
+): OfferingRecord[] {
+  return offerings.filter((offering) => {
+    if (!offering.isActive) return false;
+    const atBranch =
+      branchId === null ||
+      offering.branchIds.length === 0 ||
+      offering.branchIds.includes(branchId);
+    const consultation = offering.category === 'consultation';
+    return atBranch && consultation === (type === 'consultation');
+  });
 }
 
 // ── Writes ──
