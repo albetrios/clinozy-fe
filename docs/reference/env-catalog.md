@@ -17,7 +17,7 @@ build-time or local-only, never synced to a GitHub Environment.
 | `BUILD_I18N_LOCALE` | build·local | `en-US` | — | — | Primary i18n build locale, BCP-47 (e.g. en-US). |
 | `BUILD_I18N_MODE` | build·local | `single` | — | — | i18n build mode: single (inline one locale into JS) or multi (lazy JSON per locale). |
 | `CONTEXT7_API_KEY` | build·local | — | — | — | Context7 docs-MCP API key; consumed by .mcp.json for the docs MCP (local tooling). |
-| `CSP_REPORT_URI` | variable | — | — | — | CSP violation report collector URI (e.g. a Sentry CSP ingest URL); empty = violations reach each visitor console only. Warned on in both deploy environments. |
+| `CSP_REPORT_URI` | variable | — | — | — | Optional collector of ours for the browser's own CSP reports; never a third party (Sentry's CSP endpoint included): a report carries the full page address. Without it, violations of the enforced policy still reach Sentry from the page; report-only Trusted Types ones stay in the visitor's console. Warned on in both deploy environments. |
 | `DEV_API_URL` | build·local | — | — | — | Local dev server only: Vite proxy target for /api. Unset = http://localhost:3000. Refused in a deploy. |
 | `HOSTED_DEPLOYMENT` | build·local | `false` | — | — | "true" marks a hosted deploy build (set by the deploy workflows, never in a file): validate:client-env then refuses every test-only switch (VITE_TEST_MODE, VITE_E2E_HOOKS, VITE_DEVTOOLS, VITE_DEBUG_LOGGING). Default false. |
 | `NETLIFY_AUTH_TOKEN` | secret | — | — | — | Netlify CLI deploy token (CI only). |
