@@ -514,11 +514,18 @@ describe('AppointmentForm — the consultation’s fee (fix-visit-bill D2)', () 
     expect(within(panel).getByText(PROMISE)).toBeVisible();
   });
 
-  it.each([
-    ['none', []],
-    ['several', [FEE, SENIOR]],
-  ])('says to pick it with %s on the list', async (_count, offerings) => {
-    vi.mocked(fetchAllOfferings).mockResolvedValue(offerings);
+  it('promises nothing at a branch that lists no consultation', async () => {
+    vi.mocked(fetchAllOfferings).mockResolvedValue([]);
+    renderNew();
+    const panel = await form(NEW);
+    await waitFor(() =>
+      expect(within(panel).queryByText(PROMISE)).not.toBeInTheDocument(),
+    );
+    expect(within(panel).queryByText(PICK)).not.toBeInTheDocument();
+  });
+
+  it('says to pick it with several on the list', async () => {
+    vi.mocked(fetchAllOfferings).mockResolvedValue([FEE, SENIOR]);
     renderNew();
     const panel = await form(NEW);
     expect(await within(panel).findByText(PICK)).toBeVisible();

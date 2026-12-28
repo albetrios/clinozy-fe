@@ -84,10 +84,9 @@ vi.mock('@/shared/tenancy/my-membership.ts', async (importOriginal) => ({
 const FILE = patientFile();
 const url = (rest = '') => treatmentsUrl(FILE, rest);
 const action = (id: string) => `patient-treatments-row-action-${id}`;
-/** Copy as next session, once the purchases it spends are read. */
+/** Copy as next session. */
 async function copySession(user: ReturnType<typeof userEvent.setup>) {
-  await waitFor(() => expect(screen.getByTestId(action('copy'))).toBeEnabled());
-  await user.click(screen.getByTestId(action('copy')));
+  await user.click(await screen.findByTestId(action('copy')));
 }
 const rows = () => screen.findAllByTestId('patient-treatments-table-row');
 

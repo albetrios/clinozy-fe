@@ -2,7 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { FieldPath, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { patientPackageQueryKeys } from '@/shared/api/app/patient-packages-api.ts';
+import { readBeforeSaving } from '@/core/http/queryClient.ts';
+import {
+  listPatientBoughtOfferings,
+  patientPackageQueryKeys,
+} from '@/shared/api/app/patient-packages-api.ts';
+import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import { treatmentQueryKeys } from '@/shared/api/app/treatments-api.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
@@ -11,6 +16,7 @@ import {
   useCreateTreatment,
   useUpdateTreatment,
 } from '@/shared/hooks/useTreatments/index.ts';
+import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { TREATMENT_KEYS, TREATMENT_NS } from '../../treatments.constants.ts';
 import { treatmentFieldsOf, type TreatmentFormValues } from './treatment-form.ts';
@@ -51,6 +57,11 @@ export interface UseTreatmentSaveOptions {
    * moves it on once it lands (Q8). An edit, or a drawer outside the flow, is neither.
    */
   visit?: { appointmentId: string; onWritten: () => void };
+  /**
+   * Given while what the patient bought could not be read: the save reads it first and hands it
+   * over, to put the session on the purchase that pays for it; a read that fails saves nothing.
+   */
+  settlePurchase?: (purchases: readonly PatientPackageRow[]) => void;
   onStep: (step: TreatmentStepId) => void;
   /** Someone saved the treatment since the drawer read it: read it again. */
   onStale: () => void;
@@ -69,12 +80,14 @@ export function useTreatmentSave({
   treatment,
   patientId,
   visit,
+  settlePurchase,
   onStep,
   onStale,
   onDone,
 }: UseTreatmentSaveOptions) {
   const { t } = useTranslation(TREATMENT_NS);
   const queryClient = useQueryClient();
+  const organizationId = useOrganizationId();
   const create = useCreateTreatment({ oneRecord: true, notifyOnError: false });
   const update = useUpdateTreatment({ notifyOnError: false });
   const atVisit = treatment ? null : (visit ?? null);
@@ -96,6 +109,15 @@ export function useTreatmentSave({
     onField: (field) =>
       onStep(FIELD_STEPS.find(([name]) => name === field)?.[1] ?? 'details'),
     write: async () => {
+      if (settlePurchase) {
+        settlePurchase(
+          await readBeforeSaving(queryClient, {
+            queryKey: patientPackageQueryKeys.bought(organizationId, patientId),
+            queryFn: () => listPatientBoughtOfferings(patientId),
+            staleTime: 0,
+          }),
+        );
+      }
       const values = form.getValues();
       const fields = treatmentFieldsOf(values, t(TREATMENT_KEYS.record));
       return treatment

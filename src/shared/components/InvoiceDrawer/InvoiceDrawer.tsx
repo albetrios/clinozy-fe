@@ -419,6 +419,8 @@ function useSessionParts(
     appointmentId: input.appointmentId,
     type: values.type,
     catalog: reads.catalog,
+    branchId: values.branchId,
+    branches: session.branches,
   });
   useBranchPrefill(form, branchId);
   const team = useTeamPrefill({

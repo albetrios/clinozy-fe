@@ -10,6 +10,7 @@ import type { ClinicalNote } from '@/shared/api/app/clinical-notes-contracts.ts'
 import { listInvoices } from '@/shared/api/app/invoices-api.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
+import { listPatientBoughtOfferings } from '@/shared/api/app/patient-packages-api.ts';
 import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import {
   approvePrescription,
@@ -403,7 +404,14 @@ afterEach(() => {
   vi.mocked(removeVisitCheck).mockClear();
   vi.mocked(setVisitPaused).mockClear();
   vi.mocked(fetchVisitCheckNotes).mockClear();
-  vi.mocked(listInvoices).mockClear();
+  vi.mocked(listInvoices)
+    .mockReset()
+    .mockImplementation(async () => ({
+      rows: world.invoices,
+      next: null,
+      total: world.invoices.length,
+      totals: null,
+    }));
 });
 
 describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () => {
@@ -814,6 +822,40 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     expect(step('invoice')).toHaveAttribute('data-state', 'done');
     expect(step('collect')).toHaveTextContent('₹ •••• due');
     expect(screen.queryByTestId('visit-flow-create-invoice')).not.toBeInTheDocument();
+  });
+
+  it('says the invoices could not be read, never that nothing is to bill', async () => {
+    vi.mocked(listInvoices).mockRejectedValue(new TypeError('Failed to fetch'));
+    world.treatments = [
+      lastSession({
+        appointmentId: APPOINTMENT_ID,
+        isBilled: true,
+        packageId: PACKAGE_ID,
+      }),
+    ];
+    await openFlow();
+    await waitFor(() =>
+      expect(screen.getByTestId('visit-flow-retry-invoice')).toBeInTheDocument(),
+    );
+    expect(step('invoice')).toHaveTextContent('Could not load data.');
+    expect(step('invoice')).not.toHaveTextContent('nothing to bill');
+    expect(screen.queryByTestId('visit-flow-create-invoice')).not.toBeInTheDocument();
+  });
+
+  it('records no repeat while the purchases cannot be read (bug 5)', async () => {
+    world.notes = [
+      checkNote('pcn_consent', 'Consent signed'),
+      checkNote('pcn_photos', 'Before photos taken'),
+      checkNote('pcn_allergies', 'Allergies & medicines checked'),
+    ];
+    const { user } = await openFlow();
+    await waitFor(() => expect(step('checks')).toHaveAttribute('data-state', 'done'));
+    vi.mocked(listPatientBoughtOfferings).mockRejectedValueOnce(
+      new TypeError('Failed to fetch'),
+    );
+    await user.click(screen.getByTestId('visit-flow-repeat'));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    expect(createTreatment).not.toHaveBeenCalled();
   });
 
   it('asks the desk to pick the fee when the price list has several (bug 4)', async () => {

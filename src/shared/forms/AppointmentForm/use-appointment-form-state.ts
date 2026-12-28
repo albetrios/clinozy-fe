@@ -11,7 +11,10 @@ import type {
   AppointmentStaff,
   AppointmentTreatment,
 } from '@/shared/api/app/appointments-contracts.ts';
-import { consultationFeeOf } from '@/shared/api/app/visit-consultation.ts';
+import {
+  type ConsultationPromise,
+  consultationPromiseOf,
+} from '@/shared/api/app/visit-consultation.ts';
 import { defaultBranchId } from '@/shared/app/app-branch.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import {
@@ -87,8 +90,8 @@ export interface AppointmentFormState {
   staff: readonly AppointmentStaff[];
   /** The clinic's active treatments ("From offerings"). */
   treatments: readonly AppointmentTreatment[];
-  /** Checkout cannot tell which consultation to bill at the branch — false while that loads. */
-  picksConsultation: boolean;
+  /** What checkout does with a consultation's fee at the branch — added while that loads. */
+  consultationPromise: ConsultationPromise;
   branchId: string | null;
   isPatient: boolean;
   saved: SavedSlot | null;
@@ -377,14 +380,14 @@ export function useAppointmentFormState(
     dirty: session !== null && isDraftDirty(draft, session.start),
     staff: catalogs.staff,
     treatments: catalogs.treatments,
-    picksConsultation:
-      catalogs.offerings !== undefined &&
-      branch.branchId !== null &&
-      consultationFeeOf({
-        offeringId: draft.offeringId,
-        branchId: branch.branchId,
-        offerings: catalogs.offerings,
-      }) === null,
+    consultationPromise:
+      catalogs.offerings !== undefined && branch.branchId !== null
+        ? consultationPromiseOf({
+            offeringId: draft.offeringId,
+            branchId: branch.branchId,
+            offerings: catalogs.offerings,
+          })
+        : 'added',
     branchId: branch.branchId,
     saved: savedOf(row),
     edit: mode === 'edit',

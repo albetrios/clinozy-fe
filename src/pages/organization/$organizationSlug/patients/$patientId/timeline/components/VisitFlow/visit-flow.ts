@@ -2,10 +2,10 @@ import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import {
   TREATMENT_LIMITS,
-  type TreatmentCreateInput,
   type TreatmentRecord,
 } from '@/shared/api/app/treatments-contracts.ts';
 import type { VisitConsultation } from '@/shared/api/app/visit-consultation.ts';
+import type { TreatmentNextVars } from '@/shared/hooks/useTreatments/index.ts';
 
 import { VISIT_FLOW_STEPS, type VisitFlowStep } from './visit-flow.constants.ts';
 
@@ -53,7 +53,7 @@ export interface VisitBill {
   invoices: InvoiceRecord[];
   /** The visit's sessions still to bill: of an offering, on no package (`is_billed` false). */
   toBill: TreatmentRecord[];
-  /** The visit's sessions of no offering — a name typed freely: the desk adds them by hand. */
+  /** The visit's sessions of no offering — a name typed freely — no bill made by hand has yet. */
   unlisted: TreatmentRecord[];
   /** The consultation the visit was booked for: its fee to bill, billed, or none. */
   consultation: VisitConsultation;
@@ -95,14 +95,31 @@ export function visitBill({
     sessions.some((session) => session.packageId === row.id),
   );
   const toBill = sessions.filter((session) => session.isBilled === false);
+  // A name off the price list links to no line: a bill made by hand since then has it.
+  const isByHand = (invoice: InvoiceRecord, session: TreatmentRecord) =>
+    Date.parse(invoice.createdAt) > Date.parse(session.createdAt) &&
+    invoice.type === 'clinic' &&
+    invoice.items.some(
+      (line) =>
+        line.treatmentIds.length === 0 && line.offeringId !== consultation.offering?.id,
+    );
+  const free = sessions.filter((session) => session.isBilled === null);
+  const unlisted = free.filter(
+    (session) => !invoices.some((invoice) => isByHand(invoice, session)),
+  );
+  const byHand = invoices.filter(
+    (invoice) =>
+      !billed.some((visitInvoice) => visitInvoice.id === invoice.id) &&
+      free.some((session) => isByHand(invoice, session)),
+  );
   const covered =
     billed.length === 0 &&
     toBill.length === 0 &&
     sessions.some((session) => session.isBilled === true);
   return {
-    invoices: billed,
+    invoices: [...billed, ...byHand],
     toBill,
-    unlisted: sessions.filter((session) => session.isBilled === null),
+    unlisted,
     consultation,
     covered,
     billedAhead:
@@ -152,6 +169,9 @@ export function rememberedSettings(treatment: TreatmentRecord | null): string {
     .join(' · ');
 }
 
+/** A repeated session as it is sent: its offering and purchase are the save's to find. */
+type TreatmentNextInput = TreatmentNextVars['input'];
+
 /** The session after `last`, as the client numbers one off a package (at most the API's 999). */
 export function nextSessionNumber(last: Pick<TreatmentRecord, 'sessionNumber'>): number {
   return Math.min(last.sessionNumber + 1, TREATMENT_LIMITS.session.max);
@@ -159,18 +179,15 @@ export function nextSessionNumber(last: Pick<TreatmentRecord, 'sessionNumber'>):
 
 /**
  * "⚡ Repeat" (H:4875): the last session again at this visit, with its settings, areas and team —
- * on the purchase that can still spend one (`purchaseToSpend`; the server then numbers it and
- * takes its offering), else as its next session. Aftercare follows the last session's.
+ * as its next one; the save puts it on the purchase that pays it (`useCreateNextTreatment`). Aftercare follows the last session's.
  */
 export function repeatedSession(
   last: TreatmentRecord,
-  onPackage: PatientPackageRow | null,
   appointmentId: string,
-): TreatmentCreateInput {
+): TreatmentNextInput {
   return {
     name: last.name,
     template: last.template,
-    offeringId: last.offeringId,
     doctorId: last.doctorId,
     therapistId: last.therapistId,
     bodyParts: last.bodyParts,
@@ -179,6 +196,5 @@ export function repeatedSession(
     remark: null,
     aftercareCall: last.aftercareCall,
     appointmentId,
-    packageId: onPackage?.id ?? null,
   };
 }

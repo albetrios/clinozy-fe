@@ -14,9 +14,9 @@ import { basePrice } from './offerings-pricing.ts';
 /** What a visit's consultation still asks of its bill. */
 export interface VisitConsultation {
   /**
-   * `none` — nothing to bill: no consultation booked, or one that costs nothing. `billed` — a
-   * bill has it. `ready` — its fee goes on the bill. `pick` — the branch lists none or several,
-   * so the desk picks.
+   * `none` — nothing to bill: no consultation booked, one that costs nothing, or a branch that
+   * lists none. `billed` — a bill has it. `ready` — its fee goes on the bill. `pick` — the branch
+   * lists several, so the desk picks.
    */
   state: 'none' | 'billed' | 'ready' | 'pick';
   /** The consultation it bills; null when there is none to name. */
@@ -48,6 +48,21 @@ export function consultationFeeOf({
   const listed = offeringsFor(offerings, 'consultation', branchId);
   const own = listed.find((offering) => offering.id === offeringId);
   return own ?? (listed.length === 1 ? (listed[0] ?? null) : null);
+}
+
+/** What a booking form can promise of a consultation's fee at checkout. */
+export type ConsultationPromise = 'added' | 'pick' | 'none';
+
+/**
+ * What checkout does with a consultation's fee: adds it, asks the desk to pick among several, or
+ * nothing at a branch that lists no consultation.
+ */
+export function consultationPromiseOf(
+  input: Parameters<typeof consultationFeeOf>[0],
+): ConsultationPromise {
+  if (consultationFeeOf(input)) return 'added';
+  const listed = offeringsFor(input.offerings, 'consultation', input.branchId);
+  return listed.length > 0 ? 'pick' : 'none';
 }
 
 /**
@@ -83,27 +98,48 @@ const arrivedAt = (visit: AppointmentRecord) =>
 const tookPlace = (visit: AppointmentRecord) =>
   visit.status === 'checked_in' || visit.status === 'completed';
 
-/** The clinic day a visit's fee can first be paid: the day it was booked, or its own if recorded later. */
+/** The clinic day a visit's fee can first be paid: the day it was booked, or its own. */
 function firstDay(visit: AppointmentRecord): string {
   const booked = appToday(new Date(visit.createdAt));
   return booked < visit.date ? booked : visit.date;
 }
 
-/** The order visits take their fees in: by day, by arrival, one not here yet last, then by id. */
-function byArrival(a: AppointmentRecord, b: AppointmentRecord): number {
+/** Visits by arrival; two at the same instant by id. */
+const byArrival = (a: AppointmentRecord, b: AppointmentRecord) =>
+  a.date.localeCompare(b.date) || arrivedAt(a) - arrivedAt(b) || a.id.localeCompare(b.id);
+
+/**
+ * The visit a consultation on `invoice` is for, among the `waiting` ones that have none yet (in
+ * order of arrival) — by when it was billed: the visit open then, else the one that day just over,
+ * else one still to come that day, else the person's last visit before, paid late, else the next
+ * one booked by then, paid ahead.
+ */
+function visitBilledBy(
+  invoice: InvoiceRecord,
+  waiting: readonly AppointmentRecord[],
+  visits: readonly AppointmentRecord[],
+): AppointmentRecord | undefined {
+  const billedAt = Date.parse(invoice.createdAt);
+  const sameDay = waiting.filter((visit) => visit.date === invoice.date);
+  const here = sameDay.filter(
+    (visit) => tookPlace(visit) && arrivedAt(visit) <= billedAt,
+  );
+  const isOver = (visit: AppointmentRecord) =>
+    visit.completedAt !== null && Date.parse(visit.completedAt) < billedAt;
+  const lastBefore = visits.filter((visit) => visit.date < invoice.date).at(-1);
   return (
-    a.date.localeCompare(b.date) ||
-    Number(tookPlace(b)) - Number(tookPlace(a)) ||
-    arrivedAt(a) - arrivedAt(b) ||
-    a.id.localeCompare(b.id)
+    here.find((visit) => !isOver(visit)) ??
+    here.at(-1) ??
+    sameDay[0] ??
+    waiting.find((visit) => visit.id === lastBefore?.id) ??
+    waiting.find((visit) => firstDay(visit) <= invoice.date && invoice.date < visit.date)
   );
 }
 
 /**
- * The invoice that bills this consultation (D3), or null: each consultation billed to the person,
- * oldest first, goes to the earliest of their consultation visits it can be for — booked by that
- * day and not over yet — that has none. So a visit never takes another's fee, no fee counts
- * twice, and a fee paid ahead is the visit's it was paid for.
+ * The invoice that bills this consultation (D3, D11), or null: each consultation billed to the
+ * person, oldest first, goes to one of their consultation visits that has none
+ * ({@link visitBilledBy}). So a visit never takes another's fee and no fee counts twice.
  */
 function billingInvoice({
   booking,
@@ -117,7 +153,8 @@ function billingInvoice({
   const others = bookings.filter(
     (row) => row.id !== booking.id && row.type === 'consultation' && tookPlace(row),
   );
-  const waiting = [booking, ...others].sort(byArrival);
+  const visits = [booking, ...others].sort(byArrival);
+  let waiting = visits;
   const oldestFirst = [...invoices].sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||
@@ -126,12 +163,10 @@ function billingInvoice({
   );
   for (const invoice of oldestFirst) {
     for (let left = consultationUnits(invoice, consultationIds); left > 0; left -= 1) {
-      const index = waiting.findIndex(
-        (visit) => firstDay(visit) <= invoice.date && invoice.date <= visit.date,
-      );
-      if (index === -1) break;
-      if (waiting[index]?.id === booking.id) return invoice;
-      waiting.splice(index, 1);
+      const billed = visitBilledBy(invoice, waiting, visits);
+      if (!billed) break;
+      if (billed.id === booking.id) return invoice;
+      waiting = waiting.filter((visit) => visit !== billed);
     }
   }
   return null;
@@ -156,13 +191,13 @@ export interface ConsultationToBillInput {
 export function consultationToBill(input: ConsultationToBillInput): VisitConsultation {
   const { booking, offerings } = input;
   if (booking.type !== 'consultation') return NO_CONSULTATION;
-  const offering = consultationFeeOf({
-    offeringId: booking.offeringId,
-    branchId: booking.branchId,
-    offerings,
-  });
+  const { offeringId, branchId } = booking;
+  const offering = consultationFeeOf({ offeringId, branchId, offerings });
   if (offering && basePrice(offering) === 0) return NO_CONSULTATION;
   const invoice = billingInvoice(input);
   if (invoice) return { state: 'billed', offering, invoices: [invoice] };
+  // A clinic with no consultation on its price list charges none: nothing to ask for.
+  const promise = consultationPromiseOf({ offeringId, branchId, offerings });
+  if (promise === 'none') return NO_CONSULTATION;
   return { state: offering ? 'ready' : 'pick', offering, invoices: [] };
 }

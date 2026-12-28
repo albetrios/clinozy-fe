@@ -152,6 +152,10 @@ export interface TreatmentsWorld {
   treatments: TreatmentRecord[];
   /** What she bought: packages and treatments paid ahead. */
   packages: PatientPurchaseRow[];
+  /** The purchases read fails. */
+  failPackages: boolean;
+  /** While set, the purchases answer only once it settles. */
+  holdPackages: Promise<void> | null;
   /** The clinic's price list. */
   offerings: OfferingRecord[];
   /** The price list read fails. */
@@ -177,6 +181,8 @@ export function seededTreatmentsWorld(): TreatmentsWorld {
   return {
     treatments: [treatmentRecord({ latestCheckIn: checkIn })],
     packages: [patientPackage()],
+    failPackages: false,
+    holdPackages: null,
     offerings: BOOKABLE_TREATMENTS.map((treatment) => offeringRecord(treatment)),
     failOfferings: false,
     checkIns: { [TEST_TREATMENT_ID]: [checkIn] },
@@ -311,7 +317,11 @@ export function treatmentsApiDouble(world: TreatmentsWorld) {
 /** `patient-packages-api.ts` over the world. */
 export function packagesApiDouble(world: TreatmentsWorld) {
   return {
-    listPatientBoughtOfferings: vi.fn(async () => structuredClone(world.packages)),
+    listPatientBoughtOfferings: vi.fn(async () => {
+      await world.holdPackages;
+      if (world.failPackages) throw new Error('connection dropped');
+      return structuredClone(world.packages);
+    }),
   };
 }
 

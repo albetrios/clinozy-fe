@@ -115,11 +115,10 @@ describe('rememberedSettings (H:4875)', () => {
 });
 
 describe('repeatedSession (H:4875)', () => {
-  it('is the last session again at this visit — its settings, areas and team — on its package', () => {
-    expect(repeatedSession(LAST, PACKAGE, 'appt_today00000000000000')).toEqual({
+  it('is the last session again at this visit — its settings, areas and team', () => {
+    expect(repeatedSession(LAST, 'appt_today00000000000000')).toEqual({
       name: 'Laser hair reduction',
       template: 'skin',
-      offeringId: 'off_lhr00000000000000000',
       doctorId: 'mem_nisha0000000000000000',
       therapistId: 'mem_riya00000000000000000',
       bodyParts: ['legs'],
@@ -128,12 +127,7 @@ describe('repeatedSession (H:4875)', () => {
       remark: null,
       aftercareCall: 'in_two_days',
       appointmentId: 'appt_today00000000000000',
-      packageId: PACKAGE.id,
     });
-  });
-
-  it('is off any package when none can spend a session', () => {
-    expect(repeatedSession(LAST, null, 'appt_today00000000000000').packageId).toBeNull();
   });
 });
 
@@ -276,6 +270,28 @@ describe('visitBill (D156)', () => {
     });
     expect(bill.unlisted).toEqual([free]);
     expect(isVisitBilled(bill)).toBe(false);
+  });
+
+  it('takes a bill made by hand since then for a name off the price list (bug 3)', () => {
+    const free = { ...TODAY, id: 'trt_free', offeringId: null, isBilled: null };
+    const by = (createdAt: string) => ({
+      ...billing([]),
+      type: 'clinic' as const,
+      createdAt,
+    });
+    const after = visitBill({
+      sessions: [free],
+      invoices: [by('2026-09-20T06:00:00.000Z')],
+    });
+    expect(after.unlisted).toEqual([]);
+    expect(after.invoices).toHaveLength(1);
+    expect(isVisitBilled(after)).toBe(true);
+    const before = visitBill({
+      sessions: [free],
+      invoices: [by('2026-09-20T04:00:00.000Z')],
+    });
+    expect(before.unlisted).toEqual([free]);
+    expect(before.invoices).toEqual([]);
   });
 
   it('tells a treatment billed ahead from a package, and what either still owes (bugs 1, 2)', () => {

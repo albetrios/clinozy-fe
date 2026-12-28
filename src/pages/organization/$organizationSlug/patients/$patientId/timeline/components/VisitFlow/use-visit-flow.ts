@@ -40,7 +40,7 @@ import {
   usePrescriptionKits,
 } from '@/shared/hooks/usePrescriptions/index.ts';
 import {
-  useCreateTreatment,
+  useCreateNextTreatment,
   usePatientTreatments,
 } from '@/shared/hooks/useTreatments/index.ts';
 import { useVisitConsultation } from '@/shared/hooks/useVisitConsultation/index.ts';
@@ -90,7 +90,8 @@ export interface VisitFlowRecords {
   lastTreatment: TreatmentRecord | null;
   /**
    * The purchase the visit's session spent a session of — or, before it, the one a repeat would
-   * spend: the last session's while it can, else the renewed one (`purchaseToSpend`).
+   * show it spends: the last session's while it can, else the renewed one (`purchaseToSpend`;
+   * the save asks the server again).
    */
   pack: PatientPackageRow | null;
   /** The member's Rx kits (`GET /app/prescription-kits`). */
@@ -233,7 +234,14 @@ function useFlowBill(
   return billRead(
     [
       treatments,
-      { ...invoices, data: invoices.isPending ? undefined : invoices.rows },
+      // A failed read keeps no rows, which is not "no invoices".
+      {
+        ...invoices,
+        data:
+          invoices.isPending || (invoices.isError && invoices.rows.length === 0)
+            ? undefined
+            : invoices.rows,
+      },
       consultation,
       ...(spends ? [purchases, openInvoices] : []),
     ],
@@ -383,7 +391,7 @@ function useRecordActions({
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId } = usePatientFileContext();
   const createRx = useCreatePrescription();
-  const createTreatment = useCreateTreatment();
+  const createNext = useCreateNextTreatment();
   const doctor = useDefaultStaff('doctor', visit.booking.doctorId);
   const { appointmentId } = visit;
   // The drawers keep the flow open behind them and close back to it.
@@ -402,7 +410,7 @@ function useRecordActions({
       ...organizationTreatmentCreate(organizationSlug, patientId),
       search: inFlow,
     });
-  const { lastTreatment, pack } = records;
+  const { lastTreatment } = records;
 
   const prescribeKit = (doctorId: string) => (kit: PrescriptionKit) =>
     createRx.mutate(
@@ -428,8 +436,8 @@ function useRecordActions({
     );
 
   const repeat = (last: TreatmentRecord) =>
-    createTreatment.mutate(
-      { patientId, input: repeatedSession(last, pack, appointmentId) },
+    createNext.mutate(
+      { patientId, after: last, input: repeatedSession(last, appointmentId) },
       {
         onSuccess: (saved) => {
           flow.advanceAfter('treatment');

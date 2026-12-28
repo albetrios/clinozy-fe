@@ -1,7 +1,8 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
+import type * as PatientPackagesApiModule from '@/shared/api/app/patient-packages-api.ts';
+import type { PatientPurchaseRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import type * as TreatmentsApiModule from '@/shared/api/app/treatments-api.ts';
 import { createTreatment } from '@/shared/api/app/treatments-api.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
@@ -46,16 +47,22 @@ vi.mock('@/shared/api/app/treatments-api.ts', async (importOriginal) => {
   };
 });
 
+vi.mock('@/shared/api/app/patient-packages-api.ts', async (importOriginal) => {
+  const { packagesApiDouble } =
+    await import('../../__tests__/integration/treatment-doubles.ts');
+  return {
+    ...(await importOriginal<typeof PatientPackagesApiModule>()),
+    ...packagesApiDouble(world),
+  };
+});
+
 /** Each render's hook result, the latest last. */
 const captured: ReturnType<typeof useTreatmentRowActions>[] = [];
 const latest = () => captured.at(-1);
 const onReverse = vi.fn();
 
-function Probe({
-  purchases = [],
-  ...access
-}: TreatmentRowAccess & { purchases?: readonly PatientPackageRow[] | null }) {
-  captured.push(useTreatmentRowActions({ ...access, purchases, onReverse }));
+function Probe(access: TreatmentRowAccess) {
+  captured.push(useTreatmentRowActions({ ...access, onReverse }));
   return null;
 }
 
@@ -78,9 +85,10 @@ afterEach(() => resetTreatments());
 async function actionsFor(
   access: TreatmentRowAccess,
   treatment: TreatmentRecord = LHR,
-  purchases?: readonly PatientPackageRow[] | null,
+  purchases: readonly PatientPurchaseRow[] = [],
 ) {
-  const view = renderInTreatments(<Probe {...access} purchases={purchases} />, {
+  world.packages = [...purchases];
+  const view = renderInTreatments(<Probe {...access} />, {
     file: FILE,
   });
   await waitFor(() => expect(latest()).toBeDefined());
@@ -169,7 +177,7 @@ describe('useTreatmentRowActions (H:4754)', () => {
   });
 
   /** What Copy spent, for a session on the used-up package and these purchases. */
-  async function copiedOnto(purchases: readonly PatientPackageRow[]) {
+  async function copiedOnto(purchases: readonly PatientPurchaseRow[]) {
     vi.mocked(createTreatment).mockClear();
     const { actions } = await actionsFor(
       EVERYTHING,
@@ -203,8 +211,28 @@ describe('useTreatmentRowActions (H:4754)', () => {
     expect(await copiedOnto([paidPeel(), empty])).toBeNull();
   });
 
-  it('waits for the purchases before it copies', async () => {
-    const { actions } = await actionsFor(EVERYTHING, LHR, null);
-    expect(actions.find((action) => action.id === 'copy')?.disabled).toBe(true);
+  it('reads the purchases as it copies — one bought since the page opened is spent', async () => {
+    const offeringId = LHR.offeringId ?? '';
+    const { actions } = await actionsFor(EVERYTHING, LHR);
+    world.packages = [patientPackage({ offeringId })];
+    vi.mocked(createTreatment).mockClear();
+    select(actions, 'copy');
+    await waitFor(() => expect(createTreatment).toHaveBeenCalledOnce());
+    expect(vi.mocked(createTreatment).mock.lastCall?.[0].input).toMatchObject({
+      packageId: TEST_PACKAGE_ID,
+      offeringId,
+    });
+  });
+
+  it('records nothing and says so when the purchases cannot be read', async () => {
+    const { actions } = await actionsFor(EVERYTHING, LHR);
+    world.failPackages = true;
+    vi.mocked(createTreatment).mockClear();
+    // On offer all the same: the failure is not taken for "bought nothing".
+    expect(actions.find((action) => action.id === 'copy')?.disabled).toBeFalsy();
+    select(actions, 'copy');
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    expect(createTreatment).not.toHaveBeenCalled();
+    expect(notifyMock.success).not.toHaveBeenCalled();
   });
 });

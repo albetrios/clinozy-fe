@@ -94,8 +94,8 @@ activity. The
   `appointment_id`, PAY-G12) and the one that bills its consultation
   (`@/shared/hooks/useVisitConsultation/`). It says first what is left: "2 items ready" — the
   sessions still to bill and a booked consultation's fee, also after an earlier bill — then what the
-  desk adds by hand: "Add the consultation fee to the bill" (the price list has none or several) and
-  "<name> is not on the price list – add it to the bill" (a name typed freely). With nothing left:
+  desk adds by hand: "Add the consultation fee to the bill" (the price list has several) and
+  "<name> is not on the price list – add it to the bill" (a name typed freely, until a bill made by hand since then has it). With nothing left:
   "#7 · ₹ ••••" for each bill made, "Covered by package · nothing to bill", "Billed earlier ·
   nothing to bill" (a single treatment billed ahead) or "Nothing to bill yet". "Create invoice from
   visit" opens the Invoice drawer over the flow on `?appointment=` — its lines the sessions still to

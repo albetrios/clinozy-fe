@@ -10,15 +10,17 @@ import { useTranslation } from 'react-i18next';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationTreatmentEdit } from '@/lib/routes/patient-file-builders.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
+import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { fetchTreatment, treatmentQueryKeys } from '@/shared/api/app/treatments-api.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
-import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
 import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
+import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { type AppAccess, useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBookableTreatments } from '@/shared/hooks/useAppointments/index.ts';
+import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
 import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
 import { usePatientTreatments } from '@/shared/hooks/useTreatments/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -33,22 +35,33 @@ import {
 } from '../shared/components/PatientSectionTable/index.ts';
 import { useDefaultStaff } from '../shared/components/PatientStaffPicker/index.ts';
 import { usePatientRecordRoute } from '../shared/hooks/usePatientRecordRoute/index.ts';
-import { useVisitFlowReturn } from '../shared/hooks/useVisitFlowReturn/index.ts';
+import {
+  useVisitFlowReturn,
+  type VisitFlowReturn,
+} from '../shared/hooks/useVisitFlowReturn/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import {
-  bookedTreatmentOf,
-  offeringNamed,
+  doneSessionsOf,
   startingTemplate,
   TreatmentDrawer,
   TreatmentReverseConfirm,
+  treatmentStartOf,
 } from './components/TreatmentDrawer/index.ts';
 import {
   type TreatmentRowAccess,
   useTreatmentRowActions,
 } from './hooks/useTreatmentRowActions/index.ts';
 import { useTreatmentsTable } from './hooks/useTreatmentsTable/index.ts';
-import { TREATMENT_KEYS, TREATMENT_NS } from './treatments.constants.ts';
+import {
+  TREATMENT_KEYS,
+  TREATMENT_NS,
+  TREATMENT_TEST_ID,
+} from './treatments.constants.ts';
 import { manifest } from './treatments.manifest.ts';
+
+/** The offerings the clinic sells now, of every category. */
+const soldOfferingIds = (catalogue: readonly OfferingRecord[]): ReadonlySet<string> =>
+  new Set(catalogue.filter((offering) => offering.isActive).map(({ id }) => id));
 
 /**
  * The member's treatment gates, from the codes in force (a View-as preview's too): recording one
@@ -78,50 +91,51 @@ const answered = (read: { isSuccess: boolean; isError: boolean }) =>
   read.isSuccess || read.isError;
 
 /**
- * What New and Edit treatment start from — the patient's last session (a
- * reversed one does not count), what they bought, the clinic's bookable
- * treatments (`GET /app/offerings`), what the open visit was booked for and the
- * default doctor and therapist — null until each has answered (a failed read
- * counts as none, so the drawer still opens). The sessions and the purchases
- * are waited for even when a copy is held: a new session starts on the purchase
- * paid a moment ago.
+ * What New and Edit treatment start from — the patient's done sessions, what
+ * they bought, the clinic's bookable treatments (`GET /app/offerings`), what a
+ * new treatment starts on and the default doctor and therapist — null until
+ * each has answered (a failed read too, so the drawer still opens). A new one
+ * waits for a running refresh of the sessions and the purchases as well: it
+ * starts on the purchase paid a moment ago.
  */
-function useTreatmentDrawerData(patientId: string, visit: VisitRecord | null) {
+function useTreatmentDrawerData(
+  patientId: string,
+  { flow, editing }: { flow: VisitFlowReturn; editing: boolean },
+) {
   const treatments = usePatientTreatments(patientId, { notifyOnError: false });
   const purchases = usePatientBoughtOfferings(patientId);
   const offerings = useBookableTreatments();
-  const names = offerings.data ?? [];
-  const lastDone = treatments.data?.find((treatment) => treatment.status === 'done');
-  // A session saved by its name alone goes on as the treatment of that name.
-  const last = lastDone && {
-    ...lastDone,
-    offeringId: lastDone.offeringId ?? offeringNamed(names, lastDone.name),
-  };
+  const catalogue = useOfferings({ select: soldOfferingIds, notifyOnError: false });
+  const sold = catalogue.data ?? null;
+  const names = offerings.data ?? null;
+  const sessions = doneSessionsOf(treatments.data ?? [], names);
+  const [last] = sessions;
   const doctor = useDefaultStaff('doctor', last?.doctorId);
   const therapist = useDefaultStaff('therapist', last?.therapistId);
-  const reads = [treatments, purchases, offerings];
+  const current = !(treatments.isFetching || purchases.isFetching);
   const opened = useOpenedOnce(
     [
-      ...reads.map(answered),
-      !treatments.isFetching,
-      !purchases.isFetching,
+      ...[treatments, purchases, offerings].map(answered),
+      editing || current,
+      flow.ready,
       doctor.ready,
       therapist.ready,
     ].every(Boolean),
   );
   if (!opened) return null;
-  const packages = purchases.data ?? [];
   return {
-    last,
-    packages,
+    sessions,
+    packages: purchases.data ?? [],
+    packagesRead: purchases.isSuccess,
     names,
-    booked: visit
-      ? bookedTreatmentOf(visit, {
-          sessions: treatments.data ?? [],
-          names,
-          purchases: packages,
-        })
-      : null,
+    sold,
+    start: treatmentStartOf(flow.visit, {
+      sessions,
+      names,
+      sold,
+      purchases: purchases.data ?? null,
+    }),
+    template: startingTemplate(last),
     staff: { doctorId: doctor.id, therapistId: therapist.id },
   };
 }
@@ -159,8 +173,29 @@ function TreatmentCheckIn({
   );
 }
 
+/** New or Edit treatment while what it starts from is read: the drawer's shell and skeleton. */
+function TreatmentDrawerPending({
+  editing,
+  onClose,
+}: {
+  editing: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation(TREATMENT_NS);
+  return (
+    <RecordDrawerPending
+      open
+      onClose={onClose}
+      title={t(TREATMENT_KEYS.title[editing ? 'edit' : 'create'])}
+      sub={t(TREATMENT_KEYS.sub)}
+      recordLabel={t(TREATMENT_KEYS.record)}
+      testId={TREATMENT_TEST_ID}
+    />
+  );
+}
+
 /**
- * New or Edit treatment, once what it starts from is read
+ * New or Edit treatment — its skeleton until what it starts from is read
  * (`useTreatmentDrawerData`): writable by the member's gate on a session still
  * done; a reversed one reads only. An edit offers "Log check-in" to a member
  * who may check in. Opened from the visit flow (`?visit=open`) with a visit
@@ -180,8 +215,11 @@ function TreatmentDrawerHost({
   const { patientId } = usePatientFileContext();
   const [checkingIn, setCheckingIn] = useState(false);
   const flow = useVisitFlowReturn();
-  const data = useTreatmentDrawerData(patientId, flow.visit);
-  if (!(data && flow.ready)) return null;
+  const data = useTreatmentDrawerData(patientId, { flow, editing: treatment !== null });
+  // The flow's visit is not read yet: its way back is known already.
+  const leave = flow.visit || !flow.ready ? flow.backToFlow : onClose;
+  if (!data)
+    return <TreatmentDrawerPending editing={treatment !== null} onClose={leave} />;
   const done = treatment?.status === 'done';
   const checkInFor = treatment && done && access.canCheckIn ? treatment : null;
   return (
@@ -189,12 +227,7 @@ function TreatmentDrawerHost({
       <TreatmentDrawer
         treatment={treatment}
         patientId={patientId}
-        last={data.last}
-        packages={data.packages}
-        names={data.names}
-        booked={data.booked}
-        staff={data.staff}
-        template={startingTemplate(data.last)}
+        {...data}
         writable={treatment ? done && access.canUpdate : access.canCreate}
         canReverse={done && access.canUpdate}
         onLogCheckIn={checkInFor ? () => setCheckingIn(true) : undefined}
@@ -206,7 +239,7 @@ function TreatmentDrawerHost({
               }
             : undefined
         }
-        onClose={flow.visit ? flow.backToFlow : onClose}
+        onClose={leave}
       />
       {checkingIn && checkInFor ? (
         <TreatmentCheckIn treatment={checkInFor} onClose={() => setCheckingIn(false)} />
@@ -229,13 +262,11 @@ function TreatmentsTable(access: TreatmentRowAccess) {
   const { patientId } = usePatientFileContext();
   // The section shows its own failure (RetryError) below.
   const treatments = usePatientTreatments(patientId, { notifyOnError: false });
-  const purchases = usePatientBoughtOfferings(patientId);
   const rows = treatments.data ?? [];
   const table = useTreatmentsTable(rows);
   const [reversing, setReversing] = useState<TreatmentRecord | null>(null);
   const rowActions = useTreatmentRowActions({
     ...access,
-    purchases: purchases.isPending ? null : (purchases.data ?? []),
     onReverse: setReversing,
   });
 

@@ -378,6 +378,18 @@ export function bookableTreatmentsOf(
   }));
 }
 
+/** A name as two of them are compared: outer spaces, runs of spaces and case aside. */
+const comparable = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** The price list's treatment a typed name is — equal to its name, spaces and case aside — or null. */
+export function offeringNamed(
+  names: readonly Pick<AppointmentTreatment, 'id' | 'name'>[],
+  typed: string,
+): string | null {
+  const name = comparable(typed);
+  return names.find((treatment) => comparable(treatment.name) === name)?.id ?? null;
+}
+
 // ── Views ──
 
 /**

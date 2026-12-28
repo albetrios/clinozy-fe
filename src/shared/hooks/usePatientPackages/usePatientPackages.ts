@@ -40,6 +40,8 @@ export function usePatientBoughtOfferings(patientId: string, { enabled = true } 
     queryKey: patientPackageQueryKeys.bought(organizationId, patientId),
     queryFn: () => listPatientBoughtOfferings(patientId),
     enabled: enabled && patientId !== '' && organizationId !== null,
+    // Bought at one desk and spent in another room: each opening asks again.
+    staleTime: 0,
   });
 }
 

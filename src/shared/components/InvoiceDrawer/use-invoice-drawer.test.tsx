@@ -270,11 +270,11 @@ describe('useVisitPrefill — a visit’s bill, on what the server says now', ()
     treatmentsApi.listVisitTreatmentsToBill.mockResolvedValue([]);
   });
 
-  function render() {
+  function render(branchId: string | null = VISIT.branchId) {
     return renderHook(
       () => {
         const form = useForm<InvoiceFormValues>({
-          defaultValues: emptyInvoiceForm('2026-10-10', { party: PRIYA }),
+          defaultValues: emptyInvoiceForm('2026-10-10', { party: PRIYA, branchId }),
         });
         const type = form.watch('type');
         const visit = useVisitPrefill(form, {
@@ -282,6 +282,8 @@ describe('useVisitPrefill — a visit’s bill, on what the server says now', ()
           appointmentId: VISIT.id,
           type,
           catalog: useInvoiceCatalog(type, null),
+          branchId: form.watch('branchId'),
+          branches: [{ id: VISIT.branchId }, { id: 'brn_other' }],
         });
         return { form, visit };
       },
@@ -299,6 +301,35 @@ describe('useVisitPrefill — a visit’s bill, on what the server says now', ()
     await waitFor(() =>
       expect(result.current.form.getValues('items')).toEqual([FEE_LINE]),
     );
+  });
+
+  it('files under the visit’s branch, whatever branch the screen is on', async () => {
+    const { result } = render('brn_other');
+    await waitFor(() =>
+      expect(result.current.form.getValues('items')).toEqual([FEE_LINE]),
+    );
+    expect(result.current.form.getValues('branchId')).toBe(VISIT.branchId);
+  });
+
+  it('checks a fee the desk picked among several as it does one filled in', async () => {
+    const [fee] = INVOICE_TEST_OFFERINGS.filter((row) => row.id === TEST_CONSULTATION_ID);
+    const second = { ...fee!, id: 'off_secondconsultation' };
+    offersApi.fetchAllOfferings.mockResolvedValue([...INVOICE_TEST_OFFERINGS, second]);
+    const { result } = render();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    const values = {
+      ...result.current.form.getValues(),
+      items: [{ ...blankLine(), offeringId: second.id, name: second.name }],
+    };
+    expect(await result.current.visit.billedMeanwhile(values)).toBe(false);
+    invoiceApi.fetchAllInvoices.mockResolvedValue([
+      invoiceRecord({
+        type: 'consultation',
+        date: VISIT.date,
+        createdAt: '2026-10-10T05:00:00.000Z',
+      }),
+    ]);
+    expect(await result.current.visit.billedMeanwhile(values)).toBe(true);
   });
 
   it('fills nothing until both reads are in', async () => {

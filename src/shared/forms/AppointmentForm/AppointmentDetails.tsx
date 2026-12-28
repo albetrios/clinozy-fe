@@ -6,7 +6,9 @@ import {
   APPOINTMENT_LENGTHS,
   type AppointmentStaff,
   type AppointmentTreatment,
+  offeringNamed,
 } from '@/shared/api/app/appointments-contracts.ts';
+import type { ConsultationPromise } from '@/shared/api/app/visit-consultation.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { APPOINTMENT_TYPE_TONES, serviceTone } from '@/shared/app/appointment-display.ts';
 import { PersonAvatar } from '@/shared/components/Cells/index.ts';
@@ -56,8 +58,8 @@ export interface AppointmentDetailsProps {
   staff: readonly AppointmentStaff[];
   /** The clinic's active treatments ("From offerings"). */
   treatments: readonly AppointmentTreatment[];
-  /** Checkout cannot tell which consultation to bill: the line under Type says to pick it. */
-  picksConsultation?: boolean;
+  /** What checkout does with a consultation's fee — the line under Type says it. */
+  consultationPromise?: ConsultationPromise;
   /** View only — every control inert. */
   disabled: boolean;
   idPrefix: string;
@@ -70,17 +72,19 @@ export interface AppointmentDetailsProps {
 function TypeField({
   draft,
   onChange,
-  picksConsultation,
+  consultationPromise = 'added',
   disabled,
 }: Pick<
   AppointmentDetailsProps,
-  'draft' | 'onChange' | 'picksConsultation' | 'disabled'
+  'draft' | 'onChange' | 'consultationPromise' | 'disabled'
 >) {
   const { t } = useTranslation(APPOINTMENT_FORM_NS);
   const lineOf = () => {
     if (draft.type === 'treatment' || draft.type === 'package_session') return null;
-    const picks = draft.type === 'consultation' && picksConsultation;
-    return t(K.typeLines[picks ? 'consultationPick' : draft.type]);
+    if (draft.type !== 'consultation') return t(K.typeLines[draft.type]);
+    if (consultationPromise === 'none') return null;
+    const picks = consultationPromise === 'pick';
+    return t(K.typeLines[picks ? 'consultationPick' : 'consultation']);
   };
   const line = lineOf();
   return (
@@ -108,8 +112,9 @@ function TypeField({
 }
 
 /**
- * "Pick a treatment" (H:2765): the four common treatments, then the clinic's active treatment
- * offerings by specialty — without their price until the clinic's money moves to rupees with the
+ * "Pick a treatment" (H:2765): the common treatments the clinic does not list itself, then its
+ * active treatment offerings by specialty — one of a common name is the clinic's own, with its
+ * offering and its length — without their price until the clinic's money moves to rupees with the
  * Payments room (api-integration F10).
  */
 function TreatmentField({
@@ -120,7 +125,9 @@ function TreatmentField({
 }: Pick<AppointmentDetailsProps, 'draft' | 'onChange' | 'treatments' | 'disabled'>) {
   const { t } = useTranslation([APPOINTMENT_FORM_NS, APP_NS]);
   const minutes = (count: number) => t(K.minutes, { minutes: count });
-  const common: PickerOption[] = COMMON_TREATMENTS.map((treatment) => ({
+  const common: PickerOption[] = COMMON_TREATMENTS.filter(
+    (treatment) => !offeringNamed(treatments, treatment.label),
+  ).map((treatment) => ({
     key: commonKey(treatment.label),
     label: treatment.label,
     meta: minutes(treatment.minutes),
@@ -130,24 +137,24 @@ function TreatmentField({
     leading: { kind: 'pill' },
     data: { label: treatment.label, offeringId: null, minutes: treatment.minutes },
   }));
-  const named = new Set<string>(COMMON_TREATMENTS.map((treatment) => treatment.label));
-  const fromOfferings: PickerOption[] = treatments
-    .filter((treatment) => !named.has(treatment.name))
-    .map((treatment) => ({
-      key: treatment.id,
+  const fromOfferings: PickerOption[] = treatments.map((treatment) => ({
+    key: treatment.id,
+    label: treatment.name,
+    sub: t(APP_KEYS.offerings.specialties[treatment.specialty], { ns: APP_NS }),
+    meta: minutes(treatment.durationMin || 30),
+    group: t(K.fromOfferings),
+    tone: treatment.tone,
+    data: {
       label: treatment.name,
-      sub: t(APP_KEYS.offerings.specialties[treatment.specialty], { ns: APP_NS }),
-      meta: minutes(treatment.durationMin || 30),
-      group: t(K.fromOfferings),
-      tone: treatment.tone,
-      data: {
-        label: treatment.name,
-        offeringId: treatment.id,
-        minutes: treatment.durationMin || 30,
-      },
-    }));
+      offeringId: treatment.id,
+      minutes: treatment.durationMin || 30,
+    },
+  }));
   const options = [...common, ...fromOfferings];
-  const value = draft.offeringId ?? commonKey(draft.serviceLabel);
+  const value =
+    draft.offeringId ??
+    offeringNamed(treatments, draft.serviceLabel) ??
+    commonKey(draft.serviceLabel);
   return (
     <StepField label={t(K.treatment)} align="picker">
       <Picker
@@ -255,7 +262,7 @@ export function AppointmentDetails({
   onChange,
   staff,
   treatments,
-  picksConsultation,
+  consultationPromise,
   disabled,
   idPrefix,
 }: AppointmentDetailsProps) {
@@ -266,7 +273,7 @@ export function AppointmentDetails({
       <TypeField
         draft={draft}
         onChange={onChange}
-        picksConsultation={picksConsultation}
+        consultationPromise={consultationPromise}
         disabled={disabled}
       />
       {draft.type === 'treatment' ? (

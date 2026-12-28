@@ -7,7 +7,11 @@ import type * as OfferingsApiModule from '@/shared/api/app/offerings-api.ts';
 import type * as PatientPackagesApiModule from '@/shared/api/app/patient-packages-api.ts';
 import { listPatientBoughtOfferings } from '@/shared/api/app/patient-packages-api.ts';
 import type * as TreatmentsApiModule from '@/shared/api/app/treatments-api.ts';
-import { createTreatment, updateTreatment } from '@/shared/api/app/treatments-api.ts';
+import {
+  createTreatment,
+  listPatientTreatments,
+  updateTreatment,
+} from '@/shared/api/app/treatments-api.ts';
 import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
@@ -136,17 +140,23 @@ const WRITER: TreatmentsMember = {
   permissions: ['patient_treatment:create', 'patient_treatment:update', 'patient:update'],
 };
 
+/** The drawer once what it starts from is read — its skeleton has the same root. */
+async function openedDrawer() {
+  await screen.findByTestId('treatment-drawer-name');
+  return screen.getByTestId('treatment-drawer');
+}
+
 async function openNew(member: TreatmentsMember = WRITER, search = '') {
   const user = userEvent.setup();
   const view = renderTreatments(url(`/create${search}`), { member });
-  const drawer = await screen.findByTestId('treatment-drawer');
+  const drawer = await openedDrawer();
   return { ...view, user, drawer };
 }
 
 async function openEdit(member: TreatmentsMember = WRITER) {
   const user = userEvent.setup();
   const view = renderTreatments(url(`/${TEST_TREATMENT_ID}/edit`), { member });
-  const drawer = await screen.findByTestId('treatment-drawer');
+  const drawer = await openedDrawer();
   return { ...view, user, drawer };
 }
 
@@ -227,7 +237,8 @@ describe('Treatment drawer (KICKOFF §6.6; S:38–39)', () => {
         name: 'Treatment',
         template: 'dental',
         parameters: { teeth: '18' },
-        sessionNumber: 2,
+        // No longer her LHR session: the first of its own.
+        sessionNumber: 1,
         aftercareCall: 'next_day',
         packageId: null,
       }),
@@ -403,7 +414,7 @@ describe('Treatment drawer (KICKOFF §6.6; S:38–39)', () => {
     renderTreatments(url(`/${TEST_TREATMENT_ID}/edit`), {
       member: { role: 'front_desk' },
     });
-    const drawer = await screen.findByTestId('treatment-drawer');
+    const drawer = await openedDrawer();
     expect(within(drawer).queryByTestId('treatment-drawer-save')).not.toBeInTheDocument();
     expect(within(drawer).getByTestId('treatment-drawer-summary')).toHaveTextContent(
       'View only · your role can’t change this',
@@ -509,14 +520,15 @@ describe('New treatment — what the patient paid ahead (bug 2)', () => {
   it('opens on a purchase paid a moment ago, and stays open through a refresh', async () => {
     world.treatments = [treatmentRecord({ name: 'Underarm Peel', offeringId: PEEL_ID })];
     world.packages = [];
-    const user = userEvent.setup();
-    const { router, queryClient } = renderTreatments(url(''), { member: WRITER });
-    await waitFor(() => expect(listPatientBoughtOfferings).toHaveBeenCalled());
-    await screen.findAllByTestId('patient-treatments-table-row');
-    // Paid since the section read what she bought.
+    const { user, router, queryClient } = await openNew();
+    await act(() => router.navigate({ href: url('') }));
+    // Paid at the desk since, in another tab.
     world.packages = [paidPeel()];
+    const sessionReads = vi.mocked(listPatientTreatments).mock.calls.length;
     await act(() => router.navigate({ href: url('/create') }));
-    const drawer = await screen.findByTestId('treatment-drawer');
+    const drawer = await openedDrawer();
+    // The app's own five minutes hold for the sessions: only the purchases are asked again.
+    expect(vi.mocked(listPatientTreatments).mock.calls).toHaveLength(sessionReads);
     expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true');
     await user.type(nameField(drawer), ' neck');
     const reads = vi.mocked(listPatientBoughtOfferings).mock.calls.length;
@@ -688,6 +700,35 @@ describe('New treatment from the visit flow (bug 3)', () => {
     });
   });
 
+  it('starts on a built-in booking’s words: linked when listed, by name when not', async () => {
+    world.offerings = [
+      ...LONG_LIST,
+      offeringRecord({ id: 'off_hydra', name: 'Hydrafacial' }),
+    ];
+    const booked = { type: 'treatment', offeringId: null } as const;
+    visits.open = visitFor({ ...booked, serviceLabel: 'Hydrafacial' });
+    const listed = await openInFlow();
+    expect((await saveNew(listed.user, listed.drawer))?.offeringId).toBe('off_hydra');
+    listed.unmount();
+    visits.open = visitFor({ ...booked, serviceLabel: 'Peel' });
+    const { drawer } = await openInFlow();
+    expect(nameField(drawer)).toHaveValue('Peel');
+  });
+
+  it('keeps the name alone of a booked treatment off the price list', async () => {
+    visits.open = visitFor({
+      type: 'treatment',
+      offeringId: 'off_retired',
+      serviceLabel: 'Old facial',
+    });
+    const { user, drawer } = await openInFlow();
+    expect(await saveNew(user, drawer)).toMatchObject({
+      name: 'Old facial',
+      offeringId: null,
+      packageId: null,
+    });
+  });
+
   it('counts on from the last done session of that offering, on the purchase that pays it', async () => {
     world.treatments = [
       treatmentRecord({ id: 'trt_other', sessionNumber: 8 }),
@@ -756,7 +797,7 @@ describe('“Next session of …” after a renewal (bug 5)', () => {
       patientPackage({ status: 'used_up', sessionsUsed: 7, sessionsLeft: 0 }),
     ];
     const { user, drawer } = await openNew();
-    await user.clear(nameField(drawer));
+    await user.click(within(drawer).getByRole('button', { name: 'Back Peeling' }));
     expect(purchaseChip(drawer, 'poff_renewed')).toHaveAttribute('aria-pressed', 'false');
     await user.click(within(drawer).getByTestId('treatment-drawer-quick-fill-next'));
     expect((await saveNew(user, drawer))?.packageId).toBe('poff_renewed');
@@ -776,5 +817,136 @@ describe('“Next session of …” after a renewal (bug 5)', () => {
       offeringId: 'off_lhr00000000000000000',
       sessionNumber: 2,
     });
+  });
+});
+
+describe('New treatment — the name of a session on a purchase', () => {
+  beforeEach(() => {
+    world.packages = [patientPackage(), paidPeel()];
+  });
+
+  it('keeps the package through a name of the person’s own, and drops it for another treatment', async () => {
+    const { user, drawer } = await openNew();
+    await user.click(purchaseChip(drawer, TEST_PACKAGE_ID) as HTMLElement);
+    // "<package> x", then the x taken back: the package's name is on no list.
+    await user.type(nameField(drawer), ' x');
+    expect(purchaseChip(drawer, TEST_PACKAGE_ID)).toHaveAttribute('aria-pressed', 'true');
+    await user.type(nameField(drawer), '{Backspace}{Backspace}');
+    expect(purchaseChip(drawer, TEST_PACKAGE_ID)).toHaveAttribute('aria-pressed', 'true');
+    await typeName(user, drawer, 'Back Peeling');
+    expect(purchaseChip(drawer, TEST_PACKAGE_ID)).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    // Another treatment that is paid ahead moves to its own purchase.
+    await typeName(user, drawer, 'Underarm Peel');
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true');
+    await user.click(purchaseChip(drawer, TEST_PACKAGE_ID) as HTMLElement);
+    await user.type(nameField(drawer), ' left side');
+    expect(await saveNew(user, drawer)).toMatchObject({
+      name: 'LHR Full Face · B4G7 left side',
+      packageId: TEST_PACKAGE_ID,
+      offeringId: 'off_lhrpack000000000000000',
+    });
+  });
+});
+
+describe('New treatment — while its reads run or fail', () => {
+  beforeEach(() => {
+    world.treatments = [treatmentRecord({ name: 'Underarm Peel', offeringId: PEEL_ID })];
+    world.packages = [paidPeel()];
+  });
+
+  it('shows the drawer’s skeleton until the purchases are read again', async () => {
+    const { router } = await openNew();
+    await act(() => router.navigate({ href: url('') }));
+    let release = () => {};
+    world.holdPackages = new Promise((resolve) => {
+      release = resolve;
+    });
+    await act(() => router.navigate({ href: url('/create') }));
+    expect(await screen.findByTestId('treatment-drawer-skeleton')).toBeInTheDocument();
+    expect(screen.getByTestId('treatment-drawer-title')).toHaveTextContent(
+      'New treatment',
+    );
+    expect(screen.queryByTestId('treatment-drawer-name')).not.toBeInTheDocument();
+    release();
+    expect(purchaseChip(await openedDrawer())).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens an edit on the copy it holds, without waiting for the refresh', async () => {
+    const { router } = await openNew();
+    await act(() => router.navigate({ href: url('') }));
+    world.holdPackages = new Promise(() => {});
+    await act(() => router.navigate({ href: url(`/${TEST_TREATMENT_ID}/edit`) }));
+    expect(await openedDrawer()).toHaveTextContent('Edit treatment');
+  });
+
+  it('reads the purchases as it saves when they could not be read, and saves nothing if they fail again', async () => {
+    world.failPackages = true;
+    const { user, drawer } = await openNew();
+    expect(purchaseChip(drawer)).not.toBeInTheDocument();
+    vi.mocked(createTreatment).mockClear();
+    const save = within(drawer).getByTestId('treatment-drawer-save');
+    await user.click(save);
+    await waitFor(() =>
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ id: 'treatment-save-failed' }),
+      ),
+    );
+    expect(createTreatment).not.toHaveBeenCalled();
+    world.failPackages = false;
+    await user.click(save);
+    await waitFor(() =>
+      expect(notifyMock.success).toHaveBeenCalledWith('Treatment saved'),
+    );
+    expect(lastCreate()?.input).toMatchObject({
+      packageId: TEST_SINGLE_ID,
+      offeringId: PEEL_ID,
+    });
+  });
+
+  it('picks the purchase when the failed read answers with the drawer open', async () => {
+    world.failPackages = true;
+    const { drawer, queryClient } = await openNew();
+    world.failPackages = false;
+    await act(() => queryClient.refetchQueries());
+    await waitFor(() =>
+      expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true'),
+    );
+  });
+});
+
+describe('New treatment — the session number of another treatment', () => {
+  const number = (drawer: HTMLElement) =>
+    within(drawer).getByTestId('treatment-drawer-session');
+
+  beforeEach(() => {
+    world.packages = [];
+    world.treatments = [
+      treatmentRecord({ sessionNumber: 7 }),
+      treatmentRecord({ id: 'trt_peel', offeringId: PEEL_ID, sessionNumber: 2 }),
+    ];
+  });
+
+  it('follows the last done session of the treatment picked, else 1', async () => {
+    const { user, drawer } = await openNew();
+    expect(number(drawer)).toHaveValue('8');
+    await user.click(within(drawer).getByRole('button', { name: 'Underarm Peel' }));
+    expect(number(drawer)).toHaveValue('3');
+    await user.click(within(drawer).getByRole('button', { name: 'Back Peeling' }));
+    expect(number(drawer)).toHaveValue('1');
+    await typeName(user, drawer, 'underarm peel');
+    expect(number(drawer)).toHaveValue('3');
+    await typeName(user, drawer, 'Something new');
+    expect((await saveNew(user, drawer))?.sessionNumber).toBe(1);
+  });
+
+  it('leaves a number the person set', async () => {
+    const { user, drawer } = await openNew();
+    await user.click(within(drawer).getByTestId('treatment-drawer-session-increase'));
+    await user.click(within(drawer).getByRole('button', { name: 'Underarm Peel' }));
+    expect(number(drawer)).toHaveValue('9');
   });
 });

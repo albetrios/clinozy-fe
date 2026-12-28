@@ -44,6 +44,7 @@ import {
   type AppointmentFilters,
   type AppointmentMoveRoute,
   bookableTreatmentsOf,
+  offeringNamed,
 } from './appointments-contracts.ts';
 import { fetchMemberNames, fetchTeamDirectory } from './directory-api.ts';
 
@@ -882,5 +883,14 @@ describe('appointmentQueryKeys', () => {
     expect(appointmentQueryKeys.person('org_one', CONTACT_ID)).not.toEqual(
       appointmentQueryKeys.person('org_two', CONTACT_ID),
     );
+  });
+});
+
+describe('offeringNamed', () => {
+  it('is the listed treatment of a typed name, spaces and case aside', () => {
+    const names = [{ id: 'off_tight', name: 'Skin tightening' }];
+    expect(offeringNamed(names, '  skin   Tightening ')).toBe('off_tight');
+    expect(offeringNamed(names, 'Skin tightening face')).toBeNull();
+    expect(offeringNamed(names, '')).toBeNull();
   });
 });

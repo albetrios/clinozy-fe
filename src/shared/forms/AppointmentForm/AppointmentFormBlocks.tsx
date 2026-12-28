@@ -283,7 +283,7 @@ export function StepsBlock({
           onChange={state.change}
           staff={state.staff}
           treatments={state.treatments}
-          picksConsultation={state.picksConsultation}
+          consultationPromise={state.consultationPromise}
           disabled={state.inert}
           idPrefix={idPrefix}
         />

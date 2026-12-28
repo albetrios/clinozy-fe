@@ -3,14 +3,15 @@ import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { localDateOf } from '@/shared/api/app/app-time.ts';
-import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
 import {
-  type PatientPackageRow,
-  purchaseToSpend,
-} from '@/shared/api/app/patient-packages-contracts.ts';
+  type AppointmentTreatment,
+  offeringNamed,
+} from '@/shared/api/app/appointments-contracts.ts';
+import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import {
   TREATMENT_LIMITS,
   type TreatmentCheckIn,
+  type TreatmentRecord,
 } from '@/shared/api/app/treatments-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import {
@@ -36,8 +37,9 @@ import { PatientStaffPicker } from '../../../shared/components/PatientStaffPicke
 import { TREATMENT_KEYS, TREATMENT_NS } from '../../treatments.constants.ts';
 import {
   AFTERCARE_CALLS,
-  offeringNamed,
   onPackageForm,
+  purchaseFor,
+  sessionNumberOf,
   type TreatmentFormValues,
 } from './treatment-form.ts';
 
@@ -118,9 +120,10 @@ function SessionNumberField({
           id={fieldId}
           label={t(K.sessionNo)}
           value={values.sessionNumber}
-          onValueChange={(sessionNumber) =>
-            form.setValue('sessionNumber', sessionNumber, { shouldDirty: true })
-          }
+          onValueChange={(sessionNumber) => {
+            form.setValue('sessionNumber', sessionNumber, { shouldDirty: true });
+            form.setValue('sessionByHand', true);
+          }}
           min={TREATMENT_LIMITS.session.min}
           max={TREATMENT_LIMITS.session.max}
           disabled={fixed}
@@ -141,11 +144,13 @@ function PackageField({
   form,
   values,
   packages,
+  sessions,
   linkedPackage,
 }: {
   form: UseFormReturn<TreatmentFormValues>;
   values: TreatmentFormValues;
   packages: readonly PatientPackageRow[];
+  sessions: readonly TreatmentRecord[];
   linkedPackage: PatientPackageRow | null;
 }) {
   const { t } = useTranslation(TREATMENT_NS);
@@ -176,11 +181,12 @@ function PackageField({
         onChange={(packageId) => {
           const row = packages.find((entry) => entry.id === packageId);
           const next = row
-            ? onPackageForm(form.getValues(), row)
+            ? onPackageForm(form.getValues(), row, sessions)
             : { ...form.getValues(), packageId: null };
           form.setValue('name', next.name, { shouldDirty: true });
           form.setValue('offeringId', next.offeringId, { shouldDirty: true });
           form.setValue('packageId', next.packageId, { shouldDirty: true });
+          form.setValue('sessionNumber', next.sessionNumber, { shouldDirty: true });
         }}
         clearable
         testId="treatment-drawer-package"
@@ -194,14 +200,18 @@ function PackageField({
  * or type" with four offerings as chips, and the whole list to search when
  * there are more) · Session number · Doctor · Therapist (a second tap clears) ·
  * From package. A typed name equal to one on the list is that offering; a new
- * session takes the purchase that pays its offering, until the person clears it.
+ * session takes the purchase that pays its offering, until the person clears it,
+ * and the next number of that treatment, unless they set one. A session on a
+ * purchase may be renamed: only another treatment on the list takes it off.
  */
 export function TreatmentSessionFields({
   form,
   values,
   names,
   packages,
+  sessions,
   linkedPackage,
+  editing,
   sessionFixed,
   readOnly,
 }: {
@@ -211,8 +221,12 @@ export function TreatmentSessionFields({
   names: readonly AppointmentTreatment[];
   /** The purchases a new session may spend; none on an edit. */
   packages: readonly PatientPackageRow[];
+  /** The patient's done sessions, newest first — a new one counts on from them. */
+  sessions: readonly TreatmentRecord[];
   /** The package an edited session spent, when the file still lists it. */
   linkedPackage: PatientPackageRow | null;
+  /** A saved session is open: it keeps its number and what it spent. */
+  editing: boolean;
   /** The session was spent from a package: its number stays. */
   sessionFixed: boolean;
   readOnly: boolean;
@@ -222,18 +236,30 @@ export function TreatmentSessionFields({
   const setStaff = (field: 'doctorId' | 'therapistId', id: string | null) =>
     form.setValue(field, id, { shouldDirty: true });
   // Only another treatment moves the purchase: one the person cleared stays cleared.
-  const linkTreatment = (offeringId: string | null) => {
-    if (offeringId === form.getValues('offeringId')) return;
+  const linkTreatment = (treatment: { offeringId: string | null; name: string }) => {
+    const current = form.getValues();
+    const { offeringId } = treatment;
+    if (offeringId && offeringId === current.offeringId) return;
     form.setValue('offeringId', offeringId, { shouldDirty: true });
-    if (sessionFixed) return;
-    const purchase = purchaseToSpend(packages, { offeringId });
+    if (editing) return;
+    const purchase = purchaseFor(treatment, { sessions, purchases: packages });
     form.setValue('packageId', purchase?.id ?? null, { shouldDirty: true });
+    if (current.sessionByHand) return;
+    form.setValue('sessionNumber', sessionNumberOf(sessions, treatment), {
+      shouldDirty: true,
+    });
+  };
+  const typeTreatment = (name: string) => {
+    const offeringId = offeringNamed(names, name);
+    // A purchase's own name is on no list: a name of the person's own keeps what it spends.
+    if (!offeringId && form.getValues('packageId')) return;
+    linkTreatment({ offeringId, name });
   };
   const pickTreatment = (offeringId: string) => {
     const picked = names.find((treatment) => treatment.id === offeringId);
     if (!picked) return;
     form.setValue('name', picked.name, { shouldDirty: true });
-    linkTreatment(picked.id);
+    linkTreatment({ offeringId: picked.id, name: picked.name });
   };
   return (
     <DrawerStepBody readOnly={readOnly}>
@@ -247,7 +273,7 @@ export function TreatmentSessionFields({
               data-testid="treatment-drawer-name"
               {...form.register('name', {
                 onChange: (event: ChangeEvent<HTMLInputElement>) =>
-                  linkTreatment(offeringNamed(names, event.target.value)),
+                  typeTreatment(event.target.value),
               })}
             />
             {names.length ? (
@@ -315,6 +341,7 @@ export function TreatmentSessionFields({
           form={form}
           values={values}
           packages={packages}
+          sessions={sessions}
           linkedPackage={linkedPackage}
         />
       </DrawerFieldGrid>

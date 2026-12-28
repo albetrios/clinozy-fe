@@ -9,6 +9,7 @@ import type { InvoiceLine, InvoiceRecord } from './invoices-contracts.ts';
 import type { OfferingRecord } from './offerings-contracts.ts';
 import {
   consultationInvoiceParams,
+  consultationPromiseOf,
   consultationToBill,
   type ConsultationToBillInput,
 } from './visit-consultation.ts';
@@ -91,20 +92,14 @@ describe('which consultation a visit bills (D2)', () => {
     const own = { ...SENIOR, ...patch };
     const booking = visit({ offeringId: own.id });
     expect(ask({ booking, offerings: [FEE, own] }).offering?.id).toBe(FEE.id);
-    expect(ask({ booking, offerings: [own] })).toEqual({
-      state: 'pick',
-      offering: null,
-      invoices: [],
-    });
+    expect(ask({ booking, offerings: [own] }).offering).toBeNull();
   });
 
   it('passes over an offering that is no consultation', () => {
     expect(ask({ booking: visit({ offeringId: PEEL.id }) }).offering?.id).toBe(FEE.id);
   });
 
-  it('leaves the pick to the desk with none or several on the list', () => {
-    const none: OfferingRecord[] = [PEEL];
-    expect(ask({ offerings: none }).state).toBe('pick');
+  it('leaves the pick to the desk with several on the list', () => {
     expect(ask({ offerings: [FEE, SENIOR] })).toMatchObject({
       state: 'pick',
       offering: null,
@@ -115,6 +110,20 @@ describe('which consultation a visit bills (D2)', () => {
     const here = { ...FEE, branchIds: [TEST_BRANCH_ID] };
     const elsewhere = { ...SENIOR, branchIds: ['brn_other'] };
     expect(ask({ offerings: [here, elsewhere] }).offering?.id).toBe(FEE.id);
+  });
+
+  it('asks for nothing at a branch that lists no consultation, unless one was billed', () => {
+    expect(ask({ offerings: [PEEL] }).state).toBe('none');
+    const byHand = bill('invc_hand', [line('off_deleted')], { type: 'consultation' });
+    expect(ask({ offerings: [PEEL], invoices: [byHand] }).state).toBe('billed');
+  });
+
+  it('tells the booking form what checkout does with the fee', () => {
+    const promise = (offerings: OfferingRecord[]) =>
+      consultationPromiseOf({ offeringId: null, branchId: TEST_BRANCH_ID, offerings });
+    expect(promise([FEE])).toBe('added');
+    expect(promise([FEE, SENIOR])).toBe('pick');
+    expect(promise([PEEL])).toBe('none');
   });
 
   it('has nothing to bill for a consultation that costs nothing', () => {
@@ -158,7 +167,8 @@ describe('whether a bill has it already (D3)', () => {
     expect(ask({ invoices: [on(BOOKED_DAY)] }).state).toBe('billed');
     expect(ask({ invoices: [on(DAY_BETWEEN)] }).state).toBe('billed');
     expect(ask({ invoices: [on('2026-09-30')] }).state).toBe('ready');
-    expect(ask({ invoices: [on('2026-10-05')] }).state).toBe('ready');
+    // Paid the day after: this visit's too.
+    expect(ask({ invoices: [on('2026-10-05')] }).state).toBe('billed');
   });
 
   it('leaves an earlier day’s fee to that day’s own visit', () => {
@@ -196,6 +206,48 @@ describe('whether a bill has it already (D3)', () => {
       'invc_both',
       'invc_both',
     ]);
+  });
+
+  it('gives a fee to the visit it was billed at, not to an earlier one already over', () => {
+    const over = { ...VISIT, completedAt: `${VISIT_DAY}T05:30:00.000Z` };
+    const bookings = [over, LATER];
+    const billedAt = (time: string) => [
+      bill('invc_one', [line(FEE.id)], { createdAt: `${VISIT_DAY}T${time}:00.000Z` }),
+    ];
+    const states = (time: string) =>
+      bookings.map(
+        (booking) => ask({ booking, bookings, invoices: billedAt(time) }).state,
+      );
+    // Billed while the second is open, though the first was never billed.
+    expect(states('07:00')).toEqual(['ready', 'billed']);
+    // Between the two, and while the first was open: the first's.
+    expect(states('05:45')).toEqual(['billed', 'ready']);
+    expect(states('05:10')).toEqual(['billed', 'ready']);
+  });
+
+  it('gives a fee paid late to the visit before, not to the next one booked', () => {
+    const before = visit({
+      id: 'appt_before',
+      date: BOOKED_DAY,
+      status: 'completed',
+      checkedInAt: `${BOOKED_DAY}T05:00:00.000Z`,
+      completedAt: `${BOOKED_DAY}T06:00:00.000Z`,
+    });
+    const late = bill('invc_late', [line(FEE.id)], {
+      date: DAY_BETWEEN,
+      createdAt: `${DAY_BETWEEN}T05:00:00.000Z`,
+    });
+    const onTime = bill('invc_before', [line(FEE.id)], {
+      date: BOOKED_DAY,
+      createdAt: `${BOOKED_DAY}T05:30:00.000Z`,
+    });
+    const bookings = [VISIT, before];
+    expect(ask({ bookings, invoices: [late] }).state).toBe('ready');
+    // The visit before was billed on its day: the later fee is paid ahead for this one.
+    expect(ask({ bookings, invoices: [onTime, late] })).toMatchObject({
+      state: 'billed',
+      invoices: [{ id: 'invc_late' }],
+    });
   });
 
   it('never asks for a third fee when the first of two was paid ahead', () => {
