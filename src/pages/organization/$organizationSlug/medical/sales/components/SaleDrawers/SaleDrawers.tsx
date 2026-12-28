@@ -24,13 +24,35 @@ import { SaleReturnDrawer } from '../SaleReturnDrawer/index.ts';
  * lines; no rate, free line or sale date is sent (MD19).
  */
 function useSaleWrite(): InvoiceSaleWrite {
-  const createSale = useCreateSale({ notifyOnError: false });
+  const createSale = useCreateSale({ oneRecord: true, notifyOnError: false });
   return {
     create: async (input) => {
       const sale = await createSale.mutateAsync(input);
       return { invoiceId: sale.invoice?.id ?? sale.id, seq: sale.seq };
     },
   };
+}
+
+/** One opening of New sale: its write mounts with it, so a failed sale's key ends with it too. */
+function NewSaleDrawer({
+  prescriptionId,
+  customer,
+  onClose,
+}: {
+  prescriptionId: string | null;
+  customer: string | undefined;
+  onClose: () => void;
+}) {
+  return (
+    <InvoiceDrawer
+      mode="create"
+      sale={useSaleWrite()}
+      open
+      prefill={{ prescriptionId, ...buyerPrefill(customer) }}
+      onClose={onClose}
+      onCreated={onClose}
+    />
+  );
 }
 
 /** New sale's buyer from the URL's `customer`: a contact (`con_…`), or a patient's file (`pat_…`). */
@@ -53,7 +75,6 @@ export function SaleDrawers() {
   const { t } = useTranslation(MEDICAL_NS);
   const nav = useMedicalNav();
   const crossRoom = useCrossRoomDialog();
-  const saleWrite = useSaleWrite();
   const { dialog, close } = useMedicalDialogRoute<SaleRow>({
     tab: 'sales',
     param: 'saleId',
@@ -66,16 +87,10 @@ export function SaleDrawers() {
     const { prefill } = dialog;
     const back = crossRoom ? close : () => nav.closeTo('sales', prefill.from);
     return (
-      <InvoiceDrawer
-        mode="create"
-        sale={saleWrite}
-        open
-        prefill={{
-          prescriptionId: prefill.prescription ?? null,
-          ...buyerPrefill(prefill.customer),
-        }}
+      <NewSaleDrawer
+        prescriptionId={prefill.prescription ?? null}
+        customer={prefill.customer}
         onClose={back}
-        onCreated={back}
       />
     );
   }

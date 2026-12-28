@@ -13,6 +13,8 @@ export const FRONTEND_ERROR_CODES = {
    * shell renders the suspended page for it, never a 404 (`app/guards/route-guards.ts`).
    */
   ORGANIZATION_SUSPENDED: 'ORGANIZATION_SUSPENDED',
+  /** A write tried while the browser was offline: it never left, so nothing was saved. */
+  REQUEST_NOT_SENT: 'REQUEST_NOT_SENT',
   UPLOAD_INVALID_FILE_NAME: 'UPLOAD_INVALID_FILE_NAME',
   UPLOAD_NOT_CONFIRMED: 'UPLOAD_NOT_CONFIRMED',
   UPLOAD_STORAGE_REJECTED: 'UPLOAD_STORAGE_REJECTED',

@@ -117,8 +117,22 @@ function expireQueued(id: string | number) {
   emit();
 }
 
+/**
+ * How often a caller's own toast id was dismissed. Sonner drops a toast raised under an id that is
+ * still sliding out, so "Retry" failing at once would say nothing: after a dismissal the id goes
+ * to the renderer under a new name. Callers keep using theirs.
+ */
+const dismissals = new Map<string | number, number>();
+
+/** The name the renderer knows a caller's id by. */
+function rendererId(id: string | number): string | number {
+  const count = dismissals.get(id);
+  return count === undefined ? id : `${id}~${count}`;
+}
+
 function show(type: ToastType, message: string, options: NotifyOptions = {}) {
-  const id = options.id ?? `core-toast-${++sequence}`;
+  const callerId = options.id ?? `core-toast-${++sequence}`;
+  const id = rendererId(callerId);
   // Always explicit: the immediate host and Sonner then expire a toast at the
   // same moment, and a same-id write still replaces a loading toast's Infinity.
   const duration =
@@ -133,20 +147,24 @@ function show(type: ToastType, message: string, options: NotifyOptions = {}) {
         ...(remainingDuration === undefined ? {} : { duration: remainingDuration }),
       }),
   });
-  return id;
+  return callerId;
 }
 
-function dismiss(id?: string | number) {
-  if (id === undefined) {
+function dismiss(callerId?: string | number) {
+  if (callerId === undefined) {
     for (const item of queued.values()) clearTimeout(item.timer);
     queued.clear();
-  } else {
-    clearTimeout(queued.get(id)?.timer);
-    queued.delete(id);
+    runtime?.dismiss();
+    emit();
+    return callerId;
   }
+  const id = rendererId(callerId);
+  clearTimeout(queued.get(id)?.timer);
+  queued.delete(id);
   runtime?.dismiss(id);
+  dismissals.set(callerId, (dismissals.get(callerId) ?? 0) + 1);
   emit();
-  return id;
+  return callerId;
 }
 
 function promise<T>(

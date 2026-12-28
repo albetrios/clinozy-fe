@@ -30,6 +30,10 @@ import {
 } from '@/shared/components/RecordDrawer/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
+import {
+  type EditingRecordRead,
+  useEditingRecord,
+} from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -42,6 +46,7 @@ import {
   useMedicalPickers,
 } from '../../hooks/useMedicalPickers/index.ts';
 import type { OpenMedicalChild } from '../../hooks/useMedicalStack/index.ts';
+import { fetchMedicalRep, medicalQueryKeys } from '../../medical-api.ts';
 import type { MrRow } from '../../medical-contracts.ts';
 import { useMedicalDrawerAccess } from '../../medical-drawer-form.ts';
 import {
@@ -319,6 +324,60 @@ function useSteps(
   ];
 }
 
+/**
+ * The MR read again past the cache — a save refused as stale (`409 record_changed`, the
+ * toast's "Reload") starts the form over on what was saved. The key is the one the page reads
+ * the drawer's record under, so the page has the fresh copy too.
+ */
+const readMr = (mr: MrRow, organizationId: string | null): EditingRecordRead<MrRow> => ({
+  queryKey: medicalQueryKeys.mr(organizationId, mr.id),
+  queryFn: () => fetchMedicalRep(mr.id),
+});
+
+/** The save: a new record or an edit against the version read, and "Reload" when it is stale. */
+function useMrSave({
+  form,
+  record,
+  reload,
+  onStep,
+  onDone,
+}: {
+  form: UseFormReturn<MrFormValues>;
+  record: MrRow | null;
+  reload: () => Promise<void>;
+  /** Open the step that holds a field a check or the server named. */
+  onStep: (stepId: string) => void;
+  onDone: (saved: MrRow) => void;
+}) {
+  const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  const { t: tPatient } = useTranslation(PATIENT_DRAWER_NS);
+  const create = useCreateMedicalRep({
+    oneRecord: true,
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  const update = useUpdateMedicalRep({
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  return useDrawerSave<MrFormValues, MrRow>({
+    form,
+    fieldOrder: ['name', 'phone', 'nextVisitOn', 'manufacturerIds'],
+    toastId: 'rep-save-failed',
+    check: (current) =>
+      phoneIsInvalid(current.phone)
+        ? { fields: ['phone'], message: tPatient(PATIENT_DRAWER_KEYS.mobileInvalid) }
+        : null,
+    onStale: record ? () => void reload() : undefined,
+    onField: (field) => onStep(field === 'manufacturerIds' ? 'represents' : 'mr'),
+    write: () => {
+      const input = inputOf(form.getValues());
+      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
+    },
+    onDone,
+  });
+}
+
 /** One opening of the drawer: the form, its steps and its save. */
 function MrSession({
   open,
@@ -335,40 +394,24 @@ function MrSession({
   testId: string;
 }) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
-  const { t: tPatient } = useTranslation(PATIENT_DRAWER_NS);
   const idPrefix = `mr-${useId().replace(/:/g, '')}`;
   const { readOnly, canDelete } = useMedicalDrawerAccess(mr !== null);
   const pickers = useMedicalPickers();
   const form = useForm<MrFormValues>({
     defaultValues: mr ? formOf(mr) : emptyForm(prefill),
   });
+  const { record, reload } = useEditingRecord({ record: mr, form, formOf, read: readMr });
   const values = useFormValues(form);
   const { isDirty } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>('mr');
   const [deleting, setDeleting] = useState(false);
 
-  const create = useCreateMedicalRep({
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const update = useUpdateMedicalRep({
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const { saveState, save } = useDrawerSave<MrFormValues, MrRow>({
+  const { saveState, save } = useMrSave({
     form,
-    fieldOrder: ['name', 'phone', 'nextVisitOn', 'manufacturerIds'],
-    toastId: 'rep-save-failed',
-    check: (current) =>
-      phoneIsInvalid(current.phone)
-        ? { fields: ['phone'], message: tPatient(PATIENT_DRAWER_KEYS.mobileInvalid) }
-        : null,
-    onField: (field) => setOpenStep(field === 'manufacturerIds' ? 'represents' : 'mr'),
-    write: () => {
-      const input = inputOf(form.getValues());
-      return mr ? update.mutateAsync({ record: mr, input }) : create.mutateAsync(input);
-    },
-    onDone: (record) => (onSaved ? onSaved(record) : onClose()),
+    record,
+    reload,
+    onStep: setOpenStep,
+    onDone: (saved) => (onSaved ? onSaved(saved) : onClose()),
   });
 
   const steps = useSteps(
@@ -383,7 +426,7 @@ function MrSession({
       <RecordDrawer
         open={open}
         onClose={onClose}
-        title={t(mr ? K.title.edit : K.title.create)}
+        title={t(record ? K.title.edit : K.title.create)}
         sub={t(K.sub)}
         content={CONTENT_PROFILE}
         tone={SECTION_TONES.medical}
@@ -394,17 +437,19 @@ function MrSession({
         summary={summary}
         readOnly={readOnly}
         stacked={stacked}
-        saveLabel={t(mr ? MEDICAL_DRAWER_KEYS.saveChanges : K.save)}
+        saveLabel={t(record ? MEDICAL_DRAWER_KEYS.saveChanges : K.save)}
         onSave={() => void save()}
         saveState={saveState}
         onDelete={canDelete && !stacked ? () => setDeleting(true) : undefined}
         dirty={isDirty}
         testId={testId}
       />
-      {mr ? (
+      {record ? (
         <MedicalDeleteConfirm
           target={
-            deleting ? { kind: 'mr', id: mr.id, name: mr.name, record: summary } : null
+            deleting
+              ? { kind: 'mr', id: record.id, name: record.name, record: summary }
+              : null
           }
           onClose={() => setDeleting(false)}
           onDeleted={onClose}
@@ -418,9 +463,9 @@ function MrSession({
  * New / Edit MR (KICKOFF §6.7 Drawers; `medical.md:224–237`) on the shared
  * record drawer, 560px: "MR" — Name*, a "+91" mobile, the next visit (today
  * and the next 120 days) — then "Represents", the makers they represent
- * (pickable, quick-added or created in full on top). "MR saved"; edit adds
- * Delete. Stacked on another drawer it reads "Back" · "Add MR" and hands the
- * new MR back.
+ * (pickable, quick-added or created in full on top). "MR saved"; a save over
+ * someone else's offers "Reload"; edit adds Delete. Stacked on another drawer
+ * it reads "Back" · "Add MR" and hands the new MR back.
  */
 export function MrDrawer(props: MrDrawerProps) {
   const { session } = useDrawerSession(props.open);

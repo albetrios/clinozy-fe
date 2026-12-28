@@ -101,7 +101,7 @@ export function useOfferingSave({
   onDone,
 }: UseOfferingSaveOptions) {
   const { t } = useTranslation(OFFERING_DRAWER_NS);
-  const create = useCreateOffering({ notifyOnError: false });
+  const create = useCreateOffering({ oneRecord: true, notifyOnError: false });
   const update = useUpdateOffering({ notifyOnError: false });
 
   const writeOffering = async (

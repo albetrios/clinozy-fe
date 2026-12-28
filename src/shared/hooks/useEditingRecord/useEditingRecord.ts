@@ -2,6 +2,7 @@ import { type QueryKey, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -42,7 +43,7 @@ export function useEditingRecord<TRecord, TValues extends FieldValues>({
   const reload = async () => {
     if (!record) return;
     try {
-      const fresh = await queryClient.query({
+      const fresh = await readNow(queryClient, {
         ...read(record, organizationId),
         staleTime: 0,
       });

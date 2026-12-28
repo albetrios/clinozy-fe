@@ -7,7 +7,7 @@ import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useDrawerSave, type UseDrawerSaveOptions } from './useDrawerSave.ts';
 
 const { notifyMock } = vi.hoisted(() => ({
-  notifyMock: { error: vi.fn(), warning: vi.fn() },
+  notifyMock: { error: vi.fn(), warning: vi.fn(), dismiss: vi.fn() },
 }));
 vi.mock('@/shared/notify/index.ts', () => ({ notify: notifyMock }));
 
@@ -109,15 +109,15 @@ describe('useDrawerSave', () => {
     await act(async () => options.action.onClick());
     expect(onDone).toHaveBeenCalledWith('saved', false);
   });
-  // The fetch client surfaces a dropped connection as status 0 — a failure, not a refusal.
-  it('keeps the draft with "Retry" when the fetch client reports the connection dropped (status 0)', async () => {
+  // The fetch client surfaces a dropped connection as status 0: it may be saved, never "Not saved".
+  it('keeps the draft, unsure, with "Retry" when the connection dropped (status 0)', async () => {
     const write = vi
       .fn()
       .mockRejectedValueOnce(new HttpError('Failed to fetch', 0, '/x', 'POST'))
       .mockResolvedValue('saved');
     const { result, onDone } = render({ write });
     await act(() => result.current.save());
-    expect(result.current.saveState).toBe('failed');
+    expect(result.current.saveState).toBe('unsure');
     const [, options] = notifyMock.error.mock.lastCall as [
       string,
       { id: string; action: { onClick: () => void } },

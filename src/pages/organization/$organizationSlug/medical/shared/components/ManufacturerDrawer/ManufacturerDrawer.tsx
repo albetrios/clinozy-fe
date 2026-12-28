@@ -25,6 +25,10 @@ import {
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
+import {
+  type EditingRecordRead,
+  useEditingRecord,
+} from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -37,6 +41,7 @@ import {
   useMedicalPickers,
 } from '../../hooks/useMedicalPickers/index.ts';
 import type { OpenMedicalChild } from '../../hooks/useMedicalStack/index.ts';
+import { fetchManufacturer, medicalQueryKeys } from '../../medical-api.ts';
 import type { ManufacturerRow } from '../../medical-contracts.ts';
 import { useMedicalDrawerAccess } from '../../medical-drawer-form.ts';
 import {
@@ -335,6 +340,59 @@ function inputOf(values: ManufacturerFormValues): ManufacturerInput {
   };
 }
 
+/**
+ * The manufacturer read again past the cache — a save refused as stale (`409 record_changed`, the
+ * toast's "Reload") starts the form over on what was saved. The key is the one the page reads
+ * the drawer's record under, so the page has the fresh copy too.
+ */
+const readManufacturer = (
+  maker: ManufacturerRow,
+  organizationId: string | null,
+): EditingRecordRead<ManufacturerRow> => ({
+  queryKey: medicalQueryKeys.manufacturer(organizationId, maker.id),
+  queryFn: () => fetchManufacturer(maker.id),
+});
+
+/** The save: a new record or an edit against the version read, and "Reload" when it is stale. */
+function useManufacturerSave({
+  form,
+  record,
+  reload,
+  onStep,
+  onDone,
+}: {
+  form: UseFormReturn<ManufacturerFormValues>;
+  record: ManufacturerRow | null;
+  reload: () => Promise<void>;
+  /** Open the step that holds a field a check or the server named. */
+  onStep: (stepId: string) => void;
+  onDone: (saved: ManufacturerRow) => void;
+}) {
+  const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  const create = useCreateManufacturer({
+    oneRecord: true,
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  const update = useUpdateManufacturer({
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  return useDrawerSave<ManufacturerFormValues, ManufacturerRow>({
+    form,
+    fieldOrder: ['name', 'tone', 'supplierIds', 'mrIds'],
+    toastId: 'manufacturer-save-failed',
+    onStale: record ? () => void reload() : undefined,
+    onField: (field) =>
+      onStep(field === 'name' || field === 'tone' ? 'maker' : 'connections'),
+    write: () => {
+      const input = inputOf(form.getValues());
+      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
+    },
+    onDone,
+  });
+}
+
 /** One opening of the drawer: the form, its steps and its save. */
 function ManufacturerSession({
   open,
@@ -357,41 +415,32 @@ function ManufacturerSession({
   const form = useForm<ManufacturerFormValues>({
     defaultValues: maker ? formOf(maker) : emptyForm(prefill),
   });
+  const { record, reload } = useEditingRecord({
+    record: maker,
+    form,
+    formOf,
+    read: readManufacturer,
+  });
   const values = useFormValues(form);
   const { isDirty } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>('maker');
   const [deleting, setDeleting] = useState(false);
 
-  const create = useCreateManufacturer({
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const update = useUpdateManufacturer({
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const { saveState, save } = useDrawerSave<ManufacturerFormValues, ManufacturerRow>({
+  const { saveState, save } = useManufacturerSave({
     form,
-    fieldOrder: ['name', 'tone', 'supplierIds', 'mrIds'],
-    toastId: 'manufacturer-save-failed',
-    onField: (field) =>
-      setOpenStep(field === 'name' || field === 'tone' ? 'maker' : 'connections'),
-    write: () => {
-      const input = inputOf(form.getValues());
-      return maker
-        ? update.mutateAsync({ record: maker, input })
-        : create.mutateAsync(input);
-    },
-    onDone: (record) => (onSaved ? onSaved(record) : onClose()),
+    record,
+    reload,
+    onStep: setOpenStep,
+    onDone: (saved) => (onSaved ? onSaved(saved) : onClose()),
   });
 
-  const medicineCount = maker?.medicineCount ?? 0;
+  const medicineCount = record?.medicineCount ?? 0;
   const steps = useSteps(
     { form, values, idPrefix, testId, pickers, openChild, medicineCount },
     readOnly,
   );
   const summary = summaryOf(values, t);
-  const creating = maker === null;
+  const creating = record === null;
 
   return (
     <>
@@ -420,11 +469,16 @@ function ManufacturerSession({
         dirty={isDirty}
         testId={testId}
       />
-      {maker ? (
+      {record ? (
         <MedicalDeleteConfirm
           target={
             deleting
-              ? { kind: 'manufacturer', id: maker.id, name: maker.name, record: summary }
+              ? {
+                  kind: 'manufacturer',
+                  id: record.id,
+                  name: record.name,
+                  record: summary,
+                }
               : null
           }
           onClose={() => setDeleting(false)}
@@ -441,9 +495,10 @@ function ManufacturerSession({
  * of six colours — then "Connections" — the suppliers that distribute it and
  * the MRs who represent it, each pickable, quick-added or created in full on
  * top — and how many medicines it makes. The links are written on the
- * suppliers and MRs; "Manufacturer saved · connections updated". Delete only
- * while no medicine names it. Stacked on another drawer it reads "Back" ·
- * "Add manufacturer" and hands the new maker back.
+ * suppliers and MRs; "Manufacturer saved · connections updated"; a save
+ * over someone else's offers "Reload". Delete only while no medicine names it.
+ * Stacked on another drawer it reads "Back" · "Add manufacturer" and hands the
+ * new maker back.
  */
 export function ManufacturerDrawer(props: ManufacturerDrawerProps) {
   const { session } = useDrawerSession(props.open);

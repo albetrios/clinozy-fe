@@ -115,6 +115,7 @@ function NewItemSession({
   const [openStep, setOpenStep] = useState<string>('item');
   const onConflict = useItemConflict(form, () => setOpenStep('item'));
   const create = useQuickCreateStockItem({
+    oneRecord: true,
     notifyOnError: false,
     successMessage: (item) => t(K.added, { name: item.name }),
   });

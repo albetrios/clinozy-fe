@@ -57,6 +57,7 @@ const api = vi.hoisted(() => ({
   listRoles: vi.fn(),
   fetchBranches: vi.fn(),
   saveBranch: vi.fn(),
+  replaceBranchMembers: vi.fn(),
   fetchActiveBranches: vi.fn(),
 }));
 vi.mock('@/shared/api/organization-api.ts', async (importOriginal) => ({
@@ -68,6 +69,7 @@ vi.mock('@/shared/api/app/branches-manage-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof BranchesManageApiModule>()),
   fetchBranches: api.fetchBranches,
   saveBranch: api.saveBranch,
+  replaceBranchMembers: api.replaceBranchMembers,
 }));
 vi.mock('@/shared/api/app/branches-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof BranchesApiModule>()),
@@ -135,14 +137,19 @@ function serverSave({ save }: { save: BranchSave }): AppBranch {
   server.branches = before
     ? server.branches.map((row) => (row.id === saved.id ? saved : row))
     : [...server.branches, saved];
+  serverTeam(saved.id, save.memberIds ?? []);
+  return saved;
+}
+
+/** Who works at a branch, as one whole set. */
+function serverTeam(branchId: string, memberIds: readonly string[]) {
   server.roster = server.roster.map((person) => {
-    const others = person.branchIds.filter((id) => id !== saved.id);
+    const others = person.branchIds.filter((id) => id !== branchId);
     return {
       ...person,
-      branchIds: save.memberIds?.includes(person.id) ? [...others, saved.id] : others,
+      branchIds: memberIds.includes(person.id) ? [...others, branchId] : others,
     };
   });
-  return saved;
 }
 
 /** A room or machine of Vesu, as clinozy-be keeps it. */
@@ -316,6 +323,9 @@ beforeEach(() => {
   });
   api.fetchBranches.mockImplementation(async () => [...server.branches]);
   api.fetchActiveBranches.mockImplementation(async () => openBranches());
+  api.replaceBranchMembers.mockImplementation(async (id: string, memberIds: string[]) =>
+    serverTeam(id, memberIds),
+  );
   api.saveBranch.mockImplementation(async (input: { save: BranchSave }) =>
     serverSave(input),
   );
@@ -592,9 +602,12 @@ describe('the branch drawer — Edit branch', () => {
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith('Varachha saved'),
     );
+    expect(api.replaceBranchMembers).toHaveBeenCalledExactlyOnceWith(VARACHHA.id, [
+      REENAL.id,
+    ]);
+    // The team is in place: the branch's own save does not send it again.
     const save = sentSave();
-    expect(save.memberIdsBefore).toEqual([]);
-    expect(save.memberIds).toEqual([REENAL.id]);
+    expect(save.memberIdsBefore).toEqual(save.memberIds);
     expect(server.roster.find((person) => person.id === REENAL.id)?.branchIds).toContain(
       VARACHHA.id,
     );

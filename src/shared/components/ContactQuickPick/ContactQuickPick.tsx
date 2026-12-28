@@ -117,6 +117,8 @@ export interface ContactQuickPickProps {
   onQuickAdd: (draft: QuickAddDraft) => void | Promise<void>;
   /** "More details" in the quick add — the full contact editor from its values. */
   onMoreDetails?: (draft: QuickAddDraft) => void;
+  /** Whether a person is typed in the quick add and not added yet — the form's to ask about. */
+  onTyping?: (typing: boolean) => void;
   /** The quick add also needs a 10-digit mobile. */
   requirePhone?: boolean;
   /**
@@ -742,6 +744,7 @@ export function ContactQuickPick({
   onPick,
   onQuickAdd,
   onMoreDetails,
+  onTyping,
   requirePhone = false,
   takesInstagram = true,
   toolbar,
@@ -814,6 +817,7 @@ export function ContactQuickPick({
               done();
             })
           }
+          onTyping={onTyping}
           onBack={() => setAdding(null)}
           testId={testId}
         />

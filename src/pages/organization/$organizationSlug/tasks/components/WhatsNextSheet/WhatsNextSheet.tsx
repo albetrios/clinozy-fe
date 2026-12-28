@@ -92,7 +92,7 @@ export function WhatsNextSheet({ task, result, onClose }: WhatsNextSheetProps) {
   const { isDirty } = useFormState({ control: form.control });
   const ids = useDrawerFieldIds(form, idPrefix);
   const assignees = useTaskAssignees();
-  const create = useCreateTask({ notifyOnError: false });
+  const create = useCreateTask({ oneRecord: true, notifyOnError: false });
   // The due time counts from when the sheet opened, so a "Retry save" sends the same body.
   const [openedAt] = useState(() => new Date());
   const ownerId = values.ownerId ?? assignees.myMembershipId ?? null;

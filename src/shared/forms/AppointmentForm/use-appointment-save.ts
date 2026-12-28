@@ -1,31 +1,26 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { appInstant } from '@/shared/api/app/app-time.ts';
 import { appointmentQueryKeys } from '@/shared/api/app/appointments-api.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
 import type { Contact } from '@/shared/api/app/contacts-contracts.ts';
+import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { appPhoneProblem } from '@/shared/app/app-phone-field.ts';
-import type { DrawerSaveState } from '@/shared/components/DrawerFooter/index.ts';
-import {
-  RECORD_DRAWER_KEYS,
-  RECORD_DRAWER_NS,
-} from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
 import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
-import { isClientRefusal } from '@/shared/errors/HttpError.ts';
 import {
   contactFieldsOf,
   emptyContactValue,
 } from '@/shared/forms/ContactEditor/index.ts';
 import {
-  useCopyAppointment,
-  useCreateAppointment,
+  useAppointmentSavedText,
+  useBookAppointment,
   useMoveAppointment,
   useUpdateAppointment,
 } from '@/shared/hooks/useAppointments/index.ts';
 import { useCreateContact } from '@/shared/hooks/useContacts/index.ts';
+import { useSaveAttempt } from '@/shared/hooks/useSaveAttempt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -90,6 +85,23 @@ const SLOT_REFUSALS = new Set([
   'slot_outside_hours',
 ]);
 
+/** The failed save's toast — one per form. */
+const SAVE_FAILED_TOAST_ID = 'appointment-save-failed';
+
+/** The later of the form's read and its own last write. */
+const newerOf = (read: AppointmentRow, own: AppointmentRow | null): AppointmentRow =>
+  own && own.id === read.id && own.updatedAt > read.updatedAt ? own : read;
+
+/** The status move of an edit failed; `said` names the fields that landed just before it. */
+class StatusMoveError extends Error {
+  readonly said: string | null;
+
+  constructor(cause: unknown, said: string | null) {
+    super('appointment form: the status move failed', { cause });
+    this.said = said;
+  }
+}
+
 /** Options of {@link useAppointmentSave}. */
 export interface UseAppointmentSaveOptions {
   mode: AppointmentFormMode;
@@ -98,6 +110,8 @@ export interface UseAppointmentSaveOptions {
   /** The booking a Copy or Rebook starts from. */
   source?: AppointmentRow;
   branchId: string | null;
+  /** The draft as it is now — what the failure toast's Retry saves. */
+  draft: AppointmentDraft;
   /** A check failed: the form opens the step that holds it. */
   onProblem: (problem: Exclude<AppointmentSaveProblem, null>) => void;
   onDone: (outcome: AppointmentSaveOutcome) => void;
@@ -116,11 +130,12 @@ export interface UseAppointmentSaveOptions {
  * New: a new person becomes a contact first (`POST /app/contacts`); a Copy
  * that changed nothing but the slot books again through `…/copy`. Edit: the
  * changed fields (`PATCH`, with the read's `updated_at`), then the tile's
- * move (`…/confirm`, `/check-in`, `/complete`). A slot someone took meanwhile
+ * move (`…/confirm`, `/check-in`, `/complete`) — a retry sends only the part
+ * that did not land. A slot someone took meanwhile
  * toasts "Just taken · pick another slot"; the other slot refusals and any
  * other 4xx toast the server's reason — the grid is read again and the draft
- * kept; a dropped connection keeps it with "Not saved · your changes are
- * kept", "Retry save" and a toast whose "Retry" saves again. A new person is
+ * kept; someone else's save offers "Reload"; a failure or a lost answer goes
+ * through {@link useSaveAttempt}, as every drawer's does. A new person is
  * added once: every later attempt — a slot refusal, the toast's Retry, another
  * click — books the contact the first one made (`onContactCreated`).
  */
@@ -129,42 +144,44 @@ export function useAppointmentSave({
   row,
   source,
   branchId,
+  draft: current,
   onProblem,
   onDone,
   onContactCreated,
 }: UseAppointmentSaveOptions) {
-  const { t } = useTranslation([APPOINTMENT_FORM_NS, ERRORS_NS]);
+  const { t } = useTranslation([APPOINTMENT_FORM_NS, APP_NS]);
   const queryClient = useQueryClient();
   const organizationId = useOrganizationStore((state) => state.organizationId);
-  const [saveState, setSaveState] = useState<DrawerSaveState>('idle');
+  const attempt = useSaveAttempt(SAVE_FAILED_TOAST_ID);
   /**
    * The contact this opening already made for a new person, by the name and mobile it was made
-   * with. A Retry closure holds the draft it started from, so the draft alone cannot carry it.
+   * with, for a retry of the draft it started from.
    */
   const created = useRef<{ person: string; contactId: string } | null>(null);
+  /** The booking as this opening's own last write left it: a retry goes on from there. */
+  const landed = useRef<AppointmentRow | null>(null);
+  // Not `oneRecord`: a contact that had landed is not the booking. The same number again is
+  // refused as that contact's (`contact_phone_exists`), never taken for a saved booking.
   const createContact = useCreateContact({ notifyOnError: false });
-  const create = useCreateAppointment({ notifyOnError: false });
-  const copy = useCopyAppointment({ notifyOnError: false });
+  const booking = useBookAppointment({ notifyOnError: false });
   const update = useUpdateAppointment({ notifyOnError: false });
+  // An edit whose status moves too is said once both are saved.
+  const updateFirst = useUpdateAppointment({
+    notifyOnError: false,
+    successMessage: undefined,
+  });
+  const savedText = useAppointmentSavedText();
   const move = useMoveAppointment({ notifyOnError: false });
 
-  const failed = (error: unknown, retry: () => void) => {
-    if (isClientRefusal(error)) {
-      setSaveState('idle');
-      const reason = apiErrorReason(error);
-      if (reason && SLOT_REFUSALS.has(reason)) {
-        void queryClient.invalidateQueries({
-          queryKey: appointmentQueryKeys.slotDays(organizationId),
-        });
-      }
-      notify.error(reason === 'slot_taken' ? t(V.taken) : mapApiError(error));
-      return;
+  /** A refusal (4xx): why, in the form's words or the server's; the draft stays. */
+  const refused = (error: unknown) => {
+    const reason = apiErrorReason(error);
+    if (reason && SLOT_REFUSALS.has(reason)) {
+      void queryClient.invalidateQueries({
+        queryKey: appointmentQueryKeys.slotDays(organizationId),
+      });
     }
-    setSaveState('failed');
-    notify.error(t(RECORD_DRAWER_KEYS.saveFailed, { ns: RECORD_DRAWER_NS }), {
-      id: 'appointment-save-failed',
-      action: { label: t(ERRORS_KEYS.widget.retry, { ns: ERRORS_NS }), onClick: retry },
-    });
+    notify.error(reason === 'slot_taken' ? t(V.taken) : mapApiError(error));
   };
 
   /**
@@ -188,26 +205,68 @@ export function useAppointmentSave({
   /** Book: a Copy as is through `…/copy`, else a new booking for the contact. */
   const book = async (draft: AppointmentDraft, branch: string) => {
     if (source && copiesAsIs(draft, source, branch)) {
-      return copy.mutateAsync({
+      return booking.mutateAsync({
+        kind: 'copy',
         appointmentId: source.id,
         date: draft.date ?? '',
         startTime: draft.time ?? '',
       });
     }
     const contactId = await contactIdOf(draft);
-    return create.mutateAsync(createInputOf(draft, { branchId: branch, contactId }));
+    return booking.mutateAsync({
+      kind: 'new',
+      input: createInputOf(draft, { branchId: branch, contactId }),
+    });
   };
 
-  /** Edit: the changed fields, then the tile's move. */
-  const edit = async (draft: AppointmentDraft, saved: AppointmentRow) => {
+  /**
+   * Edit: the changed fields, then the tile's move. Each part that lands is kept, so when the
+   * second fails a retry sends only what is missing — starting over from the first read would be
+   * refused as someone else's change (`409 record_changed`), made by this very form.
+   */
+  const edit = async (draft: AppointmentDraft, read: AppointmentRow) => {
+    const saved = newerOf(read, landed.current);
     const fields = patchOf(draft, saved);
-    const route = moveRouteOf(draft, saved);
+    const moves = moveRouteOf(draft, saved) !== null;
     let appointment = saved;
+    let said: string | null = null;
     if (Object.keys(fields).length > 0) {
-      appointment = await update.mutateAsync({ appointment, fields });
+      const vars = { appointment: saved, fields };
+      appointment = await (moves ? updateFirst : update).mutateAsync(vars);
+      landed.current = appointment;
+      if (moves) said = savedText(appointment, vars);
     }
-    if (route) appointment = await move.mutateAsync({ appointment, route });
+    // From the booking as it is now: a slot that moved set a Confirmed one back to Scheduled.
+    const route = moveRouteOf(draft, appointment);
+    if (route) {
+      try {
+        appointment = await move.mutateAsync({ appointment, route });
+      } catch (error) {
+        throw new StatusMoveError(error, said);
+      }
+    }
+    if (said) notify.success(said);
     return appointment;
+  };
+
+  /** What to say of a failure; a move that failed after the fields landed says so. */
+  const failed = (thrown: unknown, draft: AppointmentDraft) => {
+    const partly = thrown instanceof StatusMoveError ? thrown : null;
+    const error = partly ? partly.cause : thrown;
+    const fieldsSaved = partly !== null && landed.current !== null;
+    const handled = attempt.fail(error, {
+      retry: () => void latestSave.current(),
+      onStale: () =>
+        void queryClient.invalidateQueries({ queryKey: appointmentQueryKeys.all }),
+      ...(fieldsSaved && {
+        message: t(V.statusNotSaved, {
+          status: t(APP_KEYS.appointments.statuses[draft.status], { ns: APP_NS }),
+        }),
+      }),
+    });
+    if (handled) return;
+    if (partly?.said) notify.success(partly.said);
+    refused(error);
   };
 
   const save = async (draft: AppointmentDraft): Promise<void> => {
@@ -232,18 +291,22 @@ export function useAppointmentSave({
       notify.warning(t(message));
       return;
     }
-    setSaveState('saving');
+    if (!attempt.begin()) return;
     try {
-      if (creating) {
-        const appointment = await book(draft, branchId ?? '');
-        onDone({ kind: 'created', appointment });
-        return;
-      }
-      onDone({ kind: 'updated', appointment: await edit(draft, row) });
+      const outcome: AppointmentSaveOutcome = creating
+        ? { kind: 'created', appointment: await book(draft, branchId ?? '') }
+        : { kind: 'updated', appointment: await edit(draft, row) };
+      attempt.done();
+      onDone(outcome);
     } catch (error) {
-      failed(error, () => void save(draft));
+      failed(error, draft);
     }
   };
+  // The toast's Retry saves the draft as it is now, over the booking as it is now.
+  const latestSave = useRef(() => save(current));
+  useLayoutEffect(() => {
+    latestSave.current = () => save(current);
+  });
 
-  return { saveState, save };
+  return { saveState: attempt.saveState, save };
 }

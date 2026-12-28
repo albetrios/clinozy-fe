@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
+import { apiErrorReason, mapWriteError } from '@/shared/errors/errorHandler.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { useRevertStockMovement } from '../../hooks/useStockWrites/index.ts';
@@ -30,7 +30,7 @@ function useRefusalText() {
       void queryClient.invalidateQueries({ queryKey: stockQueryKeys.all });
     }
     const key = reason === undefined ? undefined : words[reason];
-    return key === undefined ? mapApiError(error) : t(key);
+    return key === undefined ? mapWriteError(error) : t(key);
   };
 }
 

@@ -58,7 +58,7 @@ export function useCheckInSave({
   onDone,
 }: UseCheckInSaveOptions) {
   const { t } = useTranslation(CHECK_IN_NS);
-  const create = useCreateCheckIn({ notifyOnError: false });
+  const create = useCreateCheckIn({ oneRecord: true, notifyOnError: false });
   const update = useUpdateCheckIn({ notifyOnError: false });
 
   return useDrawerSave<CheckInFormValues, PatientCheckIn>({

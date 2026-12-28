@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import type { AppAction } from '@/shared/api/app/access-contracts.ts';
 import { getRolePermissions } from '@/shared/api/organization-api.ts';
 import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
@@ -106,7 +107,7 @@ export function useRoleAccessWrites(role: RoleSummary | null): RoleAccessWrites 
       if (!(role && codes) || refused()) return;
       let next: string[];
       try {
-        next = await queryClient.query({
+        next = await readNow(queryClient, {
           queryKey: orgQueryKeys.rolePermissions(organizationId, source.id),
           queryFn: () => getRolePermissions(source.id),
         });

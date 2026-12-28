@@ -141,7 +141,7 @@ function useSettleSave({
   const formatRupees = useRupeeFormat();
   const { openBranches } = useBranches();
   const { preferences } = usePreferences();
-  const settle = useSettleCredit({ notifyOnError: false });
+  const settle = useSettleCredit({ oneRecord: true, notifyOnError: false });
   const onConflict = useSettleConflict(form, credit, onClose);
   const fallbackBranch = defaultBranchId(openBranches, preferences.branchFilter) ?? '';
   const way = credit.direction;

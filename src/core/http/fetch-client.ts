@@ -151,6 +151,9 @@ function followCallerAbort(
   return () => signal.removeEventListener('abort', onAbort);
 }
 
+/** Write methods carry an auto-generated X-Idempotency-Key (server de-dupes). */
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -159,6 +162,9 @@ async function fetchWithTimeout(
 ): Promise<Response> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  // A write's answer is short: its deadline covers the body too, so a stalled one cannot hold a
+  // form on "Saving…". Aborting an answer already read does nothing. A read may be a long export.
+  const coversBody = WRITE_METHODS.has(init.method ?? 'GET');
   const stopFollowing = followCallerAbort(callerSignal, controller);
   try {
     const res = await fetch(url, {
@@ -166,9 +172,12 @@ async function fetchWithTimeout(
       signal: controller.signal,
       credentials: defaultConfig.credentials,
     });
+    if (!coversBody) clearTimeout(timeoutId);
     return res;
-  } finally {
+  } catch (error) {
     clearTimeout(timeoutId);
+    throw error;
+  } finally {
     stopFollowing();
   }
 }
@@ -223,6 +232,9 @@ async function parseErrorResponse(
     retryAfterMs === null ? undefined : Math.ceil(retryAfterMs / 1000),
   );
 }
+
+/** Whether the browser knows it has no connection. */
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 /** Idempotent methods: safe to retry on connection/5xx (no body or same body). */
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']);
@@ -283,7 +295,7 @@ function backoffDelay(attempt: number, response?: Response): number | null {
  *
  * - **429** → honor `Retry-After` at most ONCE and only within the cap; never
  *   exponential-spam the limiter — otherwise surface to `RateLimitNotice` now.
- * - **timeouts / other errors** → never retried.
+ * - **timeouts / other errors** → never retried, nor is a dropped connection while offline.
  * - **connection errors + 5xx** → exponential backoff, idempotent methods only; a 5xx
  *   `Retry-After` sets the floor of the wait (see {@link backoffDelay}).
  */
@@ -304,6 +316,8 @@ function nextRetryDelay(args: {
       : null;
   }
   if (errorKind === 'timeout' || errorKind === 'other') return null;
+  // Still offline: no wait brings an answer, and a person may be watching "Saving…".
+  if (errorKind === 'connection' && isOffline()) return null;
   const retryable = errorKind === 'connection' || (status !== null && status >= 500);
   return retryable && IDEMPOTENT_METHODS.has(method)
     ? backoffDelay(attempt, response)
@@ -341,7 +355,10 @@ async function doRefreshAndReplay<T>(
         0,
         request.url,
         request.method,
-        undefined,
+        // The 401 before the refresh refused it: a write that far was not saved.
+        WRITE_METHODS.has(request.method)
+          ? { error: { reason: FRONTEND_ERROR_CODES.REQUEST_NOT_SENT } }
+          : undefined,
       );
     }
     // Refused: the session is over — at the server's idle limit or age cap a deliberate end
@@ -358,7 +375,13 @@ async function parseJsonBody<T>(
   url: string,
   method: string,
 ): Promise<HttpResponse<T>> {
-  const text = await response.text();
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (error) {
+    // The answer broke off after its head: a write has landed, and what it said is not known.
+    throw new HttpError((error as Error).message, response.status, url, method);
+  }
   if (!text) {
     return { data: undefined as T };
   }
@@ -430,9 +453,6 @@ function switchedOrganization(issuedFor: string | null, token: string | null): b
   return issuedFor !== null && current !== null && current !== issuedFor;
 }
 
-/** Write methods carry an auto-generated X-Idempotency-Key (server de-dupes). */
-const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-
 /**
  * Asked before a write leaves: a refusal `reason` keeps it here, thrown as a `403` whose
  * `error.reason` is that reason, as clinozy-be would refuse it; `null` sends it. The View-as
@@ -499,7 +519,15 @@ async function request<T>(
   const issuedFor = organizationOf(getAccessToken());
   const signal = options?.signal;
 
+  // A write no attempt of which left the browser is known not to be saved — the caller may say so.
+  let mayHaveLeft = false;
+  const unansweredData = () =>
+    WRITE_METHODS.has(method) && !mayHaveLeft
+      ? { error: { reason: FRONTEND_ERROR_CODES.REQUEST_NOT_SENT } }
+      : undefined;
+
   function fetchOnce(): Promise<Response> {
+    if (!isOffline()) mayHaveLeft = true;
     const headers = buildHeaders(url, idempotencyKey);
     const init: RequestInit = {
       method,
@@ -525,7 +553,7 @@ async function request<T>(
       errorKind,
     });
     if (delay === null) {
-      throw new HttpError(message ?? 'Network error', 0, url, method, undefined);
+      throw new HttpError(message ?? 'Network error', 0, url, method, unansweredData());
     }
     await pauseBeforeRetry(delay, signal);
     logRetry(state.attempt, url, `: ${message ?? ''}`);

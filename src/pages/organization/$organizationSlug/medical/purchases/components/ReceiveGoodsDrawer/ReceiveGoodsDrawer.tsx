@@ -317,6 +317,7 @@ function useReceiveSave(
 ) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const receive = useReceivePurchaseOrder({
+    oneRecord: true,
     notifyOnError: false,
     successMessage: t(K.saved),
   });

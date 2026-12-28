@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { api, type ApiData } from '@/core/http/api.ts';
-import { queryClient } from '@/core/http/queryClient.ts';
+import { queryClient, readNow } from '@/core/http/queryClient.ts';
 import { wireSchema } from '@/core/http/wire-schema.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 import { servedTone } from '@/shared/app/app-tone-label.ts';
@@ -195,7 +195,7 @@ export async function fetchMemberNames(
 ): Promise<ReadonlyMap<string, string>> {
   const wanted = [...new Set(ids)].sort((a, b) => a.localeCompare(b));
   if (wanted.length === 0) return new Map();
-  return queryClient.query({
+  return readNow(queryClient, {
     queryKey: directoryQueryKeys.memberNames(wanted),
     queryFn: () => readMemberNames(wanted),
     staleTime: DIRECTORY_STALE_MS,
@@ -219,7 +219,7 @@ async function readRoomNames(branchId: string): Promise<Map<string, string>> {
 export async function fetchRoomNames(
   branchId: string,
 ): Promise<ReadonlyMap<string, string>> {
-  return queryClient.query({
+  return readNow(queryClient, {
     queryKey: directoryQueryKeys.roomNames(branchId),
     queryFn: () => readRoomNames(branchId),
     staleTime: DIRECTORY_STALE_MS,

@@ -19,15 +19,19 @@ vi.mock('@/core/http/fetch-client.ts', () => ({
   }),
 }));
 
+import { onlineManager } from '@tanstack/react-query';
+
 import { platformConfig } from '@/core/config/env.ts';
 import { reportError } from '@/shared/errors/errorHandler.ts';
-import { HttpError } from '@/shared/errors/HttpError.ts';
+import { HttpError, isOutcomeUnknown } from '@/shared/errors/HttpError.ts';
 
 import {
   isOrganizationAccessRefusal,
   keyHead,
   onOrganizationAccessRefused,
   queryClient,
+  readBeforeSaving,
+  readNow,
 } from './queryClient.ts';
 
 /** A query object shaped the way the cache callback reads it. */
@@ -39,6 +43,18 @@ describe('queryClient', () => {
   it('is a QueryClient instance', () => {
     expect(queryClient).toBeDefined();
     expect(queryClient.getDefaultOptions).toBeDefined();
+  });
+
+  it('fails a write at once when offline instead of pausing it (bug 70)', async () => {
+    onlineManager.setOnline(false);
+    try {
+      const write = queryClient.getMutationCache().build(queryClient, {
+        mutationFn: () => Promise.reject(new TypeError('Failed to fetch')),
+      });
+      await expect(write.execute(undefined)).rejects.toThrow('Failed to fetch');
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('query cache onError reports non-401 errors', () => {
@@ -221,5 +237,76 @@ describe('queryClient', () => {
       expect(listener).toHaveBeenCalledTimes(2);
       expect(listener).toHaveBeenCalledWith(denied);
     });
+  });
+});
+
+describe('readNow', () => {
+  it('answers offline instead of pausing, even beside a screen’s own paused read', async () => {
+    onlineManager.setOnline(false);
+    const key = ['read-now', 'paused'];
+    const paused = queryClient.query({ queryKey: key, queryFn: () => 'later' });
+    paused.catch(() => undefined);
+    try {
+      const failing = vi.fn(async () => {
+        throw new HttpError('Failed to fetch', 0, '/x', 'GET');
+      });
+      await expect(
+        readNow(queryClient, { queryKey: key, queryFn: failing }),
+      ).rejects.toMatchObject({ status: 0 });
+      expect(failing).toHaveBeenCalledOnce();
+    } finally {
+      onlineManager.setOnline(true);
+      queryClient.removeQueries({ queryKey: key });
+    }
+  });
+
+  it('takes over a screen’s read that pauses while it is waited for', async () => {
+    const key = ['read-now', 'dropped'];
+    const lost = async () => {
+      throw new HttpError('Failed to fetch', 0, '/x', 'GET');
+    };
+    const screen = queryClient.query({
+      queryKey: key,
+      queryFn: lost,
+      retry: 2,
+      retryDelay: 20,
+    });
+    screen.catch(() => undefined);
+    try {
+      const answer = readNow(queryClient, { queryKey: key, queryFn: lost });
+      onlineManager.setOnline(false);
+      await expect(answer).rejects.toMatchObject({ status: 0 });
+    } finally {
+      onlineManager.setOnline(true);
+      queryClient.removeQueries({ queryKey: key });
+    }
+  });
+
+  it('a save’s first read that fails says nothing was saved', async () => {
+    const failing = (status: number) =>
+      readBeforeSaving(queryClient, {
+        queryKey: ['read-now', status],
+        queryFn: async () => {
+          throw new HttpError('failed', status, '/x', 'GET');
+        },
+      }).catch((error: unknown) => isOutcomeUnknown(error));
+    expect(await Promise.all([0, 200, 403, 503, 504].map(failing))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('serves a copy that is fresh enough without asking', async () => {
+    const key = ['read-now', 'fresh'];
+    queryClient.setQueryData(key, 'kept');
+    const queryFn = vi.fn(() => 'asked');
+    await expect(
+      readNow(queryClient, { queryKey: key, queryFn, staleTime: 60_000 }),
+    ).resolves.toBe('kept');
+    expect(queryFn).not.toHaveBeenCalled();
+    queryClient.removeQueries({ queryKey: key });
   });
 });

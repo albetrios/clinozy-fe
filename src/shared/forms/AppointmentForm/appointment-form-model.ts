@@ -230,11 +230,15 @@ export function draftOf(row: AppointmentRow): AppointmentDraft {
 
 /**
  * Reschedule: the booking's person, service, doctor and slot — its date, or
- * today when it has passed (H:5895).
+ * today when it has passed (H:5895). A day moved here is a move: a Confirmed booking is Scheduled
+ * again, as the server makes it — nobody has confirmed the new day.
  */
 export function rescheduleDraftOf(row: AppointmentRow, today: string): AppointmentDraft {
   const draft = draftOf(row);
-  return row.date < today ? { ...draft, date: today } : draft;
+  if (row.date >= today) return draft;
+  const moved = { ...draft, date: today };
+  const saved = { date: row.date, time: row.startTime, status: row.status };
+  return { ...moved, status: statusBeforePick(moved, saved) };
 }
 
 /**
@@ -446,6 +450,23 @@ export function slotMoved(draft: AppointmentDraft, saved: SavedSlot | null): boo
 }
 
 /**
+ * The status a booking holds before any tile is picked: the saved one, or Scheduled once a
+ * Confirmed one's slot moved (the server's rule) — so Confirmed picked after a move is a pick.
+ */
+export function statusBeforePick(
+  draft: AppointmentDraft,
+  saved: SavedSlot,
+): AppointmentStatus {
+  return saved.status === 'confirmed' && slotMoved(draft, saved)
+    ? 'scheduled'
+    : saved.status;
+}
+
+/** A draft's slot and status, as a saved booking's — `null` until its day and time are set. */
+const slotOf = ({ date, time, status }: AppointmentDraft): SavedSlot | null =>
+  date !== null && time !== null ? { date, time, status } : null;
+
+/**
  * The Rescheduled note (Edit; H:4142): shown once a Scheduled or Confirmed
  * booking has a new slot — "needs confirming again" when it was Confirmed.
  */
@@ -458,12 +479,20 @@ export function rescheduleNote(
   return { was: saved, confirmAgain: saved.status === 'confirmed' };
 }
 
+/**
+ * Who a draft is for, comparable. A known person's name is their contact's, saved from its own
+ * editor: changing it is no booking edit.
+ */
+function whoKey(who: WhoDraft | null): string {
+  if (!who) return '';
+  const ids = [who.kind, who.contactId, who.patientId];
+  return (who.contactId ? ids : [...ids, who.name]).join(':');
+}
+
 /** Comparable values of a draft — what "dirty" compares (Q-P1). */
 function fingerprint(draft: AppointmentDraft) {
   return {
-    who: draft.who
-      ? `${draft.who.kind}:${draft.who.contactId}:${draft.who.patientId}:${draft.who.name}`
-      : '',
+    who: whoKey(draft.who),
     newPhone: draft.newPhone,
     type: draft.type,
     serviceLabel: draft.serviceLabel,
@@ -516,7 +545,11 @@ export function rebaseDraft(
     take('date');
     take('time');
   }
-  if (a.status === b.status) take('status');
+  const before = slotOf(previous);
+  const after = slotOf(next);
+  if (draft.status === (before ? statusBeforePick(draft, before) : previous.status)) {
+    rebased.status = after ? statusBeforePick(rebased, after) : next.status;
+  }
   return rebased;
 }
 
@@ -701,14 +734,20 @@ export function patchOf(
 /**
  * The move a status tile asks for over the saved status — one route each (`POST …/confirm`,
  * `/check-in`, `/complete`); none when the tiles stayed, or when a move of the slot set it
- * back to Scheduled (the server does that itself).
+ * back to Scheduled (the server does that itself). Confirmed picked again after a move is one
+ * ({@link statusBeforePick}).
  */
 export function moveRouteOf(
   draft: AppointmentDraft,
   row: AppointmentRow,
 ): AppointmentMoveRoute | null {
-  if (draft.status === row.status) return null;
-  if (draft.status === 'confirmed' && row.status === 'scheduled') return 'confirm';
+  const from = statusBeforePick(draft, {
+    date: row.date,
+    time: row.startTime,
+    status: row.status,
+  });
+  if (draft.status === from) return null;
+  if (draft.status === 'confirmed' && from === 'scheduled') return 'confirm';
   if (draft.status === 'checked_in') return 'check-in';
   if (draft.status === 'completed' && row.status === 'checked_in') return 'complete';
   return null;

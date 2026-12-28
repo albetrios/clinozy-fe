@@ -1,4 +1,11 @@
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import {
+  type DefaultError,
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  type QueryExecuteOptions,
+  type QueryKey,
+} from '@tanstack/react-query';
 
 import { HTTP } from '@/core/config/constants.ts';
 import { platformConfig } from '@/core/config/env.ts';
@@ -10,6 +17,7 @@ import {
   reportError,
 } from '@/shared/errors/errorHandler.ts';
 import {
+  beforeAnythingSaved,
   type HttpError,
   isClientRefusal,
   isHttpError,
@@ -97,6 +105,9 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
     mutations: {
+      // Offline, a write fails at once and the screen says so. TanStack's default would pause it
+      // with no answer: "Saving…" without end, every exit of the drawer held.
+      networkMode: 'always',
       retry: false,
     },
   },
@@ -146,3 +157,55 @@ export const queryClient = new QueryClient({
     },
   }),
 });
+
+/**
+ * Read a query for something a person is waiting on — a save's first step, "Reload", a print:
+ * the cached copy when it is fresh enough, else the server's answer or its failure, at once.
+ *
+ * @remarks
+ * `client.query` alone pauses while the browser is offline and settles only when it is back, which
+ * would leave a form on "Saving…". The fetch client has its own retries, so none are added here.
+ */
+export async function readNow<
+  TQueryFnData,
+  TError = DefaultError,
+  TData = TQueryFnData,
+  TQueryData = TQueryFnData,
+  TQueryKey extends QueryKey = QueryKey,
+>(
+  client: QueryClient,
+  options: QueryExecuteOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>,
+): Promise<TData> {
+  const ask = () => client.query({ ...options, networkMode: 'always', retry: false });
+  // A screen's own read of the key would be joined, and waited for once it pauses: take over then.
+  const query = client.getQueryCache().find({ queryKey: options.queryKey, exact: true });
+  if (!query || query.state.fetchStatus === 'idle') return ask();
+  if (query.state.fetchStatus === 'paused') {
+    await query.cancel({ revert: true });
+    return ask();
+  }
+  let paused = false;
+  const stop = client.getQueryCache().subscribe((event) => {
+    if (paused || event.query !== query || query.state.fetchStatus !== 'paused') return;
+    paused = true;
+    void query.cancel({ revert: true });
+  });
+  try {
+    const joined = await ask();
+    if (!paused) return joined;
+  } catch (error) {
+    if (!paused) throw error;
+  } finally {
+    stop();
+  }
+  return ask();
+}
+
+/** {@link readNow} for a save's first step: a failure says that nothing was saved. */
+export const readBeforeSaving: typeof readNow = async (client, options) => {
+  try {
+    return await readNow(client, options);
+  } catch (error) {
+    throw beforeAnythingSaved(error);
+  }
+};

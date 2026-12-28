@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
 import {
   approvePrescription,
@@ -22,6 +23,7 @@ import {
 } from '@/shared/api/app/prescriptions-contracts.ts';
 import { todayQueryKeys } from '@/shared/api/app/today-api.ts';
 import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
+import { afterPartlySaved } from '@/shared/errors/HttpError.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
@@ -176,7 +178,7 @@ export function useLoadRxSheetClinic() {
   return (branchId: string | null) =>
     // `query({ staleTime: 'static' })`, not the deprecated `ensureQueryData`: the copy
     // the hook keeps is served as it is, and the network is touched only on a miss.
-    queryClient.query({
+    readNow(queryClient, {
       ...rxSheetClinicQuery(organizationId, branchId, readsBranch),
       staleTime: 'static',
       meta: { notifyOnError: true },
@@ -222,7 +224,7 @@ function useApproveAfterWrite() {
       void queryClient.invalidateQueries({
         queryKey: prescriptionQueryKeys.lists(organizationId),
       });
-      throw error;
+      throw afterPartlySaved(error);
     }
   };
 }

@@ -630,7 +630,7 @@ Below, `<d>` is that root id.
 | `<prefix>-tabs` / `<prefix>-tab-<pane>`                | A phone's form · column switch (`aside.panes`, e.g. `lead-drawer-panes`)                                                                    | RecordDrawer                           |
 | `<d>-dismiss`                                          | Cancel / Back (stacked child) / Close (read-only)                                                                                           | DrawerFooter                           |
 | `<d>-delete` / `<d>-save-and-add` / `<d>-save`         | Delete, "Save & add another" (never on a phone), primary — a drawer whose specs name them passes `deleteTestId` / `saveTestId`              | DrawerFooter                           |
-| `<d>-not-saved`                                        | "Not saved · your changes are kept" after a failed save                                                                                     | DrawerFooter                           |
+| `<d>-not-saved`                                        | How the last save ended: "Not saved · your changes are kept", "Not sure it was saved" or "Already saved"                                    | DrawerFooter                           |
 | `<d>-save-keys`                                        | The primary's "⌘ ↵" / "Ctrl ↵" hint (decorative; from `md` with a fine pointer) — ⌘ / Ctrl Enter anywhere in the drawer presses the primary | DrawerFooter                           |
 | `confirm-dialog` / `confirm-accept` / `confirm-cancel` | "Discard changes?" prompt of a dirty drawer (Discard / Keep editing)                                                                        | `shared/hooks/useUnsavedChangesGuard/` |
 

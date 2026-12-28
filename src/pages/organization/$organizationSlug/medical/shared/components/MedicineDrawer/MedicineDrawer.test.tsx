@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   createMedicine: vi.fn(),
+  fetchMedicine: vi.fn(),
   updateMedicine: vi.fn(),
 }));
 vi.mock('../../medical-api.ts', async (importOriginal) => ({
@@ -13,7 +14,11 @@ vi.mock('../../medical-api.ts', async (importOriginal) => ({
   fetchAllSuppliers: vi.fn(),
   fetchAllMedicalReps: vi.fn(),
 }));
-import { createMedicine, updateMedicine } from '@/shared/api/app/medicines-api.ts';
+import {
+  createMedicine,
+  fetchMedicine,
+  updateMedicine,
+} from '@/shared/api/app/medicines-api.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
@@ -28,6 +33,10 @@ import {
   renderMedicalDrawer,
   resetMedicalRoutes,
 } from '../../../__tests__/integration/medical-test-router.tsx';
+import {
+  pressToastAction,
+  staleRefusal,
+} from '../../../__tests__/integration/stale-save-doubles.ts';
 import {
   fetchAllManufacturers,
   fetchAllMedicalReps,
@@ -303,6 +312,49 @@ describe('MedicineDrawer — Edit medicine', () => {
             supplierId: AKSHAR_ID,
           },
         ],
+      }),
+      expect.any(String),
+    );
+  });
+
+  it('a stale save offers Reload: the medicine as saved shows, and the next save is guarded by it', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    // Someone sold one meanwhile and changed the MRP.
+    const fresh = medicineRow({
+      ...GLYCOLAC,
+      mrp: 180,
+      stock: 2,
+      batches: GLYCOLAC.batches.map((batch) => ({ ...batch, qty: 2 })),
+      updatedAt: '2026-10-10T07:30:00.000Z',
+    });
+    vi.mocked(updateMedicine).mockRejectedValueOnce(staleRefusal());
+    vi.mocked(fetchMedicine).mockResolvedValue(fresh);
+    renderMedicalDrawer(
+      <MedicineDrawer mode="edit" medicine={GLYCOLAC} open onClose={onClose} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    const composition = within(drawer).getByTestId(`${D}-composition`);
+    await user.type(composition, ' w/w');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await pressToastAction(notifyMock.error)).toBe('Reload');
+    expect(fetchMedicine).toHaveBeenCalledWith(GLYCOLAC.id);
+    await waitFor(() => expect(composition).toHaveValue('Glycolic acid 6%'));
+    expect(within(drawer).getByTestId(`${D}-mrp`)).toHaveValue('180');
+    expect(within(drawer).getByTestId(`${D}-badges`)).toHaveTextContent('2 in stock');
+
+    await user.type(composition, ' w/w');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateMedicine).toHaveBeenLastCalledWith(
+      fresh,
+      expect.objectContaining({
+        composition: 'Glycolic acid 6% w/w',
+        mrp: 180,
+        batches: [expect.objectContaining({ qty: 2 })],
       }),
       expect.any(String),
     );

@@ -181,7 +181,12 @@ vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => {
         fields: Partial<AppointmentRow>;
         expectedUpdatedAt: string;
         idempotencyKey: string;
-      }) => change(appointmentId, fields),
+      }) =>
+        // A moved booking is Scheduled again (clinozy-be A5).
+        change(appointmentId, {
+          ...fields,
+          ...(fields.date || fields.startTime ? { status: 'scheduled' } : {}),
+        }),
     ),
     moveAppointment: vi.fn(
       async ({
@@ -514,6 +519,48 @@ describe('AppointmentForm — New (KICKOFF §6.4)', () => {
     expect(save).toHaveAttribute('data-incomplete', 'true');
     expect(save).toBeEnabled();
     expect(await axeForDialog(panel)).toHaveNoViolations();
+  });
+
+  it('asks before a typed New appointment is thrown away; an untouched one just closes (bug 69)', async () => {
+    const user = setUser();
+    const untouched = renderNew();
+    await user.click(within(await form(NEW)).getByTestId(`${NEW}-dismiss`));
+    expect(screen.queryByText('Discard changes?')).not.toBeInTheDocument();
+    untouched.unmount();
+
+    renderNew();
+    const panel = await form(NEW);
+    await user.type(within(panel).getByTestId(IDS.reason), 'Red rash since Friday');
+    await user.click(within(panel).getByTestId(`${NEW}-dismiss`));
+    expect(await screen.findByText('Discard changes?')).toBeVisible();
+    await user.click(screen.getByText('Keep editing'));
+    expect(within(await form(NEW)).getByTestId(IDS.reason)).toHaveValue(
+      'Red rash since Friday',
+    );
+  });
+
+  it('asks before a new person half typed in the quick add is lost (bug 69)', async () => {
+    const user = setUser();
+    renderNew();
+    const panel = await form(NEW);
+    await user.click(within(panel).getByTestId(IDS.whoCreate));
+    await user.type(within(panel).getByTestId(`${IDS.who}-quick-add-name`), 'Meera');
+    await user.click(within(panel).getByTestId(`${NEW}-dismiss`));
+    expect(await screen.findByText('Discard changes?')).toBeVisible();
+  });
+
+  it('"Connected lead" asks before the typed form is left', async () => {
+    const user = setUser();
+    const { onClose } = renderNew();
+    const panel = await form(NEW);
+    await user.type(within(panel).getByTestId(IDS.whoSearch), 'Riya');
+    await user.click(await within(panel).findByTestId(IDS.whoHit));
+    await user.type(within(panel).getByTestId(IDS.reason), 'Rash');
+    await user.click(await within(panel).findByTestId(IDS.connectedLead));
+    expect(await screen.findByText('Discard changes?')).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId(CONFIRM_TEST_IDS.accept));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
   it('asks for the person first: "Pick who the appointment is for"', async () => {
@@ -1001,6 +1048,48 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
         idempotencyKey: expect.any(String),
       }),
     );
+  });
+
+  it.each([
+    ['scheduled', true],
+    ['confirmed', true],
+    ['checked_in', false],
+    ['completed', false],
+    ['no_show', false],
+  ] as const)(
+    'offers Cancel visit on a %s booking only while the server takes it (bug 36): %s',
+    async (status, offered) => {
+      renderBooking(appointmentRow({ status }));
+      const panel = await form(EDIT);
+      expect(within(panel).queryAllByTestId(IDS.cancelVisit)).toHaveLength(
+        offered ? 1 : 0,
+      );
+    },
+  );
+
+  it('confirms a Confirmed visit moved to another time through the tiles (bug 32)', async () => {
+    const user = setUser();
+    renderBooking(appointmentRow({ status: 'confirmed' }));
+    const panel = await form(EDIT);
+    await user.click(within(panel).getByTestId(IDS.slotToggle));
+    await user.click(await slotAt(panel, '11:00'));
+    const confirmed = within(panel).getByTestId(IDS.statusTile('confirmed'));
+    expect(confirmed).toHaveAttribute('aria-checked', 'false');
+    await user.click(confirmed);
+    await user.click(within(panel).getByTestId(`${EDIT}-save`));
+    await waitFor(() =>
+      expect(moveAppointment).toHaveBeenCalledWith(
+        expect.objectContaining({ route: 'confirm' }),
+      ),
+    );
+  });
+
+  it('wraps the four steps two by two while the form is narrow, never cut (bug 78)', async () => {
+    renderBooking(BOOKING);
+    const panel = await form(EDIT);
+    const tile = within(panel).getByTestId(IDS.statusTile('checked_in'));
+    expect(tile.parentElement).toHaveClass('grid-cols-2', '@lg:grid-cols-4');
+    expect(within(tile).getByText('Checked in')).not.toHaveClass('truncate');
   });
 
   it('keeps an "Other" reason’s note with the cancel', async () => {

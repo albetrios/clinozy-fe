@@ -28,7 +28,7 @@ describe('useSaveBranch', () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
-    const { result } = renderHook(() => useSaveBranch(), { wrapper });
+    const { result } = renderHook(() => useSaveBranch({ creating: false }), { wrapper });
     const save = {
       branch: appBranch(),
       input: { name: 'Vesu' } as never,

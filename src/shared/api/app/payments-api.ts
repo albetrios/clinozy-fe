@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
 import { pageOf } from '@/core/http/pagination.ts';
-import { queryClient } from '@/core/http/queryClient.ts';
+import { queryClient, readNow } from '@/core/http/queryClient.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -113,7 +113,7 @@ const searchOf = (q: string | undefined) => (q?.trim() ? q.trim() : undefined);
  * cached; a member who left is not in it (their rows show no one).
  */
 export async function fetchLedgerTeam(): Promise<ReadonlyMap<string, LedgerPerson>> {
-  const team = await queryClient.query({
+  const team = await readNow(queryClient, {
     queryKey: teamDirectoryQueryKey(activeOrganizationId()),
     queryFn: fetchTeamDirectory,
     staleTime: JOIN_STALE_MS,
@@ -327,7 +327,7 @@ export function listDayPayments(branchId: string, date: string): Promise<LedgerR
 
 /** Every Clinic stock vendor's name by id — read once and cached. */
 async function stockVendorNames(): Promise<ReadonlyMap<string, string>> {
-  const vendors = await queryClient.query({
+  const vendors = await readNow(queryClient, {
     queryKey: paymentQueryKeys.vendorNames(activeOrganizationId()),
     queryFn: () =>
       collectAllPages(async (after) => {

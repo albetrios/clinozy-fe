@@ -368,7 +368,10 @@
     "saveAndAdd": "Speichern & weiteren hinzufügen",
     "delete": "Löschen",
     "notSaved": "Nicht gespeichert · Ihre Änderungen bleiben erhalten",
+    "unsure": "Unklar, ob gespeichert",
+    "landed": "Bereits gespeichert",
     "saveFailed": "Speichern nicht möglich · Verbindung unterbrochen. Alle Ihre Eingaben sind noch da.",
+    "saveUnsure": "Die Verbindung brach ab, bevor die Antwort kam. Vielleicht ist es schon gespeichert. Erneut versuchen ist sicher: Es wird nie doppelt gespeichert.",
     "readOnly": "Nur Ansicht · Ihre Rolle kann dies nicht ändern",
     "quickFill": "Schnell ausfüllen",
     "step": {
@@ -1186,7 +1189,8 @@
       "passed": "Diese Zeit ist vorbei · wählen Sie eine spätere",
       "taken": "Gerade vergeben · wählen Sie eine andere Zeit",
       "doctor": "Wählen Sie einen Arzt",
-      "branch": "Keine geöffnete Filiale für die Buchung"
+      "branch": "Keine geöffnete Filiale für die Buchung",
+      "statusNotSaved": "Ihre Änderungen sind gespeichert, aber der Status „{{status}}“ noch nicht. Erneut versuchen schließt es ab."
     },
     "copied": "Kopiert · wählen Sie Datum und Uhrzeit"
   },

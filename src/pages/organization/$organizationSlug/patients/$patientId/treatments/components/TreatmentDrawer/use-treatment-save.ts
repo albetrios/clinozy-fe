@@ -75,7 +75,7 @@ export function useTreatmentSave({
 }: UseTreatmentSaveOptions) {
   const { t } = useTranslation(TREATMENT_NS);
   const queryClient = useQueryClient();
-  const create = useCreateTreatment({ notifyOnError: false });
+  const create = useCreateTreatment({ oneRecord: true, notifyOnError: false });
   const update = useUpdateTreatment({ notifyOnError: false });
   const atVisit = treatment ? null : (visit ?? null);
 

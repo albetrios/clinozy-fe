@@ -41,6 +41,7 @@ vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
 
 const { notifyMock } = vi.hoisted(() => ({
   notifyMock: {
+    dismiss: vi.fn(),
     success: vi.fn(),
     error: vi.fn(),
     info: vi.fn(),

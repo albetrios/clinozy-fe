@@ -21,7 +21,7 @@ import {
   SETTINGS_NS,
 } from '@/shared/components/SettingsModal/settings.constants.ts';
 import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
-import { mapApiError } from '@/shared/errors/errorHandler.ts';
+import { mapWriteError } from '@/shared/errors/errorHandler.ts';
 import { apiErrorReason } from '@/shared/errors/HttpError.ts';
 import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useWebhookEvents } from '@/shared/hooks/useWebhookEvents/index.ts';
@@ -111,7 +111,7 @@ export function WebhookFormDialog({
     setUrlInUse(false);
     const onError = (cause: unknown) => {
       if (apiErrorReason(cause) === WEBHOOK_URL_IN_USE_REASON) setUrlInUse(true);
-      else setError(mapApiError(cause));
+      else setError(mapWriteError(cause));
     };
 
     if (isEdit && webhook) {

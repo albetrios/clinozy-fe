@@ -163,6 +163,20 @@ describe('mapApiError / apiErrorReason (clinozy-be envelope)', () => {
   });
 });
 
+describe('notifyError on a lost answer', () => {
+  const lost = (method: string) => new HttpError('Failed to fetch', 0, '/x', method);
+
+  it('says a write may have gone through, and a read just failed', () => {
+    notifyErrorMock.mockClear();
+    notifyError(lost('POST'));
+    expect(notifyErrorMock.mock.lastCall?.[0]).toMatch(/Check whether it went through/);
+    notifyError(lost('GET'));
+    expect(notifyErrorMock.mock.lastCall?.[0]).not.toMatch(/went through/);
+    // An inline message of a POST that only reads (an invoice preview) stays plain.
+    expect(mapApiError(lost('POST'))).not.toMatch(/went through/);
+  });
+});
+
 describe('notifyError', () => {
   it('toasts the mapped message via the notify surface', () => {
     notifyErrorMock.mockClear();

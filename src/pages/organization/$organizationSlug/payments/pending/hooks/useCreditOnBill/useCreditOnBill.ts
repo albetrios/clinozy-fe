@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { paiseOfRupees, rupeesOfPaise } from '@/lib/number-text.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { CreditRow } from '@/shared/api/app/credits-contracts.ts';
@@ -9,7 +10,7 @@ import { invoiceQueryKeys, listOpenInvoices } from '@/shared/api/app/invoices-ap
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import {
   apiErrorReason,
-  mapApiError,
+  mapWriteError,
   notifyError,
 } from '@/shared/errors/errorHandler.ts';
 import { useSettleCredit } from '@/shared/hooks/useCredits/index.ts';
@@ -55,7 +56,7 @@ function refusalOf({
   if (reason === 'nothing_due') return t(K.nothingDue, { name: credit.partyName });
   if (reason === 'more_than_due') return t(K.conflicts.dueChanged, { seq: invoice.seq });
   if (reason === 'credit_closed') return t(K.conflicts.closed, { ref });
-  return mapApiError(error);
+  return mapWriteError(error);
 }
 
 /**
@@ -75,7 +76,7 @@ export function useCreditOnBill(): (credit: CreditRow) => Promise<void> {
   const settle = useSettleCredit({ notifyOnError: false });
 
   const openInvoicesOf = (patientId: string) =>
-    queryClient.query({
+    readNow(queryClient, {
       queryKey: invoiceQueryKeys.every(organizationId, {
         patientId,
         status: ['unpaid', 'partial'],

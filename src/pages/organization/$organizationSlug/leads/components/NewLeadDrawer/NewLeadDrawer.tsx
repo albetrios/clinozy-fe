@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
@@ -7,7 +7,6 @@ import type { ContactSummary } from '@/shared/api/app/contacts-contracts.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { contactValueOfDraft } from '@/shared/components/ContactQuickPick/index.ts';
-import type { DrawerSaveState } from '@/shared/components/DrawerFooter/index.ts';
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import type { ContactCardData } from '@/shared/components/PersonCard/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
@@ -22,6 +21,7 @@ import {
   primaryPhoneOf,
 } from '@/shared/forms/ContactEditor/index.ts';
 import { useCreateLead } from '@/shared/hooks/useLeads/index.ts';
+import { useSaveAttempt } from '@/shared/hooks/useSaveAttempt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { LEADS_KEYS, LEADS_NS, LEADS_TEST_IDS } from '../../leads.constants.ts';
@@ -113,23 +113,29 @@ async function openLeadOf(contactId: string): Promise<string | null> {
 
 /** The form's write: "Saving…", then the new lead or the failure's toast. */
 function useCreate(
+  form: NewLeadForm,
   onCreated: NewLeadDrawerProps['onCreated'],
   onOpenLead: (id: string) => void,
 ) {
   const { t } = useTranslation(LEADS_NS);
-  const create = useCreateLead({ notifyOnError: false });
-  const [failed, setFailed] = useState(false);
-  const save = async (form: NewLeadForm) => {
+  const create = useCreateLead({ oneRecord: true, notifyOnError: false });
+  const attempt = useSaveAttempt('new-lead-save-failed');
+  const [refused, setRefused] = useState(false);
+  const save = async (): Promise<void> => {
     const input = newLeadInputOf(form);
     if (!input) {
       notify.warning(t(K.toasts.missing));
       return;
     }
-    setFailed(false);
+    if (!attempt.begin()) return;
+    setRefused(false);
     try {
-      onCreated(await create.mutateAsync(input));
+      const created = await create.mutateAsync(input);
+      attempt.done();
+      onCreated(created);
     } catch (error) {
-      setFailed(true);
+      if (attempt.fail(error, { retry: () => void latestSave.current() })) return;
+      setRefused(true);
       // The server's words name the clash: the person's open lead (`lead_open_exists`, L6) or
       // the contact a new number belongs to (`contact_phone_exists`, CT3).
       const message = mapApiError(error);
@@ -146,10 +152,16 @@ function useCreate(
       notify.error(message);
     }
   };
-  let saveState: DrawerSaveState = 'idle';
-  if (create.isPending) saveState = 'saving';
-  else if (failed) saveState = 'failed';
-  return { save, saveState };
+  // The toast's Retry saves the form as it is now.
+  const latestSave = useRef(save);
+  useLayoutEffect(() => {
+    latestSave.current = save;
+  });
+  const { saveState } = attempt;
+  return {
+    save,
+    saveState: refused && saveState === 'idle' ? 'failed' : saveState,
+  } as const;
 }
 
 /** What the form's parts change: the form, through its setter. */
@@ -280,10 +292,10 @@ export function NewLeadDrawer({
   // the quick add's values ("More details") — committed to the form only by the editor's Done.
   const [editorValue, setEditorValue] = useState<ContactEditorValue | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const { save, saveState } = useCreate(onCreated, onOpenLead);
   const contactSet = hasNewLeadContact(form);
   // The membership may load after the drawer opens: until someone is assigned, it is them.
   const ownerId = form.ownerId ?? viewerId;
+  const { save, saveState } = useCreate({ ...form, ownerId }, onCreated, onOpenLead);
 
   const pick = (hit: ContactSummary) => {
     setForm((current) => withPickedContact(current, hit));
@@ -351,7 +363,7 @@ export function NewLeadDrawer({
         initialFocusRef={searchRef}
         summary={t(K.footer)}
         saveLabel={t(K.create)}
-        onSave={() => void save({ ...form, ownerId })}
+        onSave={() => void save()}
         saveState={saveState}
         testId={LEADS_TEST_IDS.newLead}
       >

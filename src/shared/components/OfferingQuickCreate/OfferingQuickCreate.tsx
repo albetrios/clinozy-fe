@@ -261,6 +261,7 @@ function QuickCreateSession({
   const { isDirty } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>('offering');
   const create = useCreateOffering({
+    oneRecord: true,
     notifyOnError: false,
     successMessage: (offering) => t(K.toasts.added, { name: offering.name }),
   });

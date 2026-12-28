@@ -1,10 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import type { AppBranch } from '@/shared/api/app/branches-contracts.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
@@ -25,17 +24,26 @@ const { notifyMock } = vi.hoisted(() => ({
   },
 }));
 vi.mock('@/shared/notify/index.ts', () => ({ notify: notifyMock }));
+vi.mock('@/shared/api/app/users-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchAllMembers: vi.fn(async () => []),
+}));
 vi.mock('@/core/http/api.ts', () => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }));
 
 import { api } from '@/core/http/api.ts';
+import { fetchAllMembers } from '@/shared/api/app/users-api.ts';
+import type { Member } from '@/shared/api/organization-contracts.ts';
 
 import { branchFormOf, type BranchFormValues, emptyBranchForm } from './branch-form.ts';
 import { useBranchSave } from './use-branch-save.ts';
 
 const NISHA = 'mem_nisha0000000000000000';
 const ARJUN = 'mem_arjun0000000000000000';
+
+/** When someone else saved the branch. */
+const LATER = '2026-09-03T05:00:00.000Z';
 
 const refusal = (status: number, error: Record<string, unknown>) =>
   new HttpError(`HTTP ${status}`, status, '/api/v1/app/branches', 'POST', { error });
@@ -76,6 +84,7 @@ describe('useBranchSave — the branch drawer’s save', () => {
   }) {
     const onStep = vi.fn();
     const onDone = vi.fn();
+    const edited = branch ? { branch, teamIds: before } : null;
     const view = renderHook(
       () => {
         const form = useForm<BranchFormValues>({ defaultValues: values });
@@ -83,8 +92,7 @@ describe('useBranchSave — the branch drawer’s save', () => {
           form,
           drawer: useBranchSave({
             form,
-            branch,
-            before,
+            edited,
             members: [],
             presetOf: () => null,
             onStep,
@@ -189,24 +197,167 @@ describe('useBranchSave — the branch drawer’s save', () => {
       expect(onDone).toHaveBeenCalledWith({ kind: 'saved', name: 'Vesu West' });
     });
 
-    it('writes a changed team first — the whole set — then the branch', async () => {
-      const branch = appBranch();
-      vi.mocked(api.patch).mockResolvedValue({ data: branchWireRow() } as never);
-      const { result } = render({
-        branch,
-        values: branchFormOf(branch, [ARJUN]),
-        before: [NISHA],
+    describe('a changed team (written first: a default must work at the branch)', () => {
+      /** clinozy-be: a team write clears a default who left, which moves the branch's stamp. */
+      const server = (team: string[]) => {
+        const state = {
+          team,
+          stamp: '2026-09-02T05:00:00.000Z',
+          invited: [] as string[],
+          branch: {} as Record<string, unknown>,
+        };
+        vi.mocked(api.get).mockImplementation((path: string) =>
+          Promise.resolve({
+            data:
+              path === '/app/branches'
+                ? [branchWireRow({ updated_at: state.stamp, ...state.branch })]
+                : [],
+          } as never),
+        );
+        vi.mocked(fetchAllMembers).mockImplementation(async () =>
+          state.team.map(
+            (id) =>
+              ({
+                id,
+                status: state.invited.includes(id) ? 'invited' : 'active',
+                branchIds: [TEST_BRANCH_ID],
+              }) as unknown as Member,
+          ),
+        );
+        vi.mocked(api.put).mockImplementation((async (
+          _path: string,
+          { body }: { body: { membership_ids: string[] } },
+        ) => {
+          state.team = body.membership_ids;
+          state.stamp = LATER;
+          return { data: undefined };
+        }) as never);
+        vi.mocked(api.patch).mockResolvedValue({ data: branchWireRow() } as never);
+        return state;
+      };
+      const change = () => {
+        const branch = appBranch();
+        return render({
+          branch,
+          values: branchFormOf(branch, [ARJUN]),
+          before: [NISHA],
+        });
+      };
+
+      it('writes the whole set, then the branch against its new version', async () => {
+        server([NISHA]);
+        const { result, onDone } = change();
+
+        await act(() => result.current.drawer.save());
+
+        expect(api.put).toHaveBeenCalledExactlyOnceWith(
+          '/app/branches/{branch_id}/members',
+          { params: { branch_id: TEST_BRANCH_ID }, body: { membership_ids: [ARJUN] } },
+        );
+        expect(vi.mocked(api.patch).mock.lastCall?.[1]).toMatchObject({
+          body: { expected_updated_at: LATER },
+        });
+        expect(onDone).toHaveBeenCalledOnce();
       });
 
-      await act(() => result.current.drawer.save());
+      it('writes nothing over a team someone else changed meanwhile, and offers Reload', async () => {
+        server([NISHA, 'mem_other0000000000000000']);
+        const { result } = change();
 
-      expect(api.put).toHaveBeenCalledWith('/app/branches/{branch_id}/members', {
-        params: { branch_id: TEST_BRANCH_ID },
-        body: { membership_ids: [ARJUN] },
+        await act(() => result.current.drawer.save());
+
+        expect(api.put).not.toHaveBeenCalled();
+        expect(api.patch).not.toHaveBeenCalled();
+        expect(notifyMock.error.mock.lastCall?.[1].action.label).toBe('Reload');
       });
-      const putOrder = vi.mocked(api.put).mock.invocationCallOrder[0] ?? 0;
-      const patchOrder = vi.mocked(api.patch).mock.invocationCallOrder[0] ?? 0;
-      expect(putOrder).toBeLessThan(patchOrder);
+
+      it('keeps invited people who work here: the form does not list them', async () => {
+        const state = server([NISHA, 'mem_invited00000000000000']);
+        state.invited = ['mem_invited00000000000000'];
+        const { result, onDone } = change();
+
+        await act(() => result.current.drawer.save());
+
+        expect(vi.mocked(api.put).mock.lastCall?.[1]).toMatchObject({
+          body: { membership_ids: [ARJUN, 'mem_invited00000000000000'] },
+        });
+        expect(onDone).toHaveBeenCalledOnce();
+      });
+
+      it('a retry after a lost team answer never saves over a colleague’s change', async () => {
+        const state = server([NISHA]);
+        const landed = vi.mocked(api.put).getMockImplementation();
+        vi.mocked(api.put).mockImplementationOnce((async (...args: [never, never]) => {
+          await landed?.(...args);
+          throw new HttpError('Failed to fetch', 0, '/app/branches', 'PUT');
+        }) as never);
+        const { result } = change();
+
+        await act(() => result.current.drawer.save());
+        expect(result.current.drawer.saveState).toBe('unsure');
+        state.branch = { phone: '+919000000009' };
+        await act(() => result.current.drawer.save());
+
+        expect(api.patch).not.toHaveBeenCalled();
+        expect(notifyMock.error.mock.lastCall?.[1].action.label).toBe('Reload');
+      });
+
+      it('a team put back after a lost answer is written back, never taken for unchanged', async () => {
+        const state = server([NISHA, ARJUN]);
+        const landed = vi.mocked(api.put).getMockImplementation();
+        vi.mocked(api.put).mockImplementationOnce((async (...args: [never, never]) => {
+          await landed?.(...args);
+          throw new HttpError('Failed to fetch', 0, '/app/branches', 'PUT');
+        }) as never);
+        const branch = appBranch();
+        const form = branchFormOf(branch, [NISHA]);
+        const { result, onDone } = render({
+          branch,
+          values: form,
+          before: [NISHA, ARJUN],
+        });
+
+        await act(() => result.current.drawer.save());
+        expect(state.team).toEqual([NISHA]);
+        act(() => result.current.form.setValue('teamIds', [NISHA, ARJUN]));
+        await act(() => result.current.drawer.save());
+
+        expect(state.team).toEqual([NISHA, ARJUN]);
+        expect(onDone).toHaveBeenCalledOnce();
+      });
+
+      it('offline it says "Not saved" at once: nothing was sent (bug 70)', async () => {
+        server([NISHA]);
+        onlineManager.setOnline(false);
+        try {
+          vi.mocked(fetchAllMembers).mockRejectedValue(
+            new HttpError('Failed to fetch', 0, '/app/team', 'GET'),
+          );
+          const { result } = change();
+          await act(() => result.current.drawer.save());
+          expect(result.current.drawer.saveState).toBe('failed');
+          expect(api.put).not.toHaveBeenCalled();
+        } finally {
+          onlineManager.setOnline(true);
+        }
+      });
+
+      it('a retry after the branch part failed sends only that part', async () => {
+        server([NISHA]);
+        vi.mocked(api.patch).mockRejectedValueOnce(
+          refusal(503, { type: 'service_error' }),
+        );
+        const { result, onDone } = change();
+
+        await act(() => result.current.drawer.save());
+        // The team is in place, so "Not saved" would be untrue.
+        expect(result.current.drawer.saveState).toBe('unsure');
+        await act(() => result.current.drawer.save());
+
+        expect(api.put).toHaveBeenCalledOnce();
+        expect(api.patch).toHaveBeenCalledTimes(2);
+        expect(onDone).toHaveBeenCalledOnce();
+      });
     });
   });
 
@@ -245,12 +396,21 @@ describe('useBranchSave — the branch drawer’s save', () => {
       expect(notifyMock.warning).toHaveBeenCalledOnce();
     });
 
-    it('offers Reload for a stale save, which reads every branch again', async () => {
+    it('a stale save offers Reload: the form shows what was saved, and the next save goes against it', async () => {
       const branch = appBranch();
-      vi.mocked(api.patch).mockRejectedValue(
-        refusal(409, { reason: 'record_changed', detail: 'Changed by usr_x' }),
+      vi.mocked(api.patch)
+        .mockRejectedValueOnce(
+          refusal(409, { reason: 'record_changed', detail: 'Changed by usr_x' }),
+        )
+        .mockResolvedValueOnce({ data: branchWireRow() });
+      vi.mocked(api.get).mockImplementation((path: string) =>
+        Promise.resolve({
+          data:
+            path === '/app/branches'
+              ? [branchWireRow({ area: 'Althan', updated_at: LATER })]
+              : [],
+        } as never),
       );
-      const invalidate = vi.spyOn(client, 'invalidateQueries');
       const { result } = render({ branch, values: branchFormOf(branch, []) });
 
       await act(() => result.current.drawer.save());
@@ -264,9 +424,17 @@ describe('useBranchSave — the branch drawer’s save', () => {
       );
       expect(options.id).toBe('branch-save-failed');
       expect(options.action.label).toBe('Reload');
-      invalidate.mockClear();
-      options.action.onClick();
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: branchQueryKeys.all });
+      // Until then nothing moves under the person's text.
+      expect(result.current.form.getValues('area')).toBe('Vesu');
+
+      act(() => options.action.onClick());
+      await vi.waitFor(() =>
+        expect(result.current.form.getValues('area')).toBe('Althan'),
+      );
+      await act(() => result.current.drawer.save());
+      expect(vi.mocked(api.patch).mock.lastCall?.[1]).toMatchObject({
+        body: { area: 'Althan', expected_updated_at: LATER },
+      });
     });
 
     it('opens the step of a field the server refused — the hours on Contact', async () => {

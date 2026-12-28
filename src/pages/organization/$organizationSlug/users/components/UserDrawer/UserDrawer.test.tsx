@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +6,10 @@ import { presetOfRole } from '@/shared/api/app/access-contracts.ts';
 import { teamMemberOf } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import type * as OrganizationApiModule from '@/shared/api/organization-api.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
+import { useTeam } from '@/shared/hooks/useTeam/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
+import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
@@ -27,6 +30,7 @@ const api = vi.hoisted(() => ({
   listMembers: vi.fn(),
   listRoles: vi.fn(),
   getRolePermissions: vi.fn(),
+  updateMember: vi.fn(),
 }));
 const writes = vi.hoisted(() => ({ resend: vi.fn() }));
 vi.mock('@/shared/hooks/useInvitations/index.ts', async (importOriginal) => ({
@@ -256,7 +260,88 @@ async function openEdit(teamMember: TeamMember, access = { ...ACCESS, canResend:
   return screen.getByTestId('user-drawer');
 }
 
+/** The drawer as Users opens it: on the Team's own read. */
+function OpenedUser({
+  membershipId,
+  onSaved,
+}: {
+  membershipId: string;
+  onSaved: () => void;
+}) {
+  const { members } = useTeam();
+  return (
+    <UserDrawer
+      mode="edit"
+      open
+      member={members.find((row) => row.membershipId === membershipId)}
+      access={ACCESS}
+      onClose={vi.fn()}
+      onSaved={onSaved}
+      onDelete={vi.fn()}
+      onLeave={vi.fn()}
+    />
+  );
+}
+
 describe('UserDrawer — Edit user', () => {
+  it('a stale save offers Reload: the member as saved shows, and the next save is guarded by it', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const errorToast = vi.spyOn(notify, 'error').mockReturnValue('');
+    const opened = member('reenal', 'reenal@cresence.skin', [PLATFORM_ROLES.doctor], {
+      phone: '+919825044120',
+    });
+    const fresh = {
+      ...opened,
+      phone: '+919825044121',
+      roleIds: [PLATFORM_ROLES.therapist.id],
+      updatedAt: '2026-10-10T07:30:00.000Z',
+    };
+    api.listMembers.mockResolvedValueOnce({ rows: [opened], next: null, hasMore: false });
+    api.listMembers.mockResolvedValue({ rows: [fresh], next: null, hasMore: false });
+    api.updateMember.mockRejectedValueOnce(
+      new HttpError('HTTP 409', 409, '/tenancy/organization/memberships', 'PATCH', {
+        error: { reason: 'record_changed' },
+      }),
+    );
+    api.updateMember.mockResolvedValueOnce(fresh);
+    renderWithProviders(<OpenedUser membershipId={opened.id} onSaved={onSaved} />);
+    await screen.findByTestId('user-drawer-step-profile');
+    const panel = screen.getByTestId('user-drawer');
+    await user.click(within(panel).getByTestId('user-drawer-colour-butter'));
+    await user.click(within(panel).getByTestId('user-drawer-save'));
+
+    await waitFor(() => expect(errorToast).toHaveBeenCalled());
+    expect(onSaved).not.toHaveBeenCalled();
+    const [, options] = errorToast.mock.lastCall as unknown as [
+      string,
+      { action: { label: string; onClick: () => void } },
+    ];
+    expect(options.action.label).toBe('Reload');
+    await act(async () => options.action.onClick());
+    await waitFor(() =>
+      expect(within(panel).getByTestId(roleChip('therapist'))).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
+    expect(within(panel).getByTestId('user-drawer-mobile')).toHaveValue('98250 44121');
+    expect(within(panel).getByTestId('user-drawer-badges')).toHaveTextContent(
+      'Therapist',
+    );
+
+    await user.click(within(panel).getByTestId('user-drawer-colour-butter'));
+    await user.click(within(panel).getByTestId('user-drawer-save'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    // Only the colour, on the new version — their mobile and role stay.
+    expect(api.updateMember).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        change: { tone: 'butter', expectedUpdatedAt: '2026-10-10T07:30:00.000Z' },
+      }),
+    );
+    errorToast.mockRestore();
+  });
+
   it('shows the name read-only — the person sets it on their own profile — and the roles held', async () => {
     const panel = await openEdit(
       teamMemberOf(

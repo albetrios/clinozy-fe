@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
 import { pageOf } from '@/core/http/pagination.ts';
-import { queryClient } from '@/core/http/queryClient.ts';
+import { queryClient, readNow } from '@/core/http/queryClient.ts';
 import { createdRangeOf } from '@/shared/api/app/app-filter-ranges.ts';
 import type { CreatedFilter } from '@/shared/api/app/app-list-filters.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
@@ -158,7 +158,7 @@ export async function fetchAllStockVendors(): Promise<StockVendorRow[]> {
 
 /** The vendors by id as the rows name them — the vendor list, read once and cached. */
 async function vendorRefs(): Promise<ReadonlyMap<string, StockVendorRef>> {
-  const vendors = await queryClient.query({
+  const vendors = await readNow(queryClient, {
     queryKey: stockQueryKeys.catalogue(activeOrganizationId(), 'vendors'),
     queryFn: fetchAllStockVendors,
   });
@@ -367,7 +367,7 @@ export function stockMovementListQuery(
 
 /** The team by membership id as the "By" cell shows them — the team directory, cached. */
 async function staffRefs(): Promise<ReadonlyMap<string, StockStaffRef>> {
-  const team = await queryClient.query({
+  const team = await readNow(queryClient, {
     queryKey: teamDirectoryQueryKey(activeOrganizationId()),
     queryFn: fetchTeamDirectory,
     staleTime: 5 * 60_000,
@@ -393,7 +393,7 @@ export async function listStockMovements(
     return { rows: [], ...pageOf(response.meta?.pagination) };
   }
   const [items, staff] = await Promise.all([
-    queryClient.query({
+    readNow(queryClient, {
       queryKey: stockQueryKeys.catalogue(activeOrganizationId(), 'items'),
       queryFn: fetchAllStockItems,
     }),

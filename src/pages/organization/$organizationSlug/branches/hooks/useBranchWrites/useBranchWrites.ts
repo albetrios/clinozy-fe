@@ -11,9 +11,10 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
  * in place. Refreshes every branch read (the list and the header picker, so one-open-branch mode
  * follows at once) and the Team, whose members' branches the team change moved.
  */
-export function useSaveBranch() {
+export function useSaveBranch({ creating }: { creating: boolean }) {
   const organizationId = useOrganizationStore((state) => state.organizationId);
   return useAppMutation<AppBranch, BranchSave>({
+    oneRecord: creating,
     mutationFn: (save, action) =>
       saveBranch({ save, idempotencyKey: action.idempotencyKey }),
     invalidateKeys: [branchQueryKeys.all, orgQueryKeys.members(organizationId)],

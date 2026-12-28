@@ -149,6 +149,8 @@ export const APPOINTMENT_FORM_KEYS = {
     doctor: 'appointmentForm.validation.doctor',
     /** No open branch to book at. */
     branch: 'appointmentForm.validation.branch',
+    /** The fields are saved, the status move after them is not. */
+    statusNotSaved: 'appointmentForm.validation.statusNotSaved',
   },
   copied: 'appointmentForm.copied',
 } as const;

@@ -4,6 +4,7 @@ import {
   type Ref,
   type RefObject,
   useCallback,
+  useImperativeHandle,
   useState,
 } from 'react';
 
@@ -254,6 +255,11 @@ export interface RecordDrawerProps {
   dismissTestId?: string;
   /** The failed save's note in the screen's words ("Not saved · your counts are kept"). */
   notSavedLabel?: string;
+  /**
+   * Filled with the drawer's guarded way out, for an exit the screen starts itself (a chip that
+   * opens another record): it asks before unsaved edits are lost, then runs the exit.
+   */
+  leaveRef?: RefObject<((exit: () => void) => void) | null>;
   /** Unsaved edits: every exit and the browser Back ask before discarding. */
   dirty?: boolean;
   /**
@@ -427,11 +433,14 @@ function useDrawerActions(
   if (!props.open && attempted) setAttempted(false);
   const { guardDialog, confirmDiscard } = useUnsavedChangesGuard({
     when: props.open && Boolean(props.dirty) && !props.readOnly && !saving,
+    hold: props.open && saving,
   });
 
-  const requestClose = () => {
-    if (!saving) confirmDiscard(props.onClose);
+  const leave = (exit: () => void) => {
+    if (!saving) confirmDiscard(exit);
   };
+  const requestClose = () => leave(props.onClose);
+  useImperativeHandle(props.leaveRef, () => leave);
 
   const guardSave = (action: (() => void) | undefined) => {
     if (!action) return undefined;
@@ -759,6 +768,8 @@ export function RecordDrawer(props: RecordDrawerProps) {
           enter.style && 'data-[state=open]:animate-none',
         )}
         data-testid={testId}
+        // While a save runs the command palette stays shut too (`CommandPaletteLazy`).
+        data-save-running={props.saveState === 'saving' || undefined}
         // Without a sub line there is no description to point at.
         {...(props.sub ? {} : { 'aria-describedby': undefined })}
         onOpenAutoFocus={onOpenAutoFocus}

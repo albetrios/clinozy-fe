@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
 import { pageOf } from '@/core/http/pagination.ts';
-import { queryClient } from '@/core/http/queryClient.ts';
+import { queryClient, readNow } from '@/core/http/queryClient.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 import { toneForLabel } from '@/shared/app/app-tone-label.ts';
 import { personInitials } from '@/shared/components/Cells/PersonAvatar/person-name.ts';
@@ -130,7 +130,7 @@ function formerMember(id: string, name: string): AppointmentStaff {
  */
 async function withDoctors(records: AppointmentRecord[]): Promise<AppointmentRow[]> {
   if (records.length === 0) return [];
-  const team = await queryClient.query({
+  const team = await readNow(queryClient, {
     queryKey: teamDirectoryQueryKey(activeOrganizationId()),
     queryFn: fetchTeamDirectory,
     staleTime: 5 * 60_000,

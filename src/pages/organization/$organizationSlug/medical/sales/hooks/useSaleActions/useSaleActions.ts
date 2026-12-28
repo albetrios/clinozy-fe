@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { fetchInvoice, invoiceQueryKeys } from '@/shared/api/app/invoices-api.ts';
 import { printInvoice } from '@/shared/components/InvoiceDrawer/index.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
@@ -88,11 +89,10 @@ export function useSaleActions(): SaleActions {
     collecting: collectSale.isPending,
     print: ({ invoice, seq }) => {
       if (!invoice) return;
-      void queryClient
-        .query({
-          queryKey: invoiceQueryKeys.detail(organizationId, invoice.id),
-          queryFn: () => fetchInvoice(invoice.id),
-        })
+      void readNow(queryClient, {
+        queryKey: invoiceQueryKeys.detail(organizationId, invoice.id),
+        queryFn: () => fetchInvoice(invoice.id),
+      })
         .then((detail) => printInvoice({ ...detail, sale: { seq } }))
         .catch((error: unknown) => notifyError(error));
     },
