@@ -79,8 +79,9 @@ function pathDialog(
 }
 
 /**
- * Why an entry the URL names opens no drawer, or null when it opens: its day is closed or a
- * pending credit settled it (`S:87`), or — a refund, a reversal — its money is another write's.
+ * Why an entry the URL names opens no drawer, or null when it opens: its day is closed, a
+ * pending credit settled it (`S:87`) or a live reversal undid it, or — a refund, a reversal — its
+ * money is another write's.
  */
 function entryRefusal(entry: LedgerRow, t: TFunction): string | null {
   const lock = ledgerEntryLock(entry, t);
