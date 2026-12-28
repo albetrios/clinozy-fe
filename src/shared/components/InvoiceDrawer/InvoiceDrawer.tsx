@@ -355,7 +355,7 @@ function printPreset(detail: InvoiceDetail | null): (() => void) | null {
 
 /** One opening's form: what it starts on, the invoice it edits (kept in step with a Reload). */
 function useSessionForm(props: InvoiceDrawerProps) {
-  const { openBranches } = useBranches();
+  const { openBranches, isPending: branchesPending } = useBranches();
   const { preferences } = usePreferences();
   const [today] = useState(() => appToday());
   const input = sessionInput(props);
@@ -374,6 +374,7 @@ function useSessionForm(props: InvoiceDrawerProps) {
   return {
     input,
     branches: openBranches,
+    branchesPending,
     branchId,
     form,
     values,
@@ -420,7 +421,8 @@ function useSessionParts(
     type: values.type,
     catalog: reads.catalog,
     branchId: values.branchId,
-    branches: session.branches,
+    screenBranchId: branchId,
+    branches: session.branchesPending ? null : session.branches,
   });
   useBranchPrefill(form, branchId);
   const team = useTeamPrefill({

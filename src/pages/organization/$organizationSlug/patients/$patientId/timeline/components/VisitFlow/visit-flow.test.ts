@@ -274,24 +274,37 @@ describe('visitBill (D156)', () => {
 
   it('takes a bill made by hand since then for a name off the price list (bug 3)', () => {
     const free = { ...TODAY, id: 'trt_free', offeringId: null, isBilled: null };
-    const by = (createdAt: string) => ({
-      ...billing([]),
-      type: 'clinic' as const,
-      createdAt,
-    });
-    const after = visitBill({
-      sessions: [free],
-      invoices: [by('2026-09-20T06:00:00.000Z')],
-    });
-    expect(after.unlisted).toEqual([]);
-    expect(after.invoices).toHaveLength(1);
-    expect(isVisitBilled(after)).toBe(true);
-    const before = visitBill({
-      sessions: [free],
-      invoices: [by('2026-09-20T04:00:00.000Z')],
-    });
-    expect(before.unlisted).toEqual([free]);
-    expect(before.invoices).toEqual([]);
+    const SOLD = { ...PACKAGE, id: 'poff_sold', sessionsUsed: 0 };
+    /** The bill of a line made by hand at `createdAt`, which sold `purchase` (none: a consultation). */
+    const madeAt = (createdAt: string, purchase: PatientPackageRow | null) => {
+      const invoice = billing([]);
+      const items = invoice.items.map((line) => ({
+        ...line,
+        qty: 1,
+        patientOfferingId: purchase?.id ?? null,
+      }));
+      return visitBill({
+        sessions: [free],
+        invoices: [{ ...invoice, items, createdAt }],
+        purchases: purchase ? [purchase] : [],
+      });
+    };
+    const LATER = '2026-09-20T06:00:00.000Z';
+    const single = { ...SOLD, sessionsTotal: 1, sessionsLeft: 1 };
+    const byHand = madeAt(LATER, single);
+    expect(byHand.unlisted).toEqual([]);
+    expect(byHand.invoices).toHaveLength(1);
+    expect(isVisitBilled(byHand)).toBe(true);
+    // Made before it, a consultation's, a package's, or a treatment already used: not its bill.
+    for (const other of [
+      madeAt('2026-09-20T04:00:00.000Z', single),
+      madeAt(LATER, null),
+      madeAt(LATER, SOLD),
+      madeAt(LATER, { ...single, sessionsUsed: 1, sessionsLeft: 0 }),
+    ]) {
+      expect(other.unlisted).toEqual([free]);
+      expect(other.invoices).toEqual([]);
+    }
   });
 
   it('tells a treatment billed ahead from a package, and what either still owes (bugs 1, 2)', () => {

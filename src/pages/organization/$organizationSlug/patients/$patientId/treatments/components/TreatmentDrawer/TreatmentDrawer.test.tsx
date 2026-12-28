@@ -805,6 +805,14 @@ describe('“Next session of …” after a renewal (bug 5)', () => {
   });
 
   it('records the session outside a purchase, billable, with none left', async () => {
+    // The clinic still sells it.
+    world.offerings.push(
+      offeringRecord({
+        id: 'off_lhr00000000000000000',
+        category: 'package',
+        isActive: true,
+      }),
+    );
     world.treatments = [treatmentRecord({ packageId: TEST_PACKAGE_ID })];
     world.packages = [
       patientPackage({ status: 'used_up', sessionsUsed: 7, sessionsLeft: 0 }),
@@ -849,12 +857,53 @@ describe('New treatment — the name of a session on a purchase', () => {
       offeringId: 'off_lhrpack000000000000000',
     });
   });
+
+  it('leaves the purchase for a name that is not its treatment’s, however it was typed', async () => {
+    world.treatments = [treatmentRecord({ name: 'Underarm Peel', offeringId: PEEL_ID })];
+    world.packages = [paidPeel()];
+    const { user, drawer } = await openNew();
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'true');
+    await typeName(user, drawer, 'Mole removal');
+    expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'false');
+    // Typed from scratch, a name may pass through a listed one on its way.
+    await typeName(user, drawer, 'Underarm Peel consultation kit');
+    expect(await saveNew(user, drawer)).toMatchObject({
+      name: 'Underarm Peel consultation kit',
+      packageId: null,
+      offeringId: null,
+    });
+  });
+
+  it('keeps the name alone of a next session the clinic no longer sells', async () => {
+    world.treatments = [
+      treatmentRecord({ name: 'Old Peel', offeringId: 'off_retired', packageId: null }),
+    ];
+    world.packages = [];
+    const { user, drawer } = await openNew();
+    await user.click(within(drawer).getByTestId('treatment-drawer-quick-fill-next'));
+    expect(await saveNew(user, drawer)).toMatchObject({
+      name: 'Old Peel',
+      offeringId: null,
+    });
+  });
 });
 
 describe('New treatment — while its reads run or fail', () => {
   beforeEach(() => {
     world.treatments = [treatmentRecord({ name: 'Underarm Peel', offeringId: PEEL_ID })];
     world.packages = [paidPeel()];
+  });
+
+  it('leaves a purchase the person cleared through a refresh that fails, then answers', async () => {
+    const { user, drawer, queryClient } = await openNew();
+    await user.click(purchaseChip(drawer) as HTMLElement);
+    for (const fails of [true, false]) {
+      world.failPackages = fails;
+      await act(async () => {
+        await queryClient.refetchQueries();
+      });
+      expect(purchaseChip(drawer)).toHaveAttribute('aria-pressed', 'false');
+    }
   });
 
   it('shows the drawer’s skeleton until the purchases are read again', async () => {

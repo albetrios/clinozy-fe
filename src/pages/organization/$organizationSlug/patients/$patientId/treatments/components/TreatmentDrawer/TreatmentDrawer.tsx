@@ -123,6 +123,7 @@ function quickFillItems({
   editing,
   sessions,
   packages,
+  sold,
   onLogCheckIn,
   t,
 }: {
@@ -130,6 +131,7 @@ function quickFillItems({
   editing: boolean;
   sessions: readonly TreatmentRecord[];
   packages: readonly PatientPackageRow[];
+  sold: ReadonlySet<string> | null;
   onLogCheckIn: (() => void) | undefined;
   t: TFunction;
 }): QuickFillItem[] {
@@ -154,7 +156,8 @@ function quickFillItems({
       id: 'next',
       label: t(K.quickFill.next, { name: last.name }),
       tone: 'sky',
-      onSelect: () => fill(nextSessionForm(last, form.getValues(), packages)),
+      onSelect: () =>
+        fill(nextSessionForm(last, form.getValues(), { purchases: packages, sold })),
     });
   }
   for (const row of packages) {
@@ -236,6 +239,7 @@ function useTreatmentSteps({
   form,
   values,
   names,
+  sold,
   packages,
   sessions,
   linkedPackage,
@@ -247,6 +251,7 @@ function useTreatmentSteps({
   form: UseFormReturn<TreatmentFormValues>;
   values: TreatmentFormValues;
   names: readonly AppointmentTreatment[];
+  sold: ReadonlySet<string> | null;
   /** The packages a new session may spend. */
   packages: readonly PatientPackageRow[];
   sessions: readonly TreatmentRecord[];
@@ -266,6 +271,7 @@ function useTreatmentSteps({
           form={form}
           values={values}
           names={names}
+          sold={sold}
           packages={packages}
           sessions={sessions}
           linkedPackage={linkedPackage}
@@ -441,6 +447,7 @@ export function TreatmentDrawer({
     form,
     values,
     names: names ?? [],
+    sold,
     packages: spendable,
     sessions,
     linkedPackage,
@@ -464,6 +471,7 @@ export function TreatmentDrawer({
           editing: Boolean(treatment),
           sessions,
           packages: spendable,
+          sold,
           onLogCheckIn,
           t,
         })}

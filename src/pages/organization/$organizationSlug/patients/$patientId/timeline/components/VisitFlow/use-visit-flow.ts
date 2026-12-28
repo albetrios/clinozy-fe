@@ -243,7 +243,10 @@ function useFlowBill(
             : invoices.rows,
       },
       consultation,
-      ...(spends ? [purchases, openInvoices] : []),
+      ...(spends ? [openInvoices] : []),
+      ...(spends || visitSessions.some((row) => row.isBilled === null)
+        ? [purchases]
+        : []),
     ],
     () =>
       visitBill({

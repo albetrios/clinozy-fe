@@ -147,7 +147,7 @@ export interface TreatmentNextVars {
  * Record the next session of a treatment in one tap — "⚡ Repeat", "Copy as next session" — on the
  * purchase that pays it (`purchaseToSpend`), read as the server has it now: one bought at another
  * desk a moment ago is spent, and a read that fails records nothing. A session saved by name alone
- * is linked when the price list has that name.
+ * is linked when the price list has that name; one the clinic no longer sells keeps its name alone.
  */
 export function useCreateNextTreatment(
   options: CrudMutationOptions<TreatmentRecord, TreatmentNextVars> = {},
@@ -162,20 +162,24 @@ export function useCreateNextTreatment(
           queryFn: () => listPatientBoughtOfferings(patientId),
           staleTime: 0,
         }),
-        after.offeringId === null
-          ? readBeforeSaving(client, {
-              queryKey: offeringQueryKeys.list(organizationId),
-              queryFn: fetchAllOfferings,
-              staleTime: 5 * 60_000,
-            })
-          : [],
+        readBeforeSaving(client, {
+          queryKey: offeringQueryKeys.list(organizationId),
+          queryFn: fetchAllOfferings,
+          staleTime: 5 * 60_000,
+          // The list only names it: without it the session goes as it was, for the server to judge.
+        }).catch(() => null),
       ]);
-      const offeringId =
-        after.offeringId ?? offeringNamed(bookableTreatmentsOf(offerings), after.name);
+      const wanted =
+        after.offeringId ??
+        offeringNamed(bookableTreatmentsOf(offerings ?? []), after.name);
       const purchase = purchaseToSpend(purchases, {
-        offeringId,
+        offeringId: wanted,
         purchaseId: after.packageId,
       });
+      // One the clinic no longer sells is refused: its session is recorded by name.
+      const sold =
+        !offerings || offerings.some((row) => row.id === wanted && row.isActive);
+      const offeringId = purchase || sold ? wanted : null;
       return createTreatment({
         patientId,
         input: { ...input, offeringId, packageId: purchase?.id ?? null },

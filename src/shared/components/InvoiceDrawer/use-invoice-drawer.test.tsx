@@ -270,6 +270,9 @@ describe('useVisitPrefill — a visit’s bill, on what the server says now', ()
     treatmentsApi.listVisitTreatmentsToBill.mockResolvedValue([]);
   });
 
+  /** Whether the member's branches have answered. */
+  const load = { branches: true };
+
   function render(branchId: string | null = VISIT.branchId) {
     return renderHook(
       () => {
@@ -283,7 +286,8 @@ describe('useVisitPrefill — a visit’s bill, on what the server says now', ()
           type,
           catalog: useInvoiceCatalog(type, null),
           branchId: form.watch('branchId'),
-          branches: [{ id: VISIT.branchId }, { id: 'brn_other' }],
+          screenBranchId: branchId,
+          branches: load.branches ? [{ id: VISIT.branchId }, { id: 'brn_other' }] : null,
         });
         return { form, visit };
       },
@@ -309,6 +313,20 @@ describe('useVisitPrefill — a visit’s bill, on what the server says now', ()
       expect(result.current.form.getValues('items')).toEqual([FEE_LINE]),
     );
     expect(result.current.form.getValues('branchId')).toBe(VISIT.branchId);
+  });
+
+  it('waits for the branches, and leaves one the person picked meanwhile', async () => {
+    load.branches = false;
+    const { result, rerender } = render('brn_other');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(result.current.form.getValues('items')).toEqual([blankLine()]);
+    act(() => result.current.form.setValue('branchId', 'brn_picked'));
+    load.branches = true;
+    rerender();
+    await waitFor(() =>
+      expect(result.current.form.getValues('items')).toEqual([FEE_LINE]),
+    );
+    expect(result.current.form.getValues('branchId')).toBe('brn_picked');
   });
 
   it('checks a fee the desk picked among several as it does one filled in', async () => {

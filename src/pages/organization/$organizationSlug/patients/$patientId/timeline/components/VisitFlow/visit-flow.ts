@@ -1,4 +1,4 @@
-import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
+import type { InvoiceLine, InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import {
   TREATMENT_LIMITS,
@@ -95,14 +95,19 @@ export function visitBill({
     sessions.some((session) => session.packageId === row.id),
   );
   const toBill = sessions.filter((session) => session.isBilled === false);
-  // A name off the price list links to no line: a bill made by hand since then has it.
+  // A name off the price list links to no line: a bill made by hand since then has it — on a
+  // single treatment's line, still unspent. Not a consultation's, nor a package sold beside it.
+  const isSingle = (line: InvoiceLine) =>
+    line.treatmentIds.length === 0 &&
+    purchases.some(
+      (row) =>
+        row.id === line.patientOfferingId &&
+        row.sessionsTotal === line.qty &&
+        row.sessionsUsed === 0,
+    );
   const isByHand = (invoice: InvoiceRecord, session: TreatmentRecord) =>
     Date.parse(invoice.createdAt) > Date.parse(session.createdAt) &&
-    invoice.type === 'clinic' &&
-    invoice.items.some(
-      (line) =>
-        line.treatmentIds.length === 0 && line.offeringId !== consultation.offering?.id,
-    );
+    invoice.items.some(isSingle);
   const free = sessions.filter((session) => session.isBilled === null);
   const unlisted = free.filter(
     (session) => !invoices.some((invoice) => isByHand(invoice, session)),
@@ -179,7 +184,8 @@ export function nextSessionNumber(last: Pick<TreatmentRecord, 'sessionNumber'>):
 
 /**
  * "⚡ Repeat" (H:4875): the last session again at this visit, with its settings, areas and team —
- * as its next one; the save puts it on the purchase that pays it (`useCreateNextTreatment`). Aftercare follows the last session's.
+ * as its next one; the save puts it on the purchase that pays it (`useCreateNextTreatment`).
+ * Aftercare follows the last session's.
  */
 export function repeatedSession(
   last: TreatmentRecord,

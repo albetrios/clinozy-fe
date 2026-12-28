@@ -56,10 +56,11 @@ export function useSessionPurchase({
     form.setValue('offeringId', offeringToKeep(current.offeringId, { sold, purchase }));
   };
 
+  // Answered at least once: a refresh that fails keeps the copy, and what the person cleared.
   const wasUnread = useRef(!packagesRead);
   useEffect(() => {
     const answered = wasUnread.current && packagesRead;
-    wasUnread.current = !packagesRead;
+    wasUnread.current = wasUnread.current && !packagesRead;
     if (editing) return;
     const held = packages.some((row) => row.id === packageId && canSpendSession(row));
     if (packageId ? held : !answered) return;

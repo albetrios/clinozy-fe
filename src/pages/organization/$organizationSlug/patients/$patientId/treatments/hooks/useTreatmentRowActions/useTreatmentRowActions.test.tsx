@@ -47,6 +47,15 @@ vi.mock('@/shared/api/app/treatments-api.ts', async (importOriginal) => {
   };
 });
 
+vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => {
+  const { offeringRecord } = await import('@/tests/utils/offering-doubles.ts');
+  return {
+    ...(await importOriginal<object>()),
+    fetchAllOfferings: vi.fn(async () => [
+      offeringRecord({ id: 'off_lhr00000000000000000', isActive: true }),
+    ]),
+  };
+});
 vi.mock('@/shared/api/app/patient-packages-api.ts', async (importOriginal) => {
   const { packagesApiDouble } =
     await import('../../__tests__/integration/treatment-doubles.ts');

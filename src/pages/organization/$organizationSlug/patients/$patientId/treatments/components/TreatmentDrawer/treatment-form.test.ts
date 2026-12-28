@@ -151,7 +151,9 @@ describe('the treatment form', () => {
     const current = newTreatmentForm('dental', { doctorId: null, therapistId: null });
     const last = { ...LHR, sessionNumber: 2 };
     const open = patientPackage({ id: 'poff_lhr' });
-    expect(nextSessionForm(last, current, [open])).toMatchObject({
+    expect(
+      nextSessionForm(last, current, { purchases: [open], sold: null }),
+    ).toMatchObject({
       template: 'skin',
       name: 'LHR Full Face',
       sessionNumber: 3,
@@ -161,7 +163,9 @@ describe('the treatment form', () => {
       areas: ['face'],
     });
     const usedUp = patientPackage({ id: 'poff_lhr', status: 'used_up', sessionsLeft: 0 });
-    expect(nextSessionForm(last, current, [usedUp]).packageId).toBeNull();
+    expect(
+      nextSessionForm(last, current, { purchases: [usedUp], sold: null }).packageId,
+    ).toBeNull();
   });
 
   it('puts a session on a package: its name, offering and id (the server numbers it)', () => {
@@ -179,10 +183,13 @@ describe('the treatment form', () => {
     const usedUp = patientPackage({ id: 'poff_lhr', status: 'used_up', sessionsLeft: 0 });
     const renewed = patientPackage({ id: 'poff_new', offeringId: 'off_lhr' });
     const other = patientPackage({ id: 'poff_other', offeringId: 'off_other' });
-    expect(nextSessionForm(LHR, current, [other, renewed, usedUp]).packageId).toBe(
-      'poff_new',
-    );
-    expect(nextSessionForm(LHR, current, [other, usedUp])).toMatchObject({
+    expect(
+      nextSessionForm(LHR, current, { purchases: [other, renewed, usedUp], sold: null })
+        .packageId,
+    ).toBe('poff_new');
+    expect(
+      nextSessionForm(LHR, current, { purchases: [other, usedUp], sold: null }),
+    ).toMatchObject({
       packageId: null,
       offeringId: 'off_lhr',
     });

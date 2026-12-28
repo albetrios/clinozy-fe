@@ -151,7 +151,11 @@ function billingInvoice({
     offerings.filter((row) => row.category === 'consultation').map((row) => row.id),
   );
   const others = bookings.filter(
-    (row) => row.id !== booking.id && row.type === 'consultation' && tookPlace(row),
+    (row) =>
+      row.id !== booking.id &&
+      row.type === 'consultation' &&
+      tookPlace(row) &&
+      asksFee(row, offerings),
   );
   const visits = [booking, ...others].sort(byArrival);
   let waiting = visits;
@@ -170,6 +174,16 @@ function billingInvoice({
     }
   }
   return null;
+}
+
+/** Whether a consultation visit has a fee at all — not one that costs nothing, or a branch without. */
+function asksFee(
+  visit: AppointmentRecord,
+  offerings: readonly OfferingRecord[],
+): boolean {
+  const input = { offeringId: visit.offeringId, branchId: visit.branchId, offerings };
+  const fee = consultationFeeOf(input);
+  return fee ? basePrice(fee) > 0 : consultationPromiseOf(input) === 'pick';
 }
 
 /** What {@link consultationToBill} reads. */

@@ -184,17 +184,23 @@ interface VisitPrefillInput {
   catalog: InvoiceCatalog;
   /** The branch the form files under now. */
   branchId: string | null;
-  /** The branches the member may bill at. */
-  branches: readonly { id: string }[];
+  /** The screen's branch, which a new bill opens on. */
+  screenBranchId: string | null;
+  /** The branches the member may bill at; null while they load. */
+  branches: readonly { id: string }[] | null;
 }
 
 /** The states in which the visit's bill takes its consultation — filled in, or picked by the desk. */
 const ASKS_FEE: ReadonlySet<VisitConsultation['state']> = new Set(['ready', 'pick']);
 
-/** File the bill under `branchId`; whether that moved it. */
-function fileUnder(form: InvoiceForm, branchId: string | undefined): boolean {
-  if (!branchId || form.getValues('branchId') === branchId) return false;
-  form.setValue('branchId', branchId);
+/** File the bill under `to` while it is on no branch or `from` — one the person picked stays; whether it moved. */
+function fileUnder(
+  form: InvoiceForm,
+  { to, from }: { to: string | undefined; from: string | null },
+): boolean {
+  const now = form.getValues('branchId');
+  if (!to || now === to || (now && now !== from)) return false;
+  form.setValue('branchId', to);
   return true;
 }
 
@@ -236,7 +242,15 @@ export interface VisitPrefill {
  */
 export function useVisitPrefill(
   form: InvoiceForm,
-  { patientId, appointmentId, type, catalog, branchId, branches }: VisitPrefillInput,
+  {
+    patientId,
+    appointmentId,
+    type,
+    catalog,
+    branchId,
+    screenBranchId,
+    branches,
+  }: VisitPrefillInput,
 ): VisitPrefill {
   const client = useQueryClient();
   const organizationId = useOrganizationId();
@@ -248,8 +262,11 @@ export function useVisitPrefill(
   // A member who may not read it still bills the sessions; any other failure waits for its Retry.
   const settled =
     (consultation !== undefined || isClientRefusal(consultationRead.error)) &&
-    (booking.data !== undefined || booking.isError);
-  const visitBranch = branches.find((branch) => branch.id === booking.data?.branchId)?.id;
+    (booking.data !== undefined || booking.isError) &&
+    branches !== null;
+  const visitBranch = branches?.find(
+    (branch) => branch.id === booking.data?.branchId,
+  )?.id;
   const { items, offerings } = catalog;
   const listed = offerings.size > 0;
   const openedRef = useRef({ type, patientId });
@@ -270,7 +287,8 @@ export function useVisitPrefill(
       return;
     }
     // The catalogue follows the branch: the lines are filled once it lists the visit's.
-    const moved = !branchedRef.current && fileUnder(form, visitBranch);
+    const moved =
+      !branchedRef.current && fileUnder(form, { to: visitBranch, from: screenBranchId });
     branchedRef.current = true;
     if (moved) return;
     if (type === 'consultation' && sessions.length > 0) {
@@ -299,6 +317,7 @@ export function useVisitPrefill(
     type,
     patientId,
     branchId,
+    screenBranchId,
     visitBranch,
     form,
   ]);

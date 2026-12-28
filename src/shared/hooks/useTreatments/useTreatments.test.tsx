@@ -313,6 +313,29 @@ describe('useCreateNextTreatment — Repeat and Copy (bugs 2 and 5)', () => {
     });
   });
 
+  it('keeps the name alone of one the clinic no longer sells, unless a purchase pays it', async () => {
+    vi.mocked(fetchAllOfferings).mockResolvedValue([{ ...PEEL, isActive: false }]);
+    expect(await record({ offeringId: PEEL.id })).toMatchObject({
+      offeringId: PEEL.id,
+      packageId: 'poff_paid',
+    });
+    vi.mocked(createTreatment).mockClear();
+    vi.mocked(listPatientBoughtOfferings).mockResolvedValue([]);
+    expect(await record({ offeringId: PEEL.id })).toMatchObject({
+      offeringId: null,
+      packageId: null,
+    });
+  });
+
+  it('still records it when only the price list cannot be read', async () => {
+    vi.mocked(fetchAllOfferings).mockRejectedValue(new TypeError('down'));
+    vi.mocked(listPatientBoughtOfferings).mockResolvedValue([]);
+    expect(await record({ offeringId: PEEL.id })).toMatchObject({
+      offeringId: PEEL.id,
+      packageId: null,
+    });
+  });
+
   it('records nothing when the purchases cannot be read', async () => {
     vi.mocked(listPatientBoughtOfferings).mockRejectedValue(new TypeError('down'));
     await record({ offeringId: PEEL.id });

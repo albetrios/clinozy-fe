@@ -2,6 +2,7 @@ import type { Tone } from '@/shared/api/app/app-schema.ts';
 import {
   APPOINTMENT_TYPE_SERVICES,
   type AppointmentTreatment,
+  comparableName,
   offeringNamed,
 } from '@/shared/api/app/appointments-contracts.ts';
 import {
@@ -283,6 +284,11 @@ const GENERIC_SERVICES = [
   'LHR Treatment',
 ].map((name) => ({ id: name, name }));
 
+/** Whether `typed` is still `name` with words of the person's own after it. */
+export function continuesName(typed: string, name: string): boolean {
+  return comparableName(typed).startsWith(comparableName(name));
+}
+
 /** What {@link treatmentStartOf} reads. */
 interface TreatmentStartReads {
   /** The patient's done sessions, newest first ({@link doneSessionsOf}). */
@@ -425,19 +431,22 @@ export function treatmentFormOf(treatment: TreatmentRecord): TreatmentFormValues
 export function nextSessionForm(
   last: TreatmentRecord,
   current: TreatmentFormValues,
-  purchases: readonly PatientPackageRow[],
+  {
+    purchases,
+    sold,
+  }: { purchases: readonly PatientPackageRow[]; sold: ReadonlySet<string> | null },
 ): TreatmentFormValues {
   const form = treatmentFormOf(last);
+  const purchase = purchaseToSpend(purchases, {
+    offeringId: last.offeringId,
+    purchaseId: last.packageId,
+  });
   return {
     ...current,
     template: form.template,
     name: form.name,
-    offeringId: form.offeringId,
-    packageId:
-      purchaseToSpend(purchases, {
-        offeringId: last.offeringId,
-        purchaseId: last.packageId,
-      })?.id ?? null,
+    offeringId: offeringToKeep(form.offeringId, { sold, purchase }),
+    packageId: purchase?.id ?? null,
     areas: form.areas,
     parameters: form.parameters,
     sessionNumber: nextSession(last.sessionNumber),
