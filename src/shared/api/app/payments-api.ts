@@ -60,8 +60,11 @@ export const paymentQueryKeys = {
   /** The ledger's count for its params — under `lists`, so every write refreshes it. */
   count: (organizationId: string | null, params: LedgerListParams) =>
     [...paymentQueryKeys.lists(organizationId), 'count', params] as const,
+  /** Every entry read on its own. */
+  details: (organizationId: string | null) =>
+    [...paymentQueryKeys.all, organizationId, 'detail'] as const,
   detail: (organizationId: string | null, paymentId: string) =>
-    [...paymentQueryKeys.all, organizationId, 'detail', paymentId] as const,
+    [...paymentQueryKeys.details(organizationId), paymentId] as const,
   /** An entry's edit log. */
   edits: (organizationId: string | null, paymentId: string) =>
     [...paymentQueryKeys.all, organizationId, 'edits', paymentId] as const,

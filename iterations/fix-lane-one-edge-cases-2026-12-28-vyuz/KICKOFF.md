@@ -57,6 +57,6 @@ By `BRIEF.md` › A-12: unit tests for the lock, the row's actions and the refus
 
 | #   | Work item                 | Kind       | Depends on   | Skill/driver                               | Acceptance                   | Assignee | Status |
 | --- | ------------------------- | ---------- | ------------ | ------------------------------------------ | ---------------------------- | -------- | ------ |
-| L-1 | The lock and its words    | structural | clinozy-be 1 | fe-code-structure, fe-i18n-constants       | A-12                         | Claude   | open   |
-| L-2 | The refused delete        | structural | L-1          | fe-http-forms-errors                       | A-12                         | Claude   | open   |
-| L-3 | Tests, docs, gates, close | gate       | L-1, L-2     | fe-test-generation, fe-before-commit-guard | static gates, selected tests | Claude   | open   |
+| L-1 | The lock and its words    | structural | clinozy-be 1 | fe-code-structure, fe-i18n-constants       | A-12                         | Claude   | done   |
+| L-2 | The refused delete        | structural | L-1          | fe-http-forms-errors                       | A-12                         | Claude   | done   |
+| L-3 | Tests, docs, gates, close | gate       | L-1, L-2     | fe-test-generation, fe-before-commit-guard | static gates, selected tests | Claude   | done   |
