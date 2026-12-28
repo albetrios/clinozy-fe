@@ -7,13 +7,13 @@ import { axe } from 'vitest-axe';
 
 import * as contactActivitiesApi from '@/shared/api/app/contact-activities-api.ts';
 import type { ChatMessage, ChatPerson } from '@/shared/api/app/messages-contracts.ts';
+import { clearDrafts } from '@/shared/hooks/useKeptDraft/index.ts';
 import { resetOutboxes } from '@/shared/hooks/useThread/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 
 import { CHAT_COLUMN_TEST_IDS as ids } from './chat-column.constants.ts';
 import type { ChatContact } from './chat-composer.ts';
-import { clearDrafts } from './chat-drafts.ts';
 import { ChatColumn, type ChatColumnProps } from './ChatColumn.tsx';
 
 /*

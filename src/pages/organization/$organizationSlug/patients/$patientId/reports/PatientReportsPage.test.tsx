@@ -51,7 +51,7 @@ vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
 }));
 
 const CONSENT = reportDouble({
-  id: 'prep_consent0000000000000',
+  id: 'prep_consent00000000000000',
   type: 'consent',
   name: 'Chemical peel consent',
   date: '2026-09-28',

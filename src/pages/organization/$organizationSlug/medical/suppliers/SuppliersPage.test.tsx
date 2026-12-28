@@ -73,7 +73,7 @@ const setup = () =>
   userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
 
 const SUPPLIERS_URL = '/organization/acme/medical/suppliers';
-const NH_ID = 'sup_nhpharma00000000000000';
+const NH_ID = 'sup_nhpharma0000000000000';
 const QUICK_ID = 'sup_quickagency0000000000';
 const OLDEST_ORDER_ID = 'mpo_ankuroldest0000000000';
 

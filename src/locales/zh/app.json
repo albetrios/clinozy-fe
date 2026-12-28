@@ -355,7 +355,17 @@
     "duplicate": "与 {{name}} 的手机号相同 · {{id}}",
     "useExisting": "使用已有患者",
     "summaryEmpty": "新建患者",
-    "knownPerson": "{{name}} 已在您的联系人中 · 将为其建立档案"
+    "knownPerson": "{{name}} 已在您的联系人中 · 将为其建立档案",
+    "person": {
+      "who": "这份档案是给谁的？",
+      "someoneElse": "{{name}} · 使用此手机号的另一个人",
+      "differs": "{{name}} 已保存的信息不同 · 请选择保留哪一个",
+      "saved": "已保存：{{value}}",
+      "typed": "已输入：{{value}}",
+      "keepsSaved": "您的角色无法更改其已保存的信息 · 这些信息保持不变",
+      "unanswered": "请先回答手机号下方的问题",
+      "reading": "仍在读取其已保存的信息 · 请稍后重试"
+    }
   },
   "recordDrawer": {
     "cancel": "取消",

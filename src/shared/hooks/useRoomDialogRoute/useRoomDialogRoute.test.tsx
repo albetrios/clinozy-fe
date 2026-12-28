@@ -37,7 +37,9 @@ vi.mock('@/shared/hooks/useAppAccess/index.ts', () => ({
   }),
 }));
 
-const RECORDS: Record<string, { name: string }> = { r1: { name: 'Alpha' } };
+const RECORDS: Record<string, { name: string }> = {
+  rec_alpha0000000000000000: { name: 'Alpha' },
+};
 
 async function fetchRecord(id: string) {
   const record = RECORDS[id];
@@ -155,9 +157,9 @@ describe('useRoomDialogRoute (KICKOFF §4, D24, S:115)', () => {
       ['/room', 'none'],
       ['/room/create?name=Al', 'create Al'],
       ['/room/check', 'action check'],
-      ['/room/r1', 'record view Alpha'],
-      ['/room/r1/edit', 'record edit Alpha'],
-      ['/room/r1/receive', 'record receive Alpha'],
+      ['/room/rec_alpha0000000000000000', 'record view Alpha'],
+      ['/room/rec_alpha0000000000000000/edit', 'record edit Alpha'],
+      ['/room/rec_alpha0000000000000000/receive', 'record receive Alpha'],
     ];
     for (const [url, text] of cases) {
       const view = renderRoom(url, { tabActions: ['check'] });
@@ -233,7 +235,9 @@ describe('useRoomDialogRoute over another room (A-P1)', () => {
     );
     expect(router.state.location.pathname).toBe('/room');
 
-    crossRoom = over('/room/r1/edit', vi.fn(), { recordId: 'r1' });
+    crossRoom = over('/room/rec_alpha0000000000000000/edit', vi.fn(), {
+      recordId: 'rec_alpha0000000000000000',
+    });
     renderRoom('/room');
     await waitFor(() =>
       expect(screen.getAllByTestId('dialog').at(-1)).toHaveTextContent(

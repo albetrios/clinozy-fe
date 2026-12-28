@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { clearDrafts, readDraft, writeDraft } from './chat-drafts.ts';
+import { clearDrafts, giveBackDraft, readDraft, writeDraft } from './kept-drafts.ts';
 
 afterEach(() => clearDrafts());
 
@@ -17,6 +17,14 @@ describe('composer drafts', () => {
     writeDraft('lead:a', 'Hi');
     writeDraft('lead:a', '');
     expect(readDraft('lead:a')).toBe('');
+  });
+
+  it('gives refused text back before what was typed since', () => {
+    giveBackDraft('note:a', 'Allergic to penicillin');
+    expect(readDraft('note:a')).toBe('Allergic to penicillin');
+    writeDraft('note:a', 'Call');
+    giveBackDraft('note:a', 'Allergic to penicillin');
+    expect(readDraft('note:a')).toBe('Allergic to penicillin, Call');
   });
 
   it('forgets everything on clear', () => {

@@ -63,7 +63,7 @@ const GENERAL: PatientPhoto[] = Array.from({ length: 14 }, (_, index) =>
     createdAt: `2026-09-24T06:${String(59 - index)}:00.000Z`,
   }),
 );
-const PRIVATE = photoDouble({ id: 'pimg_private000000000000a', album: 'private' });
+const PRIVATE = photoDouble({ id: 'pimg_private0000000000000a', album: 'private' });
 
 const viewerUrl = (photo: PatientPhoto, search = '') =>
   photosUrl(`/${photo.id}${search}`);
@@ -196,7 +196,7 @@ describe('the photo viewer (KICKOFF §6.6; S:40)', () => {
   });
 
   it('says "Photo not found" for a photo the API does not answer, and goes back', async () => {
-    const { router } = renderPhotos(photosUrl('/pimg_gone0000000000000000'));
+    const { router } = renderPhotos(photosUrl('/pimg_gone00000000000000000'));
     await waitFor(() => expect(router.state.location.pathname).toBe(pathOf()));
     expect(notifyMock.info).toHaveBeenCalledWith(
       'Photo not found · it may have been deleted',

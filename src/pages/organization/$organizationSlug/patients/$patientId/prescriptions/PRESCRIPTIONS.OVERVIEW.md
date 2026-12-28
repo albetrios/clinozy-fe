@@ -54,6 +54,8 @@ the Patients room's row action (feat-prescription-composer).
 - **Days**: a line's own `days` (the form's — the wire keeps them first in `remarks`, "7 days · …", split on open and
   joined on save, `components/PrescriptionDrawer/rx-form.ts` `rxSplitDays` / `rxRemarksOf`); the quantity follows
   days × doses a day.
+- **A quantity is typed `x8`** in the quick line and the pad; a bare number stays in the medicine's name, whether the
+  store lists it or not — "Azithral 500" is a strength, never 500 tablets.
 - **Earlier prescriptions** (the sidekick): the patient's other prescriptions one at a time with ‹ ›, each line in plain
   words with + Add (or "In this Rx"), Add all, and the advice.
 

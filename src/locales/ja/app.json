@@ -355,7 +355,17 @@
     "duplicate": "{{name}} と同じ携帯番号 · {{id}}",
     "useExisting": "既存の患者を使う",
     "summaryEmpty": "新規患者",
-    "knownPerson": "{{name}} はすでに連絡先にいます · この方のカルテとして作成します"
+    "knownPerson": "{{name}} はすでに連絡先にいます · この方のカルテとして作成します",
+    "person": {
+      "who": "このカルテはどなたのものですか？",
+      "someoneElse": "{{name}} · この携帯番号の別の方",
+      "differs": "{{name}} の保存済みの情報と異なります · 残す方を選んでください",
+      "saved": "保存済み: {{value}}",
+      "typed": "入力: {{value}}",
+      "keepsSaved": "あなたの役割では保存済みの情報を変更できません · そのまま残ります",
+      "unanswered": "先に携帯番号の下の質問に答えてください",
+      "reading": "保存済みの情報を読み込んでいます · 少し待ってからもう一度お試しください"
+    }
   },
   "recordDrawer": {
     "cancel": "キャンセル",

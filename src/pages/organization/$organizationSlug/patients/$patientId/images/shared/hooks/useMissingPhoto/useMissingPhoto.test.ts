@@ -20,9 +20,12 @@ beforeEach(() => {
 describe('useMissingPhoto', () => {
   it('says "Photo not found" once for a 404, and leaves', () => {
     const onLeave = vi.fn();
-    const { rerender } = renderHook(({ error }) => useMissingPhoto(error, onLeave), {
-      initialProps: { error: null as unknown },
-    });
+    const { rerender } = renderHook(
+      ({ error }) => useMissingPhoto('pimg_priya0000000000000000', error, onLeave),
+      {
+        initialProps: { error: null as unknown },
+      },
+    );
     expect(onLeave).not.toHaveBeenCalled();
     rerender({ error: NOT_FOUND });
     rerender({ error: NOT_FOUND });
@@ -35,9 +38,24 @@ describe('useMissingPhoto', () => {
 
   it('says what went wrong for any other failure, and leaves', () => {
     const onLeave = vi.fn();
-    renderHook(() => useMissingPhoto(new TypeError('Failed to fetch'), onLeave));
+    renderHook(() =>
+      useMissingPhoto(
+        'pimg_priya0000000000000000',
+        new TypeError('Failed to fetch'),
+        onLeave,
+      ),
+    );
     expect(notifyMock.info).not.toHaveBeenCalled();
     expect(notifyMock.error).toHaveBeenCalledOnce();
     expect(onLeave).toHaveBeenCalledOnce();
+  });
+
+  it('says a cut or mistyped id is not found, with nothing read (bug 77)', () => {
+    const onLeave = vi.fn();
+    renderHook(() => useMissingPhoto('pimg_12', null, onLeave));
+    expect(notifyMock.info).toHaveBeenCalledWith(
+      'Photo not found · it may have been deleted',
+    );
+    expect(onLeave).toHaveBeenCalledTimes(1);
   });
 });

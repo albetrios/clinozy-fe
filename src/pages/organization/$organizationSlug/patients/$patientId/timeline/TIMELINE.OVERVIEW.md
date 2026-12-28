@@ -35,7 +35,7 @@ activity. The
   Rx, four of its medicines, its advice. Treatments: the last three sessions done (a reversed
   one stays in Treatments), each opening its edit drawer. Reports: the newest three (one
   page). Team notes: the composer and the newest three notes — the person's `note` entries
-  (§6 #3). **Billing** (billing view): "New invoice" (`payment:create`), Due — masked with the
+  (§6 #3) — under any the server does not have yet ("Sending…", "Not sent" with Retry; `../notes/`). **Billing** (billing view): "New invoice" (`payment:create`), Due — masked with the
   file, its "Show amounts" eye — and Paid, the server's over every invoice of hers
   (`GET /app/invoices?patient_id=&limit=1` → `meta.due_total` / `meta.paid_total`, never summed
   here; the count beside the title is its `estimated_total`), her newest three invoices (the
@@ -49,7 +49,8 @@ activity. The
   §5.4); case and accents fold, a short word must stand alone, Chinese, Japanese and Korean
   match anywhere. The Rx catalogue's medicines it names open New prescription with a line each
   (`prescriptions/create?medicines=`, AMBER A-F5) — never an Rx saved silently, the Rx gate
-  deciding. "Nothing recognised yet" otherwise; words that cannot load say so, with a Retry.
+  deciding. "Added" is said once the chips are saved; a refused one's words come back into the box, and
+  the half-typed note is kept while another section is open. "Nothing recognised yet" otherwise; words that cannot load say so, with a Retry.
   The placeholder's example is the locale's own (`timeline.clinical.smartExample`).
 - **Activity timeline** (H:4840–4864, AMBER A-F7; §6 #2): no feed of its own — the person's
   activity on clinozy-be (`GET /app/contacts/:contact_id/activities`, `contact_activity:read`),

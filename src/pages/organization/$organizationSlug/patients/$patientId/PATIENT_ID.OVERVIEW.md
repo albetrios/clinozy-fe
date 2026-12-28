@@ -53,8 +53,8 @@ persisted, reset per patient — handed down with the file through
 `shared/patient-file-context.ts`: the Activity column and the Overview's timeline mask the
 rupee amounts in the server's lines; the rail's due card and the Overview's Billing card toggle it.
 Esc goes back to the list when no surface above takes it
-(`hooks/useEscapeBack/`). A patient that is gone toasts "Patient not found · it may have been
-deleted" and goes back to the list; another failure keeps the screen and toasts Retry.
+(`hooks/useEscapeBack/`). A patient that is gone — or an id none can have, a cut or mistyped link's, which
+is never asked for — toasts "Patient not found · it may have been deleted" and goes back to the list; another failure keeps the screen and toasts Retry.
 
 The layout also renders the photo picker and the camera input once and hands the photo uploads down the context
 (`shared/hooks/usePatientPhotoUpload/`): Photos' drop and "Upload images" and the Add menu's
@@ -123,7 +123,8 @@ one loader for the whole file.
 | `shared/hooks/useStaffLookup/`           | The team member a record names — its doctor, therapist, author — as a chip, by membership id; an optimistic write as the signed-in member.                                                                                                                              |
 | `shared/patient-feedback.ts`             | The feedback words and tones the rail, the Feedback card and the drawers share (counts, "Followed …", score and rating tones).                                                                                                                                          |
 | `shared/patient-clinical.ts`             | The four clinical lists, the note kind each holds (findings and safety checks have no card) and the chip shape — each chip one clinical note.                                                                                                                           |
-| `shared/hooks/useClinicalLists/`         | The chip cards' state on `useClinicalNotes`: one POST per chip, a delete with reason `not_needed` per removal with Undo = restore — the chip cards, the Overview's Clinical card and smart note.                                                                        |
+| `shared/hooks/useClinicalLists/`         | The chip cards' state on `useClinicalNotes` (a refused chip's words go back into their box): one POST per chip, a delete with reason `not_needed` per removal with Undo = restore — the chip cards, the Overview's Clinical card and smart note.                        |
+| `shared/components/UnsentNoteStatus/`    | Where a team note the server does not have yet stands: "Sending…", or "Not sent" with Retry — Team notes and the Overview's card.                                                                                                                                       |
 | `shared/components/PhotoThumb/`          | A photo from its `file_url` (D86), else — its upload gone, its link failing — the image glyph: Photos' tiles, the viewer and the Overview's Photos card.                                                                                                                |
 | `shared/patient-visit.ts`                | The next visit's day and time ("Today · 11:00 am") — the rail's Up next and the Overview's Visits card.                                                                                                                                                                 |
 | `__tests__/integration/`                 | `__tests__/integration/patient-file-test-router.tsx` mirrors the file's routes for the tests.                                                                                                                                                                           |

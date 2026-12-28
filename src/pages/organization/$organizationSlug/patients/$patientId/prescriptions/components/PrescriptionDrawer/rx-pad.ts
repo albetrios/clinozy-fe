@@ -89,12 +89,8 @@ export function cleanRxPadLine(raw: string): string {
 }
 
 /** One cleaned line as the quick line would read it. */
-function readLine(
-  text: string,
-  catalog: readonly RxCatalogMedicine[],
-  numbers: ReadonlySet<string>,
-): RxPadLine {
-  const { words, values } = parseRxLine(text, numbers);
+function readLine(text: string, catalog: readonly RxCatalogMedicine[]): RxPadLine {
+  const { words, values } = parseRxLine(text);
   if (words.length === 0) return { kind: 'unreadable', text, values };
   const [best] = matchRxMedicines(catalog, words);
   if (best) return { kind: 'found', text, medicine: best, values };
@@ -109,22 +105,14 @@ function readLine(
  * quick line reads it — the best match, else the name as typed, else
  * unreadable. Blank lines are skipped; lines past {@link RX_PAD_LINES_MAX}
  * are counted, not read.
- *
- * @param numbers The numbers the catalogue's names carry (`nameNumbers`), so "400" stays in "flu 400".
  */
-export function readRxPad(
-  text: string,
-  catalog: readonly RxCatalogMedicine[],
-  numbers: ReadonlySet<string> = new Set(),
-): RxPad {
+export function readRxPad(text: string, catalog: readonly RxCatalogMedicine[]): RxPad {
   const written = text
     .split(/\r?\n/)
     .map(cleanRxPadLine)
     .filter((line) => line !== '');
   return {
-    lines: written
-      .slice(0, RX_PAD_LINES_MAX)
-      .map((line) => readLine(line, catalog, numbers)),
+    lines: written.slice(0, RX_PAD_LINES_MAX).map((line) => readLine(line, catalog)),
     overflow: Math.max(0, written.length - RX_PAD_LINES_MAX),
   };
 }

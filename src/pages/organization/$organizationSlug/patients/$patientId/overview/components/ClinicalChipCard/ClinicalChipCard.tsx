@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useState } from 'react';
+import { type KeyboardEvent, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
@@ -9,6 +9,7 @@ import { DrawerInput } from '@/shared/components/DrawerField/index.ts';
 import { EmptyState } from '@/shared/components/EmptyState/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { capitalizeFirst } from '@/shared/components/VoiceInputButton/index.ts';
+import { useKeptDraft } from '@/shared/hooks/useKeptDraft/index.ts';
 import type { AppIcon } from '@/shared/icons/index.ts';
 
 import type { ClinicalChip } from '../../../shared/patient-clinical.ts';
@@ -34,6 +35,8 @@ export interface ClinicalChipCardProps {
   onRemove: (chip: ClinicalChip) => void;
   /** Without Patients edit the chips are read-only: no × and no input. */
   canEdit: boolean;
+  /** Where the half-typed chip is kept while another section is open (`useKeptDraft`). */
+  draftKey: string;
   testId: string;
   className?: string;
 }
@@ -45,7 +48,8 @@ export interface ClinicalChipCardProps {
  * that removes it at once — or "Nothing added yet"; and a dashed input that
  * adds one on Enter (≤60, the first letter capitalised, a repeat ignored) — or,
  * spoken into its microphone, one chip per phrase part (feat-write-less D18).
- * A chip still saving has its × off until it is a note.
+ * A chip still saving is faded, its × off, until it is a note; one the server
+ * refused gives its words back to the input.
  */
 export function ClinicalChipCard({
   title,
@@ -56,11 +60,12 @@ export function ClinicalChipCard({
   onAdd,
   onRemove,
   canEdit,
+  draftKey,
   testId,
   className,
 }: ClinicalChipCardProps) {
   const { t } = useTranslation(CLINICAL_NS);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useKeptDraft(draftKey);
   const titleId = useId();
   const classes = TONE_CLASSES[tone];
   const freshCount = items.filter((item) => item.fresh).length;
@@ -143,6 +148,7 @@ export function ClinicalChipCard({
               classes.surface,
               item.fresh && cn(classes.ring, 'ring-[1.5px]'),
               !canEdit && 'pe-2.75',
+              item.pending && 'opacity-60',
             )}
           >
             <span className="min-w-0 [text-wrap:pretty] [overflow-wrap:anywhere]">

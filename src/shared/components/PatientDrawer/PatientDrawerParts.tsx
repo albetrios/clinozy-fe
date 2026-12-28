@@ -89,8 +89,8 @@ export function PatientDuplicateNotice({
 
 /**
  * "Riya Mehta is already in your contacts · the file opens on them" — the mobile is someone
- * the clinic knows without a patient file (a lead's person): the new file is theirs, with
- * their name and numbers as the contact keeps them.
+ * the clinic knows without a patient file (a lead's person): the new file is theirs,
+ * under their name.
  */
 export function PatientKnownPersonNotice({
   name,

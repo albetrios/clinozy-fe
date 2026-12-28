@@ -1,10 +1,18 @@
-import { useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  type QueryClient,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import {
+  CONTACT_NOTES_FILTER,
+  type ContactActivityPage,
+  contactActivityQueryKeys,
   fetchContactMessagingStatus,
   fetchContactTemplateValues,
   fetchContactThread,
+  noteEntryOf,
   resendContactActivity,
   sendContactActivity,
 } from '@/shared/api/app/contact-activities-api.ts';
@@ -22,6 +30,7 @@ import {
 } from '@/shared/api/app/messages-contracts.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
+import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 import { guardUnsentWork } from '@/shared/tenancy/guard-unsent-work.ts';
 
 import {
@@ -93,6 +102,30 @@ export function useThreadOutbox(person: ChatPerson): readonly OutboxMessage[] {
   return useOutbox(chatPersonKey(person));
 }
 
+/** Put a team note the server has taken on top of every read of the person's notes. */
+function addToNotes(
+  queryClient: QueryClient,
+  { organizationId, contactId }: { organizationId: string | null; contactId: string },
+  sent: ChatMessage,
+): void {
+  queryClient.setQueriesData<InfiniteData<ContactActivityPage>>(
+    {
+      queryKey: contactActivityQueryKeys.list(
+        organizationId,
+        contactId,
+        CONTACT_NOTES_FILTER,
+      ),
+    },
+    (read) => {
+      const [first, ...rest] = read?.pages ?? [];
+      if (!read || !first || first.rows.some((row) => row.id === sent.id)) return read;
+      const rows = [noteEntryOf(sent), ...first.rows];
+      const total = first.total === null ? null : first.total + 1;
+      return { ...read, pages: [{ ...first, rows, total }, ...rest] };
+    },
+  );
+}
+
 interface SendVars {
   clientId: string;
   channel: ComposerMode;
@@ -102,31 +135,41 @@ interface SendVars {
 /**
  * Send on a contact's stream (`sendMessage`, `S:1595`, optimistic): the message
  * shows at once as "Sending…", joins the thread when the server accepts it,
- * and turns "Not sent" with a Retry when it fails — never a toast. The send
- * finishes even if the column moves to another person meanwhile, and closing the tab or switching
- * clinic waits for it (`guardUnsentWork`): its text lives in this tab only; `onSent` runs
- * once the server has taken it (the task drawer reads its task again after the
- * rules run, D81 T7).
+ * and turns "Not sent" with a Retry when it fails — no toast, unless `notifyOnError`. The send
+ * finishes even if the column moves to another person meanwhile, and switching clinic waits for it
+ * (`guardUnsentWork`) while closing the tab asks for as long as it is in the outbox: its text
+ * lives in this tab only. A message keeps one idempotency key for life, so a Retry — from any
+ * screen — never writes it twice. A team note also joins the person's notes. `onSent` runs once
+ * the server has taken it (the task drawer reads its task again after the rules run, D81 T7).
  */
 export function useSendMessage(
   person: ChatPerson,
-  { onSent }: { onSent?: () => void } = {},
+  {
+    onSent,
+    notifyOnError = false,
+  }: {
+    onSent?: () => void;
+    /** Also say why in a toast — for a screen the member may leave before it fails. */
+    notifyOnError?: boolean;
+  } = {},
 ) {
   const queryClient = useQueryClient();
+  const organizationId = useOrganizationId();
+  const { contactId } = person;
   const personKey = chatPersonKey(person);
   const { mutate } = useAppMutation<ChatMessage, SendVars>({
-    mutationFn: ({ channel, body }, action) => {
+    mutationFn: ({ clientId, channel, body }) => {
       const sending = sendContactActivity({
-        contactId: person.contactId,
+        contactId,
         channel,
         body,
-        ...action,
+        idempotencyKey: clientId,
       });
       guardUnsentWork(sending);
       return sending;
     },
-    // A failed send is told on its bubble ("Not sent" + "Retry"), not in a toast.
-    notifyOnError: false,
+    // A failed send is told where it shows ("Not sent" + "Retry").
+    notifyOnError,
   });
 
   const deliver = useCallback(
@@ -136,14 +179,19 @@ export function useSendMessage(
         { clientId: message.clientId, channel: message.channel, body: message.body },
         {
           onSuccess: (sent) => {
-            // Into the thread first, then out of the outbox — no frame without it.
-            queryClient.setQueryData<ChatThreadRead>(threadKey, (read) => ({
-              thread: read?.thread ?? null,
-              messages: [...(read?.messages ?? []), sent],
-              authors: read?.authors ?? {},
-            }));
+            // Into the reads first, then out of the outbox — no frame without it.
+            if (message.channel === 'note') {
+              addToNotes(queryClient, { organizationId, contactId }, sent);
+            }
+            queryClient.setQueryData<ChatThreadRead>(threadKey, (read) =>
+              // A thread nobody has opened is read whole when they do.
+              read ? { ...read, messages: [...read.messages, sent] } : read,
+            );
             dropOutbox(personKey, message.clientId);
             void queryClient.invalidateQueries({ queryKey: threadKey });
+            void queryClient.invalidateQueries({
+              queryKey: contactActivityQueryKeys.contact(organizationId, contactId),
+            });
             for (const queryKey of [...MESSAGE_SIDE_EFFECT_KEYS, contactQueryKeys.all]) {
               void queryClient.invalidateQueries({ queryKey });
             }
@@ -153,7 +201,7 @@ export function useSendMessage(
         },
       );
     },
-    [mutate, personKey, queryClient, onSent],
+    [mutate, organizationId, contactId, personKey, queryClient, onSent],
   );
 
   /** Send a message; blank text sends nothing. */

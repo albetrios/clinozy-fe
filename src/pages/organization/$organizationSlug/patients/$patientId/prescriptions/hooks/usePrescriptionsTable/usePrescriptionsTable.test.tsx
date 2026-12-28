@@ -37,7 +37,7 @@ const RX = prescriptionRecord({
   procedureToday: 'Peel',
 });
 const APPROVED = prescriptionRecord({
-  id: 'rx_rx49900000000000000000',
+  id: 'rx_rx4990000000000000000',
   status: 'approved',
 });
 

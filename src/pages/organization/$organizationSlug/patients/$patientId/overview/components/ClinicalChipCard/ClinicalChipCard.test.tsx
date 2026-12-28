@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { clearDrafts } from '@/shared/hooks/useKeptDraft/index.ts';
 import { MessageSquare } from '@/shared/icons/index.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 import {
@@ -41,6 +42,7 @@ async function renderCard(props: Partial<ClinicalChipCardProps> = {}) {
       onAdd={onAdd}
       onRemove={onRemove}
       canEdit
+      draftKey="clinical:test"
       testId={ID}
       {...props}
     />,
@@ -51,6 +53,7 @@ async function renderCard(props: Partial<ClinicalChipCardProps> = {}) {
 
 describe('ClinicalChipCard (H:780; patient-file.md:53)', () => {
   afterEach(() => {
+    clearDrafts();
     vi.unstubAllGlobals();
   });
 

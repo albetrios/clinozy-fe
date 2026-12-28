@@ -86,6 +86,8 @@ export interface UsePatientSaveOptions {
   input: () => PatientFields;
   /** Who a create is for: a person the clinic knows, or a new one. */
   person: () => PatientPersonInput;
+  /** What is still open about that person (a question, a read), in words — it stops the save. */
+  personProblem?: () => string | null;
   /** Photos to file on the new patient once it exists. */
   photos: readonly File[];
   /** Open a step — the one holding the field a check or the server named. */
@@ -95,7 +97,7 @@ export interface UsePatientSaveOptions {
    * as already a patient (`409 contact_is_patient`): show the notice.
    */
   onConflict: () => void;
-  /** The patient changed since the drawer read them (`409 record_changed`): read them again. */
+  /** The patient — or the known person — changed since the drawer read them (`409 record_changed`): read them again. */
   onStale?: () => void;
   /** The save went through; `another` when it was "Create & add another". */
   onDone: (outcome: PatientSaveOutcome, another: boolean) => void;
@@ -114,6 +116,7 @@ export function usePatientSave({
   patient,
   input,
   person,
+  personProblem,
   photos,
   onStep,
   onConflict,
@@ -135,9 +138,11 @@ export function usePatientSave({
       if (invalid.length > 0) {
         return { fields: invalid, message: t(PATIENT_DRAWER_KEYS.mobileInvalid) };
       }
-      return isInvalidPatientAge(values)
-        ? { fields: ['age'], message: t(PATIENT_DRAWER_KEYS.ageInvalid) }
-        : null;
+      if (isInvalidPatientAge(values)) {
+        return { fields: ['age'], message: t(PATIENT_DRAWER_KEYS.ageInvalid) };
+      }
+      const open = personProblem?.();
+      return open ? { fields: ['phone'], message: open } : null;
     },
     onConflict: (error) => {
       onStep('contact');

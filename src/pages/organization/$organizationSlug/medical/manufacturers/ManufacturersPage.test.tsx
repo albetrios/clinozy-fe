@@ -120,7 +120,7 @@ beforeEach(() => {
   vi.mocked(fetchAllManufacturers).mockResolvedValue(ROWS);
   vi.mocked(fetchAllSuppliers).mockResolvedValue([
     supplierRow(),
-    supplierRow({ id: 'sup_nhpharma00000000000000', name: 'NH Pharma' }),
+    supplierRow({ id: 'sup_nhpharma0000000000000', name: 'NH Pharma' }),
   ]);
   vi.mocked(fetchAllMedicalReps).mockResolvedValue([
     mrRow(),

@@ -232,9 +232,9 @@ export function patientsApiDouble(world: PatientsWorld) {
             id: `pat_new${String(seq).padStart(18, '0')}`,
             seq,
             contactId:
-              person === 'new'
-                ? `con_new${String(seq).padStart(18, '0')}`
-                : person.contactId,
+              person !== 'new' && 'contactId' in person
+                ? person.contactId
+                : `con_new${String(seq).padStart(18, '0')}`,
             consents: [],
             createdAt: new Date().toISOString(),
           }),
@@ -292,11 +292,11 @@ export function patientsApiDouble(world: PatientsWorld) {
  */
 export function contactsApiDouble(world: PatientsWorld) {
   return {
-    findContactByPhone: vi.fn(
-      async (phone: string): Promise<(ContactSummary & ContactProfile) | null> => {
+    findContactsByPhone: vi.fn(
+      async (phone: string): Promise<(ContactSummary & ContactProfile)[]> => {
         const patient = world.patients.find((entry) => entry.phone === phone);
-        if (!patient) return null;
-        return {
+        if (!patient) return [];
+        const person = {
           ...contactHit({
             id: patient.contactId,
             contactNumber: patient.contactNumber,
@@ -310,6 +310,7 @@ export function contactsApiDouble(world: PatientsWorld) {
           ...EMPTY_CONTACT_PROFILE,
           patientNumber: patient.seq,
         };
+        return [person];
       },
     ),
   };

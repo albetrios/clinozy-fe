@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
@@ -14,13 +13,16 @@ import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import {
   CONTACT_NOTE_MAX,
   CONTACT_NOTES_FILTER,
-  useAddContactNote,
+  type NoteComposer,
+  type UnsentNote,
   useContactActivities,
   useContactActivityAccess,
+  useNoteComposer,
 } from '@/shared/hooks/useContactActivities/index.ts';
 import { MessageSquare } from '@/shared/icons/index.ts';
 
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
+import { UnsentNoteStatus } from '../shared/components/UnsentNoteStatus/index.ts';
 import { type StaffChip, useStaffLookup } from '../shared/hooks/useStaffLookup/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import { NOTES_KEYS, NOTES_NS, NOTES_TEST_IDS } from './notes.constants.ts';
@@ -32,26 +34,18 @@ const PAGE_SIZE = 25;
 /**
  * The composer (H:834): a 2-row textarea of up to 500 characters and "Add
  * note" beside it — an empty note does nothing; a note tops the list at once
- * (optimistic, `…/activities/add-note`), and a refused one goes back into the
- * box (its error toasts).
+ * as "Sending…" (`…/activities/add-note`), and what is half typed is kept
+ * while another section is open.
  */
-function NoteComposer({ contactId }: { contactId: string | undefined }) {
+function NoteBox({ composer }: { composer: NoteComposer }) {
   const { t } = useTranslation(NOTES_NS);
-  const [body, setBody] = useState('');
-  const add = useAddContactNote(contactId);
-  const submit = () => {
-    const text = body.trim();
-    if (!(text && contactId)) return;
-    setBody('');
-    add.mutate({ body: text }, { onError: () => setBody((now) => now || text) });
-  };
   return (
     <div className="flex items-end gap-2">
       <DrawerTextarea
         rows={2}
         maxLength={CONTACT_NOTE_MAX}
-        value={body}
-        onChange={(event) => setBody(event.target.value)}
+        value={composer.text}
+        onChange={(event) => composer.setText(event.target.value)}
         placeholder={t(NOTES_KEYS.placeholder)}
         aria-label={t(NOTES_KEYS.label)}
         data-testid={NOTES_TEST_IDS.input}
@@ -59,7 +53,7 @@ function NoteComposer({ contactId }: { contactId: string | undefined }) {
       />
       <Button
         type="button"
-        onClick={submit}
+        onClick={composer.submit}
         data-testid={NOTES_TEST_IDS.add}
         className="h-9 flex-none rounded-lg px-3.5"
       >
@@ -69,13 +63,18 @@ function NoteComposer({ contactId }: { contactId: string | undefined }) {
   );
 }
 
-/** One note (H:834): the author's 28px avatar, "Riya S. · Sep 24 · 15:39" and the note. */
+/**
+ * One note (H:834): the author's 28px avatar, "Riya S. · Sep 24 · 15:39" and the note — for one
+ * the server does not have yet, where it stands beside the time.
+ */
 function NoteCard({
   note,
   author,
+  unsent,
 }: {
   note: ContactActivityEntry;
   author: StaffChip | null;
+  unsent?: UnsentNote;
 }) {
   const { t } = useTranslation(NOTES_NS);
   const clock = useAppClock();
@@ -94,12 +93,15 @@ function NoteCard({
         />
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col gap-0.75">
-        <span className="text-caption text-muted-foreground">
-          {t(NOTES_KEYS.by, {
-            // The author isolated; the moment is the rule's (its time isolated within).
-            name: author ? isolateText(shortPersonName(author.name)) : '—',
-            date: clock.moment(note.occurredAt),
-          })}
+        <span className="text-caption text-muted-foreground flex flex-wrap gap-x-2">
+          <span>
+            {t(NOTES_KEYS.by, {
+              // The author isolated; the moment is the rule's (its time isolated within).
+              name: author ? isolateText(shortPersonName(author.name)) : '—',
+              date: clock.moment(note.occurredAt),
+            })}
+          </span>
+          {unsent ? <UnsentNoteStatus unsent={unsent} /> : null}
         </span>
         <p className="text-field leading-[1.45] break-words whitespace-pre-line">
           {note.body}
@@ -115,7 +117,8 @@ function NoteCard({
  * newest first, a page at a time. A team note is a `note` entry of the
  * person's activity on clinozy-be (`GET /app/contacts/:contact_id/activities
  * ?type=note`, `contact_activity:read`; added with `…/add-note`,
- * `contact_activity:create`); it shows in the Activity column too. There is
+ * `contact_activity:create`); it shows in the Activity column too. One on its way
+ * says "Sending…", a refused one "Not sent" with Retry. There is
  * no delete and so no Undo — the API has no route for either (G4). "No notes
  * yet" when there are none; the section has no "New …" button.
  */
@@ -130,11 +133,20 @@ export function PatientNotesPage() {
   });
   const staff = useStaffLookup();
   const list = notes.entries;
+  const composer = useNoteComposer(contactId);
 
   return (
     <PatientSection section="notes" data-testid={manifest.testId}>
       <div className="flex min-h-full max-w-190 flex-col gap-2.5 px-(--table-pad-x) pt-3 pb-5">
-        {access.writes ? <NoteComposer contactId={contactId} /> : null}
+        {access.writes ? <NoteBox composer={composer} /> : null}
+        {composer.unsent.map((unsent) => (
+          <NoteCard
+            key={unsent.note.id}
+            note={unsent.note}
+            author={staff(unsent.note.authorId)}
+            unsent={unsent}
+          />
+        ))}
         {access.reads ? (
           <>
             {list.map((note) => (
@@ -161,7 +173,7 @@ export function PatientNotesPage() {
                 {t(NOTES_KEYS.loadMore)}
               </Button>
             ) : null}
-            {notes.isSuccess && list.length === 0 ? (
+            {notes.isSuccess && list.length === 0 && composer.unsent.length === 0 ? (
               // The room look in the Team notes lav, centred (change-empty-states R20).
               <EmptyState
                 tone="lav"

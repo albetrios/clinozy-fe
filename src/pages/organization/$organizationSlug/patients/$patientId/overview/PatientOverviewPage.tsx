@@ -26,7 +26,10 @@ import {
 import { notify } from '@/shared/notify/index.ts';
 
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
-import { useClinicalLists } from '../shared/hooks/useClinicalLists/index.ts';
+import {
+  clinicalDraftKey,
+  useClinicalLists,
+} from '../shared/hooks/useClinicalLists/index.ts';
 import { useReviewAccess } from '../shared/hooks/useReviewAccess/index.ts';
 import {
   CLINICAL_LISTS,
@@ -137,6 +140,7 @@ export function PatientOverviewPage() {
               onAdd={(text) => lists.add(field, text)}
               onRemove={(chip) => void removeChip(chip)}
               canEdit={canEdit && Boolean(file)}
+              draftKey={clinicalDraftKey(patientId, field)}
               testId={OVERVIEW_TEST_IDS.chipCard(field)}
               className="col-span-12 @min-[620px]:col-span-6 @min-[980px]:col-span-3"
             />

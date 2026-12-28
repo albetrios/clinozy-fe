@@ -29,7 +29,7 @@ export interface RxLineValues {
   where?: BodyPart;
   /** "10d", "2w". */
   days?: number;
-  /** "x8", or a bare number after the name. */
+  /** "x8" — never a bare number, which is the medicine's strength ("Azithral 500"). */
   qty?: number;
 }
 
@@ -72,7 +72,7 @@ const WHERE_WORDS: Readonly<Record<string, BodyPart>> = {
 const TAPS = /^[0-2]-[0-2]-[0-2]$/;
 const DAYS = /^(\d+)d$/;
 const WEEKS = /^(\d+)w$/;
-const COUNT = /^x?\d+$/;
+const COUNT = /^x\d+$/;
 
 /** Doses a day of a tap dose; none for SOS. */
 export function dosesPerDay(dose: RxDose | undefined): number {
@@ -105,53 +105,36 @@ function readWhenWhereDays(part: string, values: RxLineValues): boolean {
   return true;
 }
 
-/**
- * A part's quantity: `x8` anywhere after a name word, or a bare number there
- * that the catalogue's names do not carry.
- */
-function readQty(
-  part: string,
-  values: RxLineValues,
-  numbers: ReadonlySet<string>,
-  named: boolean,
-): boolean {
-  const explicit = part.startsWith('x');
-  const repeatsTheName = numbers.has(part) && !explicit;
-  if (!(named && COUNT.test(part)) || repeatsTheName) return false;
-  values.qty = Number(part.replace('x', ''));
+/** A part's quantity: `x8` anywhere after a name word. */
+function readQty(part: string, values: RxLineValues, named: boolean): boolean {
+  if (!(named && COUNT.test(part))) return false;
+  values.qty = Number(part.slice(1));
   return true;
 }
 
 /** Read one part into `values`; false when it is part of the name. */
-function readPart(
-  part: string,
-  values: RxLineValues,
-  numbers: ReadonlySet<string>,
-  named: boolean,
-): boolean {
+function readPart(part: string, values: RxLineValues, named: boolean): boolean {
   return (
     readDose(part, values) ||
     readWhenWhereDays(part, values) ||
-    readQty(part, values, numbers, named)
+    readQty(part, values, named)
   );
 }
 
 /**
  * Read a quick line (H:3864): `0-0-1` taps; od / bd / tds / hs / sos; af / bf
  * / am / pm (and after / before / morning / night); face / scalp / body /
- * hair / underarm; `5d` / `2w`; `x8`, or a bare number once the name has a
- * word (a number the catalogue's names carry stays in the name). Everything
- * else is the name. Days with a tap dose and no quantity set the quantity:
- * days × doses a day.
+ * hair / underarm; `5d` / `2w`; `x8` once the name has a word. Everything
+ * else is the name — a bare number too, whether the store lists the medicine
+ * or not: read as a quantity, the strength of "Azithral 500" would become 500
+ * tablets. Days with a tap dose and no quantity set the quantity: days ×
+ * doses a day.
  */
-export function parseRxLine(
-  text: string,
-  numbers: ReadonlySet<string> = new Set(),
-): ParsedRxLine {
+export function parseRxLine(text: string): ParsedRxLine {
   const words: string[] = [];
   const values: RxLineValues = {};
   for (const part of text.trim().toLowerCase().split(/\s+/).filter(Boolean)) {
-    if (!readPart(part, values, numbers, words.length > 0)) words.push(part);
+    if (!readPart(part, values, words.length > 0)) words.push(part);
   }
   if (values.days && !values.qty && dosesPerDay(values.dose) > 0) {
     values.qty = values.days * dosesPerDay(values.dose);

@@ -91,6 +91,9 @@ export interface ContactActivityFilter {
   group?: readonly ContactActivityGroup[];
 }
 
+/** A person's team notes: the `note` entries of their stream (§6 #3). */
+export const CONTACT_NOTES_FILTER: ContactActivityFilter = { type: ['note'] };
+
 /** One page of the stream, newest first, with the server's total on the first page. */
 export interface ContactActivityPage {
   rows: ContactActivityEntry[];
@@ -204,6 +207,19 @@ function toActivityEntry(row: z.output<typeof activityEntryWire>): ContactActivi
     occurredAt: row.occurred_at,
     authorId: row.author_membership_id,
     link: column && linked ? { kind: ACTIVITY_LINKS[column], id: linked } : null,
+  };
+}
+
+/** A team note just written, as the notes' reads hold it — until they are read again. */
+export function noteEntryOf(sent: ChatMessage): ContactActivityEntry {
+  return {
+    id: sent.id,
+    type: 'note',
+    group: 'messages',
+    body: sent.body,
+    occurredAt: sent.sentAt,
+    authorId: sent.authorId,
+    link: null,
   };
 }
 

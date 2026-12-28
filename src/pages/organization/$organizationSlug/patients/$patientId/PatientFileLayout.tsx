@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
 import { organizationPatients } from '@/lib/routes/patients-builders.ts';
+import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { cn } from '@/lib/utils.ts';
 import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import {
@@ -66,17 +67,17 @@ interface FileSearch {
 }
 
 /**
- * The file's read failing: an unknown or deleted patient goes back to the list
- * with "Patient not found · it may have been deleted" (S:115); anything else
- * keeps what is on screen and raises the list-error toast with Retry.
+ * The file's read failing: an unknown or deleted patient — or an id no patient can have, a cut
+ * or mistyped link's — goes back to the list with "Patient not found · it may have been
+ * deleted" (S:115); anything else keeps what is on screen and raises the list-error toast with Retry.
  */
 function useFileLoadFailure(
   query: ReturnType<typeof usePatientFile>,
-  patientId: string,
+  { patientId, malformed }: { patientId: string; malformed: boolean },
   onMissing: () => void,
 ) {
   const { t } = useTranslation([PATIENT_FILE_LAYOUT_NS, ERRORS_NS]);
-  const missing = isNotFound(query.error);
+  const missing = malformed || isNotFound(query.error);
   useListLoadError(
     { isError: query.isError && !missing, refetch: () => void query.refetch() },
     `patient-file:${patientId}`,
@@ -266,7 +267,9 @@ export function PatientFileLayout() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
   const leadChatWidth = useDevicePrefsStore((state) => state.leadChatWidth);
-  const query = usePatientFile(patientId);
+  // Never asked for an id no patient can have: the API answers it with a 400, not a 404.
+  const malformed = !PUBLIC_ID.test(patientId);
+  const query = usePatientFile(malformed ? undefined : patientId);
   const stream = useContactActivityAccess();
   const fileActivity = usePatientFileActivity(search.activity);
   const activity = stream.reads ? fileActivity : { open: false, toggle: undefined };
@@ -285,7 +288,7 @@ export function PatientFileLayout() {
     }),
     [navigate, organizationSlug, patientId],
   );
-  useFileLoadFailure(query, patientId, go.list);
+  useFileLoadFailure(query, { patientId, malformed }, go.list);
   useSectionGuard(section, sections, go);
   useEscapeBack(() => void navigate(organizationPatients(organizationSlug)));
 

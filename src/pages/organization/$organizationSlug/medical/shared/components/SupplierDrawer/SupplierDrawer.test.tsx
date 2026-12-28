@@ -66,7 +66,7 @@ const setup = () =>
 
 /** NH Pharma, owed nothing — one paid order. */
 const PAID_UP = supplierRow({
-  id: 'sup_nhpharma00000000000000',
+  id: 'sup_nhpharma0000000000000',
   name: 'NH Pharma',
   payable: 0,
   ageingDays: null,

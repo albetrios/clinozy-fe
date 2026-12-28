@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { RxCatalogMedicine } from '@/shared/api/app/prescriptions-contracts.ts';
-import {
-  nameNumbers,
-  QUICK_LINE_MATCH_LIMIT,
-} from '@/shared/components/QuickLine/index.ts';
+import { QUICK_LINE_MATCH_LIMIT } from '@/shared/components/QuickLine/index.ts';
 
 import {
   browseRxMedicines,
@@ -36,11 +33,10 @@ const CATALOG = [
   medicine('Sunscreen SPF 50'),
   medicine('Tranexa 500', { composition: 'Tranexamic acid' }),
 ];
-const NUMBERS = nameNumbers(CATALOG.map((row) => row.name));
 
 describe('parseRxLine — the shorthand (H:3864)', () => {
   it('reads the design’s example: flu 0-0-1 af 10d', () => {
-    expect(parseRxLine('flu 0-0-1 af 10d', NUMBERS)).toEqual({
+    expect(parseRxLine('flu 0-0-1 af 10d')).toEqual({
       words: ['flu'],
       values: {
         dose: [0, 0, 1],
@@ -95,17 +91,27 @@ describe('parseRxLine — the shorthand (H:3864)', () => {
     expect(parseRxLine('a sos 5d').values).toEqual({ dose: 'sos', days: 5 });
   });
 
-  it('takes x8 or a bare number after the name as the quantity', () => {
+  it('takes x8 after the name as the quantity', () => {
     expect(parseRxLine('epriva x8').values.qty).toBe(8);
-    expect(parseRxLine('epriva 8').values.qty).toBe(8);
+    expect(parseRxLine('flubolt 400 x2')).toEqual({
+      words: ['flubolt', '400'],
+      values: { qty: 2 },
+    });
   });
 
-  it('keeps a number the catalogue’s names carry in the name', () => {
-    expect(parseRxLine('flubolt 400', NUMBERS)).toEqual({
-      words: ['flubolt', '400'],
-      values: {},
+  it('keeps a bare number in the name — a strength is never a quantity (bug 19)', () => {
+    expect(parseRxLine('Azithral 500 1-0-0 af 3d')).toEqual({
+      words: ['azithral', '500'],
+      values: {
+        dose: [1, 0, 0],
+        when: { kind: 'meal', meal: 'after' },
+        days: 3,
+        qty: 3,
+      },
     });
-    expect(parseRxLine('flubolt 400 x2', NUMBERS).values.qty).toBe(2);
+    expect(parseRxLine('epriva 8')).toEqual({ words: ['epriva', '8'], values: {} });
+    // After the shorthand too, where the store lists another strength of it.
+    expect(parseRxLine('flubolt od 150').words).toEqual(['flubolt', '150']);
   });
 
   it('reads no quantity before a name word', () => {

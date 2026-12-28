@@ -7,6 +7,8 @@ import {
   useRemoveClinicalNote,
   useRestoreClinicalNote,
 } from '@/shared/hooks/useClinicalNotes/index.ts';
+import { giveBackDraft } from '@/shared/hooks/useKeptDraft/index.ts';
+import { guardUnsentWork } from '@/shared/tenancy/guard-unsent-work.ts';
 
 import {
   type ClinicalChip,
@@ -31,13 +33,17 @@ export interface ClinicalLists {
   retry: () => void;
   /** A list's chips: its notes, then the ones still saving; a chip being removed is gone already. */
   items: (field: ClinicalField) => readonly ClinicalChip[];
-  /** Add a chip — one note, shown at once; a refused write takes it away again (its error toasts). */
+  /**
+   * Add a chip — one note, shown at once; a refused write takes it away again (its error toasts)
+   * and its words go back into the card's box ({@link clinicalDraftKey}).
+   */
   add: (field: ClinicalField, text: string) => void;
   /**
    * Add several chips — the Overview's smart note: one note each, a chip its list already holds
-   * (any case) left as it is; how many were added.
+   * (any case) left as it is. The words of a refused one go back into the note's box
+   * ({@link smartNoteDraftKey}); resolves with how many were refused, once all have an answer.
    */
-  addAll: (entries: readonly { field: ClinicalField; text: string }[]) => number;
+  addAll: (entries: readonly { field: ClinicalField; text: string }[]) => Promise<number>;
   /**
    * Remove a chip at once — its note deleted with the reason `not_needed` (Q24); `true` once it
    * is, `false` when refused (the chip comes back, the error toasts) or still saving.
@@ -46,6 +52,13 @@ export interface ClinicalLists {
   /** Bring a removed chip back — the Undo of its "removed" toast (`…/restore`). */
   restore: (chip: ClinicalChip) => void;
 }
+
+/** Where a chip card's half-typed text is kept (`useKeptDraft`). */
+export const clinicalDraftKey = (patientId: string, field: ClinicalField) =>
+  `clinical:${patientId}:${field}`;
+
+/** Where a patient's half-typed smart note is kept (`useKeptDraft`). */
+export const smartNoteDraftKey = (patientId: string) => `smart-note:${patientId}`;
 
 /** A chip whose note is still being written. */
 interface SavingChip {
@@ -111,18 +124,30 @@ export function useClinicalLists(
       .map((chip) => ({ id: chip.key, text: chip.text, pending: true, fresh: true })),
   ];
 
-  /** Write one chip's note, showing the chip until it lands. */
-  const save = (field: ClinicalField, text: string) => {
-    if (!patientId) return;
+  /**
+   * Write one chip's note, showing the chip until it lands; closing the tab asks first meanwhile.
+   * Refused, its words go back into the box under `draftKey` — even when its card is gone.
+   */
+  const save = async (
+    field: ClinicalField,
+    text: string,
+    draftKey: string,
+  ): Promise<boolean> => {
+    if (!patientId) return false;
     const key = `saving:${field}:${text}`;
     setSaving((current) => [...current, { patientId, field, text, key }]);
-    void create
-      .mutateAsync({ patientId, kind: clinicalKindOf(field), text })
-      .then(
-        (note) => setAdded(withAdded(note.id)),
-        () => undefined,
-      )
-      .finally(() => setSaving(withoutSaving(key)));
+    const writing = create.mutateAsync({ patientId, kind: clinicalKindOf(field), text });
+    guardUnsentWork(writing);
+    try {
+      const note = await writing;
+      setAdded(withAdded(note.id));
+      return true;
+    } catch {
+      giveBackDraft(draftKey, text);
+      return false;
+    } finally {
+      setSaving(withoutSaving(key));
+    }
   };
 
   return {
@@ -131,8 +156,11 @@ export function useClinicalLists(
     isError: notes.isError && notes.data === undefined,
     retry: () => void notes.refetch(),
     items,
-    add: save,
-    addAll: (entries) => {
+    add: (field, text) => {
+      if (patientId) void save(field, text, clinicalDraftKey(patientId, field));
+    },
+    addAll: async (entries) => {
+      if (!patientId) return 0;
       const fresh: { field: ClinicalField; text: string }[] = [];
       for (const entry of entries) {
         const known = [
@@ -141,8 +169,10 @@ export function useClinicalLists(
         ];
         if (!known.some((text) => sameText(text, entry.text))) fresh.push(entry);
       }
-      for (const { field, text } of fresh) save(field, text);
-      return fresh.length;
+      const saved = await Promise.all(
+        fresh.map(({ field, text }) => save(field, text, smartNoteDraftKey(patientId))),
+      );
+      return saved.filter((landed) => !landed).length;
     },
     remove: async (chip) => {
       if (!patientId || chip.pending) return false;

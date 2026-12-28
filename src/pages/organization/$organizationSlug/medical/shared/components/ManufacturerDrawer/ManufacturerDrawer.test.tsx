@@ -62,7 +62,7 @@ const D = 'manufacturer-drawer';
 const setup = () =>
   userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
 
-const NH_ID = 'sup_nhpharma00000000000000';
+const NH_ID = 'sup_nhpharma0000000000000';
 
 beforeEach(() => {
   vi.resetAllMocks();

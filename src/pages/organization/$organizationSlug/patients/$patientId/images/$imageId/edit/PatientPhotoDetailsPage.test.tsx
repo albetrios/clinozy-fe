@@ -211,7 +211,7 @@ describe('Photo details (KICKOFF §6.6; S:41)', () => {
   });
 
   it('says "Photo not found" for a photo that is gone', async () => {
-    const { router } = renderPhotos(detailsUrl('pimg_gone0000000000000000'));
+    const { router } = renderPhotos(detailsUrl('pimg_gone00000000000000000'));
     await waitFor(() => expect(router.state.location.pathname).toBe(photosUrl()));
     expect(notifyMock.info).toHaveBeenCalledWith(
       'Photo not found · it may have been deleted',

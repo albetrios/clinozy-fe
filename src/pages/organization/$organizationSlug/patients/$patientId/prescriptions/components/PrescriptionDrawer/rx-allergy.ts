@@ -115,9 +115,7 @@ export function allergyStems(allergy: string): string[] {
     for (const family of DRUG_FAMILIES) {
       const named =
         family.triggers.some((trigger) => word.startsWith(trigger)) ||
-        family.members.some(
-          (member) => member.length >= STEM_MIN && word.startsWith(member),
-        );
+        family.members.some((member) => word.startsWith(member));
       if (named) for (const member of family.members) stems.add(member);
     }
   }

@@ -1,1 +1,6 @@
-export { type ClinicalLists, useClinicalLists } from './useClinicalLists.ts';
+export {
+  clinicalDraftKey,
+  type ClinicalLists,
+  smartNoteDraftKey,
+  useClinicalLists,
+} from './useClinicalLists.ts';

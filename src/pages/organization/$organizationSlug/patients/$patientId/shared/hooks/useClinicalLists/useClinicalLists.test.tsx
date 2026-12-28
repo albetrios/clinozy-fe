@@ -11,12 +11,21 @@ import {
   PATIENT_FILE_SECTIONS,
   type PatientFileSectionSlug,
 } from '@/shared/app/patient-file-sections.ts';
+import {
+  clearDrafts,
+  giveBackDraft,
+  readDraft,
+} from '@/shared/hooks/useKeptDraft/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { patientRecord, TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
 
 import { PatientFileContext } from '../../patient-file-context.ts';
-import { useClinicalLists } from './useClinicalLists.ts';
+import {
+  clinicalDraftKey,
+  smartNoteDraftKey,
+  useClinicalLists,
+} from './useClinicalLists.ts';
 
 /** The patient's notes as the server holds them — the API module's double reads and writes it. */
 const server = vi.hoisted(() => ({
@@ -128,6 +137,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  clearDrafts();
   client.clear();
   useOrganizationStore.getState().clearOrganization();
 });
@@ -177,16 +187,15 @@ describe('useClinicalLists (GET / POST / DELETE …/clinical-notes)', () => {
   it('adds a smart note’s chips — one note each, a chip a list holds (any case) skipped', async () => {
     const { result } = renderLists();
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    let added = 0;
+    let refused: Promise<number> = Promise.resolve(-1);
     act(() => {
-      added = result.current.addAll([
+      refused = result.current.addAll([
         { field: 'complaints', text: 'Hair fall' },
         { field: 'complaints', text: 'tanning on face' },
         { field: 'complaints', text: 'hair fall' },
         { field: 'treatmentSuggestions', text: 'PRP' },
       ]);
     });
-    expect(added).toBe(2);
     expect(chipsOf(result.current, 'complaints')).toEqual([
       ['Tanning on face', false, false],
       ['Uneven skin tone', false, false],
@@ -202,16 +211,40 @@ describe('useClinicalLists (GET / POST / DELETE …/clinical-notes)', () => {
         ['PRP', false, true],
       ]),
     );
+    expect(await refused).toBe(0);
+  });
+
+  it('gives a refused chip’s words back to the box they came from (bug 74)', async () => {
+    const { result } = renderLists();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    vi.mocked(createClinicalNote).mockRejectedValue(new Error('refused'));
+    giveBackDraft(smartNoteDraftKey(TEST_PATIENT_ID), 'follow up');
+    await act(async () => {
+      expect(
+        await result.current.addAll([
+          { field: 'complaints', text: 'Hair fall' },
+          { field: 'treatmentSuggestions', text: 'PRP' },
+        ]),
+      ).toBe(2);
+    });
+    // Before what was typed since, so neither is lost.
+    const given = readDraft(smartNoteDraftKey(TEST_PATIENT_ID));
+    expect(given).toContain('Hair fall');
+    expect(given).toContain('PRP');
+    expect(given.endsWith('follow up')).toBe(true);
+
+    act(() => result.current.add('complaints', 'Acne'));
+    await waitFor(() =>
+      expect(readDraft(clinicalDraftKey(TEST_PATIENT_ID, 'complaints'))).toBe('Acne'),
+    );
   });
 
   it('adds nothing when every chip is already there', async () => {
     const { result } = renderLists();
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    let added = -1;
-    act(() => {
-      added = result.current.addAll([{ field: 'complaints', text: 'UNEVEN SKIN TONE' }]);
+    await act(async () => {
+      await result.current.addAll([{ field: 'complaints', text: 'UNEVEN SKIN TONE' }]);
     });
-    expect(added).toBe(0);
     expect(createClinicalNote).not.toHaveBeenCalled();
   });
 

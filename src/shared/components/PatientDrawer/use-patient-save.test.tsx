@@ -165,6 +165,7 @@ describe('usePatientSave — the patient drawer’s write', () => {
           followUpAt: null,
         }),
         person: 'new',
+        sent: [],
         idempotencyKey: expect.any(String),
       });
       expect(uploads.enqueue).not.toHaveBeenCalled();
@@ -242,6 +243,7 @@ describe('usePatientSave — the patient drawer’s write', () => {
       expect(patientsApi.updatePatient).toHaveBeenCalledWith({
         record: patient,
         fields: expect.objectContaining({ notes: 'Prefers mornings' }),
+        sent: [],
         idempotencyKey: expect.any(String),
       });
       expect(patientsApi.createPatient).not.toHaveBeenCalled();

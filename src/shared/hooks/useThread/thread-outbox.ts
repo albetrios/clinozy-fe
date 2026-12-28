@@ -1,13 +1,15 @@
 import { useSyncExternalStore } from 'react';
 
 import type { ComposerMode } from '@/shared/api/app/messages-contracts.ts';
+import { guardUnsentWork } from '@/shared/tenancy/guard-unsent-work.ts';
 
 /**
  * A message this client has sent but the server has not accepted: "Sending…"
  * while the request runs, "Not sent" + "Retry" when it failed (KICKOFF §3.5,
  * D22). Client state, so not the Query cache: a refetch of the thread must not
  * drop it, and it waits for its Retry while the user moves between people —
- * kept in memory per person, never across a reload.
+ * kept in memory per person, never across a reload — so closing the tab asks first while there is
+ * one, whether it is on its way, waiting for the internet or refused.
  */
 export interface OutboxMessage {
   /** The client's id for the attempt, kept across retries. */
@@ -22,6 +24,19 @@ export interface OutboxMessage {
 const EMPTY: readonly OutboxMessage[] = [];
 const outboxes = new Map<string, readonly OutboxMessage[]>();
 const listeners = new Set<() => void>();
+/** What lets the tab close without a question again, by the message holding it. */
+const releases = new Map<string, () => void>();
+
+/** Hold the tab for a message until it is dropped. A clinic switch waits for the request alone. */
+function holdTab(clientId: string): void {
+  const held = new Promise<void>((resolve) => releases.set(clientId, resolve));
+  guardUnsentWork(held, { holdsSwitch: false });
+}
+
+function releaseTab(clientId: string): void {
+  releases.get(clientId)?.();
+  releases.delete(clientId);
+}
 
 function commit(personKey: string, next: readonly OutboxMessage[]): void {
   if (next.length) outboxes.set(personKey, next);
@@ -36,6 +51,7 @@ export function outboxOf(personKey: string): readonly OutboxMessage[] {
 
 /** Add a message as it is sent. */
 export function putOutbox(personKey: string, message: OutboxMessage): void {
+  holdTab(message.clientId);
   commit(personKey, [...outboxOf(personKey), message]);
 }
 
@@ -55,6 +71,7 @@ export function markOutbox(
 
 /** Drop a message the server has accepted. */
 export function dropOutbox(personKey: string, clientId: string): void {
+  releaseTab(clientId);
   commit(
     personKey,
     outboxOf(personKey).filter((message) => message.clientId !== clientId),
@@ -77,6 +94,7 @@ export function useOutbox(personKey: string): readonly OutboxMessage[] {
 
 /** Forget every unsent message (tests). */
 export function resetOutboxes(): void {
+  for (const clientId of [...releases.keys()]) releaseTab(clientId);
   outboxes.clear();
   for (const listener of [...listeners]) listener();
 }

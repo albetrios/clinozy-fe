@@ -22,6 +22,7 @@ import {
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
+import { useKeptDraft } from '@/shared/hooks/useKeptDraft/index.ts';
 import {
   useMessagingStatus,
   useResendMessage,
@@ -50,7 +51,6 @@ import {
   starterSet,
   visitSummary,
 } from './chat-composer.ts';
-import { readDraft, writeDraft } from './chat-drafts.ts';
 import { useChatFormat, useMessageContext } from './chat-format.ts';
 import { type ChatHistoryTarget, threadDivider, threadEntries } from './chat-history.ts';
 import { ChatComposer } from './ChatComposer/index.ts';
@@ -216,13 +216,9 @@ function ChatLoaded({
   const options = composerModes(contact);
   const [mode, setMode] = useState(() => initialComposerMode(read.messages, contact));
   // The draft this person was left with comes back (KICKOFF §3.5 Drafts).
-  const [text, setText] = useState(() => readDraft(personKey));
+  const [text, changeText] = useKeptDraft(personKey);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   useComposeAsk({ compose, options, setMode, textareaRef });
-  const changeText = (next: string) => {
-    setText(next);
-    writeDraft(personKey, next);
-  };
 
   const entries = useMemo(
     () => threadEntries(read.messages, outbox, NO_CONTACT_HISTORY, format),
