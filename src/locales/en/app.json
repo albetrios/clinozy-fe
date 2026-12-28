@@ -709,7 +709,8 @@
       "read": "Read",
       "queued": "Queued",
       "notSent": "Not sent",
-      "retry": "Retry"
+      "retry": "Retry",
+      "discard": "Discard"
     },
     "sender": {
       "call": "{{name}} · call",

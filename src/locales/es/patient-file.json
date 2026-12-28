@@ -461,7 +461,7 @@
       "toggle": "Bloc",
       "toggleHint": "Escribe o pega varios medicamentos a la vez",
       "label": "Bloc Rx",
-      "hint": "Un medicamento por línea · pega una receta entera",
+      "hint": "Un medicamento por línea · x8 para la cantidad · pega una receta entera",
       "placeholder": "flu 0-0-1 af 10d\nketo scalp\nminox scalp hs",
       "found": "Encontrado en la lista",
       "typed": "No está en la lista · se añade tal cual",

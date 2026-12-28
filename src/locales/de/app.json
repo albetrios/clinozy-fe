@@ -709,7 +709,8 @@
       "read": "Gelesen",
       "queued": "In Warteschlange",
       "notSent": "Nicht gesendet",
-      "retry": "Erneut senden"
+      "retry": "Erneut senden",
+      "discard": "Verwerfen"
     },
     "sender": {
       "call": "{{name}} · Anruf",

@@ -1,4 +1,5 @@
 export {
+  CHIP_SEPARATOR,
   clinicalDraftKey,
   type ClinicalLists,
   smartNoteDraftKey,

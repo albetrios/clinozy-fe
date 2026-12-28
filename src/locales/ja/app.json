@@ -705,7 +705,8 @@
       "read": "既読",
       "queued": "送信待ち",
       "notSent": "未送信",
-      "retry": "再試行"
+      "retry": "再試行",
+      "discard": "破棄"
     },
     "sender": {
       "call": "{{name}} · 電話",

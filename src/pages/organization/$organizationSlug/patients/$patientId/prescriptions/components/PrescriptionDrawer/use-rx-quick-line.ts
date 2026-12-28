@@ -121,7 +121,7 @@ export function useRxQuickLine(
     placeholder: t(K.quick.placeholder),
     hint: t(K.quick.hint),
     parse: (text) => {
-      const { words, values } = parseRxLine(text);
+      const { words, values } = parseRxLine(text, medicines);
       return { words, values, tags: tags(values) };
     },
     matches: (words) => matchRxMedicines(medicines, words).map(toItem),

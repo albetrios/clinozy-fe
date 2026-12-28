@@ -53,6 +53,9 @@ export interface ClinicalLists {
   restore: (chip: ClinicalChip) => void;
 }
 
+/** Between the chips a card's box holds once refused ones came back: Enter adds each on its own. */
+export const CHIP_SEPARATOR = '; ';
+
 /** Where a chip card's half-typed text is kept (`useKeptDraft`). */
 export const clinicalDraftKey = (patientId: string, field: ClinicalField) =>
   `clinical:${patientId}:${field}`;
@@ -132,6 +135,7 @@ export function useClinicalLists(
     field: ClinicalField,
     text: string,
     draftKey: string,
+    separator?: string,
   ): Promise<boolean> => {
     if (!patientId) return false;
     const key = `saving:${field}:${text}`;
@@ -143,7 +147,7 @@ export function useClinicalLists(
       setAdded(withAdded(note.id));
       return true;
     } catch {
-      giveBackDraft(draftKey, text);
+      giveBackDraft(draftKey, text, separator);
       return false;
     } finally {
       setSaving(withoutSaving(key));
@@ -157,7 +161,9 @@ export function useClinicalLists(
     retry: () => void notes.refetch(),
     items,
     add: (field, text) => {
-      if (patientId) void save(field, text, clinicalDraftKey(patientId, field));
+      if (patientId) {
+        void save(field, text, clinicalDraftKey(patientId, field), CHIP_SEPARATOR);
+      }
     },
     addAll: async (entries) => {
       if (!patientId) return 0;

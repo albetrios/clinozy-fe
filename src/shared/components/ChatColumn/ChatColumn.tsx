@@ -210,7 +210,7 @@ function ChatLoaded({
     useMessagingStatus().data,
   );
   const outbox = useThreadOutbox(person);
-  const { send, retry } = useSendMessage(person, { onSent });
+  const { send, retry, discard } = useSendMessage(person, { onSent });
   const resend = useResendMessage(person);
 
   const options = composerModes(contact);
@@ -267,6 +267,7 @@ function ChatLoaded({
         onResend={(messageId) => resend.mutate(messageId)}
         resendingId={resend.isPending ? (resend.variables ?? null) : null}
         onRetry={retry}
+        onDiscard={discard}
         onOpenHistory={onOpenHistory}
         selfName={ctx.me.short || null}
       />

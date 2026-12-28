@@ -713,7 +713,8 @@
       "read": "Lida",
       "queued": "Na fila",
       "notSent": "Não enviada",
-      "retry": "Tentar de novo"
+      "retry": "Tentar de novo",
+      "discard": "Descartar"
     },
     "sender": {
       "call": "{{name}} · ligação",

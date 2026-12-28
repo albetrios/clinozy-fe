@@ -433,7 +433,7 @@
       "toggle": "便签",
       "toggleHint": "一次写入或粘贴多种药物",
       "label": "Rx 便签",
-      "hint": "每行一种药物 · 可粘贴整张处方",
+      "hint": "每行一种药物 · 数量写 x8 · 可粘贴整张处方",
       "placeholder": "flu 0-0-1 af 10d\nketo scalp\nminox scalp hs",
       "found": "在列表中找到",
       "typed": "不在列表中 · 按输入添加",

@@ -75,7 +75,7 @@ function useFileLoadFailure(
   query: ReturnType<typeof usePatientFile>,
   { patientId, malformed }: { patientId: string; malformed: boolean },
   onMissing: () => void,
-) {
+): boolean {
   const { t } = useTranslation([PATIENT_FILE_LAYOUT_NS, ERRORS_NS]);
   const missing = malformed || isNotFound(query.error);
   useListLoadError(
@@ -94,6 +94,7 @@ function useFileLoadFailure(
     );
     onMissing();
   }, [missing, patientId, onMissing, t]);
+  return missing;
 }
 
 /** The sections the member may open (Q-F1), and whether access has answered. */
@@ -288,8 +289,9 @@ export function PatientFileLayout() {
     }),
     [navigate, organizationSlug, patientId],
   );
-  useFileLoadFailure(query, { patientId, malformed }, go.list);
-  useSectionGuard(section, sections, go);
+  const missing = useFileLoadFailure(query, { patientId, malformed }, go.list);
+  // A file that is not there has no section to choose: the way to the list must stand.
+  useSectionGuard(missing ? null : section, sections, go);
   useEscapeBack(() => void navigate(organizationPatients(organizationSlug)));
 
   const photoUpload = usePatientPhotoUpload(patientId);

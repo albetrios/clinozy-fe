@@ -713,7 +713,8 @@
       "read": "Lu",
       "queued": "En attente",
       "notSent": "Non envoyé",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "discard": "Abandonner"
     },
     "sender": {
       "call": "{{name}} · appel",

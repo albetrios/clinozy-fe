@@ -592,6 +592,46 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
     expect(lastCreate().person).toMatchObject({ contactId: son.id });
   });
 
+  it('waits for the lead’s person rather than drop what was typed about them', async () => {
+    vi.mocked(fetchContact).mockRejectedValueOnce(new HttpError('Bad', 400, '/x', 'GET'));
+    const user = setUser();
+    const { onCreated } = renderCreate({ name: 'Anaya Desai', leadId: LEAD_ID });
+    await user.type(await screen.findByTestId('patient-drawer-mobile'), '9876500005');
+    await user.type(screen.getByTestId('patient-drawer-address'), '12 Law Garden');
+    await waitFor(() => expect(fetchContact).toHaveBeenCalled());
+    await user.click(screen.getByTestId('patient-drawer-save'));
+    expect(createPatient).not.toHaveBeenCalled();
+    // The save asked for them again; the next one has them.
+    await waitFor(async () => {
+      await user.click(screen.getByTestId('patient-drawer-save'));
+      expect(onCreated).toHaveBeenCalled();
+    });
+    expect(lastCreate().person).toMatchObject({ known: { seen: ANAYA } });
+  });
+
+  it('never makes a second person of a lead who has a file already', async () => {
+    vi.mocked(fetchContact).mockResolvedValue({ ...ANAYA, patientId: DHARTI.id });
+    const user = setUser();
+    const { onCreated } = renderCreate({ name: 'Anaya Desai', leadId: LEAD_ID });
+    await user.type(await screen.findByTestId('patient-drawer-mobile'), '9876500099');
+    await screen.findByTestId('patient-drawer-duplicate');
+    await user.click(screen.getByTestId('patient-drawer-save'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(lastCreate().person).toEqual({ contactId: LEAD_CONTACT_ID });
+  });
+
+  it('asks when two people on the number have the typed name', async () => {
+    vi.mocked(findContactsByPhone).mockResolvedValue([
+      RIYA_PERSON,
+      { ...RIYA_PERSON, id: 'con_rtwo00000000000000000' },
+    ]);
+    const user = setUser();
+    renderCreate();
+    await fillRequired(user, { first: 'Riya Mehta', mobile: RIYA_DIGITS });
+    await user.tab();
+    expect(await screen.findByTestId('patient-drawer-who')).toBeInTheDocument();
+  });
+
   it('leaves the saved details alone for a member who may not change a contact', async () => {
     useOrganizationStore
       .getState()

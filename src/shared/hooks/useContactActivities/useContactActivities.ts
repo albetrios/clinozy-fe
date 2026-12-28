@@ -92,6 +92,8 @@ export interface UnsentNote {
   state: 'sending' | 'failed';
   /** Send it again; none while it is on its way. */
   retry?: () => void;
+  /** Give it up; none while it is on its way. */
+  discard?: () => void;
 }
 
 /** {@link useNoteComposer}: the box, "Add", and the notes the server does not have yet. */
@@ -119,7 +121,7 @@ export function useNoteComposer(contactId: string | null | undefined): NoteCompo
     [contact],
   );
   const [text, setText] = useKeptDraft(noteDraftKey(contact));
-  const { send, retry } = useSendMessage(person, { notifyOnError: true });
+  const { send, retry, discard } = useSendMessage(person, { notifyOnError: true });
   const outbox = useThreadOutbox(person);
   const unsent = outbox
     .filter((message) => message.channel === 'note')
@@ -135,7 +137,10 @@ export function useNoteComposer(contactId: string | null | undefined): NoteCompo
         link: null,
       },
       state: message.state,
-      ...(message.state === 'failed' && { retry: () => retry(message.clientId) }),
+      ...(message.state === 'failed' && {
+        retry: () => retry(message.clientId),
+        discard: () => discard(message.clientId),
+      }),
     }))
     .reverse();
   return {

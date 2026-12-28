@@ -391,7 +391,9 @@ describe('createPatient on someone the clinic knows', () => {
         referred_by_contact_id: null,
         expected_updated_at: LEAD_SEEN,
       },
-      idempotencyKey: `key-9:contact:${LEAD_SEEN}`,
+      idempotencyKey: expect.stringMatching(
+        /^key-9:contact:2026-10-01T07:00:00\.000Z:phones\./,
+      ),
     });
     expect(api.post).toHaveBeenCalledWith(
       '/app/patients',
@@ -572,27 +574,61 @@ describe('updatePatient after a cut save', () => {
     expect(calls('/app/patients/{patient_id}')).toHaveLength(1);
   });
 
-  it('knows its own change of the numbers, a third one kept', async () => {
-    const third = { phone: '+919800000003', is_primary: false, is_on_whatsapp: false };
-    const first = { phone: '+919876543210', is_primary: true, is_on_whatsapp: true };
-    const record = await editPriya({
-      person: { phones: [first, third], updated_at: LANDED },
+  describe('with a third number', () => {
+    const entry = (phone: string, isPrimary = false) => ({
+      phone,
+      is_primary: isPrimary,
+      is_on_whatsapp: true,
     });
-    const withThird = {
-      ...record,
-      phones: [
-        ...record.phones,
-        { phone: third.phone, isPrimary: false, isOnWhatsapp: false },
-      ],
-    };
-    await updatePatient({
-      record: withThird,
-      fields: priyaFields({ phone2: null, address: '14 Law Garden' }),
-      sent: [priyaFields({ phone2: null })],
-      idempotencyKey: 'try-2',
+    const FIRST = '+919876543210';
+    const SECOND = '+919876500000';
+    const THIRD = '+919800000003';
+    /** Edit three numbers; the first try landed as `landed`, its answer lost. */
+    async function retry(landed: string[], first: string | null, then: string | null) {
+      const record = await editPriya({
+        person: {
+          phones: landed.map((phone, index) => entry(phone, index === 0)),
+          updated_at: LANDED,
+        },
+      });
+      await updatePatient({
+        record: {
+          ...record,
+          phones: [FIRST, SECOND, THIRD].map((phone, index) => ({
+            phone,
+            isPrimary: index === 0,
+            isOnWhatsapp: true,
+          })),
+        },
+        fields: priyaFields({ phone2: then, notes: 'x' }),
+        sent: [priyaFields({ phone2: first, notes: 'x' })],
+        idempotencyKey: 'try-2',
+      });
+      const [, init] = calls('/app/contacts/{contact_id}').at(-1) ?? [];
+      return (init as { body: { phones: { phone: string }[] } } | undefined)?.body;
+    }
+
+    it('keeps it after a cleared Mobile 2 — nothing is sent again', async () => {
+      expect(await retry([FIRST, THIRD], null, null)).toBeUndefined();
     });
-    expect(calls('/app/contacts/{contact_id}').at(-1)?.[1]).toMatchObject({
-      body: { expected_updated_at: LANDED },
+
+    it('sends nothing again after a replaced one, whatever order the server lists', async () => {
+      const ninth = '+919811111119';
+      expect(await retry([FIRST, THIRD, ninth], ninth, ninth)).toBeUndefined();
+    });
+
+    it('takes the first try’s number off when Mobile 2 is corrected again', async () => {
+      const body = await retry(
+        [FIRST, THIRD, '+919811111119'],
+        '+919811111119',
+        '+919822222222',
+      );
+      expect(body).toMatchObject({ expected_updated_at: LANDED });
+      expect(body?.phones.map((phone) => phone.phone)).toEqual([
+        FIRST,
+        '+919822222222',
+        THIRD,
+      ]);
     });
   });
 

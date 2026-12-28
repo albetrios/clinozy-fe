@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -234,6 +234,59 @@ describe('useNoteComposer (§6 #3)', () => {
       'msg_old',
     ]);
     expect(result.current.list.total).toBe(2);
+  });
+
+  it('saves an offline note on the person it was written for, whoever is on screen by then', async () => {
+    vi.mocked(listContactActivities).mockResolvedValue(page([]));
+    vi.mocked(sendContactActivity).mockResolvedValue(sent);
+    const { wrapper: Wrapper } = wrapper();
+    const other = 'con_other0000000000000000';
+    onlineManager.setOnline(false);
+    try {
+      const { result, rerender } = renderHook(({ id }) => useNoteComposer(id), {
+        wrapper: Wrapper,
+        initialProps: { id: TEST_CONTACT_ID },
+      });
+      act(() => result.current.setText('Allergic to penicillin'));
+      act(() => result.current.submit());
+      rerender({ id: other });
+      expect(result.current.unsent).toEqual([]);
+      await act(async () => onlineManager.setOnline(true));
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    await waitFor(() => expect(sendContactActivity).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(sendContactActivity).mock.calls[0]?.[0].contactId).toBe(
+      TEST_CONTACT_ID,
+    );
+  });
+
+  it('shows a note saved while the first read was still out — that read is asked again', async () => {
+    const firstRead: ((value: ContactActivityPage) => void)[] = [];
+    vi.mocked(listContactActivities)
+      .mockImplementationOnce(() => new Promise((resolve) => firstRead.push(resolve)))
+      .mockResolvedValue(page([note('msg_new', 'Call before the next session')]));
+    vi.mocked(sendContactActivity).mockResolvedValue(sent);
+    const { result } = renderNotes();
+    act(() => result.current.composer.setText('Call before the next session'));
+    await act(async () => result.current.composer.submit());
+    // The old answer, without the note, lands last.
+    await act(async () => firstRead[0]?.(page([])));
+    await waitFor(() =>
+      expect(result.current.list.entries.map((entry) => entry.id)).toEqual(['msg_new']),
+    );
+    expect(result.current.composer.unsent).toEqual([]);
+  });
+
+  it('gives up a refused note on Discard', async () => {
+    vi.mocked(listContactActivities).mockResolvedValue(page([]));
+    vi.mocked(sendContactActivity).mockRejectedValue(new Error('refused'));
+    const { result } = renderNotes();
+    act(() => result.current.composer.setText('Too late'));
+    await act(async () => result.current.composer.submit());
+    await waitFor(() => expect(result.current.composer.unsent[0]?.state).toBe('failed'));
+    act(() => result.current.composer.unsent[0]?.discard?.());
+    expect(result.current.composer.unsent).toEqual([]);
   });
 
   it('sends nothing for a blank note', () => {

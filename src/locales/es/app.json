@@ -713,7 +713,8 @@
       "read": "Leído",
       "queued": "En cola",
       "notSent": "No enviado",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "discard": "Descartar"
     },
     "sender": {
       "call": "{{name}} · llamada",

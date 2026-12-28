@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationOfferings } from '@/lib/routes/offerings-builders.ts';
-import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { fetchOffering, offeringQueryKeys } from '@/shared/api/app/offerings-api.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
@@ -74,8 +73,6 @@ export function useOfferingsDialogRoute(): OfferingsDialogRouteState {
     fetchRecord: fetchOffering,
     recordLabel,
     onMissing: close,
-    // An old uuid link or a mistyped one: "not found", never sent (the API answers it 400).
-    isWellFormed: (id) => PUBLIC_ID.test(id),
   });
 
   const isCreate = CREATE_PATH.test(pathname);

@@ -20,6 +20,7 @@ import {
 } from '@/shared/app/patient-file-sections.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { clearDrafts } from '@/shared/hooks/useKeptDraft/index.ts';
+import { resetOutboxes } from '@/shared/hooks/useThread/index.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import {
   APPOINTMENT_TODAY,
@@ -436,6 +437,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   clearDrafts();
+  resetOutboxes();
   resetPatientFile();
   useLocaleStore.setState({ locale: 'en' });
 });

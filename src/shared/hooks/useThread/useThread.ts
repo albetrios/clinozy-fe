@@ -127,6 +127,8 @@ function addToNotes(
 }
 
 interface SendVars {
+  /** Whose stream: with the message, since the screen may show someone else by the time it goes. */
+  contactId: string;
   clientId: string;
   channel: ComposerMode;
   body: string;
@@ -158,9 +160,9 @@ export function useSendMessage(
   const { contactId } = person;
   const personKey = chatPersonKey(person);
   const { mutate } = useAppMutation<ChatMessage, SendVars>({
-    mutationFn: ({ clientId, channel, body }) => {
+    mutationFn: ({ contactId: to, clientId, channel, body }) => {
       const sending = sendContactActivity({
-        contactId,
+        contactId: to,
         channel,
         body,
         idempotencyKey: clientId,
@@ -176,9 +178,20 @@ export function useSendMessage(
     (message: OutboxMessage) => {
       const threadKey = messageQueryKeys.thread(personKey);
       mutate(
-        { clientId: message.clientId, channel: message.channel, body: message.body },
         {
-          onSuccess: (sent) => {
+          contactId,
+          clientId: message.clientId,
+          channel: message.channel,
+          body: message.body,
+        },
+        {
+          onSuccess: async (sent) => {
+            const notesKey = contactActivityQueryKeys.contact(organizationId, contactId);
+            // A read asked for before the write would answer without it, and count as fresh.
+            await Promise.all([
+              queryClient.cancelQueries({ queryKey: threadKey }),
+              queryClient.cancelQueries({ queryKey: notesKey }),
+            ]);
             // Into the reads first, then out of the outbox — no frame without it.
             if (message.channel === 'note') {
               addToNotes(queryClient, { organizationId, contactId }, sent);
@@ -189,9 +202,7 @@ export function useSendMessage(
             );
             dropOutbox(personKey, message.clientId);
             void queryClient.invalidateQueries({ queryKey: threadKey });
-            void queryClient.invalidateQueries({
-              queryKey: contactActivityQueryKeys.contact(organizationId, contactId),
-            });
+            void queryClient.invalidateQueries({ queryKey: notesKey });
             for (const queryKey of [...MESSAGE_SIDE_EFFECT_KEYS, contactQueryKeys.all]) {
               void queryClient.invalidateQueries({ queryKey });
             }
@@ -235,7 +246,18 @@ export function useSendMessage(
     [deliver, personKey],
   );
 
-  return { send, retry };
+  /** Give up a "Not sent" message: it is gone, and the tab may close again. */
+  const discard = useCallback(
+    (clientId: string) => {
+      const message = outboxOf(personKey).find(
+        (candidate) => candidate.clientId === clientId,
+      );
+      if (message?.state === 'failed') dropOutbox(personKey, clientId);
+    },
+    [personKey],
+  );
+
+  return { send, retry, discard };
 }
 
 /**

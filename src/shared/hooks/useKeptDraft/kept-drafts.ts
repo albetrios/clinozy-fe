@@ -21,11 +21,11 @@ export function writeDraft(key: string, text: string): void {
 
 /**
  * Give text back to the box it was sent from — a save that was refused — before whatever was
- * typed there since, so neither is lost.
+ * typed there since, `separator` between them, so neither is lost.
  */
-export function giveBackDraft(key: string, text: string): void {
+export function giveBackDraft(key: string, text: string, separator = ', '): void {
   const typed = readDraft(key);
-  writeDraft(key, typed ? `${text}, ${typed}` : text);
+  writeDraft(key, typed ? `${text}${separator}${typed}` : text);
 }
 
 /** Hear of every draft change. */

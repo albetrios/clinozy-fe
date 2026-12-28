@@ -69,21 +69,25 @@ const asPatient = (person: SeenPerson | undefined) =>
 function usePeople(leadId: string | undefined, phone: string) {
   const [checked, setChecked] = useState<string | null>(null);
   const lead = useLead(leadId);
-  const leadContactId = lead.data?.contactId;
-  const leadPerson = useContact(leadContactId);
+  const leadPerson = useContact(lead.data?.contactId);
   const lookup = usePeopleByPhone(checked);
+  const typed = toAppPhone(phone);
   const onMobile: SeenPerson[] =
-    checked !== null && toAppPhone(phone) === checked ? (lookup.data ?? []) : [];
-  const everyone = leadPerson.data
-    ? [leadPerson.data, ...onMobile.filter((person) => person.id !== leadContactId)]
-    : onMobile;
+    checked !== null && typed === checked ? (lookup.data ?? []) : [];
+  const theLead = leadPerson.data;
+  const leadIsOnMobile = theLead?.phones.some((entry) => entry.phone === typed);
   return {
-    everyone,
-    /** Whose household someone else on this mobile joins. */
-    household: onMobile[0] ?? everyone[0],
-    leadContactId,
-    isReadingLead:
-      leadId !== undefined && !leadPerson.data && !lead.isError && !leadPerson.isError,
+    everyone: theLead
+      ? [theLead, ...onMobile.filter((person) => person.id !== theLead.id)]
+      : onMobile,
+    /** Whose household someone else on this mobile joins: a person the number is really on. */
+    household: onMobile[0] ?? (leadIsOnMobile ? theLead : undefined),
+    /** The lead's person is not read — what was typed about them could be dropped unseen. */
+    isLeadUnread: leadId !== undefined && !lead.isError && !theLead,
+    /** Read them again after a failed read. */
+    retryLead: () => {
+      if (leadPerson.isError) void leadPerson.refetch();
+    },
     check: (digits: string) => {
       const next = toAppPhone(digits);
       // The same number again (the server refused it as taken): ask once more.
@@ -92,25 +96,26 @@ function usePeople(leadId: string | undefined, phone: string) {
     },
     reload: () => {
       if (checked !== null) void lookup.refetch();
-      if (leadContactId) void leadPerson.refetch();
+      if (theLead) void leadPerson.refetch();
     },
   };
 }
 
 /**
  * Which of the people the typed name means: the one of that name — or the only one it is short
- * for ("Riya" for "Riya Mehta") — or the only one there is while no name is typed. Any other name
- * is a question (`asks`).
+ * for ("Riya" for "Riya Mehta") — or the only one there is while no name is typed. Any other name,
+ * and one that two of them share, is a question (`asks`).
  */
 function readName(everyone: readonly SeenPerson[], name: string) {
   if (name.trim() === '') {
     return { asks: false, person: everyone.length === 1 ? everyone[0] : undefined };
   }
   const alike = everyone.filter((one) => isShortFor(one.name, name));
-  const exact = alike.find(
+  const exact = alike.filter(
     (one) => nameWords(one.name).length === nameWords(name).length,
   );
-  const person = exact ?? (alike.length === 1 ? alike[0] : undefined);
+  const fitting = exact.length > 0 ? exact : alike;
+  const person = fitting.length === 1 ? fitting[0] : undefined;
   return { asks: everyone.length > 0 && !person, person };
 }
 
@@ -120,6 +125,20 @@ const knownInput = (
   answers: PersonAnswers | null,
 ): PatientPersonInput =>
   answers ? { contactId: seen.id, known: { seen, answers } } : { contactId: seen.id };
+
+/** The person when they have no file yet, and which typed details differ from theirs. */
+function readKnown(
+  person: SeenPerson | undefined,
+  fields: PatientFields,
+  maySave: boolean,
+) {
+  if (!person || person.patientId) return { known: null, about: '', differing: [] };
+  return {
+    known: person,
+    about: `${person.id}|${person.updatedAt}`,
+    differing: maySave ? differingDetails(person, fields) : [],
+  };
+}
 
 /** An edit asks nothing: it warns of another patient on the number, and that is all. */
 function editState(
@@ -179,7 +198,7 @@ export function usePatientPerson({
   });
   if (editingId !== null) return editState(people, editingId);
 
-  const { everyone, household, leadContactId } = people;
+  const { everyone, household } = people;
   const { asks, person: named } = readName(everyone, name);
   // An answer stands for the people and the name it was given for: another name asks again.
   const among = `${everyone.map((one) => one.id).join()}|${name.trim().toLowerCase()}`;
@@ -188,10 +207,8 @@ export function usePatientPerson({
 
   const patientOnMobile = asks ? everyone.find((one) => one.patientId) : undefined;
 
-  const known = person && !person.patientId ? person : null;
   const maySave = !access.isResolved || access.canCode('contact:update');
-  const differing = known && maySave ? differingDetails(known, fields) : [];
-  const about = known ? `${known.id}|${known.updatedAt}` : '';
+  const { known, about, differing } = readKnown(person, fields, maySave);
   const answers = answered.about === about ? answered.answers : {};
   const isOpen = (asks && picked === null) || differing.some((one) => !answers[one]);
 
@@ -207,14 +224,19 @@ export function usePatientPerson({
     answer: (detail, value) =>
       setAnswered({ about, answers: { ...answers, [detail]: value } }),
     problem: () => {
-      if (people.isReadingLead) return t(PATIENT_DRAWER_KEYS.person.reading);
+      if (people.isLeadUnread) {
+        people.retryLead();
+        return t(PATIENT_DRAWER_KEYS.person.reading);
+      }
       return isOpen ? t(PATIENT_DRAWER_KEYS.person.unanswered) : null;
     },
     input: () => {
-      if (picked === SOMEONE_ELSE && household) return { householdOf: household.id };
+      if (picked === SOMEONE_ELSE) {
+        return household ? { householdOf: household.id } : 'new';
+      }
       if (known) return knownInput(known, maySave ? answers : null);
-      // A lead whose person could not be read: the file still opens on them.
-      return leadContactId && !person ? { contactId: leadContactId } : 'new';
+      // A patient already: the server says so (`409 contact_is_patient`), never a second person.
+      return person ? { contactId: person.id } : 'new';
     },
     check: people.check,
     reload: people.reload,

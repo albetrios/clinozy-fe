@@ -11,6 +11,7 @@ import {
   PATIENT_FILE_SECTIONS,
   type PatientFileSectionSlug,
 } from '@/shared/app/patient-file-sections.ts';
+import { clearAccessToken, setAccessToken } from '@/shared/auth/token.ts';
 import {
   clearDrafts,
   giveBackDraft,
@@ -212,6 +213,19 @@ describe('useClinicalLists (GET / POST / DELETE …/clinical-notes)', () => {
       ]),
     );
     expect(await refused).toBe(0);
+  });
+
+  it('asks before the tab closes while a chip is saving', async () => {
+    setAccessToken('header.payload.signature');
+    const asks = () =>
+      !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const { result } = renderLists();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(asks()).toBe(false);
+    act(() => result.current.add('complaints', 'Acne'));
+    expect(asks()).toBe(true);
+    await waitFor(() => expect(asks()).toBe(false));
+    clearAccessToken();
   });
 
   it('gives a refused chip’s words back to the box they came from (bug 74)', async () => {

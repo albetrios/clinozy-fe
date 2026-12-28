@@ -12,6 +12,7 @@ import { capitalizeFirst } from '@/shared/components/VoiceInputButton/index.ts';
 import { useKeptDraft } from '@/shared/hooks/useKeptDraft/index.ts';
 import type { AppIcon } from '@/shared/icons/index.ts';
 
+import { CHIP_SEPARATOR } from '../../../shared/hooks/useClinicalLists/index.ts';
 import type { ClinicalChip } from '../../../shared/patient-clinical.ts';
 import { CLINICAL_KEYS, CLINICAL_NS } from '../../overview.constants.ts';
 
@@ -72,11 +73,15 @@ export function ClinicalChipCard({
   const writes = canEdit && !loading;
 
   const add = () => {
-    const text = draft.trim();
-    if (!text) return;
-    if (!items.some((item) => item.text.toLowerCase() === text.toLowerCase()))
-      onAdd(text);
+    const known = new Set(items.map((item) => item.text.toLowerCase()));
     setDraft('');
+    // One chip — or each of the refused ones that came back into the box.
+    for (const piece of draft.split(CHIP_SEPARATOR)) {
+      const text = piece.trim();
+      if (!text || known.has(text.toLowerCase())) continue;
+      known.add(text.toLowerCase());
+      onAdd(text);
+    }
   };
   // Spoken, a phrase is chips at once — "acne, pigmentation full stop" adds two — each capitalised,
   // within the chip's length, a repeat (of a chip or of each other) ignored; the typed draft stays.

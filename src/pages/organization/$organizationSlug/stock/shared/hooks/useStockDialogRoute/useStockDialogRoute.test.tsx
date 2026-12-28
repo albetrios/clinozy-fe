@@ -32,7 +32,7 @@ vi.mock('@/shared/notify/index.ts', () => ({
 }));
 
 const ITEMS = '/organization/acme/stock/items';
-const UNKNOWN = 'sitm_gone0000000000000000';
+const UNKNOWN = 'sitm_gone00000000000000000';
 
 /** The dialog the Items URL names, written out. */
 function Probe() {

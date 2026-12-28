@@ -422,49 +422,86 @@ export function patientChangeOf(
   return { file: fileChanged ? file : null, person: personChanged ? person : null };
 }
 
-/** The person's fields hold what an edit sent: the drawer's fields, and the numbers in any order. */
-function holdsPerson(
-  record: PatientRecord,
-  current: PatientRecord,
-  fields: PatientFields,
-): boolean {
-  const sent = patientChangeOf(record, fields).person;
-  if (!sent) return false;
-  const numbers = (phones: readonly { phone: string }[] | undefined) =>
-    (phones ?? [])
-      .map((entry) => entry.phone)
-      .sort()
-      .join();
-  // The numbers are compared whole: a cleared Mobile 2 can leave a third one in its place.
-  const asSent = { ...current, phone2: fields.phone2 };
-  return (
-    patientChangeOf(asSent, fields).person === null &&
-    numbers(sent.phones) === numbers(current.phones)
-  );
+/** One half of an edit: what it changes, and the time stamp of what it starts from. */
+interface EditHalf<TChange> {
+  change: TChange;
+  expected: string;
 }
 
 /**
- * The records an edit's two halves start from after a try that failed: for a half that changed
- * since it was read and holds just what an earlier try sent, the patient as they stand now — it is
- * this drawer's own save, cut before its answer; for any other, the record as read, which the
- * server refuses if a colleague changed it (`409 record_changed`).
+ * The person's change of an edit from where they stand now, the numbers always worked out from the
+ * record as read: a number an earlier try took off or put on is not mistaken for another of theirs.
  */
-export function editBaselines(
+function personChangeFrom(
   record: PatientRecord,
   current: PatientRecord,
-  sent: readonly PatientFields[],
-): { file: PatientRecord; person: PatientRecord } {
+  fields: PatientFields,
+): ApiContactChange | null {
+  const phones = editedPhones(record, fields);
+  const listed = (entries: readonly { phone: string }[]) =>
+    entries
+      .map((entry) => entry.phone)
+      .sort()
+      .join();
+  const samePhones =
+    current.phone === fields.phone && listed(current.phones) === listed(phones);
+  // The numbers are settled above; the rest is compared with the person as they are.
+  const rest = patientChangeOf(
+    { ...current, phone: fields.phone, phone2: fields.phone2 },
+    fields,
+  ).person;
+  if (rest) return { ...rest, phones };
+  return samePhones ? null : { phones };
+}
+
+/**
+ * An edit's two writes, a failed try's own half allowed for. A half that changed since it was read
+ * and holds just what an earlier try sent is this drawer's own save, cut before its answer: the
+ * edit goes on from there. Any other half starts from the record as read, so the server refuses it
+ * when a colleague changed it (`409 record_changed`).
+ */
+export function editChangeOf({
+  record,
+  current,
+  sent,
+  fields,
+}: {
+  /** The patient as the drawer read them. */
+  record: PatientRecord;
+  /** The patient as they stand now; the record itself on a first try. */
+  current: PatientRecord;
+  /** The fields of the tries so far. */
+  sent: readonly PatientFields[];
+  fields: PatientFields;
+}): {
+  file: EditHalf<ApiPatientChange> | null;
+  person: EditHalf<ApiContactChange> | null;
+} {
   const ownPerson =
     current.contactUpdatedAt !== record.contactUpdatedAt &&
-    sent.some((fields) => holdsPerson(record, current, fields));
+    sent.some(
+      (earlier) =>
+        patientChangeOf(record, earlier).person !== null &&
+        personChangeFrom(record, current, earlier) === null,
+    );
   const ownFile =
     current.updatedAt !== record.updatedAt &&
     sent.some(
-      (fields) =>
-        patientChangeOf(record, fields).file !== null &&
-        patientChangeOf(current, fields).file === null,
+      (earlier) =>
+        patientChangeOf(record, earlier).file !== null &&
+        patientChangeOf(current, earlier).file === null,
     );
-  return { file: ownFile ? current : record, person: ownPerson ? current : record };
+  const person = ownPerson
+    ? personChangeFrom(record, current, fields)
+    : patientChangeOf(record, fields).person;
+  const file = patientChangeOf(ownFile ? current : record, fields).file;
+  return {
+    person: person && {
+      change: person,
+      expected: (ownPerson ? current : record).contactUpdatedAt,
+    },
+    file: file && { change: file, expected: (ownFile ? current : record).updatedAt },
+  };
 }
 
 // ── List reads ──

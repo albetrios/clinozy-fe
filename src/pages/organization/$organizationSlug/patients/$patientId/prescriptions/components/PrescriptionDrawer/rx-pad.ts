@@ -90,7 +90,7 @@ export function cleanRxPadLine(raw: string): string {
 
 /** One cleaned line as the quick line would read it. */
 function readLine(text: string, catalog: readonly RxCatalogMedicine[]): RxPadLine {
-  const { words, values } = parseRxLine(text);
+  const { words, values } = parseRxLine(text, catalog);
   if (words.length === 0) return { kind: 'unreadable', text, values };
   const [best] = matchRxMedicines(catalog, words);
   if (best) return { kind: 'found', text, medicine: best, values };

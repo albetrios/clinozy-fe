@@ -705,7 +705,8 @@
       "read": "읽음",
       "queued": "대기 중",
       "notSent": "보내지 못함",
-      "retry": "다시 시도"
+      "retry": "다시 시도",
+      "discard": "버리기"
     },
     "sender": {
       "call": "{{name}} · 전화",

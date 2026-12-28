@@ -129,7 +129,33 @@ describe('parseRxLine — the shorthand (H:3864)', () => {
   });
 });
 
+describe('parseRxLine — numbers beside a listed medicine', () => {
+  it('reads a number after the whole listed name as the count, never as a second strength', () => {
+    expect(parseRxLine('flubolt 400 bd 5d 10', CATALOG)).toMatchObject({
+      words: ['flubolt', '400'],
+      values: { days: 5, qty: 10 },
+    });
+    expect(parseRxLine('flubolt 150', CATALOG).words).toEqual(['flubolt', '150']);
+    expect(parseRxLine('flubolt 400', CATALOG).values.qty).toBeUndefined();
+  });
+
+  it('reads the spaced forms: x 8 · 3 days · 2 weeks', () => {
+    expect(parseRxLine('epriva x 8')).toEqual({ words: ['epriva'], values: { qty: 8 } });
+    expect(parseRxLine('azithral 500 od 3 days')).toEqual({
+      words: ['azithral', '500'],
+      values: { dose: [1, 0, 0], days: 3, qty: 3 },
+    });
+    expect(parseRxLine('a bd 2 weeks').values).toMatchObject({ days: 14, qty: 28 });
+  });
+});
+
 describe('matchRxMedicines — the quick line’s matches', () => {
+  it('never finds another strength for a typed number', () => {
+    expect(matchRxMedicines(CATALOG, ['flubolt', '40'])).toEqual([]);
+    expect(matchRxMedicines(CATALOG, ['tranexa', '50'])).toEqual([]);
+    expect(matchRxMedicines(CATALOG, ['flubolt', '400'])).toHaveLength(1);
+  });
+
   it('finds by the name’s start, a word’s start, anywhere, then letters in order', () => {
     expect(matchRxMedicines(CATALOG, ['flu']).map((row) => row.name)).toEqual([
       'Flubolt 400',
