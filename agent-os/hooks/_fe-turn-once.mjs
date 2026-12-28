@@ -23,7 +23,7 @@ export function turnOnce({ session, key }) {
     mkdirSync(directory, { recursive: true });
     const marker = join(
       directory,
-      `once.${createHash('sha1').update(key).digest('hex')}`,
+      `once.${createHash('sha256').update(key).digest('hex')}`,
     );
     if (existsSync(marker)) return false;
     writeFileSync(marker, '');

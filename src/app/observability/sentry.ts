@@ -21,6 +21,8 @@ import {
 } from '@/shared/store/useConsentStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
+import { reportCspViolations } from './csp-violations.ts';
+
 type SentryModule = typeof SentryReact;
 
 function syncUserContext(Sentry: SentryModule): void {
@@ -146,6 +148,9 @@ function buildIntegrations(
  * resumes at the next load.
  */
 let stopFollowingRecordingConsent: (() => void) | null = null;
+
+/** Stops the page's CSP reporting; one reporter per page, even if init runs again. */
+let stopReportingCspViolations: (() => void) | null = null;
 
 function followRecordingConsent(Sentry: SentryModule, recordingAtInit: boolean): void {
   let replayAdded = recordingAtInit;
@@ -288,4 +293,7 @@ export async function initSentry(router: AnyRouter): Promise<void> {
   useAuthStore.subscribe(() => syncUserContext(Sentry));
   useOrganizationStore.subscribe(() => syncOrganizationTags(Sentry));
   followRecordingConsent(Sentry, recording);
+
+  stopReportingCspViolations?.();
+  stopReportingCspViolations = reportCspViolations(Sentry);
 }

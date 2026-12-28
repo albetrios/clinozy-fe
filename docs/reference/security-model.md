@@ -109,9 +109,18 @@ The CSP ships **two ways**, both built from one source
   the per-environment API origin injected into `connect-src`.
 - **Meta** (`index.html`) — a parse-time fallback for hosts that drop the header.
 
-Set `CSP_REPORT_URI` (e.g. a Sentry CSP ingest URL) to turn on
-`report-uri`/`report-to` + a `Reporting-Endpoints` header, so production CSP
-violations — including blocked XSS attempts — are collected instead of silent.
+**Reporting.** What the enforced policy blocks — a script an attacker injected, an
+origin a release forgot to allow — reaches Sentry as `CSP blocked <what> (<directive>)`,
+sent by the page itself
+([`csp-violations.ts`](../../src/app/observability/csp-violations.ts)) wherever Sentry
+is on: once per page for the same violation, ten at most, with addresses scrubbed like
+every other event's.
+
+`CSP_REPORT_URI` stays an optional second path: it adds `report-uri`/`report-to` and a
+`Reporting-Endpoints` header, so the **browser** posts reports, also before the app has
+loaded. Never point it at Sentry or another third party: a browser's report carries the
+full page address, which here can hold a sign-in code, an invitation token or a patient
+search. Use it only with a collector of ours that drops query strings.
 
 **Trusted Types (staged rollout).** The build also emits a
 `Content-Security-Policy-Report-Only` header carrying

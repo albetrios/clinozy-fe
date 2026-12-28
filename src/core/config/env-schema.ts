@@ -146,7 +146,7 @@ export const envFieldDescriptions: Readonly<Record<string, string>> = {
   VITE_PRIVACY_POLICY_URL:
     'Privacy-policy URL shown in the consent banner/footer (optional).',
   CSP_REPORT_URI:
-    'CSP violation report collector URI (e.g. a Sentry CSP ingest URL); empty = violations reach each visitor console only. Warned on in both deploy environments.',
+    "Optional collector of ours for the browser's own CSP reports; never a third party (Sentry's CSP endpoint included): a report carries the full page address. Without it, violations of the enforced policy still reach Sentry from the page; report-only Trusted Types ones stay in the visitor's console. Warned on in both deploy environments.",
   VITE_DISABLED_MODULES:
     'Comma-separated module keys to disable (e.g. billing,members); routes 404 via the module gate. Clinic rooms are app-today … app-users and app-branches, every one on clinozy-be.',
   VITE_PERSONAL_ORGANIZATIONS:

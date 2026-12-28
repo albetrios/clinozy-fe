@@ -55,6 +55,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "${DEPLOY_ID_INPUT}" ]; then
+            if ! [[ "$DEPLOY_ID_INPUT" =~ ^[0-9a-f]{24}$ ]]; then
+              echo "::error title=Input refused::deploy_id must be a Netlify deploy id (24 hexadecimal characters)" >&2
+              exit 1
+            fi
             echo "deploy_id=${DEPLOY_ID_INPUT}" >> "$GITHUB_OUTPUT"
             echo "Target: explicit deploy ${DEPLOY_ID_INPUT}"
             exit 0

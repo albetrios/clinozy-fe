@@ -38,6 +38,7 @@ vi.mock('@sentry/react', () => ({
   feedbackIntegration: vi.fn(() => ({ name: 'feedback' })),
   addIntegration: vi.fn(),
   addEventProcessor: vi.fn(),
+  captureMessage: vi.fn(),
   getReplay: vi.fn(),
   // A plain function, not vi.fn: resetAllMocks would otherwise drop the callback.
   withStaticSpan: <T>(callback: T) => callback,

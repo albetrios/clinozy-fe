@@ -42,6 +42,16 @@ describe('deploy workflows policy', () => {
     ).toEqual([]);
   });
 
+  it('rollback-deploy.yml refuses a deploy_id that is not a Netlify deploy id', () => {
+    const accepted = new RegExp(
+      /"\$DEPLOY_ID_INPUT" =~ (\S+) \]\]/.exec(workflow('rollback-deploy.yml'))?.[1] ??
+        '$^',
+    );
+    expect(accepted.test('65f0c1d2e3a4b5c6d7e8f901')).toBe(true);
+    for (const value of ['../sites', '65f0c1d2', '65f0c1d2e3a4b5c6d7e8f901/x'])
+      expect(accepted.test(value), value).toBe(false);
+  });
+
   it('rollback-deploy.yml is manual, production-gated, and restores without a rebuild', () => {
     const rollback = workflow('rollback-deploy.yml');
     expect(rollback).toContain('workflow_dispatch:');
