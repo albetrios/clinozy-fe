@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.2](https://github.com/albetrios/clinozy-fe/compare/v1.21.1...v1.21.2) (2026-12-27)
+
+
+### Fixed
+
+* **security:** quote carriage returns in CSV exports and keep searches out of logs ([#303](https://github.com/albetrios/clinozy-fe/issues/303)) ([40d02ee](https://github.com/albetrios/clinozy-fe/commit/40d02ee69c360b8bb42a4df625631c1c36e00716))
+
 ## [1.21.1](https://github.com/albetrios/clinozy-fe/compare/v1.21.0...v1.21.1) (2026-12-26)
 
 
