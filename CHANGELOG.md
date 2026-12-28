@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.3](https://github.com/albetrios/clinozy-fe/compare/v1.21.2...v1.21.3) (2026-12-28)
+
+
+### Fixed
+
+* **security:** report blocked scripts to Sentry and generate CI test keys per job ([#307](https://github.com/albetrios/clinozy-fe/issues/307)) ([8edba4b](https://github.com/albetrios/clinozy-fe/commit/8edba4b64649a099bd8f3a5a40f874baf980bfe9))
+
 ## [1.21.2](https://github.com/albetrios/clinozy-fe/compare/v1.21.1...v1.21.2) (2026-12-27)
 
 

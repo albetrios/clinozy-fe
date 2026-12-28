@@ -262,6 +262,7 @@ When creating or tuning the Sentry project for this app:
 | File                                          | Role                                                    |
 | --------------------------------------------- | ------------------------------------------------------- |
 | `src/app/observability/sentry.ts`             | Init, integrations, filters, context sync (lazy-loaded) |
+| `src/app/observability/csp-violations.ts`     | `reportCspViolations`: what the enforced CSP blocked    |
 | `src/app/observability/report-react-error.ts` | `reportReactError` (entry-resident, root boundary)      |
 | `src/main.tsx`                                | Idle bootstrap after splash                             |
 | `src/App.tsx`                                 | Global `react-error-boundary` → `reportReactError`      |

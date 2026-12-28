@@ -114,7 +114,7 @@ jobs:
       - name: Setup Node and pnpm
         uses: ./.github/actions/setup-node-pnpm
 
-      # The backend's own CI fixtures (fake JWT keypair, retention, secrets key), so the image
+      # The backend's own CI fixtures (a generated JWT keypair, retention, secrets key), so the image
       # boots exactly as in its own pipeline; the app's dev server is the one allowed origin.
       - name: Export the backend's CI test env
         uses: ./.github/actions/test-env

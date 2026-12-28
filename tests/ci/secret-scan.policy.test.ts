@@ -47,6 +47,15 @@ describe('.gitleaks.toml (the secret scan has rules)', () => {
   });
 });
 
+/** No private key in the tree: the backend's test keypair is generated for each CI job. */
+describe('the test JWT keypair is generated, never committed', () => {
+  it("CI's test-env action makes one for each job", () => {
+    const action = readFileSync('.github/actions/test-env/action.yml', 'utf8');
+    expect(action).toContain('openssl genpkey');
+    expect(action).not.toMatch(/-----BEGIN [A-Z ]*KEY-----/);
+  });
+});
+
 /** The `[allowlist] paths` entries of .gitleaks.toml, as written (Go RE2 regular expressions). */
 const allowlistPaths = [
   ...(/^paths = \[\n([\s\S]*?)^\]/m.exec(config)?.[1] ?? '').matchAll(/'''(.+?)'''/g),

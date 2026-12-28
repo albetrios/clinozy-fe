@@ -89,7 +89,7 @@ function changedFiles() {
 
 /** Changes with the tree's uncommitted state: the diff against HEAD and each file's size and time. */
 function fingerprint(files) {
-  const hash = createHash('sha1').update(git(['diff', 'HEAD']));
+  const hash = createHash('sha256').update(git(['diff', 'HEAD']));
   for (const file of files) {
     const { size, mtimeMs } = statSync(join(repositoryRoot, file));
     hash.update(`${file}:${size}:${mtimeMs}\n`);
@@ -117,7 +117,7 @@ function select(files) {
 /** Says once per reason in a session that the next push runs the whole suite. */
 function warnFullPush({ session, reasons }) {
   const reason = reasons[0] ?? 'everything is selected';
-  const key = createHash('sha1').update(`${session}\n${reason}`).digest('hex');
+  const key = createHash('sha256').update(`${session}\n${reason}`).digest('hex');
   const marker = join(hookStateDirectory, `${HOOK_ID}.warned-${key}`);
   if (existsSync(marker)) return 'already-warned';
   writeFileSync(marker, reason);

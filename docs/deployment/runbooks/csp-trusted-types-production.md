@@ -17,10 +17,22 @@ into clinozy-fe. Source of truth for policy strings:
 
 ---
 
+## CSP violations in Sentry
+
+Nothing to set up: where `VITE_SENTRY_DSN` is set, the page reports what the enforced
+policy blocks as `CSP blocked <what> (<directive>)` (level `warning`, tag
+`csp_directive`). A new one right after a release usually means an origin missing from
+the policy; `inline` or an unknown origin with no release behind it may be an injection
+attempt — look at the page and the release on the event.
+
 ## CSP report URI
 
-1. Create a CSP ingest endpoint (Sentry → **Settings → Security Headers → CSP**,
-   or your SIEM).
+Optional, and never a third party's address (Sentry's CSP endpoint included): the
+browser's own report carries the full page address, sign-in codes, invitation tokens and
+patient searches among it. See
+[the security model](../../reference/security-model.md#content-security-policy-delivery).
+
+1. Create a collector of ours that drops query strings before it stores a report.
 2. Set `CSP_REPORT_URI` in the production GitHub Environment. The build writes it
    into the CSP header, so `config.js` cannot set it.
 3. Deploy and verify the build emits:
