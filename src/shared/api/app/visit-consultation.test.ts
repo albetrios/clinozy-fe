@@ -293,6 +293,26 @@ describe('whether a bill has it already (D3)', () => {
     ).toBe('ready');
   });
 
+  it('leaves a fee paid ahead on the day of a free visit to the visit it is for', () => {
+    const free = offeringRecord({ ...FEE, id: 'off_free', price: 0 });
+    const freeVisit = visit({
+      id: 'appt_free',
+      offeringId: free.id,
+      date: BOOKED_DAY,
+      status: 'completed',
+      checkedInAt: `${BOOKED_DAY}T05:00:00.000Z`,
+    });
+    const booking = visit({ offeringId: FEE.id });
+    expect(
+      ask({
+        booking,
+        bookings: [booking, freeVisit],
+        invoices: [bill('invc_ahead', [line(FEE.id)], { date: BOOKED_DAY })],
+        offerings: [FEE, free],
+      }).state,
+    ).toBe('billed');
+  });
+
   it('never asks for a third fee when the first of two was paid ahead', () => {
     const ahead = bill('invc_ahead', [line(FEE.id)], { date: DAY_BETWEEN });
     const later = bill('invc_later', [line(FEE.id)]);

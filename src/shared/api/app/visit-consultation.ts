@@ -75,19 +75,19 @@ export function consultationInvoiceParams(
   return { contactId: booking.contactId, dayTo: booking.date };
 }
 
-/** How many consultations an invoice bills; a Medical one none. */
-function consultationUnits(
+/** The consultations an invoice bills, one entry each, by offering; a Medical one none. */
+function consultationsOn(
   invoice: InvoiceRecord,
   consultationIds: ReadonlySet<string>,
-): number {
-  if (invoice.type === 'medical') return 0;
+): (string | null)[] {
+  if (invoice.type === 'medical') return [];
   return invoice.items
     .filter(
       ({ offeringId }) =>
         offeringId !== null &&
         (invoice.type === 'consultation' || consultationIds.has(offeringId)),
     )
-    .reduce((sum, line) => sum + line.qty, 0);
+    .flatMap((line) => Array.from({ length: line.qty }, () => line.offeringId));
 }
 
 /** When a visit was checked in; its slot for one completed without a check-in. */
@@ -120,18 +120,24 @@ function visitBilledBy(
     waiting,
     visits,
     asks,
+    offeringId,
   }: {
     waiting: readonly AppointmentRecord[];
     visits: readonly AppointmentRecord[];
     /** Whether a visit has a fee by today's price list: only those take one of another day. */
     asks: (visit: AppointmentRecord) => boolean;
+    /** The consultation the line bills. */
+    offeringId: string | null;
   },
 ): AppointmentRecord | undefined {
   const billedAt = Date.parse(invoice.createdAt);
   const thatDay = waiting.filter((visit) => visit.date === invoice.date);
-  // One that is free by now may have been charged then: it comes after those that ask.
+  // One that is free by now may have been charged then: its own consultation's line alone is its.
   const asking = thatDay.filter(asks);
-  const sameDay = asking.length > 0 ? asking : thatDay;
+  const sameDay =
+    asking.length > 0
+      ? asking
+      : thatDay.filter((visit) => visit.offeringId === offeringId);
   const here = sameDay.filter(
     (visit) => tookPlace(visit) && arrivedAt(visit) <= billedAt,
   );
@@ -178,13 +184,14 @@ function billingInvoice({
       a.seq - b.seq,
   );
   for (const invoice of oldestFirst) {
-    for (let left = consultationUnits(invoice, consultationIds); left > 0; left -= 1) {
+    for (const offeringId of consultationsOn(invoice, consultationIds)) {
       const billed = visitBilledBy(invoice, {
         waiting,
         visits,
         asks: (visit) => visit.id === booking.id || asksFee(visit, offerings),
+        offeringId,
       });
-      if (!billed) break;
+      if (!billed) continue;
       if (billed.id === booking.id) return invoice;
       waiting = waiting.filter((visit) => visit !== billed);
     }

@@ -902,6 +902,19 @@ describe('New treatment — the name of a session on a purchase', () => {
     });
   });
 
+  it('does not bring back a purchase the person cleared when words are added', async () => {
+    world.treatments = [treatmentRecord({ name: 'Underarm Peel', offeringId: PEEL_ID })];
+    world.packages = [paidPeel()];
+    const { user, drawer } = await openNew();
+    await user.click(purchaseChip(drawer) as HTMLElement);
+    await user.type(nameField(drawer), ' left');
+    // Still the listed treatment, billed on its own.
+    expect(await saveNew(user, drawer)).toMatchObject({
+      packageId: null,
+      offeringId: PEEL_ID,
+    });
+  });
+
   it('keeps a package picked by Quick fill after typing, and a renamed last session’s', async () => {
     world.packages = [patientPackage(), paidPeel()];
     const { user, drawer } = await openNew();

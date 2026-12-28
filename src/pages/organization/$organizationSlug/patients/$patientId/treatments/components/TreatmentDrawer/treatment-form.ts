@@ -298,8 +298,8 @@ export function continuesName(typed: string, name: string): boolean {
 
 /**
  * The treatment a typed name is: one on the clinic's list, or a purchase of the patient's, by its
- * exact name; else what the form was filled with, while the name only adds words to it and a
- * purchase pays for it; else none — a free name, spending nothing.
+ * exact name; else what the form was filled with, while the name only adds words to it; else none —
+ * a free name, spending nothing.
  */
 export function typedTreatment(
   typed: string,
@@ -318,7 +318,8 @@ export function typedTreatment(
   );
   const offeringId = offeringNamed(names, typed) ?? bought?.offeringId ?? null;
   const isAnother = offeringId !== null && offeringId !== filled?.offeringId;
-  if (!isAnother && filled?.packageId && continuesName(typed, filled.name)) return filled;
+  if (!isAnother && filled?.offeringId && continuesName(typed, filled.name))
+    return filled;
   return { offeringId, name: typed };
 }
 

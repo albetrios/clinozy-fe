@@ -194,7 +194,12 @@ function PackageField({
           form.setValue('name', next.name, { shouldDirty: true });
           form.setValue('offeringId', next.offeringId, { shouldDirty: true });
           form.setValue('packageId', next.packageId, { shouldDirty: true });
-          form.setValue('filled', next.filled);
+          // Cleared, words added later do not bring it back.
+          form.setValue('filled', {
+            name: next.filled?.name ?? next.name,
+            offeringId: next.offeringId,
+            packageId: next.packageId,
+          });
           form.setValue('sessionNumber', next.sessionNumber, { shouldDirty: true });
         }}
         clearable
