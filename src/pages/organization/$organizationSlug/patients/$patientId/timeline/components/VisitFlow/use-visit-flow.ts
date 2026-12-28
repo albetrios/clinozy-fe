@@ -55,6 +55,8 @@ import {
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 import { VISIT_FLOW_KEYS, VISIT_FLOW_NS } from './visit-flow.constants.ts';
 import {
+  isVisitBilled,
+  owingInvoices,
   repeatedSession,
   spendablePackage,
   type VisitBill,
@@ -115,7 +117,7 @@ export interface VisitFlowActions {
   createInvoice?: () => void;
   /** "Custom invoice" — the Invoice drawer for this patient (`payment:create`). */
   customInvoice?: () => void;
-  /** "Collect ₹X" — Receive payment against the visit's invoice while it owes (`payment:create`). */
+  /** "Collect ₹X" — Receive payment against the visit's invoice that owes (`payment:create`). */
   collect?: () => void;
 }
 
@@ -402,9 +404,9 @@ function useRecordActions({
 /**
  * Invoice and Collect (D156; `payment:create`): "Create invoice from visit" opens the Invoice
  * drawer on the visit's sessions still to bill (`?appointment=`) — "Nothing to bill" when it has
- * none — and "Custom invoice" on the patient alone, until the visit has its invoice; "Collect ₹X"
- * opens Receive payment against that invoice while it owes. Each drawer opens over the flow and
- * closes back into it.
+ * none — and "Custom invoice" on the patient alone, while something of the visit is still to bill;
+ * "Collect ₹X" opens Receive payment against the oldest of the visit's invoices that owes. Each
+ * drawer opens over the flow and closes back into it.
  */
 function useMoneyActions({
   visit,
@@ -427,23 +429,20 @@ function useMoneyActions({
         search: { type: 'clinic', patient: patientId, ...search },
       }),
     );
-  const { invoice } = bill;
-  if (invoice) {
-    return {
-      collect:
-        invoice.due > 0
-          ? () =>
-              void navigate(
-                appCommandNavigation('newReceipt', {
-                  organizationSlug,
-                  referrer,
-                  search: { patient: patientId, invoice: invoice.id },
-                }),
-              )
-          : undefined,
-    };
-  }
+  const [owing] = owingInvoices(bill);
+  const collect = owing
+    ? () =>
+        void navigate(
+          appCommandNavigation('newReceipt', {
+            organizationSlug,
+            referrer,
+            search: { patient: patientId, invoice: owing.id },
+          }),
+        )
+    : undefined;
+  if (bill.invoices.length > 0 && isVisitBilled(bill)) return { collect };
   return {
+    collect,
     createInvoice: () => {
       if (bill.toBill.length === 0) {
         notify.info(t(K.invoice.nothing));

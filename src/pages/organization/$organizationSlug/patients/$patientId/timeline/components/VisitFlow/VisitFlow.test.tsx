@@ -712,6 +712,58 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     });
   });
 
+  /** Two peels at the visit: the first billed on invoice #7, the second not billed yet. */
+  function secondTreatmentAfterABill(due: number) {
+    world.treatments = [
+      lastSession({
+        id: 'trt_second000000000000000',
+        appointmentId: APPOINTMENT_ID,
+        isBilled: false,
+        packageId: null,
+      }),
+      lastSession({
+        id: 'trt_today0000000000000000',
+        appointmentId: APPOINTMENT_ID,
+        isBilled: true,
+        packageId: PACKAGE_ID,
+      }),
+    ];
+    world.invoices = [
+      invoiceRecord({
+        id: 'invc_visit0000000000000000',
+        seq: 7,
+        due,
+        items: invoiceRecord().items.map((line) => ({
+          ...line,
+          treatmentIds: ['trt_today0000000000000000'],
+        })),
+      }),
+    ];
+  }
+
+  it('offers a second treatment for billing after a paid bill, never "Nothing due" (bug 1)', async () => {
+    secondTreatmentAfterABill(0);
+    const { user, router } = await openFlow();
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('1 item ready'));
+    expect(step('invoice')).not.toHaveAttribute('data-state', 'done');
+    expect(step('collect')).toHaveTextContent('Invoice the visit first');
+    expect(step('collect')).not.toHaveTextContent('Nothing due');
+    expect(screen.queryByTestId('visit-flow-collect')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('visit-flow-create-invoice'));
+    await waitFor(() =>
+      expect(shownLocation(router).search).toMatchObject({ appointment: APPOINTMENT_ID }),
+    );
+  });
+
+  it('still collects an unpaid first bill while a second treatment waits to be billed (bug 1)', async () => {
+    secondTreatmentAfterABill(500);
+    await openFlow();
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('1 item ready'));
+    expect(step('collect')).toHaveTextContent('₹ •••• due');
+    expect(screen.getByTestId('visit-flow-collect')).toBeInTheDocument();
+    expect(screen.getByTestId('visit-flow-create-invoice')).toBeInTheDocument();
+  });
+
   it('is done once the visit’s invoice is paid, and when a package covered every session', async () => {
     world.treatments = [
       lastSession({

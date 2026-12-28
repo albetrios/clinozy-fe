@@ -41,13 +41,14 @@ export function stepStates(
   return states;
 }
 
-/** What the visit has to bill, and the invoice that billed it (D156). */
+/** What the visit still has to bill, and the invoices that billed it (D156). */
 export interface VisitBill {
   /**
-   * The visit's invoice: one of the visit's day whose lines bill a session recorded at it — the
-   * server links a session to the line that bills it (`patient_treatment_ids`, B28).
+   * The visit's invoices, as the list has them: those of the visit's day whose lines bill a session
+   * recorded at it — the server links a session to the line that bills it
+   * (`patient_treatment_ids`, B28). A second treatment after the first bill makes a second one.
    */
-  invoice: InvoiceRecord | null;
+  invoices: InvoiceRecord[];
   /** The visit's sessions still to bill: of an offering, on no package (`is_billed` false). */
   toBill: TreatmentRecord[];
   /** Every session the visit billed came out of a package bought before: nothing to bill. */
@@ -56,7 +57,7 @@ export interface VisitBill {
 
 /**
  * The visit's bill from its sessions (done at its booking) and the patient's invoices of its day:
- * the invoice whose lines carry one of the sessions, the sessions still to bill, and whether a
+ * every invoice whose lines carry one of the sessions, the sessions still to bill, and whether a
  * package covered them all.
  */
 export function visitBill({
@@ -67,19 +68,28 @@ export function visitBill({
   invoices: readonly InvoiceRecord[];
 }): VisitBill {
   const ids = new Set(sessions.map((session) => session.id));
-  const invoice =
-    invoices.find((candidate) =>
-      candidate.items.some((line) => line.treatmentIds.some((id) => ids.has(id))),
-    ) ?? null;
+  const billed = invoices.filter((candidate) =>
+    candidate.items.some((line) => line.treatmentIds.some((id) => ids.has(id))),
+  );
   const toBill = sessions.filter((session) => session.isBilled === false);
   return {
-    invoice,
+    invoices: billed,
     toBill,
     covered:
-      invoice === null &&
+      billed.length === 0 &&
       toBill.length === 0 &&
       sessions.some((session) => session.isBilled === true),
   };
+}
+
+/** Whether the visit is billed: nothing left to bill, and an invoice or a package took it all. */
+export function isVisitBilled(bill: VisitBill): boolean {
+  return bill.toBill.length === 0 && (bill.invoices.length > 0 || bill.covered);
+}
+
+/** The visit's invoices that still owe — Collect takes them one at a time, the oldest first. */
+export function owingInvoices(bill: VisitBill): InvoiceRecord[] {
+  return bill.invoices.filter((invoice) => invoice.due > 0).sort((a, b) => a.seq - b.seq);
 }
 
 /**

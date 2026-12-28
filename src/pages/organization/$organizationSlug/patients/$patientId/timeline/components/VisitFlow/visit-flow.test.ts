@@ -5,7 +5,9 @@ import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import { invoiceRecord } from '@/tests/utils/payments-doubles.ts';
 
 import {
+  isVisitBilled,
   nextSessionNumber,
+  owingInvoices,
   rememberedSettings,
   repeatedSession,
   spendablePackage,
@@ -171,15 +173,51 @@ describe('visitBill (D156)', () => {
     const other = billing(['trt_other0000000000000000'], 'invc_other0000000000000000');
     const mine = billing([TODAY.id]);
     expect(visitBill({ sessions: [TODAY], invoices: [other, mine] })).toEqual({
-      invoice: mine,
+      invoices: [mine],
       toBill: [TODAY],
       covered: false,
     });
   });
 
+  it('keeps every invoice of the visit, so a second bill never hides its own due (bug 1)', () => {
+    const second = { ...TODAY, id: 'trt_second000000000000000', isBilled: true };
+    const paid = { ...billing([TODAY.id]), seq: 7, due: 0 };
+    const owing = {
+      ...billing([second.id], 'invc_second00000000000000'),
+      seq: 9,
+      due: 500,
+    };
+    const older = {
+      ...billing([second.id], 'invc_older000000000000000'),
+      seq: 8,
+      due: 40,
+    };
+    const bill = visitBill({
+      sessions: [{ ...TODAY, isBilled: true }, second],
+      invoices: [owing, older, paid],
+    });
+    expect(bill.invoices).toHaveLength(3);
+    expect(isVisitBilled(bill)).toBe(true);
+    expect(owingInvoices(bill).map((invoice) => invoice.seq)).toEqual([8, 9]);
+  });
+
+  it('is not billed while one session is still to bill, whatever was billed before (bug 1)', () => {
+    const bill = visitBill({
+      sessions: [
+        { ...TODAY, isBilled: true },
+        { ...TODAY, id: 'trt_second000000000000000' },
+      ],
+      invoices: [billing([TODAY.id])],
+    });
+    expect(bill.toBill.map((session) => session.id)).toEqual([
+      'trt_second000000000000000',
+    ]);
+    expect(isVisitBilled(bill)).toBe(false);
+  });
+
   it('lists the sessions still to bill while no invoice carries them', () => {
     expect(visitBill({ sessions: [TODAY], invoices: [billing([])] })).toEqual({
-      invoice: null,
+      invoices: [],
       toBill: [TODAY],
       covered: false,
     });
@@ -188,14 +226,14 @@ describe('visitBill (D156)', () => {
   it('is covered when a package bought before took every session; empty with none', () => {
     const onPackage = { ...TODAY, isBilled: true, packageId: PACKAGE.id };
     expect(visitBill({ sessions: [onPackage], invoices: [] })).toEqual({
-      invoice: null,
+      invoices: [],
       toBill: [],
       covered: true,
     });
     // A session of no offering bills nothing — and covers nothing.
     expect(visitBill({ sessions: [{ ...TODAY, isBilled: null }], invoices: [] })).toEqual(
       {
-        invoice: null,
+        invoices: [],
         toBill: [],
         covered: false,
       },

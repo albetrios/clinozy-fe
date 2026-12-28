@@ -205,8 +205,8 @@ export function TreatmentStep({
 
 /**
  * Step 4 (H:765; D156): "Create invoice from visit" — the Invoice drawer on the visit's sessions
- * still to bill, priced by the server there — and "Custom invoice", until the visit has its
- * invoice; nothing for a member who may not bill.
+ * still to bill, priced by the server there — and "Custom invoice", until everything of the visit
+ * is billed; nothing for a member who may not bill.
  */
 export function InvoiceStep({
   actions,
@@ -250,7 +250,7 @@ export function CollectStep({
   due,
   onCollect,
 }: {
-  /** What the visit's invoice still owes, as shown (masked with the file); null when nothing. */
+  /** What the invoice to collect next still owes, as shown (masked with the file); null when nothing. */
   due: string | null;
   onCollect: VisitFlowActions['collect'];
 }) {
