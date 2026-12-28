@@ -290,7 +290,7 @@ const GENERIC_SERVICES = [
 ].map((name) => ({ id: name, name }));
 
 /** Whether `typed` is still `name`, with or without whole words of the person's own after it. */
-export function continuesName(typed: string, name: string): boolean {
+function continuesName(typed: string, name: string): boolean {
   const [now, was] = [comparableName(typed), comparableName(name)];
   if (!was || !now.startsWith(was)) return false;
   return !/^[\p{L}\p{N}\p{M}]/u.test(now.slice(was.length));
