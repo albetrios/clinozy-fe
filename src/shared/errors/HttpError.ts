@@ -144,7 +144,8 @@ export function afterPartlySaved(error: unknown): unknown {
  */
 export function beforeAnythingSaved(error: unknown): unknown {
   if (!isHttpError(error)) return error;
-  const unanswered = error.status === 0 || GATEWAY_STATUSES.has(error.status);
+  // Below 400: no answer at all, or one that broke off after its head.
+  const unanswered = error.status < 400 || GATEWAY_STATUSES.has(error.status);
   return new HttpError(
     error.message,
     unanswered ? 0 : error.status,

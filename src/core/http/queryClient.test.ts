@@ -290,7 +290,8 @@ describe('readNow', () => {
           throw new HttpError('failed', status, '/x', 'GET');
         },
       }).catch((error: unknown) => isOutcomeUnknown(error));
-    expect(await Promise.all([0, 403, 503, 504].map(failing))).toEqual([
+    expect(await Promise.all([0, 200, 403, 503, 504].map(failing))).toEqual([
+      false,
       false,
       false,
       false,

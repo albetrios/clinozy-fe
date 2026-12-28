@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { fetchRecentContacts, searchContacts } from '@/shared/api/app/contacts-api.ts';
-import { fetchInvoiceTotals, listOpenInvoices } from '@/shared/api/app/invoices-api.ts';
+import {
+  fetchInvoiceTotals,
+  invoiceQueryKeys,
+  listOpenInvoices,
+} from '@/shared/api/app/invoices-api.ts';
 import { fetchPatient } from '@/shared/api/app/patients-api.ts';
 import {
   fetchPayment,
@@ -433,6 +438,64 @@ describe('ReceivePaymentDrawer — new (payments.md:95–110)', () => {
       ),
     );
   });
+
+  it.each([
+    { after: 'a rate limit', status: 429, cached: false, picked: false },
+    { after: 'a rate limit on a pick', status: 429, cached: false, picked: true },
+    { after: 'a lost answer over an old list', status: 0, cached: true, picked: false },
+    {
+      after: 'a lost answer over an old list on a pick',
+      status: 0,
+      cached: true,
+      picked: true,
+    },
+  ])(
+    'holds Record after $after: never an advance beside an open invoice',
+    async ({ status, cached, picked }) => {
+      const user = setUser();
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+      if (cached) {
+        const key = invoiceQueryKeys.every(
+          useOrganizationStore.getState().organizationId,
+          {
+            patientId: TEST_MONEY_PATIENT_ID,
+            status: ['unpaid', 'partial'],
+            oldestFirst: true,
+          },
+        );
+        queryClient.setQueryData(key, []);
+        await queryClient.invalidateQueries({ queryKey: key });
+      }
+      vi.mocked(listOpenInvoices).mockRejectedValue(
+        new HttpError(`HTTP ${status}`, status, '/app/invoices', 'GET'),
+      );
+      renderWithProviders(
+        <ReceivePaymentDrawer
+          open
+          mode="create"
+          prefill={picked ? {} : { patient: TEST_MONEY_PATIENT_ID }}
+          onClose={vi.fn()}
+        />,
+        { queryClient },
+      );
+      if (picked) await pick(user, KAVYA);
+      const retry = await screen.findByTestId(`${D}-invoice-retry`);
+      expect(part('save')).toBeDisabled();
+      vi.mocked(listOpenInvoices).mockResolvedValue(OPEN);
+      await user.click(retry);
+      await waitFor(() => expect(part('save')).toBeEnabled());
+      await user.click(part('save'));
+      await waitFor(() =>
+        expect(receivePayment).toHaveBeenCalledWith(
+          expect.objectContaining({
+            input: expect.objectContaining({ invoiceId: OPEN[0]?.id }),
+          }),
+        ),
+      );
+    },
+  );
 
   it('says so when the invoice was paid meanwhile (409 more_than_due), keeping the drawer', async () => {
     const user = setUser();
