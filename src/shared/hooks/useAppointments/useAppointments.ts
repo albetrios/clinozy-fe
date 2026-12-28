@@ -313,43 +313,31 @@ function bookedToast(row: AppointmentRow, slot: { day: string; time: string }): 
   return appText(KEYS.toasts.bookedOnly, values);
 }
 
-/** Who a new booking is for, and its fields. */
-export type AppointmentCreateVars = AppointmentCreateInput;
+/** What a booking sends: a new one's fields, or the booking a Copy starts from and its new slot. */
+export type AppointmentBookVars =
+  | { kind: 'new'; input: AppointmentCreateInput }
+  | { kind: 'copy'; appointmentId: string; date: string; startTime: string };
 
 /**
- * Book — not optimistic (the form shows "Saving…"): "Booked #2870 · <day> <time> · confirm
+ * Book — a new booking (`POST /app/appointments`), or a Copy or Rebook as is (`POST …/copy`). One
+ * hook for both: a Copy edited after a lost answer goes out as a new booking, and is still the
+ * same one. Not optimistic (the form shows "Saving…"): "Booked #2870 · <day> <time> · confirm
  * request sent on WhatsApp" when the server sent one. The list stays where it is (D28).
  */
-export function useCreateAppointment(
-  options: CrudMutationOptions<AppointmentRow, AppointmentCreateVars> = {},
+export function useBookAppointment(
+  options: CrudMutationOptions<AppointmentRow, AppointmentBookVars> = {},
 ) {
   const slotLabel = useAppointmentSlotLabel();
   const refreshTasks = useRefreshTasksAfterRules();
-  return useAppMutation<AppointmentRow, AppointmentCreateVars>({
-    mutationFn: (input, action) => createAppointment({ input, ...action }),
+  return useAppMutation<AppointmentRow, AppointmentBookVars>({
+    mutationFn: (vars, action) => {
+      if (vars.kind === 'new') return createAppointment({ input: vars.input, ...action });
+      const { appointmentId, date, startTime } = vars;
+      return copyAppointment({ appointmentId, date, startTime, ...action });
+    },
     invalidateKeys: APPOINTMENT_WRITE_KEYS,
     successMessage: (row) => bookedToast(row, slotLabel(row.date, row.startTime)),
-    ...withTaskRulesRefresh(options, refreshTasks),
-  });
-}
-
-/** What a Copy or Rebook sends: the booking it starts from and the new slot. */
-export interface AppointmentCopyVars {
-  appointmentId: string;
-  date: string;
-  startTime: string;
-}
-
-/** Copy or Rebook (`POST …/copy`) — the same toast as a booking. */
-export function useCopyAppointment(
-  options: CrudMutationOptions<AppointmentRow, AppointmentCopyVars> = {},
-) {
-  const slotLabel = useAppointmentSlotLabel();
-  const refreshTasks = useRefreshTasksAfterRules();
-  return useAppMutation<AppointmentRow, AppointmentCopyVars>({
-    mutationFn: (vars, action) => copyAppointment({ ...vars, ...action }),
-    invalidateKeys: APPOINTMENT_WRITE_KEYS,
-    successMessage: (row) => bookedToast(row, slotLabel(row.date, row.startTime)),
+    oneRecord: true,
     ...withTaskRulesRefresh(options, refreshTasks),
   });
 }
@@ -364,6 +352,19 @@ export interface AppointmentUpdateVars {
 const movedBy = ({ appointment }: AppointmentUpdateVars, row: AppointmentRow) =>
   row.date !== appointment.date || row.startTime !== appointment.startTime;
 
+/** What a saved edit says: "#2861 moved to <day> <time> …" when the slot moved, else "#2861 updated". */
+export function useAppointmentSavedText() {
+  const slotLabel = useAppointmentSlotLabel();
+  return (row: AppointmentRow, vars: AppointmentUpdateVars): string => {
+    const id = displayId.appointment(row.seq);
+    if (!movedBy(vars, row)) return appText(KEYS.toasts.updated, { id });
+    const values = { id, ...slotLabel(row.date, row.startTime) };
+    return row.reminder === 'confirm_requested'
+      ? appText(KEYS.toasts.moved, values)
+      : appText(KEYS.toasts.movedOnly, values);
+  };
+}
+
 /**
  * Save an edit — not optimistic, refused when someone saved the booking meanwhile
  * (`409 record_changed`): "#2861 moved to <day> <time> · confirm request queued" when the slot
@@ -372,7 +373,7 @@ const movedBy = ({ appointment }: AppointmentUpdateVars, row: AppointmentRow) =>
 export function useUpdateAppointment(
   options: CrudMutationOptions<AppointmentRow, AppointmentUpdateVars> = {},
 ) {
-  const slotLabel = useAppointmentSlotLabel();
+  const savedText = useAppointmentSavedText();
   const refreshTasks = useRefreshTasksAfterRules();
   return useAppMutation<AppointmentRow, AppointmentUpdateVars>({
     mutationFn: ({ appointment, fields }, action) =>
@@ -383,14 +384,7 @@ export function useUpdateAppointment(
         ...action,
       }),
     invalidateKeys: APPOINTMENT_WRITE_KEYS,
-    successMessage: (row, vars) => {
-      const id = displayId.appointment(row.seq);
-      if (!movedBy(vars, row)) return appText(KEYS.toasts.updated, { id });
-      const values = { id, ...slotLabel(row.date, row.startTime) };
-      return row.reminder === 'confirm_requested'
-        ? appText(KEYS.toasts.moved, values)
-        : appText(KEYS.toasts.movedOnly, values);
-    },
+    successMessage: savedText,
     ...withTaskRulesRefresh(options, refreshTasks),
   });
 }

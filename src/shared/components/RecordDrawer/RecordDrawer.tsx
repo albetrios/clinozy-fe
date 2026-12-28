@@ -427,6 +427,7 @@ function useDrawerActions(
   if (!props.open && attempted) setAttempted(false);
   const { guardDialog, confirmDiscard } = useUnsavedChangesGuard({
     when: props.open && Boolean(props.dirty) && !props.readOnly && !saving,
+    hold: props.open && saving,
   });
 
   const requestClose = () => {

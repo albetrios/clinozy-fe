@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { errorMock } = vi.hoisted(() => ({ errorMock: vi.fn() }));
 vi.mock('@/shared/notify/index.ts', () => ({
-  notify: { success: vi.fn(), error: errorMock, warning: vi.fn(), info: vi.fn() },
+  notify: {
+    success: vi.fn(),
+    error: errorMock,
+    warning: vi.fn(),
+    info: vi.fn(),
+    dismiss: vi.fn(),
+  },
 }));
 
 import { HttpError } from '@/shared/errors/HttpError.ts';
@@ -124,7 +130,7 @@ describe('useDrawerSave', () => {
     await act(() => result.current.drawer.save());
 
     expect(onConflict).not.toHaveBeenCalled();
-    expect(result.current.drawer.saveState).toBe('failed');
+    expect(result.current.drawer.saveState).toBe('unsure');
   });
 
   it("a 400 puts the server's messages on the form's fields and opens the first", async () => {

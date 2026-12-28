@@ -244,9 +244,9 @@ export function useInvoiceSave({
   const { t } = useTranslation(INVOICE_DRAWER_NS);
   const formatPaise = usePaiseFormat();
   const formatRupees = useRupeeFormat();
-  const create = useCreateInvoice({ notifyOnError: false });
+  const create = useCreateInvoice({ oneRecord: true, notifyOnError: false });
   const update = useUpdateInvoice({ notifyOnError: false });
-  const createContact = useCreateContact({ notifyOnError: false });
+  const createContact = useCreateContact({ oneRecord: true, notifyOnError: false });
   const rows = form.getValues('items');
 
   const check = (

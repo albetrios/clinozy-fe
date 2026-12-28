@@ -19,6 +19,8 @@ vi.mock('@/core/http/fetch-client.ts', () => ({
   }),
 }));
 
+import { onlineManager } from '@tanstack/react-query';
+
 import { platformConfig } from '@/core/config/env.ts';
 import { reportError } from '@/shared/errors/errorHandler.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
@@ -39,6 +41,18 @@ describe('queryClient', () => {
   it('is a QueryClient instance', () => {
     expect(queryClient).toBeDefined();
     expect(queryClient.getDefaultOptions).toBeDefined();
+  });
+
+  it('fails a write at once when offline instead of pausing it (bug 70)', async () => {
+    onlineManager.setOnline(false);
+    try {
+      const write = queryClient.getMutationCache().build(queryClient, {
+        mutationFn: () => Promise.reject(new TypeError('Failed to fetch')),
+      });
+      await expect(write.execute(undefined)).rejects.toThrow('Failed to fetch');
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('query cache onError reports non-401 errors', () => {

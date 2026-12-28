@@ -10,10 +10,18 @@ import {
 
 import { UNSAVED_CHANGES_KEYS, UNSAVED_CHANGES_NS } from './unsaved-changes.constants.ts';
 
+/** The browser's own steps through its history, as the router names them. */
+const HISTORY_STEPS: ReadonlySet<string> = new Set(['BACK', 'FORWARD', 'GO']);
+
 /** Options of {@link useUnsavedChangesGuard}: when to guard, and the prompt's copy. */
 export interface UseUnsavedChangesGuardOptions {
   /** When true, in-app navigation, tab close and `confirmDiscard` ask first. */
   when: boolean;
+  /**
+   * A save runs: the browser's Back and Forward stay put without asking, and closing the tab
+   * asks. Navigation the app starts goes through — the save closes its own surface that way.
+   */
+  hold?: boolean;
   /** Prompt title; defaults to the shared "Discard changes?" copy. */
   title?: string;
   /** Prompt body; defaults to the shared copy. */
@@ -45,6 +53,7 @@ export interface UseUnsavedChangesGuardOptions {
  */
 export function useUnsavedChangesGuard({
   when,
+  hold = false,
   title,
   description,
   confirmLabel,
@@ -53,28 +62,35 @@ export function useUnsavedChangesGuard({
 }: UseUnsavedChangesGuardOptions) {
   const { t } = useTranslation(UNSAVED_CHANGES_NS);
   const whenRef = useRef(when);
+  const holdRef = useRef(hold);
   const discardedRef = useRef(false);
   const [pendingExit, setPendingExit] = useState<(() => void) | null>(null);
 
   useLayoutEffect(() => {
     whenRef.current = when;
+    holdRef.current = hold;
     // A discard only covers the exit it confirmed: once the surface is clean
     // again (closed, saved or reset) the next change is guarded afresh.
     if (!when) discardedRef.current = false;
-  }, [when]);
+  }, [when, hold]);
 
-  const shouldBlockFn = useCallback(
-    () => whenRef.current && !discardedRef.current && !isConfirmedWriteRunning(),
-    [],
-  );
+  const shouldBlockFn = useCallback(({ action }: { action: string }) => {
+    if (holdRef.current) return HISTORY_STEPS.has(action);
+    return whenRef.current && !discardedRef.current && !isConfirmedWriteRunning();
+  }, []);
 
   const { proceed, reset, status } = useBlocker({
     shouldBlockFn,
     withResolver: true,
-    enableBeforeUnload: when,
+    enableBeforeUnload: when || hold,
   });
 
-  const routeBlocked = status === 'blocked';
+  const stopped = status === 'blocked';
+  // Held, not asked: the step is dropped at once, and the surface stays as it is.
+  useEffect(() => {
+    if (stopped && hold) reset?.();
+  }, [stopped, hold, reset]);
+  const routeBlocked = stopped && !hold;
   const open = routeBlocked || pendingExit !== null;
 
   const confirmDiscard = useCallback((exit: () => void) => {

@@ -218,6 +218,7 @@ function useFormSave(
     row: state.row ?? null,
     source: state.mode === 'create' ? state.source : undefined,
     branchId: state.branchId,
+    draft: state.draft,
     onProblem: (problem) => {
       if (problem === 'doctor') ui.setOpenStep('details');
       else if ((problem === 'slot' || problem === 'passed') && !state.locked) {
@@ -296,7 +297,7 @@ function AppointmentFormSession(props: SessionProps) {
         saveState={saveState}
         saveDisabled={state.edit && !state.dirty}
         saveIncomplete={!draftComplete(draft)}
-        dirty={state.mode !== 'create' && state.dirty}
+        dirty={state.dirty}
       >
         <TooltipProvider>
           {state.started ? (

@@ -4,10 +4,13 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
+import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
+import i18n from '@/lib/i18n/i18n.ts';
 import { isStepUpRequiredError } from '@/shared/api/step-up-api.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
+import { isEarlierSaveLanded, isRecordChanged } from '@/shared/errors/HttpError.ts';
 import { ORGANIZATION_READ_ONLY_REASON } from '@/shared/errors/map-frontend-error.ts';
 import { notify, type NotifyOptions } from '@/shared/notify/index.ts';
 import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
@@ -69,7 +72,8 @@ export interface WriteReportOptions {
  * The user action a write belongs to, handed to `mutationFn` as its second argument. Its
  * `idempotencyKey` is the same for every attempt at the same write — the same variables, until
  * one succeeds — so a "Retry save" after a dropped answer replays clinozy-be's first answer
- * instead of acting twice; different variables are a different action with a new key.
+ * instead of acting twice; different variables are a different action with a new key, unless the
+ * hook makes one record ({@link AppMutationOptions.oneRecord}).
  */
 export interface MutationAction {
   idempotencyKey: string;
@@ -95,6 +99,14 @@ export interface AppMutationOptions<TData, TVars, TCache = unknown, TRow = unkno
    * where each confirmation refers to a different thing.
    */
   toastId?: string | number;
+  /**
+   * This hook makes a record (a receipt, a booking): after a failed attempt the next one is the
+   * same record corrected, whatever its values, and keeps the key until one succeeds. When the
+   * first attempt had landed although its answer was lost, clinozy-be then refuses the corrected
+   * one (`isEarlierSaveLanded`) instead of making a second record. Not for a hook whose calls act
+   * on different records.
+   */
+  oneRecord?: boolean;
   /** Extra success side effect (e.g. close a dialog). Runs once the write lands. */
   onSuccess?: (data: TData, vars: TVars) => void | Promise<void>;
   /** Optimistically patch a cached list; rolled back automatically on error. */
@@ -244,7 +256,18 @@ export function useAppMutation<
    * so a retry after a refusal runs again). Variables with no stable text form get a key per call.
    */
   const actionKeysRef = useRef(new Map<string, string>());
+  /** `oneRecord`: the key of the attempt that failed last, for the next one to take over. */
+  const failedKeyRef = useRef<string | null>(null);
+  /** Reads again what a stale refusal found behind the server — run when the form closes. */
+  const behindRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => behindRef.current?.(), []);
   const actionFor = (vars: TVars): MutationAction => {
+    const failedKey = failedKeyRef.current;
+    if (failedKey !== null) {
+      // Taken, not shared: a second record started beside this retry gets its own key.
+      failedKeyRef.current = null;
+      return { idempotencyKey: failedKey };
+    }
     const key = variablesKey(vars);
     if (key === null) return { idempotencyKey: crypto.randomUUID() };
     let idempotencyKey = actionKeysRef.current.get(key);
@@ -254,8 +277,59 @@ export function useAppMutation<
     }
     return { idempotencyKey };
   };
+  const refetchKeys = () => {
+    behindRef.current = null;
+    for (const queryKey of options.invalidateKeys ?? []) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
+  /**
+   * What a refusal says about the cache. Someone else saved first (`record_changed`): the cached
+   * record is marked old, not read again yet — a form still open must not take the newer version
+   * under the person's text, or the next save would overwrite the other change unseen. The
+   * returned "Reload" reads it, or the form's close does. The record moved on, or this form's
+   * earlier attempt had landed after all: the lists are read again at once.
+   */
+  const catchUpAfter = (error: unknown): (() => void) | null => {
+    if (isRecordChanged(error)) {
+      for (const queryKey of options.invalidateKeys ?? []) {
+        void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
+      }
+      behindRef.current = refetchKeys;
+      return options.invalidateKeys?.length ? refetchKeys : null;
+    }
+    // A screen that words the refusal itself refreshes what it shows too.
+    const movedOn =
+      options.notifyOnError !== false &&
+      apiErrorReason(error) === 'transition_not_allowed';
+    if (movedOn || isEarlierSaveLanded(error)) refetchKeys();
+    return null;
+  };
+  /**
+   * Put the pre-mutation snapshots back after a failure, and read them again: a snapshot may be
+   * older than the refetch `onMutate` cancelled.
+   */
+  const rollBack = (context: OptimisticContext | undefined) => {
+    const restored: [QueryKey, unknown][] = [];
+    if (context?.kind === 'many') restored.push(...context.snapshots);
+    else if (context?.kind === 'single' && optimistic) {
+      restored.push([optimistic.queryKey, context.previous]);
+    }
+    for (const [key, data] of restored) {
+      queryClient.setQueryData(key, data);
+      void queryClient.invalidateQueries({ queryKey: key, exact: true });
+    }
+  };
   const mutation = useMutation<TData, Error, TVars, OptimisticContext | undefined>({
-    mutationFn: (vars) => options.mutationFn(vars, actionFor(vars)),
+    mutationFn: async (vars) => {
+      const action = actionFor(vars);
+      try {
+        return await options.mutationFn(vars, action);
+      } catch (error) {
+        if (options.oneRecord) failedKeyRef.current = action.idempotencyKey;
+        throw error;
+      }
+    },
     onMutate: async (vars) => {
       if (optimisticInfinite) {
         // Cancel in-flight refetches so they can't clobber the optimistic patch.
@@ -301,9 +375,12 @@ export function useAppMutation<
       return undefined;
     },
     onSuccess: async (data, vars) => {
+      behindRef.current = null;
       // The action is done: the same variables again are a new action with a new key.
       const doneKey = variablesKey(vars);
-      if (doneKey !== null) actionKeysRef.current.delete(doneKey);
+      // One record: the values tried before it landed belong to the same finished action.
+      if (options.oneRecord) actionKeysRef.current.clear();
+      else if (doneKey !== null) actionKeysRef.current.delete(doneKey);
       // Marked stale synchronously, refetched in the background. Awaiting
       // `invalidateQueries` waits for every active observer to finish refetching
       // — and `isPending` stays true for all of it, so a button bound to it
@@ -323,24 +400,28 @@ export function useAppMutation<
       await options.onSuccess?.(data, vars);
     },
     onError: (error, _vars, context) => {
-      // Restore the pre-mutation snapshot(s) before surfacing the error.
-      if (context?.kind === 'many') {
-        for (const [key, data] of context.snapshots) {
-          queryClient.setQueryData(key, data);
-        }
-      } else if (context?.kind === 'single' && optimistic) {
-        queryClient.setQueryData(optimistic.queryKey, context.previous);
-      }
+      rollBack(context);
       // Refused because the clinic's plan went read-only: me/context says so
       // too by now, so read it again and the shell's plan notice shows beside
       // the toast instead of a minute later.
       if (apiErrorReason(error) === ORGANIZATION_READ_ONLY_REASON) {
         void queryClient.invalidateQueries({ queryKey: meContextQueryKey });
       }
+      const reload = catchUpAfter(error);
       // Step-up-required is a flow signal, not a user-facing failure — the
       // caller opens the StepUpDialog and retries, so a toast would be noise.
       if (options.notifyOnError !== false && !isStepUpRequiredError(error)) {
-        notifyError(error, ...toastArgs(options.toastId));
+        if (reload) {
+          notifyError(error, {
+            ...toastArgs(options.toastId)[0],
+            action: {
+              label: i18n.t(ERRORS_KEYS.api.reload, { ns: ERRORS_NS }),
+              onClick: reload,
+            },
+          });
+        } else {
+          notifyError(error, ...toastArgs(options.toastId));
+        }
       }
     },
   });

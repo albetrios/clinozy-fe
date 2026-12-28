@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import type { AppBranch } from '@/shared/api/app/branches-contracts.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
@@ -36,6 +35,9 @@ import { useBranchSave } from './use-branch-save.ts';
 
 const NISHA = 'mem_nisha0000000000000000';
 const ARJUN = 'mem_arjun0000000000000000';
+
+/** When someone else saved the branch. */
+const LATER = '2026-09-03T05:00:00.000Z';
 
 const refusal = (status: number, error: Record<string, unknown>) =>
   new HttpError(`HTTP ${status}`, status, '/api/v1/app/branches', 'POST', { error });
@@ -76,6 +78,7 @@ describe('useBranchSave — the branch drawer’s save', () => {
   }) {
     const onStep = vi.fn();
     const onDone = vi.fn();
+    const edited = branch ? { branch, teamIds: before } : null;
     const view = renderHook(
       () => {
         const form = useForm<BranchFormValues>({ defaultValues: values });
@@ -83,8 +86,7 @@ describe('useBranchSave — the branch drawer’s save', () => {
           form,
           drawer: useBranchSave({
             form,
-            branch,
-            before,
+            edited,
             members: [],
             presetOf: () => null,
             onStep,
@@ -245,12 +247,21 @@ describe('useBranchSave — the branch drawer’s save', () => {
       expect(notifyMock.warning).toHaveBeenCalledOnce();
     });
 
-    it('offers Reload for a stale save, which reads every branch again', async () => {
+    it('a stale save offers Reload: the form shows what was saved, and the next save goes against it', async () => {
       const branch = appBranch();
-      vi.mocked(api.patch).mockRejectedValue(
-        refusal(409, { reason: 'record_changed', detail: 'Changed by usr_x' }),
+      vi.mocked(api.patch)
+        .mockRejectedValueOnce(
+          refusal(409, { reason: 'record_changed', detail: 'Changed by usr_x' }),
+        )
+        .mockResolvedValueOnce({ data: branchWireRow() });
+      vi.mocked(api.get).mockImplementation((path: string) =>
+        Promise.resolve({
+          data:
+            path === '/app/branches'
+              ? [branchWireRow({ area: 'Althan', updated_at: LATER })]
+              : [],
+        } as never),
       );
-      const invalidate = vi.spyOn(client, 'invalidateQueries');
       const { result } = render({ branch, values: branchFormOf(branch, []) });
 
       await act(() => result.current.drawer.save());
@@ -264,9 +275,17 @@ describe('useBranchSave — the branch drawer’s save', () => {
       );
       expect(options.id).toBe('branch-save-failed');
       expect(options.action.label).toBe('Reload');
-      invalidate.mockClear();
-      options.action.onClick();
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: branchQueryKeys.all });
+      // Until then nothing moves under the person's text.
+      expect(result.current.form.getValues('area')).toBe('Vesu');
+
+      act(() => options.action.onClick());
+      await vi.waitFor(() =>
+        expect(result.current.form.getValues('area')).toBe('Althan'),
+      );
+      await act(() => result.current.drawer.save());
+      expect(vi.mocked(api.patch).mock.lastCall?.[1]).toMatchObject({
+        body: { area: 'Althan', expected_updated_at: LATER },
+      });
     });
 
     it('opens the step of a field the server refused — the hours on Contact', async () => {

@@ -51,7 +51,7 @@ export interface UseNewTaskSaveOptions {
  * (`RecordDrawer`).
  */
 export function useNewTaskSave({ form, fields, onField, onDone }: UseNewTaskSaveOptions) {
-  const create = useCreateTask({ notifyOnError: false });
+  const create = useCreateTask({ oneRecord: true, notifyOnError: false });
   return useDrawerSave<NewTaskForm, TaskRecord>({
     form,
     fieldOrder: NEW_TASK_FIELD_ORDER,

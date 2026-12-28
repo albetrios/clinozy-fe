@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { isolateValues } from '@/lib/bidi-isolate.ts';
 import {
+  allowedNext,
   APPOINTMENT_FORM_CANCEL_REASONS,
   type AppointmentFormCancelReason,
   cancelReasonToContract,
@@ -44,6 +45,7 @@ import {
   detailsDone,
   rescheduleNote,
   slotDone,
+  statusBeforePick,
   type WhoDraft,
 } from './appointment-form-model.ts';
 import { cancelReasonText, rescheduledText } from './appointment-form-words.ts';
@@ -108,6 +110,8 @@ function useWhoActions(state: AppointmentFormState) {
     const contact = await queryClient.query({
       queryKey: contactQueryKeys.one(organizationId, contactId),
       queryFn: () => fetchContact(contactId),
+      // Every other field goes back as read, so it is read now — never a five-minute-old copy.
+      staleTime: 0,
     });
     const value = contactValueOf(contact);
     const [primary, ...others] = value.phones;
@@ -169,12 +173,12 @@ export function StatusBlock({
   const restore = useReinstateAppointment();
   const { draft, canEdit } = state;
   const canRestore = restoreGuard(row, { now: new Date(), canEdit }).allowed;
-  const cancellable =
-    canEdit && !['cancelled', 'completed', 'no_show'].includes(row.status);
+  // Offered only while the server takes it: never after check-in (the one transition table).
+  const cancellable = canEdit && allowedNext(row.status).includes('cancelled');
   const note = rescheduleNote(draft, state.saved);
   return (
     <VisitStatusSection
-      saved={row.status}
+      saved={state.saved ? statusBeforePick(draft, state.saved) : row.status}
       draft={draft.status}
       date={draft.date ?? row.date}
       today={state.today}

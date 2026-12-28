@@ -240,7 +240,7 @@ function UseBody({
   const [mode, setMode] = useState<QuantityMode>('unit');
   const [quantity, setQuantity] = useState('1');
   const [usedFor, setUsedFor] = useState<string | null>(null);
-  const log = useLogStockMovement({ notifyOnError: false });
+  const log = useLogStockMovement({ oneRecord: true, notifyOnError: false });
   const refusal = useMovementRefusal();
 
   const qtyMilli = quantityMilliOf(quantity, mode, item);

@@ -58,6 +58,10 @@
     "http503": "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
     "reload": "Recarregar",
     "recordChanged": "Outra pessoa salvou isto nesse meio-tempo. Recarregue para ver as alterações dela e depois refaça as suas.",
+    "recordChangedSinceTry": "Isto mudou depois que você abriu, talvez por um salvamento seu anterior. Recarregue para conferir e depois refaça suas alterações.",
+    "unanswered": "A conexão caiu antes da resposta. Confira se deu certo antes de tentar de novo.",
+    "notSent": "Você está offline, então isto não foi salvo. Tente de novo quando a conexão voltar.",
+    "earlierSaveLanded": "Seu primeiro salvamento deu certo, então este não foi adicionado. Feche e abra o registro salvo para alterá-lo.",
     "reasons": {
       "missingPermission": "Você não tem permissão para fazer isso. Peça ao proprietário da clínica ou a um administrador.",
       "ownerMembershipFixed": "Não é possível alterar as funções e o status do proprietário da clínica. Transfira a propriedade primeiro.",
@@ -72,7 +76,8 @@
       "organizationReadOnly": "Somente leitura — o plano desta clínica não está ativo. Escolha um plano para fazer alterações.",
       "subscriptionNotPastDue": "Este plano não tem pagamento em atraso.",
       "noOpenInvoice": "Não há fatura em aberto para pagar.",
-      "defaultCardInUse": "Seu plano é cobrado neste cartão. Torne outro cartão o padrão e depois remova este."
+      "defaultCardInUse": "Seu plano é cobrado neste cartão. Torne outro cartão o padrão e depois remova este.",
+      "transitionNotAllowed": "O status do registro mudou nesse meio-tempo, então isto não é mais possível. Agora aparece a situação atual."
     }
   },
   "frontend": {

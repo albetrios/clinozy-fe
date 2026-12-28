@@ -307,7 +307,7 @@ function MovementSession({
   const values = useFormValues(form);
   const { isDirty } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>('movement');
-  const log = useLogStockMovement({ notifyOnError: false });
+  const log = useLogStockMovement({ oneRecord: true, notifyOnError: false });
   const refusal = useMovementRefusal();
 
   const qtyMilli = quantityMilliOf(values.quantity, values.mode, item);

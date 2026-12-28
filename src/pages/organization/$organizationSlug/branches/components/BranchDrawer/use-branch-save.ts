@@ -1,19 +1,27 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Role } from '@/shared/api/app/app-schema.ts';
-import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import type { AppBranch } from '@/shared/api/app/branches-contracts.ts';
+import { branchListKey, fetchBranches } from '@/shared/api/app/branches-manage-api.ts';
+import { fetchAllMembers } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
+import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
+import {
+  type EditingRecordRead,
+  useEditingRecord,
+} from '@/shared/hooks/useEditingRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { BRANCHES_KEYS, BRANCHES_NS } from '../../branches.constants.ts';
 import { useSaveBranch } from '../../hooks/useBranchWrites/index.ts';
 import {
   type BranchDrawerStepId,
+  branchFormOf,
   type BranchFormValues,
   branchSaveOf,
   isBranchEmailInvalid,
@@ -69,17 +77,28 @@ const SERVER_FIELDS: Readonly<Record<string, BranchField>> = {
   defaultPharmacistMembershipId: 'defaults',
 };
 
+/** Whether a member of the Team works at a branch now — the drawer's own rule for its people. */
+const teamAtBranch = (
+  member: Pick<TeamMember, 'status' | 'branchIds'>,
+  branchId: string,
+) => member.status === 'active' && member.branchIds.includes(branchId);
+
 /** What a save ended with: a branch added, or one saved — by its name. */
 export type BranchSaveOutcome =
   { kind: 'added'; name: string } | { kind: 'saved'; name: string };
 
+/** The branch an edit saves against, with who works there — both as the form last read them. */
+export interface EditedBranch {
+  branch: AppBranch;
+  /** The team is written only when the form's differs from it. */
+  teamIds: readonly string[];
+}
+
 /** Options of {@link useBranchSave}. */
 export interface UseBranchSaveOptions {
   form: UseFormReturn<BranchFormValues>;
-  /** The branch an edit saves; null for a new one. */
-  branch: AppBranch | null;
-  /** Who worked here when the drawer opened — the team is written only when it changed. */
-  before: readonly string[];
+  /** The branch an edit opened on; null for a new one. */
+  edited: EditedBranch | null;
   /** The Team, to keep each default on the team with the role. */
   members: readonly TeamMember[];
   /** The preset a role is — who may be each default. */
@@ -90,18 +109,53 @@ export interface UseBranchSaveOptions {
 }
 
 /**
+ * How an Edit branch drawer reads its branch and team again after someone else's save (the
+ * toast's "Reload"): both lists, past the cache, so the table behind the drawer follows.
+ */
+const readEditedBranch =
+  (queryClient: QueryClient) =>
+  (
+    { branch }: EditedBranch,
+    organizationId: string | null,
+  ): EditingRecordRead<EditedBranch> => ({
+    queryKey: [...branchListKey(), 'editing', branch.id],
+    queryFn: async () => {
+      const [branches, members] = await Promise.all([
+        queryClient.query({
+          queryKey: branchListKey(),
+          queryFn: fetchBranches,
+          staleTime: 0,
+        }),
+        queryClient.query({
+          queryKey: orgQueryKeys.membersAll(organizationId),
+          queryFn: fetchAllMembers,
+          staleTime: 0,
+        }),
+      ]);
+      const fresh = branches.find((row) => row.id === branch.id);
+      if (!fresh) throw new HttpError('Branch not found', 404, '/app/branches', 'GET');
+      return {
+        branch: fresh,
+        teamIds: members
+          .filter((member) => teamAtBranch(member, fresh.id))
+          .map((member) => member.id),
+      };
+    },
+  });
+
+/**
  * The branch drawer's save on the shared drawer save (KICKOFF §6.12 Branch
  * drawer, §6.0 States): checks first — a six-digit PIN code, a phone of ten
  * digits, an email that reads as one — then `saveBranch`. "A branch called Vesu
  * already exists" (409) outlines Name; someone else's save
  * first (409 `record_changed`) offers Reload; a refused field opens its step; a
- * dropped connection keeps the draft with "Retry save". One toast on success:
+ * dropped connection keeps the draft with "Retry save". The save goes against the branch the form
+ * was read from, never a copy refreshed behind it, so nobody's change is overwritten unseen. One toast on success:
  * "Vesu branch added" / "Vesu saved".
  */
 export function useBranchSave({
   form,
-  branch,
-  before,
+  edited: opened,
   members,
   presetOf,
   onStep,
@@ -110,6 +164,12 @@ export function useBranchSave({
   const { t } = useTranslation(BRANCHES_NS);
   const queryClient = useQueryClient();
   const saveBranch = useSaveBranch();
+  const { record: edited, reload } = useEditingRecord({
+    record: opened,
+    form,
+    formOf: ({ branch, teamIds }) => branchFormOf(branch, teamIds),
+    read: readEditedBranch(queryClient),
+  });
 
   return useDrawerSave<BranchFormValues, BranchSaveOutcome>({
     form,
@@ -142,7 +202,7 @@ export function useBranchSave({
       onStep('place');
       notify.warning(message);
     },
-    onStale: () => void queryClient.invalidateQueries({ queryKey: branchQueryKeys.all }),
+    onStale: edited ? () => void reload() : undefined,
     onField: (field) => onStep(FIELD_STEPS[field as BranchField]),
     write: async () => {
       const values = form.getValues();
@@ -150,10 +210,10 @@ export function useBranchSave({
         values.teamIds.includes(member.membershipId),
       );
       const saved = await saveBranch.mutateAsync({
-        ...(branch ? { branch, memberIdsBefore: before } : {}),
+        ...(edited ? { branch: edited.branch, memberIdsBefore: edited.teamIds } : {}),
         ...branchSaveOf(values, { team, presetOf }),
       });
-      return { kind: branch ? 'saved' : 'added', name: saved.name };
+      return { kind: edited ? 'saved' : 'added', name: saved.name };
     },
     onDone: (outcome) => onDone(outcome),
     toastId: 'branch-save-failed',

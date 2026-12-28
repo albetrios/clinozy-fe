@@ -48,7 +48,7 @@ export interface UseReportSaveOptions {
  */
 export function useReportSave({ form, patientId, onStep, onDone }: UseReportSaveOptions) {
   const { t } = useTranslation(REPORT_NS);
-  const create = useCreatePatientReport({ notifyOnError: false });
+  const create = useCreatePatientReport({ oneRecord: true, notifyOnError: false });
   const { enqueue } = useUploadQueue();
   const queryClient = useQueryClient();
 

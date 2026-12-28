@@ -241,7 +241,7 @@ function CheckSession({
   const shown = items.filter((item) => category === 'all' || item.category === category);
   const counted = items.filter((item) => (counts[item.id] ?? '') !== '').length;
   const changed = changedLines(items, counts);
-  const saveCount = useSaveStockCount({ notifyOnError: false });
+  const saveCount = useSaveStockCount({ oneRecord: true, notifyOnError: false });
 
   const { saveState, save } = useDrawerSave<CountFormValues, StockCountResult>({
     form,

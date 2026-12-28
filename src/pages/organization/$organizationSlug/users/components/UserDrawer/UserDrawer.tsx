@@ -286,7 +286,6 @@ function UserDrawerSession(props: SessionProps) {
   const member = editedMember(props);
   const data = useDrawerData();
   const idPrefix = `user-${useId().replace(/:/g, '')}`;
-  const chrome = drawerChrome(props, member, ready, t);
 
   const form = useForm<UserFormValues>({
     defaultValues: member
@@ -304,24 +303,31 @@ function UserDrawerSession(props: SessionProps) {
     multiBranch: data.isMultiBranch,
     format: data.format,
   });
-  const { saveState, save } = useUserSave({
+  const { saveState, save, record } = useUserSave({
     form,
     member,
     singleBranchId: data.singleBranchId,
     onStep: setOpenStep,
     onDone: useSaveOutcome(props, onAnother),
   });
+  // The member as the form holds them; only the invitation follows the Team, which "Resend
+  // invitation" refreshes behind the drawer.
+  const shown = record && {
+    ...record,
+    invitation: member?.invitation ?? record.invitation,
+  };
+  const chrome = drawerChrome(props, shown, ready, t);
   // Still loading: no badges, no summary, no steps — the skeleton.
   const readouts = chrome.loading
     ? { badges: [], summary: undefined }
     : { badges: view.badges, summary: view.summary };
-  const exit = useDrawerExit(props, member, readouts.summary);
+  const exit = useDrawerExit(props, shown, readouts.summary);
   const steps = chrome.loading
     ? []
     : userDrawerSteps({
         form,
         values,
-        member,
+        member: shown,
         data,
         view,
         access: props.access,

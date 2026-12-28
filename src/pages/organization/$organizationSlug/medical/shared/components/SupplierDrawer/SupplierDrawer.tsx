@@ -32,6 +32,10 @@ import {
 } from '@/shared/components/RecordDrawer/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
+import {
+  type EditingRecordRead,
+  useEditingRecord,
+} from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -46,6 +50,7 @@ import {
   useMedicalPickers,
 } from '../../hooks/useMedicalPickers/index.ts';
 import type { OpenMedicalChild } from '../../hooks/useMedicalStack/index.ts';
+import { fetchSupplier, medicalQueryKeys } from '../../medical-api.ts';
 import type { SupplierRow } from '../../medical-contracts.ts';
 import {
   emailIsInvalid,
@@ -452,6 +457,19 @@ function quickFillOf(
   return items.length > 0 ? items : undefined;
 }
 
+/**
+ * The supplier read again past the cache — a save refused as stale (`409 record_changed`, the
+ * toast's "Reload") starts the form over on what was saved. The key is the one the page reads
+ * the drawer's record under, so the page has the fresh copy too.
+ */
+const readSupplier = (
+  supplier: SupplierRow,
+  organizationId: string | null,
+): EditingRecordRead<SupplierRow> => ({
+  queryKey: medicalQueryKeys.supplier(organizationId, supplier.id),
+  queryFn: () => fetchSupplier(supplier.id),
+});
+
 /** One opening of the drawer: the form, its steps and its save. */
 function SupplierSession({
   open,
@@ -478,17 +496,31 @@ function SupplierSession({
   const form = useForm<SupplierFormValues>({
     defaultValues: supplier ? formOf(supplier) : emptyForm(prefill),
   });
+  // The supplier the save guards with its `updated_at`. What it is owed and has ordered stays the
+  // page's latest read (`supplier`): a payment moves it with no change to the supplier, and
+  // "Reload" refreshes that read as well.
+  const { record, reload } = useEditingRecord({
+    record: supplier,
+    form,
+    formOf,
+    read: readSupplier,
+  });
   const values = useFormValues(form);
   const { isDirty } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>('supplier');
   const [deleting, setDeleting] = useState(false);
 
-  const create = useCreateSupplier({ notifyOnError: false, successMessage: t(K.saved) });
+  const create = useCreateSupplier({
+    oneRecord: true,
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
   const update = useUpdateSupplier({ notifyOnError: false, successMessage: t(K.saved) });
   const { saveState, save } = useDrawerSave<SupplierFormValues, SupplierRow>({
     form,
     fieldOrder: ['name', 'phone', 'gstNumber', 'email', 'address', 'manufacturerIds'],
     toastId: 'supplier-save-failed',
+    onStale: record ? () => void reload() : undefined,
     check: (current) => {
       if (phoneIsInvalid(current.phone)) {
         return {
@@ -503,11 +535,9 @@ function SupplierSession({
     onField: (field) => setOpenStep(stepOfField(field)),
     write: () => {
       const input = inputOf(form.getValues());
-      return supplier
-        ? update.mutateAsync({ record: supplier, input })
-        : create.mutateAsync(input);
+      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
     },
-    onDone: (record) => (onSaved ? onSaved(record) : onClose()),
+    onDone: (saved) => (onSaved ? onSaved(saved) : onClose()),
   });
 
   const steps = useSteps(
@@ -525,14 +555,14 @@ function SupplierSession({
       <RecordDrawer
         open={open}
         onClose={onClose}
-        title={t(supplier ? K.title.edit : K.title.create)}
+        title={t(record ? K.title.edit : K.title.create)}
         sub={t(K.sub)}
         quickFill={
           stacked
             ? undefined
             : quickFillOf(supplier, { onNewOrder, onPay }, t, formatRupees)
         }
-        content={supplier ? EDIT_PROFILE : CREATE_PROFILE}
+        content={record ? EDIT_PROFILE : CREATE_PROFILE}
         tone={SECTION_TONES.medical}
         steps={steps}
         openStep={openStep}
@@ -541,21 +571,21 @@ function SupplierSession({
         summary={summary}
         readOnly={readOnly}
         stacked={stacked}
-        saveLabel={t(supplier ? MEDICAL_DRAWER_KEYS.saveChanges : K.save)}
+        saveLabel={t(record ? MEDICAL_DRAWER_KEYS.saveChanges : K.save)}
         onSave={() => void save()}
         saveState={saveState}
         onDelete={deletable ? () => setDeleting(true) : undefined}
         dirty={isDirty}
         testId={testId}
       />
-      {supplier ? (
+      {record ? (
         <MedicalDeleteConfirm
           target={
             deleting
               ? {
                   kind: 'supplier',
-                  id: supplier.id,
-                  name: supplier.name,
+                  id: record.id,
+                  name: record.name,
                   record: summary,
                 }
               : null
@@ -575,8 +605,9 @@ function SupplierSession({
  * in full on top). Editing widens to 840px for "Account": what it is owed and
  * for how long, its orders, and every order and credit as rows; Quick fill
  * offers "New purchase order". Delete only with nothing due and no order left
- * to settle; "Supplier saved". Stacked on another drawer it reads "Back" ·
- * "Add supplier" and hands the new supplier back.
+ * to settle; "Supplier saved"; a save over someone else's offers "Reload".
+ * Stacked on another drawer it reads "Back" · "Add supplier" and hands the new
+ * supplier back.
  */
 export function SupplierDrawer(props: SupplierDrawerProps) {
   const { session } = useDrawerSession(props.open);

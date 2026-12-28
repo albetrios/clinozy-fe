@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { isolateText, isolateValues } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import { fetchMedicine, medicineQueryKeys } from '@/shared/api/app/medicines-api.ts';
 import type { MedicineRow } from '@/shared/api/app/medicines-contracts.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import {
@@ -24,6 +25,10 @@ import {
 } from '@/shared/components/RecordDrawer/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
+import {
+  type EditingRecordRead,
+  useEditingRecord,
+} from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import {
   useCreateMedicine,
@@ -454,7 +459,23 @@ function useFirstMaker(
   }, [creating, first, form]);
 }
 
-/** The write: a create or a save, its toast, and whose the record is after. */
+/**
+ * The medicine read again past the cache — a save refused as stale (`409 record_changed`, the
+ * toast's "Reload") starts the form over on what was saved. The key is the one the page reads
+ * the drawer's record under, so the page has the fresh copy too.
+ */
+const readMedicine = (
+  medicine: MedicineRow,
+  organizationId: string | null,
+): EditingRecordRead<MedicineRow> => ({
+  queryKey: medicineQueryKeys.detail(organizationId, medicine.id),
+  queryFn: () => fetchMedicine(medicine.id),
+});
+
+/**
+ * The write: a create or a save, its toast, and whose the record is after. `record` is the
+ * medicine it saves against — the one read again once a stale save's "Reload" is pressed.
+ */
 function useMedicineSave(
   form: UseFormReturn<MedicineFormValues>,
   medicine: MedicineRow | null,
@@ -462,15 +483,22 @@ function useMedicineSave(
   openStep: (step: string) => void,
 ) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  const { record, reload } = useEditingRecord({
+    record: medicine,
+    form,
+    formOf: medicineFormOf,
+    read: readMedicine,
+  });
   const create = useCreateMedicine({
+    oneRecord: true,
     notifyOnError: false,
-    successMessage: (record) => t(K.toasts.added, { name: record.name }),
+    successMessage: (saved) => t(K.toasts.added, { name: saved.name }),
   });
   const update = useUpdateMedicine({
     notifyOnError: false,
-    successMessage: (record) => t(K.toasts.saved, { name: record.name }),
+    successMessage: (saved) => t(K.toasts.saved, { name: saved.name }),
   });
-  return useDrawerSave<MedicineFormValues, MedicineRow>({
+  const drawerSave = useDrawerSave<MedicineFormValues, MedicineRow>({
     form,
     fieldOrder: [
       'name',
@@ -487,6 +515,7 @@ function useMedicineSave(
       'supplierRates',
     ],
     toastId: 'medicine-save-failed',
+    onStale: record ? () => void reload() : undefined,
     check: (values) => {
       form.clearErrors(['batches', 'supplierRates']);
       if (hsnCodeIsInvalid(values)) {
@@ -512,12 +541,11 @@ function useMedicineSave(
       ),
     write: () => {
       const input = medicineInputOf(form.getValues());
-      return medicine
-        ? update.mutateAsync({ record: medicine, input })
-        : create.mutateAsync(input);
+      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
     },
     onDone,
   });
+  return { ...drawerSave, record };
 }
 
 /** One opening of the drawer: the form, its steps and its save. */
@@ -551,10 +579,10 @@ function MedicineSession({
   const [openStep, setOpenStep] = useState<string>('medicine');
   const [deleting, setDeleting] = useState(false);
 
-  const { saveState, save } = useMedicineSave(
+  const { saveState, save, record } = useMedicineSave(
     form,
     medicine,
-    (record) => (onSaved ? onSaved(record) : onClose()),
+    (saved) => (onSaved ? onSaved(saved) : onClose()),
     (step) => setOpenStep(step),
   );
   const header = useHeader(values, pickers);
@@ -567,7 +595,7 @@ function MedicineSession({
     pickers,
     suppliers,
     openChild,
-    unitsLocked: unitsPerPackLocked(medicine),
+    unitsLocked: unitsPerPackLocked(record),
   });
   const summary = values.name.trim();
 
@@ -576,8 +604,8 @@ function MedicineSession({
       <RecordDrawer
         open={open}
         onClose={onClose}
-        title={t(medicine ? K.title.edit : K.title.create)}
-        tag={medicine ? displayId.medicine(medicine.seq) : undefined}
+        title={t(record ? K.title.edit : K.title.create)}
+        tag={record ? displayId.medicine(record.seq) : undefined}
         sub={header.sub}
         badges={header.badges}
         content={CONTENT_PROFILE}
@@ -592,21 +620,21 @@ function MedicineSession({
         summary={summary}
         readOnly={readOnly}
         stacked={stacked}
-        saveLabel={t(medicine ? MEDICAL_DRAWER_KEYS.saveChanges : K.save)}
+        saveLabel={t(record ? MEDICAL_DRAWER_KEYS.saveChanges : K.save)}
         onSave={() => void save()}
         saveState={saveState}
         onDelete={canDelete && !stacked ? () => setDeleting(true) : undefined}
         dirty={isDirty}
         testId={testId}
       />
-      {medicine ? (
+      {record ? (
         <MedicalDeleteConfirm
           target={
             deleting
               ? {
                   kind: 'medicine',
-                  id: medicine.id,
-                  name: medicine.name,
+                  id: record.id,
+                  name: record.name,
                   record: summary,
                 }
               : null
@@ -629,7 +657,8 @@ function MedicineSession({
  * stock levels. "Batches & supplier prices": the batches with their total,
  * and who sells it at what. The header names the maker and composition, its
  * badges the maker, the stock and the best price. "Added …" / "Saved …"; a
- * quick record loses its "Needs MRP and composition" flag; edit adds Delete.
+ * quick record loses its "Needs MRP and composition" flag; a save over a newer
+ * change (a sale meanwhile) offers "Reload"; edit adds Delete.
  * Stacked on another drawer it reads "Back" · "Add medicine" and hands the new
  * medicine back.
  */

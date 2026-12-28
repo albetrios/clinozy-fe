@@ -1,9 +1,17 @@
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { fetchAllMembers, teamMemberOf } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
+import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
+import {
+  type EditingRecordRead,
+  useEditingRecord,
+} from '@/shared/hooks/useEditingRecord/index.ts';
 import { useInviteMember } from '@/shared/hooks/useInvitations/index.ts';
 import { useUpdateMember } from '@/shared/hooks/useMembers/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -14,6 +22,7 @@ import {
   isUserEmail,
   userChangeOf,
   type UserDrawerStepId,
+  userFormOf,
   type UserFormValues,
   userInviteOf,
 } from './user-form.ts';
@@ -66,6 +75,34 @@ export interface UseUserSaveOptions {
   onDone: (outcome: UserSaveOutcome, another: boolean) => void;
 }
 
+/**
+ * How an Edit user drawer reads its member again — a save refused as stale (the toast's
+ * "Reload"): through the Team's own read, past the cache, so the Team behind the drawer and the
+ * next opening show what was saved too. A member no longer on the Team is not found.
+ */
+const readTeamMember =
+  (queryClient: QueryClient) =>
+  (member: TeamMember, organizationId: string | null): EditingRecordRead<TeamMember> => ({
+    queryKey: [...orgQueryKeys.members(organizationId), 'detail', member.membershipId],
+    queryFn: async () => {
+      const members = await queryClient.query({
+        queryKey: orgQueryKeys.membersAll(organizationId),
+        queryFn: fetchAllMembers,
+        staleTime: 0,
+      });
+      const fresh = members.find((row) => row.id === member.membershipId);
+      if (!fresh) {
+        throw new HttpError(
+          'Member not found',
+          404,
+          '/tenancy/organization/memberships',
+          'GET',
+        );
+      }
+      return teamMemberOf(fresh, member.isSelf ? member.userId : null);
+    },
+  });
+
 /** The user drawer's checks before anything is sent: a role, an email, a ten-digit mobile. */
 function useUserChecks() {
   const { t } = useTranslation(USERS_NS);
@@ -90,7 +127,8 @@ function useUserChecks() {
  * `PATCH` of what changed, with the read's `updated_at` — the owner's roles and status, and your
  * own status, are never sent. One toast for the whole save — "<name> added" / "<name> saved"
  * (D28). Checks first: a role, an email that reads as one, a mobile of ten digits. An email
- * already in the clinic outlines Email; a stale save says so in our own words.
+ * already in the clinic outlines Email; a stale save says so in our own words and offers
+ * "Reload". Answers the save and `record`, the member it saves against — read again on a Reload.
  */
 export function useUserSave({
   form,
@@ -103,21 +141,28 @@ export function useUserSave({
   const invite = useInviteMember(writes);
   const update = useUpdateMember(writes);
   const check = useUserChecks();
+  const queryClient = useQueryClient();
+  const { record, reload } = useEditingRecord({
+    record: member,
+    form,
+    formOf: userFormOf,
+    read: readTeamMember(queryClient),
+  });
 
   const write = async (): Promise<UserSaveOutcome> => {
     const values = form.getValues();
-    if (member) {
-      const change = userChangeOf(member, values, singleBranchId);
+    if (record) {
+      const change = userChangeOf(record, values, singleBranchId);
       if (change) {
-        await update.mutateAsync({ membershipId: member.membershipId, change });
+        await update.mutateAsync({ membershipId: record.membershipId, change });
       }
-      return { kind: 'saved', name: member.name };
+      return { kind: 'saved', name: record.name };
     }
     const created = await invite.mutateAsync(userInviteOf(values, singleBranchId));
     return { kind: 'added', name: created.name };
   };
 
-  return useDrawerSave<UserFormValues, UserSaveOutcome>({
+  const drawerSave = useDrawerSave<UserFormValues, UserSaveOutcome>({
     form,
     fieldOrder: FIELD_ORDER,
     serverFields: SERVER_FIELDS,
@@ -131,9 +176,11 @@ export function useUserSave({
       }
       notify.warning(message);
     },
+    onStale: record ? () => void reload() : undefined,
     onField: (field) => onStep(FIELD_STEPS[field as keyof UserFormValues]),
     write,
     onDone,
     toastId: 'user-save-failed',
   });
+  return { ...drawerSave, record };
 }

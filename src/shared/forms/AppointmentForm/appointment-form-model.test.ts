@@ -389,6 +389,24 @@ describe('what the form derives', () => {
     });
   });
 
+  it('keeps Confirmed picked after a move once the move itself is saved (bugs 32, 73)', () => {
+    const previous = draftOf(peel);
+    const slot = { date: '2026-10-06', time: '16:00' };
+    const next = { ...previous, ...slot, status: 'scheduled' as const };
+    expect(
+      rebaseDraft({ ...previous, ...slot, status: 'confirmed' }, previous, next).status,
+    ).toBe('confirmed');
+    // Not picked again: it follows the server.
+    expect(
+      rebaseDraft({ ...previous, ...slot, status: 'scheduled' }, previous, next).status,
+    ).toBe('scheduled');
+    // Another field changed under a move still being edited: still Scheduled, as the note says.
+    const noted = { ...previous, notes: 'Arrived early' };
+    expect(
+      rebaseDraft({ ...previous, ...slot, status: 'scheduled' }, previous, noted).status,
+    ).toBe('scheduled');
+  });
+
   it('marks the steps done and the primary’s label (H:5983)', () => {
     expect(detailsDone(booked())).toBe(true);
     expect(detailsDone(booked({ doctorId: null }))).toBe(false);
@@ -531,6 +549,10 @@ describe('what a save sends', () => {
       'complete',
     );
     // A move of the slot set a Confirmed booking back to Scheduled — the server does that itself.
-    expect(moveRouteOf({ ...draftOf(peel), status: 'scheduled' }, peel)).toBeNull();
+    const moved = { ...draftOf(peel), date: '2026-10-06', time: '16:00' };
+    expect(moveRouteOf({ ...moved, status: 'scheduled' }, peel)).toBeNull();
+    // Confirmed again by the desk: that is a pick, so it is sent (bug 32).
+    expect(moveRouteOf({ ...moved, status: 'confirmed' }, peel)).toBe('confirm');
+    expect(moveRouteOf(draftOf(peel), peel)).toBeNull();
   });
 });

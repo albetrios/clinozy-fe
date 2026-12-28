@@ -12,6 +12,10 @@ import {
 } from '@/shared/components/RecordDrawer/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
+import {
+  type EditingRecordRead,
+  useEditingRecord,
+} from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
@@ -31,6 +35,7 @@ import {
   useMedicalPickers,
 } from '../../../shared/hooks/useMedicalPickers/index.ts';
 import type { OpenMedicalChild } from '../../../shared/hooks/useMedicalStack/index.ts';
+import { fetchPurchaseOrder, medicalQueryKeys } from '../../../shared/medical-api.ts';
 import type { PurchaseOrderRow } from '../../../shared/medical-contracts.ts';
 import { useMedicalDrawerAccess } from '../../../shared/medical-drawer-form.ts';
 import {
@@ -152,11 +157,26 @@ function useSteps(
 }
 
 /**
+ * The order read again past the cache — a save refused as stale (`409 record_changed`, the
+ * toast's "Reload") starts the form over on what was saved. The key is the one the page reads
+ * the drawer's record under, so the page has the fresh copy too — and shows the order's
+ * view instead when it was received meanwhile.
+ */
+const readPurchaseOrder = (
+  order: PurchaseOrderRow,
+  organizationId: string | null,
+): EditingRecordRead<PurchaseOrderRow> => ({
+  queryKey: medicalQueryKeys.purchaseOrder(organizationId, order.id),
+  queryFn: () => fetchPurchaseOrder(order.id),
+});
+
+/**
  * The order's save — past the Order step's "Pick a supplier", which the drawer
  * asks first: {@link orderLinesProblem}, the rule the Items step's head reads
  * too — one medicine at least, at most 50, and every picked line's rate, each
  * cell red with "Enter the purchase rate" and the toast naming the medicine
- * (validated before submit, §7.3); "Purchase order saved".
+ * (validated before submit, §7.3); "Purchase order saved". A save over someone else's offers
+ * "Reload": `record` is the order it saves against, read again.
  */
 function useOrderSave({
   form,
@@ -171,7 +191,14 @@ function useOrderSave({
 }) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const medicines = useMedicineCatalogue().data ?? [];
+  const { record, reload } = useEditingRecord({
+    record: order,
+    form,
+    formOf: orderFormOf,
+    read: readPurchaseOrder,
+  });
   const create = useCreatePurchaseOrder({
+    oneRecord: true,
     notifyOnError: false,
     successMessage: t(K.saved),
   });
@@ -179,11 +206,12 @@ function useOrderSave({
     notifyOnError: false,
     successMessage: t(K.saved),
   });
-  return useDrawerSave<PurchaseOrderFormValues, PurchaseOrderRow>({
+  const drawerSave = useDrawerSave<PurchaseOrderFormValues, PurchaseOrderRow>({
     form,
     fieldOrder: ['supplierId', 'billNo', 'date', 'lines'],
     serverFields: orderServerFields(form.getValues('lines')),
     toastId: 'purchase-order-save-failed',
+    onStale: record ? () => void reload() : undefined,
     check: (current) => {
       form.clearErrors('lines');
       const problem = orderLinesProblem(current.lines);
@@ -212,12 +240,11 @@ function useOrderSave({
     onField: (field) => setOpenStep(stepOfField(field)),
     write: () => {
       const input = orderInputOf(form.getValues());
-      return order
-        ? update.mutateAsync({ record: order, input })
-        : create.mutateAsync(input);
+      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
     },
     onDone: () => onClose(),
   });
+  return { ...drawerSave, record };
 }
 
 /** What a session opens with: the saved order, or a new one — reordered when asked. */
@@ -266,7 +293,12 @@ function OrderSession({
     prefill?.reorder === 'low' ? 'items' : 'order',
   );
   const [cancelling, setCancelling] = useState<MedicalFlowTarget | null>(null);
-  const { saveState, save } = useOrderSave({ form, order, setOpenStep, onClose });
+  const { saveState, save, record } = useOrderSave({
+    form,
+    order,
+    setOpenStep,
+    onClose,
+  });
 
   const supplierName = suppliers.find((row) => row.id === values.supplierId)?.name;
   const steps = useSteps(
@@ -281,8 +313,8 @@ function OrderSession({
       <RecordDrawer
         open={open}
         onClose={onClose}
-        title={t(order ? K.title.edit : K.title.create)}
-        tag={order ? `#${order.seq}` : undefined}
+        title={t(record ? K.title.edit : K.title.create)}
+        tag={record ? `#${record.seq}` : undefined}
         sub={t(K.sub)}
         quickFill={[
           {
@@ -309,17 +341,17 @@ function OrderSession({
         onMissing={() => notify.warning(t(K.pickSupplier))}
         summary={total}
         readOnly={readOnly}
-        saveLabel={t(order ? MEDICAL_DRAWER_KEYS.saveChanges : K.save)}
+        saveLabel={t(record ? MEDICAL_DRAWER_KEYS.saveChanges : K.save)}
         onSave={() => void save()}
         saveState={saveState}
         deleteLabel={t(K.cancelOrder)}
         onDelete={
-          order && canDelete
+          record && canDelete
             ? () =>
                 setCancelling({
                   kind: 'cancelOrder',
-                  id: order.id,
-                  seq: order.seq,
+                  id: record.id,
+                  seq: record.seq,
                   record: total,
                 })
             : undefined

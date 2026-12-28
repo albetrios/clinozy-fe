@@ -19,6 +19,7 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 export function useInviteMember(options?: WriteReportOptions) {
   const orgId = useOrganizationStore((s) => s.organizationId);
   return useAppMutation({
+    oneRecord: true,
     mutationFn: (invite: MemberInvite, action) =>
       orgApi.inviteMember({ invite, idempotencyKey: action.idempotencyKey }),
     invalidateKeys: [orgQueryKeys.members(orgId)],

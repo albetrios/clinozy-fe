@@ -317,7 +317,7 @@ function useReceiveSave({
   const formatPaise = usePaiseFormat();
   const { openBranches } = useBranches();
   const { preferences } = usePreferences();
-  const receive = useReceivePayment({ notifyOnError: false });
+  const receive = useReceivePayment({ oneRecord: true, notifyOnError: false });
   const update = useUpdatePayment({ notifyOnError: false });
   const onConflict = useConflict(form, onDayClosed);
   const fallbackBranch =

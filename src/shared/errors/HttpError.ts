@@ -1,3 +1,5 @@
+import { FRONTEND_ERROR_CODES } from '@/shared/errors/frontend-error-codes.ts';
+
 /**
  * Error thrown by the fetch-based HTTP client for non-2xx responses.
  * Used by reportError and mapApiError instead of axios.isAxiosError.
@@ -91,6 +93,38 @@ export function isStillInFlight(error: unknown): boolean {
   if (!isHttpError(error) || error.status !== 409) return false;
   const body = error.data as { error?: { code?: unknown } } | null | undefined;
   return body?.error?.code === 'conflict_in_flight';
+}
+
+/**
+ * Whether an earlier save of this record reached the server although its answer was lost: the
+ * retry carried the same idempotency key with other values (`422`, code
+ * `idempotency_key_reuse`), so clinozy-be wrote nothing this time.
+ */
+export function isEarlierSaveLanded(error: unknown): boolean {
+  if (!isHttpError(error) || error.status !== 422) return false;
+  const body = error.data as { error?: { code?: unknown } } | null | undefined;
+  return body?.error?.code === 'idempotency_key_reuse';
+}
+
+/** A gateway's own answers: the server behind it may have finished the write all the same. */
+const GATEWAY_STATUSES = new Set([502, 504]);
+
+/**
+ * Whether a failed write may have been saved: no answer came (a dropped connection, a timeout), a
+ * gateway answered for the server, the first send is still running, or the answer could not be
+ * read. False when the request never left ({@link FRONTEND_ERROR_CODES.REQUEST_NOT_SENT}) and
+ * when the server itself refused or failed it.
+ */
+export function isOutcomeUnknown(error: unknown): boolean {
+  // A success whose body the contract could not parse: the write is done.
+  if (!isHttpError(error)) return error instanceof Error && error.name === 'ZodError';
+  if (isStillInFlight(error)) return true;
+  if (error.status === 0) {
+    return apiErrorReason(error) !== FRONTEND_ERROR_CODES.REQUEST_NOT_SENT;
+  }
+  return (
+    (error.status >= 200 && error.status < 300) || GATEWAY_STATUSES.has(error.status)
+  );
 }
 
 /**

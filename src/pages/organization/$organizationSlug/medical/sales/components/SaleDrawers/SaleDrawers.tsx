@@ -24,7 +24,7 @@ import { SaleReturnDrawer } from '../SaleReturnDrawer/index.ts';
  * lines; no rate, free line or sale date is sent (MD19).
  */
 function useSaleWrite(): InvoiceSaleWrite {
-  const createSale = useCreateSale({ notifyOnError: false });
+  const createSale = useCreateSale({ oneRecord: true, notifyOnError: false });
   return {
     create: async (input) => {
       const sale = await createSale.mutateAsync(input);

@@ -7,6 +7,8 @@ export interface CrudMutationOptions<TData, TVars> {
   successMessage?: string | ((data: TData, vars: TVars) => string);
   /** Toast the mapped error on failure (default: true). */
   notifyOnError?: boolean;
+  /** A form that makes one record: a corrected retry never makes a second (`useAppMutation`). */
+  oneRecord?: boolean;
   /** Extra success side effect (e.g. close a dialog). */
   onSuccess?: (data: TData, vars: TVars) => void | Promise<void>;
 }

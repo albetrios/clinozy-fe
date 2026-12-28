@@ -137,6 +137,25 @@ Three properties to know before relying on it:
   a busy flag in `onSettled` would otherwise stay locked for the rest of the session
   after a double tap.
 
+## A failed save: known, unknown, and never twice
+
+- **Offline fails at once.** Writes run with `networkMode: 'always'` (`queryClient.ts`), so a save
+  without internet says so instead of staying on "Saving…".
+- **"Not saved" is said only when it is known** — the server refused or failed the write, or the
+  request never left (`REQUEST_NOT_SENT`). A dropped connection, a timeout or a gateway error is
+  unknown (`isOutcomeUnknown`): the drawer says "Not sure it was saved".
+- **A form that makes one record passes `oneRecord: true`** to its create hook. A failed attempt's
+  idempotency key is kept for the next one **whatever the values**: when the first attempt had
+  landed, clinozy-be refuses the corrected one (`422 idempotency_key_reuse`,
+  `isEarlierSaveLanded`) instead of writing a second record. Never set it on a hook whose calls
+  act on different records, such as a list's row action.
+- **Someone else saved first** (`409 record_changed`): the cached record is marked old, and the
+  toast offers "Reload". An open form is never refreshed under the person's text; closing it
+  refreshes the lists.
+- **One save at a time per form** — [`useSaveAttempt`](../../src/shared/hooks/useSaveAttempt),
+  which `useDrawerSave`, the appointment form and the lead drawers share: a new save, a success or
+  closing the form takes the old "Retry" away.
+
 ## Invalidation is fired, not awaited
 
 `invalidateKeys` is dispatched in `onSuccess` without `await`: the keys are marked stale
@@ -237,7 +256,7 @@ behind the undo toast by their panels (see above), which is why all three take a
 
 **Non-optimistic** (must show in-progress) — creates + shapes we can't safely patch:
 
-- **Creates:** `useInviteMember`, `useCreateRole`, `useCreateApiKey`, `useCreateWebhook`, `useRegisterPasskey`, `useCreateOffering`, `useCreateOffer`, `useCreateLead`, `useCreateAppointment`, `useCopyAppointment`, `useCreateContact` (a new person before their booking)
+- **Creates:** `useInviteMember`, `useCreateRole`, `useCreateApiKey`, `useCreateWebhook`, `useRegisterPasskey`, `useCreateOffering`, `useCreateOffer`, `useCreateLead`, `useBookAppointment` (a new booking or a Copy), `useCreateContact` (a new person before their booking)
 - **Clinic saves and restores:** `useUpdateOffering`, `useUpdateOffer`, `useUpdateLead`, `useUpdateAppointment` (the drawer shows "Saving…"; sends `expected_updated_at`), `useRestoreOffering`, `useRestoreOffer`, `useRestoreLead` (the Undo of the Reason confirm's "removed" toast — the row returns with the refetch), `useReinstateAppointment` (a cancelled booking back to Scheduled, `POST …/reinstate`)
 - **Appointment status:** one route per move (`useMoveAppointment`, optimistic) and `useCancelAppointment` (not optimistic); clinozy-be has a way back for two of them, so only their toasts carry Undo — a check-in's runs `undo-check-in`, a cancel's `reinstate`
 - **Lead ownership:** `useClaimLead`, `useAssignLead`, `useReleaseLead`, `useSetLeadInvolved` — clinozy-be has no undo for a claim, an assign or a release, so their toasts carry none, and neither does a status save's "<name> → <status>" (`useUpdateLead`)

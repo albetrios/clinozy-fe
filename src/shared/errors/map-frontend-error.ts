@@ -64,12 +64,16 @@ export const ORGANIZATION_READ_ONLY_REASON = 'organization_read_only';
  */
 const REASON_TO_ERRORS_KEY: Record<string, string> = {
   record_changed: ERRORS_KEYS.api.recordChanged,
+  // A write tried offline (`core/http/fetch-client.ts`): it never left.
+  [FRONTEND_ERROR_CODES.REQUEST_NOT_SENT]: ERRORS_KEYS.api.notSent,
   missing_permission: ERRORS_KEYS.api.reasons.missingPermission,
   owner_membership_fixed: ERRORS_KEYS.api.reasons.ownerMembershipFixed,
   owner_cannot_leave: ERRORS_KEYS.api.reasons.ownerCannotLeave,
   owner_role_fixed: ERRORS_KEYS.api.reasons.ownerRoleFixed,
   system_role_fixed: ERRORS_KEYS.api.reasons.systemRoleFixed,
   role_locked: ERRORS_KEYS.api.reasons.roleLocked,
+  // The server's own words name its status codes ("… a record that is checked_in").
+  transition_not_allowed: ERRORS_KEYS.api.reasons.transitionNotAllowed,
   seat_limit_reached: ERRORS_KEYS.api.reasons.seatLimitReached,
   membership_already_exists: ERRORS_KEYS.api.reasons.membershipAlreadyExists,
   organization_slug_exists: ERRORS_KEYS.api.reasons.organizationSlugExists,

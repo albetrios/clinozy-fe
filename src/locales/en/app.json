@@ -368,7 +368,10 @@
     "saveAndAdd": "Save & add another",
     "delete": "Delete",
     "notSaved": "Not saved · your changes are kept",
+    "unsure": "Not sure it was saved",
+    "landed": "Already saved",
     "saveFailed": "Couldn’t save · connection dropped. Everything you entered is still here.",
+    "saveUnsure": "The connection dropped before the answer came, so this may already be saved. Retry is safe: it never saves twice.",
     "readOnly": "View only · your role can’t change this",
     "quickFill": "Quick fill",
     "step": {
@@ -1186,7 +1189,8 @@
       "passed": "That time has passed · pick a future slot",
       "taken": "Just taken · pick another slot",
       "doctor": "Pick a doctor",
-      "branch": "No open branch to book at"
+      "branch": "No open branch to book at",
+      "statusNotSaved": "Your changes are saved, but the visit is not {{status}} yet. Retry finishes it."
     },
     "copied": "Copied · pick a date and time"
   },

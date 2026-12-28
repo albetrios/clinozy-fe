@@ -107,6 +107,7 @@ export function useVendorSave({ form, vendor, stacked, onDone }: UseVendorSaveOp
     read: readStockVendor,
   });
   const create = useCreateStockVendor({
+    oneRecord: true,
     notifyOnError: false,
     successMessage: (saved) => t(K.added, { name: saved.name }),
   });

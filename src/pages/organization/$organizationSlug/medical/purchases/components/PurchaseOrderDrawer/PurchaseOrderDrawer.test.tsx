@@ -8,6 +8,7 @@ vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => ({
 }));
 vi.mock('../../../shared/medical-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  fetchPurchaseOrder: vi.fn(),
   fetchAllManufacturers: vi.fn(),
   fetchAllSuppliers: vi.fn(),
   fetchAllMedicalReps: vi.fn(),
@@ -34,9 +35,14 @@ import {
   resetMedicalRoutes,
 } from '../../../__tests__/integration/medical-test-router.tsx';
 import {
+  pressToastAction,
+  staleRefusal,
+} from '../../../__tests__/integration/stale-save-doubles.ts';
+import {
   fetchAllManufacturers,
   fetchAllMedicalReps,
   fetchAllSuppliers,
+  fetchPurchaseOrder,
 } from '../../../shared/medical-api.ts';
 import {
   createPurchaseOrder,
@@ -469,6 +475,50 @@ describe('PurchaseOrderDrawer (medical.md:254–267)', () => {
               gstInclusive: true,
             },
           ],
+        }),
+      }),
+    );
+  });
+
+  it('a stale save offers Reload: the order as saved shows, its lines too, and the next save is guarded by it', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    const fresh = purchaseOrderRow({
+      ...ORDERED,
+      supplierBillNo: 'T-55555',
+      lines: ORDERED.lines.map((line) => ({ ...line, qty: 20 })),
+      updatedAt: '2026-10-10T07:30:00.000Z',
+    });
+    vi.mocked(updatePurchaseOrder).mockRejectedValueOnce(staleRefusal());
+    vi.mocked(fetchPurchaseOrder).mockResolvedValue(fresh);
+    renderMedicalDrawer(
+      <PurchaseOrderDrawer mode="edit" order={ORDERED} open onClose={onClose} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    const note = within(drawer).getByTestId(`${D}-note`);
+    await user.type(note, 'Urgent');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await pressToastAction(notifyMock.error)).toBe('Reload');
+    expect(fetchPurchaseOrder).toHaveBeenCalledWith(ORDERED.id);
+    await waitFor(() =>
+      expect(within(drawer).getByTestId(`${D}-bill-no`)).toHaveValue('T-55555'),
+    );
+    expect(note).toHaveValue('');
+    expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent('₹8,472');
+
+    await user.type(note, 'Urgent');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updatePurchaseOrder).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        record: fresh,
+        input: expect.objectContaining({
+          supplierBillNo: 'T-55555',
+          note: 'Urgent',
+          items: [expect.objectContaining({ qty: 20 })],
         }),
       }),
     );

@@ -516,6 +516,24 @@ describe('AppointmentForm — New (KICKOFF §6.4)', () => {
     expect(await axeForDialog(panel)).toHaveNoViolations();
   });
 
+  it('asks before a typed New appointment is thrown away; an untouched one just closes (bug 69)', async () => {
+    const user = setUser();
+    const untouched = renderNew();
+    await user.click(within(await form(NEW)).getByTestId(`${NEW}-dismiss`));
+    expect(screen.queryByText('Discard changes?')).not.toBeInTheDocument();
+    untouched.unmount();
+
+    renderNew();
+    const panel = await form(NEW);
+    await user.type(within(panel).getByTestId(IDS.reason), 'Red rash since Friday');
+    await user.click(within(panel).getByTestId(`${NEW}-dismiss`));
+    expect(await screen.findByText('Discard changes?')).toBeVisible();
+    await user.click(screen.getByText('Keep editing'));
+    expect(within(await form(NEW)).getByTestId(IDS.reason)).toHaveValue(
+      'Red rash since Friday',
+    );
+  });
+
   it('asks for the person first: "Pick who the appointment is for"', async () => {
     const user = setUser();
     renderNew();
@@ -1002,6 +1020,23 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
       }),
     );
   });
+
+  it.each([
+    ['scheduled', true],
+    ['confirmed', true],
+    ['checked_in', false],
+    ['completed', false],
+    ['no_show', false],
+  ] as const)(
+    'offers Cancel visit on a %s booking only while the server takes it (bug 36): %s',
+    async (status, offered) => {
+      renderBooking(appointmentRow({ status }));
+      const panel = await form(EDIT);
+      expect(within(panel).queryAllByTestId(IDS.cancelVisit)).toHaveLength(
+        offered ? 1 : 0,
+      );
+    },
+  );
 
   it('keeps an "Other" reason’s note with the cancel', async () => {
     const user = setUser();

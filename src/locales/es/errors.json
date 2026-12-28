@@ -58,6 +58,10 @@
     "http503": "El servicio no está disponible temporalmente. Inténtalo más tarde.",
     "reload": "Recargar",
     "recordChanged": "Otra persona guardó esto mientras tanto. Vuelve a cargar para ver sus cambios y luego haz los tuyos de nuevo.",
+    "recordChangedSinceTry": "Esto cambió después de que lo abrieras, quizá por tu propio guardado anterior. Vuelve a cargar para comprobarlo y luego haz tus cambios de nuevo.",
+    "unanswered": "La conexión se cortó antes de recibir la respuesta. Comprueba si se completó antes de volver a intentarlo.",
+    "notSent": "No tienes conexión, así que esto no se guardó. Inténtalo de nuevo cuando vuelvas a tenerla.",
+    "earlierSaveLanded": "Tu primer guardado sí se completó, así que este no se añadió. Cierra esto y abre el registro guardado para cambiarlo.",
     "reasons": {
       "missingPermission": "No tienes permiso para hacer esto. Pídeselo al propietario de la clínica o a un administrador.",
       "ownerMembershipFixed": "No se pueden cambiar los roles ni el estado del propietario de la clínica. Transfiere primero la propiedad.",
@@ -72,7 +76,8 @@
       "organizationReadOnly": "Solo lectura — el plan de esta clínica no está activo. Elige un plan para hacer cambios.",
       "subscriptionNotPastDue": "Este plan no tiene ningún pago vencido.",
       "noOpenInvoice": "No hay ninguna factura pendiente que pagar.",
-      "defaultCardInUse": "Tu plan se cobra en esta tarjeta. Haz que otra sea la predeterminada y luego quita esta."
+      "defaultCardInUse": "Tu plan se cobra en esta tarjeta. Haz que otra sea la predeterminada y luego quita esta.",
+      "transitionNotAllowed": "El estado del registro cambió mientras tanto, así que ya no es posible. Ahora se muestra su estado actual."
     }
   },
   "frontend": {

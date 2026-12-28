@@ -97,6 +97,9 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
     mutations: {
+      // Offline, a write fails at once and the screen says so. TanStack's default would pause it
+      // with no answer: "Saving…" without end, every exit of the drawer held.
+      networkMode: 'always',
       retry: false,
     },
   },

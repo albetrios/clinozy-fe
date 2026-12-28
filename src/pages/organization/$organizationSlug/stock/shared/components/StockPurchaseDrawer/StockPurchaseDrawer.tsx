@@ -360,6 +360,7 @@ function usePurchaseSave({
 }: PurchaseSaveInput) {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
   const create = useCreateStockPurchase({
+    oneRecord: true,
     notifyOnError: false,
     successMessage: t(K.savedStock),
   });

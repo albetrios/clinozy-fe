@@ -341,7 +341,10 @@ async function doRefreshAndReplay<T>(
         0,
         request.url,
         request.method,
-        undefined,
+        // The 401 before the refresh refused it: a write that far was not saved.
+        WRITE_METHODS.has(request.method)
+          ? { error: { reason: FRONTEND_ERROR_CODES.REQUEST_NOT_SENT } }
+          : undefined,
       );
     }
     // Refused: the session is over — at the server's idle limit or age cap a deliberate end
@@ -499,7 +502,16 @@ async function request<T>(
   const issuedFor = organizationOf(getAccessToken());
   const signal = options?.signal;
 
+  // A write no attempt of which left the browser is known not to be saved — the caller may say so.
+  let mayHaveLeft = false;
+  const unansweredData = () =>
+    WRITE_METHODS.has(method) && !mayHaveLeft
+      ? { error: { reason: FRONTEND_ERROR_CODES.REQUEST_NOT_SENT } }
+      : undefined;
+
   function fetchOnce(): Promise<Response> {
+    if (typeof navigator === 'undefined' || navigator.onLine !== false)
+      mayHaveLeft = true;
     const headers = buildHeaders(url, idempotencyKey);
     const init: RequestInit = {
       method,
@@ -525,7 +537,7 @@ async function request<T>(
       errorKind,
     });
     if (delay === null) {
-      throw new HttpError(message ?? 'Network error', 0, url, method, undefined);
+      throw new HttpError(message ?? 'Network error', 0, url, method, unansweredData());
     }
     await pauseBeforeRetry(delay, signal);
     logRetry(state.attempt, url, `: ${message ?? ''}`);

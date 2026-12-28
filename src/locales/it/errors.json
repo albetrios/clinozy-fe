@@ -58,6 +58,10 @@
     "http503": "Il servizio è temporaneamente non disponibile. Riprova più tardi.",
     "reload": "Ricarica",
     "recordChanged": "Qualcun altro l’ha salvato nel frattempo. Ricarica per vedere le sue modifiche, poi rifai le tue.",
+    "recordChangedSinceTry": "Questo è cambiato dopo che l’hai aperto, forse per un tuo salvataggio precedente. Ricarica per controllare, poi rifai le tue modifiche.",
+    "unanswered": "La connessione è caduta prima della risposta. Controlla se è andato a buon fine prima di riprovare.",
+    "notSent": "Sei offline, quindi non è stato salvato. Riprova quando torni online.",
+    "earlierSaveLanded": "Il tuo primo salvataggio è riuscito, quindi questo non è stato aggiunto. Chiudi e apri l’elemento salvato per modificarlo.",
     "reasons": {
       "missingPermission": "Non hai il permesso di farlo. Chiedi al titolare della clinica o a un amministratore.",
       "ownerMembershipFixed": "Non è possibile modificare i ruoli e lo stato del titolare della clinica. Trasferisci prima la proprietà.",
@@ -72,7 +76,8 @@
       "organizationReadOnly": "Sola lettura — il piano di questa clinica non è attivo. Scegli un piano per apportare modifiche.",
       "subscriptionNotPastDue": "Questo piano non ha pagamenti scaduti.",
       "noOpenInvoice": "Non ci sono fatture da pagare.",
-      "defaultCardInUse": "Il tuo piano viene addebitato su questa carta. Imposta prima un'altra carta come predefinita, poi rimuovi questa."
+      "defaultCardInUse": "Il tuo piano viene addebitato su questa carta. Imposta prima un'altra carta come predefinita, poi rimuovi questa.",
+      "transitionNotAllowed": "Lo stato dell’elemento è cambiato nel frattempo, quindi non è più possibile. Ora è mostrato lo stato attuale."
     }
   },
   "frontend": {

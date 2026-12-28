@@ -21,11 +21,17 @@ export const RECORD_DRAWER_KEYS = {
   saveAndAdd: 'recordDrawer.saveAndAdd',
   delete: 'recordDrawer.delete',
   notSaved: 'recordDrawer.notSaved',
+  /** The footer's note when the answer never came: it may be saved. */
+  unsure: 'recordDrawer.unsure',
+  /** The footer's note once an earlier save turned out to have landed. */
+  landed: 'recordDrawer.landed',
   /**
    * The failed save's toast (KICKOFF §6.0 Save, network): "Couldn’t save ·
    * connection dropped. Everything you entered is still here." with "Retry".
    */
   saveFailed: 'recordDrawer.saveFailed',
+  /** The toast when the answer never came, with a Retry that cannot save twice. */
+  saveUnsure: 'recordDrawer.saveUnsure',
   readOnly: 'recordDrawer.readOnly',
   quickFill: 'recordDrawer.quickFill',
   step: {

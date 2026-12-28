@@ -139,7 +139,7 @@ export function useOfferSave({
   onDone,
 }: UseOfferSaveOptions) {
   const { t } = useTranslation(OFFER_DRAWER_NS);
-  const create = useCreateOffer({ notifyOnError: false });
+  const create = useCreateOffer({ oneRecord: true, notifyOnError: false });
   const update = useUpdateOffer({ notifyOnError: false });
   const { record, reload } = useEditingOffer(offer, form);
   const inactive = (offeringId: string) => {

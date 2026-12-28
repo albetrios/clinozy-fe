@@ -1,13 +1,15 @@
 import {
+  createBrowserHistory,
   createMemoryHistory,
   createRootRoute,
   createRoute,
   createRouter,
   Link,
+  type RouterHistory,
   RouterProvider,
   useNavigate,
 } from '@tanstack/react-router';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { type ReactElement, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -99,7 +101,10 @@ function DeletingSurface({
   );
 }
 
-function renderWithRouter(page: ReactElement) {
+function renderWithRouter(
+  page: ReactElement,
+  history: RouterHistory = createMemoryHistory({ initialEntries: ['/'] }),
+) {
   const rootRoute = createRootRoute();
   const homeRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -113,7 +118,7 @@ function renderWithRouter(page: ReactElement) {
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([homeRoute, otherRoute]),
-    history: createMemoryHistory({ initialEntries: ['/'] }),
+    history,
   });
   return { router, ...render(<RouterProvider router={router} />) };
 }
@@ -255,6 +260,72 @@ describe('useUnsavedChangesGuard', () => {
       fireEvent.click(screen.getByTestId('leave-link'));
       expect(await screen.findByText('Discard changes?')).toBeInTheDocument();
     });
+  });
+});
+
+/** A form saving: `save` ends it by leaving, as a drawer's close does. */
+function SavingSurface() {
+  const navigate = useNavigate();
+  const [saving, setSaving] = useState(true);
+  const { guardDialog } = useUnsavedChangesGuard({ when: !saving, hold: saving });
+  return (
+    <div>
+      <span data-testid="home">home</span>
+      <button type="button" data-testid="fail" onClick={() => setSaving(false)}>
+        fail
+      </button>
+      <button
+        type="button"
+        data-testid="land"
+        onClick={() => void navigate({ to: '/other' })}
+      >
+        land
+      </button>
+      {guardDialog}
+    </div>
+  );
+}
+
+describe('useUnsavedChangesGuard — a save running (bug 76)', () => {
+  const openSaving = async () => {
+    // Only the browser's own history asks a blocker about Back.
+    window.history.replaceState(null, '', '/other');
+    window.history.pushState(null, '', '/');
+    const view = renderWithRouter(<SavingSurface />, createBrowserHistory());
+    await screen.findByTestId('home');
+    return view;
+  };
+  const unloadAsked = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('holds the browser’s Back without asking, and asks before the tab closes', async () => {
+    const { router } = await openSaving();
+    const steps = vi.fn();
+    window.addEventListener('popstate', steps);
+    act(() => router.history.back());
+    // jsdom does not play the router's step forward again; Chromium does (checked live).
+    await waitFor(() => expect(steps).toHaveBeenCalled());
+    window.removeEventListener('popstate', steps);
+    expect(screen.getByTestId('home')).toBeInTheDocument();
+    expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument();
+    expect(unloadAsked()).toBe(true);
+  });
+
+  it('lets the save close its own form', async () => {
+    await openSaving();
+    fireEvent.click(screen.getByTestId('land'));
+    expect(await screen.findByTestId('other-page')).toBeInTheDocument();
+  });
+
+  it('asks again once the save failed', async () => {
+    const { router } = await openSaving();
+    act(() => router.history.back());
+    fireEvent.click(screen.getByTestId('fail'));
+    act(() => router.history.back());
+    expect(await screen.findByTestId('confirm-dialog')).toBeInTheDocument();
   });
 });
 

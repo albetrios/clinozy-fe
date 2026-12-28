@@ -222,7 +222,11 @@ function ItemSession({
   const askDelete = useItemDelete(record, () => setDeleting(true));
   const onConflict = useItemConflict(form, () => setOpenStep('item'));
 
-  const create = useCreateStockItem({ notifyOnError: false, successMessage: t(K.saved) });
+  const create = useCreateStockItem({
+    oneRecord: true,
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
   const update = useUpdateStockItem({ notifyOnError: false, successMessage: t(K.saved) });
   const { saveState, save } = useDrawerSave<StockItemFormValues, StockItemRecord>({
     form,

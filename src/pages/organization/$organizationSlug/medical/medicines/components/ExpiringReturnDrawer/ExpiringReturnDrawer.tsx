@@ -102,6 +102,7 @@ function ExpiringSession({
   const supplierId = picked ?? options[0]?.key ?? null;
   const [qty, setQty] = useState(batch?.qty ?? 0);
   const returnStock = useReturnExpiringStock({
+    oneRecord: true,
     successMessage: (result) =>
       t(K.saved, {
         count: result.qty,

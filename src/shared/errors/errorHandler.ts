@@ -2,7 +2,11 @@ import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { scrubSensitiveUrl } from '@/lib/telemetry-scrub.ts';
 import { AppError } from '@/shared/errors/AppError.ts';
-import { isHttpError } from '@/shared/errors/HttpError.ts';
+import {
+  isEarlierSaveLanded,
+  isHttpError,
+  isOutcomeUnknown,
+} from '@/shared/errors/HttpError.ts';
 import { resolveKnownFrontendError } from '@/shared/errors/map-frontend-error.ts';
 import { notify, type NotifyOptions } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
@@ -134,7 +138,12 @@ export function mapApiError(error: unknown): string {
 
   if (error instanceof AppError) return error.message;
 
+  if (isEarlierSaveLanded(error)) return tError(ERRORS_KEYS.api.earlierSaveLanded);
+
   if (isHttpError(error)) {
+    if (error.method !== 'GET' && isOutcomeUnknown(error)) {
+      return tError(ERRORS_KEYS.api.unanswered);
+    }
     const env = readEnvelope(error.data);
     const serverMessage = env.detail ?? env.message;
     if (typeof serverMessage === 'string') {

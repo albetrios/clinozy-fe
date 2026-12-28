@@ -156,11 +156,17 @@ function useColumns(): ItemsColumn<LinesForm, 'lines'>[] {
 
 /**
  * A received order's note — the one field it still changes (change-pharmacy-record-fields D10):
- * the desk writes "30 DAYS DUE" after the goods arrive and saves it on its own.
+ * the desk writes "30 DAYS DUE" after the goods arrive and saves it on its own. The box follows a
+ * note someone else saved meanwhile (after "Reload"), so a save over it is always seen.
  */
 function OrderNote({ order, testId }: { order: PurchaseOrderRow; testId: string }) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const [note, setNote] = useState(order.note ?? '');
+  const [read, setRead] = useState(order.note);
+  if (order.note !== read) {
+    setRead(order.note);
+    setNote(order.note ?? '');
+  }
   const save = useUpdatePurchaseOrderNote({ successMessage: t(K.noteSaved) });
   const changed = note.trim() !== (order.note ?? '');
   return (
