@@ -107,6 +107,12 @@ export interface AppMutationOptions<TData, TVars, TCache = unknown, TRow = unkno
    */
   toastId?: string | number;
   /**
+   * Without internet, wait and send once it is back, instead of failing at once
+   * (`queryClient.ts`). Only for a write nobody waits on whose screen says it is still on its
+   * way — a chat message, a team note ("Sending…").
+   */
+  waitsForInternet?: boolean;
+  /**
    * This hook makes a record (a receipt, a booking): after a failed attempt the next one is the
    * same record corrected, whatever its values, and keeps the key until one succeeds. When the
    * first attempt had landed although its answer was lost, clinozy-be then refuses the corrected
@@ -337,6 +343,7 @@ export function useAppMutation<
     return null;
   };
   const mutation = useMutation<TData, Error, TVars, OptimisticContext | undefined>({
+    ...(options.waitsForInternet && { networkMode: 'online' }),
     mutationFn: async (vars) => {
       const action = actionFor(vars);
       try {

@@ -170,6 +170,8 @@ export function useSendMessage(
       guardUnsentWork(sending);
       return sending;
     },
+    // Offline it stays "Sending…" and goes by itself; a form's save fails at once instead.
+    waitsForInternet: true,
     // A failed send is told where it shows ("Not sent" + "Retry").
     notifyOnError,
   });

@@ -9,7 +9,7 @@
 | Opened | 2026-12-28 |
 | Branch | fix/lane-three-edge-cases |
 | Baseline | none |
-| Status | implementing |
+| Status | frozen |
 | Summary | Nine patient-file bugs (17, 19, 21, 26, 67, 74, 77, 79, 81): lost notes, lost details, strength read as quantity, allergy family, cut links |
 | Drop placed | 2026-12-28 |
 | Drop source | /tmp/claude-0/s/983669875401/scratchpad/drop |
@@ -23,3 +23,5 @@
 - 2026-12-28 · planning → ready-for-approval · — · Claude
 - 2026-12-28 · ready-for-approval → approved · — · Claude
 - 2026-12-28 · approved → implementing · — · Claude
+- 2026-12-28 · implementing → done · — · Claude
+- 2026-12-28 · done → frozen · — · Claude

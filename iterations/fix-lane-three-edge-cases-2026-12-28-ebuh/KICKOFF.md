@@ -70,4 +70,4 @@ running server, at 1440px and 375px; the static gates and the tests the change r
 | L-2 | Saving the patient form (17, 26)              | structural | —          | fe-http-forms-errors, fe-i18n-constants      | A-5 – A-8       | Claude   | done   |
 | L-3 | Writing a prescription (19, 21)               | structural | —          | fe-test-generation                           | A-9, A-10       | Claude   | done   |
 | L-4 | Opening the file, its bar on a phone (77, 79) | structural | —          | fe-routing-tenancy, fe-rtl-logical-css       | A-11, A-12      | Claude   | done   |
-| L-5 | Live replay, reviews, docs, gates, close      | gate       | L-1 – L-4  | fe-before-commit-guard, fe-kickoff-iteration | every criterion | Claude   | open   |
+| L-5 | Live replay, reviews, docs, gates, close      | gate       | L-1 – L-4  | fe-before-commit-guard, fe-kickoff-iteration | every criterion | Claude   | done   |

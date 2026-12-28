@@ -74,7 +74,11 @@ const page = (
 
 function wrapper() {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    // As the app's client: a write fails at once offline unless it says it waits.
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false, networkMode: 'always' },
+    },
   });
   return {
     client,
