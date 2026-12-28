@@ -152,6 +152,7 @@ describe('PaymentDeleteConfirm (payments.md:34)', () => {
   it.each([
     ['day_closed', 'deleteEntry.blocked.dayClosed'],
     ['more_than_paid', 'deleteEntry.blocked.moreThanPaid'],
+    ['already_reversed', 'ledger.undoneEntry'],
   ])('closes on a %s refusal and says why in the room’s words', async (reason, key) => {
     vi.mocked(deletePayment).mockRejectedValue(conflict(reason, 'Server words'));
     const user = userEvent.setup();

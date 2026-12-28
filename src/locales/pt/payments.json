@@ -79,6 +79,7 @@
     "dayClosedEdited_many": "{{ref}} · Dia fechado · editado {{count}}×",
     "dayClosedEdited_other": "{{ref}} · Dia fechado · editado {{count}}×",
     "creditEntry": "{{ref}} · De {{credit}}",
+    "undoneEntry": "{{ref}} já foi desfeito · exclua primeiro o estorno para alterá-lo",
     "fixedEntry": "{{ref}} · o valor não pode mudar · exclua no próprio dia para desfazer",
     "search": "Paciente, favorecido ou número PAY-",
     "count_one": "{{count}} lançamento",

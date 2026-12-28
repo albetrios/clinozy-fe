@@ -292,6 +292,25 @@ describe('the writes', () => {
     expect(restorePayment).toHaveBeenCalledWith(TEST_PAYMENT_ID, expect.any(String));
   });
 
+  it('forgets the other entries’ closed reads on a delete — a reversal’s unlocks its entry', async () => {
+    vi.mocked(deletePayment).mockResolvedValue(undefined);
+    const undone = paymentQueryKeys.detail('org_test', 'pay_4xxwn45a73pygol64wr2b');
+    client.setQueryData(undone, ledgerRow({ reversedByPaymentId: TEST_PAYMENT_ID }));
+    const onSuccess = vi.fn();
+    const { result } = renderHook(() => useDeletePayment({ onSuccess }), { wrapper });
+
+    await act(() =>
+      result.current.mutateAsync({
+        id: TEST_PAYMENT_ID,
+        reason: 'other',
+        note: 'Undo it',
+      }),
+    );
+
+    expect(client.getQueryData(undone)).toBeUndefined();
+    expect(onSuccess).toHaveBeenCalledOnce();
+  });
+
   it('reverses a settled entry with why', async () => {
     vi.mocked(reversePayment).mockResolvedValue(ledgerRow({ kind: 'reversal' }));
     const { result } = renderHook(() => useReversePayment(), { wrapper });

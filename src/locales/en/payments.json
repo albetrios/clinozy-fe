@@ -77,6 +77,7 @@
     "dayClosedEdited_one": "{{ref}} · Day closed · edited {{count}}×",
     "dayClosedEdited_other": "{{ref}} · Day closed · edited {{count}}×",
     "creditEntry": "{{ref}} · From {{credit}}",
+    "undoneEntry": "{{ref}} was already undone · delete its reversal first to change it",
     "fixedEntry": "{{ref}} · its amount can’t change · delete it on its day to undo it",
     "search": "Patient, payee or PAY- number",
     "count_one": "{{count}} entry",

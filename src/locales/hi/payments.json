@@ -77,6 +77,7 @@
     "dayClosedEdited_one": "{{ref}} · दिन बंद · {{count}}× बदला गया",
     "dayClosedEdited_other": "{{ref}} · दिन बंद · {{count}}× बदला गया",
     "creditEntry": "{{ref}} · {{credit}} से",
+    "undoneEntry": "{{ref}} पहले ही रिवर्स हो चुका है · इसे बदलने के लिए पहले इसका रिवर्सल हटाएँ",
     "fixedEntry": "{{ref}} · इसकी राशि नहीं बदल सकती · वापस लेने के लिए उसी दिन हटाएँ",
     "search": "मरीज़, भुगतान पाने वाला या PAY- नंबर",
     "count_one": "{{count}} प्रविष्टि",

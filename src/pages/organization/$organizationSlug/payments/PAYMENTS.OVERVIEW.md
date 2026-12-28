@@ -38,12 +38,13 @@ CSV of the selected rows (signed rupees, the full date).
 
 An open day's receipt, expense or supplier bill opens its drawer (`$paymentId/edit`) and offers Edit
 and Delete; a refund or a reversal only Delete (its money is another write's — a click says "PAY-9 ·
-its amount can't change"); a pending credit's entry nothing ("PAY-6 · From CR-1"). A closed day's
+its amount can't change"); a pending credit's entry nothing ("PAY-6 · From CR-1"), nor does one a live reversal undid ("PAY-5 was
+already undone · delete its reversal first to change it"). A closed day's
 entry (`is_settled`) answers its click with "PAY-305 · Day closed" and offers **Reverse** once
 (`POST /app/payments/:id/reverse`, `shared/components/PaymentReverseConfirm/`): the reason confirm,
 "PAY-305 reversed · PAY-16" — the reversal lands today at the entry's branch. Delete is the shared
-reason confirm — "Delete this payment?", the entry in the grey pill, the ledger's reasons, its invoice "goes back to ₹250 due" for a receipt — optimistic, with Undo for 10s; a `409 day_closed` or
-`more_than_paid` closes it and says why.
+reason confirm — "Delete this payment?", the entry in the grey pill, the ledger's reasons, its invoice "goes back to ₹250 due" for a receipt — optimistic, with Undo for 10s; a `409 day_closed`,
+`more_than_paid` or `already_reversed` closes it and says why.
 
 The filters and search live in the URL (`payments.search.ts`); a filter change shows the
 skeleton over the rows, a failed read keeps the last copy and toasts "Retry"; a first read that
