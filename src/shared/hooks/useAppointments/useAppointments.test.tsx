@@ -30,6 +30,7 @@ import { HttpError } from '@/shared/errors/HttpError.ts';
 import type * as NotifyModule from '@/shared/notify/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
+import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import {
@@ -458,6 +459,23 @@ describe('useAppointmentSlotLabel', () => {
     expect(later.day).toMatch(/12/);
     expect(later.time).toMatch(/4:00/);
   });
+
+  it.each([
+    ['h23', 'en-IN', '23:00'],
+    ['h12', 'de-DE', '11:00 PM'],
+    ['auto', 'en-US', '11:00 PM'],
+    ['auto', 'de-DE', '23:00'],
+  ] as const)(
+    'reads the picked clock: %s in %s is %s',
+    (hourCycle, formatLocale, time) => {
+      const before = useLocaleStore.getState();
+      useLocaleStore.setState({ hourCycle, formatLocale });
+      const { result } = renderHook(() => useAppointmentSlotLabel(), { wrapper });
+      const label = result.current('2026-10-12', '23:00');
+      useLocaleStore.setState(before, true);
+      expect(label.time.replace(/\s/gu, ' ')).toBe(time);
+    },
+  );
 });
 
 describe('withAppointmentStatus (the optimistic flip)', () => {

@@ -87,7 +87,7 @@ describe('useLocaleStore', () => {
     expect(useLocaleStore.getState().timeZone).toBe('UTC');
   });
 
-  it('keeps device timezone (auto) when the region changes', () => {
+  it('keeps the clinic timezone (auto) when the region changes', () => {
     useLocaleStore.setState({ timeZone: 'auto' });
     useLocaleStore.getState().setFormatLocale('ja-JP');
     expect(useLocaleStore.getState().timeZone).toBe('auto');
@@ -101,7 +101,7 @@ describe('useLocaleStore', () => {
     expect(useLocaleStore.getState().timeZone).toBe('UTC');
   });
 
-  it('keeps device timezone (auto) when the UI language changes', async () => {
+  it('keeps the clinic timezone (auto) when the UI language changes', async () => {
     useLocaleStore.setState({ timeZone: 'auto' });
     await useLocaleStore.getState().setLocale('hi');
     expect(useLocaleStore.getState().timeZone).toBe('auto');
@@ -208,6 +208,16 @@ describe('useLocaleStore — persistence contract', () => {
       currencyDisplay: 'symbol',
       currencyCode: 'GBP',
     });
+  });
+
+  it('reads instants in the clinic’s zone until the member picks one', () => {
+    const state = useLocaleStore.getState();
+    expect(localeFormatPrefs({ ...state, timeZone: 'auto' }).timeZone).toBe(
+      'Asia/Kolkata',
+    );
+    expect(localeFormatPrefs({ ...state, timeZone: 'Asia/Tokyo' }).timeZone).toBe(
+      'Asia/Tokyo',
+    );
   });
 });
 

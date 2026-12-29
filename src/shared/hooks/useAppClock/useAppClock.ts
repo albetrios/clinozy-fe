@@ -2,9 +2,8 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
-import { dateFormatOptions, resolvedTimeZone } from '@/lib/i18n/intl-config.ts';
+import { clockTimeOptions } from '@/lib/i18n/intl-config.ts';
 import {
-  APP_TIME_ZONE,
   appClockTime,
   appToday,
   civilDayReading,
@@ -216,7 +215,7 @@ export function useAppClock(): AppClock {
   const { t } = useTranslation([APP_NS, PICKER_NS]);
   return useMemo(() => {
     const now = new Date();
-    const zone = resolvedTimeZone(prefs.timeZone) ?? APP_TIME_ZONE;
+    const zone = prefs.timeZone;
     const today = appToday(now, zone);
     const thisYear = (date: string) => date.slice(0, 4) === today.slice(0, 4);
     const civil = (date: string, options: Intl.DateTimeFormatOptions) =>
@@ -228,11 +227,7 @@ export function useAppClock(): AppClock {
         month: 'short',
         ...(thisYear(date) ? {} : { year: 'numeric' }),
       });
-    const hourCycle: Intl.DateTimeFormatOptions = {
-      ...dateFormatOptions('time', prefs.hourCycle),
-      hour: 'numeric',
-      second: undefined,
-    };
+    const hourCycle = clockTimeOptions(prefs.hourCycle);
     const clockOptions: Intl.DateTimeFormatOptions = { ...hourCycle, timeZone: zone };
     return appClockOf(
       {

@@ -2,6 +2,7 @@ import { keepPreviousData } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import i18n from '@/lib/i18n/i18n.ts';
+import { clockTimeOptions } from '@/lib/i18n/intl-config.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { AppointmentStatus } from '@/shared/api/app/app-schema.ts';
 import { appToday, civilDayOffset } from '@/shared/api/app/app-time.ts';
@@ -114,7 +115,7 @@ export function useAppointmentSlotLabel(): (
   date: string,
   time: string,
 ) => { day: string; time: string } {
-  const { formatDate } = useLocaleFormat();
+  const { formatDate, prefs } = useLocaleFormat();
   return useCallback(
     (date: string, time: string) => {
       const [year = 1970, month = 1, day = 1] = date.split('-').map(Number);
@@ -131,14 +132,10 @@ export function useAppointmentSlotLabel(): (
       if (offset === 1) dayLabel = i18n.t(PICKER_KEYS.date.tomorrow, { ns: PICKER_NS });
       return {
         day: dayLabel,
-        time: formatDate(
-          slot,
-          { hour: 'numeric', minute: '2-digit' },
-          { wallClock: true },
-        ),
+        time: formatDate(slot, clockTimeOptions(prefs.hourCycle), { wallClock: true }),
       };
     },
-    [formatDate],
+    [formatDate, prefs.hourCycle],
   );
 }
 

@@ -41,6 +41,7 @@ import {
 } from '@/lib/i18n/intl-config.ts';
 import { cancelLocaleTransition, preloadLocaleIdle } from '@/lib/i18n/load-namespace.ts';
 import { DEFAULT_LOCALE, type I18nLocale, isI18nLocale } from '@/lib/i18n/locales.ts';
+import { APP_TIME_ZONE } from '@/shared/api/app/app-time.ts';
 
 interface LocaleStore {
   isLocaleReady: boolean;
@@ -249,7 +250,10 @@ export const useLocaleStore = create<LocaleStore>()(
   ),
 );
 
-/** Current regional formatting prefs (for Intl formatters). */
+/**
+ * Current regional formatting prefs (for Intl formatters). With no zone picked, instants are read in
+ * the clinic's: named here, once, so no page, card or export falls back to the computer's zone.
+ */
 export function localeFormatPrefs(
   state: Pick<
     LocaleStore,
@@ -268,7 +272,7 @@ export function localeFormatPrefs(
     formatLocale: state.formatLocale,
     dateFormat: state.dateFormat,
     hourCycle: state.hourCycle,
-    timeZone: state.timeZone,
+    timeZone: state.timeZone === 'auto' ? APP_TIME_ZONE : state.timeZone,
     numberStyle: state.numberStyle,
     currencyDisplay: state.currencyDisplay,
     currencyCode: state.currencyCode,
