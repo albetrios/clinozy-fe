@@ -39,7 +39,8 @@ export function NotificationSwitchNotes({
         ({ id: channel }) => views.get(prefKey(category, channel))?.hold === hold,
       );
       if (held.length === 0) return [];
-      // The clinic decides channel by channel; the other reasons are about the whole kind.
+      // Only the clinic's rules can hold any one channel, so only they name the channel. What is
+      // always sent holds Email and In-app, and the last two reasons say "Desktop" themselves.
       if (hold !== 'clinic') return [t(labelKey)];
       return held.map((channel) => `${t(labelKey)} (${t(channel.labelKey)})`);
     });

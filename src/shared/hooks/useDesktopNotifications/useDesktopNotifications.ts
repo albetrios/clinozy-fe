@@ -11,6 +11,7 @@ import {
 } from '@/shared/hooks/useNotifications/index.ts';
 import { showDesktopNotification } from '@/shared/notifications/desktop.ts';
 import {
+  claimNotice,
   holdWhileLookedAt,
   isClinicLookedAt,
 } from '@/shared/notifications/looked-at-lock.ts';
@@ -84,10 +85,12 @@ export function useDesktopNotifications({
     for (const item of latest) watch.seen.add(item.id);
     const due = news.filter((item) => !item.isRead && categories.includes(item.category));
     if (due.length === 0) return;
-    void isClinicLookedAt(organizationId).then((isLookedAt) => {
+    void isClinicLookedAt(organizationId).then(async (isLookedAt) => {
       if (isLookedAt) return;
       // Oldest first, so the newest message ends up on top.
       for (const item of [...due].reverse()) {
+        // Another tab of the clinic may have it on screen already, or had it dismissed.
+        if (!(await claimNotice(item.id))) continue;
         showDesktopNotification({
           title: item.title,
           body: item.body,

@@ -372,6 +372,28 @@ describe('fetch-client', () => {
         }
       });
 
+      it('a background read replays under a token this tab got meanwhile, and never asks for one', async () => {
+        setAccessToken(tokenFor('org_clinicaaaaaaaaaaaaaaaa', 'first'));
+        fetchMock
+          .mockImplementationOnce(() => {
+            setAccessToken(tokenFor('org_clinicaaaaaaaaaaaaaaaa', 'rotated'));
+            return Promise.resolve(unauthorized());
+          })
+          .mockResolvedValueOnce(ok())
+          .mockResolvedValueOnce(unauthorized());
+
+        await apiClient.get('/app/patients', { neverRefresh: true });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+
+        // Refused with its token unchanged: another tab holds the session now.
+        await expect(
+          apiClient.get('/app/patients', { neverRefresh: true }),
+        ).rejects.toSatisfy(isUnauthorized);
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+        expect(refreshAccessToken).not.toHaveBeenCalled();
+        expect(forceLogout).not.toHaveBeenCalled();
+      });
+
       it('a token rotated within the same clinic is still replayed', async () => {
         setAccessToken(tokenFor('org_clinicaaaaaaaaaaaaaaaa', 'first'));
         fetchMock

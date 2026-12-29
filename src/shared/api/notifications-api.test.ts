@@ -102,10 +102,11 @@ describe('the newest notices', () => {
       data: [],
       meta: { pagination: { has_more: true, next: 'more' } },
     });
-    await expect(listLatestNotifications()).resolves.toEqual([]);
+    await expect(listLatestNotifications({ mayRefresh: false })).resolves.toEqual([]);
     expect(getMock).toHaveBeenCalledTimes(1);
     expect(getMock).toHaveBeenCalledWith(
       expect.stringMatching(/notifications\?limit=20$/),
+      { neverRefresh: true },
     );
   });
 });

@@ -206,6 +206,7 @@ export function WebhookFormDialog({
           <WebhookEventChecklist
             catalog={catalog}
             selected={events}
+            describedBy={eventsError ? drawerFieldErrorId(EVENTS_ID) : undefined}
             onChange={(next) => {
               setEvents(next);
               problem.clearField(EVENTS_ID);
@@ -243,10 +244,13 @@ function submitLabelKey({ isEdit, isPending }: { isEdit: boolean; isPending: boo
 function WebhookEventChecklist({
   catalog,
   selected,
+  describedBy,
   onChange,
 }: {
   catalog: ReturnType<typeof useWebhookEvents>;
   selected: string[];
+  /** The id of what is wrong with the choice, read with the group's name. */
+  describedBy: string | undefined;
   onChange: (events: string[]) => void;
 }) {
   const { t } = useTranslation(SETTINGS_NS);
@@ -291,6 +295,7 @@ function WebhookEventChecklist({
     <DrawerChips
       multiple
       ordered
+      describedBy={describedBy}
       label={t(integrations.eventsLabel)}
       options={catalog.rows.map((entry) => ({
         value: entry.event,

@@ -27,9 +27,18 @@ export async function listNotifications(): Promise<Notification[]> {
 /** How many of the newest notices one look at the inbox reads for desktop messages. */
 const LATEST_LIMIT = 20;
 
-/** The newest notices only — one page, for a poll that runs while the tab is in the background. */
-export async function listLatestNotifications(): Promise<Notification[]> {
-  const res = await apiClient.get<unknown>(`${NOTIF_API}?limit=${LATEST_LIMIT}`);
+/**
+ * The newest notices only — one page, for a poll that runs while the tab is in the background.
+ * `mayRefresh`: whether a 401 may refresh the session, which only a tab in use should do.
+ */
+export async function listLatestNotifications({
+  mayRefresh,
+}: {
+  mayRefresh: boolean;
+}): Promise<Notification[]> {
+  const res = await apiClient.get<unknown>(`${NOTIF_API}?limit=${LATEST_LIMIT}`, {
+    neverRefresh: !mayRefresh,
+  });
   return parseListTolerant(notificationWireSchema, res.data, 'notifications').map(
     toNotification,
   );

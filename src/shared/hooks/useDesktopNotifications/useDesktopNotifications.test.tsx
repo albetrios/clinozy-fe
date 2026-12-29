@@ -10,15 +10,23 @@ import {
 
 import { useDesktopNotifications } from './useDesktopNotifications.ts';
 
-const { permissionRef, prefsMock, latestMock, showMock, lookedAtRef, holdMock } =
-  vi.hoisted(() => ({
-    permissionRef: { current: 'granted' },
-    prefsMock: vi.fn(),
-    latestMock: vi.fn(),
-    showMock: vi.fn(),
-    lookedAtRef: { current: false },
-    holdMock: vi.fn(),
-  }));
+const {
+  permissionRef,
+  prefsMock,
+  latestMock,
+  showMock,
+  lookedAtRef,
+  holdMock,
+  claimMock,
+} = vi.hoisted(() => ({
+  permissionRef: { current: 'granted' },
+  prefsMock: vi.fn(),
+  latestMock: vi.fn(),
+  showMock: vi.fn(),
+  lookedAtRef: { current: false },
+  holdMock: vi.fn(),
+  claimMock: vi.fn(),
+}));
 vi.mock('@/shared/hooks/useDesktopPermission/index.ts', () => ({
   useDesktopPermission: () => permissionRef.current,
 }));
@@ -32,6 +40,7 @@ vi.mock('@/shared/notifications/desktop.ts', () => ({
 vi.mock('@/shared/notifications/looked-at-lock.ts', () => ({
   holdWhileLookedAt: holdMock,
   isClinicLookedAt: async () => lookedAtRef.current,
+  claimNotice: claimMock,
 }));
 
 const MEMBER_ON_DESKTOP = preferencesWith(
@@ -85,6 +94,7 @@ beforeEach(() => {
   permissionRef.current = 'granted';
   lookedAtRef.current = false;
   holdMock.mockReturnValue(() => undefined);
+  claimMock.mockResolvedValue(true);
   prefsMock.mockReturnValue({ data: MEMBER_ON_DESKTOP });
   useOrganizationStore.setState({ organizationId: 'org_a' });
   inbox([OLD]);
@@ -136,6 +146,13 @@ describe('useDesktopNotifications', () => {
     const { next } = watch();
     await next([OLD, notice('older', 0)]);
     expect(showMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves a notice another tab has claimed to that tab', async () => {
+    claimMock.mockImplementation(async (id: string) => id !== 'theirs');
+    const { next } = watch();
+    await next([notice('mine', 6), notice('theirs', 5), OLD]);
+    expect(shownIds()).toEqual(['mine']);
   });
 
   it('starts afresh on another clinic', async () => {

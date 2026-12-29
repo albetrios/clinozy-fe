@@ -163,6 +163,9 @@ describe('WebhookFormDialog — create', () => {
     // Above the events and in view (bug 100), and again on the next press.
     const problem = screen.getByTestId('webhook-events-required');
     expect(problem).toHaveTextContent('Choose at least one event.');
+    expect(screen.getByRole('group', { name: 'Events' })).toHaveAccessibleDescription(
+      'Choose at least one event.',
+    );
     const event = screen.getByTestId('webhook-event-membership.created');
     expect(event).toHaveFocus();
     screen.getByTestId('webhook-url').focus();

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
@@ -8,8 +9,10 @@ import type {
 } from '@/shared/api/notification-contracts.ts';
 import { notificationQueryKeys } from '@/shared/api/notification-query-keys.ts';
 import * as api from '@/shared/api/notifications-api.ts';
+import { isUnauthorized } from '@/shared/errors/HttpError.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
+import { isTabLookedAt } from '@/shared/notifications/desktop.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -65,13 +68,18 @@ export function useNotifications({ isInboxOpen }: { isInboxOpen: boolean }) {
  * The newest notices of the active org, polled **in the background too** — the one poll that must
  * keep running while nobody looks, since it is what a desktop message is made from. Only while
  * `enabled`: a person who wants no desktop message pays for no poll.
+ *
+ * clinozy-be keeps one live token per session, on one clinic. So a poll nobody looks at never
+ * refreshes: refused (401), the session is in use in another tab, and this one stops asking until
+ * the person looks at it again. Otherwise two tabs would take the session from each other all day.
  */
 export function useLatestNotifications({ enabled }: { enabled: boolean }) {
   const orgId = useOrganizationStore((s) => s.organizationId);
-  return useAppQuery({
+  const query = useAppQuery({
     queryKey: notificationQueryKeys.latest(orgId),
-    queryFn: api.listLatestNotifications,
-    refetchInterval: POLL_INTERVAL_MS,
+    queryFn: () => api.listLatestNotifications({ mayRefresh: isTabLookedAt() }),
+    refetchInterval: ({ state }) =>
+      isUnauthorized(state.error) ? false : POLL_INTERVAL_MS,
     refetchIntervalInBackground: true,
     // Read at once when it starts: that first answer is what "new" is measured from.
     staleTime: 0,
@@ -79,6 +87,23 @@ export function useLatestNotifications({ enabled }: { enabled: boolean }) {
     notifyOnError: false,
     enabled: Boolean(orgId) && enabled,
   });
+
+  const isStopped = enabled && isUnauthorized(query.error);
+  const { refetch } = query;
+  useEffect(() => {
+    if (!isStopped) return;
+    const resume = () => {
+      if (isTabLookedAt()) void refetch();
+    };
+    window.addEventListener('focus', resume);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      window.removeEventListener('focus', resume);
+      document.removeEventListener('visibilitychange', resume);
+    };
+  }, [isStopped, refetch]);
+
+  return query;
 }
 
 /** Unread count for the bell badge (active org), polled. */
@@ -166,9 +191,16 @@ export const NOTIFICATION_PREFERENCES_TOAST_ID = 'notification-preferences-saved
 export function useUpdateNotificationPreferences() {
   const queryClient = useQueryClient();
   const orgId = useOrganizationStore((s) => s.organizationId);
+  const queryKey = notificationQueryKeys.preferences(orgId);
   return useAppMutation({
-    mutationFn: (choices: NotificationChoice[]) =>
-      api.updateNotificationPreferences(choices),
+    // The answer is about the clinic it was asked in, also when the person switches meanwhile.
+    mutationFn: async (choices: NotificationChoice[]) => ({
+      queryKey,
+      rows: await api.updateNotificationPreferences(choices),
+    }),
+    // Patches nothing (the grid keeps its own edits); it cancels a read that is out, whose older
+    // answer would land on the saved rows, and reads again when the save fails.
+    optimistic: { queryKey, update: (rows) => rows },
     successMessage: i18n.t(
       ERRORS_KEYS.frontend.hooks.notifications.savePreferencesSuccess,
       {
@@ -176,13 +208,15 @@ export function useUpdateNotificationPreferences() {
       },
     ),
     toastId: NOTIFICATION_PREFERENCES_TOAST_ID,
-    onSuccess: async (saved) => {
-      queryClient.setQueryData(notificationQueryKeys.preferences(orgId), saved);
+    onSuccess: async ({ queryKey: savedKey, rows }) => {
+      // And one that went out while the save was on its way.
+      await queryClient.cancelQueries({ queryKey: savedKey });
+      queryClient.setQueryData(savedKey, rows);
       // The choices are the person's in every org; what they come to there is asked again.
       await queryClient.invalidateQueries({
         queryKey: notificationQueryKeys.all,
-        predicate: ({ queryKey }) =>
-          queryKey.at(-1) === 'preferences' && queryKey[1] !== orgId,
+        predicate: ({ queryKey: other }) =>
+          other.at(-1) === 'preferences' && other[1] !== savedKey[1],
       });
     },
   });

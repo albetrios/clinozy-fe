@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { notificationQueryKeys } from '@/shared/api/notification-query-keys.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import {
@@ -42,6 +43,11 @@ vi.mock('@/shared/notify/index.ts', () => ({
   notify: { error: vi.fn(), success: successMock },
 }));
 
+const { lookedAt } = vi.hoisted(() => ({ lookedAt: { value: true } }));
+vi.mock('@/shared/notifications/desktop.ts', () => ({
+  isTabLookedAt: () => lookedAt.value,
+}));
+
 const ITEM = {
   id: 'ntf_a',
   category: 'system',
@@ -64,6 +70,7 @@ const ORG_ID = 'org_acme0000000000000000';
 
 beforeEach(() => {
   vi.resetAllMocks();
+  lookedAt.value = true;
   useOrganizationStore.getState().clearOrganization();
   // The polls are gated on a resolved org scope (SHELL-10), so a test that
   // wants them to run has to say which org it is running against.
@@ -171,6 +178,46 @@ describe('what a desktop message is made from (bug 42)', () => {
     }
   });
 
+  it('stops on a 401 until the person looks, and only then may refresh (two clinics, two tabs)', async () => {
+    vi.useFakeTimers();
+    try {
+      lookedAt.value = false;
+      latestMock.mockRejectedValue(new HttpError('No', 401, '/x', 'GET', null));
+      renderHook(() => useLatestNotifications({ enabled: true }), { wrapper });
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(latestMock).toHaveBeenCalledExactlyOnceWith({ mayRefresh: false });
+
+      // Focus of some other kind: not looked at yet.
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(latestMock).toHaveBeenCalledTimes(1);
+
+      latestMock.mockResolvedValue([]);
+      lookedAt.value = true;
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(latestMock).toHaveBeenLastCalledWith({ mayRefresh: true });
+      lookedAt.value = false;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(latestMock).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps asking after any other failure', async () => {
+    vi.useFakeTimers();
+    try {
+      latestMock.mockRejectedValue(new HttpError('No', 503, '/x', 'GET', null));
+      renderHook(() => useLatestNotifications({ enabled: true }), { wrapper });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(latestMock.mock.calls.length).toBeGreaterThan(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks for nothing until it is wanted', async () => {
     renderHook(() => useLatestNotifications({ enabled: false }), { wrapper });
     renderHook(() => useNotificationPreferences({ enabled: false }), { wrapper });
@@ -194,6 +241,98 @@ describe('saved preferences', () => {
     await result.current.mutateAsync([]);
     expect(client.getQueryData(notificationQueryKeys.preferences(ORG_ID))).toEqual(saved);
     await waitFor(() => expect(client.getQueryState(other)?.isInvalidated).toBe(true));
+  });
+});
+
+describe('a preferences read that is out while a choice is saved', () => {
+  const OLD = [{ notification_type: 'security.alert', is_enabled: false }];
+  const SAVED = [{ notification_type: 'security.alert', is_enabled: true }];
+  const key = notificationQueryKeys.preferences(ORG_ID);
+
+  /** The panel's two hooks over a cache that holds the rows from before. */
+  function openPanel() {
+    const client = new QueryClient({
+      // Fresh as in the app: only the reads a test starts are out.
+      defaultOptions: {
+        queries: { retry: false, staleTime: 60_000 },
+        mutations: { retry: false },
+      },
+    });
+    client.setQueryData(key, OLD);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => ({
+        read: useNotificationPreferences(),
+        save: useUpdateNotificationPreferences(),
+      }),
+      { wrapper },
+    );
+    return { client, result };
+  }
+
+  /** A read whose answer — the rows from before the save — comes when the test says. */
+  function slowRead() {
+    let answer: () => void = () => undefined;
+    prefsMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve(OLD);
+        }),
+    );
+    return () => answer();
+  }
+
+  it('started before the save, never lands on what was saved', async () => {
+    const answer = slowRead();
+    const { client, result } = openPanel();
+    void result.current.read.refetch();
+    await waitFor(() => expect(prefsMock).toHaveBeenCalledTimes(1));
+    updatePrefsMock.mockResolvedValue(SAVED);
+    await act(() => result.current.save.mutateAsync([]));
+    await act(async () => answer());
+    expect(client.getQueryData(key)).toEqual(SAVED);
+  });
+
+  it('started while the save was out, does not either', async () => {
+    const answer = slowRead();
+    const { client, result } = openPanel();
+    updatePrefsMock.mockImplementation(async () => {
+      void result.current.read.refetch();
+      return SAVED;
+    });
+    await act(() => result.current.save.mutateAsync([]));
+    await act(async () => answer());
+    expect(client.getQueryData(key)).toEqual(SAVED);
+  });
+
+  it('is asked again when the save fails', async () => {
+    slowRead();
+    const { client, result } = openPanel();
+    void result.current.read.refetch();
+    await waitFor(() => expect(prefsMock).toHaveBeenCalledTimes(1));
+    const NOW = [{ notification_type: 'security.alert', is_enabled: true }];
+    prefsMock.mockResolvedValue(NOW);
+    updatePrefsMock.mockRejectedValue(new Error('boom'));
+    await act(() => result.current.save.mutateAsync([]).catch(() => undefined));
+    await waitFor(() => expect(client.getQueryData(key)).toEqual(NOW));
+  });
+
+  it('keeps the answer with the clinic it was asked in', async () => {
+    const { client, result } = openPanel();
+    updatePrefsMock.mockImplementation(async () => {
+      act(() => useOrganizationStore.setState({ organizationId: 'org_other' }));
+      return SAVED;
+    });
+    prefsMock.mockResolvedValue(OLD);
+    await act(() => result.current.save.mutateAsync([]));
+    expect(client.getQueryData(key)).toEqual(SAVED);
+    await waitFor(() =>
+      expect(client.getQueryData(notificationQueryKeys.preferences('org_other'))).toEqual(
+        OLD,
+      ),
+    );
   });
 });
 
