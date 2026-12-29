@@ -94,6 +94,14 @@ export const CONTACT_EDITOR_KEYS = {
   done: 'contactEditor.done',
   /** "Contact updated · applies everywhere" — a save from a lead or a contact card. */
   updated: 'contactEditor.updated',
+  /** What someone else saved in a field changed here too — under it, no error. */
+  other: {
+    /** "Someone else saved: <value>". */
+    saved: 'contactEditor.other.saved',
+    noLastName: 'contactEditor.other.noLastName',
+    /** "Someone else set as primary: <number>". */
+    primary: 'contactEditor.other.primary',
+  },
   /** A save met by another one; "Reload" joins the two (`joinContactEdits`). */
   conflict: {
     changed: 'contactEditor.conflict.changed',

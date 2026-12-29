@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as NotifyModule from '@/shared/notify/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
-import { lri } from '@/tests/utils/bidi-marks.ts';
+import { fsi, lri } from '@/tests/utils/bidi-marks.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { type ContactEditorValue, emptyContactValue } from './contact-editor-value.ts';
@@ -605,6 +605,86 @@ describe('ContactEditor', () => {
       firstName: 'Riya',
       lastName: 'Mehta',
       instagram: [{ handle: '@rhea' }, { handle: '@skin' }],
+    });
+  });
+
+  describe('a field someone else changed too', () => {
+    const SAVED: ContactEditorValue = {
+      ...RHEA,
+      firstName: 'Meera',
+      lastName: '',
+      defaultChannel: 'instagram',
+      phones: [{ digits: '9712300001', whatsapp: true }, RHEA.phones[1]!],
+    };
+    const edited = async (user: ReturnType<typeof userEvent.setup>) => {
+      const first = await screen.findByTestId('contact-editor-first-name');
+      await user.type(first, '{Backspace}');
+      await user.type(screen.getByTestId('contact-editor-last-name'), 'i');
+      await user.click(screen.getByTestId('contact-editor-channel-call'));
+      await user.click(screen.getByTestId('contact-editor-primary-2'));
+    };
+    const field = (id: string) => screen.getByTestId(`contact-editor-${id}`);
+
+    it('says what they saved under each, opening the folded step, and stops nothing', async () => {
+      const user = userEvent.setup();
+      const onDone = vi.fn();
+      const change = renderLive({ onDone });
+      await edited(user);
+      await user.click(field('step-preferences-trigger'));
+      change({ value: SAVED });
+
+      expect(field('step-identity')).toHaveAttribute('data-status', 'open');
+      expect(field('first-name')).toHaveValue('Rhe');
+      const said = (id: string, words: string) => {
+        expect(field(id)).toHaveAccessibleDescription(words);
+        expect(field(id)).toBeValid();
+      };
+      said('first-name', `Someone else saved: ${fsi('Meera')}`);
+      said('last-name', 'Someone else removed the last name');
+      said('mobile-1', `Someone else set as primary: ${lri('+91 97123 00001')}`);
+      expect(field('channel')).toHaveAccessibleDescription(
+        `Someone else saved: ${fsi('Instagram')}`,
+      );
+      expect(screen.getByText(/Meera/).closest('[role="status"]')).not.toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      await user.click(field('done'));
+      expect(onDone).toHaveBeenCalledOnce();
+      expect(onDone.mock.lastCall?.[0]).toMatchObject({
+        firstName: 'Rhe',
+        lastName: 'Shahi',
+        defaultChannel: 'call',
+      });
+    });
+
+    it('goes once the field holds the same, and with a later save', async () => {
+      const user = userEvent.setup();
+      const change = renderLive({});
+      await edited(user);
+      change({ value: SAVED });
+      await user.clear(field('last-name'));
+      expect(field('last-name')).not.toHaveAccessibleDescription();
+      await user.click(field('channel-instagram'));
+      expect(field('channel')).not.toHaveAccessibleDescription();
+
+      // Read again: another first name, the same main number.
+      change({ value: { ...SAVED, firstName: 'Mira' } });
+      expect(field('first-name')).toHaveAccessibleDescription(
+        `Someone else saved: ${fsi('Mira')}`,
+      );
+      expect(field('mobile-1')).toHaveAccessibleDescription(/set as primary/);
+    });
+
+    it('never calls this form’s own landed save someone else’s', async () => {
+      const user = userEvent.setup();
+      const change = renderLive({});
+      const first = await screen.findByTestId('contact-editor-first-name');
+      await user.type(first, 'aa');
+      const sent = { ...RHEA, firstName: 'Rheaa' };
+      change({ value: sent, joinFrom: sent });
+      expect(first).toHaveValue('Rheaaa');
+      expect(first).not.toHaveAccessibleDescription();
+      expect(screen.queryByText(/Someone else/)).toBeNull();
     });
   });
 

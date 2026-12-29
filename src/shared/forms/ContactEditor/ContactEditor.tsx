@@ -56,7 +56,13 @@ import {
   ContactPreferenceFields,
   type CustomPreferenceBox,
 } from './contact-editor-fields.tsx';
-import { joinContactEdits } from './contact-editor-join.ts';
+import {
+  type ContactSingleField,
+  fieldsChangedByBoth,
+  joinContactEdits,
+  otherValuesOf,
+  sameField,
+} from './contact-editor-join.ts';
 import {
   CONTACT_PREFERENCE_PRESETS,
   type ContactEditorValue,
@@ -370,20 +376,34 @@ const sameValue = (a: ContactEditorValue, b: ContactEditorValue) =>
 
 /**
  * The opening's own copy of the values, and what it started from. A newer `value` while the editor
- * is open is joined into the copy, and the edits count from it.
+ * is open is joined into the copy, and the edits count from it; `others` is what it holds in the
+ * fields both changed, and `onOthers` hears that there are some.
  */
 function useContactDraft({
   open,
   value,
   joinFrom,
-}: Pick<ContactEditorProps, 'open' | 'value' | 'joinFrom'>) {
+  onOthers,
+}: Pick<ContactEditorProps, 'open' | 'value' | 'joinFrom'> & { onOthers: () => void }) {
   const [base, setBase] = useState(value);
   const [draft, setDraft] = useState(value);
+  const [byBoth, setByBoth] = useState<readonly ContactSingleField[]>([]);
   if (open && !sameValue(base, value)) {
+    const edits = { base: joinFrom ?? base, mine: draft, theirs: value };
+    // Shown before and saved unchanged since: it still differs from what is typed here.
+    const known = byBoth.filter((field) => sameField(field, base, value));
+    const changed = fieldsChangedByBoth(edits, known);
     setBase(value);
-    setDraft(joinContactEdits({ base: joinFrom ?? base, mine: draft, theirs: value }));
+    setDraft(joinContactEdits(edits));
+    setByBoth(changed);
+    if (changed.length > 0) onOthers();
   }
-  return { draft, setDraft, dirty: !sameValue(draft, base) };
+  return {
+    draft,
+    setDraft,
+    dirty: !sameValue(draft, base),
+    others: otherValuesOf(byBoth, draft, base),
+  };
 }
 
 /**
@@ -405,7 +425,14 @@ function ContactEditorPanel({
   ...actions
 }: ContactEditorProps) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
-  const { draft, setDraft, dirty } = useContactDraft({ open, value, joinFrom });
+  const [step, setStep] = useState<EditorStep>('identity');
+  const { draft, setDraft, dirty, others } = useContactDraft({
+    open,
+    value,
+    joinFrom,
+    // Every field two people can change apart is in the first step.
+    onOthers: () => setStep('identity'),
+  });
   // Typed while the save runs, a change would close with the form, unsaved: the fields hold still.
   const saving = saveState === 'saving';
   const change = (next: ContactEditorValue): boolean => {
@@ -414,7 +441,6 @@ function ContactEditorPanel({
     return true;
   };
   const leaveRef = useRef<((exit: () => void) => void) | null>(null);
-  const [step, setStep] = useState<EditorStep>('identity');
   const { box, setBox, commit, pending } = useCustomPreference(draft, change);
   const boxId = useId();
 
@@ -462,6 +488,7 @@ function ContactEditorPanel({
           recordId={record?.displayId ?? null}
           linked={linked}
           problems={shown}
+          others={others}
           focusProblem={focusProblem}
           onProblemFocused={onProblemFocused}
           testId={testId}

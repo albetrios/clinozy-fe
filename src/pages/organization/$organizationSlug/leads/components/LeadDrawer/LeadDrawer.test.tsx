@@ -691,6 +691,28 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       });
     });
 
+    it('shows the colleague’s value of a field both changed, and Done keeps mine', async () => {
+      const { user, editor } = await openContactEditor();
+      const first = field(editor, 'first-name');
+      await user.clear(first);
+      await user.type(first, 'Riya');
+      colleagueSaves({ firstName: 'Meera', lastName: 'Shah' });
+      vi.mocked(updateContact).mockRejectedValueOnce(stale());
+      await user.click(field(editor, 'step-preferences-trigger'));
+      await user.click(field(editor, 'done'));
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+      act(() => toastAction().onClick());
+
+      expect(await within(editor).findByText(/Someone else saved/)).toHaveTextContent(
+        'Meera',
+      );
+      expect(field(editor, 'first-name')).toHaveValue('Riya');
+      expect(field(editor, 'last-name')).toHaveValue('Shah');
+      await user.click(field(editor, 'done'));
+      await closed();
+      expect(people.contacts[0]?.name).toBe('Riya Shah');
+    });
+
     it('blames nobody when an earlier try of its own failed, and still keeps the typing', async () => {
       vi.mocked(updateContact)
         .mockRejectedValueOnce(lost())

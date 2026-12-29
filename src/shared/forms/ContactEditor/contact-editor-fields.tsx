@@ -33,11 +33,13 @@ import {
   CONTACT_EDITOR_KEYS,
   CONTACT_EDITOR_NS,
 } from './contact-editor.constants.ts';
+import type { ContactOtherValues } from './contact-editor-join.ts';
 import {
   CONTACT_HANDLE_MAX,
   CONTACT_NAME_MAX,
   CONTACT_PREFERENCE_PRESETS,
   CONTACT_REACH_MAX,
+  type ContactEditorPhone,
   type ContactEditorValue,
   contactNumberOf,
   type ContactProblems,
@@ -121,6 +123,56 @@ function ProblemLine({
   );
 }
 
+/** The ids that describe a field — its error, what someone else saved — or none. */
+const describedBy = (...ids: (string | false)[]): string | undefined =>
+  ids.filter(Boolean).join(' ') || undefined;
+
+/**
+ * What someone else saved in a field changed here too: said, never an error. The region stays
+ * while the line comes and goes, so a screen reader hears it.
+ */
+function OtherLine({
+  id,
+  className,
+  children,
+}: {
+  id: string;
+  className?: string;
+  children: string | undefined;
+}) {
+  return (
+    <div role="status" className="contents">
+      {children ? (
+        <p id={id} className={cn('text-muted-foreground text-xs', className)}>
+          {children}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** A number as it reads: "+91 98250 11241", or its digits while it is not one yet. */
+function phoneText(row: ContactEditorPhone): string {
+  const stored = contactNumberOf(row);
+  return stored ? formatAppPhone(stored) : row.digits;
+}
+
+/** The lines of {@link ContactOtherValues}, each in its field's words. */
+function useOtherWords(others: ContactOtherValues) {
+  const { t } = useTranslation(CONTACT_EDITOR_NS);
+  const { t: tApp } = useTranslation(APP_NS);
+  const saved = (value: string | undefined) =>
+    value && t(K.other.saved, { value: isolateText(value) });
+  const { firstName, lastName, defaultChannel, primary } = others;
+  return {
+    firstName: saved(firstName),
+    lastName: lastName === '' ? t(K.other.noLastName) : saved(lastName),
+    defaultChannel: saved(defaultChannel && tApp(APP_KEYS.channels[defaultChannel])),
+    primary:
+      primary && t(K.other.primary, { value: isolateText(phoneText(primary), 'ltr') }),
+  };
+}
+
 /**
  * The ID chip (H:1969): the record's own id to copy (D32), and the help beside
  * it. The id always reads left to right; the copy glyph keeps the page's side.
@@ -161,17 +213,70 @@ function ContactIdRow({ recordId, testId }: { recordId: string | null; testId: s
   );
 }
 
+/** Whether they are on WhatsApp on a number. */
+function WhatsAppToggle({
+  on,
+  onToggle,
+  testId,
+}: {
+  on: boolean;
+  onToggle: () => void;
+  testId: string;
+}) {
+  const { t } = useTranslation(CONTACT_EDITOR_NS);
+  const { t: tApp } = useTranslation(APP_NS);
+  return (
+    <button // NOSONAR(S6819): styled-button toggle; a native checkbox input cannot hold this chip
+      type="button"
+      role="checkbox"
+      aria-checked={on}
+      title={t(on ? K.whatsAppOn : K.whatsAppOff)}
+      onClick={onToggle}
+      data-testid={testId}
+      className={cn(
+        'flex h-9 flex-none items-center gap-1.5 rounded-lg border ps-2 pe-2.5 text-xs font-medium whitespace-nowrap transition-colors',
+        on
+          ? cn(
+              TONE_CLASSES.sage.surface,
+              'border-transparent',
+              TONE_CLASSES.sage.selected,
+            )
+          : 'bg-card text-muted-foreground',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'text-tiny flex size-4 items-center justify-center rounded-md border-[1.5px] font-bold',
+          on
+            ? 'bg-tone-sage-foreground border-tone-sage-foreground text-background'
+            : 'border-border-strong bg-card',
+        )}
+      >
+        {on ? '✓' : null}
+      </span>
+      <WhatsAppMark aria-hidden="true" className="size-3" />
+      {tApp(APP_KEYS.channels.whatsapp)}
+    </button>
+  );
+}
+
 /** One number's row (H:1972): the "+91" field, ★ Primary / ☆ Set primary, WhatsApp, ×. */
 function PhoneRow({
   value,
   index,
   onChange,
   problems,
+  other,
   testId,
-}: ContactStepProps & { index: number }) {
+}: ContactStepProps & {
+  index: number;
+  /** The main number someone else picked, under this one. */
+  other?: string;
+}) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
-  const { t: tApp } = useTranslation(APP_NS);
   const errorId = useId();
+  const otherId = useId();
   const row = value.phones[index];
   if (!row) return null;
   const primary = index === 0;
@@ -182,10 +287,7 @@ function PhoneRow({
   const makePrimary = () => {
     if (primary) return;
     if (!setPhones(withPrimaryPhone(value.phones, index))) return;
-    const stored = contactNumberOf(row);
-    notify.success(
-      t(K.primaryChanged, { number: stored ? formatAppPhone(stored) : row.digits }),
-    );
+    notify.success(t(K.primaryChanged, { number: phoneText(row) }));
   };
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -200,7 +302,7 @@ function PhoneRow({
         }
         aria-label={t(K.mobileAria, { n })}
         aria-invalid={problem ? true : undefined}
-        aria-describedby={problem ? errorId : undefined}
+        aria-describedby={describedBy(problem ? errorId : false, other ? otherId : false)}
         placeholder="98250 11241"
         data-testid={`${testId}-mobile-${n}`}
         className="min-w-40 flex-1"
@@ -210,6 +312,11 @@ function PhoneRow({
         <ProblemLine id={errorId} className="basis-full sm:order-last">
           {t(K.problems[problem])}
         </ProblemLine>
+      ) : null}
+      {primary ? (
+        <OtherLine id={otherId} className="basis-full sm:order-last">
+          {other}
+        </OtherLine>
       ) : null}
       {/* The row's buttons wrap together under a narrow number field. */}
       <div className="flex items-center gap-1.5">
@@ -231,44 +338,17 @@ function PhoneRow({
           </span>
           {t(primary ? K.primary : K.setPrimary)}
         </button>
-        <button // NOSONAR(S6819): styled-button toggle; a native checkbox input cannot hold this chip
-          type="button"
-          role="checkbox"
-          aria-checked={row.whatsapp}
-          title={t(row.whatsapp ? K.whatsAppOn : K.whatsAppOff)}
-          onClick={() =>
+        <WhatsAppToggle
+          on={row.whatsapp}
+          onToggle={() =>
             setPhones(
               value.phones.map((entry, at) =>
                 at === index ? { ...entry, whatsapp: !entry.whatsapp } : entry,
               ),
             )
           }
-          data-testid={`${testId}-whatsapp-${n}`}
-          className={cn(
-            'flex h-9 flex-none items-center gap-1.5 rounded-lg border ps-2 pe-2.5 text-xs font-medium whitespace-nowrap transition-colors',
-            row.whatsapp
-              ? cn(
-                  TONE_CLASSES.sage.surface,
-                  'border-transparent',
-                  TONE_CLASSES.sage.selected,
-                )
-              : 'bg-card text-muted-foreground',
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              'text-tiny flex size-4 items-center justify-center rounded-md border-[1.5px] font-bold',
-              row.whatsapp
-                ? 'bg-tone-sage-foreground border-tone-sage-foreground text-background'
-                : 'border-border-strong bg-card',
-            )}
-          >
-            {row.whatsapp ? '✓' : null}
-          </span>
-          <WhatsAppMark aria-hidden="true" className="size-3" />
-          {tApp(APP_KEYS.channels.whatsapp)}
-        </button>
+          testId={`${testId}-whatsapp-${n}`}
+        />
         {value.phones.length > 1 ? (
           <Button
             type="button"
@@ -385,10 +465,16 @@ export function ContactIdentityFields({
   recordId,
   linked,
   problems,
+  others,
   testId,
   ...focus
 }: ContactStepProps &
-  ContactStepFocus & { recordId: string | null; linked?: ContactLinkedNotice }) {
+  ContactStepFocus & {
+    recordId: string | null;
+    linked?: ContactLinkedNotice;
+    /** What someone else saved in the fields changed here too. */
+    others: ContactOtherValues;
+  }) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const { t: tApp } = useTranslation(APP_NS);
   const { t: tErrors } = useTranslation(ERRORS_NS);
@@ -397,6 +483,8 @@ export function ContactIdentityFields({
   const mobilesId = useId();
   const channelId = useId();
   const rootRef = useProblemFocus(focus);
+  const otherWords = useOtherWords(others);
+  const otherId = useId();
   const nameProblem = problems?.firstName ? t(K.problems.firstName) : undefined;
   return (
     <>
@@ -419,9 +507,13 @@ export function ContactIdentityFields({
               required
               aria-required="true"
               aria-invalid={nameProblem ? true : undefined}
-              aria-describedby={nameProblem ? drawerFieldErrorId(nameId) : undefined}
+              aria-describedby={describedBy(
+                nameProblem ? drawerFieldErrorId(nameId) : false,
+                otherWords.firstName ? `${otherId}-first` : false,
+              )}
               data-testid={`${testId}-first-name`}
             />
+            <OtherLine id={`${otherId}-first`}>{otherWords.firstName}</OtherLine>
           </DrawerField>
           <DrawerField label={t(K.lastName)} htmlFor={lastNameId}>
             <DrawerInput
@@ -431,8 +523,10 @@ export function ContactIdentityFields({
               placeholder={t(K.lastNamePlaceholder)}
               autoComplete="off"
               onChange={(event) => onChange({ ...value, lastName: event.target.value })}
+              aria-describedby={otherWords.lastName ? `${otherId}-last` : undefined}
               data-testid={`${testId}-last-name`}
             />
+            <OtherLine id={`${otherId}-last`}>{otherWords.lastName}</OtherLine>
           </DrawerField>
         </div>
         <fieldset aria-labelledby={mobilesId} className="flex min-w-0 flex-col gap-1.5">
@@ -449,6 +543,7 @@ export function ContactIdentityFields({
               index={n - 1}
               onChange={onChange}
               problems={problems}
+              other={n === 1 ? otherWords.primary : undefined}
               testId={testId}
             />
           ))}
@@ -517,8 +612,10 @@ export function ContactIdentityFields({
             onChange={(channel) => {
               if (channel) onChange({ ...value, defaultChannel: channel });
             }}
+            describedBy={otherWords.defaultChannel ? `${otherId}-channel` : undefined}
             testId={`${testId}-channel`}
           />
+          <OtherLine id={`${otherId}-channel`}>{otherWords.defaultChannel}</OtherLine>
         </div>
         {value.instagram.length > 0 ? (
           <HandleRows

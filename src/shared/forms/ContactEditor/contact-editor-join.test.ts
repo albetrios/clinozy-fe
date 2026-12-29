@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { joinContactEdits } from './contact-editor-join.ts';
+import {
+  fieldsChangedByBoth,
+  joinContactEdits,
+  otherValuesOf,
+} from './contact-editor-join.ts';
 import {
   type ContactEditorPhone,
   type ContactEditorValue,
@@ -177,5 +181,91 @@ describe('two edits of one contact, joined', () => {
     );
     expect(joined.phones).toHaveLength(8);
     expect(contactProblemsOf(joined)).toMatchObject({ tooManyPhones: true });
+  });
+});
+
+describe('one field changed by both', () => {
+  const both = (
+    mine: Partial<ContactEditorValue>,
+    theirs: Partial<ContactEditorValue>,
+    known: Parameters<typeof fieldsChangedByBoth>[1] = [],
+  ) =>
+    fieldsChangedByBoth(
+      { base: BASE, mine: { ...BASE, ...mine }, theirs: { ...BASE, ...theirs } },
+      known,
+    );
+
+  it('names each one that all three hold differently', () => {
+    expect(
+      both(
+        {
+          firstName: 'Riya',
+          lastName: 'Patel',
+          defaultChannel: 'call',
+          phones: [NEW_HERE, SECOND],
+        },
+        {
+          firstName: 'Meera',
+          lastName: '',
+          defaultChannel: 'instagram',
+          phones: [NEW_THERE, SECOND],
+        },
+      ),
+    ).toEqual(['firstName', 'lastName', 'defaultChannel', 'primary']);
+  });
+
+  it('names none that one side left, or that both changed to the same', () => {
+    expect(both({ firstName: 'Riya' }, { lastName: 'Mehta' })).toEqual([]);
+    expect(both({ firstName: 'Meera ' }, { firstName: 'Meera' })).toEqual([]);
+    expect(both({ phones: [SECOND, MAIN] }, { phones: [SECOND] })).toEqual([]);
+    // A second number is no field of its own: both new ones stay in the list.
+    expect(both({ phones: [MAIN, NEW_HERE] }, { phones: [MAIN, NEW_THERE] })).toEqual([]);
+  });
+
+  it('keeps one already known until the two agree', () => {
+    expect(both({ firstName: 'Riya' }, {}, ['firstName'])).toEqual(['firstName']);
+    expect(both({}, {}, ['firstName'])).toEqual([]);
+  });
+
+  it('never leaves a stray space standing over the colleague’s name', () => {
+    expect(join({ firstName: 'Rhea ' }, { firstName: 'Meera' }).firstName).toBe('Meera');
+  });
+
+  it('cannot be a WhatsApp mark: two who both changed it agree', () => {
+    for (const was of [true, false]) {
+      const mark = (whatsapp: boolean) => [{ ...MAIN, whatsapp }];
+      const joined = join(
+        { phones: mark(!was) },
+        { phones: mark(!was) },
+        { ...BASE, phones: mark(was) },
+      );
+      expect(joined.phones).toEqual(mark(!was));
+      // One of them alone changed it: that change stands.
+      for (const [here, there] of [
+        [was, !was],
+        [!was, was],
+      ] as const) {
+        const one = join(
+          { phones: mark(here) },
+          { phones: mark(there) },
+          { ...BASE, phones: mark(was) },
+        );
+        expect(one.phones).toEqual(mark(!was));
+      }
+    }
+  });
+
+  it('reads the saved values while the field holds another', () => {
+    const saved = { ...BASE, firstName: 'Meera', lastName: '', phones: [NEW_THERE] };
+    const fields = ['firstName', 'lastName', 'primary'] as const;
+    expect(otherValuesOf(fields, { ...BASE, firstName: 'Riya' }, saved)).toEqual({
+      firstName: 'Meera',
+      lastName: '',
+      primary: NEW_THERE,
+    });
+    expect(
+      otherValuesOf(fields, { ...BASE, firstName: ' Meera', phones: [NEW_THERE] }, saved),
+    ).toEqual({ lastName: '' });
+    expect(otherValuesOf([], BASE, saved)).toEqual({});
   });
 });

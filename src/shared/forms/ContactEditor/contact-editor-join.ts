@@ -1,3 +1,5 @@
+import type { ContactChannel } from '@/shared/api/app/contacts-contracts.ts';
+
 import type {
   ContactEditorHandle,
   ContactEditorPhone,
@@ -20,6 +22,27 @@ interface ListEdits<TRow> {
   mine: readonly TRow[];
   theirs: readonly TRow[];
 }
+
+/** The fields that hold one value each; the lists keep both sides' rows instead. */
+const FIELD_VALUES = {
+  firstName: (value: ContactEditorValue) => value.firstName.trim(),
+  lastName: (value: ContactEditorValue) => value.lastName.trim(),
+  defaultChannel: (value: ContactEditorValue) => value.defaultChannel,
+  /** Which number is the main one. */
+  primary: (value: ContactEditorValue) => value.phones[0]?.digits ?? '',
+} as const;
+
+/** One of them. */
+export type ContactSingleField = keyof typeof FIELD_VALUES;
+
+const SINGLE_FIELDS = Object.keys(FIELD_VALUES) as ContactSingleField[];
+
+/** Whether two values hold the same in one field, stray spaces aside. */
+export const sameField = (
+  field: ContactSingleField,
+  a: ContactEditorValue,
+  b: ContactEditorValue,
+): boolean => FIELD_VALUES[field](a) === FIELD_VALUES[field](b);
 
 /** A field changed here stays; one left alone takes the other's value. */
 const joinField = <T>({ base, mine, theirs }: { base: T; mine: T; theirs: T }): T =>
@@ -93,7 +116,8 @@ function joinPhones(edits: ListEdits<ContactEditorPhone>): ContactEditorPhone[] 
  * This form's edits over a contact someone else saved meanwhile (bug 14): every field changed here
  * stays as typed and every other takes the saved value; the numbers, the handles and the
  * preferences keep both sides' additions and both sides' removals. The main number is the one
- * picked here, else theirs. Nothing is dropped to fit a list's most — `contactProblemsOf` says so.
+ * picked here, else theirs. A field both changed stays as typed here, and the editor shows what
+ * the other side saved ({@link fieldsChangedByBoth}). Nothing is dropped to fit a list's most — `contactProblemsOf` says so.
  *
  * @remarks
  * A row is known by its value (a number's digits, a trimmed handle, a tag), so a number edited
@@ -106,11 +130,7 @@ export function joinContactEdits({
   theirs,
 }: ContactEdits): ContactEditorValue {
   const field = <K extends 'firstName' | 'lastName' | 'defaultChannel'>(key: K) =>
-    joinField<ContactEditorValue[K]>({
-      base: base[key],
-      mine: mine[key],
-      theirs: theirs[key],
-    });
+    sameField(key, mine, base) ? theirs[key] : mine[key];
   return {
     firstName: field('firstName'),
     lastName: field('lastName'),
@@ -126,4 +146,49 @@ export function joinContactEdits({
       (tag) => tag,
     ),
   };
+}
+
+/**
+ * The fields both sides changed, and not to the same value: the join keeps what was typed here, so
+ * the other value must be shown. A number's WhatsApp mark is never one — it has two values, so two
+ * who both changed it agree — and a list keeps both sides' rows.
+ *
+ * @param known Fields already shown whose saved value still stands: they stay until the two agree.
+ */
+export function fieldsChangedByBoth(
+  { base, mine, theirs }: ContactEdits,
+  known: readonly ContactSingleField[] = [],
+): ContactSingleField[] {
+  return SINGLE_FIELDS.filter((field) => {
+    if (sameField(field, mine, theirs)) return false;
+    const changedByBoth =
+      !sameField(field, mine, base) && !sameField(field, theirs, base);
+    return changedByBoth || known.includes(field);
+  });
+}
+
+/** What someone else saved in the fields both changed, while the form holds another value. */
+export interface ContactOtherValues {
+  firstName?: string;
+  /** Empty when they removed it. */
+  lastName?: string;
+  defaultChannel?: ContactChannel;
+  /** The number they made the main one. */
+  primary?: ContactEditorPhone;
+}
+
+/** The values to show under `fields`: the saved ones, less those the draft holds by now. */
+export function otherValuesOf(
+  fields: readonly ContactSingleField[],
+  draft: ContactEditorValue,
+  saved: ContactEditorValue,
+): ContactOtherValues {
+  const all: ContactOtherValues = {
+    firstName: saved.firstName,
+    lastName: saved.lastName,
+    defaultChannel: saved.defaultChannel,
+    primary: saved.phones[0],
+  };
+  const shown = fields.filter((field) => !sameField(field, draft, saved));
+  return Object.fromEntries(shown.map((field) => [field, all[field]]));
 }

@@ -19,7 +19,8 @@ meanwhile (`useContactOpening`). Its "Done" saves the person
 once that went through — "Contact updated · applies everywhere"; a refused or failed save keeps
 the form open with the typing (`useContactSave`). After `409 record_changed`, "Reload" joins the
 colleague's changes into the typing: a field changed here stays, every other takes theirs, and the
-numbers, handles and preferences keep both sides' additions and removals. Done stops on a missing first name, a number that is not a full mobile and a list past
+numbers, handles and preferences keep both sides' additions and removals. A field both
+changed keeps the typing, and what the colleague saved stands under it. Done stops on a missing first name, a number that is not a full mobile and a list past
 its most, marking each; a saved number the field cannot type (a landline) stays as saved until its
 row is edited, and a saved number or Instagram handle whose row was emptied stops Done until it is typed again or
 removed with its ×. The editor stands beside the drawer's panes (`LeadContactEditor`), so turning the

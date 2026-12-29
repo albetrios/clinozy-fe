@@ -1050,6 +1050,11 @@
     "preferencesMax": "Höchstens {{max}} Präferenzen · entfernen Sie eine",
     "done": "Fertig",
     "updated": "Kontakt aktualisiert · gilt überall",
+    "other": {
+      "saved": "Von jemand anderem gespeichert: {{value}}",
+      "noLastName": "Jemand anderes hat den Nachnamen entfernt",
+      "primary": "Von jemand anderem als Hauptnummer festgelegt: {{value}}"
+    },
     "conflict": {
       "changed": "Jemand anderes hat diesen Kontakt inzwischen gespeichert. Beim Neuladen werden diese Änderungen übernommen und Ihre Eingaben bleiben erhalten.",
       "sinceTry": "Dieser Kontakt wurde geändert, nachdem Sie ihn geöffnet haben, vielleicht durch Ihr eigenes früheres Speichern. Beim Neuladen werden die Änderungen übernommen und Ihre Eingaben bleiben erhalten.",
