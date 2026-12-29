@@ -1054,6 +1054,7 @@
     "updated": "Kontakt aktualisiert · gilt überall",
     "other": {
       "saved": "Von jemand anderem gespeichert: {{value}}",
+      "savedName": "Der gespeicherte Name ist jetzt: {{value}}",
       "noLastName": "Jemand anderes hat den Nachnamen entfernt",
       "primary": "Von jemand anderem als Hauptnummer festgelegt: {{value}}"
     },

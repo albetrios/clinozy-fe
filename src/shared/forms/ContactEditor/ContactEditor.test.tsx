@@ -356,11 +356,20 @@ describe('ContactEditor', () => {
       fireEvent.keyDown(box(), { key: 'Escape', isComposing: true });
       expect(box()).toHaveValue('call later');
       // Safari: the composition ends first, then the same press arrives unmarked.
+      vi.stubGlobal('GestureEvent', class {});
       fireEvent.compositionEnd(box());
       fireEvent.keyDown(box(), { key: 'Enter' });
+      vi.unstubAllGlobals();
       expect(box()).toHaveValue('call later');
       expect(screen.queryByTestId('confirm-dialog')).toBeNull();
       expect(screen.getByTestId('contact-editor')).toBeInTheDocument();
+    });
+
+    it('adds the words on the Enter after a composition elsewhere, as on Android', async () => {
+      await typePreference('call later');
+      fireEvent.compositionEnd(box());
+      fireEvent.keyDown(box(), { key: 'Enter' });
+      expect(screen.queryByTestId('contact-editor-custom-input')).toBeNull();
     });
 
     it('announces why the words are refused', async () => {

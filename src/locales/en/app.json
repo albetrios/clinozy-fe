@@ -1054,6 +1054,7 @@
     "updated": "Contact updated · applies everywhere",
     "other": {
       "saved": "Someone else saved: {{value}}",
+      "savedName": "The saved name is now: {{value}}",
       "noLastName": "Someone else removed the last name",
       "primary": "Someone else set as primary: {{value}}"
     },

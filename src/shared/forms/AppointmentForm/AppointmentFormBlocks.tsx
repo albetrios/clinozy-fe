@@ -123,7 +123,7 @@ function useWhoActions(state: AppointmentFormState) {
       throw error;
     });
     const named = edit.name !== edit.knownName;
-    // Someone else gave them another name since: it is shown before the typed one replaces it.
+    // Another name was saved since: it is shown before the typed one replaces it.
     if (named && contact.name !== edit.knownName && contact.name !== edit.name) {
       return { savedName: contact.name };
     }

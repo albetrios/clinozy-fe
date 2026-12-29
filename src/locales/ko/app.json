@@ -1040,6 +1040,7 @@
     "updated": "연락처 업데이트됨 · 모든 곳에 적용",
     "other": {
       "saved": "다른 사람이 저장한 값: {{value}}",
+      "savedName": "현재 저장된 이름: {{value}}",
       "noLastName": "다른 사람이 성을 삭제했습니다",
       "primary": "다른 사람이 기본으로 설정한 번호: {{value}}"
     },

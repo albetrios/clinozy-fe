@@ -1040,6 +1040,7 @@
     "updated": "联系人已更新 · 所有地方生效",
     "other": {
       "saved": "其他人保存的内容：{{value}}",
+      "savedName": "当前保存的姓名：{{value}}",
       "noLastName": "其他人删除了姓氏",
       "primary": "其他人设为主号码：{{value}}"
     },

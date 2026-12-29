@@ -1325,7 +1325,7 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
       await save();
       await waitFor(() =>
         expect(name()).toHaveAccessibleDescription(
-          `Someone else saved: ${fsi('Ria Mehta')}`,
+          `The saved name is now: ${fsi('Ria Mehta')}`,
         ),
       );
       expect(name()).toHaveValue('Riya Patel');
@@ -1337,7 +1337,7 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
       await save();
       await waitFor(() =>
         expect(name()).toHaveAccessibleDescription(
-          `Someone else saved: ${fsi('Riah Mehta')}`,
+          `The saved name is now: ${fsi('Riah Mehta')}`,
         ),
       );
       expect(updateContact).not.toHaveBeenCalled();
@@ -1363,7 +1363,7 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
       const panel = await typePerson(user, { name: 'Mary Ann Patel' });
       const save = within(panel).getByTestId(IDS.whoEditSave);
       await user.click(save);
-      await within(panel).findByText(/Someone else saved/);
+      await within(panel).findByText(/The saved name is now/);
       await user.click(save);
       await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
       expect(vi.mocked(updateContact).mock.calls[0]?.[0].fields).toMatchObject({

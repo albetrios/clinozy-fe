@@ -1068,6 +1068,7 @@
     "updated": "Contact mis à jour · s’applique partout",
     "other": {
       "saved": "Enregistré par quelqu’un d’autre : {{value}}",
+      "savedName": "Le nom enregistré est maintenant : {{value}}",
       "noLastName": "Quelqu’un d’autre a supprimé le nom de famille",
       "primary": "Défini comme principal par quelqu’un d’autre : {{value}}"
     },

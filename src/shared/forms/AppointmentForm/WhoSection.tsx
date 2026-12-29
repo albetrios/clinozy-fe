@@ -143,8 +143,8 @@ function WhoSearch({
 }
 
 /**
- * The inline Name · Mobile editor (H:2748, "Edit" on the contact card). A name someone else
- * changed meanwhile is shown under a name typed here before it is replaced: the next Save is.
+ * The inline Name · Mobile editor (H:2748, "Edit" on the contact card). A name saved
+ * meanwhile is shown under a name typed here before it is replaced: the next Save is.
  */
 function WhoEditor({
   who,
@@ -234,7 +234,7 @@ function WhoEditor({
             id={`${id}-other`}
             className="text-muted-foreground col-span-full text-xs"
           >
-            {t(CONTACT_EDITOR_KEYS.other.saved, { value: isolateText(other) })}
+            {t(CONTACT_EDITOR_KEYS.other.savedName, { value: isolateText(other) })}
           </span>
         ) : null}
       </output>

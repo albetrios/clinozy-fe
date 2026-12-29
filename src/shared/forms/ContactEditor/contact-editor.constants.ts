@@ -98,6 +98,8 @@ export const CONTACT_EDITOR_KEYS = {
   other: {
     /** "Someone else saved: <value>". */
     saved: 'contactEditor.other.saved',
+    /** The booking form's: true whoever saved it, this desk's own lost save too. */
+    savedName: 'contactEditor.other.savedName',
     noLastName: 'contactEditor.other.noLastName',
     /** "Someone else set as primary: <number>". */
     primary: 'contactEditor.other.primary',

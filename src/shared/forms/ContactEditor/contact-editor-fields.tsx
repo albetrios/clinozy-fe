@@ -724,9 +724,12 @@ export function ContactPreferenceFields({
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // An input method's own Enter and Esc end its composition, nothing else. Safari ends the
-    // composition first and sends the same key press right after, no longer marked.
-    const sinceComposed = Math.abs(event.timeStamp - composedAt.current);
-    if (event.nativeEvent.isComposing || sinceComposed < SAME_PRESS_MS) return;
+    // composition first and sends the same key press right after, no longer marked (its engine
+    // alone has `GestureEvent`); on Android that next Enter is a press of its own.
+    const samePress =
+      'GestureEvent' in globalThis &&
+      Math.abs(event.timeStamp - composedAt.current) < SAME_PRESS_MS;
+    if (event.nativeEvent.isComposing || samePress) return;
     // ⌘ / Ctrl Enter is the drawer's: it presses Done, which adds the words first.
     if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();

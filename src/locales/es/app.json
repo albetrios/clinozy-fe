@@ -1068,6 +1068,7 @@
     "updated": "Contacto actualizado · se aplica en todas partes",
     "other": {
       "saved": "Otra persona guardó: {{value}}",
+      "savedName": "El nombre guardado ahora es: {{value}}",
       "noLastName": "Otra persona quitó el apellido",
       "primary": "Otra persona puso como principal: {{value}}"
     },
