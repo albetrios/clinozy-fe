@@ -576,6 +576,7 @@
         "total": "{{count}} en stock",
         "expiryInvalid": "Saisissez l’expiration au format MM/AA",
         "batchMissing": "Saisissez le lot",
+        "tooMany": "Un lot contient jusqu’à {{max}} boîtes",
         "mrp": "Prix max.",
         "qtyUnits": "Unités"
       },
@@ -640,6 +641,7 @@
         "enterRate": "Saisissez le tarif d’achat",
         "addLine": "Ajoutez au moins un article",
         "tooManyLines": "Un achat compte au plus {{max}} articles",
+        "tooManyPacks": "Jusqu’à {{max}} boîtes d’un médicament, gratuites comprises",
         "peek_one": "{{count}} médicament · {{amount}}",
         "peek_many": "{{count}} médicaments · {{amount}}",
         "peek_other": "{{count}} médicaments · {{amount}}",
@@ -660,6 +662,7 @@
         "reorder": "Réapprovisionner le stock faible"
       },
       "rateFor": "Saisissez le tarif de {{name}}",
+      "tooManyPacksFor": "{{name}} : jusqu’à {{max}} boîtes, gratuites comprises",
       "rateForCount_one": "Saisissez le tarif de {{count}} médicament",
       "rateForCount_many": "Saisissez le tarif de {{count}} médicaments",
       "rateForCount_other": "Saisissez le tarif de {{count}} médicaments",
@@ -682,6 +685,7 @@
       "expiryPlaceholder": "MM/AA",
       "enterExpiry": "Saisissez l’expiration",
       "tickArrived": "Cochez ce qui est arrivé",
+      "enterCame": "Saisissez combien de boîtes sont arrivées",
       "addUnexpected": "Ajouter un article imprévu",
       "enterQuantity": "Saisissez une quantité",
       "save": "Marquer comme reçu",
@@ -691,6 +695,13 @@
       "overOrdered": "Plus que commandé — ajoutez l’excédent comme article imprévu",
       "ordered": "Commandé {{qty}}",
       "orderedWithFree": "Commandé {{qty}} + {{free}} gratuits"
+    },
+    "pastExpiry": {
+      "title": "Est-ce correct ?",
+      "body": "Ce mois d’expiration est déjà passé. Vérifiez la date sur la boîte avant d’enregistrer.",
+      "line": "{{name}} · expire {{expiry}}",
+      "confirm": "Oui, enregistrer",
+      "change": "Modifier"
     },
     "orderView": {
       "title": "Bon de commande",
@@ -763,6 +774,10 @@
       "saveCredit": "Garder {{amount}} en avoir",
       "credited": "{{amount}} gardé en avoir · stock réintégré",
       "creditedWrittenOff": "{{amount}} gardé en avoir · stock mis au rebut",
+      "nothingToRefund": "Rien à rembourser",
+      "saveFree": "Reprendre · rien à rembourser",
+      "returnedFree": "Stock réintégré · rien à rembourser",
+      "returnedFreeWrittenOff": "Stock mis au rebut · rien à rembourser",
       "notPaid": "Encaissez d’abord toute la facture · seule une vente entièrement payée accepte un retour"
     },
     "expiring": {

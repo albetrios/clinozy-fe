@@ -29,6 +29,8 @@ function renderSave(options: {
   write: () => Promise<string>;
   onStale?: () => void;
   onConflict?: (error: HttpError) => void;
+  check?: () => { fields: []; message: string } | null;
+  ask?: (values: Values, go: () => void) => boolean;
 }) {
   const onField = vi.fn();
   const onDone = vi.fn();
@@ -156,5 +158,41 @@ describe('useDrawerSave', () => {
     expect(result.current.form.getFieldState('notes').error?.message).toBe('Too long');
     expect(onField).toHaveBeenCalledWith('firstName');
     expect(errorMock).toHaveBeenCalledWith('Required');
+  });
+
+  it('a question holds the save until it is answered — after the checks, and on a Retry too', async () => {
+    const write = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue('saved');
+    const check = vi.fn<() => { fields: []; message: string } | null>();
+    check
+      .mockReturnValueOnce({ fields: [], message: 'Add a name' })
+      .mockReturnValue(null);
+    const answers: (() => void)[] = [];
+    const ask = vi.fn((_values: Values, go: () => void) => {
+      answers.push(go);
+      return true;
+    });
+    const { result, onDone } = renderSave({ write, check, ask });
+
+    await act(() => result.current.drawer.save());
+    expect(ask).not.toHaveBeenCalled();
+
+    await act(() => result.current.drawer.save());
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(write).not.toHaveBeenCalled();
+    expect(result.current.drawer.saveState).toBe('idle');
+
+    await act(async () => answers[0]?.());
+    expect(write).toHaveBeenCalledTimes(1);
+    const [, options] = errorMock.mock.calls.at(-1) as [
+      string,
+      { action: { onClick: () => void } },
+    ];
+    await act(async () => options.action.onClick());
+    expect(ask).toHaveBeenCalledTimes(2);
+    await act(async () => answers[1]?.());
+    expect(onDone).toHaveBeenCalledWith('saved', false);
   });
 });

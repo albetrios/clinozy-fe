@@ -11,11 +11,13 @@ import type { SaleReturnInput } from '../../../shared/medical-records-contracts.
 /*
  * Return from patient's form (`medical.md:283–295`) — pure, so the drawer, its
  * steps' heads, its Save label and its check read one set of rules. Its money
- * is paise, as every form's (W0): a line's price per unit is the API's line
- * amount over its quantity; the server works out the return's own figures.
+ * is paise, as every form's (W0). A line's refund is the server's own rule: the
+ * line's amount for the packs back so far and these, less what it gave back
+ * before — so its returns add up to exactly what it cost (bug 53) — and over the
+ * whole sale never more than the packs back came to.
  */
 
-/** One sold line that can come back: what is still out of it and its price per unit. */
+/** One sold line that can come back: what is still out of it, what it cost and what it gave back. */
 export interface ReturnLineValues {
   /** The sale's invoice line (`iitm_…`) — what the return names. */
   invoiceItemId: string;
@@ -23,8 +25,12 @@ export interface ReturnLineValues {
   batchNo: string | null;
   /** Units still with the customer: sold less what the server counts as back already. */
   sold: number;
-  /** The line's net price per unit, paise. */
-  unit: number;
+  /** Units back already, over every earlier return. */
+  returned: number;
+  /** What the whole line cost, paise. */
+  amount: number;
+  /** What the earlier returns gave back for it, paise. */
+  givenBack: number;
   /** Units coming back (0 – sold). */
   qty: number;
 }
@@ -32,6 +38,11 @@ export interface ReturnLineValues {
 /** The drawer's form. */
 export interface SaleReturnFormValues {
   lines: ReturnLineValues[];
+  /**
+   * What the lines already all back cost, less what they gave back, paise: 0, or a paisa or two
+   * either way on a sale returned under the old rounding.
+   */
+  settled: number;
   reason: SaleReturnReason;
   mode: RefundMode;
 }
@@ -50,41 +61,82 @@ export const RETURN_REASON_TONES: Readonly<Record<SaleReturnReason, Tone>> = {
  * server's `returned_quantity` taken off — nothing coming back yet, the reason
  * "Unused" and the refund in Cash (`medical.md:288–290`).
  */
-export function saleReturnFormOf(sale: Pick<SaleRow, 'lines'>): SaleReturnFormValues {
+export function saleReturnFormOf(
+  sale: Pick<SaleRow, 'lines' | 'returns'>,
+): SaleReturnFormValues {
+  const givenBack = (invoiceItemId: string) =>
+    sale.returns
+      .flatMap((entry) => entry.items)
+      .filter((item) => item.invoiceItemId === invoiceItemId)
+      .reduce((sum, item) => sum + paiseOfRupees(item.amount), 0);
+  const isBack = (line: SaleRow['lines'][number]) => line.qty <= line.returnedQty;
+  const settled = sale.lines
+    .filter(isBack)
+    .reduce(
+      (sum, line) => sum + paiseOfRupees(line.amount) - givenBack(line.invoiceItemId),
+      0,
+    );
   const lines = sale.lines.flatMap((line) => {
+    if (isBack(line)) return [];
     const sold = line.qty - line.returnedQty;
-    if (sold <= 0) return [];
     return [
       {
         invoiceItemId: line.invoiceItemId,
         name: line.name,
         batchNo: line.batchNo,
         sold,
-        unit: paiseOfRupees(line.amount) / line.qty,
+        returned: line.returnedQty,
+        amount: paiseOfRupees(line.amount),
+        givenBack: givenBack(line.invoiceItemId),
         qty: 0,
       },
     ];
   });
-  return { lines, reason: 'unused', mode: 'cash' };
+  return { lines, settled, reason: 'unused', mode: 'cash' };
 }
 
-/** What one line refunds, paise. */
-export const lineRefund = (line: Pick<ReturnLineValues, 'unit' | 'qty'>) =>
-  Math.round(line.unit * line.qty);
+/** What the form's money reads: its lines, and what the lines already all back are out by. */
+type ReturnMoney = Pick<SaleReturnFormValues, 'lines' | 'settled'>;
+
+/** What a line owes once these packs are back: its amount's share for them all, less what it gave back. */
+const owedOf = ({ amount, returned, sold, qty, givenBack }: ReturnLineValues) =>
+  Math.round((amount * (returned + qty)) / (returned + sold)) - givenBack;
+
+/**
+ * What each line refunds, paise, in the lines' order. When earlier returns of the sale gave back
+ * more than their share, the excess comes off these lines in turn, never below 0.
+ */
+export function lineRefunds({ lines, settled }: ReturnMoney): number[] {
+  const refunds = lines.map((line) => (line.qty > 0 ? Math.max(0, owedOf(line)) : 0));
+  const owed = lines.reduce((sum, line) => sum + owedOf(line), settled);
+  let excess = refunds.reduce((sum, refund) => sum + refund, 0) - owed;
+  return refunds.map((refund) => {
+    const off = Math.min(refund, Math.max(0, excess));
+    excess -= off;
+    return refund - off;
+  });
+}
 
 /** What the return is worth: Σ each line's refund, paise — the server's figure replaces it. */
-export const returnAmount = (lines: readonly ReturnLineValues[]) =>
-  lines.reduce((sum, line) => sum + lineRefund(line), 0);
+export const returnAmount = (values: ReturnMoney) =>
+  lineRefunds(values).reduce((sum, refund) => sum + refund, 0);
 
 /** The lines with something coming back. */
 export const linesBack = (lines: readonly ReturnLineValues[]) =>
   lines.filter((line) => line.qty > 0);
 
+/** Only packs given free are coming back (bug 65): they go back to stock and no money moves. */
+export const nothingToRefund = (values: ReturnMoney) =>
+  linesBack(values.lines).length > 0 && returnAmount(values) === 0;
+
 /** "⚡ Return everything": every line back in full. */
 export const everythingBack = (lines: readonly ReturnLineValues[]) =>
   lines.map((line) => ({ ...line, qty: line.sold }));
 
-/** The return as `useReturnSale` takes it: the lines coming back by their invoice line, no note. */
+/**
+ * The return as `useReturnSale` takes it: the lines coming back by their invoice line, no note.
+ * One with nothing to refund goes as Cash — the API asks for a mode, and none was offered.
+ */
 export function saleReturnInputOf(values: SaleReturnFormValues): SaleReturnInput {
   return {
     lines: linesBack(values.lines).map((line) => ({
@@ -92,7 +144,7 @@ export function saleReturnInputOf(values: SaleReturnFormValues): SaleReturnInput
       qty: line.qty,
     })),
     reason: values.reason,
-    mode: values.mode,
+    mode: nothingToRefund(values) ? 'cash' : values.mode,
     note: null,
   };
 }

@@ -6,6 +6,11 @@ drawer over the list, so a refresh or a shared link reopens it; an unknown id le
 in place with "<Record> not found" (`S:115`). Gated like the room — membership
 (`organization:read`) and the `app-medical` module, after `requireOrgStatus`.
 
+A line's refund is the server's: its amount for the packs back so far and these, less what it gave
+back before, and never more over the whole sale than the packs back came to — so the last pack gives
+the paise that are left (fix-lane-eight-edge-cases, bug 53). Packs given free coming back alone read
+"Nothing to refund" in place of the refund choice; `invoice_credit_note_id` is then null (bug 65).
+
 ## Files
 
 | File                 | Responsibility                                                                                                |

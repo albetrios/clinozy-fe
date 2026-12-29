@@ -177,7 +177,7 @@ export const saleWire = wireSchema<ApiSale>()(
         refund_mode: z.enum(REFUND_MODES),
         note: z.string().nullable(),
         amount: z.number(),
-        invoice_credit_note_id: z.string(),
+        invoice_credit_note_id: z.string().nullable(),
         pending_credit_id: z.string().nullable(),
         items: z.array(
           z.object({
@@ -447,7 +447,8 @@ export interface SaleReturn {
   note: string | null;
   /** Rupees. */
   amount: number;
-  creditNoteId: string;
+  /** The credit note on the sale's invoice; none when only free packs came back. */
+  creditNoteId: string | null;
   /** A store-credit return's credit (MD33). */
   pendingCreditId: string | null;
   items: { invoiceItemId: string; qty: number; amount: number; restocked: boolean }[];

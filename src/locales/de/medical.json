@@ -556,6 +556,7 @@
         "total": "{{count}} auf Lager",
         "expiryInvalid": "Geben Sie den Ablauf als MM/JJ ein",
         "batchMissing": "Geben Sie die Charge ein",
+        "tooMany": "Eine Charge umfasst höchstens {{max}} Packungen",
         "mrp": "UVP",
         "qtyUnits": "Einheiten"
       },
@@ -620,6 +621,7 @@
         "enterRate": "Geben Sie den Einkaufspreis ein",
         "addLine": "Füge mindestens einen Artikel hinzu",
         "tooManyLines": "Ein Einkauf umfasst höchstens {{max}} Artikel",
+        "tooManyPacks": "Höchstens {{max}} Packungen je Medikament, Gratispackungen eingeschlossen",
         "peek_one": "{{count}} Arzneimittel · {{amount}}",
         "peek_other": "{{count}} Arzneimittel · {{amount}}",
         "quickLine": "Arzneimittel, Menge, Gratis, Preis eingeben · z. B. azel 20 +2 @180",
@@ -639,6 +641,7 @@
         "reorder": "Niedrigen Bestand nachbestellen"
       },
       "rateFor": "Geben Sie den Preis für {{name}} ein",
+      "tooManyPacksFor": "{{name}}: höchstens {{max}} Packungen, Gratispackungen eingeschlossen",
       "rateForCount_one": "Geben Sie den Preis für {{count}} Arzneimittel ein",
       "rateForCount_other": "Geben Sie den Preis für {{count}} Arzneimittel ein",
       "pickSupplier": "Wählen Sie einen Lieferanten",
@@ -660,6 +663,7 @@
       "expiryPlaceholder": "MM/JJ",
       "enterExpiry": "Geben Sie den Ablauf ein",
       "tickArrived": "Haken Sie ab, was angekommen ist",
+      "enterCame": "Geben Sie ein, wie viele Packungen angekommen sind",
       "addUnexpected": "Unerwarteten Artikel hinzufügen",
       "enterQuantity": "Geben Sie eine Menge ein",
       "save": "Als erhalten markieren",
@@ -669,6 +673,13 @@
       "overOrdered": "Mehr als bestellt — den Überschuss als unerwarteten Artikel hinzufügen",
       "ordered": "Bestellt {{qty}}",
       "orderedWithFree": "Bestellt {{qty}} + {{free}} gratis"
+    },
+    "pastExpiry": {
+      "title": "Stimmt das?",
+      "body": "Dieser Ablaufmonat ist bereits vorbei. Prüfen Sie das Datum auf der Packung, bevor Sie speichern.",
+      "line": "{{name}} · läuft ab {{expiry}}",
+      "confirm": "Ja, speichern",
+      "change": "Ändern"
     },
     "orderView": {
       "title": "Bestellung",
@@ -740,6 +751,10 @@
       "saveCredit": "{{amount}} als Guthaben behalten",
       "credited": "{{amount}} als Guthaben behalten · Bestand wieder hinzugefügt",
       "creditedWrittenOff": "{{amount}} als Guthaben behalten · Bestand abgeschrieben",
+      "nothingToRefund": "Nichts zu erstatten",
+      "saveFree": "Zurücknehmen · nichts zu erstatten",
+      "returnedFree": "Bestand wieder hinzugefügt · nichts zu erstatten",
+      "returnedFreeWrittenOff": "Bestand abgeschrieben · nichts zu erstatten",
       "notPaid": "Zuerst die ganze Rechnung kassieren · nur ein voll bezahlter Verkauf nimmt eine Rückgabe an"
     },
     "expiring": {

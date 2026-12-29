@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -179,6 +179,52 @@ describe('SaleDrawer (medical.md:333–338)', () => {
     expect(within(drawer).queryByTestId(`${D}-delete`)).not.toBeInTheDocument();
     await user.click(within(drawer).getByTestId(`${D}-save`));
     expect(onReturn).toHaveBeenCalledWith(expect.objectContaining({ id: sale.id }));
+  });
+
+  it('a sale whose free pack came back alone reads Returned, with no amount (bug 65)', async () => {
+    const [entry] = paidSaleRow().returns;
+    const sale = paidSaleRow({
+      status: 'returned',
+      returned: 0,
+      returns: [
+        {
+          id: 'msrt_back00000000000000000',
+          reason: 'unused',
+          refundMode: 'cash',
+          note: null,
+          pendingCreditId: null,
+          returnedById: null,
+          at: '2026-10-10T04:30:00.000Z',
+          ...entry,
+          amount: 0,
+          creditNoteId: null,
+          items: [],
+        },
+      ],
+    });
+    renderMedicalDrawer(
+      <SaleDrawer open sale={sale} onClose={vi.fn()} onReturn={vi.fn()} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    const badges = within(drawer).getByTestId(`${D}-badges`);
+    expect(badges).toHaveTextContent('Returned');
+    expect(badges).not.toHaveTextContent('Returned ₹');
+  });
+
+  it('two presses in one frame collect once and say it once, with one Undo (bug 95)', async () => {
+    renderMedicalDrawer(
+      <SaleDrawer open sale={saleRow()} onClose={vi.fn()} onReturn={vi.fn()} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    const collect = within(drawer).getByTestId(`${D}-save`);
+    act(() => {
+      collect.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      collect.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await waitFor(() => expect(notifyMock.undo).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    expect(collectSale).toHaveBeenCalledTimes(1);
+    expect(notifyMock.undo).toHaveBeenCalledTimes(1);
   });
 
   it('never offers a return to a Pharmacist (`payment:delete`, MD23)', async () => {

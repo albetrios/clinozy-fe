@@ -3,7 +3,10 @@ import type { FieldPath } from 'react-hook-form';
 import { paiseOfRupees, rupeesOfPaise } from '@/lib/number-text.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
 import { reorderPacks } from '@/shared/api/app/medicine-stock.ts';
-import type { MedicineRow } from '@/shared/api/app/medicines-contracts.ts';
+import {
+  BATCH_PACKS_MAX,
+  type MedicineRow,
+} from '@/shared/api/app/medicines-contracts.ts';
 import {
   GST_PERCENT_VALUES,
   type GstPercent,
@@ -271,14 +274,31 @@ export function orderFormOf(order: PurchaseOrderRow): PurchaseOrderFormValues {
 export const linesMissingRate = (lines: readonly OrderLineValues[]) =>
   lines.flatMap((line, index) => (line.medicineId && line.rate <= 0 ? [index] : []));
 
+/**
+ * The indexes of the lines whose medicine is over what one batch holds — all of its lines together,
+ * free packs included (bug 58): an order that can be saved can be received in one batch.
+ */
+export function linesOverPacks(lines: readonly OrderLineValues[]): number[] {
+  // A name typed twice is one medicine, whatever its case.
+  const keyOf = (line: OrderLineValues) => line.medicineId?.toLowerCase() ?? '';
+  const packs = new Map<string, number>();
+  for (const line of pickedLines(lines)) {
+    packs.set(keyOf(line), (packs.get(keyOf(line)) ?? 0) + line.qty + line.free);
+  }
+  return lines.flatMap((line, index) =>
+    (packs.get(keyOf(line)) ?? 0) > BATCH_PACKS_MAX ? [index] : [],
+  );
+}
+
 /** clinozy-be's `MEDICAL_PURCHASE_ORDER_ITEMS_MAX`: an order takes 1–50 medicines. */
 export const ORDER_LINES_MAX = 50;
 
-/** Why an order's lines cannot be sent: none picked, more than the API takes, a rate missing. */
-export type OrderLinesProblem = 'empty' | 'tooMany' | 'rate';
+/** Why an order's lines cannot be sent: none picked, more than the API takes, too many packs, a rate missing. */
+export type OrderLinesProblem = 'empty' | 'tooMany' | 'packs' | 'rate';
 
 /**
- * The one rule an order's lines answer to — the API's `items` (1–50), each with its rate: the
+ * The one rule an order's lines answer to — the API's `items` (1–50), at most 9999 packs of a
+ * medicine, each line with its rate: the
  * save's check and the Items step's head both read it. `null` when the lines can be sent.
  */
 export function orderLinesProblem(
@@ -287,6 +307,7 @@ export function orderLinesProblem(
   const count = pickedLines(lines).length;
   if (count === 0) return 'empty';
   if (count > ORDER_LINES_MAX) return 'tooMany';
+  if (linesOverPacks(lines).length > 0) return 'packs';
   return linesMissingRate(lines).length > 0 ? 'rate' : null;
 }
 

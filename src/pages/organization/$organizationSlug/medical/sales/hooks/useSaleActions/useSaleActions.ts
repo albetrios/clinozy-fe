@@ -9,6 +9,7 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { useDeletePayment } from '@/shared/hooks/usePayments/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -73,6 +74,7 @@ export function useSaleActions(): SaleActions {
   const access = useAppAccess();
   const payments = usePaymentAccess();
   const collectSale = useCollectSale();
+  const once = useSingleFlight();
   const removeReceipt = useDeletePayment();
   const live = (sale: SaleRow) => sale.status !== 'voided' && sale.invoice !== null;
   return {
@@ -97,24 +99,30 @@ export function useSaleActions(): SaleActions {
         .catch((error: unknown) => notifyError(error));
     },
     collect: (sale, onDone) =>
-      collectSale.mutate(
-        { sale, mode: 'upi' },
-        {
-          onSuccess: (receipt) => {
-            const message = t(MEDICAL_DRAWER_KEYS.sale.collected, {
-              amount: formatRupees(receipt.amount),
-            });
-            if (payments.canDelete) {
-              notify.undo(message, {
-                onUndo: () =>
-                  removeReceipt.mutate({ id: receipt.id, reason: 'mistake', note: null }),
+      void once(sale.id, () =>
+        collectSale.mutateAsync(
+          { sale, mode: 'upi' },
+          {
+            onSuccess: (receipt) => {
+              const message = t(MEDICAL_DRAWER_KEYS.sale.collected, {
+                amount: formatRupees(receipt.amount),
               });
-            } else {
-              notify.success(message);
-            }
-            onDone?.();
+              if (payments.canDelete) {
+                notify.undo(message, {
+                  onUndo: () =>
+                    removeReceipt.mutate({
+                      id: receipt.id,
+                      reason: 'mistake',
+                      note: null,
+                    }),
+                });
+              } else {
+                notify.success(message);
+              }
+              onDone?.();
+            },
           },
-        },
+        ),
       ),
   };
 }

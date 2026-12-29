@@ -6,7 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { isolateText, isolateValues } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { fetchMedicine, medicineQueryKeys } from '@/shared/api/app/medicines-api.ts';
-import type { MedicineRow } from '@/shared/api/app/medicines-contracts.ts';
+import {
+  BATCH_PACKS_MAX,
+  type MedicineRow,
+} from '@/shared/api/app/medicines-contracts.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import {
   DrawerChips,
@@ -44,6 +47,7 @@ import {
   useMedicalPickers,
 } from '../../hooks/useMedicalPickers/index.ts';
 import type { OpenMedicalChild } from '../../hooks/useMedicalStack/index.ts';
+import { usePastExpiryQuestion } from '../../hooks/usePastExpiryQuestion/index.ts';
 import { useMedicalDrawerAccess } from '../../medical-drawer-form.ts';
 import {
   MEDICAL_DRAWER_KEYS,
@@ -64,6 +68,7 @@ import {
   medicineRowProblem,
   missingMedicineFields,
   mrpPaiseOf,
+  pastExpiryBatches,
   unitsPerPackLocked,
 } from './medicine-form.ts';
 import { MedicineBatchesField, MedicineRatesField } from './MedicineItemsFields.tsx';
@@ -430,13 +435,17 @@ function missingToast(values: MedicineFormValues, t: TFunction): string | null {
 
 /** The row rules' toasts (`medical.md:182`). */
 function rowProblemMessage(
-  rule: 'rates' | 'batchNo' | 'expiry',
+  rule: 'rates' | 'batchNo' | 'expiry' | 'batchQty',
   t: TFunction,
 ): { field: string; toast: string } {
   if (rule === 'rates')
     return { field: t(K.rates.rateMissing), toast: t(K.toasts.enterRates) };
   if (rule === 'batchNo') {
     return { field: t(K.batches.batchMissing), toast: t(K.batches.batchMissing) };
+  }
+  if (rule === 'batchQty') {
+    const tooMany = t(K.batches.tooMany, { max: BATCH_PACKS_MAX });
+    return { field: tooMany, toast: tooMany };
   }
   return { field: t(K.batches.expiryInvalid), toast: t(K.batches.expiryInvalid) };
 }
@@ -498,6 +507,7 @@ function useMedicineSave(
     notifyOnError: false,
     successMessage: (saved) => t(K.toasts.saved, { name: saved.name }),
   });
+  const { ask, question } = usePastExpiryQuestion();
   const drawerSave = useDrawerSave<MedicineFormValues, MedicineRow>({
     form,
     fieldOrder: [
@@ -533,6 +543,7 @@ function useMedicineSave(
       openStep('batches');
       return { fields: [], message: message.toast };
     },
+    ask: (values, go) => ask(pastExpiryBatches(values, record), go),
     onField: (field) =>
       openStep(
         field.startsWith('batches') || field.startsWith('supplierRates')
@@ -545,7 +556,7 @@ function useMedicineSave(
     },
     onDone,
   });
-  return { ...drawerSave, record };
+  return { ...drawerSave, record, question };
 }
 
 /** One opening of the drawer: the form, its steps and its save. */
@@ -579,7 +590,7 @@ function MedicineSession({
   const [openStep, setOpenStep] = useState<string>('medicine');
   const [deleting, setDeleting] = useState(false);
 
-  const { saveState, save, record } = useMedicineSave(
+  const { saveState, save, record, question } = useMedicineSave(
     form,
     medicine,
     (saved) => (onSaved ? onSaved(saved) : onClose()),
@@ -627,6 +638,7 @@ function MedicineSession({
         dirty={isDirty}
         testId={testId}
       />
+      {question}
       {record ? (
         <MedicalDeleteConfirm
           target={
