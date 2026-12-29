@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { WebhookFormDialog, type WebhookFormDialogProps } from './WebhookFormDialog.tsx';
@@ -92,6 +93,23 @@ describe('WebhookFormDialog — create', () => {
     await user.type(url, 's');
     expect(screen.queryByTestId('webhook-url-error')).not.toBeInTheDocument();
     expect(url).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  it('asks before a changed webhook is lost; events put back are no change (bug 61)', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    renderWithProviders(
+      <WebhookFormDialog open onOpenChange={onOpenChange} webhook={WEBHOOK} />,
+    );
+    const event = await screen.findByTestId('webhook-event-subscription.updated');
+    const back = () => user.click(screen.getByTestId('webhook-cancel'));
+    await user.click(event);
+    await expectAsksAndKeeps(user, back);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await user.click(event);
+    await back();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument();
   });
 
   it('offers the catalog from the API, not a hardcoded list', async () => {

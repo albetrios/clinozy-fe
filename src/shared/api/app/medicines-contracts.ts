@@ -52,6 +52,37 @@ export function wireExpiryOf(screen: string): string {
   return match ? `20${match[2]}-${match[1]}` : screen;
 }
 
+/** The years an expiry can name — a pack prints "28" or "2028". */
+const EXPIRY_CENTURY = '20';
+
+/** What is typed or pasted for an expiry month: "6/28", "06-2028", "0628", "062028" or "2028-06". */
+const TYPED_EXPIRY = {
+  monthFirst: /^(\d{1,2}) ?[/. -] ?(\d{4}|\d{2})$/,
+  digits: /^(\d{2})(\d{4}|\d{2})$/,
+  yearFirst: /^(\d{4}) ?[/.-] ?(\d{1,2})$/,
+} as const;
+
+/**
+ * A typed or pasted expiry month as the screens show it: "06/2028", "6/28", "062028" and "2028-06"
+ * are all "06/28". `null` for anything that is not a month of 2000–2099 — a year is never cut to
+ * fit (bug 87).
+ */
+export function readExpiryMonth(typed: string): string | null {
+  const text = typed.trim().replace(/\s+/g, ' ');
+  const yearFirst = TYPED_EXPIRY.yearFirst.exec(text);
+  const monthFirst = TYPED_EXPIRY.monthFirst.exec(text) ?? TYPED_EXPIRY.digits.exec(text);
+  const month = yearFirst?.[2] ?? monthFirst?.[1];
+  const year = yearFirst?.[1] ?? monthFirst?.[2];
+  if (month === undefined || year === undefined) return null;
+  const twoDigits = year.length === 2 || year.startsWith(EXPIRY_CENTURY);
+  const screen = `${month.padStart(2, '0')}/${year.slice(-2)}`;
+  return twoDigits && SCREEN_EXPIRY.test(screen) ? screen : null;
+}
+
+/** Whether an expiry month has already ended on the clinic's `today` — a batch is good through its month. */
+export const isPastExpiry = (screen: string, today: string = appToday()): boolean =>
+  expiryDaysLeft(screen, today) < 0;
+
 // ── The wire ──
 
 type ApiMedicineDocumented = NonNullable<ApiData<'/app/medicines/{medicine_id}', 'get'>>;
@@ -333,6 +364,14 @@ const HSN_CODE_MESSAGE = 'Enter the HSN code as 4, 6 or 8 digits';
 
 /** The most loose units one pack holds (clinozy-be's `MEDICINE_UNITS_PER_PACK_MAX`). */
 export const UNITS_PER_PACK_MAX = 1000;
+/**
+ * The most packs one batch — and one line of a purchase order, free packs included — holds
+ * (clinozy-be's `MEDICINE_QUANTITY_MAX`).
+ */
+export const BATCH_PACKS_MAX = 9999;
+/** The most units a batch holds: its packs × the units in a pack (bug 58). */
+export const batchUnitsMax = (unitsPerPack: number): number =>
+  BATCH_PACKS_MAX * Math.max(1, Math.floor(unitsPerPack) || 1);
 /** A pack label's longest text — the bill line's pack size (D9). */
 export const PACK_LABEL_MAX = 30;
 
@@ -350,7 +389,7 @@ const medicineBatchInputSchema = z.object({
   id: z.string().optional(),
   batchNo: z.string().trim().min(1, 'Enter the batch').max(20),
   expiry: z.string().regex(SCREEN_EXPIRY, 'Enter the expiry'),
-  qty: z.number().int().nonnegative().max(9999),
+  qty: z.number().int().nonnegative(),
   purchaseRate: z.number().nonnegative().nullable(),
   /** The MRP printed on the batch, a pack's; null = the medicine's. */
   mrp: z.number().positive().nullable(),
@@ -367,7 +406,7 @@ const supplierRateInputSchema = z.object({
 
 /**
  * Every field a client sends for a medicine: the reorder level never above the fill-up level, at
- * most 9,999 (H:2916). The API checks everything again.
+ * most 9,999 (H:2916), and a batch of at most 9,999 packs. The API checks everything again.
  */
 export const medicineInputSchema = z
   .object({
@@ -391,6 +430,14 @@ export const medicineInputSchema = z
         code: 'custom',
         path: ['minStock'],
         message: 'Reorder at can’t be above Fill up to',
+      });
+    }
+    for (const [index, batch] of input.batches.entries()) {
+      if (batch.qty <= batchUnitsMax(input.unitsPerPack)) continue;
+      ctx.addIssue({
+        code: 'custom',
+        path: ['batches', index, 'qty'],
+        message: `A batch holds up to ${BATCH_PACKS_MAX} packs`,
       });
     }
   });

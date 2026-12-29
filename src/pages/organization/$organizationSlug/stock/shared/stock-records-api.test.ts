@@ -296,7 +296,7 @@ describe('movements', () => {
       input: {
         itemId: TEST_STOCK_ITEM_ID,
         type: 'used',
-        quantityMilli: 500,
+        amount: { mode: 'unit', milli: 500 },
         usedFor: ' LHR · Dharti Galani ',
         note: '',
       },
@@ -315,6 +315,32 @@ describe('movements', () => {
     expect(movement).toMatchObject({ deltaMilli: -500, afterMilli: 2500 });
   });
 
+  it('sends an amount in grams or ml in the measure, and reads the exact balance back (bug 60)', async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: stockMovementWire({
+        quantity_change: -0.333333333,
+        quantity_after: 0.666666667,
+      }),
+    });
+    const movement = await logStockMovement({
+      input: {
+        itemId: TEST_STOCK_ITEM_ID,
+        type: 'used',
+        amount: { mode: 'measure', milli: 10_000 },
+        usedFor: null,
+        note: '10 g',
+      },
+      idempotencyKey: KEY,
+    });
+    expect(sent('post', '/app/stock-items/{stock_item_id}/movements')?.body).toEqual({
+      type: 'used',
+      measure_quantity: 10,
+      used_for: undefined,
+      note: '10 g',
+    });
+    expect(movement).toMatchObject({ deltaMilli: -333.333333, afterMilli: 666.666667 });
+  });
+
   it('keeps another type’s "used for" in its remark — only a use takes one', async () => {
     vi.mocked(api.post).mockResolvedValue({
       data: stockMovementWire({ type: 'damaged' }),
@@ -323,7 +349,7 @@ describe('movements', () => {
       input: {
         itemId: TEST_STOCK_ITEM_ID,
         type: 'damaged',
-        quantityMilli: 500,
+        amount: { mode: 'unit', milli: 500 },
         usedFor: '15 g',
         note: 'Cap broke',
       },
@@ -338,7 +364,7 @@ describe('movements', () => {
       input: {
         itemId: TEST_STOCK_ITEM_ID,
         type: 'adjust',
-        quantityMilli: 0,
+        amount: { mode: 'unit', milli: 0 },
         usedFor: null,
         note: null,
       },

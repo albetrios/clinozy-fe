@@ -23,6 +23,11 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
   /** The client rules, checked before the write; `null` lets it through. */
   check?: (values: TValues) => DrawerSaveProblem<TValues> | null;
   /**
+   * A question once the rules hold ("Is this right?" on a date already past). `true` when the
+   * screen has asked: nothing is sent until it calls `go`, which saves the form as it is then.
+   */
+  ask?: (values: TValues, go: () => void) => boolean;
+  /**
    * The server refused with a conflict (409, e.g. a taken name or mobile): the
    * screen shows it its own way. Without it a conflict reads as any refusal.
    */
@@ -45,7 +50,7 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
 /**
  * A record drawer's save and its outcomes (KICKOFF §6.0 States, §3.5 Footer).
  * The screen's client rules run first: a broken one outlines its fields, opens
- * the first one's step and toasts. Then the write, with "Saving…" holding
+ * the first one's step and toasts. A question the screen has (`ask`) comes next. Then the write, with "Saving…" holding
  * every exit. A `validation` error outlines its fields, opens the first one's
  * step and toasts its message; a stale save (`record_changed`) toasts in our words with "Reload"
  * (`onStale`); a `conflict` goes to the screen; another
@@ -61,6 +66,7 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   fieldOrder,
   serverFields = {},
   check,
+  ask,
   onConflict,
   onStale,
   onField,
@@ -94,7 +100,7 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
     notify.error(message ?? mapApiError(error));
   };
 
-  const save = async (another = false): Promise<void> => {
+  const run = async (another: boolean, answered: boolean): Promise<void> => {
     const problem = check?.(form.getValues());
     if (problem) {
       for (const field of problem.fields) {
@@ -105,6 +111,8 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
       notify.warning(problem.message);
       return;
     }
+    const go = () => void latestRun.current(another, true);
+    if (!answered && ask?.(form.getValues(), go)) return;
     if (!begin()) return;
     form.clearErrors();
     try {
@@ -113,17 +121,17 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
       onDone(outcome, another);
     } catch (error) {
       const said = fail(error, {
-        retry: () => void latestSave.current(another),
+        retry: () => void latestRun.current(another, false),
         onStale,
       });
       if (!said) refused(error);
     }
   };
   // The toast's Retry runs the form as it is now, not as it was when the save failed.
-  const latestSave = useRef(save);
+  const latestRun = useRef(run);
   useLayoutEffect(() => {
-    latestSave.current = save;
+    latestRun.current = run;
   });
 
-  return { saveState, save };
+  return { saveState, save: (another = false) => run(another, false) };
 }

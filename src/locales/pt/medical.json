@@ -576,6 +576,7 @@
         "total": "{{count}} em estoque",
         "expiryInvalid": "Informe a validade como MM/AA",
         "batchMissing": "Informe o lote",
+        "tooMany": "Um lote comporta até {{max}} embalagens",
         "mrp": "PMC",
         "qtyUnits": "Unid."
       },
@@ -640,6 +641,7 @@
         "enterRate": "Informe o preço de compra",
         "addLine": "Adicione pelo menos um item",
         "tooManyLines": "Uma compra aceita até {{max}} itens",
+        "tooManyPacks": "Até {{max}} embalagens de um medicamento, incluindo as de bônus",
         "peek_one": "{{count}} medicamento · {{amount}}",
         "peek_many": "{{count}} medicamentos · {{amount}}",
         "peek_other": "{{count}} medicamentos · {{amount}}",
@@ -660,6 +662,7 @@
         "reorder": "Repor estoque baixo"
       },
       "rateFor": "Informe o preço de {{name}}",
+      "tooManyPacksFor": "{{name}}: até {{max}} embalagens, incluindo as de bônus",
       "rateForCount_one": "Informe o preço de {{count}} medicamento",
       "rateForCount_many": "Informe o preço de {{count}} medicamentos",
       "rateForCount_other": "Informe o preço de {{count}} medicamentos",
@@ -682,6 +685,7 @@
       "expiryPlaceholder": "MM/AA",
       "enterExpiry": "Informe a validade",
       "tickArrived": "Marque o que chegou",
+      "enterCame": "Informe quantas embalagens chegaram",
       "addUnexpected": "Adicionar item não previsto",
       "enterQuantity": "Informe uma quantidade",
       "save": "Marcar como recebido",
@@ -691,6 +695,13 @@
       "overOrdered": "Mais do que o pedido — adicione o excesso como item inesperado",
       "ordered": "Pedido {{qty}}",
       "orderedWithFree": "Pedido {{qty}} + {{free}} grátis"
+    },
+    "pastExpiry": {
+      "title": "Está correto?",
+      "body": "Este mês de validade já passou. Confira a data na embalagem antes de salvar.",
+      "line": "{{name}} · vence {{expiry}}",
+      "confirm": "Sim, salvar",
+      "change": "Alterar"
     },
     "orderView": {
       "title": "Pedido de compra",
@@ -763,6 +774,10 @@
       "saveCredit": "Manter {{amount}} como crédito na loja",
       "credited": "{{amount}} mantido como crédito na loja · estoque reposto",
       "creditedWrittenOff": "{{amount}} mantido como crédito na loja · estoque baixado",
+      "nothingToRefund": "Nada a reembolsar",
+      "saveFree": "Receber de volta · nada a reembolsar",
+      "returnedFree": "Estoque reposto · nada a reembolsar",
+      "returnedFreeWrittenOff": "Estoque baixado · nada a reembolsar",
       "notPaid": "Receba primeiro a conta inteira · só uma venda paga por inteiro aceita devolução"
     },
     "expiring": {

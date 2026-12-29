@@ -10,6 +10,7 @@ import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { fsi, withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
+import { expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import { medicineRow, supplierCreditRow } from '@/tests/utils/medical-doubles.ts';
 
 import {
@@ -185,6 +186,41 @@ describe('ExpiringReturnDrawer (medical.md:297–309)', () => {
     expect(within(drawer).getByTestId(`${D}-credit`)).toHaveTextContent('₹880');
     await user.click(within(drawer).getByTestId(`${D}-qty-increase`));
     expect(within(drawer).getByTestId(`${D}-credit`)).toHaveTextContent('₹1,320');
+  });
+
+  it('sends back a whole batch of 10,000 tablets (bug 58)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    const vitamin = medicineRow({
+      ...UNCAP,
+      unitsPerPack: 100,
+      stock: 10_000,
+      batches: [{ ...UNCAP.batches[0]!, qty: 10_000 }],
+    });
+    renderMedicalDrawer(<ExpiringReturnDrawer medicine={vitamin} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    expect(within(drawer).getByTestId(`${D}-qty`)).toHaveValue('10000');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(vi.mocked(createSupplierCredit).mock.calls[0]?.[0].input.qty).toBe(10_000);
+  });
+
+  it('asks before a changed quantity is lost; as it opened, it closes at once (bug 61)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(<ExpiringReturnDrawer medicine={UNCAP} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const qty = within(drawer).getByTestId(`${D}-qty`);
+    const cancel = () => user.click(within(drawer).getByTestId(`${D}-dismiss`));
+    await user.clear(qty);
+    await user.type(qty, '2');
+    await expectAsksAndKeeps(user, cancel);
+    expect(qty).toHaveValue('2');
+    expect(onClose).not.toHaveBeenCalled();
+    await user.clear(qty);
+    await user.type(qty, '8');
+    await cancel();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it('prices a loose-selling medicine per unit, as the server does (D5)', async () => {

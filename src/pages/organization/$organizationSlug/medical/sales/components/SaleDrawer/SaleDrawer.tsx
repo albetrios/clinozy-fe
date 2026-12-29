@@ -23,6 +23,7 @@ import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 
+import { MEDICAL_KEYS } from '../../../medical.constants.ts';
 import { useMedicalDates } from '../../../shared/components/MedicalCells/medical-dates.ts';
 import {
   MedicalFlowConfirm,
@@ -159,6 +160,13 @@ function badgesOf(
     badges.push({
       id: 'returned',
       label: t(K.badges.returned, { amount: formatRupees(sale.returned) }),
+      tone: 'lav',
+    });
+  } else if (sale.returns.length > 0) {
+    // Only free packs came back: returned, with no money to name.
+    badges.push({
+      id: 'returned',
+      label: t(MEDICAL_KEYS.sales.statuses.returned),
       tone: 'lav',
     });
   }

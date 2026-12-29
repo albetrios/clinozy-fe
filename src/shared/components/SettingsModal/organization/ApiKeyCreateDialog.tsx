@@ -240,6 +240,10 @@ export function ApiKeyCreateDialog() {
         saveTestId="apikey-create"
         dismissTestId="apikey-cancel"
         hideFooter={created !== null}
+        dirty={
+          created === null &&
+          (name.trim() !== '' || scopes.length > 0 || expiry !== DEFAULT_EXPIRY)
+        }
         testId="apikey-create-dialog"
       >
         {created ? (

@@ -13,6 +13,13 @@ import { UNSAVED_CHANGES_KEYS, UNSAVED_CHANGES_NS } from './unsaved-changes.cons
 /** The browser's own steps through its history, as the router names them. */
 const HISTORY_STEPS: ReadonlySet<string> = new Set(['BACK', 'FORWARD', 'GO']);
 
+/** A navigation the router asks about: how it goes, and from which page to which. */
+interface LeavingStep {
+  action: string;
+  current: { pathname: string };
+  next: { pathname: string };
+}
+
 /** Options of {@link useUnsavedChangesGuard}: when to guard, and the prompt's copy. */
 export interface UseUnsavedChangesGuardOptions {
   /** When true, in-app navigation, tab close and `confirmDiscard` ask first. */
@@ -22,6 +29,8 @@ export interface UseUnsavedChangesGuardOptions {
    * asks. Navigation the app starts goes through — the save closes its own surface that way.
    */
   hold?: boolean;
+  /** A navigation within the same page keeps the surface and its edits, so it goes through. */
+  offPageOnly?: boolean;
   /** Prompt title; defaults to the shared "Discard changes?" copy. */
   title?: string;
   /** Prompt body; defaults to the shared copy. */
@@ -54,6 +63,7 @@ export interface UseUnsavedChangesGuardOptions {
 export function useUnsavedChangesGuard({
   when,
   hold = false,
+  offPageOnly = false,
   title,
   description,
   confirmLabel,
@@ -74,10 +84,14 @@ export function useUnsavedChangesGuard({
     if (!when) discardedRef.current = false;
   }, [when, hold]);
 
-  const shouldBlockFn = useCallback(({ action }: { action: string }) => {
-    if (holdRef.current) return HISTORY_STEPS.has(action);
-    return whenRef.current && !discardedRef.current && !isConfirmedWriteRunning();
-  }, []);
+  const shouldBlockFn = useCallback(
+    ({ action, current, next }: LeavingStep) => {
+      if (holdRef.current) return HISTORY_STEPS.has(action);
+      if (offPageOnly && current.pathname === next.pathname) return false;
+      return whenRef.current && !discardedRef.current && !isConfirmedWriteRunning();
+    },
+    [offPageOnly],
+  );
 
   const { proceed, reset, status } = useBlocker({
     shouldBlockFn,

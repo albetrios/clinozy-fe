@@ -28,10 +28,11 @@ import {
  * `/app/stock-purchases`, `/app/stock-vendors`, `/app/stock-counts`;
  * api-integration §5.6): the wire as the API answers it, and the rows the room
  * reads. Quantities arrive as decimals (`quantity: 4.5`) and the room keeps
- * them ×1000 (`qtyMilli: 4500`) for its previews — converted here and nowhere
- * else; money stays in rupees as the API sends it. What the server derives —
- * an item's level and runway, a purchase's due and status, a vendor's payable,
- * a movement's change and the balance it left — is read, never recomputed.
+ * them ×1000 (`qtyMilli: 4500`) for its previews, a balance with every decimal
+ * the API sends — converted here and nowhere else; money stays in rupees as the
+ * API sends it. What the server derives — an item's level and runway, a
+ * purchase's due and status, a vendor's payable, a movement's change and the
+ * balance it left — is read, never recomputed.
  */
 
 // ── The wire ──
@@ -237,7 +238,7 @@ export interface StockItemRecord {
   /** The contents of one unit in its measure, ×1000 (a 30 g tube is 30 000); null without. */
   sizePerUnit: number | null;
   measureUnit: MeasureUnit | null;
-  /** In stock, ×1000. */
+  /** In stock, ×1000 — a fraction of a thousandth left by a use in the measure is kept. */
   qtyMilli: number;
   /** The Low stock line, in units. */
   minQty: number;

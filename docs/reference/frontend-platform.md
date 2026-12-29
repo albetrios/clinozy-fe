@@ -203,7 +203,10 @@ write path for API calls.
   (`shared/components/RecordDrawer/`) routes every exit of a dirty drawer — ×,
   Cancel, backdrop, Esc — through the guard's `confirmDiscard`, and the browser
   Back through its route blocker, so all of them ask "Discard changes?" first;
-  while a save runs every exit is held.
+  while a save runs every exit is held. Every drawer that holds typed work passes `dirty`
+  (fix-lane-eight-edge-cases D3): measured against what it opened with, so a prefill is the
+  field's own default (`form.resetField(name, { defaultValue })`), not an edit. A drawer that
+  moves within its own page (Day close's day) adds `dirtyOffPageOnly`.
 
 Do not silently drop failed writes — show error + retry affordance.
 

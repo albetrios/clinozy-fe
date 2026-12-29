@@ -21,6 +21,7 @@ import { useBranchHours } from '@/shared/hooks/useBranchHours/index.ts';
 import type { CursorListResult } from '@/shared/hooks/useCursorList/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import {
   useOpenTaskCount,
   useTaskList,
@@ -197,6 +198,7 @@ export function useWorkQueue({
   const reads = useQueueReads(scope, enabled);
   const outcomeWrite = useTaskOutcome({ notifyOnError: false });
   const hoursOf = useBranchHours();
+  const once = useSingleFlight();
   const [closing, setClosing] = useState<ReadonlyMap<string, Closing>>(new Map());
 
   const entries = useMemo(
@@ -255,9 +257,8 @@ export function useWorkQueue({
     return true;
   };
 
-  const record = async (row: TaskRow, outcomeId: string) => {
-    const plan = findTaskOutcome(row.type, outcomeId);
-    if (!plan || closing.get(row.id)?.result === null) return;
+  const record = async (row: TaskRow, plan: TaskOutcomePlan) => {
+    if (closing.get(row.id)?.result === null) return;
     // "Fix the number" writes nothing: it only opens the person's record.
     const writes = plan.write.type !== 'none' || plan.steps.length > 0;
     if (writes && !(await write(row, plan))) return;
@@ -270,7 +271,9 @@ export function useWorkQueue({
     openCount: reads.openCount,
     loading: reads.loading,
     record: (row, outcomeId) => {
-      void record(row, outcomeId);
+      const plan = findTaskOutcome(row.type, outcomeId);
+      // Each press stamps its own time, so a second one would be a second write.
+      if (plan) void once(row.id, () => record(row, plan));
     },
   };
 }

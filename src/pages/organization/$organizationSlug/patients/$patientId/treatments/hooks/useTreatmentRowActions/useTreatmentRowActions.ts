@@ -7,6 +7,7 @@ import {
 } from '@/lib/routes/patient-file-builders.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { useCreateNextTreatment } from '@/shared/hooks/useTreatments/index.ts';
 import { Copy, MessageSquare, PenLine, XCircle } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -54,17 +55,20 @@ export function useTreatmentRowActions({
   const navigate = useNavigate();
   const { organizationSlug = '', patientId = '' } = useParams({ strict: false });
   const create = useCreateNextTreatment();
+  const once = useSingleFlight();
 
   // The same treatment again now, as the patient's next session of it — on the purchase that
   // pays it; both the purchase and the number are read as it saves (`useCreateNextTreatment`).
   const copy = (treatment: TreatmentRecord) => {
     const input = treatmentFieldsOf(treatmentFormOf(treatment), treatment.name);
-    create.mutate(
-      { patientId: treatment.patientId, after: treatment, input },
-      {
-        onSuccess: (saved) =>
-          notify.success(t(K.treatments.copied, { session: saved.sessionNumber })),
-      },
+    void once(treatment.id, () =>
+      create.mutateAsync(
+        { patientId: treatment.patientId, after: treatment, input },
+        {
+          onSuccess: (saved) =>
+            notify.success(t(K.treatments.copied, { session: saved.sessionNumber })),
+        },
+      ),
     );
   };
 

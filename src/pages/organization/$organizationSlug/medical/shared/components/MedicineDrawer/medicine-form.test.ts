@@ -16,6 +16,7 @@ import {
   missingMedicineFields,
   mrpPaiseOf,
   nextSupplierRate,
+  pastExpiryBatches,
   stockBarScale,
   unitsPerPackLocked,
 } from './medicine-form.ts';
@@ -155,6 +156,60 @@ describe('the medicine drawer form (medical.md:170–188)', () => {
       ),
     ).toEqual({ rule: 'expiry', fields: ['batches.1.expiry'] });
     expect(medicineRowProblem(form({ batches: [emptyBatch()] }))).toBeNull();
+  });
+
+  it('flags a batch of more than 9999 packs — by the units in a pack (bug 58)', () => {
+    const batches = [
+      { batchNo: 'T1', expiry: '12/38', qty: 10_000, purchaseRate: 0, mrp: 0 },
+    ];
+    expect(medicineRowProblem(form({ batches, unitsPerPack: 100 }))).toBeNull();
+    expect(medicineRowProblem(form({ batches, unitsPerPack: 1 }))).toEqual({
+      rule: 'batchQty',
+      fields: ['batches.0.qty'],
+    });
+  });
+
+  it('asks about a past expiry it wrote, never about a saved batch left alone (bug 87)', () => {
+    const batch = (patch: Partial<MedicineFormValues['batches'][number]>) => ({
+      ...emptyBatch(),
+      batchNo: 'B1',
+      expiry: '06/20',
+      qty: 2,
+      ...patch,
+    });
+    const record = medicineRow({
+      batches: [
+        {
+          id: 'mbt_old',
+          batchNo: 'B1',
+          expiry: '06/20',
+          qty: 2,
+          purchaseRate: null,
+          mrp: null,
+          supplierId: null,
+          expired: true,
+        },
+      ],
+    });
+    const asked = (batches: MedicineFormValues['batches'], saved = record) =>
+      pastExpiryBatches(form({ batches }), saved);
+    expect(asked([batch({ id: 'mbt_old' })])).toEqual([]);
+    expect(asked([batch({ id: 'mbt_old', expiry: '05/2020' })])).toEqual([
+      { name: 'Azelan 20% Cream · B1', expiry: '05/20' },
+    ]);
+    expect(asked([batch({ id: 'mbt_old' }), batch({ batchNo: 'B2' })])).toEqual([
+      { name: 'Azelan 20% Cream · B2', expiry: '06/20' },
+    ]);
+    expect(asked([batch({ expiry: '06/2098' }), emptyBatch()])).toEqual([]);
+    expect(pastExpiryBatches(form({ batches: [batch({})] }), null)).toHaveLength(1);
+  });
+
+  it('sends an expiry typed with its full year as the month it names (bug 87)', () => {
+    const batches = [
+      { batchNo: 'B1', expiry: '06/2028', qty: 2, purchaseRate: 0, mrp: 0 },
+    ];
+    expect(medicineRowProblem(form({ batches }))).toBeNull();
+    expect(medicineInputOf(form({ batches })).batches[0]?.expiry).toBe('06/28');
   });
 
   it('sends the contract’s fields: trimmed, in rupees, blank rows dropped, a saved batch by its id', () => {

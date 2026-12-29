@@ -155,6 +155,22 @@ describe('useFloorActions (KICKOFF §6.2 lanes table; §3.7, §6.13)', () => {
     );
   });
 
+  it('two presses at once check in once, with one Undo (bug 95)', async () => {
+    await actionsFor('front_desk');
+    await waitFor(() =>
+      expect(probe.actions?.actionOf(cardIn('arriving'))).toBeTypeOf('function'),
+    );
+    act(() => {
+      const checkIn = probe.actions?.actionOf(cardIn('arriving'));
+      checkIn?.();
+      checkIn?.();
+    });
+    await waitFor(() => expect(notify.undo).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    expect(notify.undo).toHaveBeenCalledTimes(1);
+    expect(moveAppointment).toHaveBeenCalledTimes(1);
+  });
+
   it('sends in to the doctor with a plain toast — a stage move has no Undo', async () => {
     await actionsFor('front_desk');
     await waitFor(() =>

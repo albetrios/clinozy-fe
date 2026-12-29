@@ -48,6 +48,7 @@ import {
   useOnboardingSetup,
   useSetupAccess,
 } from '@/shared/hooks/useOnboardingSetup/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import {
@@ -528,6 +529,7 @@ function SetupGuideAgain() {
   const { canManageSetup } = useSetupAccess();
   const setup = useOnboardingSetup();
   const change = useChangeOnboardingSetup();
+  const once = useSingleFlight();
   const hiddenAt = canManageSetup ? (setup.data?.guideHiddenAt ?? null) : null;
   if (hiddenAt === null) return null;
   return (
@@ -541,9 +543,11 @@ function SetupGuideAgain() {
           variant="outline"
           isLoading={change.isPending}
           onClick={() =>
-            change.mutate(
-              { guideHidden: false },
-              { onSuccess: () => notify.success(t(K.guideShown)) },
+            void once('show', () =>
+              change.mutateAsync(
+                { guideHidden: false },
+                { onSuccess: () => notify.success(t(K.guideShown)) },
+              ),
             )
           }
           data-testid={`${ID_PREFIX}-show-guide`}
