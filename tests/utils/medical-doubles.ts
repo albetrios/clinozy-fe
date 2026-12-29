@@ -368,6 +368,8 @@ export function medicineRow(overrides: Partial<MedicineRow> = {}): MedicineRow {
     minStock: 2,
     maxStock: 20,
     stock: 12,
+    // As if nothing were expired or near it, whatever stock the test gives
+    stockParts: { sellable: overrides.stock ?? 12, expired: 0, nearExpiry: 0 },
     stockLevel: 'ok',
     nearest: { batchNo: '026-312', expiry: '12/27', daysLeft: 444 },
     nearExpiryDiscountPct: 0,

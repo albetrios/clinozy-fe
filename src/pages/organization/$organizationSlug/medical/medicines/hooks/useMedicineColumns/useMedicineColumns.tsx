@@ -35,18 +35,23 @@ function useMedicineWords() {
   return {
     t,
     formatRupees,
-    // The level is the server's (Out at 0, Low at or below the reorder level). A loose-selling
-    // medicine's units read as packs and the loose rest (change-pharmacy-record-fields D5).
+    // The level is the server's (Out at 0, Low at or below the reorder level), of what can be sold;
+    // expired packs are named apart. A loose-selling medicine's units read as packs and the loose
+    // rest (change-pharmacy-record-fields D5).
     stock: (row: MedicineRow) => {
+      const { sellable, expired } = row.stockParts;
       const level = t(keys.levels[row.stockLevel]);
-      const loose = units.inStock(row.stock, row.unitsPerPack);
+      const loose = units.inStock(sellable, row.unitsPerPack);
+      const line =
+        loose === null
+          ? t(keys.stockLine, { count: sellable, level })
+          : [loose, level].join(' · ');
       return {
         level: row.stockLevel,
         tone: MEDICINE_STOCK_TONES[row.stockLevel],
-        label:
-          loose === null
-            ? t(keys.stockLine, { count: row.stock, level })
-            : [loose, level].join(' · '),
+        label: [line, units.expired(expired, row.unitsPerPack)]
+          .filter(Boolean)
+          .join(' · '),
       };
     },
     /** The name's muted line: its composition, then its pack and HSN code ("1*10 · HSN 3004"). */
@@ -144,7 +149,10 @@ export function useMedicineColumns(): ColumnDef<DataTableFeatures, MedicineRow>[
         return (
           <StockBarCell
             label={stock.label}
-            percent={stockFillPercent(row.original.stock, row.original.maxStock)}
+            percent={stockFillPercent(
+              row.original.stockParts.sellable,
+              row.original.maxStock,
+            )}
             tone={stock.tone}
           />
         );
@@ -189,7 +197,8 @@ export function useMedicineColumns(): ColumnDef<DataTableFeatures, MedicineRow>[
           weight="medium"
           text={<MoneyCell rupees={row.original.mrp} />}
           sub={
-            row.original.nearExpiryDiscountPct > 0
+            row.original.nearExpiryDiscountPct > 0 &&
+            row.original.stockParts.nearExpiry > 0
               ? t(keys.discount, { pct: row.original.nearExpiryDiscountPct })
               : undefined
           }

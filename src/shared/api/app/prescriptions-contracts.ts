@@ -105,7 +105,7 @@ export const rxMedicineWire = wireSchema<ApiMedicineRow>()(
     id: z.string(),
     name: z.string(),
     composition: z.string().nullable(),
-    quantity: z.number(),
+    batches: z.array(z.object({ quantity: z.number(), is_expired: z.boolean() })),
   }),
 );
 
@@ -269,7 +269,7 @@ export interface RxStoreMedicine {
   id: string;
   name: string;
   composition: string | null;
-  /** Units in stock — the server's balance across batches. */
+  /** Units that can be sold — the unexpired batches' (MD5). */
   stock: number;
 }
 
@@ -279,7 +279,10 @@ export function toRxStoreMedicine(row: z.output<typeof rxMedicineWire>): RxStore
     id: row.id,
     name: row.name,
     composition: row.composition,
-    stock: row.quantity,
+    stock: row.batches.reduce(
+      (sum, batch) => (batch.is_expired ? sum : sum + batch.quantity),
+      0,
+    ),
   };
 }
 

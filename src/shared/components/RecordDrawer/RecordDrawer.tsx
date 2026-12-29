@@ -11,6 +11,7 @@ import {
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import type { ReadOnlyReason } from '@/shared/components/DrawerFooter/index.ts';
 import {
   DrawerFooter,
   type DrawerSaveState,
@@ -210,6 +211,8 @@ export interface RecordDrawerProps {
    * another record (`keepWhenReadOnly`), and the read-only note.
    */
   readOnly?: boolean;
+  /** Why it is view only, for the footer's line: the person's role unless the record says another. */
+  readOnlyReason?: ReadOnlyReason;
   /**
    * The work is done (a payment received): the footer's one button, with these words, closes the
    * drawer — no Cancel, no Save.
@@ -623,6 +626,7 @@ function DrawerForm({
           start={props.footerStart}
           summary={props.summary}
           readOnly={props.readOnly}
+          readOnlyReason={props.readOnlyReason}
           doneLabel={props.doneLabel}
           stacked={props.stacked}
           onDismiss={props.onDismiss ?? onDismiss}

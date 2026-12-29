@@ -7,6 +7,7 @@ import { paiseOfRupees } from '@/lib/number-text.ts';
 import type { CreatedFilter } from './app-list-filters.ts';
 import type { Tone } from './app-schema.ts';
 import { appToday } from './app-time.ts';
+import { type MedicineStockParts, medicineStockParts } from './medicine-stock.ts';
 import { expiryDaysLeft } from './medicine-stock.ts';
 
 /*
@@ -94,7 +95,8 @@ export const medicineWire = wireSchema<ApiMedicine>()(
     medicine_number: z.number().int(),
     name: z.string(),
     composition: z.string().nullable(),
-    manufacturer: makerWire.nullable(),
+    // A maker that can't be read is no maker: one record never fails the whole list.
+    manufacturer: makerWire.nullable().catch(null),
     is_prescription_only: z.boolean(),
     hsn_code: z.string().nullable(),
     pack_label: z.string().nullable(),
@@ -216,8 +218,10 @@ export interface MedicineRow {
   minStock: number;
   /** "Fill up to", in units. */
   maxStock: number;
-  /** Σ batch quantities, in units. */
+  /** Σ batch quantities, in units — expired ones too (MD4). */
   stock: number;
+  /** What can be sold and what cannot, of `stock`. */
+  stockParts: MedicineStockParts;
   stockLevel: MedicineStockLevel;
   /** The batch in stock that expires first, with its days to the end of its month. */
   nearest: { batchNo: string; expiry: string; daysLeft: number } | null;
@@ -245,6 +249,16 @@ export function toMedicineRow(
   const nearestExpiry = wire.nearest_expiry
     ? screenExpiryOf(wire.nearest_expiry.expiry_month)
     : null;
+  const batches = wire.batches.map((batch) => ({
+    id: batch.id,
+    batchNo: batch.batch_number,
+    expiry: screenExpiryOf(batch.expiry_month),
+    qty: batch.quantity,
+    purchaseRate: batch.purchase_rate,
+    mrp: batch.mrp,
+    supplierId: batch.supplier_id,
+    expired: batch.is_expired,
+  }));
   return {
     id: wire.id,
     seq: wire.medicine_number,
@@ -261,6 +275,7 @@ export function toMedicineRow(
     minStock: wire.min_stock,
     maxStock: wire.max_stock,
     stock: wire.quantity,
+    stockParts: medicineStockParts(batches, today),
     stockLevel: wire.stock_level,
     nearest:
       wire.nearest_expiry && nearestExpiry
@@ -281,16 +296,7 @@ export function toMedicineRow(
     margin: wire.margin_percent,
     isQuick: wire.is_quick,
     needsDetails: wire.needs_details,
-    batches: wire.batches.map((batch) => ({
-      id: batch.id,
-      batchNo: batch.batch_number,
-      expiry: screenExpiryOf(batch.expiry_month),
-      qty: batch.quantity,
-      purchaseRate: batch.purchase_rate,
-      mrp: batch.mrp,
-      supplierId: batch.supplier_id,
-      expired: batch.is_expired,
-    })),
+    batches,
     supplierRates: wire.supplier_prices.map((price) => ({
       supplierId: price.supplier_id,
       supplierName: price.supplier_name,
@@ -333,6 +339,8 @@ const HSN_CODE_MESSAGE = 'Enter the HSN code as 4, 6 or 8 digits';
 
 /** The most loose units one pack holds (clinozy-be's `MEDICINE_UNITS_PER_PACK_MAX`). */
 export const UNITS_PER_PACK_MAX = 1000;
+/** A batch number's longest text (MD13). */
+export const BATCH_NO_MAX = 20;
 /** A pack label's longest text — the bill line's pack size (D9). */
 export const PACK_LABEL_MAX = 30;
 

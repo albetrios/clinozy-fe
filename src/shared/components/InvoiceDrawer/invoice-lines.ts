@@ -41,8 +41,12 @@ export interface InvoiceCatalogItem extends QuickLineSearchable {
   price: number;
   /** Sessions a unit covers — a package's, plus a live extra-sessions offer's. */
   sessions: number;
-  /** A medicine's stock, in units; null for an offering. */
+  /** A medicine's units that can be sold; null for an offering. */
   stock: number | null;
+  /** A medicine's expired units, never sold; 0 for an offering. */
+  expired: number;
+  /** A medicine's near-expiry discount and the units it is for, drawn first; null without one. */
+  nearExpiry: { pct: number; units: number } | null;
   /** A medicine's loose units per pack (1 sells whole packs); 1 for an offering. */
   unitsPerPack: number;
   /** The live price offer the list names ("Navratri glow"), if any. */
@@ -80,6 +84,8 @@ export function offeringCatalogItem(
     price: paiseOfRupees(billed.final),
     sessions: offering.sessions + billed.extraSessions,
     stock: null,
+    expired: 0,
+    nearExpiry: null,
     unitsPerPack: 1,
     promo: billed.priceOffer?.name ?? null,
     detail: offering.category,
@@ -90,11 +96,12 @@ export function offeringCatalogItem(
 /**
  * One medicine as a sale bills it (D45, Q-M3): a unit's price — the MRP of the batch drawn first,
  * over the units a pack holds, rounded down (change-pharmacy-record-fields D2, D6; the server
- * prices the line itself) — GST 0% on top, the near-expiry discount, and the stock the server
- * counts, in units.
+ * prices the line itself) — GST 0% on top, the near-expiry discount with the units it is for, and
+ * the units that can be sold beside the expired ones.
  */
 export function medicineCatalogItem(medicine: MedicineRow): InvoiceCatalogItem {
   const mrp = saleUnitPaise(medicine);
+  const { sellable, expired, nearExpiry } = medicine.stockParts;
   return {
     key: medicine.id,
     kind: 'medicine',
@@ -107,11 +114,16 @@ export function medicineCatalogItem(medicine: MedicineRow): InvoiceCatalogItem {
       name: medicine.name,
       rate: mrp,
       gstPct: 0,
-      discountPct: medicine.nearExpiryDiscountPct,
+      discountPct: 0,
     },
     price: mrp,
     sessions: 1,
-    stock: medicine.stock,
+    stock: sellable,
+    expired,
+    nearExpiry:
+      medicine.nearExpiryDiscountPct > 0 && nearExpiry > 0
+        ? { pct: medicine.nearExpiryDiscountPct, units: nearExpiry }
+        : null,
     unitsPerPack: Math.max(1, medicine.unitsPerPack),
     promo: null,
     detail: medicine.composition,
@@ -119,18 +131,33 @@ export function medicineCatalogItem(medicine: MedicineRow): InvoiceCatalogItem {
   };
 }
 
+/**
+ * The discount `qty` units start with after `drawn` were taken: the near-expiry one while every
+ * unit is near expiry — a sale draws those first — else none, for a fresh pack is never sold cheap.
+ */
+function startingDiscount(item: InvoiceCatalogItem, qty: number, drawn = 0): number {
+  const { nearExpiry } = item;
+  return nearExpiry && drawn + qty <= nearExpiry.units ? nearExpiry.pct : 0;
+}
+
 /** A row filled from a catalogue entry, with the quick line's quantity, rate and discount. */
 export function lineFromCatalog(
   item: InvoiceCatalogItem,
   values: { qty?: number; rate?: number; discountPct?: number } = {},
 ): InvoiceLineForm {
+  const qty = values.qty ?? 1;
+  const autoDiscountPct =
+    item.kind === 'medicine' && values.discountPct === undefined
+      ? startingDiscount(item, qty)
+      : null;
   return {
     ...item.line,
     id: null,
     packSize: null,
-    qty: values.qty ?? 1,
+    qty,
     rate: values.rate ?? item.line.rate,
-    discountPct: values.discountPct ?? item.line.discountPct,
+    discountPct: values.discountPct ?? autoDiscountPct ?? item.line.discountPct,
+    autoDiscountPct,
     description: '',
     batchNo: null,
     suggestionId: null,
@@ -150,4 +177,32 @@ export function coveredSessions(
     const sessions = line.sessionsTotal ?? 0;
     return sessions > line.qty ? sum + sessions : sum;
   }, 0);
+}
+
+/** A row whose near-expiry discount no longer fits what it draws, and the one that does. */
+export interface DiscountChange {
+  index: number;
+  discountPct: number;
+}
+
+/**
+ * The rows whose filled discount follows their quantity: each medicine row still at the discount
+ * it was filled with, at another one now — its units counted after those of the rows of the same
+ * medicine above it. A row someone typed a discount on is left alone.
+ */
+export function nearExpiryDiscountChanges(
+  rows: readonly InvoiceLineForm[],
+  byKey: ReadonlyMap<string, InvoiceCatalogItem>,
+): DiscountChange[] {
+  const drawn = new Map<string, number>();
+  return rows.flatMap((row, index) => {
+    const item = row.medicineId ? byKey.get(row.medicineId) : undefined;
+    if (!item) return [];
+    const before = drawn.get(item.key) ?? 0;
+    drawn.set(item.key, before + row.qty);
+    if (row.autoDiscountPct === null || row.discountPct !== row.autoDiscountPct)
+      return [];
+    const discountPct = startingDiscount(item, row.qty, before);
+    return discountPct === row.discountPct ? [] : [{ index, discountPct }];
+  });
 }

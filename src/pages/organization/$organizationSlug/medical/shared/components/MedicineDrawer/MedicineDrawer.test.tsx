@@ -111,6 +111,9 @@ const GLYCOLAC = medicineRow({
 const saved = (name: string) => medicineRow({ id: 'med_azelcream000000000000', name });
 
 beforeEach(() => {
+  // The fixtures' batches expire in 11/26: a day they are still good on
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date('2026-10-12T06:00:00.000Z'));
   vi.resetAllMocks();
   viewport.tier = 'desktop';
   for (const fn of Object.values(notifyMock)) fn.mockReset();
@@ -130,7 +133,10 @@ beforeEach(() => {
     composition: input.composition,
   }));
 });
-afterEach(() => resetMedicalRoutes());
+afterEach(() => {
+  vi.useRealTimers();
+  resetMedicalRoutes();
+});
 
 describe('MedicineDrawer — New medicine (medical.md:170–188)', () => {
   it('opens on the typed name and the first maker; Save without an MRP opens its step', async () => {

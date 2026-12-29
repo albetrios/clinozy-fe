@@ -105,11 +105,15 @@ function useFormValues(form: UseFormReturn<CreditFormValues>): CreditFormValues 
 function useDrawerAccess(props: CreditDrawerProps, locked: boolean) {
   const access = usePaymentAccess();
   const editing = props.mode === 'edit';
-  const readOnly =
-    locked ||
+  const noRight =
     (editing && props.readOnly === true) ||
     (access.resolved && !(editing ? access.canEdit : access.canCreate));
-  return { readOnly, canDelete: editing && !readOnly && access.canDelete };
+  const readOnly = locked || noRight;
+  return {
+    readOnly,
+    readOnlyReason: noRight ? ('role' as const) : ('locked' as const),
+    canDelete: editing && !readOnly && access.canDelete,
+  };
 }
 
 /** A problem's toast: "Pick who", "Enter the amount", "Pick a reason", "Add a note for “Other”". */
@@ -308,7 +312,7 @@ function CreditSession({
   const idPrefix = `credit-${useId().replace(/:/g, '')}`;
   const [today] = useState(() => appToday());
   const [locked, setLocked] = useState(false);
-  const { readOnly, canDelete } = useDrawerAccess(props, locked);
+  const { readOnly, readOnlyReason, canDelete } = useDrawerAccess(props, locked);
 
   const form = useForm<CreditFormValues>({ defaultValues: start });
   const { record: credit, reload } = useEditingRecord({
@@ -391,6 +395,7 @@ function CreditSession({
         }}
         summary={summary}
         readOnly={readOnly}
+        readOnlyReason={readOnlyReason}
         stacked
         saveLabel={saveLabel}
         onSave={() => void save()}

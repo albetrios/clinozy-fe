@@ -297,14 +297,15 @@ function useItemColumns({
       track: '88px',
       align: 'end',
       cell: (row) => (
-        <>
+        // The pack note goes under the stepper: beside it, it squeezed the number out of sight
+        <div className="flex min-w-0 flex-1 flex-col items-end gap-0.5">
           <ItemsQtyCell {...row.bind('qty')} max={INVOICE_QTY_MAX} readOnly={!editable} />
           <PackEquivalent
             catalog={catalog}
             medicineId={row.row.medicineId}
             qty={row.row.qty}
           />
-        </>
+        </div>
       ),
     },
     {
@@ -502,6 +503,7 @@ export function InvoiceItemsField({
               )
             }
             onPick={add}
+            status={catalog.status}
             typedName={
               addMedicine
                 ? (words) => quickLineTypedName(catalog.items, words)

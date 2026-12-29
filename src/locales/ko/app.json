@@ -382,6 +382,8 @@
     "saveFailed": "저장하지 못했습니다 · 연결이 끊겼습니다. 입력한 내용은 모두 그대로 있습니다.",
     "saveUnsure": "응답이 오기 전에 연결이 끊겨 이미 저장되었을 수 있습니다. 다시 시도해도 두 번 저장되지 않습니다.",
     "readOnly": "보기 전용 · 현재 역할로는 변경할 수 없습니다",
+    "readOnlyDayClosed": "보기 전용 · 결제일이 마감되었습니다",
+    "readOnlyLocked": "보기 전용 · 이 기록은 이제 변경할 수 없습니다",
     "quickFill": "빠른 입력",
     "step": {
       "next": "다음: {{step}} →",
@@ -1255,6 +1257,8 @@
     "suggested": "추천 · 클릭해서 추가",
     "typed": "목록에 없음 · 입력한 대로 추가",
     "noMatch": "일치하는 항목이 없습니다. 철자를 확인하거나 더 적게 입력하세요.",
+    "loading": "목록을 불러오는 중…",
+    "failed": "목록을 불러오지 못했습니다 · 연결을 확인한 후 다시 여세요",
     "keys": "↑↓ 선택 · ↵ 추가 · Esc 지우기",
     "browse": "둘러보기",
     "browseAll": "전체 둘러보기",
@@ -1647,6 +1651,7 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "단위당 {{price}}",
     "inStock": "재고 {{stock}}",
+    "expired": "{{stock}} 기한 만료",
     "packEquivalent": "= {{packs}}"
   }
 }

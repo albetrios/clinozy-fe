@@ -178,7 +178,7 @@ export function orderLineFor(
   medicine: Pick<
     MedicineRow,
     | 'id'
-    | 'stock'
+    | 'stockParts'
     | 'maxStock'
     | 'unitsPerPack'
     | 'mrp'
@@ -193,7 +193,12 @@ export function orderLineFor(
     medicineId: medicine.id,
     qty:
       values.qty ??
-      reorderPacks(medicine.stock, medicine.maxStock, medicine.unitsPerPack),
+      // Expired packs fill no shelf: what can be sold is what an order fills up
+      reorderPacks(
+        medicine.stockParts.sellable,
+        medicine.maxStock,
+        medicine.unitsPerPack,
+      ),
     free: values.free ?? 0,
     rate: values.rate ?? supplierRateOf(medicine, supplierId),
     mrp: paiseOfRupees(medicine.mrp),

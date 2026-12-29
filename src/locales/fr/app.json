@@ -384,6 +384,8 @@
     "saveFailed": "Enregistrement impossible · connexion perdue. Tout ce que vous avez saisi est toujours là.",
     "saveUnsure": "La connexion a été coupée avant la réponse : c’est peut-être déjà enregistré. Vous pouvez réessayer, rien n’est jamais enregistré deux fois.",
     "readOnly": "Lecture seule · votre rôle ne peut pas modifier ceci",
+    "readOnlyDayClosed": "Lecture seule · le jour du paiement est clôturé",
+    "readOnlyLocked": "Lecture seule · cette fiche ne peut plus changer",
     "quickFill": "Remplissage rapide",
     "step": {
       "next": "Suivant : {{step}} →",
@@ -1287,6 +1289,8 @@
     "suggested": "Suggestions · cliquez pour ajouter",
     "typed": "Absent de la liste · ajouter tel quel",
     "noMatch": "Aucun résultat. Vérifiez l’orthographe ou tapez moins de lettres.",
+    "loading": "Chargement de la liste…",
+    "failed": "Impossible de charger la liste · vérifiez la connexion, puis rouvrez",
     "keys": "↑↓ choisir · ↵ ajouter · Échap effacer",
     "browse": "Parcourir",
     "browseAll": "Tout parcourir",
@@ -1693,6 +1697,7 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} l’unité",
     "inStock": "{{stock}} en stock",
+    "expired": "{{stock}} périmés",
     "packEquivalent": "= {{packs}}"
   }
 }

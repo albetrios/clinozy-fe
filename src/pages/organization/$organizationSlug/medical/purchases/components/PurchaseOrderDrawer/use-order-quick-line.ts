@@ -11,6 +11,7 @@ import {
   quickLineMatches,
   type QuickLineProps,
   type QuickLineSearchable,
+  quickLineStatusOf,
   type QuickLineTerm,
   type QuickLineTermValues,
   quickLineTypedName,
@@ -19,6 +20,7 @@ import {
   withSteppedQuickLineRow,
 } from '@/shared/components/QuickLine/index.ts';
 import { ITEMS_QTY_MAX } from '@/shared/forms/ItemsField/index.ts';
+import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
 
 import { MEDICAL_KEYS } from '../../../medical.constants.ts';
 import {
@@ -100,6 +102,7 @@ export function useOrderQuickLine({
 }: OrderQuickLineInput): QuickLineProps<MedicineRow, QuickLineTermValues> {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const entries = entriesOf(options);
+  const status = quickLineStatusOf(useMedicineCatalogue());
   const low = lowStockMedicines(entries.map((entry) => entry.data)).map((row) => row.id);
   const isLow = (entry: OrderEntry) => low.includes(entry.key);
   const parse = useQuickLineTerms({
@@ -158,6 +161,7 @@ export function useOrderQuickLine({
     hint: t(K.quickHint),
     parse,
     matches: (words) => quickLineMatches(entries, words, lacking),
+    status,
     typedName: (words) => quickLineTypedName(entries, words),
     onPick: (medicine, values) => addLine(orderLineFor(medicine, supplierId, values)),
     onCreate: create,
@@ -165,7 +169,10 @@ export function useOrderQuickLine({
       label: t(MEDICAL_KEYS.filters.lowStock),
       items: lacking.map((entry) => ({
         ...entry,
-        chip: t(K.lowStockChip, { name: entry.label, quantity: entry.data.stock }),
+        chip: t(K.lowStockChip, {
+          name: entry.label,
+          quantity: entry.data.stockParts.sellable,
+        }),
       })),
     },
     browse: {

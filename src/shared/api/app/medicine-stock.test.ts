@@ -14,6 +14,7 @@ import {
   medicineStock,
   medicineStockHealth,
   medicineStockLevel,
+  medicineStockParts,
   mrpSplit,
   nearestExpiry,
   packsAndLoose,
@@ -150,5 +151,33 @@ describe('margin', () => {
     expect(unitRatePaise(9_000, 10)).toBe(900);
     expect(unitRatePaise(12_555, 10)).toBe(1_256);
     expect(unitRatePaise(12_300, 1)).toBe(12_300);
+  });
+});
+
+describe('medicineStockParts', () => {
+  const batch = (expiry: string, qty: number) => ({ expiry, qty });
+
+  it('splits what can be sold from what expired, and counts what is near it', () => {
+    const batches = [
+      batch('09/26', 4),
+      batch('10/26', 2),
+      batch('12/26', 3),
+      batch('08/28', 10),
+    ];
+    expect(medicineStockParts(batches, '2026-10-01')).toEqual({
+      sellable: 15,
+      expired: 4,
+      nearExpiry: 2,
+    });
+    // The end of December is 90 days from 2 October
+    expect(medicineStockParts(batches, '2026-10-02').nearExpiry).toBe(5);
+  });
+
+  it('is all zeros without batches', () => {
+    expect(medicineStockParts([], '2026-10-01')).toEqual({
+      sellable: 0,
+      expired: 0,
+      nearExpiry: 0,
+    });
   });
 });

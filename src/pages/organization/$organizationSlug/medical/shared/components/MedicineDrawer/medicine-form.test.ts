@@ -83,7 +83,9 @@ describe('the medicine drawer form (medical.md:170–188)', () => {
     expect(values.composition).toBe('');
     expect(values.prescriptionOnly).toBe(true);
     expect(mrpPaiseOf(values)).toBe(16_250);
-    expect(formStock(values)).toBe(3);
+    // Good through its whole month, expired from the next on
+    expect(formStock(values, '2026-11-30')).toMatchObject({ sellable: 3, expired: 0 });
+    expect(formStock(values, '2026-12-01')).toMatchObject({ sellable: 0, expired: 3 });
     // A saved batch keeps its id — the API keeps the batch by it.
     expect(values.batches).toEqual([
       {

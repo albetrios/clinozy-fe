@@ -80,6 +80,7 @@ import {
 import { type DrawerFigures, useDrawerFigures } from './use-invoice-figures.ts';
 import { type DrawerPreview, useDrawerPreview } from './use-invoice-preview.ts';
 import { useInvoiceSave } from './use-invoice-save.ts';
+import { useNearExpiryDiscount } from './use-near-expiry-discount.ts';
 
 const K = INVOICE_DRAWER_KEYS;
 
@@ -409,6 +410,7 @@ function useSessionParts(
   const sale = newRecord && values.type === 'medical';
   const access = useInvoiceAccess(invoice, newRecord && Boolean(props.sale));
   const reads = useInvoiceReads(values, sale);
+  useNearExpiryDiscount(form, values.items, reads.catalog);
   usePrefillPatientName(form);
   usePrescriptionPrefill(form, {
     prescriptionId: input.prescriptionId,
@@ -610,6 +612,7 @@ function InvoiceDrawerSession(props: InvoiceDrawerProps) {
         onMissing={() => notify.warning(missingParty)}
         summary={view.summary}
         readOnly={access.readOnly}
+        readOnlyReason={access.readOnlyReason}
         saveLabel={view.saveLabel}
         onSave={() => void parts.saving.save(false)}
         saveState={parts.saving.saveState}

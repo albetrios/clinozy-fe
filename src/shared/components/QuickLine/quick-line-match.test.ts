@@ -62,3 +62,11 @@ describe('the quick line’s search (H:3790–3797)', () => {
     );
   });
 });
+
+describe('a price is never part of a new name', () => {
+  it('offers no name for a line with a half-typed price', () => {
+    expect(quickLineTypedName([], ['peel', '@1,25'])).toBeNull();
+    expect(quickLineTypedName([], ['peel', '@'])).toBeNull();
+    expect(quickLineTypedName([], ['peel'])).toBe('Peel');
+  });
+});

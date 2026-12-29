@@ -383,6 +383,8 @@
     "saveFailed": "Couldn’t save · connection dropped. Everything you entered is still here.",
     "saveUnsure": "The connection dropped before the answer came, so this may already be saved. Retry is safe: it never saves twice.",
     "readOnly": "View only · your role can’t change this",
+    "readOnlyDayClosed": "View only · the payment day is closed",
+    "readOnlyLocked": "View only · this record can’t change now",
     "quickFill": "Quick fill",
     "step": {
       "next": "Next: {{step}} →",
@@ -1271,6 +1273,8 @@
     "suggested": "Suggested · click to add",
     "typed": "Not in the list · add as typed",
     "noMatch": "No match. Check the spelling or try fewer letters.",
+    "loading": "Loading the list…",
+    "failed": "Couldn’t load the list · check the connection, then open this again",
     "keys": "↑↓ choose · ↵ add · Esc clear",
     "browse": "Browse",
     "browseAll": "Browse all",
@@ -1670,6 +1674,7 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} a unit",
     "inStock": "{{stock}} in stock",
+    "expired": "{{stock}} expired",
     "packEquivalent": "= {{packs}}"
   }
 }

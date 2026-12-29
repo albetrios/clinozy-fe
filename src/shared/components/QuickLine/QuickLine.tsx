@@ -20,6 +20,7 @@ import type {
   QuickLineBrowseConfig,
   QuickLineItem,
   QuickLineProps,
+  QuickLineStatus,
 } from './quick-line.types.ts';
 import { type QuickLineRow, useQuickLineState } from './quick-line-state.ts';
 import { QuickLineBrowse } from './QuickLineBrowse.tsx';
@@ -29,6 +30,13 @@ const K = QUICK_LINE_KEYS;
 /** The panels' surface: the popover's own slot (fill and elevation follow the theme). */
 const PANEL_CLASS =
   'data-[state=open]:data-[side=bottom]:animate-dropdown-in data-[state=open]:data-[side=top]:animate-dropdown-up flex w-(--radix-popover-trigger-width) max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl p-0 data-[state=closed]:data-[side]:animate-none';
+
+/** The panel's words in place of matches, by the list's read. */
+const NOTICE_KEYS: Readonly<Record<QuickLineStatus, string>> = {
+  ready: K.noMatch,
+  loading: K.loading,
+  failed: K.failed,
+};
 
 /** One match: its label (a "+" before an "add as typed" row), its sub line and its meta. */
 function MatchRow<TItem>({
@@ -219,10 +227,14 @@ function MatchesList<TItem>({
 }) {
   const { t } = useTranslation(QUICK_LINE_NS);
   const ids = quickLineTestIds(testId);
-  if (state.showNone) {
+  if (state.notice) {
     return (
-      <p data-testid={ids.noMatch} className="text-detail text-muted-foreground p-2">
-        {t(K.noMatch)}
+      <p
+        role="status"
+        data-testid={ids.noMatch}
+        className="text-detail text-muted-foreground p-2"
+      >
+        {t(NOTICE_KEYS[state.notice])}
       </p>
     );
   }
@@ -270,7 +282,7 @@ function MatchesList<TItem>({
  * "↵ add" key cap; "Browse" beside it, then the host's own control (`trailing`) — the
  * Rx drawer's Pad; matches in a popover under it (at most
  * eight, "Suggested · click to add" while nothing is typed, the "Not in the
- * list · add as typed" row, "No match. Check the spelling or try fewer
+ * list · add as typed" row once the list is read, "No match. Check the spelling or try fewer
  * letters.") with "↑↓ choose · ↵ add · Esc clear" and the grammar's hint; the
  * frequent chips under it. ↑ / ↓ move, ↵ adds, Esc clears a typed line (an
  * empty one closes the list, then the drawer). Adding clears the line and
@@ -282,6 +294,7 @@ export function QuickLine<TItem, TValues>(props: QuickLineProps<TItem, TValues>)
     hint,
     frequent,
     browse,
+    status = 'ready',
     disabled = false,
     inputRef,
     quietFirstFocus = false,
@@ -299,7 +312,7 @@ export function QuickLine<TItem, TValues>(props: QuickLineProps<TItem, TValues>)
   return (
     <div className="flex flex-col gap-2">
       <Popover
-        open={state.showList || state.showNone}
+        open={state.showList || state.notice !== null}
         onOpenChange={(next) => {
           if (!next) state.setOpen(false);
         }}
@@ -365,7 +378,8 @@ export function QuickLine<TItem, TValues>(props: QuickLineProps<TItem, TValues>)
             </div>
             {browse ? (
               <BrowseButton
-                config={browse}
+                // A list not read yet can lack nothing: no "new item" until it is
+                config={status === 'ready' ? browse : { ...browse, newItem: undefined }}
                 words={state.parsed.words}
                 open={state.browsing}
                 onOpenChange={state.setBrowsing}

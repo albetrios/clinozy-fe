@@ -29,12 +29,24 @@ const SAVE_NOTES: Readonly<Partial<Record<DrawerSaveState, string>>> = {
   landed: RECORD_DRAWER_KEYS.landed,
 };
 
+/** Why a drawer is view only: the person's role, a closed day, or the record itself. */
+export type ReadOnlyReason = 'role' | 'dayClosed' | 'locked';
+
+/** The footer's line for each reason. */
+const READ_ONLY_KEYS: Readonly<Record<ReadOnlyReason, string>> = {
+  role: RECORD_DRAWER_KEYS.readOnly,
+  dayClosed: RECORD_DRAWER_KEYS.readOnlyDayClosed,
+  locked: RECORD_DRAWER_KEYS.readOnlyLocked,
+};
+
 /** Props of {@link DrawerFooter}. */
 export interface DrawerFooterProps {
   /** Left-hand summary of the record; on a phone it drops to its own last row. */
   summary?: string;
   /** View only: "Close", no Save / Delete, and the read-only summary. */
   readOnly?: boolean;
+  /** Why it is view only — the role unless the record says another. */
+  readOnlyReason?: ReadOnlyReason;
   /**
    * The work is done — a payment received: one primary with these words ("Done") that closes
    * the drawer the way Save closed it, and nothing else.
@@ -106,7 +118,7 @@ const COMPACT_BUTTON = 'md:h-8';
 
 type EditActionsProps = Omit<
   DrawerFooterProps,
-  'summary' | 'readOnly' | 'doneLabel' | 'start'
+  'summary' | 'readOnly' | 'readOnlyReason' | 'doneLabel' | 'start'
 >;
 
 /**
@@ -344,6 +356,7 @@ function FooterActions({
 export function DrawerFooter({
   summary,
   readOnly = false,
+  readOnlyReason = 'role',
   doneLabel,
   start,
   ...actions
@@ -372,7 +385,7 @@ export function DrawerFooter({
           start && 'empty:hidden',
         )}
       >
-        {readOnly ? t(RECORD_DRAWER_KEYS.readOnly) : summary}
+        {readOnly ? t(READ_ONLY_KEYS[readOnlyReason]) : summary}
       </span>
 
       <FooterActions doneLabel={doneLabel} readOnly={readOnly} actions={actions} />

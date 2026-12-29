@@ -125,6 +125,7 @@ export function useRxQuickLine(
       return { words, values, tags: tags(values) };
     },
     matches: (words) => matchRxMedicines(medicines, words).map(toItem),
+    status: catalog === undefined ? 'loading' : 'ready',
     typedName: (words) => typedRxName(medicines, words),
     onPick: add,
     onCreate: (name, values) => add(typedMedicine(name), values),

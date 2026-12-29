@@ -387,7 +387,7 @@ function useHeader(values: MedicineFormValues, pickers: MedicalPickers) {
   const maker = makerOf(pickers, values.manufacturerId);
   const composition = values.composition.trim();
   const makerName = maker?.label ?? '';
-  const stock = formStock(values);
+  const { sellable, expired } = formStock(values);
   // The header's sub keeps the page's direction; its maker and composition are isolated.
   const sub = composition
     ? t(K.sub, isolateValues({ maker: makerName, composition }))
@@ -400,9 +400,13 @@ function useHeader(values: MedicineFormValues, pickers: MedicalPickers) {
     ...(maker ? [{ id: 'maker', label: maker.label, tone: maker.tone }] : []),
     {
       id: 'stock',
-      label:
-        units.inStock(stock, values.unitsPerPack) ??
-        t(K.badges.inStock, { count: stock }),
+      label: [
+        units.inStock(sellable, values.unitsPerPack) ??
+          t(K.badges.inStock, { count: sellable }),
+        units.expired(expired, values.unitsPerPack),
+      ]
+        .filter(Boolean)
+        .join(' · '),
     },
     ...(best
       ? [

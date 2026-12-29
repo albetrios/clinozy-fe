@@ -89,14 +89,15 @@ export function quickLineMatches<T extends QuickLineSearchable>(
 
 /**
  * The name a line adds "as typed" when the catalogue lacks it (H:3793): each
- * word capitalised — `null` with no words, or when an entry has that name.
+ * word capitalised — `null` with no words, when an entry has that name, or with
+ * a word that starts with "@": a price half typed, never part of a name.
  */
 export function quickLineTypedName(
   catalog: readonly QuickLineSearchable[],
   words: readonly string[],
 ): string | null {
   const term = words.join(' ');
-  if (!term) return null;
+  if (!term || words.some((word) => word.startsWith('@'))) return null;
   if (catalog.some((entry) => entry.label.toLowerCase() === term)) return null;
   return term.replace(/(^|\s)\S/g, (start) => start.toUpperCase());
 }

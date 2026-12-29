@@ -302,6 +302,9 @@ function rxDrawerMode(
     status,
     draft,
     writable,
+    // An approved one is final for everyone; a draft an approver may not touch is their role's
+    readOnlyReason:
+      record && !draft && access.approves ? ('locked' as const) : ('role' as const),
     deletable: record !== null && draft && access.deletes,
     // A sale fills an approved prescription only: "Save & sell" is an approver's.
     sellable: writable && access.approves && access.sells,
@@ -506,6 +509,7 @@ export function PrescriptionDrawer({
         onOpenStepChange={setStep}
         summary={header.summary}
         readOnly={!mode.writable}
+        readOnlyReason={mode.readOnlyReason}
         saveLabel={saveLabel}
         onSave={() => composer.save(false)}
         saveState={saveState}

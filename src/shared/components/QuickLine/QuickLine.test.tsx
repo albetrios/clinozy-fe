@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createRef, useState } from 'react';
+import { createRef, useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -8,6 +8,7 @@ import type {
   QuickLineBrowseConfig,
   QuickLineItem,
   QuickLineParse,
+  QuickLineStatus,
 } from './quick-line.types.ts';
 import { QuickLine } from './QuickLine.tsx';
 
@@ -47,18 +48,28 @@ const typedName = (words: readonly string[]) => {
 
 function renderLine({
   browse,
-}: { browse?: Partial<QuickLineBrowseConfig<string>> } = {}) {
+  status: initialStatus = 'ready',
+}: {
+  browse?: Partial<QuickLineBrowseConfig<string>>;
+  status?: QuickLineStatus;
+} = {}) {
   const onPick = vi.fn();
   const onCreate = vi.fn();
   const onStep = vi.fn();
+  const read: { settle: (status: QuickLineStatus) => void } = { settle: () => undefined };
   function Host() {
+    const [status, setStatus] = useState(initialStatus);
+    useEffect(() => {
+      read.settle = setStatus;
+    }, []);
     const [counts, setCounts] = useState<Record<string, number>>({});
     return (
       <QuickLine<string, Values>
         placeholder="Type medicine, dose, timing"
         hint="x8"
         parse={parse}
-        matches={matches}
+        matches={status === 'ready' ? matches : () => []}
+        status={status}
         typedName={typedName}
         onPick={onPick}
         onCreate={onCreate}
@@ -93,7 +104,14 @@ function renderLine({
   }
   const user = userEvent.setup();
   const view = render(<Host />);
-  return { ...view, user, onPick, onCreate, onStep };
+  return {
+    ...view,
+    user,
+    onPick,
+    onCreate,
+    onStep,
+    settle: (status: QuickLineStatus) => act(() => read.settle(status)),
+  };
 }
 
 describe('QuickLine', () => {
@@ -283,5 +301,49 @@ describe('QuickLine', () => {
     expect(
       await axe(await screen.findByTestId('rx-line-browse-panel')),
     ).toHaveNoViolations();
+  });
+});
+
+describe('QuickLine — before the list is read', () => {
+  it('says it is loading; Enter adds the match once the list arrives', async () => {
+    const { user, onPick, onCreate, settle } = renderLine({ status: 'loading' });
+    const line = screen.getByRole('combobox');
+    await user.type(line, 'tran x2{Enter}');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading the list…');
+    expect(line).toHaveValue('tran x2');
+    expect(onPick).not.toHaveBeenCalled();
+
+    settle('ready');
+    await waitFor(() => expect(onPick).toHaveBeenCalledWith('Tranexa 500', { qty: 2 }));
+    expect(line).toHaveValue('');
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it('never adds a new name by a waiting Enter: the list lacking it is shown first', async () => {
+    const { user, onPick, onCreate, settle } = renderLine({ status: 'loading' });
+    await user.type(screen.getByRole('combobox'), 'kojic{Enter}');
+    settle('ready');
+    expect(await screen.findByText('Not in the list · add as typed')).toBeVisible();
+    expect(onCreate).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(onCreate).toHaveBeenCalledWith('kojic', {});
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('forgets a waiting Enter when the line is typed on', async () => {
+    const { user, onPick, settle } = renderLine({ status: 'loading' });
+    await user.type(screen.getByRole('combobox'), 'tran{Enter}e');
+    settle('ready');
+    expect((await screen.findAllByRole('option'))[0]).toHaveTextContent('Tranexa 500');
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('offers no new name when the list could not be read — in the line or in Browse', async () => {
+    const { user, onCreate } = renderLine({ status: 'failed' });
+    await user.type(screen.getByRole('combobox'), 'tran{Enter}');
+    expect(screen.getByRole('status')).toHaveTextContent('Couldn’t load the list');
+    expect(onCreate).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId('rx-line-browse'));
+    expect(screen.queryByTestId('rx-line-browse-new')).not.toBeInTheDocument();
   });
 });

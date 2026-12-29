@@ -43,8 +43,8 @@ export function useMedicineOptions(
       key: row.id,
       label: row.name,
       sub:
-        row.stock > 0
-          ? t(K.fields.inStock, { count: row.stock, maker })
+        row.stockParts.sellable > 0
+          ? t(K.fields.inStock, { count: row.stockParts.sellable, maker })
           : t(K.fields.outOfStock, { maker }),
       meta: rate > 0 ? formatPaise(rate) : undefined,
       group,

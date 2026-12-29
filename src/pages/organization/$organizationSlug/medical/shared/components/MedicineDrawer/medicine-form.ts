@@ -6,8 +6,14 @@ import {
   textFromNumber,
 } from '@/lib/number-text.ts';
 import type { SupplierRate } from '@/shared/api/app/app-schema.ts';
-import { cheapestRate } from '@/shared/api/app/medicine-stock.ts';
+import { appToday } from '@/shared/api/app/app-time.ts';
 import {
+  cheapestRate,
+  type MedicineStockParts,
+  medicineStockParts,
+} from '@/shared/api/app/medicine-stock.ts';
+import {
+  BATCH_NO_MAX,
   isHsnCode,
   type MedicineGst,
   type MedicineInput,
@@ -80,12 +86,13 @@ export const GST_RATES = [0, 5, 12, 18] as const;
 /** The form's own limits (`medical.md:178–182`; H:2916). */
 export const MEDICINE_FORM_LIMITS = {
   name: 120,
-  composition: 200,
+  /** What clinozy-be keeps (MD12). */
+  composition: 160,
   /** The MRP field takes eight characters — digits and one point. */
   mrp: 8,
   /** The levels take four digits. */
   level: 9999,
-  batchNo: 40,
+  batchNo: BATCH_NO_MAX,
   /** The longest HSN code: eight digits. */
   hsnCode: 8,
   packLabel: PACK_LABEL_MAX,
@@ -162,9 +169,11 @@ export function medicineFormOf(medicine: MedicineRow): MedicineFormValues {
 export const mrpPaiseOf = (values: Pick<MedicineFormValues, 'mrp'>): number =>
   numberFromText(values.mrp, MONEY_SCALE);
 
-/** Σ the batch rows' units — what the medicine holds. */
-export const formStock = (values: Pick<MedicineFormValues, 'batches'>): number =>
-  values.batches.reduce((sum, batch) => sum + batch.qty, 0);
+/** The batch rows' units, the ones that can be sold apart from the expired ones. */
+export const formStock = (
+  values: Pick<MedicineFormValues, 'batches'>,
+  today: string = appToday(),
+): MedicineStockParts => medicineStockParts(values.batches, today);
 
 /** The supplier prices with a supplier picked, as the contract spells them. */
 function pickedRates(values: Pick<MedicineFormValues, 'supplierRates'>): SupplierRate[] {

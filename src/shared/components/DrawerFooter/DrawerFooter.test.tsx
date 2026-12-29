@@ -145,6 +145,14 @@ describe('DrawerFooter', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['dayClosed', 'View only · the payment day is closed'],
+    ['locked', 'View only · this record can’t change now'],
+  ] as const)('names a record that can’t change, not the role (%s)', (reason, line) => {
+    renderFooter({ readOnly: true, readOnlyReason: reason });
+    expect(screen.getByTestId('pt-summary')).toHaveTextContent(line);
+  });
+
   it('is view only when read-only: "Close" and the role note, nothing to save or delete', () => {
     renderFooter({ readOnly: true });
 

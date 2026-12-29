@@ -53,7 +53,7 @@ const EMPTY_CATALOG: InvoiceCatalog = {
   offerings: new Map(),
   words: () => ({ sub: '', meta: '' }),
   options: [],
-  isLoading: false,
+  status: 'ready',
 };
 
 /** A preview the drawer holds: each form row in order is the preview's line, current or not. */

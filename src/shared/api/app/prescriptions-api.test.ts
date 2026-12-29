@@ -331,7 +331,10 @@ describe('the drawer’s reads', () => {
           name: 'Flubolt 400',
           composition: 'Fluconazole',
           mrp: 120,
-          quantity: 8,
+          batches: [
+            { quantity: 8, is_expired: false },
+            { quantity: 5, is_expired: true },
+          ],
           stock_level: 'ok',
         },
       ]) as never,

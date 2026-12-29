@@ -14,6 +14,7 @@ import {
   coveredSessions,
   lineFromCatalog,
   medicineCatalogItem,
+  nearExpiryDiscountChanges,
   offeringCatalogItem,
 } from './invoice-lines.ts';
 import { rxLines } from './invoice-presets.ts';
@@ -26,13 +27,14 @@ const byId = (id: string) => {
 };
 const item = (id: string) => offeringCatalogItem(byId(id), null, INVOICE_TEST_OFFERS);
 
-/** Glycolac at ₹162 (the API's rupees), three in stock, 20% off near its expiry. */
+/** Glycolac at ₹162 (the API's rupees): three to sell, two of them near expiry at 20% off, five expired. */
 const glycolac = medicineRow({
   id: 'med_glycolac0000000000000',
   name: 'Glycolac Cream',
   composition: 'Glycolic acid 6%',
   mrp: 162,
-  stock: 3,
+  stock: 8,
+  stockParts: { sellable: 3, expired: 5, nearExpiry: 2 },
   nearExpiryDiscountPct: 20,
 });
 
@@ -49,14 +51,16 @@ describe('what an invoice lists (KICKOFF §6.9 Items)', () => {
     expect(item(TEST_LHR_ID)).toMatchObject({ price: 480_000, promo: null, sessions: 7 });
   });
 
-  it('bills a medicine at its MRP in paise, no GST on top (D45), the near-expiry discount on (Q-M3), the server’s stock', () => {
+  it('bills a medicine at its MRP in paise, no GST on top (D45), what can be sold apart from what expired', () => {
     const entry = medicineCatalogItem(glycolac);
     expect(entry).toMatchObject({
       kind: 'medicine',
       group: 'topical',
       price: 16_200,
       stock: 3,
-      line: { rate: 16_200, gstPct: 0, discountPct: 20 },
+      expired: 5,
+      nearExpiry: { pct: 20, units: 2 },
+      line: { rate: 16_200, gstPct: 0, discountPct: 0 },
     });
     expect(medicineForm('Epriva Tab')).toBe('oral');
     expect(medicineForm('Admosh UV Sunscreen 60g')).toBe('topical');
@@ -146,5 +150,50 @@ describe('a prescription as lines (`?prescription=`, "⚡ From Rx #500")', () =>
     );
     expect(lines).toEqual([expect.objectContaining({ name: 'Glycolac Cream', qty: 2 })]);
     expect(unmatched).toEqual(['Flubolt 400']);
+  });
+});
+
+describe('the near-expiry discount of a sale line', () => {
+  const entry = medicineCatalogItem(glycolac);
+  const byKey = new Map([[entry.key, entry]]);
+  const line = (qty: number) => lineFromCatalog(entry, { qty });
+
+  it('starts on while every unit is near expiry, and off once a fresh one is drawn', () => {
+    expect([1, 2, 3].map((qty) => line(qty).discountPct)).toEqual([20, 20, 0]);
+  });
+
+  it('is off on fresh stock alone, whatever discount the medicine still has', () => {
+    const fresh = medicineCatalogItem(
+      medicineRow({
+        ...glycolac,
+        stockParts: { sellable: 3, expired: 0, nearExpiry: 0 },
+      }),
+    );
+    expect(lineFromCatalog(fresh).discountPct).toBe(0);
+  });
+
+  it('follows the quantity of the line it was filled on', () => {
+    expect(nearExpiryDiscountChanges([{ ...line(2), qty: 3 }], byKey)).toEqual([
+      { index: 0, discountPct: 0 },
+    ]);
+    expect(nearExpiryDiscountChanges([{ ...line(3), qty: 1 }], byKey)).toEqual([
+      { index: 0, discountPct: 20 },
+    ]);
+    expect(nearExpiryDiscountChanges([line(2), blankLine()], byKey)).toEqual([]);
+  });
+
+  it('counts the units of the same medicine’s lines above', () => {
+    expect(nearExpiryDiscountChanges([line(2), line(1)], byKey)).toEqual([
+      { index: 1, discountPct: 0 },
+    ]);
+  });
+
+  it('leaves a typed discount alone — one typed over it, and one from the quick line', () => {
+    const typedOver = { ...line(2), qty: 3, discountPct: 5 };
+    const cleared = { ...line(2), qty: 1, discountPct: 0 };
+    const quick = { ...lineFromCatalog(entry, { qty: 2, discountPct: 10 }), qty: 3 };
+    expect(nearExpiryDiscountChanges([typedOver], byKey)).toEqual([]);
+    expect(nearExpiryDiscountChanges([cleared], byKey)).toEqual([]);
+    expect(nearExpiryDiscountChanges([quick], byKey)).toEqual([]);
   });
 });

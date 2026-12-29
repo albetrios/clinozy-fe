@@ -126,7 +126,7 @@ function catalog(stock: number | null = 3): InvoiceCatalog {
     offerings: new Map([[TEST_PEEL_ID, peel]]),
     words: () => ({ sub: '', meta: '' }),
     options: [],
-    isLoading: false,
+    status: 'ready',
   };
 }
 

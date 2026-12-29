@@ -423,7 +423,8 @@ function ReceiveSession({
   const idPrefix = `receive-${useId().replace(/:/g, '')}`;
   const [dayClosed, setDayClosed] = useState(false);
   const [received, setReceived] = useState<LedgerRow | null>(null);
-  const readOnly = useReadOnly(props) || dayClosed;
+  const noRight = useReadOnly(props);
+  const readOnly = noRight || dayClosed;
   // A new receipt may end in Payment received: its player and animation load while the form is filled.
   const creating = props.mode === 'create';
   useEffect(() => {
@@ -496,6 +497,7 @@ function ReceiveSession({
       tone={SECTION_TONES.payments}
       summary={t(K.summary, { modes: modesLabel, amount })}
       readOnly={readOnly}
+      readOnlyReason={noRight ? 'role' : 'dayClosed'}
       saveLabel={t(record ? K.saveEdit : K.save, { amount })}
       onSave={() => void save()}
       saveState={saveState}

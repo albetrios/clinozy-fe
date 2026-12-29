@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useState } from 'react';
+import { type KeyboardEvent, useEffect, useEffectEvent, useState } from 'react';
 
 import type { QuickLineItem, QuickLineProps } from './quick-line.types.ts';
 
@@ -10,7 +10,8 @@ export type QuickLineRow<TItem> =
  * The quick line's state (H:3789–3806): the typed text and what the grammar
  * reads from it, whether the list is open, the active row, Browse — and the
  * keys: ↑ / ↓ move (wrapping), ↵ adds the active row, and adding clears the
- * line and keeps the list open for the next item.
+ * line and keeps the list open for the next item. While the list loads, ↵ waits: the best match is
+ * added when it arrives — never a new name, which only a person who has seen the list can pick.
  */
 export function useQuickLineState<TItem, TValues>(
   {
@@ -19,9 +20,10 @@ export function useQuickLineState<TItem, TValues>(
     typedName,
     onPick,
     onCreate,
+    status = 'ready',
   }: Pick<
     QuickLineProps<TItem, TValues>,
-    'parse' | 'matches' | 'typedName' | 'onPick' | 'onCreate'
+    'parse' | 'matches' | 'typedName' | 'onPick' | 'onCreate' | 'status'
   >,
   listId: string,
 ) {
@@ -29,11 +31,14 @@ export function useQuickLineState<TItem, TValues>(
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [browsing, setBrowsing] = useState(false);
+  const [waiting, setWaiting] = useState(false);
 
   const parsed = parse(text);
   const searching = parsed.words.length > 0;
-  const typed = onCreate && typedName ? typedName(parsed.words) : null;
-  const found = searching || open ? matches(parsed.words) : [];
+  const loading = status === 'loading';
+  const typed =
+    status === 'ready' && onCreate && typedName ? typedName(parsed.words) : null;
+  const found = !loading && (searching || open) ? matches(parsed.words) : [];
   const rows: QuickLineRow<TItem>[] = found.map((item) => ({ kind: 'item', item }));
   if (typed) rows.push({ kind: 'typed', name: typed });
   const current = Math.min(active, Math.max(0, rows.length - 1));
@@ -47,11 +52,22 @@ export function useQuickLineState<TItem, TValues>(
     setOpen(true);
   };
 
+  const settle = useEffectEvent(() => {
+    setWaiting(false);
+    if (rows[0]?.kind === 'item') add(rows[0]);
+  });
+  useEffect(() => {
+    if (!waiting || loading) return undefined;
+    const timer = setTimeout(() => settle(), 0);
+    return () => clearTimeout(timer);
+  }, [waiting, loading]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const count = rows.length;
     if (event.key === 'Enter') {
       event.preventDefault();
-      add(rows[current]);
+      if (loading) setWaiting(searching);
+      else add(rows[current]);
       return;
     }
     if (!count || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
@@ -69,7 +85,8 @@ export function useQuickLineState<TItem, TValues>(
     /** Nothing is typed: the rows are suggestions. */
     suggesting: !searching,
     showList: open && rows.length > 0,
-    showNone: open && searching && rows.length === 0,
+    /** What the panel says in place of rows: the list is loading or failed, or nothing matches. */
+    notice: open && searching && rows.length === 0 ? status : null,
     browsing,
     setBrowsing,
     setOpen,
@@ -81,10 +98,12 @@ export function useQuickLineState<TItem, TValues>(
       setText(next);
       setActive(0);
       setOpen(true);
+      setWaiting(false);
     },
     /** Esc: clears a typed line and says so; an empty line is left to close the list. */
     clear: () => {
       if (!text) return false;
+      setWaiting(false);
       setText('');
       setActive(0);
       return true;

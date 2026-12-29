@@ -4,7 +4,8 @@
  * share: "azel 20 +2 @180" — Azelan, twenty, two free, at ₹180; "lhr face 1
  * 10%" — one, 10% off. `N%` is the discount, `@N` the rate in rupees, `+N`
  * the free units, `xN` — or a bare number once the name has a word, unless
- * the catalogue's names carry it ("spf 50") — the quantity. A line reads the
+ * the catalogue's names carry it ("spf 50") — the quantity; a figure may be grouped
+ * ("@1,250"). A line reads the
  * terms its rows hold ("20 = qty · +2 = free · @180 = rate"); a term it does
  * not read stays a search word. Pure: the pills are the host's words
  * (`useQuickLineTerms`). The Rx line has a grammar of its own (H:3864).
@@ -43,15 +44,32 @@ export interface QuickLineTermOptions {
 }
 
 const DIGITS = /^\d+$/;
-const COUNT = /^x?\d+$/;
-const FREE = /^\+\d+$/;
 
-/** A figure as typed — digits with at most one point ("12.5", "500") — or null. */
+/**
+ * A whole number as typed, its commas dropped ("1,250" → "1250") — grouped the Indian way
+ * ("1,00,000") or in threes ("100,000") — or null.
+ */
+function digitsOf(text: string): string | null {
+  const [first = '', ...groups] = text.split(',');
+  if (![first, ...groups].every((group) => DIGITS.test(group))) return null;
+  const last = groups.pop();
+  if (last === undefined) return first;
+  const middle = groups[0]?.length ?? 2;
+  const grouped =
+    first.length <= 3 &&
+    last.length === 3 &&
+    (middle === 2 || middle === 3) &&
+    groups.every((group) => group.length === middle);
+  return grouped ? [first, ...groups, last].join('') : null;
+}
+
+/** A figure as typed — digits, grouped or not, with at most one point ("12.5", "1,250.50") — or null. */
 function figureOf(text: string): number | null {
   const [whole = '', fraction = '', ...rest] = text.split('.');
+  const digits = digitsOf(whole);
   const wellFormed =
-    rest.length === 0 && DIGITS.test(whole) && (fraction === '' || DIGITS.test(fraction));
-  return wellFormed ? Number.parseFloat(text) : null;
+    digits !== null && rest.length === 0 && (fraction === '' || DIGITS.test(fraction));
+  return wellFormed ? Number.parseFloat(`${digits}.${fraction || 0}`) : null;
 }
 
 /** A part's discount ("10%", "12.5%"), held to 100. */
@@ -64,7 +82,7 @@ function readDiscount(part: string, values: QuickLineTermValues): boolean {
 
 /** A part's rate ("@500", "@499.50"), rupees to paise. */
 function readRate(part: string, values: QuickLineTermValues): boolean {
-  const figure = part.startsWith('@') ? figureOf(part.slice(1)) : null;
+  const figure = part.startsWith('@') ? figureOf(part.slice(1).replace(/^₹/, '')) : null;
   if (figure === null) return false;
   values.rate = Math.round(figure * 100);
   return true;
@@ -72,8 +90,9 @@ function readRate(part: string, values: QuickLineTermValues): boolean {
 
 /** A part's free units ("+2"), held to the cap. */
 function readFree(part: string, values: QuickLineTermValues, max: number): boolean {
-  if (!FREE.test(part)) return false;
-  values.free = Math.min(max, Number(part.slice(1)));
+  const digits = part.startsWith('+') ? digitsOf(part.slice(1)) : null;
+  if (digits === null) return false;
+  values.free = Math.min(max, Number(digits));
   return true;
 }
 
@@ -89,8 +108,9 @@ function readQty(
   max: number,
 ): boolean {
   const explicit = part.startsWith('x');
-  if (!(named && COUNT.test(part)) || (numbers.has(part) && !explicit)) return false;
-  const qty = Number(part.replace('x', ''));
+  const digits = digitsOf(explicit ? part.slice(1) : part);
+  if (!named || digits === null || (numbers.has(part) && !explicit)) return false;
+  const qty = Number(digits);
   if (qty < 1) return false;
   values.qty = Math.min(max, qty);
   return true;

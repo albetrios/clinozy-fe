@@ -26,6 +26,40 @@ export function medicineStock(batches: readonly Pick<MedicineBatch, 'qty'>[]): n
   return batches.reduce((sum, batch) => sum + batch.qty, 0);
 }
 
+/**
+ * How soon a pack expires to be near expiry, in days: what the row's return and discount actions
+ * open for, and the packs the near-expiry discount is for (clinozy-be's `MEDICINE_NEAR_EXPIRY_DAYS`).
+ */
+export const NEAR_EXPIRY_DAYS = 90;
+
+/** A medicine's units by what can be done with them. */
+export interface MedicineStockParts {
+  /** Unexpired units: what a sale can take. */
+  sellable: number;
+  /** Units past their month — counted in `stock` until they are written off, never sold (MD5). */
+  expired: number;
+  /** The sellable units whose month ends within {@link NEAR_EXPIRY_DAYS}: a sale draws them first. */
+  nearExpiry: number;
+}
+
+/** The batches' units split into sellable, expired and near expiry, on `today`. */
+export function medicineStockParts(
+  batches: readonly Pick<MedicineBatch, 'qty' | 'expiry'>[],
+  today: string,
+): MedicineStockParts {
+  const parts: MedicineStockParts = { sellable: 0, expired: 0, nearExpiry: 0 };
+  for (const { qty, expiry } of batches) {
+    const daysLeft = expiryDaysLeft(expiry, today);
+    if (daysLeft < 0) {
+      parts.expired += qty;
+      continue;
+    }
+    parts.sellable += qty;
+    if (daysLeft <= NEAR_EXPIRY_DAYS) parts.nearExpiry += qty;
+  }
+  return parts;
+}
+
 /** The list's stock level for `stock` against the reorder level `minStock`. */
 export function medicineStockLevel(stock: number, minStock: number): MedicineStockLevel {
   if (stock <= 0) return 'out';

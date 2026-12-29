@@ -15,6 +15,7 @@ import type {
   TreatmentRecord,
   TreatmentTemplate,
 } from '@/shared/api/app/treatments-contracts.ts';
+import type { ReadOnlyReason } from '@/shared/components/DrawerFooter/index.ts';
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import type { QuickFillItem } from '@/shared/components/QuickFillRow/index.ts';
 import {
@@ -97,6 +98,8 @@ export interface TreatmentDrawerProps {
    * `patient_treatment:update` for a session still done; anyone else reads it.
    */
   writable: boolean;
+  /** Why it only reads: the role, or a session no longer done (reversed). */
+  readOnlyReason?: ReadOnlyReason;
   /** `patient_treatment:update` on a session still done: "Reverse" in the footer. */
   canReverse: boolean;
   /**
@@ -391,6 +394,7 @@ export function TreatmentDrawer({
   staff,
   template,
   writable,
+  readOnlyReason,
   canReverse,
   onLogCheckIn,
   visit,
@@ -492,6 +496,7 @@ export function TreatmentDrawer({
         onOpenStepChange={setStep}
         summary={drawerSummary(values, { session, doctorName }, t)}
         readOnly={readOnly}
+        readOnlyReason={readOnlyReason}
         saveLabel={t(words.save)}
         onSave={() => void save()}
         saveState={saveState}

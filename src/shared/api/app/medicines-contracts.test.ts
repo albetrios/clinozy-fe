@@ -31,6 +31,15 @@ describe('expiry months', () => {
 });
 
 describe('toMedicineRow', () => {
+  it('reads a maker without a name or tone as none — one record never fails the list', () => {
+    const deleted = medicineWireDouble({
+      manufacturer: { id: 'mfr_gone', name: '', tone: '' },
+    });
+    expect(toMedicineRow(medicineWire.parse(deleted)).manufacturer).toBeNull();
+    const none = medicineWireDouble({ manufacturer: null });
+    expect(toMedicineRow(medicineWire.parse(none)).manufacturer).toBeNull();
+  });
+
   it('reads what the server derives — the nearest batch’s days left on the clinic’s day', () => {
     const row = toMedicineRow(medicineWire.parse(medicineWireDouble()), '2027-12-01');
     expect(row.nearest).toEqual({ batchNo: '026-312', expiry: '12/27', daysLeft: 30 });
