@@ -1018,6 +1018,8 @@
     "whatsAppOff": "未使用 WhatsApp · 点击开启",
     "removeNumber": "移除号码",
     "addNumber": "+ 添加号码",
+    "numberEmptied": "请输入 10 位手机号，或按 × 移除",
+    "numbersMax": "最多 {{max}} 个号码 · 请移除一个",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@账号",
     "handleAria": "Instagram {{n}}",
@@ -1025,13 +1027,29 @@
     "removeHandleTitle": "移除此账号",
     "handleRemoved": "已移除 {{handle}}",
     "addHandle": "+ 添加账号",
+    "handleEmptied": "请输入账号，或按 × 移除",
+    "handlesMax": "最多 {{max}} 个账号 · 请移除一个",
     "defaultChannel": "默认渠道",
     "defaultChannelHint": "· 自动切换到上次使用的渠道",
     "custom": "+ 自定义",
     "customPlaceholder": "输入偏好",
     "customAria": "自定义偏好",
+    "customCharacters": "只能使用英文字母、数字和空格",
+    "customLength": "请输入 {{min}} 到 {{max}} 个字符",
+    "preferencesMax": "最多 {{max}} 个偏好 · 请移除一个",
     "done": "完成",
     "updated": "联系人已更新 · 所有地方生效",
+    "other": {
+      "saved": "其他人保存的内容：{{value}}",
+      "savedName": "当前保存的姓名：{{value}}",
+      "noLastName": "其他人删除了姓氏",
+      "primary": "其他人设为主号码：{{value}}"
+    },
+    "conflict": {
+      "changed": "其他人在此期间保存了此联系人。重新加载会带入对方的更改，并保留您输入的内容。",
+      "sinceTry": "打开之后此联系人已更改，可能是您自己之前的保存。重新加载会带入这些更改，并保留您输入的内容。",
+      "landed": "您之前的保存已成功。之后输入的内容仍在这里，请按“完成”保存。"
+    },
     "preferences": {
       "noCalls": "不接电话",
       "sundaysOnly": "仅周日",

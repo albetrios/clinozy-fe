@@ -423,6 +423,23 @@ describe('NewLeadDrawer (KICKOFF §6.3)', () => {
     expect(screen.queryByText('Meera')).toBeNull();
   });
 
+  it('keeps the contact editor open over a number that is not a full mobile', async () => {
+    const { user } = await openNewLead();
+    await searchFor(user, 'Meera 989801234');
+    await user.click(await screen.findByTestId('new-lead-new-contact'));
+    await user.click(screen.getByTestId('new-lead-contact-quick-add-more'));
+
+    const editor = await screen.findByTestId('contact-editor');
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    const mobile = within(editor).getByRole('textbox', { name: 'Mobile 1' });
+    expect(mobile).toHaveAccessibleDescription('Mobile needs 10 digits');
+    await user.type(mobile, '5');
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(screen.queryByTestId('contact-editor')).toBeNull());
+    expect(screen.getByText('+91 98980 12345')).toBeInTheDocument();
+    expect(createLead).not.toHaveBeenCalled();
+  });
+
   it('starts from the prefill with the person known', async () => {
     await openNewLead({ name: 'Priya Shah', phone: '+919898011111' });
 
