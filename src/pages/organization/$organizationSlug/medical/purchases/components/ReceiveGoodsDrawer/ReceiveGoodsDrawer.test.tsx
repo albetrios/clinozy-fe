@@ -683,6 +683,12 @@ describe('an unexpected item follows the order’s GST (MS8)', () => {
     const rate = within(drawer).getByTestId(`${D}-lines-rate`);
     expect(rate).toHaveValue('180.95');
     expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent('₹2,550');
+    // Typed again as the same number, it is the user's from then on.
+    await user.clear(rate);
+    await user.type(rate, '180.95');
+    await user.click(gst);
+    await user.click(await screen.findByTestId(`${D}-lines-gst-option-12`));
+    expect(rate).toHaveValue('180.95');
     // A typed rate stays as typed, and the bill follows the GST.
     await user.clear(rate);
     await user.type(rate, '100');

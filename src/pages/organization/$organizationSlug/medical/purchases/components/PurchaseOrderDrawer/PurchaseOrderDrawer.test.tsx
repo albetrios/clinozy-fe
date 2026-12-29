@@ -612,6 +612,17 @@ describe('PurchaseOrderDrawer (medical.md:254–267)', () => {
     expect(rates()).toEqual(['90', '100']);
   });
 
+  it('keeps a rate typed as the very number that was filled in', async () => {
+    const user = setup();
+    const { line, gstSwitch, rates } = await openItems(user);
+    await user.type(line, 'azel 10{Enter}');
+    const rate = screen.getByTestId(`${D}-lines-rate`);
+    await user.clear(rate);
+    await user.type(rate, '118');
+    await user.click(gstSwitch);
+    expect(rates()).toEqual(['118']);
+  });
+
   it('with GST on top, the picker, the quick line, a chip, Browse and Reorder fill the rate without it', async () => {
     const user = setup();
     const { drawer, line, gstSwitch, rates, summary } = await openItems(user);

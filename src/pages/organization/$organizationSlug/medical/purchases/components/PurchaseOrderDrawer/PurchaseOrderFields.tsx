@@ -226,6 +226,8 @@ function useLineColumns(
         <ItemsNumberCell
           {...row.bind('rate')}
           money
+          // Typed is no longer filled in, also when it is the same number
+          onTyped={() => form.setValue(`lines.${row.index}.suggested`, null)}
           placeholder={t(K.rate)}
           readOnly={!row.editable}
         />
