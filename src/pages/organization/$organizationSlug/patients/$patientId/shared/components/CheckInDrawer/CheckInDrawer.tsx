@@ -49,6 +49,8 @@ export interface CheckInDrawerProps {
   today: string;
   /** Stacked over another drawer (the Treatment drawer's "Log check-in"): Back closes it. */
   stacked?: boolean;
+  /** It was saved, before it closes. */
+  onSaved?: () => void;
   onClose: () => void;
 }
 
@@ -90,6 +92,7 @@ export function CheckInDrawer({
   treatmentId,
   today,
   stacked = false,
+  onSaved,
   onClose,
 }: CheckInDrawerProps) {
   const { t } = useTranslation(CHECK_IN_NS);
@@ -130,6 +133,7 @@ export function CheckInDrawer({
     onStale: record ? () => void reload() : undefined,
     onDone: (saved) => {
       notify.success(record ? t(K.updated) : savedMessage(t, patientName, saved));
+      onSaved?.();
       onClose();
     },
   });

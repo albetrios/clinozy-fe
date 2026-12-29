@@ -12,6 +12,7 @@ import { appInstant } from './app-time.ts';
 import {
   findTaskOutcome,
   normalizeTaskListQuery,
+  opensTaskForm,
   TASK_FOLLOW_UP_SPANS,
   TASK_RULE_KEY_VALUES,
   TASK_TYPE_VALUES,
@@ -21,6 +22,7 @@ import {
   type TaskOutcomeCode,
   taskOutcomeCodes,
   taskOutcomeFitsPerson,
+  type TaskOutcomePlan,
   taskReassignCodes,
   taskResultTextOf,
   taskRuleSettingsBodyOf,
@@ -216,8 +218,9 @@ describe('the catalogue', () => {
   });
 
   it('plans each outcome’s record writes before its own (research-tasks §2.1)', () => {
+    // The booking moves the lead: a status write of its own is refused (409 lead_status_by_booking).
     expect(findTaskOutcome('reply', 'bookedVisit')).toMatchObject({
-      steps: [{ type: 'leadStatus', status: 'follow_up' }],
+      steps: [],
       write: { type: 'resolve', outcome: 'done' },
       opens: 'appointmentNew',
     });
@@ -242,12 +245,41 @@ describe('the catalogue', () => {
     expect(findTaskOutcome('reply', 'claimIt')).toBeUndefined();
   });
 
+  it('opens the form of these ten answers first, none with a record write that would run before it', () => {
+    const plans = Object.values(TASK_TYPES).flatMap((type) =>
+      (type.outcomes as readonly TaskOutcomePlan[]).map((plan) => ({
+        name: `${type.type}.${plan.id}`,
+        plan,
+      })),
+    );
+    const forms = plans.filter(({ plan }) => opensTaskForm(plan));
+    expect(forms.map(({ name }) => name)).toEqual([
+      'reply.bookedVisit',
+      'follow_up.bookedVisit',
+      'confirm.moveToAnotherSlot',
+      'rebook.rebooked',
+      'feedback.happy',
+      'feedback.logCheckIn',
+      'call_back.offeredReviewVisit',
+      'aftercare.logCheckIn',
+      'next_visit.bookNextVisit',
+      'by_hand.bookedVisit',
+    ]);
+    for (const { name, plan } of forms) expect(plan.steps, name).toEqual([]);
+    expect(plans.filter(({ plan }) => plan.saysBooked).map(({ name }) => name)).toEqual([
+      'reply.bookedVisit',
+      'follow_up.bookedVisit',
+      'rebook.rebooked',
+      'by_hand.bookedVisit',
+    ]);
+  });
+
   it('names the codes an outcome needs — its writes, the task’s, the form it opens', () => {
     expect(
       taskOutcomeCodes('reply', TASK_TYPES.reply.outcomes[0]).sort((a, b) =>
         a.localeCompare(b),
       ),
-    ).toEqual(['appointment:create', 'lead:update', 'task:update']);
+    ).toEqual(['appointment:create', 'task:update']);
     expect(taskOutcomeCodes('claim', TASK_TYPES.claim.outcomes[0])).toEqual([
       'task:update',
       'lead:update',

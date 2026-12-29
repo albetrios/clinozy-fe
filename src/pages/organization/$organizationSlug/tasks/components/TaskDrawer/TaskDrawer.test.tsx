@@ -375,9 +375,10 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
   it('hides what a Therapist’s codes can’t do on a lead’s task — Snooze stays, Assigned is read-only', async () => {
     member.codes = [...THERAPIST_CODES];
     await openDrawer(replyDetail());
-    // Every reply outcome writes the lead (lead:update), so the section goes.
-    expect(screen.queryByTestId('task-drawer-outcome-bookedVisit')).toBeNull();
-    expect(screen.queryByTestId('task-drawer-note')).toBeNull();
+    // "Booked a visit" needs only the booking (it moves the lead itself); the others write the lead.
+    expect(screen.getByTestId('task-drawer-outcome-bookedVisit')).toBeInTheDocument();
+    expect(screen.queryByTestId('task-drawer-outcome-notInterested')).toBeNull();
+    expect(screen.queryByTestId('task-drawer-outcome-spamOrWrongNumber')).toBeNull();
     // No lead:read: no tiles' record, no "Open lead".
     expect(screen.queryByTestId('task-drawer-source')).toBeNull();
     expect(screen.getByTestId('task-drawer-snooze')).toBeInTheDocument();

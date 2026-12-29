@@ -27521,6 +27521,7 @@ export interface operations {
                     note?: string;
                     /** @enum {string} */
                     outcome: "done" | "no_answer" | "doing_well" | "log_check_in" | "happy" | "unhappy";
+                    record_saved?: boolean;
                     result_text?: string;
                 };
             };

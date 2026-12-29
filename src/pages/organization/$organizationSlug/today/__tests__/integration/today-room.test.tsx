@@ -7,7 +7,11 @@ import type { Role } from '@/shared/api/app/app-schema.ts';
 import { appInstant } from '@/shared/api/app/app-time.ts';
 import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
 import type * as TasksApiModule from '@/shared/api/app/tasks-api.ts';
-import { listTasks, recordTaskOutcome } from '@/shared/api/app/tasks-api.ts';
+import {
+  closeTaskAfterForm,
+  listTasks,
+  recordTaskOutcome,
+} from '@/shared/api/app/tasks-api.ts';
 import type * as TodayApiModule from '@/shared/api/app/today-api.ts';
 import type {
   TodayEnquiry,
@@ -20,6 +24,8 @@ import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { useUIStore } from '@/shared/store/useUIStore/index.ts';
 import type * as MyMembershipModule from '@/shared/tenancy/my-membership.ts';
 import { previewPreset } from '@/tests/utils/app-preset-codes.ts';
+import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
+import { taskRecord } from '@/tests/utils/task-doubles.ts';
 
 import { TodayPage } from '../../TodayPage.tsx';
 import {
@@ -87,6 +93,7 @@ vi.mock('@/shared/api/app/today-api.ts', async (importOriginal) => ({
 /** Today checks in, and undoes it, through the booking's own move routes. */
 vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  fetchPersonAppointments: async () => [],
   moveAppointment: async ({
     appointmentId,
     route,
@@ -111,6 +118,7 @@ vi.mock('@/shared/api/app/tasks-api.ts', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof TasksApiModule>()),
     ...queueApiDouble(queue),
+    closeTaskAfterForm: vi.fn(),
   };
 });
 vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => {
@@ -134,8 +142,15 @@ vi.mock('@/shared/forms/AppointmentForm/index.ts', () => ({
     mode: string;
     prefill?: { whoId?: string; copyOf?: string };
     appointmentId?: string;
+    onSaved?: (outcome: { appointment: unknown }) => void;
   }) => (
     <div role="dialog" aria-label="Booking" data-mode={props.mode}>
+      <button
+        type="button"
+        onClick={() => props.onSaved?.({ appointment: appointmentRow() })}
+      >
+        Save
+      </button>
       {props.prefill?.copyOf ?? props.appointmentId ?? props.prefill?.whoId}
     </div>
   ),
@@ -193,6 +208,11 @@ beforeEach(() => {
   for (const fn of Object.values(notify)) vi.mocked(fn).mockReset();
   vi.mocked(listTasks).mockClear();
   vi.mocked(recordTaskOutcome).mockClear();
+  vi.mocked(closeTaskAfterForm)
+    .mockReset()
+    .mockResolvedValue(
+      taskRecord({ title: 'Rebook Vikram', status: 'done', resultText: 'Rebooked' }),
+    );
 });
 afterEach(() => {
   resetTodayRoute();
@@ -453,7 +473,7 @@ describe('the Today room (KICKOFF §6.2)', () => {
     expect(kabir).toHaveTextContent('Owner: Asha M.');
   });
 
-  it('closes a task in place with "<name>: <result>" — no Undo; a booking follow-on stacks the form', async () => {
+  it('opens the booking of an answer that books, and closes its card once the form is saved (bug 18)', async () => {
     const user = userEvent.setup();
     renderTodayRoute(TODAY_PATH, TodayPage, { permissions: TODAY_FRONT_DESK_CODES });
     await loaded();
@@ -467,17 +487,23 @@ describe('the Today room (KICKOFF §6.2)', () => {
       return card;
     });
     await user.click(within(rebook).getByRole('button', { name: 'Rebooked' }));
-    await waitFor(() =>
-      expect(notify.success).toHaveBeenCalledWith('Vikram Bhatt: Rebooked'),
-    );
-    expect(notify.undo).not.toHaveBeenCalled();
-    expect(recordTaskOutcome).toHaveBeenCalledWith(
-      expect.objectContaining({ outcomeId: 'rebooked', words: 'Rebooked' }),
-    );
-    await waitFor(() => expect(rebookCard()).toHaveTextContent('✓ Rebooked'));
     const booking = await screen.findByRole('dialog', { name: 'Booking' });
     expect(booking).toHaveAttribute('data-mode', 'create');
     expect(booking).toHaveTextContent(VIKRAM_VISIT_ID);
+    expect(recordTaskOutcome).not.toHaveBeenCalled();
+    expect(closeTaskAfterForm).not.toHaveBeenCalled();
+    expect(rebookCard()).not.toHaveTextContent('✓');
+
+    await user.click(within(booking).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith('Rebook Vikram · Rebooked'),
+    );
+    expect(vi.mocked(closeTaskAfterForm).mock.calls[0]?.[0]).toMatchObject({
+      outcomeId: 'rebooked',
+      contactId: appointmentRow().contactId,
+    });
+    expect(notify.undo).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Booking' })).not.toBeInTheDocument();
   });
 
   it('reads the queue only without task:update, and hides it without task:read', async () => {

@@ -63,11 +63,16 @@ function useFollowOn(
           collapsed: true,
           ...(target.copyOf ? { copyOf: target.copyOf } : {}),
         },
+        closes: target.closes,
       });
       return;
     }
     if (target.kind === 'appointment' && target.reschedule) {
-      book({ mode: 'reschedule', appointmentId: target.appointmentId });
+      book({
+        mode: 'reschedule',
+        appointmentId: target.appointmentId,
+        closes: target.closes,
+      });
       return;
     }
     void navigate(taskTargetNavigation(target, organizationSlug, 'today'));

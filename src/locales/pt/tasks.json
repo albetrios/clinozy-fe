@@ -24,7 +24,7 @@
       "outcomes": {
         "bookedVisit": {
           "label": "Visita agendada",
-          "effect": "O formulário de consulta abre · o lead passa para Acompanhamento"
+          "effect": "O formulário de consulta abre"
         },
         "notInterested": {
           "label": "Sem interesse",
@@ -576,6 +576,7 @@
     "moved": "{{title}} → {{name}}",
     "removed": "{{title}} removida",
     "alreadyClosed": "Esta tarefa já foi encerrada",
+    "stillOpen": "Salvo, mas a tarefa ainda está aberta. Feche-a em Tarefas.",
     "claimNeedsLeads": "Assumir um lead exige acesso para editar leads — peça a um proprietário ou administrador",
     "reassignNeedsLeads": "Mover a tarefa de um lead exige acesso para editar leads — peça a um proprietário ou administrador"
   },

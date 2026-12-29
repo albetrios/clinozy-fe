@@ -9,6 +9,7 @@ import { CrossRoomDialogContext } from '@/shared/hooks/useCrossRoomDialog/index.
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import {
   APPOINTMENT_NOW,
+  appointmentRow,
   contactHit,
   DOCTOR_NISHA,
 } from '@/tests/utils/appointment-doubles.ts';
@@ -42,6 +43,11 @@ vi.mock('@/shared/forms/AppointmentForm/index.ts', async (importOriginal) => {
     AppointmentForm: AppointmentFormStandIn,
   };
 });
+
+const { closeTask } = vi.hoisted(() => ({ closeTask: vi.fn() }));
+vi.mock('@/shared/hooks/useTaskFollowOn/index.ts', () => ({
+  useCloseTaskAfterForm: () => closeTask,
+}));
 
 const world = vi.hoisted(() => ({}) as AppointmentsWorld);
 vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => {
@@ -99,6 +105,44 @@ describe('AppointmentDialog', () => {
       view: 'day',
       date: STAND_IN_BOOKED_DATE,
       doctor: DOCTOR_NISHA.id,
+    });
+  });
+
+  describe('opened by a task’s answer (iteration 4, bug 18)', () => {
+    const TASK = 'task_h7etxlhnxwzy1e2dxrins';
+    const closes = { taskId: TASK, outcomeId: 'rebooked' };
+    const search = `task=${TASK}&outcome=rebooked`;
+
+    it('closes the task when the booking is saved, for whom it was saved', async () => {
+      renderAppointmentsRoutes(
+        `${APPOINTMENTS_PAGE}/create?who=${WHO}&${search}`,
+        AppointmentDialog,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+      expect(closeTask).toHaveBeenCalledWith(closes, {
+        contactId: appointmentRow().contactId,
+      });
+    });
+
+    it('leaves it open when the form is closed without saving', async () => {
+      const { router } = renderAppointmentsRoutes(
+        `${APPOINTMENTS_PAGE}/create?who=${WHO}&${search}`,
+        AppointmentDialog,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe(APPOINTMENTS_PAGE));
+      expect(closeTask).not.toHaveBeenCalled();
+    });
+
+    it('leaves it open when a move saved the visit where it was', async () => {
+      const { router } = renderAppointmentsRoutes(
+        `${APPOINTMENTS_PAGE}/${RIYA_BOOKING.id}?mode=reschedule&${search}`,
+        AppointmentDialog,
+      );
+      await waitFor(() => expect(form().seq).toBe(2861));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe(APPOINTMENTS_PAGE));
+      expect(closeTask).not.toHaveBeenCalled();
     });
   });
 

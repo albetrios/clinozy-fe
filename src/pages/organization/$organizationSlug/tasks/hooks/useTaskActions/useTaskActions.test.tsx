@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resolveAccessFromCodes } from '@/shared/api/app/access-api.ts';
-import { appInstant } from '@/shared/api/app/app-time.ts';
+import { addCivilDays, appInstant, appToday } from '@/shared/api/app/app-time.ts';
+import { fetchPersonAppointments } from '@/shared/api/app/appointments-api.ts';
+import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
 import {
   reassignTask,
@@ -13,10 +15,12 @@ import {
 } from '@/shared/api/app/tasks-api.ts';
 import type { TaskDetail, TaskRow } from '@/shared/api/app/tasks-contracts.ts';
 import { type BranchHours, DEFAULT_BRANCH_HOURS } from '@/shared/app/branch-hours.ts';
+import { keptTaskNote } from '@/shared/app/task-follow-on.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { AppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import type * as NotifyModule from '@/shared/notify/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
+import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
 import {
   taskPerson,
   taskRecord,
@@ -44,6 +48,11 @@ vi.mock('@/shared/api/app/tasks-api.ts', async (importOriginal) => ({
   recordTaskOutcome: vi.fn(),
   snoozeTask: vi.fn(),
   reassignTask: vi.fn(),
+}));
+
+vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchPersonAppointments: vi.fn(),
 }));
 
 /** Each branch's hours, by id — a branch not listed has the defaults (`useBranchHours`). */
@@ -74,6 +83,7 @@ const OWNER_CODES = [
   'task:delete',
   'lead:read',
   'lead:update',
+  'appointment:read',
   'appointment:create',
   'appointment:update',
   'contact_activity:create',
@@ -127,6 +137,7 @@ function setup() {
   const options: TaskActionsOptions = {
     assignees: ASSIGNEES,
     close: vi.fn(),
+    isOpen: vi.fn(() => true),
     openTarget: vi.fn(),
     openWhatsNext: vi.fn(),
   };
@@ -152,6 +163,7 @@ beforeEach(() => {
   member.codes = [...OWNER_CODES];
   for (const mock of Object.values(notifyMock)) mock.mockReset();
   vi.mocked(recordTaskOutcome).mockReset();
+  vi.mocked(fetchPersonAppointments).mockReset().mockResolvedValue([]);
   vi.mocked(snoozeTask).mockReset();
   vi.mocked(reassignTask).mockReset();
   signInTestMember();
@@ -228,26 +240,148 @@ describe('useTaskActions — outcomes (KICKOFF §6.10 Outcome flow)', () => {
     expect(options.close).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the follow-on screen instead — a booking for the person', async () => {
-    vi.mocked(recordTaskOutcome).mockResolvedValue(
-      taskRecord({ status: 'done', outcome: 'done', resultText: 'Booked a visit' }),
+  describe('an answer that opens a form (iteration 4, bugs 18 and 19)', () => {
+    const press = (outcomeId: string, task = taskRow(), note = '') => {
+      const view = setup();
+      act(() =>
+        view.result.current.recordOutcome(detailOf(task), { outcomeId, note, now: NOW }),
+      );
+      return view;
+    };
+    const missed = () =>
+      taskRow({
+        id: 'task_rebookmeena00000000000',
+        type: 'rebook',
+        ruleKey: 'rebook',
+        link: { kind: 'appointment', id: 'apt_priti00000000000000' },
+      });
+    const booking = (offset: number, status: AppointmentRow['status']) =>
+      appointmentRow({ date: addCivilDays(appToday(), offset), status });
+
+    it('opens the form and leaves the task open: the form closes it', async () => {
+      const { options } = press('rebooked', missed(), 'Prefers mornings');
+      await waitFor(() =>
+        expect(options.openTarget).toHaveBeenCalledWith({
+          kind: 'newAppointment',
+          whoId: TEST_TASK_CONTACT_ID,
+          copyOf: 'apt_priti00000000000000',
+          closes: { taskId: 'task_rebookmeena00000000000', outcomeId: 'rebooked' },
+        }),
+      );
+      expect(recordTaskOutcome).not.toHaveBeenCalled();
+      expect(notifyMock.success).not.toHaveBeenCalled();
+      expect(keptTaskNote('task_rebookmeena00000000000')).toBe('Prefers mornings');
+    });
+
+    it.each([
+      ['a booking of an earlier day', booking(-1, 'scheduled')],
+      ['a cancelled one', booking(2, 'cancelled')],
+      ['a finished one', booking(0, 'completed')],
+    ])('opens the form past %s', async (_name, visit) => {
+      vi.mocked(fetchPersonAppointments).mockResolvedValue([visit]);
+      const { options } = press('bookedVisit');
+      await waitFor(() => expect(options.openTarget).toHaveBeenCalledOnce());
+      expect(recordTaskOutcome).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['bookedVisit', taskRow()],
+      ['rebooked', missed()],
+    ])(
+      '%s closes the task when the visit is already booked, with no form',
+      async (id, task) => {
+        vi.mocked(fetchPersonAppointments).mockResolvedValue([booking(0, 'confirmed')]);
+        vi.mocked(recordTaskOutcome).mockResolvedValue(
+          taskRecord({ status: 'done', outcome: 'done', resultText: 'Booked a visit' }),
+        );
+        const { options } = press(id, task);
+        await waitFor(() => expect(options.close).toHaveBeenCalledOnce());
+        expect(recordTaskOutcome).toHaveBeenCalledOnce();
+        expect(options.openTarget).not.toHaveBeenCalled();
+      },
     );
-    const { result, options } = setup();
-    act(() =>
-      result.current.recordOutcome(detailOf(), {
-        outcomeId: 'bookedVisit',
-        note: '',
-        now: NOW,
-      }),
-    );
-    await waitFor(() =>
-      expect(options.openTarget).toHaveBeenCalledWith({
-        kind: 'newAppointment',
-        whoId: TEST_TASK_CONTACT_ID,
-      }),
-    );
-    expect(vi.mocked(recordTaskOutcome).mock.lastCall?.[0]).toMatchObject({ note: null });
-    expect(options.close).not.toHaveBeenCalled();
+
+    it('books the next visit in the form whatever else is booked', async () => {
+      vi.mocked(fetchPersonAppointments).mockResolvedValue([booking(1, 'scheduled')]);
+      const { options } = press(
+        'bookNextVisit',
+        taskRow({ type: 'next_visit', ruleKey: 'next_visit', link: null }),
+      );
+      await waitFor(() => expect(options.openTarget).toHaveBeenCalledOnce());
+      expect(fetchPersonAppointments).not.toHaveBeenCalled();
+    });
+
+    it('leaves the task as it is when the bookings cannot be read, and says why', async () => {
+      vi.mocked(fetchPersonAppointments).mockRejectedValue(refusal(500, 'down'));
+      const { options } = press('bookedVisit');
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalledOnce());
+      expect(options.openTarget).not.toHaveBeenCalled();
+      expect(recordTaskOutcome).not.toHaveBeenCalled();
+    });
+
+    it('opens the form for a member who does not read appointments', async () => {
+      member.codes = OWNER_CODES.filter((code) => code !== 'appointment:read');
+      const { options } = press('bookedVisit');
+      await waitFor(() => expect(options.openTarget).toHaveBeenCalledOnce());
+      expect(fetchPersonAppointments).not.toHaveBeenCalled();
+    });
+
+    it('waits while the bookings are read, and two presses open one form', async () => {
+      const answer = Promise.withResolvers<AppointmentRow[]>();
+      vi.mocked(fetchPersonAppointments).mockReturnValue(answer.promise);
+      const { result, options } = press('bookedVisit');
+      await waitFor(() => expect(result.current.busy).toBe(true));
+      act(() =>
+        result.current.recordOutcome(detailOf(), {
+          outcomeId: 'bookedVisit',
+          note: '',
+          now: NOW,
+        }),
+      );
+      await act(async () => answer.resolve([]));
+      await waitFor(() => expect(options.openTarget).toHaveBeenCalledOnce());
+      expect(result.current.busy).toBe(false);
+    });
+
+    it('opens nothing when the drawer was left while the bookings were read', async () => {
+      const answer = Promise.withResolvers<AppointmentRow[]>();
+      vi.mocked(fetchPersonAppointments).mockReturnValue(answer.promise);
+      const { result, options } = press('bookedVisit');
+      await waitFor(() => expect(result.current.busy).toBe(true));
+      vi.mocked(options.isOpen).mockReturnValue(false);
+      await act(async () => answer.resolve([]));
+      await waitFor(() => expect(result.current.busy).toBe(false));
+      expect(options.openTarget).not.toHaveBeenCalled();
+      expect(recordTaskOutcome).not.toHaveBeenCalled();
+    });
+
+    it('closes at once a task the form has nobody to open for', async () => {
+      vi.mocked(recordTaskOutcome).mockResolvedValue(taskRecord({ status: 'done' }));
+      const { options } = press(
+        'bookedVisit',
+        taskRow({ type: 'by_hand', ruleKey: null, link: null, person: null }),
+      );
+      await waitFor(() => expect(options.close).toHaveBeenCalledOnce());
+    });
+
+    it('closes the task before it opens the person’s record, as before', async () => {
+      vi.mocked(recordTaskOutcome).mockResolvedValue(taskRecord({ status: 'done' }));
+      const { options } = press(
+        'callNow',
+        taskRow({
+          type: 'gone_quiet',
+          ruleKey: 'gone_quiet',
+          link: null,
+          person: taskPerson(),
+        }),
+      );
+      await waitFor(() =>
+        expect(options.openTarget).toHaveBeenCalledWith(
+          expect.objectContaining({ kind: 'patient' }),
+        ),
+      );
+      expect(recordTaskOutcome).toHaveBeenCalledOnce();
+    });
   });
 
   it('says "Snoozed · No answer" when the server snoozes a no-answer — and asks nothing next', async () => {

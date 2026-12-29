@@ -36,7 +36,8 @@ task's resolve or snooze), closes the card in place ("✓ <result>", or "Snoozed
 line a text step lighter — the design's 70%, kept at AA contrast; a task the server closed reads
 "Done by Clinozy" as its due label alone) and toasts "<name>: <result>" — no Undo, the API has
 no way back (Q7); a task someone — or the rules — closed first says so and reads the queue
-again. A booking follow-on stacks the shared appointment form over Today
+again. An answer that opens a form leaves its card open until that form is saved (as in the Tasks
+room, `useTaskFormStart`, `useCloseTaskAfterForm`). A booking follow-on stacks the shared appointment form over Today
 (`components/TodayBooking/`) for the person's contact (`who=con_…`), a record follow-on (a
 check-in or review on the patient file, the person's file or lead) navigates. "What’s next"
 chains only in the Tasks room.

@@ -7,6 +7,7 @@ import {
   taskReassignCodes,
   type TaskRow,
 } from '@/shared/api/app/tasks-contracts.ts';
+import { keptTaskNote } from '@/shared/app/task-follow-on.ts';
 import { TASK_RULE_KEYS, TASK_RULES_NS } from '@/shared/app/task-rules.constants.ts';
 import type { TaskTarget } from '@/shared/app/task-targets.ts';
 import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts';
@@ -204,6 +205,12 @@ function PendingBody({ failed, onRetry }: { failed: boolean; onRetry?: () => voi
   return <SkeletonRows rows={6} className="p-(--drawer-body-pad)" />;
 }
 
+/** The outcome's note: what is typed, else the one kept from an answer whose form was not saved. */
+function useOutcomeNote(taskId: string | undefined) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return [typed ?? (taskId ? keptTaskNote(taskId) : ''), setTyped] as const;
+}
+
 /**
  * The task drawer (KICKOFF §6.10 Task drawer; `tasks.md:103–132`;
  * H:2156–2211) on clinozy-be — the record drawer: from `md` `min(900px,
@@ -237,12 +244,12 @@ export function TaskDrawer({
   const [viewportWidth] = useState(() =>
     typeof window === 'undefined' ? 1440 : window.innerWidth,
   );
-  const [note, setNote] = useState('');
   const [deleting, setDeleting] = useState(false);
   const refreshAfterRules = useRefreshTasksAfterRules();
   const sub = useTaskDrawerSub(detail);
   useClosesWhenResolved(detail, actions.busy, onClose);
   const row = detail?.task;
+  const [note, setNote] = useOutcomeNote(row?.id);
   const gates = useTaskDrawerGates(row);
   const person = row?.person ?? null;
   const chatPerson = gates.canChat ? person : null;

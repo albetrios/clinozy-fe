@@ -10,6 +10,7 @@ import {
 } from '@/shared/api/app/appointments-api.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
 import { referrerHref, safeReferrer } from '@/shared/app/app-referrer.ts';
+import { type TaskFollowOn, taskFollowOnOf } from '@/shared/app/task-follow-on.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
@@ -47,6 +48,8 @@ export type AppointmentsDialogRoute =
       isPending: boolean;
       /** No Edit (Therapists): a read-only drawer (Q-A16). */
       readOnly: boolean;
+      /** The task a save closes, when its answer opened the form. */
+      closes: TaskFollowOn | null;
     };
 
 /** The dialog, and how it closes: back to the room it came from, else the page. */
@@ -159,6 +162,7 @@ export function useAppointmentsDialogRoute(): AppointmentsDialogRouteState {
         appointment: drawer.record,
         isPending: drawer.isPending,
         readOnly: access.isResolved && !access.can('appointments', 'edit'),
+        closes: taskFollowOnOf(validateAppointmentSearch(search)),
       },
       close,
     };

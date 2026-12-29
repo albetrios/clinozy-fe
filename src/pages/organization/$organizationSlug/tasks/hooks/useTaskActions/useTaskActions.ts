@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
 import {
   findTaskOutcome,
+  opensTaskForm,
   type TaskAssignee,
   type TaskDetail,
   type TaskOutcomePlan,
@@ -13,13 +14,16 @@ import {
   type TaskSnoozeOption,
 } from '@/shared/api/app/tasks-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
-import { TASK_RULE_KEYS, TASK_RULES_NS } from '@/shared/app/task-rules.constants.ts';
+import { dropTaskNote } from '@/shared/app/task-follow-on.ts';
+import { TASK_RULES_NS } from '@/shared/app/task-rules.constants.ts';
 import { taskFollowOnTarget, type TaskTarget } from '@/shared/app/task-targets.ts';
+import { taskOutcomeWords } from '@/shared/app/task-words.ts';
 import { shortPersonName } from '@/shared/components/Cells/index.ts';
 import { apiErrorReason, mapWriteError } from '@/shared/errors/errorHandler.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBranchHours } from '@/shared/hooks/useBranchHours/index.ts';
 import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
+import { useTaskFormStart } from '@/shared/hooks/useTaskFollowOn/index.ts';
 import {
   useReassignTask,
   useSnoozeTask,
@@ -47,6 +51,8 @@ export interface TaskActionsOptions {
   assignees: TaskAssignees;
   /** Close the drawer: back to the list. */
   close: () => void;
+  /** Whether this task's drawer is still the one open: a form's answer that comes late opens nothing. */
+  isOpen: (taskId: string) => boolean;
   /** Open a follow-on screen or a record (the booking, the lead drawer, the file). */
   openTarget: (target: TaskTarget) => void;
   /** "What’s next for <first>?" over the list. */
@@ -79,14 +85,6 @@ const MISSING_PERMISSION = 'missing_permission';
 /** The refusal reason of a write on a task that is already done. */
 const ALREADY_DONE = 'transition_not_allowed';
 
-/** An outcome's button words in the `tasks` namespace — its result, call note and snooze label. */
-function outcomeLabelKey(row: TaskRow, outcomeId: string): string | undefined {
-  const copy = TASK_RULE_KEYS.rules[row.type].outcomes as Readonly<
-    Record<string, { label: string; effect: string } | undefined>
-  >;
-  return copy[outcomeId]?.label;
-}
-
 /** Whether a reassign would leave the task where it is. */
 function sameOwner(row: TaskRow, assignee: TaskAssignee): boolean {
   return 'membershipId' in assignee
@@ -107,15 +105,18 @@ const rowAfter = (row: TaskRow, record: TaskRecord): TaskRow => ({ ...row, ...re
  * its words the button's label and its times counted from the screen's `now`
  * (a "Tomorrow" from the task's branch's next opening, `useBranchHours`);
  * an outcome, a snooze and a claim close the drawer, a reassign keeps it. A
- * closing outcome's follow-on opens its screen (a booking, a check-in or
- * review, the person's record) — or, 380ms later, "What’s next" for a member
- * who may create tasks. A refusal toasts in the room's words where it has
+ * closing outcome that opens a form (a booking, a check-in or a review) opens
+ * it first and leaves the task open: the form closes it once it is saved
+ * (`useTaskFormStart`, `useCloseTaskAfterForm`). One that opens the person's
+ * record closes the task, then opens it — or, 380ms later, "What’s next" for
+ * a member who may create tasks. A refusal toasts in the room's words where it has
  * them — a task already closed (read again), a lead's task the member may not
  * move or claim — and leaves the drawer as it was.
  */
 export function useTaskActions({
   assignees,
   close,
+  isOpen,
   openTarget,
   openWhatsNext,
 }: TaskActionsOptions): TaskActions {
@@ -127,6 +128,8 @@ export function useTaskActions({
   const outcomeWrite = useTaskOutcome({ notifyOnError: false });
   const snoozeWrite = useSnoozeTask({ notifyOnError: false });
   const reassignWrite = useReassignTask({ notifyOnError: false });
+  const startForm = useTaskFormStart();
+  const [starting, setStarting] = useState(false);
   const hoursOf = useBranchHours();
   const snoozeWords = useTaskSnoozeWords();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -139,7 +142,11 @@ export function useTaskActions({
 
   // `busy` lands a render late: a second press inside it is dropped here, with its message.
   const once = useSingleFlight();
-  const busy = outcomeWrite.isPending || snoozeWrite.isPending || reassignWrite.isPending;
+  const busy =
+    starting ||
+    outcomeWrite.isPending ||
+    snoozeWrite.isPending ||
+    reassignWrite.isPending;
 
   /** A refusal in the room's words: a lead the member may not move, a task already closed. */
   const refused = (error: unknown, needsLeads: string | null) => {
@@ -199,7 +206,8 @@ export function useTaskActions({
 
   /** After the write: the follow-on screen, else back to the list — and "What’s next" 380ms on. */
   const followOnAfter = (plan: TaskOutcomePlan, row: TaskRow, record: TaskRecord) => {
-    const target = plan.opens ? taskFollowOnTarget(plan.opens, row) : null;
+    const target =
+      plan.opens && !opensTaskForm(plan) ? taskFollowOnTarget(plan.opens, row) : null;
     if (target) {
       openTarget(target);
       return;
@@ -214,6 +222,26 @@ export function useTaskActions({
     );
   };
 
+  /**
+   * An outcome whose form comes first: opened, the task left as it is — or the reason it could
+   * not be, said. False when the outcome closes the task at once.
+   */
+  const openedForm = async (row: TaskRow, plan: TaskOutcomePlan, note: string) => {
+    if (!opensTaskForm(plan)) return false;
+    setStarting(true);
+    try {
+      const target = await startForm(row, plan, note);
+      // The member may have left while the bookings were read.
+      if (target && isOpen(row.id)) openTarget(target);
+      return target !== null;
+    } catch (error) {
+      refused(error, null);
+      return true;
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const recordOutcome = async (detail: TaskDetail, choice: TaskOutcomeChoice) => {
     const row = detail.task;
     const plan = findTaskOutcome(row.type, choice.outcomeId);
@@ -225,8 +253,8 @@ export function useTaskActions({
       else close();
       return;
     }
-    const labelKey = outcomeLabelKey(row, plan.id);
-    const words = labelKey ? tRules(labelKey) : plan.id;
+    if (await openedForm(row, plan, choice.note)) return;
+    const words = taskOutcomeWords(tRules, row.type, plan.id);
     const claims = row.type === 'claim' && plan.write.type === 'resolve';
     const record = await attempt(
       () =>
@@ -244,6 +272,7 @@ export function useTaskActions({
       claims ? t(TASKS_KEYS.toasts.claimNeedsLeads) : null,
     );
     if (!record) return;
+    dropTaskNote(row.id);
     notify.success(outcomeToast(detail, plan, record, words));
     followOnAfter(plan, row, record);
   };

@@ -24,7 +24,7 @@
       "outcomes": {
         "bookedVisit": {
           "label": "来院を予約した",
-          "effect": "予約フォームが開きます · リードはフォローアップに移動"
+          "effect": "予約フォームが開きます"
         },
         "notInterested": {
           "label": "興味なし",
@@ -564,6 +564,7 @@
     "moved": "{{title}} → {{name}}",
     "removed": "{{title}} を削除しました",
     "alreadyClosed": "このタスクはすでに完了しています",
+    "stillOpen": "保存しましたが、タスクはまだ開いています。タスクで閉じてください。",
     "claimNeedsLeads": "リードを引き受けるにはリードの編集権限が必要です。オーナーまたは管理者に依頼してください",
     "reassignNeedsLeads": "リードのタスクを移すにはリードの編集権限が必要です。オーナーまたは管理者に依頼してください"
   },

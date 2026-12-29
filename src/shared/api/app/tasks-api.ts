@@ -22,6 +22,7 @@ import { fetchLead, updateLead } from './leads-api.ts';
 import {
   findTaskOutcome,
   normalizeTaskListQuery,
+  opensTaskForm,
   type TaskAppointmentAction,
   type TaskAssignee,
   taskCreateBodyOf,
@@ -46,6 +47,8 @@ import {
   taskSnoozeLabelOf,
   type TaskSourceRecord,
   taskTimeAfter,
+  type TaskType,
+  taskTypeOf,
   taskTypeQueryOf,
   taskWire,
   toTaskPerson,
@@ -514,6 +517,56 @@ export async function recordTaskOutcome({
     });
   }
   return null;
+}
+
+/** What closes a task once the form its answer opened is saved. */
+export interface TaskFormCloseInput {
+  taskId: string;
+  outcomeId: string;
+  /** Who the form was saved for (`con_…`); null when the form cannot change its person. */
+  contactId: string | null;
+  /** The answer's words in the member's language, once the task's type is read. */
+  wordsOf: (type: TaskType, outcomeId: string) => string;
+  note: string | null;
+}
+
+/**
+ * Close the task whose answer opened a form, now that the form is saved: the task as it is now,
+ * resolved with the answer. The server's rules may have closed it a moment ago because of the very
+ * record the form saved: `record_saved` lets the answer complete that close, with its words and note.
+ * Null when there is nothing to close — somebody closed it meanwhile, or the form was saved for
+ * another person, which answers another question.
+ */
+export async function closeTaskAfterForm({
+  taskId,
+  outcomeId,
+  contactId,
+  wordsOf,
+  note,
+  idempotencyKey,
+}: TaskFormCloseInput & { idempotencyKey: string }): Promise<TaskRecord | null> {
+  const record = await fetchTaskRecord(taskId);
+  if (record.status === 'done' && !record.isResolvedAutomatically) return null;
+  if (contactId !== null && record.contact?.id !== contactId) return null;
+  const type = taskTypeOf(record);
+  const plan = findTaskOutcome(type, outcomeId);
+  if (!plan || !opensTaskForm(plan) || plan.write.type !== 'resolve') return null;
+  try {
+    const response = await api.post('/app/tasks/{task_id}/resolve', {
+      params: { task_id: taskId },
+      body: {
+        outcome: plan.write.outcome,
+        result_text: taskResultTextOf(wordsOf(type, outcomeId)),
+        note: taskNoteOf(note),
+        record_saved: true,
+      },
+      idempotencyKey,
+    });
+    return toTaskRecord(taskWire.parse(response.data));
+  } catch (error) {
+    if (apiErrorReason(error) === 'transition_not_allowed') return null;
+    throw error;
+  }
 }
 
 // ── The task's own writes ──

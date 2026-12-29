@@ -24,7 +24,7 @@
       "outcomes": {
         "bookedVisit": {
           "label": "已预约到访",
-          "effect": "打开预约表单 · 潜在客户转为跟进"
+          "effect": "打开预约表单"
         },
         "notInterested": {
           "label": "不感兴趣",
@@ -564,6 +564,7 @@
     "moved": "{{title}} → {{name}}",
     "removed": "已删除 {{title}}",
     "alreadyClosed": "此任务已关闭",
+    "stillOpen": "已保存，但任务仍未关闭。请在任务中关闭。",
     "claimNeedsLeads": "认领潜在客户需要潜在客户编辑权限——请联系所有者或管理员",
     "reassignNeedsLeads": "转移潜在客户的任务需要潜在客户编辑权限——请联系所有者或管理员"
   },

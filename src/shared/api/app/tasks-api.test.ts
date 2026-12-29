@@ -43,6 +43,7 @@ import { fetchLead, updateLead } from './leads-api.ts';
 import type { LeadRecord } from './leads-contracts.ts';
 import {
   addTask,
+  closeTaskAfterForm,
   countOpenTasks,
   deleteTask,
   fetchTask,
@@ -162,6 +163,91 @@ describe('listTasks', () => {
     await expect(countOpenTasks(['brn_a', 'brn_b'])).resolves.toBe(4);
     expect(api.get).toHaveBeenCalledWith('/app/tasks', {
       query: { tab: 'open', scope: 'everyone', limit: 1, branch_id: 'brn_a,brn_b' },
+    });
+  });
+});
+
+describe('closeTaskAfterForm (iteration 4, bug 18)', () => {
+  const close = (patch: Partial<Parameters<typeof closeTaskAfterForm>[0]> = {}) =>
+    closeTaskAfterForm({
+      taskId: TEST_TASK_ID,
+      outcomeId: 'bookedVisit',
+      contactId: CONTACT_ID,
+      wordsOf: (type, outcomeId) => `${type} ${outcomeId}`,
+      note: ' Prefers mornings ',
+      idempotencyKey: KEY,
+      ...patch,
+    });
+  const reads = (patch: Record<string, unknown> = {}) =>
+    vi.mocked(api.get).mockResolvedValue(answer(taskWireRow(patch)));
+
+  it('resolves the task as it is now with the answer, its words and the note', async () => {
+    reads();
+    vi.mocked(api.post).mockResolvedValue(
+      answer(
+        taskWireRow({
+          status: 'done',
+          outcome: 'done',
+          result_text: 'Booked a visit',
+          resolved_at: '2026-10-10T05:00:00.000Z',
+        }),
+      ),
+    );
+    await expect(close()).resolves.toMatchObject({ status: 'done' });
+    expect(api.post).toHaveBeenCalledWith('/app/tasks/{task_id}/resolve', {
+      params: { task_id: TEST_TASK_ID },
+      body: {
+        outcome: 'done',
+        result_text: 'reply bookedVisit',
+        note: 'Prefers mornings',
+        record_saved: true,
+      },
+      idempotencyKey: KEY,
+    });
+  });
+
+  it('completes the close the rules made a moment ago because of the saved record', async () => {
+    reads({
+      status: 'done',
+      outcome: 'done',
+      is_resolved_automatically: true,
+      resolved_at: '2026-10-10T05:00:00.000Z',
+    });
+    vi.mocked(api.post).mockResolvedValue(answer(taskWireRow()));
+    await expect(close()).resolves.not.toBeNull();
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [
+      'a task somebody closed meanwhile',
+      { status: 'done', outcome: 'done', resolved_at: '2026-10-10T05:00:00.000Z' },
+      {},
+    ],
+    ['a form saved for another person', {}, { contactId: 'con_somebodyelse000000000' }],
+    ['a task about nobody', { contact: null }, {}],
+    ['an answer the task does not have', {}, { outcomeId: 'rebooked' }],
+    ['an answer that opens no form', {}, { outcomeId: 'notInterested' }],
+  ])('closes nothing for %s', async (_name, row, input) => {
+    reads(row);
+    await expect(close(input)).resolves.toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('takes a close that somebody, or the rules, made first as done; any other refusal is told', async () => {
+    reads();
+    vi.mocked(api.post).mockRejectedValueOnce(refusal(409, 'transition_not_allowed'));
+    await expect(close()).resolves.toBeNull();
+    vi.mocked(api.post).mockRejectedValueOnce(refusal(403, 'missing_permission'));
+    await expect(close()).rejects.toThrow('refused');
+  });
+
+  it('does not ask who a form was for when it cannot change its person', async () => {
+    reads({ rule_key: 'aftercare', lead_id: null });
+    vi.mocked(api.post).mockResolvedValue(answer(taskWireRow()));
+    await close({ outcomeId: 'logCheckIn', contactId: null, note: null });
+    expect(vi.mocked(api.post).mock.calls[0]?.[1]).toMatchObject({
+      body: { outcome: 'log_check_in' },
     });
   });
 });
