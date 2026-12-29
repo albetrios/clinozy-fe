@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import type { AppointmentStatus, Tone } from '@/shared/api/app/app-schema.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
@@ -100,7 +101,9 @@ function WhoSearch({
       describe={(contact) => {
         const who = whoOfContact(contact);
         return {
-          line: contact.patientId ? t(K.patient) : formatAppPhone(contact.primaryPhone),
+          line: contact.patientId
+            ? t(K.patient)
+            : isolateText(formatAppPhone(contact.primaryPhone), 'ltr'),
           tone: WHO_TONES[who.kind],
         };
       }}

@@ -22,7 +22,7 @@ import {
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { Spinner } from '@/shared/components/ui/spinner.tsx';
-import { mapApiError } from '@/shared/errors/errorHandler.ts';
+import { queryFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
@@ -107,8 +107,8 @@ function SupplierPicker({
 }) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const options = useSupplierOptions(suppliers);
-  const loading = catalogue.isPending;
-  const failed = catalogue.isError && catalogue.data === undefined;
+  const failure = queryFailure(catalogue);
+  const loading = catalogue.isPending && failure === null;
   // Joins the read under way; the list itself then comes as `options`.
   const waitForList = async () => {
     await catalogue.refetch({ cancelRefetch: false });
@@ -130,13 +130,7 @@ function SupplierPicker({
         size="md"
         testId={testId}
       />
-      {failed ? (
-        <RetryError
-          message={mapApiError(catalogue.error)}
-          onRetry={() => void catalogue.refetch()}
-          isRetrying={catalogue.isFetching}
-        />
-      ) : null}
+      {failure ? <RetryError {...failure} /> : null}
     </div>
   );
 }

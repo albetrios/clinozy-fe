@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OrganizationPermission } from '@/core/rbac/policies.ts';
@@ -47,13 +47,28 @@ const OFFERINGS = '/organization/acme/offerings';
 /** What the hook answered, minus the record itself (its name stands in). */
 function summary(route: OfferingsDialogRoute) {
   if (route.kind !== 'edit') return route;
-  return { kind: route.kind, offeringId: route.offeringId, name: route.offering?.name };
+  return {
+    kind: route.kind,
+    offeringId: route.offeringId,
+    name: route.offering?.name,
+    failure: route.failure?.message,
+  };
 }
 
 /** Renders the hook's answer as JSON for the tests to read. */
 function Probe() {
   const { dialog } = useOfferingsDialogRoute();
-  return <output data-testid="probe">{JSON.stringify(summary(dialog))}</output>;
+  return (
+    <>
+      <output data-testid="probe">{JSON.stringify(summary(dialog))}</output>
+      <button
+        type="button"
+        onClick={dialog.kind === 'edit' ? dialog.failure?.onRetry : undefined}
+      >
+        Again
+      </button>
+    </>
+  );
 }
 
 /** The hook's latest answer. */
@@ -95,7 +110,9 @@ function renderRoutes(
     routeTree: root.addChildren([list.addChildren([create, edit])]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 1 } },
+  });
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -140,6 +157,18 @@ describe('useOfferingsDialogRoute', () => {
       }),
     );
     expect(fetchOffering).toHaveBeenCalledWith(id);
+    expect(notifyMock.info).not.toHaveBeenCalled();
+  });
+
+  it('answers why an offering could not be read, and reads it again — never "not found"', async () => {
+    const dropped = new Error('connection dropped');
+    vi.mocked(fetchOffering).mockRejectedValueOnce(dropped);
+    renderRoutes(`${OFFERINGS}/${OFFERING_IDS.hydra}/edit`);
+    await waitFor(() =>
+      expect(seen()).toMatchObject({ kind: 'edit', failure: 'Could not load data.' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Again' }));
+    await waitFor(() => expect(seen()).toMatchObject({ name: 'Hydra Glow Facial' }));
     expect(notifyMock.info).not.toHaveBeenCalled();
   });
 

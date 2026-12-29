@@ -6,6 +6,7 @@ import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationOfferings } from '@/lib/routes/offerings-builders.ts';
 import { fetchOffering, offeringQueryKeys } from '@/shared/api/app/offerings-api.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -24,7 +25,13 @@ export type OfferingsDialogRoute =
   /** `/offerings/create` — New offering, prefilled from `?name=` (`S:99`). */
   | { kind: 'create'; prefill: OfferingCreateSearch }
   /** `/offerings/$offeringId/edit` — Edit offering; `offering` arrives once loaded (`S:100`). */
-  | { kind: 'edit'; offeringId: string; offering: OfferingRecord | undefined };
+  | {
+      kind: 'edit';
+      offeringId: string;
+      offering: OfferingRecord | undefined;
+      /** The offering could not be read: the drawer shows it in place, with "Try again". */
+      failure: LoadFailure | null;
+    };
 
 /** The dialog, and how it closes: back to the list with the list's own params. */
 export interface OfferingsDialogRouteState {
@@ -88,7 +95,12 @@ export function useOfferingsDialogRoute(): OfferingsDialogRouteState {
   if (offeringId !== undefined) {
     return {
       dialog: drawer.isOpen
-        ? { kind: 'edit', offeringId, offering: drawer.record }
+        ? {
+            kind: 'edit',
+            offeringId,
+            offering: drawer.record,
+            failure: drawer.failure,
+          }
         : { kind: 'none' },
       close,
     };

@@ -40,6 +40,11 @@ export function useEditingRecord<TRecord, TValues extends FieldValues>({
   const queryClient = useQueryClient();
   const organizationId = useOrganizationStore((state) => state.organizationId);
   const [record, setRecord] = useState(opened);
+  /** What a save left: the drawer stays open on it, and its next save goes against it. */
+  const accept = (saved: TRecord) => {
+    setRecord(saved);
+    resetFormInPlace(form, formOf(saved));
+  };
   const reload = async () => {
     if (!record) return;
     try {
@@ -47,11 +52,10 @@ export function useEditingRecord<TRecord, TValues extends FieldValues>({
         ...read(record, organizationId),
         staleTime: 0,
       });
-      setRecord(fresh);
-      resetFormInPlace(form, formOf(fresh));
+      accept(fresh);
     } catch (error) {
       notifyError(error);
     }
   };
-  return { record, reload };
+  return { record, reload, accept };
 }

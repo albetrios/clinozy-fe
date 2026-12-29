@@ -635,6 +635,7 @@
   },
   "lists": {
     "loadError": "无法加载此列表 · 连接已断开。正在显示最近一次的副本。",
+    "loadErrorServer": "无法加载此列表。正在显示最近一次的副本。",
     "retry": "重试"
   },
   "clock": {
@@ -1143,6 +1144,10 @@
       "searchTreatments": "搜索治疗",
       "common": "常用",
       "fromOfferings": "来自服务项目",
+      "branch": "分院",
+      "pickBranch": "选择分院",
+      "branchClosed": "已关闭的分院",
+      "branchClosedHint": "该分院已关闭 · 请选择其他分院以转移预约",
       "doctor": "医生",
       "pickDoctor": "选择医生",
       "searchDoctors": "搜索医生和治疗师",

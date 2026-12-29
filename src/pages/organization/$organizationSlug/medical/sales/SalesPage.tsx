@@ -92,7 +92,7 @@ export function SalesPage() {
   const [voiding, setVoiding] = useState<MedicalFlowTarget | null>(null);
 
   const list = useSaleList(params);
-  const { rows, loading } = useRoomList(list, TABLE_ID, saleFilterKey(params));
+  const { rows, loading, failure } = useRoomList(list, TABLE_ID, saleFilterKey(params));
   const summary = useMedicalSummary('sales', params).data;
   const table = useRoomTable({
     tableId: TABLE_ID,
@@ -183,6 +183,7 @@ export function SalesPage() {
         table={table}
         list={list}
         loading={loading}
+        failure={failure}
         filtered={filters.count > 0}
         onClearFilters={() => filters.apply({})}
         emptyTitle={t(MEDICAL_KEYS.empty.store)}

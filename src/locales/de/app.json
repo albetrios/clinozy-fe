@@ -640,6 +640,7 @@
   },
   "lists": {
     "loadError": "Diese Liste konnte nicht geladen werden · Verbindung unterbrochen. Die letzte Version wird angezeigt.",
+    "loadErrorServer": "Diese Liste konnte nicht geladen werden. Die letzte Version wird angezeigt.",
     "retry": "Erneut versuchen"
   },
   "clock": {
@@ -1160,6 +1161,10 @@
       "searchTreatments": "Behandlungen suchen",
       "common": "Häufig",
       "fromOfferings": "Aus den Leistungen",
+      "branch": "Filiale",
+      "pickBranch": "Filiale wählen",
+      "branchClosed": "Geschlossene Filiale",
+      "branchClosedHint": "Diese Filiale ist geschlossen · wählen Sie eine andere, um den Termin zu verlegen",
       "doctor": "Arzt",
       "pickDoctor": "Arzt wählen",
       "searchDoctors": "Ärzte und Therapeuten suchen",

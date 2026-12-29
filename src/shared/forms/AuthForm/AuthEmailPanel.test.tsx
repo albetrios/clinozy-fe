@@ -67,6 +67,7 @@ import { queryClient } from '@/core/http/queryClient.ts';
 // The real auth-shell form slot the panel lives inside — see LOGIN-7 below.
 import { AuthForm as AuthFormSlot } from '@/shared/layouts/AuthLayout/AuthLayout.shared.tsx';
 import { notify } from '@/shared/notify/index.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 
 import { AUTH_EMAIL_VERIFICATION_CODE_RESEND_COOLDOWN_MS } from './auth-form.constants.ts';
 import type { AuthContinuePending } from './auth-form-pending.ts';
@@ -170,6 +171,7 @@ describe('AuthEmailPanel', () => {
   });
 
   it('advances to the verification step after sending a code', async () => {
+    const notifySuccess = vi.spyOn(notify, 'success');
     const user = userEvent.setup();
     const router = createTestRouter();
     render(<RouterProvider router={router} />);
@@ -182,6 +184,11 @@ describe('AuthEmailPanel', () => {
     );
     expect(await screen.findByTestId('auth-email-verify-panel')).toBeInTheDocument();
     expect(screen.getByTestId('auth-email-code')).toBeInTheDocument();
+    // The address is isolated in the toast: whole in a right-to-left sentence.
+    expect(notifySuccess).toHaveBeenCalledWith(
+      expect.stringContaining(lri('user@example.com')),
+    );
+    notifySuccess.mockRestore();
   });
 
   it('prefills the verify code when the response echoes debug_verification_code', async () => {

@@ -1,6 +1,7 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
@@ -42,7 +43,7 @@ function useColumns(): ItemsColumn<AccountForm, 'rows'>[] {
         <ItemsReadCell strong>
           {row.kind === 'order'
             ? [displayId.purchaseOrder(row.seq), row.billNo].filter(Boolean).join(' · ')
-            : t(K.credit, { batch: row.batchNo })}
+            : t(K.credit, { batch: isolateText(row.batchNo, 'ltr') })}
         </ItemsReadCell>
       ),
     },

@@ -91,7 +91,7 @@ and picks **one** of two modes. Full policy + current inventory:
 
 ```
 Component (useUsers hook)
-    → TanStack Query (cache, dedup, retry)
+    → TanStack Query (cache, dedup)
         → apiClient (hand-rolled fetch client — core/http/fetch-client.ts)
             → attaches Authorization: Bearer (org context travels in the URL path)
             → writes auto-carry an X-Idempotency-Key (minted once, reused across retries/replay)
@@ -131,7 +131,7 @@ export async function getUser(id: string) {
 
 Default settings (in `queryClient.ts`):
 - `staleTime`: 5 minutes
-- `retry`: 2 attempts (skips 401)
+- `retry`: none for an `HttpError` — the fetch client already spent the one retry budget; 2 for any other error
 - `refetchOnWindowFocus`: false
 - Mutations: no retry
 

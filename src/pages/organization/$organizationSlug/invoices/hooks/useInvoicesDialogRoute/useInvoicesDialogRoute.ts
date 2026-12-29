@@ -16,10 +16,14 @@ import {
   INVOICE_DRAWER_KEYS,
   INVOICE_DRAWER_NS,
 } from '@/shared/components/InvoiceDrawer/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
-import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
+import {
+  type DialogRouteRecord,
+  useDialogRouteRecord,
+} from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -34,21 +38,22 @@ export type InvoicesDialogRoute =
   | { kind: 'none' }
   /**
    * `/invoices/create` — New invoice, on `?type=&patient=`; on `?copyOf=` the
-   * saved invoice it copies (`source`, once read — nothing opens before).
+   * saved invoice it copies (`source`).
    */
   | { kind: 'create'; prefill: InvoiceCreateSearch; source?: InvoiceDetail }
+  /** `/invoices/create?copyOf=` until the invoice it copies is read. */
+  | ({ kind: 'copy' } & InvoiceRead)
   /** `/invoices/$invoiceId` — the preview with Print; `detail` arrives once loaded. */
   | ({ kind: 'preview' } & InvoiceRead)
   /** `/invoices/$invoiceId/edit` — Edit invoice. */
   | ({ kind: 'edit' } & InvoiceRead);
 
-/** A routed invoice's read: the invoice once loaded, or a failure to read it with its Retry. */
+/** A routed invoice's read: the invoice once loaded, or why it could not be. */
 export interface InvoiceRead {
   invoiceId: string;
   detail: InvoiceDetail | undefined;
-  /** The read failed for another reason than a missing invoice (a dropped line, a 5xx). */
-  failed: boolean;
-  retry: () => void;
+  /** It could not be read: the drawer's shell shows it in place, with "Try again". */
+  failure: LoadFailure | null;
 }
 
 /** The dialog, how it closes, and the moves between the preview and the edit. */
@@ -175,13 +180,12 @@ export function useInvoicesDialogRoute(): InvoicesDialogRouteState {
     const read: InvoiceRead = {
       invoiceId,
       detail: invoice.record,
-      failed: invoice.isError,
-      retry: invoice.refetch,
+      failure: invoice.failure,
     };
     return { dialog: { kind, ...read }, ...state };
   }
   if (isCreate && !createRefused) {
-    return { dialog: createDialog(prefill, source.record), ...state };
+    return { dialog: createDialog(prefill, source), ...state };
   }
   return { dialog: { kind: 'none' }, ...state };
 }
@@ -189,8 +193,15 @@ export function useInvoicesDialogRoute(): InvoicesDialogRouteState {
 /** New invoice — a copy (`?copyOf=`) only once the invoice it copies is read. */
 function createDialog(
   prefill: InvoiceCreateSearch,
-  source: InvoiceDetail | undefined,
+  source: DialogRouteRecord<InvoiceDetail>,
 ): InvoicesDialogRoute {
   if (prefill.copyOf === undefined) return { kind: 'create', prefill };
-  return source ? { kind: 'create', prefill, source } : { kind: 'none' };
+  if (source.record) return { kind: 'create', prefill, source: source.record };
+  if (!source.isOpen) return { kind: 'none' };
+  return {
+    kind: 'copy',
+    invoiceId: prefill.copyOf,
+    detail: undefined,
+    failure: source.failure,
+  };
 }

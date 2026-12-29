@@ -88,7 +88,10 @@ function renderAt(url: string, file: PatientFile, ui: ReactNode) {
   // The app's own defaults (five minutes fresh, no read again on focus), each failure at once.
   const defaults = appQueryClient.getDefaultOptions();
   const queryClient = new QueryClient({
-    defaultOptions: { ...defaults, queries: { ...defaults.queries, retry: false } },
+    defaultOptions: {
+      ...defaults,
+      queries: { ...defaults.queries, retry: false, retryDelay: 1 },
+    },
   });
   const view = render(
     <QueryClientProvider client={queryClient}>

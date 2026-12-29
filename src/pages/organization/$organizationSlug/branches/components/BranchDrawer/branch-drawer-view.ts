@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { isolateJoin } from '@/lib/bidi-isolate.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { formatAppPhoneDigits } from '@/shared/app/app-phone-field.ts';
 import type { DrawerPeekItem } from '@/shared/components/DrawerSteps/index.ts';
@@ -78,13 +79,11 @@ export function useBranchDrawerView({
       { id: 'name', label: name || t(K.summaryNew), tone: values.tone },
       ...(values.isMain ? [{ id: 'isMain', label: t(K.mainBadge) }] : []),
     ],
-    summary: [
+    summary: isolateJoin([
       name || t(K.summaryNew),
       values.city.trim(),
-      team.length > 0 ? t(K.people, { count: team.length }) : '',
-    ]
-      .filter(Boolean)
-      .join(' · '),
+      team.length > 0 && t(K.people, { count: team.length }),
+    ]),
     place: {
       peek: [
         { kind: 'value', label: t(K.fields.name), value: name },

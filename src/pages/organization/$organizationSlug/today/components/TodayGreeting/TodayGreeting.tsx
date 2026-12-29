@@ -15,8 +15,8 @@ export interface TodayGreetingProps {
   firstName: string | null;
   /** The clock the greeting and the pulse read. */
   now: Date;
-  /** The pulse's counts (`todayPulse`). */
-  counts: { inClinic: number; waiting: number; arriving: number };
+  /** The pulse's counts (`todayPulse`); null while the floor could not be read — "—", never 0. */
+  counts: { inClinic: number; waiting: number; arriving: number } | null;
   /** "New booking" — absent without Leads Create (§3.7). */
   onNewBooking?: () => void;
   /** "Walk-in" — the command menu; absent without Appointments Create (F4, D163). */
@@ -47,6 +47,8 @@ export function TodayGreeting({
   const clock = useAppClock();
   const today = appToday(now);
   const time = appClockTime(now);
+  const countText = (count: number | undefined) =>
+    count === undefined ? t(TODAY_KEYS.lanes.hints.none) : formatNumber(count);
   const part = greetingFor(Number(time.slice(0, 2)));
   const name = firstName?.trim() || t(TODAY_KEYS.greeting.nobody); // NOSONAR(S6606): a blank name greets nobody
   const day = formatDate(
@@ -68,9 +70,9 @@ export function TodayGreeting({
         className="text-body text-muted-foreground-strong leading-[normal] tabular-nums"
       >
         {t(TODAY_KEYS.pulse, {
-          inClinic: formatNumber(counts.inClinic),
-          waiting: formatNumber(counts.waiting),
-          arriving: formatNumber(counts.arriving),
+          inClinic: countText(counts?.inClinic),
+          waiting: countText(counts?.waiting),
+          arriving: countText(counts?.arriving),
           day,
           time: clock.wallTime(today, time),
         })}

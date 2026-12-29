@@ -30,7 +30,7 @@ export const MONEY_DIGITS = 10;
  * An amount's text without the words money is written with: "₹", "Rs.", "INR", "rupees", "रु." and
  * a closing "/-". Their points and slashes are no part of the figure (bug 82).
  */
-export function withoutCurrencyWords(text: string): string {
+function withoutCurrencyWords(text: string): string {
   return text
     .replace(/[₹₨]|रु(?:पये|पए)?\.?/gu, '')
     .replace(/(^|[^a-z])(?:rs|inr|rupees?)(?![a-z])\.?/gi, '$1')

@@ -170,7 +170,7 @@
       "none": "غير مرتبطة بزيارة",
       "noneSub": "مرفوعة من الملف",
       "visit": "{{day}} · {{service}}",
-      "visitSub": "#{{seq}} · {{status}}"
+      "visitSub": "\u2066#{{seq}}\u2069 · {{status}}"
     },
     "sizes": {
       "label": "حجم الصور المصغّرة",

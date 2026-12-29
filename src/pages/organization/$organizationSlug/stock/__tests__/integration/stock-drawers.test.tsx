@@ -21,6 +21,7 @@ vi.mock('../../shared/stock-records-api.ts', async (importOriginal) => ({
   revertStockMovement: vi.fn(),
 }));
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import {
   stockMovementRow,
@@ -364,4 +365,45 @@ describe('Clinic stock drawers for a narrow member', () => {
       within(drawer).queryByTestId('stock-purchase-drawer-paid'),
     ).not.toBeInTheDocument();
   });
+});
+
+describe('Clinic stock — a record that cannot be read', () => {
+  it.each([
+    {
+      drawer: 'stock-item-drawer',
+      path: `items/${TEST_STOCK_ITEM_ID}/edit`,
+      read: fetchStockItem,
+    },
+    {
+      drawer: 'stock-purchase-drawer',
+      path: `purchases/${TEST_STOCK_PURCHASE_ID}/edit`,
+      read: fetchStockPurchase,
+    },
+    {
+      drawer: 'stock-vendor-drawer',
+      path: `vendors/${TEST_STOCK_VENDOR_ID}/edit`,
+      read: fetchStockVendor,
+    },
+  ] as const)(
+    '$path says why in the drawer, with nothing to save; "Try again" opens the record',
+    async ({ drawer: testId, path, read }) => {
+      const user = setup();
+      const answer = vi
+        .mocked(read as (id: string) => Promise<unknown>)
+        .getMockImplementation();
+      vi.mocked(read).mockRejectedValue(new HttpError('down', 500, '/app', 'GET', {}));
+      renderStockRoutes(`${ROOM}/${path}`, PAGES);
+      const drawer = await screen.findByTestId(testId);
+      const failure = await within(drawer).findByRole('alert');
+      expect(failure).toHaveTextContent('Could not load data.');
+      expect(within(drawer).queryByTestId(`${testId}-skeleton`)).not.toBeInTheDocument();
+      expect(within(drawer).queryByTestId(`${testId}-save`)).not.toBeInTheDocument();
+      vi.mocked(read as (id: string) => Promise<unknown>).mockImplementation(
+        answer ?? vi.fn(),
+      );
+      await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByTestId(`${testId}-save`)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
 });

@@ -62,6 +62,7 @@ import {
   fetchMedicine,
   updateMedicine,
 } from '@/shared/api/app/medicines-api.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import {
   mrVisitRow,
@@ -626,5 +627,112 @@ describe('Medical › Sales drawers', () => {
       expect(router.state.location.pathname).toBe(`${ROOM}/sales/${PAID_SALE_ID}/return`),
     );
     expect(await screen.findByTestId('sale-return-drawer')).toBeInTheDocument();
+  });
+});
+
+describe('Medical — a record that cannot be read', () => {
+  const RECORDS = [
+    {
+      drawer: 'sale-drawer',
+      tab: 'sales',
+      path: `sales/${PAID_SALE_ID}`,
+      read: fetchMedicalSale,
+    },
+    {
+      drawer: 'sale-return-drawer',
+      tab: 'sales',
+      path: `sales/${PAID_SALE_ID}/return`,
+      read: fetchMedicalSale,
+    },
+    {
+      drawer: 'medicine-drawer',
+      tab: 'medicines',
+      path: `medicines/${TRICHOSPIRE_ID}/edit`,
+      read: fetchMedicine,
+    },
+    {
+      drawer: 'purchase-order-view-drawer',
+      tab: 'purchases',
+      path: `purchases/${TEST_PURCHASE_ORDER_ID}`,
+      read: fetchPurchaseOrder,
+    },
+    {
+      drawer: 'purchase-order-drawer',
+      tab: 'purchases',
+      path: `purchases/${ORDERED_ORDER_ID}/edit`,
+      read: fetchPurchaseOrder,
+    },
+    {
+      drawer: 'receive-goods-drawer',
+      tab: 'purchases',
+      path: `purchases/${ORDERED_ORDER_ID}/receive`,
+      read: fetchPurchaseOrder,
+    },
+    {
+      drawer: 'supplier-drawer',
+      tab: 'suppliers',
+      path: `suppliers/${NH_PHARMA_ID}/edit`,
+      read: fetchSupplier,
+    },
+    {
+      drawer: 'manufacturer-drawer',
+      tab: 'manufacturers',
+      path: `manufacturers/${ZEN_ID}/edit`,
+      read: fetchManufacturer,
+    },
+    {
+      drawer: 'rep-drawer',
+      tab: 'mrs',
+      path: `mrs/${RAKESH_ID}/edit`,
+      read: fetchMedicalRep,
+    },
+    {
+      drawer: 'rep-visit-drawer',
+      tab: 'mrs',
+      path: `mrs/${RAKESH_ID}/visits/create`,
+      read: fetchMedicalRep,
+    },
+  ] as const;
+
+  /** A read that answers `status` until the server is `back` — the hook asks three times. */
+  function failing(read: (id: string) => Promise<unknown>, status: number) {
+    const answer = vi.mocked(read).getMockImplementation();
+    vi.mocked(read).mockRejectedValue(
+      new HttpError('down', status, '/app', 'GET', {
+        error: { reason: status === 403 ? 'missing_permission' : undefined },
+      }),
+    );
+    return { back: () => vi.mocked(read).mockImplementation(answer ?? vi.fn()) };
+  }
+
+  it.each(RECORDS)(
+    '$path says why in the drawer, with nothing to save; "Try again" opens the record',
+    async ({ drawer: testId, tab, path, read }) => {
+      const user = setup();
+      const server = failing(read, 500);
+      await openAt(tab, path);
+      const drawer = await screen.findByTestId(testId);
+      const failure = await within(drawer).findByRole('alert');
+      expect(failure).toHaveTextContent('Could not load data.');
+      expect(within(drawer).queryByTestId(`${testId}-skeleton`)).not.toBeInTheDocument();
+      expect(within(drawer).queryByTestId(`${testId}-save`)).not.toBeInTheDocument();
+      server.back();
+      await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+      const opened = await loadedDrawer(testId);
+      await waitFor(() =>
+        expect(within(opened).queryByRole('alert')).not.toBeInTheDocument(),
+      );
+      expect(within(opened).getByTestId(`${testId}-save`)).toBeInTheDocument();
+    },
+    15_000,
+  );
+
+  it('a refused record says it is not open to the member’s role, with no button', async () => {
+    failing(fetchMedicine, 403);
+    await openAt('medicines', `medicines/${TRICHOSPIRE_ID}/edit`);
+    const drawer = await screen.findByTestId('medicine-drawer');
+    const failure = await within(drawer).findByRole('alert', {}, { timeout: 5000 });
+    expect(failure).toHaveTextContent('This page isn’t open to your role');
+    expect(within(failure).queryByRole('button')).not.toBeInTheDocument();
   });
 });

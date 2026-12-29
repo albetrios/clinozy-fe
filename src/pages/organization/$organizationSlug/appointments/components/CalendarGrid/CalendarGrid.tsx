@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils.ts';
 import type { AppointmentCalendarView } from '@/shared/api/app/appointment-views.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
 import {
@@ -30,6 +32,8 @@ import { CalendarBlock } from '../CalendarBlock/index.ts';
 /** Props for {@link CalendarCard}. */
 export interface CalendarCardProps {
   view: AppointmentCalendarView;
+  /** The range could not be read: the reason and "Try again" stand in the board's place. */
+  failure: LoadFailure | null;
   children: ReactNode;
   className?: string;
 }
@@ -37,9 +41,10 @@ export interface CalendarCardProps {
 /**
  * A calendar's card (H:2030): 12px corners and a 1px border holding a Day,
  * Week or Month board — edge to edge on a phone, where it keeps its corners
- * (the Agenda's table drops them there).
+ * (the Agenda's table drops them there). A range that could not be read draws
+ * no board: its free hours and "Free all day" would lie.
  */
-export function CalendarCard({ view, children, className }: CalendarCardProps) {
+export function CalendarCard({ view, failure, children, className }: CalendarCardProps) {
   return (
     <div
       data-slot="card"
@@ -50,7 +55,7 @@ export function CalendarCard({ view, children, className }: CalendarCardProps) {
         className,
       )}
     >
-      {children}
+      {failure ? <RetryError {...failure} /> : children}
     </div>
   );
 }

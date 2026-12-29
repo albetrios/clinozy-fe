@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { FieldValues, UseFormSetError } from 'react-hook-form';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FieldValues, UseFormReturn, UseFormSetError } from 'react-hook-form';
 import { z } from 'zod';
 
 import { appToday, localDateOf } from '@/shared/api/app/app-time.ts';
@@ -58,33 +58,72 @@ export const READ_ONLY_PLACES: BranchPlacesAccess = {
   canRemove: false,
 };
 
-/** A row editor tells the drawer whether it holds unsaved text (its key, and whether it does). */
-export type PlaceDraftReport = (key: string, dirty: boolean) => void;
-
-/**
- * Which row editors hold text not yet saved — the drawer's "Discard changes?" asks for them too
- * (Standing deviation "Dirty close": only unsaved edits ask). An editor that closes reports clean.
- */
-export function usePlaceDrafts() {
-  const [drafts, setDrafts] = useState<ReadonlySet<string>>(() => new Set());
-  const report = useCallback<PlaceDraftReport>((key, dirty) => {
-    setDrafts((current) => {
-      if (current.has(key) === dirty) return current;
-      const next = new Set(current);
-      if (dirty) next.add(key);
-      else next.delete(key);
-      return next;
-    });
-  }, []);
-  return { dirty: drafts.size > 0, report };
+/** A row that holds typed text, as Save branch takes it along. */
+export interface PlaceRowDraft {
+  /** Whether the row can be saved as typed; a broken rule is shown at its field. */
+  check: () => Promise<boolean>;
+  /** Save the row. `false` when it was refused — the row says why and keeps its text. */
+  save: () => Promise<boolean>;
 }
 
-/** Report a row editor's unsaved state up, and clean once it closes. */
-export function useReportDraft(key: string, dirty: boolean, report: PlaceDraftReport) {
+/** A row editor tells the drawer about the text it holds (its key and its draft; null for none). */
+export type PlaceDraftReport = (key: string, draft: PlaceRowDraft | null) => void;
+
+/**
+ * Which row editors hold text not yet saved. "Discard changes?" asks for them, their step stays
+ * mounted while it is collapsed, and Save branch saves them with the branch: `check` first, so a
+ * half-filled row holds the whole save back, then `save` once the branch went through. An editor
+ * that closes reports none.
+ */
+export function usePlaceDrafts() {
+  const drafts = useRef(new Map<string, PlaceRowDraft>());
+  const [dirty, setDirty] = useState(false);
+  const report = useCallback<PlaceDraftReport>((key, draft) => {
+    if (draft) drafts.current.set(key, draft);
+    else drafts.current.delete(key);
+    setDirty(drafts.current.size > 0);
+  }, []);
+  /** Every row in turn, so each says what is wrong with it. */
+  const everyRow = async (run: (draft: PlaceRowDraft) => Promise<boolean>) => {
+    let all = true;
+    for (const draft of [...drafts.current.values()]) all = (await run(draft)) && all;
+    return all;
+  };
+  return {
+    dirty,
+    report,
+    check: () => everyRow((draft) => draft.check()),
+    save: () => everyRow((draft) => draft.save()),
+  };
+}
+
+/** A row's draft over its form: its rules, then its own save (`false` when it was refused). */
+export function rowDraftOf<TInput extends FieldValues, TOutput extends FieldValues>(
+  form: UseFormReturn<TInput, unknown, TOutput>,
+  write: (values: TOutput) => Promise<boolean>,
+): PlaceRowDraft {
+  return {
+    check: () => form.trigger(),
+    save: async () => {
+      let saved = false;
+      await form.handleSubmit(async (values) => {
+        saved = await write(values);
+      })();
+      return saved;
+    },
+  };
+}
+
+/** Report a row editor's typed text up — its latest draft — and none once it closes. */
+export function useReportDraft(
+  key: string,
+  draft: PlaceRowDraft | null,
+  report: PlaceDraftReport,
+) {
   useEffect(() => {
-    report(key, dirty);
-  }, [key, dirty, report]);
-  useEffect(() => () => report(key, false), [key, report]);
+    report(key, draft);
+  });
+  useEffect(() => () => report(key, null), [key, report]);
 }
 
 /**

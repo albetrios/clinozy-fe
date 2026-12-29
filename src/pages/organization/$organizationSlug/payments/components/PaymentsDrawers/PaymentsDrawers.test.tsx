@@ -1,10 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import type { LedgerRow } from '@/shared/api/app/payments-contracts.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { CrossRoomDialogContext } from '@/shared/hooks/useCrossRoomDialog/index.ts';
+import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { TEST_MONEY_PATIENT_ID } from '@/tests/utils/payments-doubles.ts';
 
 import {
@@ -81,6 +83,7 @@ describe('PaymentsDrawers', () => {
             kind: 'edit',
             paymentId: 'e1',
             payment: entry(direction),
+            failure: null,
             readOnly: true,
           }}
           onClose={onClose}
@@ -88,14 +91,56 @@ describe('PaymentsDrawers', () => {
       );
       expect(props(name)).toMatchObject({ mode: 'edit', readOnly: true });
     }
+  });
 
-    rerender(
-      <PaymentsDrawers
-        dialog={{ kind: 'edit', paymentId: 'e1', payment: undefined, readOnly: false }}
-        onClose={onClose}
-      />,
+  /** A payment link while its entry is not read: loading, or `failure`. */
+  async function openLink(failure: LoadFailure | null) {
+    const onClose = vi.fn();
+    renderPaymentsRoutes('/organization/acme/payments/pending', {
+      permissions: PAYMENTS_OWNER_CODES,
+      pending: () => (
+        <PaymentsDrawers
+          dialog={{
+            kind: 'edit',
+            paymentId: 'e1',
+            payment: undefined,
+            failure,
+            readOnly: false,
+          }}
+          onClose={onClose}
+        />
+      ),
+    });
+    return { drawer: await screen.findByTestId('payment-drawer'), onClose };
+  }
+
+  it('a payment link opens its drawer while the entry loads', async () => {
+    const { drawer, onClose } = await openLink(null);
+    expect(within(drawer).getByTestId('payment-drawer-title')).toHaveTextContent(
+      'Payment',
     );
-    expect(screen.queryByRole('region')).toBeNull();
+    expect(within(drawer).getByTestId('payment-drawer-skeleton')).toBeInTheDocument();
+    await userEvent.click(within(drawer).getByTestId('payment-drawer-dismiss'));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('a payment link that can’t be read says why, with "Try again" and nothing to save', async () => {
+    const onRetry = vi.fn();
+    const { drawer } = await openLink({ message: 'Could not load data.', onRetry });
+    const failure = within(drawer).getByRole('alert');
+    expect(failure).toHaveTextContent('Could not load data.');
+    expect(within(drawer).queryByTestId('payment-drawer-skeleton')).toBeNull();
+    expect(within(drawer).queryByTestId('payment-drawer-save')).toBeNull();
+    expect(await axeForDialog(drawer)).toHaveNoViolations();
+    await userEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('a payment the member’s role does not open says so, with no button', async () => {
+    const { drawer } = await openLink({ message: 'This page isn’t open to your role' });
+    const failure = within(drawer).getByRole('alert');
+    expect(failure).toHaveTextContent('This page isn’t open to your role');
+    expect(within(failure).queryByRole('button')).toBeNull();
   });
 
   it('opens Day close only over the ledger — where its day picker is given — as it loads', async () => {

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { appToday } from '@/shared/api/app/app-time.ts';
@@ -21,7 +21,12 @@ import { PaymentReverseConfirm } from '@/shared/components/PaymentReverseConfirm
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
-import { apiErrorReason, mapWriteError } from '@/shared/errors/errorHandler.ts';
+import {
+  apiErrorReason,
+  mapWriteError,
+  notifyQueryError,
+} from '@/shared/errors/errorHandler.ts';
+import { queryFailure } from '@/shared/errors/load-failure.ts';
 import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
@@ -431,20 +436,26 @@ function useCloseDayAction({
   };
 }
 
-/** The day while it is not here: bars while it loads, Retry in place when it can't. */
+/**
+ * The day while it is not here: bars while it loads, why it could not be read in place with "Try
+ * again". A day on screen that could not be read again stays, under a toast with Retry.
+ */
 function DayLoadState({ query }: { query: ReturnType<typeof useDayClose> }) {
   const { t } = useTranslation(PAYMENTS_NS);
-  if (query.data) return null;
-  if (query.isError) {
-    return (
-      <RetryError
-        onRetry={() => {
-          query.refetch().catch(() => undefined);
-        }}
-        isRetrying={query.isFetching}
-      />
-    );
-  }
+  // Without the branches there is no day to read.
+  const branches = useBranches();
+  const { data, error, isError, refetch } = query;
+  const isStale = isError && data !== undefined;
+  useEffect(() => {
+    if (!isStale) return;
+    notifyQueryError(error, {
+      id: `${DAY_CLOSE_TEST_ID}-stale`,
+      onRetry: () => void refetch(),
+    });
+  }, [isStale, error, refetch]);
+  if (data) return null;
+  const failure = queryFailure(query) ?? branches.failure;
+  if (failure) return <RetryError {...failure} />;
   return <PanelSkeleton name={t(K.title)} testId={`${DAY_CLOSE_TEST_ID}-loading`} />;
 }
 

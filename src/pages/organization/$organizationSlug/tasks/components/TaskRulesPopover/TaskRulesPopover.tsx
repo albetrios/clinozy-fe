@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { cn } from '@/lib/utils.ts';
 import {
   TASK_BY_HAND,
@@ -18,6 +17,7 @@ import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { Switch } from '@/shared/components/ui/switch.tsx';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { Sparkles } from '@/shared/icons/index.ts';
 
 import { TASKS_KEYS, TASKS_NS, TASKS_TEST_IDS } from '../../tasks.constants.ts';
@@ -37,9 +37,8 @@ const SKELETON_RULES = 6;
 export interface TaskRulesPopoverProps {
   /** Every rule's setting (`GET /app/task-rule-settings`) — undefined while it loads. */
   settings: TaskRuleSettings | undefined;
-  /** The settings read failed with nothing to show: the panel says so, with Retry. */
-  failed: boolean;
-  onRetry: () => void;
+  /** The settings read failed with nothing to show: the panel says why, with "Try again". */
+  failure: LoadFailure | null;
   /** The switches and "Let Clinozy handle" save (`organization:update`); without it they read only. */
   canEdit: boolean;
   /** Save one rule's change (`PUT /app/task-rule-settings`). */
@@ -158,24 +157,10 @@ function RuleRow({ type, settings, canEdit, onChange }: RuleRowProps) {
   );
 }
 
-/** The panel's list: bars while the settings load, the error with Retry, else every type. */
-function RuleList({
-  settings,
-  failed,
-  onRetry,
-  canEdit,
-  onChange,
-}: TaskRulesPopoverProps) {
+/** The panel's list: bars while the settings load, why they could not be read, else every type. */
+function RuleList({ settings, failure, canEdit, onChange }: TaskRulesPopoverProps) {
   const { t } = useTranslation(TASKS_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
-  if (failed) {
-    return (
-      <RetryError
-        message={tErrors(ERRORS_KEYS.frontend.query.loadFailed)}
-        onRetry={onRetry}
-      />
-    );
-  }
+  if (failure) return <RetryError {...failure} />;
   if (!settings) {
     return (
       <SkeletonRows

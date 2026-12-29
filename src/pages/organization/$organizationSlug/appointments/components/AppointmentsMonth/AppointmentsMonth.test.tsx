@@ -208,6 +208,23 @@ describe('AppointmentsMonth (KICKOFF §6.4 Month)', () => {
     );
   });
 
+  it('says in the board’s place that the read failed — never an empty month — and tries again', async () => {
+    vi.mocked(fetchAppointmentRange).mockRejectedValueOnce(
+      new Error('connection dropped'),
+    );
+    renderInAppointments(<AppointmentsMonth />, `${APPOINTMENTS_PAGE}?view=month`);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('appointments-month-cell')).toBeNull();
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect((await screen.findAllByTestId('appointments-block')).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = renderInAppointments(<AppointmentsMonth />, URL);
     await waitFor(() =>

@@ -163,6 +163,7 @@ function ItemPickerCellOf({
     <ItemsPickerCell<InvoiceFormValues, InvoiceCatalogItem>
       {...row.bind(medical ? 'medicineId' : 'offeringId', row.label)}
       options={catalog.options}
+      failure={catalog.failure}
       selectedOptions={selected}
       placeholder={t(K.pickItem)}
       searchPlaceholder={t(medical ? K.selectMedicine : K.selectOffering)}

@@ -9,8 +9,12 @@ import { staffInitials } from '@/shared/api/app/users-contracts.ts';
 import { defaultBranchId } from '@/shared/app/app-branch.ts';
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import type { QuickFillItem } from '@/shared/components/QuickFillRow/index.ts';
-import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
+import {
+  RecordDrawer,
+  RecordDrawerPending,
+} from '@/shared/components/RecordDrawer/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { resetFormInPlace } from '@/shared/hooks/useEditingRecord/index.ts';
@@ -82,6 +86,8 @@ interface UserEditDrawerProps extends UserDrawerBaseProps {
   mode: 'edit';
   /** Undefined while the Team is still loading — the drawer shows its skeleton. */
   member: TeamMember | undefined;
+  /** The Team could not be read, so nor could the member: the drawer says why, with "Try again". */
+  failure?: LoadFailure | null;
   onSaved: () => void;
   /**
    * The footer's Delete: the room opens its delete confirm, which outlives
@@ -380,15 +386,31 @@ function UserDrawerSession(props: SessionProps) {
  * read-only — the person sets it on their own profile. Save never disables: an
  * empty Email opens step 1 with "Add their email". Without the right to write it
  * is view only. Every opening starts a fresh form; "Create & add another"
- * restarts it.
+ * restarts it. A member — or the clinic's roles, which both forms give — that
+ * cannot be read says why in the form's place, with "Try again".
  */
 export function UserDrawer(props: UserDrawerProps) {
+  const { t } = useTranslation(USERS_NS);
   const branches = useBranches();
   const roles = usePlatformRoles();
   const { session, restart } = useDrawerSession(props.open);
   // The form starts from what is known: a fresh one once the access, the branches and roles (a
   // new user's defaults) or the member (an edit) arrive.
   const ready = props.access.resolved && !branches.isPending && !roles.isPending;
+  const failure = (props.mode === 'edit' ? props.failure : null) ?? roles.failure;
+  if (failure) {
+    return (
+      <RecordDrawerPending
+        open={props.open}
+        onClose={props.onClose}
+        title={props.mode === 'create' ? t(K.title.create) : t(K.title.edit)}
+        recordLabel={t(USERS_KEYS.record)}
+        content={CONTENT_PROFILE}
+        failure={failure}
+        testId={USER_DRAWER_TEST_ID}
+      />
+    );
+  }
   const startsFrom = `${String(ready)}:${props.mode === 'edit' ? (props.member?.membershipId ?? '') : ''}`;
   return (
     <UserDrawerSession

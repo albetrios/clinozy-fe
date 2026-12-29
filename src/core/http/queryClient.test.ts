@@ -174,27 +174,18 @@ describe('queryClient', () => {
     expect(defaults.mutations?.retry).toBe(false);
   });
 
-  it('retry function skips 401 errors', () => {
-    const defaults = queryClient.getDefaultOptions();
-    const retryFn = defaults.queries?.retry as (count: number, error: unknown) => boolean;
-    expect(typeof retryFn).toBe('function');
-  });
-
-  it('a 4xx answer is not asked again; a 5xx or a dropped connection is, twice', () => {
+  it('never repeats what the fetch client answered: its retry budget is the only one (bug 75)', () => {
     const retryFn = queryClient.getDefaultOptions().queries?.retry as (
       count: number,
       error: unknown,
     ) => boolean;
-    const answer = (status: number) =>
-      new HttpError(`HTTP ${status}`, status, '/x', 'GET');
-
-    for (const status of [400, 401, 403, 404, 409, 422, 429]) {
-      expect(retryFn(0, answer(status))).toBe(false);
+    for (const status of [0, 400, 401, 403, 404, 409, 422, 429, 500, 503]) {
+      const answer = new HttpError(`HTTP ${status}`, status, '/x', 'GET');
+      expect(retryFn(0, answer)).toBe(false);
     }
-    expect(retryFn(0, answer(503))).toBe(true);
-    expect(retryFn(1, answer(500))).toBe(true);
-    expect(retryFn(2, answer(500))).toBe(false);
-    expect(retryFn(0, answer(0))).toBe(true);
+    // An error of another kind (a chunk that did not load) is worth two more tries.
+    expect(retryFn(1, new Error('other'))).toBe(true);
+    expect(retryFn(2, new Error('other'))).toBe(false);
   });
 
   // E-3: the tenancy layer hears the 403s that question the caller's access to the clinic.

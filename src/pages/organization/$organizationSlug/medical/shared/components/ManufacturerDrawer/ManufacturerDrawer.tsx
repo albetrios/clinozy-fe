@@ -23,6 +23,7 @@ import {
   RECORD_DRAWER_KEYS,
   RECORD_DRAWER_NS,
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
@@ -90,7 +91,12 @@ interface ManufacturerDrawerBaseProps {
 export type ManufacturerDrawerProps = ManufacturerDrawerBaseProps &
   (
     | { mode: 'create'; prefill?: { name?: string } }
-    | { mode: 'edit'; manufacturer: ManufacturerRow | undefined }
+    | {
+        mode: 'edit';
+        manufacturer: ManufacturerRow | undefined;
+        /** Why the record could not be read, shown in the skeleton's place. */
+        failure?: LoadFailure | null;
+      }
   );
 
 /** A new manufacturer: the typed name, lavender (`medical.md:213`), no connections. */
@@ -513,6 +519,7 @@ export function ManufacturerDrawer(props: ManufacturerDrawerProps) {
         sub={t(K.sub)}
         recordLabel={t(MEDICAL_DRAWER_KEYS.records.manufacturer)}
         content={CONTENT_PROFILE}
+        failure={props.failure}
         testId={testId}
       />
     );

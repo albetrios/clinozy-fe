@@ -660,6 +660,7 @@
   },
   "lists": {
     "loadError": "تعذّر تحميل هذه القائمة · انقطع الاتصال. يتم عرض آخر نسخة.",
+    "loadErrorServer": "تعذّر تحميل هذه القائمة. يتم عرض آخر نسخة.",
     "retry": "إعادة المحاولة"
   },
   "clock": {
@@ -720,16 +721,16 @@
       "contactThread": "جهة اتصال · دردشة فقط · بلا عميل محتمل"
     },
     "history": {
-      "appointment": "الموعد #{{seq}}",
+      "appointment": "الموعد \u2066#{{seq}}\u2069",
       "reminder": "تم إرسال التذكير",
-      "prescription": "الوصفة #{{seq}}",
+      "prescription": "الوصفة \u2066#{{seq}}\u2069",
       "session": "الجلسة {{session}}",
-      "invoice": "فاتورة {{type}} #{{seq}}",
+      "invoice": "فاتورة {{type}} \u2066#{{seq}}\u2069",
       "due": "{{amount}} مستحق",
       "paid": "مدفوعة",
       "received": "تم استلام {{amount}}",
       "refund": "استرداد {{amount}}",
-      "invoiceRef": "#{{seq}}",
+      "invoiceRef": "\u2066#{{seq}}\u2069",
       "checkIn": "متابعة",
       "score": "{{score}}/10",
       "after": "بعد {{context}}",
@@ -1228,6 +1229,10 @@
       "searchTreatments": "البحث في العلاجات",
       "common": "الأكثر استخدامًا",
       "fromOfferings": "من الخدمات",
+      "branch": "الفرع",
+      "pickBranch": "اختر فرعًا",
+      "branchClosed": "فرع مغلق",
+      "branchClosedHint": "هذا الفرع مغلق · اختر فرعًا آخر لنقل الزيارة",
       "doctor": "الطبيب",
       "pickDoctor": "اختر طبيبًا",
       "searchDoctors": "البحث عن الأطباء والمعالجين",
@@ -1507,9 +1512,9 @@
       "plan": "الخطة · {{name}}",
       "planQty": "الخطة · {{name}} ×{{count}}",
       "package": "باقة · {{name}}",
-      "repeat": "تكرار #{{seq}}",
+      "repeat": "تكرار \u2066#{{seq}}\u2069",
       "consultation": "استشارة جديدة · {{amount}}",
-      "rx": "من الوصفة #{{seq}}"
+      "rx": "من الوصفة \u2066#{{seq}}\u2069"
     },
     "save": {
       "clinic": "إنشاء فاتورة العيادة",
@@ -1536,28 +1541,28 @@
     },
     "toasts": {
       "created": {
-        "clinic": "أُنشئت فاتورة العيادة #{{seq}}",
-        "medical": "أُنشئت الفاتورة الطبية #{{seq}}",
-        "consultation": "أُنشئت فاتورة الاستشارة #{{seq}}"
+        "clinic": "أُنشئت فاتورة العيادة \u2066#{{seq}}\u2069",
+        "medical": "أُنشئت الفاتورة الطبية \u2066#{{seq}}\u2069",
+        "consultation": "أُنشئت فاتورة الاستشارة \u2066#{{seq}}\u2069"
       },
-      "copied": "نُسخت الفاتورة برقم #{{seq}}",
+      "copied": "نُسخت الفاتورة برقم \u2066#{{seq}}\u2069",
       "createdPlan_zero": "{{created}} · لم يُعلَّم أي بند من الاقتراحات",
       "createdPlan_one": "{{created}} · عُلّم بند واحد من الاقتراحات كمُفوتَر",
       "createdPlan_two": "{{created}} · عُلّم بندان من الاقتراحات كمُفوتَرين",
       "createdPlan_few": "{{created}} · عُلّمت {{count}} بنود من الاقتراحات كمُفوتَرة",
       "createdPlan_many": "{{created}} · عُلّم {{count}} بندًا من الاقتراحات كمُفوتَر",
       "createdPlan_other": "{{created}} · عُلّم {{count}} بند من الاقتراحات كمُفوتَر",
-      "saved": "حُفظت الفاتورة #{{seq}}",
-      "savedPlan": "حُفظت الفاتورة #{{seq}} · حُدّثت الاقتراحات",
+      "saved": "حُفظت الفاتورة \u2066#{{seq}}\u2069",
+      "savedPlan": "حُفظت الفاتورة \u2066#{{seq}}\u2069 · حُدّثت الاقتراحات",
       "promo": "طُبّق {{offer}} على {{offering}}",
       "rxUnmatched": "{{name}} غير موجود في قائمة الأدوية · أضفه من الإضافة السريعة",
-      "deleted": "حُذفت الفاتورة #{{seq}}"
+      "deleted": "حُذفت الفاتورة \u2066#{{seq}}\u2069"
     },
     "deleteTitle": "حذف هذه الفاتورة؟",
     "previewTitle": {
-      "clinic": "الفاتورة #{{seq}}",
-      "medical": "الفاتورة الطبية #{{seq}}",
-      "consultation": "فاتورة الاستشارة #{{seq}}"
+      "clinic": "الفاتورة \u2066#{{seq}}\u2069",
+      "medical": "الفاتورة الطبية \u2066#{{seq}}\u2069",
+      "consultation": "فاتورة الاستشارة \u2066#{{seq}}\u2069"
     },
     "record": "الفاتورة",
     "refusals": {

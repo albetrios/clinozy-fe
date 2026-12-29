@@ -188,8 +188,10 @@ write path for API calls.
   room, form and drawer chunk is fetched when first used and kept by the `app-assets` runtime
   cache. A renamed shell chunk fails the build; `tests/ci/app-shell-precache.policy.test.ts`
   pins the selection.
-- TanStack Query retries skip 401 (auth interceptor owns refresh); other failures
-  surface via `QueryBoundary` / `RetryError` on read paths.
+- One retry budget: the fetch client's. TanStack Query never repeats an error the client
+  answered (`HttpError`, any status), so a failed read is on screen after its four tries (~7 s);
+  it surfaces via a `LoadFailure` (`useRoomList`, `useListLoadError`, `queryFailure`),
+  `QueryBoundary` / `RetryError`.
 - Below that, `apiClient` retries idempotent requests (GET, HEAD, OPTIONS, PUT,
   DELETE) after a dropped connection or a 5xx, with exponential backoff (1 s, 2 s,
   4 s) that never undercuts a 5xx `Retry-After`: clinozy-be's 503s send 1 s (overload

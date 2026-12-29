@@ -19,7 +19,7 @@ Nothing sorts, no row opens, there is no create and no search — clinozy-be doe
 Item filter narrows them to one item. The footer counts the entries (`stockListSummary('movements', …)` →
 `estimated_total`, "20 entries"). On a phone the Item / party leads with the Change as its key. Filters: Item
 (one item, a searchable picker over the item catalogue — `stock_item_id`) · Type (all seven `type` values,
-fixed) · Created. A first read that fails shows the error in place with Retry; a later failure keeps the last
+fixed) · Created. A first read that fails says why in place with "Try again" (no button when the member's role does not open it); a later failure keeps the last
 copy with the rooms' list-error toast.
 
 "Revert" — a red row action for whoever may move stock (`stock_item:update`), on an entry neither reverted nor

@@ -10,10 +10,10 @@ import type { AppBranch, BranchInput, BranchSave } from './branches-contracts.ts
 
 /*
  * The Branches room's reads and writes on clinozy-be (KICKOFF §6.12 Branches, D6): every branch,
- * open and closed (`GET /app/branches?include_inactive=true`), a new one (`POST`, its team in the
- * same call), an edit (`PATCH`, closing one included — there is no delete) and who works there
- * (`PUT …/members`, the whole set). Kept apart from `branches-api.ts`, which the shell's branch
- * picker loads on every page: these load with the room.
+ * open and closed (`GET /app/branches?include_inactive=true`), a new one (`POST`) and an edit
+ * (`PATCH`, closing one included — there is no delete), each with its team in the same call. Kept
+ * apart from `branches-api.ts`, which the shell's branch picker loads on every page: these load
+ * with the room.
  */
 
 /**
@@ -130,55 +130,31 @@ function branchBody(input: BranchInput) {
   };
 }
 
-/** Who works at a branch now: the whole set (`PUT …/branches/:id/members`, `branch:update`). */
-export async function replaceBranchMembers(
-  branchId: string,
-  membershipIds: readonly string[],
-): Promise<void> {
-  await api.put('/app/branches/{branch_id}/members', {
-    params: { branch_id: branchId },
-    body: { membership_ids: [...membershipIds] },
-  });
-}
-
-/** Whether a branch's team differs from the one read. */
-function membersChanged(after: readonly string[], before: readonly string[]): boolean {
-  const known = new Set(before);
-  return after.length !== known.size || after.some((id) => !known.has(id));
-}
-
 /**
- * Save a branch (`users.md:179–198`; H:5220–5222). A new one is one `POST` (`branch:create`) with
- * its team (none named → its creator, D13); an edit writes its team first when it changed — a
- * default must work at the branch, and clinozy-be clears a default who no longer does — then its
- * fields (`PATCH`, `branch:update`, with `expected_updated_at`: `409 record_changed` when someone
- * saved first). A name another branch has is a 409 (`branchNameExists`); a broken rule a 400
- * naming its field.
+ * Save a branch (`users.md:179–198`; H:5220–5222) and, when its team is sent, who works there —
+ * one request, all of it or none (`membership_ids`). A new one is a `POST` (`branch:create`; no
+ * team named → its creator, D13), an edit a `PATCH` (`branch:update`, with `expected_updated_at`:
+ * `409 record_changed` when someone saved first). A name another branch has is a 409
+ * (`branchNameExists`), closing one with visits to come `409 branch_has_coming_visits`; a broken
+ * rule a 400 naming its field.
  */
 export async function saveBranch({
-  save: { branch, input, memberIds, memberIdsBefore },
+  save: { branch, input, memberIds },
   idempotencyKey,
 }: {
   save: BranchSave;
   idempotencyKey?: string;
 }): Promise<AppBranch> {
-  if (!branch) {
-    const response = await api.post('/app/branches', {
-      body: {
-        ...branchBody(input),
-        ...(memberIds ? { membership_ids: [...memberIds] } : {}),
-      },
-      idempotencyKey,
-    });
-    return toAppBranch(branchWire.parse(response.data));
-  }
-  if (memberIds && membersChanged(memberIds, memberIdsBefore ?? [])) {
-    await replaceBranchMembers(branch.id, memberIds);
-  }
-  const response = await api.patch('/app/branches/{branch_id}', {
-    params: { branch_id: branch.id },
-    body: { ...branchBody(input), expected_updated_at: branch.updatedAt },
-    idempotencyKey,
-  });
+  const body = {
+    ...branchBody(input),
+    ...(memberIds ? { membership_ids: [...memberIds] } : {}),
+  };
+  const response = branch
+    ? await api.patch('/app/branches/{branch_id}', {
+        params: { branch_id: branch.id },
+        body: { ...body, expected_updated_at: branch.updatedAt },
+        idempotencyKey,
+      })
+    : await api.post('/app/branches', { body, idempotencyKey });
   return toAppBranch(branchWire.parse(response.data));
 }

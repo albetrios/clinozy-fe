@@ -15,6 +15,7 @@ import {
   RecordDrawer,
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 
@@ -55,7 +56,12 @@ interface StockVendorDrawerBaseProps {
 export type StockVendorDrawerProps = StockVendorDrawerBaseProps &
   (
     | { mode: 'create'; prefill?: { name?: string } }
-    | { mode: 'edit'; vendor: StockVendorRow | undefined }
+    | {
+        mode: 'edit';
+        vendor: StockVendorRow | undefined;
+        /** Why the record could not be read, shown in the skeleton's place. */
+        failure?: LoadFailure | null;
+      }
   );
 
 /**
@@ -221,6 +227,7 @@ export function StockVendorDrawer(props: StockVendorDrawerProps) {
         sub={t(K.sub)}
         recordLabel={t(STOCK_DRAWER_KEYS.records.vendor)}
         content={CONTENT_PROFILE}
+        failure={props.failure}
         testId={testId}
       />
     );

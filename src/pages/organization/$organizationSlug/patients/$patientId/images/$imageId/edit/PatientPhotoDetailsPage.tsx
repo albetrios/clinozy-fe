@@ -38,6 +38,7 @@ import {
   PATIENT_PHOTOS_NS,
 } from '../../../shared/patient-photos.constants.ts';
 import type { PhotoAlbum } from '../../images.search.ts';
+import { PhotoUnread } from '../../shared/components/PhotoUnread/index.ts';
 import { useMissingPhoto } from '../../shared/hooks/useMissingPhoto/index.ts';
 import { usePhotoAccess } from '../../shared/hooks/usePhotoAccess/index.ts';
 import { usePhotoVisits } from '../../shared/hooks/usePhotoVisits/index.ts';
@@ -324,8 +325,10 @@ function PhotoDetailsForm({
  * checked-in or completed visits). "Save details" sends what changed with the
  * read's `updated_at` → "Photo details saved". Read-only without
  * `patient:update`. Closing goes back to the section with its album and filter.
+ * A photo that could not be read says why in the drawer, with "Try again".
  */
 export function PatientPhotoDetailsPage() {
+  const { t } = useTranslation(PATIENT_PHOTOS_NS);
   const { organizationSlug = '', imageId = '' } = useParams({ strict: false });
   const navigate = useNavigate();
   const { patientId } = usePatientFileContext();
@@ -340,7 +343,17 @@ export function PatientPhotoDetailsPage() {
       replace: true,
     });
   useMissingPhoto(imageId, read.error, close);
-  if (!(read.data && resolved)) return null;
+  if (!resolved) return null;
+  if (!read.data) {
+    return (
+      <PhotoUnread
+        read={read}
+        title={t(K.details.title)}
+        testId={manifest.testId}
+        onClose={close}
+      />
+    );
+  }
   return (
     <PhotoDetailsForm
       // A reload after a stale save starts the form again from the fresh read.

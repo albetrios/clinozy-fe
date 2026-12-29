@@ -8,6 +8,7 @@ import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDeferredRowRemoval } from '@/shared/hooks/useDeferredRowRemoval/index.ts';
 import {
@@ -15,7 +16,7 @@ import {
   useRoleDirectory,
 } from '@/shared/hooks/useRoleDirectory/index.ts';
 import { useDeleteRole, useUpdateRole } from '@/shared/hooks/useRoles/index.ts';
-import { useTeam } from '@/shared/hooks/useTeam/index.ts';
+import { usePlatformRoles, useTeam } from '@/shared/hooks/useTeam/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { notify, UNDO_TOAST_DURATION_MS } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -104,16 +105,28 @@ function useRoleAdmin(role: RoleSummary | null, directory: RoleDirectory) {
   };
 }
 
+/**
+ * Why the page has no roles — or no people — to show: the first of its two lists that failed with
+ * nothing read. Without the Team a role would read "nobody", and offer its delete.
+ */
+function useRolesFailure(): LoadFailure | null {
+  const roles = usePlatformRoles();
+  const team = useTeam();
+  return roles.failure ?? team.failure;
+}
+
 /** Everything the Roles page shows for the URL's role. */
 function useRolesScreen(selected: string | undefined) {
   const directory = useRoleDirectory();
   const team = useTeam();
+  const failure = useRolesFailure();
   const access = useAppAccess();
   const role = selectedRoleOf(directory.roles, selected);
   const admin = useRoleAdmin(role, directory);
   const writes = useRoleAccessWrites(role);
   const holders = role ? roleHolders(role.id, team.members) : [];
   return {
+    failure,
     directory,
     admin,
     writes,
@@ -148,16 +161,8 @@ function RolePane({
   onDelete: () => void;
   onBack: (() => void) | undefined;
 }) {
-  const { t } = useTranslation(ERRORS_NS);
   const { role, label, directory, writes } = screen;
-  if (writes.codesFailed) {
-    return (
-      <RetryError
-        message={t(ERRORS_KEYS.frontend.query.loadFailed)}
-        onRetry={writes.retryCodes}
-      />
-    );
-  }
+  if (writes.codesFailure) return <RetryError {...writes.codesFailure} />;
   const { codes } = writes;
   if (screen.loading || !role || codes === undefined) {
     return <SkeletonRows rows={9} label={label} className="p-4" />;
@@ -197,7 +202,8 @@ function RolePane({
  * pane at a time: the list fills the screen and tapping a role replaces it
  * with the page, which starts with "Back to roles" (component state, §5);
  * "New role" selects the new role but stays on the list (H:5187). Skeletons
- * in both panes while the roles, the Team and the role's codes load. Family
+ * in both panes while the roles, the Team and the role's codes load; when the
+ * roles or the Team cannot be read, why, across the card, with "Try again". Family
  * shared: the Roles page renders it, and so does the Team page behind a member
  * drawer opened from it (`?from=roles`).
  */
@@ -230,7 +236,12 @@ export function RolesAccess({ selected }: RolesAccessProps) {
           'grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(220px,264px)_minmax(0,1fr)]',
         )}
       >
-        {phone && pane === 'role' ? null : (
+        {screen.failure ? (
+          <div className="md:col-span-2">
+            <RetryError {...screen.failure} />
+          </div>
+        ) : null}
+        {screen.failure || (phone && pane === 'role') ? null : (
           <div className="flex min-h-0 flex-col md:border-e">
             {screen.loading ? (
               <SkeletonRows rows={7} label={t(USERS_KEYS.roles.label)} className="p-2" />
@@ -246,7 +257,7 @@ export function RolesAccess({ selected }: RolesAccessProps) {
             )}
           </div>
         )}
-        {phone && pane === 'list' ? null : (
+        {screen.failure || (phone && pane === 'list') ? null : (
           <div className="min-h-0 min-w-0 overflow-y-auto">
             <RolePane
               screen={screen}

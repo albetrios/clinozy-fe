@@ -459,6 +459,23 @@ describe('StockPurchaseDrawer (clinic-stock.md:142–157, 247–259)', () => {
     expect(screen.getByTestId(`${D}-step-items`)).toHaveAttribute('data-state', 'open');
   });
 
+  it('`?reorder=low` says why when the items cannot be read; "Try again" fills the lines', async () => {
+    const user = setup();
+    vi.mocked(fetchAllStockItems).mockRejectedValueOnce(new Error('offline'));
+    renderStockDrawer(
+      <StockPurchaseDrawer
+        mode="create"
+        prefill={{ reorder: 'low' }}
+        open
+        onClose={vi.fn()}
+      />,
+    );
+    const failure = await screen.findByTestId('retry-error');
+    expect(failure).toHaveTextContent('Could not load data.');
+    await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getAllByTestId(`${D}-lines-row`)).toHaveLength(2));
+  });
+
   it('edits a purchase: its lines as received, Paid the server’s; saves the bill’s details with its read', async () => {
     const user = setup();
     const onClose = vi.fn();

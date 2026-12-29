@@ -2,9 +2,7 @@ import { Outlet, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { roomFiltersOf, useRoomFilters } from '@/shared/components/RoomToolbar/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDataTableUrlState } from '@/shared/hooks/useDataTableUrlState/index.ts';
@@ -108,7 +106,11 @@ function MrDrawers({
     <>
       <MrDrawer
         {...(dialog.kind === 'record' && !visiting
-          ? { mode: 'edit' as const, mr: dialog.record }
+          ? {
+              mode: 'edit' as const,
+              mr: dialog.record,
+              failure: dialog.failure,
+            }
           : {
               mode: 'create' as const,
               prefill:
@@ -122,6 +124,7 @@ function MrDrawers({
         open={visiting}
         onClose={close}
         mr={dialog.kind === 'record' ? dialog.record : undefined}
+        failure={dialog.kind === 'record' ? dialog.failure : null}
       />
       <MedicalStackHost stack={stack} />
     </>
@@ -135,11 +138,10 @@ function MrDrawers({
  * visit the server marks overdue. A row opens Edit MR; "Log visit" opens Log
  * MR visit; Delete asks for a reason. No status edge. This page opens the MR
  * drawer for `create/` and `$mrId/edit/`, and Log MR visit for
- * `$mrId/visits/create/`. A first read that fails shows in place with Retry.
+ * `$mrId/visits/create/`. A first read that fails shows in place with "Try again".
  */
 export function MrsPage() {
   const { t } = useTranslation(MEDICAL_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
   const search = validateMedicalSearch(useSearch({ strict: false }));
   const params = mrParamsOf(search);
   const { patchSearch } = useDataTableUrlState(true);
@@ -156,7 +158,7 @@ export function MrsPage() {
   });
 
   const list = useMrList(params);
-  const { rows, loading } = useRoomList(list, TABLE_ID, mrFilterKey(params));
+  const { rows, loading, failure } = useRoomList(list, TABLE_ID, mrFilterKey(params));
   const summary = useMedicalSummary('mrs', mrSummaryParamsOf(params)).data;
   const table = useRoomTable({
     tableId: TABLE_ID,
@@ -165,7 +167,6 @@ export function MrsPage() {
     sort: search.sort,
     onSortChange: (sort) => patchSearch({ sort }),
   });
-  const failed = list.isError && rows.length === 0 && !loading;
 
   const keys = MEDICAL_KEYS.mrs;
 
@@ -176,28 +177,22 @@ export function MrsPage() {
         table={table}
         filters={{ fields: MR_FILTER_FIELDS, copy: {} }}
       />
-      {failed ? (
-        <RetryError
-          message={tErrors(ERRORS_KEYS.frontend.query.loadFailed)}
-          onRetry={list.refetch}
-        />
-      ) : (
-        <MedicalTable
-          tab="mrs"
-          table={table}
-          list={list}
-          loading={loading}
-          filtered={filters.count > 0}
-          onClearFilters={() => filters.apply({})}
-          emptyTitle={t(keys.empty)}
-          recordsLabel={t(keys.records)}
-          countLabel={summary ? t(keys.count, { count: summary.total }) : undefined}
-          minWidth={980}
-          onRowClick={(mr) => nav.mrEdit(mr.id)}
-          rowActions={rowActions}
-          exportName="mrs.csv"
-        />
-      )}
+      <MedicalTable
+        tab="mrs"
+        table={table}
+        list={list}
+        loading={loading}
+        failure={failure}
+        filtered={filters.count > 0}
+        onClearFilters={() => filters.apply({})}
+        emptyTitle={t(keys.empty)}
+        recordsLabel={t(keys.records)}
+        countLabel={summary ? t(keys.count, { count: summary.total }) : undefined}
+        minWidth={980}
+        onRowClick={(mr) => nav.mrEdit(mr.id)}
+        rowActions={rowActions}
+        exportName="mrs.csv"
+      />
       <MrDrawers dialog={dialog} close={close} stack={stack} />
       {confirm}
       <Outlet />

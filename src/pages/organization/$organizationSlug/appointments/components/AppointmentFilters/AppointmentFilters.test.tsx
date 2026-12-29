@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as AppointmentsApiModule from '@/shared/api/app/appointments-api.ts';
 import { fetchAppointmentDayCounts } from '@/shared/api/app/appointments-api.ts';
 import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
-import { saveMyPreferences } from '@/shared/api/app/preferences-api.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import {
@@ -19,6 +18,7 @@ import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 
 import {
   type AppointmentsWorld,
+  pickTestBranch,
   seededAppointmentsWorld,
 } from '../../__tests__/integration/appointments-test-data.ts';
 import {
@@ -162,7 +162,7 @@ describe('AppointmentFilters (appointments.md:103–117, 135–147)', () => {
   });
 
   it('dots each day by its bookings from the month’s day counts — every doctor and status, the header’s branches', async () => {
-    await saveMyPreferences({ branchFilter: [TEST_BRANCH_ID] });
+    await pickTestBranch();
     world.counts = [
       // Seven live bookings (the cancelled one holds no slot): two dots.
       dayCount('2026-10-09', { scheduled: 4, confirmed: 3, cancelled: 2 }),
@@ -183,6 +183,15 @@ describe('AppointmentFilters (appointments.md:103–117, 135–147)', () => {
     expect(dotsOf('2026-10-12')).toBe(1);
     expect(dotsOf('2026-10-10')).toBe(0);
     expect(dayOf(panel, '2026-10-10')).toHaveAccessibleName('2026-10-10 · 0 booked');
+  });
+
+  it('claims no number for a day whose counts could not be read', async () => {
+    vi.mocked(fetchAppointmentDayCounts).mockRejectedValue(
+      new Error('connection dropped'),
+    );
+    const { panel } = await open();
+    await waitFor(() => expect(fetchAppointmentDayCounts).toHaveBeenCalled());
+    expect(dayOf(panel, '2026-10-09')).toHaveAccessibleName('2026-10-09');
   });
 
   it('picks the Agenda’s one day on the calendar; a second press clears it', async () => {

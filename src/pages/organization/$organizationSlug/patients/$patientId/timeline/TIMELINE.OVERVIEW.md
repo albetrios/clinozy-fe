@@ -18,7 +18,7 @@ activity. The
   file's Add-to-record item, for a member who may — `../shared/hooks/usePatientFileActions/`)
   and "Open <card>" (its section, when viewable). A card shows only for a member whose codes
   read it — its section's (`viewable`), `contact_activity:read` for Team notes — so no read is
-  refused; each says in place while it loads (bars), when its read failed (Retry) and when it
+  refused; each says in place while it loads (bars), why its read failed ("Try again") and when it
   holds nothing — a dashed slot in its section's tone filling the card, with its 32px tile and
   its line, and the card's add on it ("Book", "New prescription", …) for a member who may
   (D10). Clinical: the four lists as panels — dot, name, count, the chips wrapping to two lines,
@@ -124,7 +124,7 @@ one lazy module (`../patient-id.sections.ts`).
 | `timeline.constants.ts`                            | `TIMELINE_KEYS` (the file's own words reused where they are the same), the cards and tones, test ids.                                                                                                                                                                          |
 | `PatientTimelinePage.tsx`                          | The section: no header, the bento, then the activity timeline — or the visit flow on `?visit=open`.                                                                                                                                                                            |
 | `components/OverviewBento/OverviewBento.tsx`       | The rows and what each card opens, adds and does.                                                                                                                                                                                                                              |
-| `components/OverviewBento/bento-card.tsx`          | A card's frame — head, "New …", "Open" — its rows, outline actions and its read in place (bars, Retry, the empty slot).                                                                                                                                                        |
+| `components/OverviewBento/bento-card.tsx`          | A card's frame — head, "New …", "Open" — its rows, outline actions and its read in place (bars, why it failed, the empty slot).                                                                                                                                                |
 | `components/OverviewBento/bento-read.ts`           | A query's flags as a card reads them (`BentoRead`).                                                                                                                                                                                                                            |
 | `components/OverviewBento/bento-clinical.tsx`      | Clinical: the smart note and the four lists.                                                                                                                                                                                                                                   |
 | `components/OverviewBento/bento-care.tsx`          | Visits, Packages, Prescriptions, Treatments.                                                                                                                                                                                                                                   |

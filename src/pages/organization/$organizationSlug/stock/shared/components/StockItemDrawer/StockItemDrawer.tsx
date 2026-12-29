@@ -14,6 +14,7 @@ import {
   RecordDrawer,
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useEditingRecord } from '@/shared/hooks/useEditingRecord/index.ts';
@@ -79,7 +80,12 @@ interface StockItemDrawerBaseProps {
 export type StockItemDrawerProps = StockItemDrawerBaseProps &
   (
     | { mode: 'create'; prefill?: { name?: string } }
-    | { mode: 'edit'; item: StockItemRow | undefined }
+    | {
+        mode: 'edit';
+        item: StockItemRow | undefined;
+        /** Why the record could not be read, shown in the skeleton's place. */
+        failure?: LoadFailure | null;
+      }
   );
 
 /** The step that holds a field the save stopped on. */
@@ -331,6 +337,7 @@ export function StockItemDrawer(props: StockItemDrawerProps) {
         sub={t(K.sub)}
         recordLabel={t(STOCK_DRAWER_KEYS.records.item)}
         content={CONTENT_PROFILE}
+        failure={props.failure}
         testId={testId}
       />
     );

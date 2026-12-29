@@ -197,8 +197,8 @@ describe('useBranchSave — the branch drawer’s save', () => {
       expect(onDone).toHaveBeenCalledWith({ kind: 'saved', name: 'Vesu West' });
     });
 
-    describe('a changed team (written first: a default must work at the branch)', () => {
-      /** clinozy-be: a team write clears a default who left, which moves the branch's stamp. */
+    describe('a changed team (in the branch’s own request)', () => {
+      /** clinozy-be: a branch and its team, written together or not at all. */
       const server = (team: string[]) => {
         const state = {
           team,
@@ -206,13 +206,9 @@ describe('useBranchSave — the branch drawer’s save', () => {
           invited: [] as string[],
           branch: {} as Record<string, unknown>,
         };
+        const row = () => branchWireRow({ updated_at: state.stamp, ...state.branch });
         vi.mocked(api.get).mockImplementation((path: string) =>
-          Promise.resolve({
-            data:
-              path === '/app/branches'
-                ? [branchWireRow({ updated_at: state.stamp, ...state.branch })]
-                : [],
-          } as never),
+          Promise.resolve({ data: path === '/app/branches' ? [row()] : [] } as never),
         );
         vi.mocked(fetchAllMembers).mockImplementation(async () =>
           state.team.map(
@@ -224,49 +220,57 @@ describe('useBranchSave — the branch drawer’s save', () => {
               }) as unknown as Member,
           ),
         );
-        vi.mocked(api.put).mockImplementation((async (
+        vi.mocked(api.patch).mockImplementation((async (
           _path: string,
-          { body }: { body: { membership_ids: string[] } },
+          { body }: { body: Record<string, unknown> & { membership_ids?: string[] } },
         ) => {
-          state.team = body.membership_ids;
+          const { membership_ids, expected_updated_at, ...fields } = body;
+          if (expected_updated_at !== state.stamp) {
+            throw refusal(409, { reason: 'record_changed' });
+          }
+          state.team = membership_ids ?? state.team;
+          state.branch = fields;
           state.stamp = LATER;
-          return { data: undefined };
+          return { data: row() };
         }) as never);
-        vi.mocked(api.patch).mockResolvedValue({ data: branchWireRow() } as never);
         return state;
       };
-      const change = () => {
+      const change = (before = [NISHA], after = [ARJUN]) => {
         const branch = appBranch();
-        return render({
-          branch,
-          values: branchFormOf(branch, [ARJUN]),
-          before: [NISHA],
-        });
+        return render({ branch, values: branchFormOf(branch, after), before });
+      };
+      /** The next save lands, and its answer is lost on the way back. */
+      const loseNextAnswer = () => {
+        const landed = vi.mocked(api.patch).getMockImplementation();
+        vi.mocked(api.patch).mockImplementationOnce((async (...args: [never, never]) => {
+          await landed?.(...args);
+          throw new HttpError('Failed to fetch', 0, '/app/branches', 'PATCH');
+        }) as never);
       };
 
-      it('writes the whole set, then the branch against its new version', async () => {
-        server([NISHA]);
+      it('sends the whole set with the branch, against the version read', async () => {
+        const state = server([NISHA]);
         const { result, onDone } = change();
 
         await act(() => result.current.drawer.save());
 
-        expect(api.put).toHaveBeenCalledExactlyOnceWith(
-          '/app/branches/{branch_id}/members',
-          { params: { branch_id: TEST_BRANCH_ID }, body: { membership_ids: [ARJUN] } },
-        );
+        expect(api.put).not.toHaveBeenCalled();
         expect(vi.mocked(api.patch).mock.lastCall?.[1]).toMatchObject({
-          body: { expected_updated_at: LATER },
+          body: {
+            membership_ids: [ARJUN],
+            expected_updated_at: '2026-09-02T05:00:00.000Z',
+          },
         });
+        expect(state.team).toEqual([ARJUN]);
         expect(onDone).toHaveBeenCalledOnce();
       });
 
-      it('writes nothing over a team someone else changed meanwhile, and offers Reload', async () => {
+      it('sends nothing over a team someone else changed meanwhile, and offers Reload', async () => {
         server([NISHA, 'mem_other0000000000000000']);
         const { result } = change();
 
         await act(() => result.current.drawer.save());
 
-        expect(api.put).not.toHaveBeenCalled();
         expect(api.patch).not.toHaveBeenCalled();
         expect(notifyMock.error.mock.lastCall?.[1].action.label).toBe('Reload');
       });
@@ -278,44 +282,41 @@ describe('useBranchSave — the branch drawer’s save', () => {
 
         await act(() => result.current.drawer.save());
 
-        expect(vi.mocked(api.put).mock.lastCall?.[1]).toMatchObject({
-          body: { membership_ids: [ARJUN, 'mem_invited00000000000000'] },
-        });
+        expect(state.team).toEqual([ARJUN, 'mem_invited00000000000000']);
         expect(onDone).toHaveBeenCalledOnce();
       });
 
-      it('a retry after a lost team answer never saves over a colleague’s change', async () => {
+      it('a save whose answer was lost and that landed is not sent again', async () => {
         const state = server([NISHA]);
-        const landed = vi.mocked(api.put).getMockImplementation();
-        vi.mocked(api.put).mockImplementationOnce((async (...args: [never, never]) => {
-          await landed?.(...args);
-          throw new HttpError('Failed to fetch', 0, '/app/branches', 'PUT');
-        }) as never);
-        const { result } = change();
+        loseNextAnswer();
+        const { result, onDone } = change();
 
         await act(() => result.current.drawer.save());
         expect(result.current.drawer.saveState).toBe('unsure');
-        state.branch = { phone: '+919000000009' };
         await act(() => result.current.drawer.save());
 
-        expect(api.patch).not.toHaveBeenCalled();
+        expect(state.team).toEqual([ARJUN]);
+        expect(api.patch).toHaveBeenCalledOnce();
+        expect(onDone).toHaveBeenCalledWith({ kind: 'saved', name: 'Vesu' });
+      });
+
+      it('a retry after a lost answer never saves over a colleague’s change', async () => {
+        const state = server([NISHA]);
+        loseNextAnswer();
+        const { result } = change();
+
+        await act(() => result.current.drawer.save());
+        state.branch = { ...state.branch, phone: '+919000000009' };
+        await act(() => result.current.drawer.save());
+
+        expect(api.patch).toHaveBeenCalledOnce();
         expect(notifyMock.error.mock.lastCall?.[1].action.label).toBe('Reload');
       });
 
       it('a team put back after a lost answer is written back, never taken for unchanged', async () => {
         const state = server([NISHA, ARJUN]);
-        const landed = vi.mocked(api.put).getMockImplementation();
-        vi.mocked(api.put).mockImplementationOnce((async (...args: [never, never]) => {
-          await landed?.(...args);
-          throw new HttpError('Failed to fetch', 0, '/app/branches', 'PUT');
-        }) as never);
-        const branch = appBranch();
-        const form = branchFormOf(branch, [NISHA]);
-        const { result, onDone } = render({
-          branch,
-          values: form,
-          before: [NISHA, ARJUN],
-        });
+        loseNextAnswer();
+        const { result, onDone } = change([NISHA, ARJUN], [NISHA]);
 
         await act(() => result.current.drawer.save());
         expect(state.team).toEqual([NISHA]);
@@ -336,26 +337,25 @@ describe('useBranchSave — the branch drawer’s save', () => {
           const { result } = change();
           await act(() => result.current.drawer.save());
           expect(result.current.drawer.saveState).toBe('failed');
-          expect(api.put).not.toHaveBeenCalled();
+          expect(api.patch).not.toHaveBeenCalled();
         } finally {
           onlineManager.setOnline(true);
         }
       });
 
-      it('a retry after the branch part failed sends only that part', async () => {
-        server([NISHA]);
+      it('a save the server failed changed nothing: "Not saved", and the retry sends it all', async () => {
+        const state = server([NISHA]);
         vi.mocked(api.patch).mockRejectedValueOnce(
-          refusal(503, { type: 'service_error' }),
+          refusal(500, { type: 'service_error' }),
         );
         const { result, onDone } = change();
 
         await act(() => result.current.drawer.save());
-        // The team is in place, so "Not saved" would be untrue.
-        expect(result.current.drawer.saveState).toBe('unsure');
+        expect(result.current.drawer.saveState).toBe('failed');
+        expect(state.team).toEqual([NISHA]);
         await act(() => result.current.drawer.save());
 
-        expect(api.put).toHaveBeenCalledOnce();
-        expect(api.patch).toHaveBeenCalledTimes(2);
+        expect(state.team).toEqual([ARJUN]);
         expect(onDone).toHaveBeenCalledOnce();
       });
     });

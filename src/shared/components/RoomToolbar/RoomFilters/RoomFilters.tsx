@@ -484,9 +484,20 @@ function PersonRow({
         selected={picked}
       />
       <span className="flex min-w-0 flex-col leading-[1.25]">
-        <span className="text-body truncate font-medium">{person.name}</span>
+        {/* Each line in its own direction: a vendor's phone stays whole right to left. */}
+        <span
+          dir="auto"
+          className="text-body truncate [text-align:match-parent] font-medium"
+        >
+          {person.name}
+        </span>
         {/* The space keeps the name and the role apart in the accessible name. */}{' '}
-        <span className="text-micro text-muted-foreground truncate">{person.role}</span>
+        <span
+          dir="auto"
+          className="text-micro text-muted-foreground truncate [text-align:match-parent]"
+        >
+          {person.role}
+        </span>
       </span>
       <span
         aria-hidden="true"

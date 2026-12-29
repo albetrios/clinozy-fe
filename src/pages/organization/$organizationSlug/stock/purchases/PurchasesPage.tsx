@@ -2,10 +2,8 @@ import { Outlet, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
 import {
   automaticSection,
   type RoomFilterPerson,
@@ -193,11 +191,10 @@ function usePurchaseRowActions() {
  * page opens the Purchase drawer for `create/` — `?reorder=low` presets
  * "Reorder low items" — and `$purchaseId/edit/`, with a vendor or an item
  * stacked on it; Delete asks for a reason, on an unpaid purchase only. A
- * first read that fails shows the error in place, with Retry.
+ * first read that fails shows the error in place, with "Try again".
  */
 export function PurchasesPage() {
   const { t } = useTranslation(STOCK_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
   const search = validateStockSearch(useSearch({ strict: false }));
   const params = purchaseParamsOf(search);
   const { patchSearch } = useDataTableUrlState(true);
@@ -215,7 +212,11 @@ export function PurchasesPage() {
   });
 
   const list = useStockPurchaseList(params);
-  const { rows, loading } = useRoomList(list, TABLE_ID, purchaseFilterKey(params));
+  const { rows, loading, failure } = useRoomList(
+    list,
+    TABLE_ID,
+    purchaseFilterKey(params),
+  );
   const countLabel = useCountLabel(useStockSummary('purchases', params).data);
   const table = useRoomTable({
     tableId: TABLE_ID,
@@ -224,37 +225,34 @@ export function PurchasesPage() {
     sort: search.sort,
     onSortChange: (sort) => patchSearch({ sort }),
   });
-  const failed = list.isError && rows.length === 0 && !loading;
 
   return (
     <section data-testid="stock-purchases-page" className="flex min-h-0 flex-1 flex-col">
       <StockToolbar tab="purchases" table={table} filters={{ fields, copy }} />
-      {failed ? (
-        <RetryError
-          message={tErrors(ERRORS_KEYS.frontend.query.loadFailed)}
-          onRetry={list.refetch}
-        />
-      ) : (
-        <StockTable
-          tab="purchases"
-          table={table}
-          list={list}
-          loading={loading}
-          filtered={filters.count > 0}
-          onClearFilters={() => filters.apply({})}
-          emptyTitle={t(STOCK_KEYS.empty.stock)}
-          recordsLabel={t(STOCK_KEYS.purchases.records)}
-          countLabel={countLabel}
-          minWidth={1000}
-          onRowClick={(purchase) => nav.purchaseEdit(purchase.id)}
-          rowTone={(purchase) => STOCK_PURCHASE_STATUS_TONES[purchase.status]}
-          rowActions={rowActions}
-          exportName="clinic-stock-purchases.csv"
-        />
-      )}
+      <StockTable
+        tab="purchases"
+        table={table}
+        list={list}
+        loading={loading}
+        failure={failure}
+        filtered={filters.count > 0}
+        onClearFilters={() => filters.apply({})}
+        emptyTitle={t(STOCK_KEYS.empty.stock)}
+        recordsLabel={t(STOCK_KEYS.purchases.records)}
+        countLabel={countLabel}
+        minWidth={1000}
+        onRowClick={(purchase) => nav.purchaseEdit(purchase.id)}
+        rowTone={(purchase) => STOCK_PURCHASE_STATUS_TONES[purchase.status]}
+        rowActions={rowActions}
+        exportName="clinic-stock-purchases.csv"
+      />
       <StockPurchaseDrawer
         {...(dialog.kind === 'record'
-          ? { mode: 'edit' as const, purchase: dialog.record }
+          ? {
+              mode: 'edit' as const,
+              purchase: dialog.record,
+              failure: dialog.failure,
+            }
           : {
               mode: 'create' as const,
               prefill:

@@ -136,7 +136,7 @@ export function AppointmentsDay() {
   };
 
   return (
-    <CalendarCard view="day">
+    <CalendarCard view="day" failure={read.failure}>
       <div
         style={{ '--rail-height': `${railHeight(rail)}px` } as CSSProperties}
         className="min-h-0 flex-1 overflow-auto px-3 pb-3"

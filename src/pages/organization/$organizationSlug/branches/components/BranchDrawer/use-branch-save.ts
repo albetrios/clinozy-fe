@@ -5,18 +5,13 @@ import { useTranslation } from 'react-i18next';
 
 import { readNow } from '@/core/http/queryClient.ts';
 import type { Role } from '@/shared/api/app/app-schema.ts';
-import type { AppBranch } from '@/shared/api/app/branches-contracts.ts';
-import {
-  branchListKey,
-  fetchBranches,
-  replaceBranchMembers,
-} from '@/shared/api/app/branches-manage-api.ts';
+import type { AppBranch, BranchInput } from '@/shared/api/app/branches-contracts.ts';
+import { branchListKey, fetchBranches } from '@/shared/api/app/branches-manage-api.ts';
 import { fetchAllMembers } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
 import {
-  afterPartlySaved,
   beforeAnythingSaved,
   HttpError,
   isOutcomeUnknown,
@@ -43,6 +38,9 @@ import {
 } from './branch-form.ts';
 
 const K = BRANCHES_KEYS.drawer;
+
+/** clinozy-be refuses to close a branch that still has scheduled or confirmed visits to come. */
+const COMING_VISITS = 'branch_has_coming_visits';
 
 /** The form's own fields (the defaults sit together on step 3). */
 type BranchField = keyof BranchFormValues;
@@ -89,40 +87,9 @@ const SERVER_FIELDS: Readonly<Record<string, BranchField>> = {
   defaultPharmacistMembershipId: 'defaults',
 };
 
-/** Whether two teams are the same people, in any order. */
-const sameTeam = (a: readonly string[], b: readonly string[]) =>
+/** Whether two teams (or two weeks) hold the same entries, in any order. */
+const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id) => b.includes(id));
-
-/** The default people, by the branch's own fields. */
-const DEFAULT_FIELDS = [
-  'defaultDoctorId',
-  'defaultDeskId',
-  'defaultTherapistId',
-  'defaultPharmacistId',
-] as const;
-
-/** The branch as a write of this team leaves it: a default who is not on it is cleared. */
-const afterTeamWrite = (branch: AppBranch, teamIds: readonly string[]): AppBranch => {
-  const next = { ...branch };
-  for (const field of DEFAULT_FIELDS) {
-    const id = next[field];
-    if (id !== null && !teamIds.includes(id)) next[field] = null;
-  }
-  return next;
-};
-
-/**
- * Whether a later read of a branch differs from `before` only by its own team's write: its
- * version may have moved, and nothing else.
- */
-const isAfterTeamWrite = (before: EditedBranch, after: EditedBranch) => {
-  const expected = afterTeamWrite(before.branch, [
-    ...after.teamIds,
-    ...(after.awayIds ?? []),
-  ]);
-  const said = (branch: AppBranch) => JSON.stringify({ ...branch, updatedAt: '' });
-  return said(after.branch) === said(expected);
-};
 
 /** Someone else changed the branch or its team since the form read them: nothing is written. */
 const branchChanged = () =>
@@ -130,14 +97,17 @@ const branchChanged = () =>
     error: { reason: 'record_changed' },
   });
 
-/** What a save ended with: a branch added, or one saved — by its name. */
+/**
+ * What a save ended with: a branch added, or one saved — by its name. `rowsLeft`: the branch is
+ * saved, a row typed under "Places & days" was refused and still holds its text.
+ */
 export type BranchSaveOutcome =
-  { kind: 'added'; name: string } | { kind: 'saved'; name: string };
+  { kind: 'added'; name: string } | { kind: 'saved'; name: string; rowsLeft?: boolean };
 
 /** The branch an edit saves against, with who works there — both as the form last read them. */
 export interface EditedBranch {
   branch: AppBranch;
-  /** The team is written only when the form's differs from it. */
+  /** The team is sent only when the form's differs from it. */
   teamIds: readonly string[];
   /**
    * Invited and suspended people who work here: the form lists only who is active, and a team
@@ -158,6 +128,13 @@ export interface UseBranchSaveOptions {
   /** Open a step — the one holding the field a check or the server named. */
   onStep: (stepId: BranchDrawerStepId) => void;
   onDone: (outcome: BranchSaveOutcome) => void;
+  /** The rows typed under "Places & days" and not added: saved with the branch, after it. */
+  rows?: {
+    dirty: boolean;
+    /** A row is half filled: it was shown where it is, and nothing is saved. */
+    holdBack: () => boolean | Promise<boolean>;
+    save: () => Promise<boolean>;
+  };
 }
 
 /**
@@ -196,87 +173,81 @@ const readEditedBranch =
     },
   });
 
-/** Whether anyone else changed the branch or its team between two reads of this form. */
-function changedElsewhere(
-  known: EditedBranch,
-  now: EditedBranch,
-  ownTeamLanded: boolean,
-) {
-  if (ownTeamLanded) return !isAfterTeamWrite(known, now);
+/** What an edit sent, to tell later whether it landed. */
+interface SentEdit {
+  input: BranchInput;
+  teamIds: readonly string[];
+}
+
+/** Whether a later read of the branch holds what an edit sent. */
+function holds({ branch, teamIds }: EditedBranch, sent: SentEdit): boolean {
+  const { workingDays, state, ...fields } = sent.input;
   return (
-    now.branch.updatedAt !== known.branch.updatedAt ||
-    !sameTeam(now.teamIds, known.teamIds)
+    sameSet(teamIds, sent.teamIds) &&
+    sameSet(branch.workingDays, workingDays) &&
+    // An empty State is not sent.
+    (state === '' || branch.state === state) &&
+    Object.entries(fields).every(
+      ([field, value]) => branch[field as keyof typeof fields] === value,
+    )
   );
 }
 
 /**
- * The team half of an edit, written before the branch — a default must work there. `save` answers
- * the branch as it then is: clinozy-be clears a default who left, which moves the branch's own
- * `updated_at`. A change by anyone else is refused before anything more is written.
+ * An edit of a branch, its team in the same request — all of it or none. Before a team is sent,
+ * the branch and its team are read again: the team is a whole set, so a colleague's change of it
+ * is refused rather than overwritten, and the invited and paused people the form does not list
+ * stay on it. After a save whose answer never came the same read says whether it landed: then
+ * there is nothing left to send, or the next change goes against what it left.
  */
-function useTeamFirst() {
+function useEditSave() {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationStore((state) => state.organizationId);
-  /** The branch as last read here, a retry's start, and whether this form wrote its team. */
-  const last = useRef<{ from: EditedBranch; now: EditedBranch; wrote: boolean }>(null);
-  /** A team sent whose answer is not known: the next try finds out whether it landed. */
-  const unconfirmed = useRef<{ from: EditedBranch; teamIds: readonly string[] }>(null);
+  const saveBranch = useSaveBranch({ creating: false });
+  /** The branch this form's saves now go against, once one of them has landed. */
+  const base = useRef<{ from: EditedBranch; now: EditedBranch }>(null);
+  const unanswered = useRef<SentEdit>(null);
 
-  const lastOf = (from: EditedBranch) =>
-    last.current?.from === from ? last.current : { from, now: from, wrote: false };
-  const sentOf = (from: EditedBranch) =>
-    unconfirmed.current?.from === from ? unconfirmed.current.teamIds : null;
-  const readAgain = ({ now }: { now: EditedBranch }) =>
-    readEditedBranch(queryClient)(now, organizationId).queryFn();
-
-  /** Read the branch again, settling whether a lost team write landed. */
-  const refresh = async (from: EditedBranch) => {
-    const known = lastOf(from);
-    const sent = sentOf(from);
+  /** The branch to save against; `landed` when the unanswered save was this very one. */
+  const settle = async (from: EditedBranch, sent: SentEdit) => {
+    const known = base.current?.from === from ? base.current.now : from;
+    const lost = unanswered.current;
+    if (!lost && sameSet(sent.teamIds, known.teamIds)) return { now: known };
     let now: EditedBranch;
     try {
-      now = await readAgain(known);
+      now = await readEditedBranch(queryClient)(known, organizationId).queryFn();
     } catch (error) {
-      throw sent || known.wrote ? error : beforeAnythingSaved(error);
+      throw lost ? error : beforeAnythingSaved(error);
     }
-    const landed = sent !== null && sameTeam(now.teamIds, sent);
-    if (changedElsewhere(known.now, now, landed)) throw branchChanged();
-    unconfirmed.current = null;
-    last.current = { from, now, wrote: known.wrote || landed };
-    return now;
+    const untouched =
+      now.branch.updatedAt === known.branch.updatedAt &&
+      sameSet(now.teamIds, known.teamIds);
+    if (untouched) return { now };
+    if (!(lost && holds(now, lost))) throw branchChanged();
+    unanswered.current = null;
+    base.current = { from, now };
+    return { now, landed: holds(now, sent) };
   };
 
-  const write = async (
-    from: EditedBranch,
-    before: EditedBranch,
-    teamIds: readonly string[],
-  ) => {
-    unconfirmed.current = { from, teamIds };
+  return async (from: EditedBranch, sent: SentEdit): Promise<EditedBranch> => {
+    const { now, landed } = await settle(from, sent);
+    if (landed) return now;
+    const teamChanged = !sameSet(sent.teamIds, now.teamIds);
     try {
-      await replaceBranchMembers(before.branch.id, [
-        ...new Set([...teamIds, ...(before.awayIds ?? [])]),
-      ]);
+      const branch = await saveBranch.mutateAsync({
+        branch: now.branch,
+        input: sent.input,
+        ...(teamChanged
+          ? { memberIds: [...new Set([...sent.teamIds, ...(now.awayIds ?? [])])] }
+          : {}),
+      });
+      unanswered.current = null;
+      base.current = { from, now: { ...now, branch, teamIds: sent.teamIds } };
+      return base.current.now;
     } catch (error) {
-      if (!isOutcomeUnknown(error)) unconfirmed.current = null;
+      if (isOutcomeUnknown(error)) unanswered.current = sent;
       throw error;
     }
-    const now = await readAgain({ now: before });
-    if (!sameTeam(now.teamIds, teamIds) || changedElsewhere(before, now, true)) {
-      throw branchChanged();
-    }
-    unconfirmed.current = null;
-    last.current = { from, now, wrote: true };
-    return now;
-  };
-
-  return {
-    save: async (from: EditedBranch, teamIds: readonly string[]) => {
-      const known = lastOf(from).now;
-      if (!sentOf(from) && sameTeam(teamIds, known.teamIds)) return known;
-      const now = await refresh(from);
-      return sameTeam(now.teamIds, teamIds) ? now : write(from, now, teamIds);
-    },
-    wrote: (from: EditedBranch) => lastOf(from).wrote,
   };
 }
 
@@ -284,13 +255,14 @@ function useTeamFirst() {
  * The branch drawer's save on the shared drawer save (KICKOFF §6.12 Branch
  * drawer, §6.0 States): checks first — a six-digit PIN code, a phone of ten
  * digits, an email that reads as one — then `saveBranch`. "A branch called Vesu
- * already exists" (409) outlines Name; someone else's save
+ * already exists" (409) outlines Name; closing a branch with visits to come (409
+ * `branch_has_coming_visits`) says how many at Status; someone else's save
  * first (409 `record_changed`) offers Reload; a refused field opens its step; a
  * dropped connection keeps the draft with "Retry save". The save goes against the branch the form
- * was read from, never a copy refreshed behind it. The team is one whole set the server takes
- * without a version, so it is read again first: a branch or team someone changed meanwhile is
- * refused here, before anything is written. One toast on success:
- * "Vesu branch added" / "Vesu saved".
+ * was read from, never a copy refreshed behind it, and takes the team along ({@link useEditSave}):
+ * refused, it changes nothing. What was typed under "Places & days" and not added is saved once
+ * the branch is; a row refused then keeps the drawer open on the saved branch. One toast on
+ * success: "Vesu branch added" / "Vesu saved".
  */
 export function useBranchSave({
   form,
@@ -299,23 +271,46 @@ export function useBranchSave({
   presetOf,
   onStep,
   onDone,
+  rows,
 }: UseBranchSaveOptions) {
   const { t } = useTranslation(BRANCHES_NS);
   const queryClient = useQueryClient();
-  const saveBranch = useSaveBranch({ creating: opened === null });
-  const { record: edited, reload } = useEditingRecord({
+  const addBranch = useSaveBranch({ creating: true });
+  const saveEdit = useEditSave();
+  const {
+    record: edited,
+    reload,
+    accept,
+  } = useEditingRecord({
     record: opened,
     form,
     formOf: ({ branch, teamIds }) => branchFormOf(branch, teamIds),
     read: readEditedBranch(queryClient),
   });
+  /** The form as a save left it when only its rows were refused: the next one sends the rows alone. */
+  const savedForm = useRef<string>(null);
 
-  const teamFirst = useTeamFirst();
+  /** The edit, then its typed rows. */
+  const writeEdit = async (from: EditedBranch, sent: SentEdit) => {
+    let name = from.branch.name;
+    if (savedForm.current !== JSON.stringify(form.getValues())) {
+      savedForm.current = null;
+      const saved = await saveEdit(from, sent);
+      ({ name } = saved.branch);
+      if (rows?.dirty) {
+        accept(saved);
+        savedForm.current = JSON.stringify(form.getValues());
+      }
+    }
+    const rowsLeft = rows?.dirty === true && !(await rows.save());
+    return { kind: 'saved', name, ...(rowsLeft && { rowsLeft }) } as const;
+  };
 
   return useDrawerSave<BranchFormValues, BranchSaveOutcome>({
     form,
     fieldOrder: FIELD_ORDER,
     serverFields: SERVER_FIELDS,
+    holdBack: rows?.holdBack,
     check: (values) => {
       if (isBranchPinIncomplete(values.pin)) {
         return { fields: ['pin'], message: t(K.pinInvalid) };
@@ -334,8 +329,14 @@ export function useBranchSave({
     onConflict: (error) => {
       // clinozy-be names a taken branch name with no reason (the save never sends `is_main`, so
       // a second main branch can't happen); anything else that conflicts says why.
-      if (apiErrorReason(error)) {
-        notify.warning(mapApiError(error));
+      const reason = apiErrorReason(error);
+      if (reason) {
+        const words = mapApiError(error);
+        if (reason === COMING_VISITS) {
+          form.setError('active', { type: 'server', message: words });
+          onStep('place');
+        }
+        notify.warning(words);
         return;
       }
       const message = t(K.duplicate, { name: form.getValues('name').trim() });
@@ -351,19 +352,14 @@ export function useBranchSave({
         values.teamIds.includes(member.membershipId),
       );
       const save = branchSaveOf(values, { team, presetOf });
-      const against = edited && (await teamFirst.save(edited, save.memberIds ?? []));
-      try {
-        const saved = await saveBranch.mutateAsync({
-          ...(against ? { branch: against.branch, memberIdsBefore: save.memberIds } : {}),
-          ...save,
-        });
-        return { kind: edited ? 'saved' : 'added', name: saved.name };
-      } catch (error) {
-        // The team is in place already: "Not saved" would be untrue.
-        throw edited && teamFirst.wrote(edited) ? afterPartlySaved(error) : error;
+      if (edited) {
+        return writeEdit(edited, { input: save.input, teamIds: save.memberIds ?? [] });
       }
+      const added = await addBranch.mutateAsync(save);
+      return { kind: 'added', name: added.name };
     },
     onDone: (outcome) => onDone(outcome),
+    staysOpen: (outcome) => outcome.kind === 'saved' && outcome.rowsLeft === true,
     toastId: 'branch-save-failed',
   });
 }

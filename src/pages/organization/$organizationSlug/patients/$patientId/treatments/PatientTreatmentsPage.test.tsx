@@ -7,7 +7,11 @@ import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
 import type * as OfferingsApiModule from '@/shared/api/app/offerings-api.ts';
 import type * as PatientPackagesApiModule from '@/shared/api/app/patient-packages-api.ts';
 import type * as TreatmentsApiModule from '@/shared/api/app/treatments-api.ts';
-import { createTreatment, reverseTreatment } from '@/shared/api/app/treatments-api.ts';
+import {
+  createTreatment,
+  fetchTreatment,
+  reverseTreatment,
+} from '@/shared/api/app/treatments-api.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { patientFile } from '@/tests/utils/patient-doubles.ts';
 
@@ -145,6 +149,18 @@ describe('PatientTreatmentsPage', () => {
     expect(within(row).getByTitle('Wrong patient')).toBeInTheDocument();
     expect(screen.queryByTestId(action('reverse'))).not.toBeInTheDocument();
     expect(screen.queryByTestId(action('copy'))).not.toBeInTheDocument();
+  });
+
+  it('says in the drawer that a treatment could not be read, and "Try again" opens it', async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchTreatment).mockRejectedValueOnce(new Error('connection dropped'));
+    renderTreatments(url(`/${TEST_TREATMENT_ID}/edit`));
+    const pending = await screen.findByTestId('treatment-drawer');
+    const alert = await within(pending).findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('treatment-drawer-save')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('opens Edit treatment from a row', async () => {

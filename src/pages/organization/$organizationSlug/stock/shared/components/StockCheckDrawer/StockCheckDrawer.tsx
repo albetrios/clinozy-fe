@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useForm, type UseFormReturn, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { cn } from '@/lib/utils.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import { type PillTone, TonePill } from '@/shared/components/Cells/index.ts';
@@ -11,6 +10,7 @@ import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -178,31 +178,24 @@ function CountRow({
   );
 }
 
-/** Where the item list stands: read, still loading, failed, or read with nothing in it. */
-type CatalogueState = 'ready' | 'pending' | 'failed' | 'empty';
+/** Where the item list stands: read, still loading (or failed), or read with nothing in it. */
+type CatalogueState = 'ready' | 'pending' | 'empty';
 
-/** The count list's place while it cannot show rows: bars, the failure with Retry, or the empty line. */
+/** The count list's place while it cannot show rows: bars, the failure with "Try again", or the empty line. */
 function CountListState({
   state,
-  onRetry,
+  failure,
   testId,
 }: {
   state: Exclude<CatalogueState, 'ready'>;
-  onRetry: () => void;
+  failure: LoadFailure | null;
   testId: string;
 }) {
-  const { t } = useTranslation([STOCK_DRAWERS_NS, ERRORS_NS]);
+  const { t } = useTranslation(STOCK_DRAWERS_NS);
+  if (failure) return <RetryError {...failure} />;
   if (state === 'pending') {
     return (
       <SkeletonRows rows={4} label={t(K.title)} rowClassName="px-(--drawer-pad-x) py-3" />
-    );
-  }
-  if (state === 'failed') {
-    return (
-      <RetryError
-        message={t(ERRORS_KEYS.frontend.query.loadFailed, { ns: ERRORS_NS })}
-        onRetry={onRetry}
-      />
     );
   }
   return (
@@ -221,14 +214,14 @@ function CheckSession({
   onClose,
   items,
   catalogue,
-  onRetry,
+  failure,
   testId,
 }: {
   open: boolean;
   onClose: () => void;
   items: readonly StockItemRow[];
   catalogue: CatalogueState;
-  onRetry: () => void;
+  failure: LoadFailure | null;
   testId: string;
 }) {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
@@ -329,7 +322,7 @@ function CheckSession({
           />
         </div>
         {catalogue === 'ready' ? null : (
-          <CountListState state={catalogue} onRetry={onRetry} testId={testId} />
+          <CountListState state={catalogue} failure={failure} testId={testId} />
         )}
         <div // NOSONAR(S6819): grid ARIA table, see the note above ROW_GRID
           role="table"
@@ -388,14 +381,9 @@ export interface StockCheckDrawerProps {
 }
 
 /** Where the item list stands, from its read. */
-function catalogueState(read: {
-  isPending: boolean;
-  isError: boolean;
-  data: readonly StockItemRow[] | undefined;
-}): CatalogueState {
-  if (read.data) return read.data.length > 0 ? 'ready' : 'empty';
-  if (read.isError) return 'failed';
-  return read.isPending ? 'pending' : 'empty';
+function catalogueState(items: readonly StockItemRow[] | undefined): CatalogueState {
+  if (!items) return 'pending';
+  return items.length > 0 ? 'ready' : 'empty';
 }
 
 /**
@@ -407,7 +395,7 @@ function catalogueState(read: {
  * `GET /app/stock-items`, latest first) — what the system holds, the counted
  * figure (✓ copies the system's, and the figure on screen matches it; "= 90 g" for an item with contents) and the
  * difference ("Not counted", "Matches", "+0.5 tube" sky, "−0.5 tube" blush), a
- * preview. While the list loads, bars; a failed read offers Retry in place.
+ * preview. While the list loads, bars; a failed read says why in place, with "Try again".
  * Below `md` each item is a 2 × 2 card. "Save count" waits for a count that
  * differs and sends only those (`POST /app/stock-counts`, each an Adjust noted
  * "Stock check") — "Stock check saved · 1 item updated", the server's count; a
@@ -427,8 +415,8 @@ export function StockCheckDrawer({
       open={open}
       onClose={onClose}
       items={read.data ?? []}
-      catalogue={catalogueState(read)}
-      onRetry={() => void read.refetch()}
+      catalogue={catalogueState(read.data)}
+      failure={queryFailure(read)}
       testId={testId}
     />
   );
