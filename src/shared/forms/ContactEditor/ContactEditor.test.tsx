@@ -354,7 +354,10 @@ describe('ContactEditor', () => {
       fireEvent.keyDown(box(), { key: 'Enter', isComposing: true });
       expect(box()).toHaveValue('call later');
       fireEvent.keyDown(box(), { key: 'Escape', isComposing: true });
-      fireEvent.keyDown(box(), { key: 'Escape', keyCode: 229 });
+      expect(box()).toHaveValue('call later');
+      // Safari: the composition ends first, then the same press arrives unmarked.
+      fireEvent.compositionEnd(box());
+      fireEvent.keyDown(box(), { key: 'Enter' });
       expect(box()).toHaveValue('call later');
       expect(screen.queryByTestId('confirm-dialog')).toBeNull();
       expect(screen.getByTestId('contact-editor')).toBeInTheDocument();

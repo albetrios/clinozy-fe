@@ -564,6 +564,9 @@ export interface CustomPreferenceBox {
   problem: CustomPreferenceProblem | null;
 }
 
+/** A composition's end and a key within this many ms are one press. */
+const SAME_PRESS_MS = 100;
+
 /**
  * Step 2, "Contact preferences" (`leads.md:101`, H:1982): the twelve presets
  * and the custom ones as outline chips, then "+ Custom" — a 28px field ("Type a
@@ -593,6 +596,8 @@ export function ContactPreferenceFields({
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const labelId = useId();
   const rootRef = useProblemFocus(focus);
+  /** When an input method last ended its composition in the box. */
+  const composedAt = useRef(Number.NEGATIVE_INFINITY);
   const customs = value.preferences.filter(
     (preference) => !isPresetPreference(preference),
   );
@@ -620,9 +625,10 @@ export function ContactPreferenceFields({
     onChange({ ...value, preferences: next });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // An input method's own Enter and Esc end its composition, nothing else (Safari marks them
-    // with key code 229 alone); the drawer leaves them alone too.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    // An input method's own Enter and Esc end its composition, nothing else. Safari ends the
+    // composition first and sends the same key press right after, no longer marked.
+    const sinceComposed = Math.abs(event.timeStamp - composedAt.current);
+    if (event.nativeEvent.isComposing || sinceComposed < SAME_PRESS_MS) return;
     // ⌘ / Ctrl Enter is the drawer's: it presses Done, which adds the words first.
     if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
@@ -667,6 +673,9 @@ export function ContactPreferenceFields({
               onChange={(event) =>
                 onBoxChange({ text: event.target.value, problem: null })
               }
+              onCompositionEnd={(event) => {
+                composedAt.current = event.timeStamp;
+              }}
               onKeyDown={onKeyDown}
               onBlur={onCommit}
               placeholder={t(K.customPlaceholder)}

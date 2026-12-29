@@ -23,10 +23,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/shared/components/ui/tooltip.tsx';
-import {
-  AppointmentForm,
-  CancelVisitConfirm,
-} from '@/shared/forms/AppointmentForm/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useContactActivityAccess } from '@/shared/hooks/useContactActivities/index.ts';
 import { useContact } from '@/shared/hooks/useContacts/index.ts';
@@ -47,6 +43,7 @@ import {
   clampChatWidth,
   leadDrawerWidths,
 } from './lead-drawer-widths.ts';
+import { LeadBookingForms } from './LeadBookingForms.tsx';
 import { LeadContactEditor } from './LeadContactEditor.tsx';
 import {
   LeadDetailsBody,
@@ -371,25 +368,7 @@ export function LeadDrawer({
         onOpenChange={setRemoving}
         onRemoved={onClose}
       />
-      {booking.form?.mode === 'reschedule' ? (
-        <AppointmentForm
-          open
-          mode="reschedule"
-          appointmentId={booking.form.appointment.id}
-          appointment={booking.form.appointment}
-          onClose={booking.closeForm}
-        />
-      ) : (
-        <AppointmentForm
-          open={booking.form !== null}
-          mode="create"
-          prefill={booking.form?.prefill}
-          onClose={booking.closeForm}
-        />
-      )}
-      {booking.cancelling ? (
-        <CancelVisitConfirm row={booking.cancelling} open onClose={booking.closeCancel} />
-      ) : null}
+      <LeadBookingForms booking={booking} />
     </TooltipProvider>
   );
 }
