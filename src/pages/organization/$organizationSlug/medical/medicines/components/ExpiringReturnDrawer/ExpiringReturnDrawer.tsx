@@ -50,9 +50,6 @@ import { useExpiringReturnSave, useReturningBatch } from './use-expiring-return.
 
 const K = MEDICAL_DRAWER_KEYS.expiring;
 
-/** A pack price's longest figure — the medicine drawer's MRP takes as many. */
-const PACK_PRICE_MAX_LENGTH = 8;
-
 /** Props of {@link ExpiringReturnDrawer}. */
 export interface ExpiringReturnDrawerProps {
   /** The medicine whose expiring batch goes back; the drawer is open while one is set. */
@@ -221,7 +218,6 @@ function ExpiringFields({
             }}
             prefix={tDrawer(RECORD_DRAWER_KEYS.currency)}
             placeholder="0"
-            maxLength={PACK_PRICE_MAX_LENGTH}
             disabled={readOnly}
             data-testid={`${testId}-pack-price`}
           />

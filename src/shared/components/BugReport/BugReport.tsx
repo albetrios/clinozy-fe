@@ -366,7 +366,8 @@ function BugReportPanel({ onClose }: { onClose: () => void }) {
  * (`POST /users/me/bug-reports`), which stamps the signed-in person from the session.
  *
  * @remarks Placement lives in `index.css` (`[data-slot='feedback-trigger']`): above the phone tab
- * bar, and out of the way of a modal, a floating "New", the upload tray and the phone consent card.
+ * bar, and out of the way of a modal, a floating "New", the upload tray, the phone consent
+ * card and a table's selection bar.
  * The motion is there too (`.bug-report-*`).
  */
 export function BugReport() {

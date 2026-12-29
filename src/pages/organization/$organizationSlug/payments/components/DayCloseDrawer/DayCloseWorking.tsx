@@ -36,9 +36,6 @@ import { DayCloseStrip, StripCell, StripFigure, StripSub } from './DayCloseStrip
 const K = PAYMENTS_KEYS.dayClose.strip;
 const T = `${DAY_CLOSE_TEST_ID}-strip`;
 
-/** The longest count the box holds, as typed (`payments.md:190`). */
-const COUNT_MAX_LENGTH = 8;
-
 /** The API's longest difference reason (`difference_reason`, 1–280). */
 const DIFFERENCE_REASON_MAX_LENGTH = 280;
 
@@ -189,7 +186,6 @@ export function DayCloseWorking({
             placeholder={t(K.countPlaceholder)}
             aria-label={t(K.countLabel)}
             aria-invalid={errors.countedCash ? true : undefined}
-            maxLength={COUNT_MAX_LENGTH}
             readOnly={!canAct}
             className="h-8 rounded-md"
             inputClassName="text-end text-sm font-semibold"

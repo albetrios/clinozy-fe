@@ -855,8 +855,8 @@ describe('ItemsField — host: invoice lines (§6.9)', () => {
     expect(discount).toHaveValue('100');
 
     const qty = row.getByRole('spinbutton', { name: 'Qty' });
-    expect(qty).toHaveAttribute('maxLength', '3');
-    await user.type(qty, '999');
+    await user.type(qty, '1000');
+    expect(qty).toHaveValue('999');
     await user.keyboard('{ArrowUp}');
     expect(qty).toHaveValue('999');
     expect(qty).toHaveAttribute('aria-valuemax', '999');

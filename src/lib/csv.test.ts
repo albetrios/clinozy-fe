@@ -36,10 +36,24 @@ describe('toCsv', () => {
       'v\n"\'=HYPERLINK(""http://evil"")"',
     );
     expect(toCsv(['v'], [['+1']])).toBe("v\n'+1");
-    expect(toCsv(['v'], [['-2']])).toBe("v\n'-2");
+    expect(toCsv(['v'], [['-2+3']])).toBe("v\n'-2+3");
+    expect(toCsv(['v'], [['-75\n=1+1']])).toBe('v\n"\'-75\n=1+1"');
     expect(toCsv(['v'], [['@cmd']])).toBe("v\n'@cmd");
     // A plain negative-looking name is still readable text, not a formula.
     expect(toCsv(['v'], [['safe']])).toBe('v\nsafe');
+  });
+});
+
+describe('toCsv — money out stays a number (bug 88)', () => {
+  it('writes a negative figure as it is, from a number or from a table’s text', () => {
+    expect(toCsv(['amount'], [[500], [-75], [-250.5]])).toBe('amount\n500\n-75\n-250.5');
+    expect(toCsv(['amount'], [['-75'], ['-250.50']])).toBe('amount\n-75\n-250.50');
+  });
+
+  it('still guards a text that only starts like a figure', () => {
+    expect(toCsv(['v'], [['-1-1'], ['-'], ['-1e5'], ['-1,000']])).toBe(
+      "v\n'-1-1\n'-\n'-1e5\n\"'-1,000\"",
+    );
   });
 });
 

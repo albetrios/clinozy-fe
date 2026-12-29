@@ -6,6 +6,7 @@ import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { unansweredFailures } from '@/shared/errors/load-failure.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useTeam } from '@/shared/hooks/useTeam/index.ts';
+import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 /** A branch's default people, in the cell's order (H:5199). */
 export const BRANCH_DEFAULT_ROLES = [
@@ -84,8 +85,9 @@ export interface BranchRowsResult {
  * refreshes the header picker as well.
  */
 export function useBranchRows(): BranchRowsResult {
+  const organizationId = useOrganizationId();
   const list = useAppQuery({
-    queryKey: branchListKey(),
+    queryKey: branchListKey(organizationId),
     queryFn: fetchBranches,
     // The page renders this failure in place: the last copy and a Retry (§6.0).
     notifyOnError: false,

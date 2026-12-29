@@ -6,15 +6,18 @@
  * `pnpm build:check` fails a build that carries a fixture chunk.
  */
 
-/** TanStack Query keys for the messaging domain, per person (`chatPersonKey`). */
+/** TanStack Query keys for the messaging domain, per organization and person (`chatPersonKey`). */
 export const messageQueryKeys = {
   all: ['app', 'messages'] as const,
-  thread: (personKey: string) => [...messageQueryKeys.all, 'thread', personKey] as const,
-  templateValues: (personKey: string) =>
-    [...messageQueryKeys.all, 'template-values', personKey] as const,
-  status: () => [...messageQueryKeys.all, 'status'] as const,
+  thread: (organizationId: string | null, personKey: string) =>
+    [...messageQueryKeys.all, organizationId, 'thread', personKey] as const,
+  templateValues: (organizationId: string | null, personKey: string) =>
+    [...messageQueryKeys.all, organizationId, 'template-values', personKey] as const,
+  status: (organizationId: string | null) =>
+    [...messageQueryKeys.all, organizationId, 'status'] as const,
   /** clinozy-be's messaging status — a contact's chat (`contact-activities-api.ts`). */
-  liveStatus: () => [...messageQueryKeys.status(), 'live'] as const,
+  liveStatus: (organizationId: string | null) =>
+    [...messageQueryKeys.status(organizationId), 'live'] as const,
 };
 
 /**

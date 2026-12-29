@@ -14,6 +14,7 @@ import {
   type ClinicSettings,
 } from '@/shared/api/app/clinic-api.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
+import { focusRefusedNumber } from '@/shared/app/refused-number.ts';
 import {
   DrawerChips,
   DrawerField,
@@ -365,7 +366,10 @@ function ClinicOperationsCard({
     <SettingsCard title={t(K.operationsTitle)} description={t(K.operationsDescription)}>
       <form
         noValidate
-        onSubmit={(event) => void submit(event)}
+        onSubmit={(event) => {
+          if (focusRefusedNumber(event.currentTarget)) event.preventDefault();
+          else void submit(event);
+        }}
         className="flex flex-col gap-(--form-gap)"
         data-testid={`${ID_PREFIX}-operations-form`}
       >

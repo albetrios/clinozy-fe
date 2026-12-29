@@ -12,6 +12,7 @@ import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event'
 import { useEffect, useRef, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DrawerStepper } from '@/shared/components/DrawerField/index.ts';
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import { useStackedDrawer } from '@/shared/hooks/useStackedDrawer/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
@@ -528,6 +529,34 @@ describe('RecordDrawer — saving', () => {
     expect(screen.getByTestId('pt-step-notes-trigger')).toHaveTextContent(
       'Missing: Note',
     );
+  });
+
+  it('sends the person to a number still refused instead of saving (bug 91)', async () => {
+    const onSave = vi.fn();
+    const onSaveAndAdd = vi.fn();
+    function Quantity() {
+      const [value, setValue] = useState(10);
+      return (
+        <DrawerStepper aria-label="Percent" value={value} onValueChange={setValue} />
+      );
+    }
+    const { u, drawer } = await openDrawer({
+      onSave,
+      onSaveAndAdd,
+      children: <Quantity />,
+    });
+    const box = within(drawer).getByRole('textbox', { name: 'Percent' });
+    await u.click(box);
+    await u.keyboard('7.5');
+    await u.click(within(drawer).getByTestId('pt-save'));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(box).toHaveFocus();
+    expect(box).toHaveAccessibleDescription('Enter a whole number');
+
+    await u.clear(box);
+    await u.type(box, '7');
+    await u.click(within(drawer).getByTestId('pt-save'));
+    expect(onSave).toHaveBeenCalledOnce();
   });
 
   it('saves once nothing required is missing', async () => {

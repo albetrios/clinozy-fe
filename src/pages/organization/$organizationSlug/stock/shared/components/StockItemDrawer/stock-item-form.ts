@@ -58,9 +58,6 @@ export const QUICK_ITEM_UNITS: readonly StockUnit[] = [
 /** What contents are measured in (`clinic-stock.md:113`). */
 export const MEASURES: readonly MeasureUnit[] = ['ml', 'g', 'pcs', 'units'];
 
-/** A typed figure's longest text (8 characters, `clinic-stock.md:112`). */
-export const FIGURE_MAX_LENGTH = 8;
-
 /** The steppers' ceiling. */
 export const LEVEL_MAX = 9999;
 

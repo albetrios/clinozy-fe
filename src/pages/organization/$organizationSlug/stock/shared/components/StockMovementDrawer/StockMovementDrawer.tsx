@@ -47,6 +47,7 @@ import {
   fromMilli,
   type QuantityMode,
   STOCK_MOVEMENT_TONES,
+  STOCK_QUANTITY_DIGITS,
   toMilli,
 } from '../../stock-units.ts';
 import { useMovementRefusal, useMovementUndo } from './use-movement-outcome.ts';
@@ -181,7 +182,7 @@ function MovementFields({ form, item, idPrefix, testId }: BodyProps) {
                 onBlur={control.onBlur}
                 suffix={values.mode === 'measure' ? measureLabel : unitLabel}
                 decimals={3}
-                maxLength={8}
+                digits={STOCK_QUANTITY_DIGITS}
                 data-testid={`${testId}-quantity`}
               />
             )}

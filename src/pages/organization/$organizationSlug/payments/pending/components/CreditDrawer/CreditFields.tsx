@@ -46,9 +46,6 @@ import {
 
 const K = PAYMENTS_KEYS.credit;
 
-/** The amount's limit: nine characters of rupees, as the money fields take. */
-const MONEY_LENGTH = 9;
-
 /** Everything both steps' bodies read. */
 interface CreditFieldsProps {
   form: UseFormReturn<CreditFormValues>;
@@ -158,7 +155,6 @@ export function CreditWayFields({
               onValueChange={control.onChange}
               onBlur={control.onBlur}
               prefix={tApp(RECORD_DRAWER_KEYS.currency)}
-              maxLength={MONEY_LENGTH}
               readOnly={readOnly}
               data-testid={`${testId}-amount`}
             />
