@@ -53,12 +53,12 @@ The brief's criteria on the running app at 375 and 1440 px, colocated tests per 
 
 ## 9. The route — the ordered ledger
 
-| #   | Work item                                            | Kind       | Depends on   | Skill/driver                            | Acceptance                   | Assignee | Status      |
-| --- | ---------------------------------------------------- | ---------- | ------------ | --------------------------------------- | ---------------------------- | -------- | ----------- |
-| 1   | Bugs 47, 49: plain words, in the chosen language     | structural | clinozy-be 2 | fe-http-forms-errors, fe-i18n-constants | A-11, A-12, A-14             | Claude   | not started |
-| 2   | Bug 44: a safety check that cannot load              | structural | 1            | fe-resilient-interactions               | A-7, A-8                     | Claude   | not started |
-| 3   | Bugs 40, 43: two-step sign-in and the recovery codes | screen     | 1, 2         | web-design-guidelines                   | A-4 – A-6                    | Claude   | not started |
-| 4   | Bugs 46, 48: the welcome screens                     | screen     | 1            | fe-http-forms-errors                    | A-10, A-13                   | Claude   | not started |
-| 5   | Bugs 45, 99: the profile form                        | screen     | —            | fe-http-forms-errors                    | A-9, A-15                    | Claude   | not started |
-| 6   | Replay every criterion on the running app            | verify     | 1 – 5        | fe-playwright-e2e                       | all criteria                 | Claude   | not started |
-| 7   | Review agents and the Close gates                    | gate       | 6            | fe-pre-pr-sweep                         | gates green, no open finding | Claude   | not started |
+| #   | Work item                                            | Kind       | Depends on   | Skill/driver                            | Acceptance                   | Assignee | Status |
+| --- | ---------------------------------------------------- | ---------- | ------------ | --------------------------------------- | ---------------------------- | -------- | ------ |
+| 1   | Bugs 47, 49: plain words, in the chosen language     | structural | clinozy-be 2 | fe-http-forms-errors, fe-i18n-constants | A-11, A-12, A-14             | Claude   | done   |
+| 2   | Bug 44: a safety check that cannot load              | structural | 1            | fe-resilient-interactions               | A-7, A-8                     | Claude   | done   |
+| 3   | Bugs 40, 43: two-step sign-in and the recovery codes | screen     | 1, 2         | web-design-guidelines                   | A-4 – A-6                    | Claude   | done   |
+| 4   | Bugs 46, 48: the welcome screens                     | screen     | 1            | fe-http-forms-errors                    | A-10, A-13                   | Claude   | done   |
+| 5   | Bugs 45, 99: the profile form                        | screen     | —            | fe-http-forms-errors                    | A-9, A-15                    | Claude   | done   |
+| 6   | Replay every criterion on the running app            | verify     | 1 – 5        | fe-playwright-e2e                       | all criteria                 | Claude   | done   |
+| 7   | Review agents and the Close gates                    | gate       | 6            | fe-pre-pr-sweep                         | gates green, no open finding | Claude   | done   |
