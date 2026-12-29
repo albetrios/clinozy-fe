@@ -7,10 +7,10 @@ import {
   APPOINTMENT_TYPE_SERVICES,
   type AppointmentCreateInput,
   type AppointmentFields,
-  type AppointmentMoveRoute,
   type AppointmentPerson,
   type AppointmentRow,
   type AppointmentSlot,
+  type AppointmentStatusRoute,
 } from '@/shared/api/app/appointments-contracts.ts';
 import type { ContactSummary } from '@/shared/api/app/contacts-contracts.ts';
 import { toAppPhone } from '@/shared/app/app-phone.ts';
@@ -740,7 +740,7 @@ export function patchOf(
 export function moveRouteOf(
   draft: AppointmentDraft,
   row: AppointmentRow,
-): AppointmentMoveRoute | null {
+): AppointmentStatusRoute | null {
   const from = statusBeforePick(draft, {
     date: row.date,
     time: row.startTime,

@@ -14,7 +14,7 @@
  * entry chunk). The matching lives in `app-filter-match.ts`.
  */
 
-import { listOf, PUBLIC_ID } from '@/lib/routes/search-params.ts';
+import { listOf, matchOf, PUBLIC_ID } from '@/lib/routes/search-params.ts';
 
 /** A Branches filter's value for a record sold or usable at every branch ("All branches"). */
 export const ALL_BRANCHES = 'all';
@@ -88,8 +88,28 @@ export type CreatedFilter = CreatedPreset | DateRange;
 /** A Follow-up filter: a preset or a custom range. */
 export type FollowUpFilter = FollowUpPreset | DateRange;
 
-/** A calendar day, `YYYY-MM-DD` (clinic-local) — a range's end, a room's `?date=`. */
-export const CALENDAR_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** The shape of a calendar day, `YYYY-MM-DD`. */
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The first and last year a link's day may have — a year inside the server's own 1900 to 2199, so the
+ * week or the month a page draws around the day is in range too.
+ */
+const LINK_YEARS = { first: 1901, last: 2198 } as const;
+
+/**
+ * A calendar day (clinic-local) from a link — a range's end, a room's `?date=` — or `undefined` for
+ * anything else: another shape, a day no month has (30 February), a year the server refuses.
+ */
+export function calendarDateOf(value: unknown): string | undefined {
+  const text = matchOf(CALENDAR_DATE, value);
+  if (!text) return undefined;
+  const year = Number(text.slice(0, 4));
+  if (year < LINK_YEARS.first || year > LINK_YEARS.last) return undefined;
+  const at = new Date(`${text}T00:00:00Z`);
+  const isReal = !Number.isNaN(at.getTime()) && at.toISOString().startsWith(text);
+  return isReal ? text : undefined;
+}
 
 /**
  * The two ends of a custom range — `null` for an open end — or `null` when the
@@ -102,7 +122,7 @@ export function dateRangeOf(
   const parts = value.split('..');
   if (parts.length !== 2) return null;
   const [from = '', to = ''] = parts;
-  if ((from && !CALENDAR_DATE.test(from)) || (to && !CALENDAR_DATE.test(to))) return null;
+  if ((from && !calendarDateOf(from)) || (to && !calendarDateOf(to))) return null;
   if (!(from || to)) return null;
   if (from && to && from > to) return null;
   return { from: from || null, to: to || null };

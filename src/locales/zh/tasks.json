@@ -418,6 +418,7 @@
   "row": {
     "automation": "{{productName}} 可以处理",
     "anyone": "任何人",
+    "whyHidden": "您的角色无法查看",
     "was": "{{name}} · 原为 {{first}}",
     "result": "✓ {{result}}"
   },

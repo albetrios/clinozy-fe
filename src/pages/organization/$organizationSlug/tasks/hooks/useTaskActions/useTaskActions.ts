@@ -59,6 +59,8 @@ export interface TaskOutcomeChoice {
   note: string;
   /** The screen's "now" — the times the outcome sets count from it, so a retry sends the same. */
   now: Date;
+  /** The outcome is saved, its note with it — before the drawer closes or a follow-on opens. */
+  onRecorded?: () => void;
 }
 
 /** What the task drawer does with a task. */
@@ -244,6 +246,7 @@ export function useTaskActions({
       claims ? t(TASKS_KEYS.toasts.claimNeedsLeads) : null,
     );
     if (!record) return;
+    choice.onRecorded?.();
     notify.success(outcomeToast(detail, plan, record, words));
     followOnAfter(plan, row, record);
   };

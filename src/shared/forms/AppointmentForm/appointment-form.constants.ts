@@ -91,6 +91,8 @@ export const APPOINTMENT_FORM_KEYS = {
     doctor: 'appointmentForm.details.doctor',
     pickDoctor: 'appointmentForm.details.pickDoctor',
     searchDoctors: 'appointmentForm.details.searchDoctors',
+    /** The booking's doctor is suspended or has left: under the field, in place of the times, on save. */
+    doctorInactive: 'appointmentForm.details.doctorInactive',
     length: 'appointmentForm.details.length',
     /** "<n> min" on a chip, "<n> minutes" its tooltip. */
     minutes: 'appointmentForm.details.minutes',
@@ -198,6 +200,7 @@ export const APPOINTMENT_FORM_TEST_IDS = {
   type: 'appointment-form-type',
   treatment: 'appointment-form-treatment',
   doctor: 'appointment-form-doctor',
+  doctorInactive: 'appointment-form-doctor-inactive',
   length: 'appointment-form-length',
   reason: 'appointment-form-reason',
   notes: 'appointment-form-notes',

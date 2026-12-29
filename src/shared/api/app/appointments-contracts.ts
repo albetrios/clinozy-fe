@@ -293,6 +293,7 @@ const APPOINTMENT_CLOSED_REASONS = [
   'closed_day',
   'holiday',
   'doctor_off',
+  'doctor_inactive',
 ] as const;
 /** One closed reason. */
 export type AppointmentClosedReason = (typeof APPOINTMENT_CLOSED_REASONS)[number];
@@ -518,6 +519,12 @@ export function appointmentBodyOf(
  */
 export type AppointmentMoveRoute =
   'confirm' | 'check-in' | 'complete' | 'no-show' | 'reinstate' | 'undo-check-in';
+
+/**
+ * A move that names the status it arrives at — not a check-in's undo, which puts back the status the
+ * visit had: only the server kept it.
+ */
+export type AppointmentStatusRoute = Exclude<AppointmentMoveRoute, 'undo-check-in'>;
 
 /** A cancel: one of the API's reasons and an optional note. */
 export interface AppointmentCancel {

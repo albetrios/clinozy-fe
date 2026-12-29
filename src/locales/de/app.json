@@ -1160,6 +1160,7 @@
       "doctor": "Arzt",
       "pickDoctor": "Arzt wählen",
       "searchDoctors": "Ärzte und Therapeuten suchen",
+      "doctorInactive": "Dieser Arzt ist nicht aktiv · wählen Sie einen anderen Arzt",
       "length": "Dauer",
       "minutes": "{{minutes}} Min.",
       "minutesHint": "{{minutes}} Minuten",

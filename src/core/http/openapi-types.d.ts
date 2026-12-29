@@ -26978,6 +26978,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27098,6 +27099,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27192,6 +27194,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27330,6 +27333,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27435,6 +27439,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27550,6 +27555,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27647,6 +27653,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27752,6 +27759,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;

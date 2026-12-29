@@ -27,6 +27,7 @@ export function taskWireRow(patch: Record<string, unknown> = {}) {
     rule_key: 'reply',
     title: 'Reply to Anaya',
     why: 'Their message is waiting for a reply',
+    is_why_hidden: false,
     owner_membership_id: null,
     owner_role: 'front_desk',
     contact: {
@@ -105,6 +106,7 @@ export function taskRecord(patch: Partial<TaskRecord> = {}): TaskRecord {
     type: 'reply',
     title: 'Reply to Anaya',
     why: 'Their message is waiting for a reply',
+    isWhyHidden: false,
     ownerId: null,
     ownerRole: 'front_desk',
     contact: {

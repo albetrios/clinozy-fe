@@ -95,6 +95,11 @@ export interface AppointmentFormState {
   branchId: string | null;
   isPatient: boolean;
   saved: SavedSlot | null;
+  /**
+   * The draft's doctor cannot be booked — suspended, or no longer here: the form asks for another
+   * one. Never of a visit whose time is locked or that only reads.
+   */
+  doctorInactive: boolean;
   /** Date & time locked — checked in or later (`S:352`). */
   locked: boolean;
   /** The day's free starts, or why it is closed; undefined while it loads or nothing is asked. */
@@ -308,6 +313,27 @@ function useDraftReads(
   };
 }
 
+/**
+ * Whether the draft's doctor is not active: the server's word for the day asked, else — nothing asked,
+ * or a day it closed for another reason first — they are missing from the team it lists.
+ */
+function isDoctorInactive({
+  doctorId,
+  slots,
+  staff,
+  staffFetched,
+}: {
+  doctorId: string | null;
+  slots: AppointmentSlotDay | undefined;
+  staff: readonly AppointmentStaff[];
+  staffFetched: boolean;
+}): boolean {
+  if (slots?.isOpen) return false;
+  if (slots?.closedReason === 'doctor_inactive') return true;
+  if (!doctorId || !staffFetched || staff.length === 0) return false;
+  return !staff.some((member) => member.id === doctorId);
+}
+
 /** A New form's first draft, its doctor the first one known (`startingDoctorId`). */
 function startNewDraft({
   prefill,
@@ -365,9 +391,19 @@ export function useAppointmentFormState(
       }),
   });
   const draft = session?.draft ?? emptyDraft(today);
+  const reads = useDraftReads(draft, { row, source: sources.source }, branch.branchId);
+  const flags = bookingFlags(row, readOnly, access.can('appointments', 'edit'));
   return {
-    ...useDraftReads(draft, { row, source: sources.source }, branch.branchId),
-    ...bookingFlags(row, readOnly, access.can('appointments', 'edit')),
+    ...reads,
+    ...flags,
+    doctorInactive:
+      !(reads.locked || flags.inert) &&
+      isDoctorInactive({
+        doctorId: draft.doctorId,
+        slots: reads.slots,
+        staff: catalogs.staff,
+        staffFetched: catalogs.staffFetched,
+      }),
     mode,
     row,
     source: sources.source,

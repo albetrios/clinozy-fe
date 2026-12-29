@@ -282,6 +282,7 @@ export function StepsBlock({
           draft={draft}
           onChange={state.change}
           staff={state.staff}
+          doctorInactive={state.doctorInactive}
           treatments={state.treatments}
           consultationPromise={state.consultationPromise}
           disabled={state.inert}

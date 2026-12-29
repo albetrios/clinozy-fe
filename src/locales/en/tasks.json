@@ -419,6 +419,7 @@
   "row": {
     "automation": "{{productName}} can do this",
     "anyone": "Anyone",
+    "whyHidden": "Hidden for your role",
     "was": "{{name}} · was {{first}}",
     "result": "✓ {{result}}"
   },

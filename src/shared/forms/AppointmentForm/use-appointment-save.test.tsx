@@ -108,6 +108,28 @@ describe('saveProblem — the checks before the request (appointments.md:249)', 
     expect(saveProblem('create', draft(), null, now)).toBeNull();
   });
 
+  it('asks for another doctor before a new time — never for a change that moves nothing (bug 33)', () => {
+    expect(saveProblem('create', draft(), null, now, true)).toBe('doctorInactive');
+    expect(saveProblem('create', draft({ time: null }), null, now, true)).toBe(
+      'doctorInactive',
+    );
+    const booked = draft();
+    const saved = {
+      date: booked.date ?? '',
+      time: booked.time ?? '',
+      status: 'scheduled' as const,
+    };
+    expect(saveProblem('reschedule', booked, saved, now, true)).toBe('doctorInactive');
+    expect(saveProblem('edit', booked, saved, now, true)).toBeNull();
+    expect(saveProblem('edit', { ...booked, time: '17:45' }, saved, now, true)).toBe(
+      'doctorInactive',
+    );
+    // A new day picked, no time yet: the doctor comes first, or the times stay empty.
+    expect(saveProblem('edit', { ...booked, time: null }, saved, now, true)).toBe(
+      'doctorInactive',
+    );
+  });
+
   it('refuses a passed slot for a new or moved booking, never the saved one', () => {
     const past = draft({ date: APPOINTMENT_TODAY, time: '08:30' });
     expect(saveProblem('create', past, null, now)).toBe('passed');
@@ -395,6 +417,27 @@ describe('useAppointmentSave — the write and its refusals', () => {
       queryKey: appointmentQueryKeys.slotDays('org_test'),
     });
     expect(result.current.saveState).toBe('idle');
+  });
+
+  it('reads the grid again when the doctor was suspended meanwhile (bug 33)', async () => {
+    const detail = 'This doctor is not active. Pick another doctor';
+    appointmentsApi.createAppointment.mockRejectedValue(
+      new HttpError(detail, 400, '/app/appointments', 'POST', {
+        error: {
+          type: 'validation_error',
+          detail,
+          errors: [{ field: 'doctor_membership_id', message: detail }],
+        },
+      }),
+    );
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { result, onDone } = render();
+    await act(() => result.current.save(draft()));
+    expect(notifyMock.error).toHaveBeenCalledExactlyOnceWith(detail);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: appointmentQueryKeys.slotDays('org_test'),
+    });
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it('toasts any other refusal in the server’s words and keeps the draft', async () => {

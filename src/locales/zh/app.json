@@ -1143,6 +1143,7 @@
       "doctor": "医生",
       "pickDoctor": "选择医生",
       "searchDoctors": "搜索医生和治疗师",
+      "doctorInactive": "该医生未启用 · 请选择其他医生",
       "length": "时长",
       "minutes": "{{minutes}} 分钟",
       "minutesHint": "{{minutes}} 分钟",

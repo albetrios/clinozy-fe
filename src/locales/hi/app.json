@@ -1160,6 +1160,7 @@
       "doctor": "डॉक्टर",
       "pickDoctor": "डॉक्टर चुनें",
       "searchDoctors": "डॉक्टर और थेरेपिस्ट खोजें",
+      "doctorInactive": "यह डॉक्टर सक्रिय नहीं है · दूसरा डॉक्टर चुनें",
       "length": "अवधि",
       "minutes": "{{minutes}} मिनट",
       "minutesHint": "{{minutes}} मिनट",

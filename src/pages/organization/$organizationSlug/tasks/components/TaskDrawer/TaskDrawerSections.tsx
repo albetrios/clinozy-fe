@@ -217,13 +217,18 @@ function WhatSection({ detail }: { detail: TaskDetail }) {
   const row = detail.task;
   const result = row.status === 'done' ? row.resultText : null;
   // A task made by hand without a why line says nothing here.
-  if (!(row.why || detail.quote || result)) return null;
+  if (!(row.why || row.isWhyHidden || detail.quote || result)) return null;
   return (
     <section aria-labelledby={labelId} className="flex flex-col gap-1.5">
       <SectionLabel id={labelId}>{t(K.sections.what)}</SectionLabel>
       {row.why ? (
         <p dir="auto" className="text-field leading-normal text-pretty">
           {row.why}
+        </p>
+      ) : null}
+      {row.isWhyHidden ? (
+        <p className="text-muted-foreground text-field leading-normal italic">
+          {t(TASKS_KEYS.row.whyHidden)}
         </p>
       ) : null}
       {detail.quote ? (

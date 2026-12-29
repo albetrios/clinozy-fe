@@ -1143,6 +1143,7 @@
       "doctor": "医師",
       "pickDoctor": "医師を選択",
       "searchDoctors": "医師・セラピストを検索",
+      "doctorInactive": "この医師は現在有効ではありません · 別の医師を選んでください",
       "length": "所要時間",
       "minutes": "{{minutes}} 分",
       "minutesHint": "{{minutes}} 分",

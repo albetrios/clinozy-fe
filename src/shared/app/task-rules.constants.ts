@@ -457,6 +457,8 @@ export const TASK_QUEUE_KEYS = {
   scope: { mine: 'scope.mine', everyone: 'scope.everyone' },
   /** A task with no owner and no queue. */
   anyone: 'row.anyone',
+  /** In place of a reason the member may not read. */
+  whyHidden: 'row.whyHidden',
   /** To do's empty line — Today's work queue shows it too (its design has none; AMBER). */
   empty: 'empty.queue',
   /** The empty state's title over {@link TASK_QUEUE_KEYS.empty} (change-empty-states R34, C1). */

@@ -419,6 +419,7 @@
   "row": {
     "automation": "{{productName}} यह कर सकता है",
     "anyone": "कोई भी",
+    "whyHidden": "आपकी भूमिका के लिए छिपा है",
     "was": "{{name}} · पहले {{first}}",
     "result": "✓ {{result}}"
   },
