@@ -102,7 +102,14 @@ describe('PaymentsDrawers', () => {
     const dialog = { kind: 'dayClose', search: { date: '2026-10-03' } } as const;
     const { rerender } = render(<PaymentsDrawers dialog={dialog} onClose={vi.fn()} />);
     expect(screen.queryByTestId('day-close')).toBeNull();
-    rerender(<PaymentsDrawers dialog={dialog} onClose={vi.fn()} onDayChange={vi.fn()} />);
+    rerender(
+      <PaymentsDrawers
+        dialog={dialog}
+        onClose={vi.fn()}
+        onDayChange={vi.fn()}
+        onBranchChange={vi.fn()}
+      />,
+    );
     await screen.findByTestId('day-close');
     expect(props('day-close')).toMatchObject({ search: { date: '2026-10-03' } });
   });

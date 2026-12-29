@@ -26,6 +26,8 @@ export interface PaymentsDrawersProps {
    * so it opens only over the ledger — where the page passes this.
    */
   onDayChange?: (date: string) => void;
+  /** Day close's branch picker, passed with `onDayChange`. */
+  onBranchChange?: (branchId: string) => void;
 }
 
 /**
@@ -33,14 +35,20 @@ export interface PaymentsDrawersProps {
  * day's entry — a receipt in Receive, money out in Send — or Day close on
  * its day (loaded as it opens).
  */
-export function PaymentsDrawers({ dialog, onClose, onDayChange }: PaymentsDrawersProps) {
+export function PaymentsDrawers({
+  dialog,
+  onClose,
+  onDayChange,
+  onBranchChange,
+}: PaymentsDrawersProps) {
   if (dialog.kind === 'dayClose') {
-    return onDayChange ? (
+    return onDayChange && onBranchChange ? (
       <Suspense fallback={null}>
         <DayCloseDrawer
           open
           search={dialog.search}
           onDayChange={onDayChange}
+          onBranchChange={onBranchChange}
           onClose={onClose}
         />
       </Suspense>

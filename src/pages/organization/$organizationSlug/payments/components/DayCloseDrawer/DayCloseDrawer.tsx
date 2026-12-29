@@ -69,6 +69,8 @@ export interface DayCloseDrawerProps {
   search: DayCloseSearch;
   /** Another day picked — the URL keeps it, so the ledger behind lists that day. */
   onDayChange: (date: string) => void;
+  /** Another branch picked — the URL keeps it beside the day. */
+  onBranchChange: (branchId: string) => void;
   onClose: () => void;
 }
 
@@ -459,11 +461,13 @@ export function DayCloseDrawer({
   open,
   search,
   onDayChange,
+  onBranchChange,
   onClose,
 }: DayCloseDrawerProps) {
   const { t } = useTranslation(PAYMENTS_NS);
   const [today] = useState(() => appToday());
   const date = search.date && search.date <= today ? search.date : today;
+  const { openBranches } = useBranches();
   const branchId = useDayCloseBranch(search.branch);
   const query = useDayClose(branchId, date);
   const view = query.data;
@@ -488,7 +492,7 @@ export function DayCloseDrawer({
         width={1040}
         hideFooter
         dirty={counting.typed}
-        // Another day of the calendar keeps each day's count.
+        // Another day or branch keeps each one's count.
         dirtyOffPageOnly
         bodyClassName="bg-canvas px-(--drawer-pad-x) pt-3 pb-5"
         testId={DAY_CLOSE_TEST_ID}
@@ -499,9 +503,12 @@ export function DayCloseDrawer({
               date={date}
               today={today}
               view={view}
+              branches={openBranches}
+              branchId={branchId}
               canClose={access.canEdit && view?.state === 'open'}
               closing={writes.closing}
               onDayChange={onDayChange}
+              onBranchChange={onBranchChange}
               onCloseDay={closeDay}
             />
             <DayLoadState query={query} />
