@@ -9,7 +9,7 @@
 | Opened | 2026-12-29 |
 | Branch | fix/lane-five-edge-cases |
 | Baseline | none |
-| Status | implementing |
+| Status | frozen |
 | Summary | New sale bills each pack at the MRP printed on it, so the bill on screen is the bill saved (bug 66) |
 | Drop placed | 2026-12-29 |
 | Drop source | /home/user/.lane-five/drop66 |
@@ -23,3 +23,5 @@
 - 2026-12-29 · planning → ready-for-approval · — · Claude
 - 2026-12-29 · ready-for-approval → approved · — · Claude
 - 2026-12-29 · approved → implementing · — · Claude
+- 2026-12-29 · implementing → done · — · Claude
+- 2026-12-29 · done → frozen · — · Claude
