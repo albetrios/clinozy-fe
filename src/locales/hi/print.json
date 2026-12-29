@@ -37,6 +37,7 @@
     "amount": "राशि",
     "discount": "छूट",
     "gst": "GST",
+    "gstIncluded": "{{percent}} शामिल",
     "netAmount": "शुद्ध राशि",
     "notes": "नोट्स",
     "noNotes": "कोई अतिरिक्त नोट नहीं",

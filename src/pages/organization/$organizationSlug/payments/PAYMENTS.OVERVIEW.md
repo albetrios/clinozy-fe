@@ -100,8 +100,9 @@ recent payees from its expenses then "Electricity", feat-write-less D14 — Note
 never ahead, fixed on an edit — Mode, the bill photo). A bill pays as `supplier_bill` with its
 `stock_purchase_id` or `medical_purchase_order_id` and the supplier as payee; other spend as
 `expense` in its category. The photos upload through the tray and file onto the saved entry's
-`attachment_keys` one after another
-(`components/SendPaymentDrawer/send-attachments.ts`). Quick fill and "Add & another" on a new
+`attachment_keys` in the order they were picked
+(`components/SendPaymentDrawer/send-attachments.ts`) — a change of the entry, so without
+`payment:update` (a Pharmacist) the drawer has no photo field. Quick fill and "Add & another" on a new
 payment; Delete on an edit (`payment:delete`).
 
 Either drawer: a save over a newer change (`409 record_changed`) offers Reload, which reads the

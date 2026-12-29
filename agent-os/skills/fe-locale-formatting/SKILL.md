@@ -47,7 +47,7 @@ under an explicit timezone rendered a fabricated ~12:00.
 | Value means | Pass |
 | ----------- | ---- |
 | a **calendar day** (event date, month label, day picker) | `{ civilDay: true }` **and** date-only options |
-| an **instant** (created-at, timestamps) | nothing — let the timezone apply |
+| an **instant** (created-at, timestamps) | nothing — the clinic's timezone applies, or the one the member picked |
 
 ```ts
 formatDate(event.date, { dateStyle: 'medium' }, { civilDay: true });   // calendar day
@@ -56,6 +56,12 @@ formatDate(row.createdAt);                                             // instan
 
 Both known bugs in this family were the *same* omission at a second call site —
 after fixing one, grep `formatDate(` and classify every caller.
+
+## Clock times
+
+A time of day takes its shape from `clockTimeOptions(prefs.hourCycle)` — a whole hour beside a
+calendar from `clockHourOptions` — in `src/lib/i18n/intl-config.ts`, or comes ready from
+`useAppClock()`. A hand-written `{ hour: 'numeric' }` forgets the member's 12/24-hour choice.
 
 ## Calendars
 

@@ -81,20 +81,40 @@ const PRONOTI = person('pronoti', 'Pronoti Sen', {
   patientId: 'pat_pronoti000000000000000',
   patientNumber: 3430,
 });
-const PEOPLE = [DHARTI, RAVI, NEHA, PRONOTI];
+const MEENA = person('meena', 'Meena Kapoor', {
+  contactNumber: 1601,
+  phone: '+919825011301',
+  patientId: 'pat_meena00000000000000000',
+  patientNumber: 3601,
+});
+const MEENAKSHI = person('meenakshi', 'Meenakshi Iyer', {
+  contactNumber: 1602,
+  phone: '+919825011302',
+  patientId: 'pat_meenakshi0000000000000',
+  patientNumber: 3602,
+});
+const PEOPLE = [DHARTI, RAVI, NEHA, PRONOTI, MEENA, MEENAKSHI];
+
+/** Holds the answer to a query until the test lets it go; `null` answers at once. */
+const { answers } = vi.hoisted(() => ({
+  answers: { hold: null as ((query: string) => Promise<void>) | null },
+}));
 
 // `GET /app/contacts?q=`: a name part starting with the query, best match first; the
 // minimum is the real module's.
 vi.mock('@/shared/api/app/command-search-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof CommandSearchApiModule>()),
   searchAppCommands: async (query: string) => {
+    await answers.hold?.(query);
     const q = query.trim().toLowerCase();
     return {
-      people: PEOPLE.filter(({ name }) =>
-        name
-          .toLowerCase()
-          .split(' ')
-          .some((part) => part.startsWith(q)),
+      people: PEOPLE.filter(
+        ({ name, phone }) =>
+          phone.endsWith(q) ||
+          name
+            .toLowerCase()
+            .split(' ')
+            .some((part) => part.startsWith(q)),
       ),
     };
   },
@@ -200,6 +220,7 @@ const activeRow = () =>
     .find((row) => row.getAttribute('aria-selected') === 'true');
 
 beforeEach(() => {
+  answers.hold = null;
   tier.current = 'desktop';
   logoutMock.mockReset().mockResolvedValue(undefined);
   useAuthStore.setState({
@@ -698,5 +719,129 @@ describe('"Write prescription" — the patient finder (feat-prescription-compose
     await user.type(search(), 'gal');
     await screen.findByTestId(`command-palette-prescribe-${DHARTI.id}`);
     expect(await axeForDialog(baseElement)).toHaveNoViolations();
+  });
+});
+
+describe('↵ never opens a person of the search before (bug 17)', () => {
+  const fileOf = (hit: CommandSearchPerson) =>
+    `/organization/acme/patients/${hit.patientId}`;
+  type Held = { release: () => void; fail: () => void };
+  let held: Map<string, Held>;
+  const release = async (query: string) => {
+    await waitFor(() => expect(held.has(query)).toBe(true));
+    await act(async () => held.get(query)?.release());
+  };
+
+  /** "meena" answered and on screen, Meena first; the test answers every search after it. */
+  async function afterMeena(path?: string) {
+    const view = await renderMenu(path);
+    await screen.findByTestId('command-palette-group-actions');
+    await view.user.type(search(), 'meena');
+    await waitFor(() => expect(peopleShown()).toEqual([MEENA.id, MEENAKSHI.id]));
+    held = new Map();
+    answers.hold = (query) =>
+      new Promise((resolve, reject) => {
+        held.set(query, { release: resolve, fail: () => reject(new Error('offline')) });
+      });
+    return view;
+  }
+  const pathnameOf = (router: Awaited<ReturnType<typeof renderMenu>>['router']) =>
+    router.state.location.pathname;
+  const TODAY = '/organization/acme/today';
+
+  it('waits for the answer to "meenakshi", then opens her file once', async () => {
+    const { router, user } = await afterMeena();
+    await user.keyboard('kshi{Enter}{Enter}');
+    expect(useUIStore.getState().commandPaletteOpen).toBe(true);
+    expect(peopleShown()).toEqual([MEENA.id, MEENAKSHI.id]);
+    expect(screen.getByTestId('command-palette-searching')).toBeVisible();
+
+    await release('meenakshi');
+    await waitFor(() => expect(pathnameOf(router)).toBe(fileOf(MEENAKSHI)));
+    expect(useUIStore.getState().commandPaletteOpen).toBe(false);
+  });
+
+  it('does the same for a pasted number, with nobody in view', async () => {
+    const { router, user } = await afterMeena();
+    await user.clear(search());
+    await user.paste('9825011302');
+    await user.keyboard('{Enter}');
+    expect(pathnameOf(router)).toBe(TODAY);
+    await release('9825011302');
+    await waitFor(() => expect(pathnameOf(router)).toBe(fileOf(MEENAKSHI)));
+  });
+
+  it('opens nobody for an empty or a failed answer', async () => {
+    const { router, user } = await afterMeena();
+    await user.keyboard('x{Enter}');
+    await release('meenax');
+    expect(await screen.findByTestId('command-palette-empty')).toBeVisible();
+    await user.keyboard('{Backspace}ksh{Enter}');
+    await waitFor(() => expect(held.has('meenaksh')).toBe(true));
+    await act(async () => held.get('meenaksh')?.fail());
+    await waitFor(() =>
+      expect(screen.queryByTestId('command-palette-searching')).toBeNull(),
+    );
+    expect(pathnameOf(router)).toBe(TODAY);
+    expect(useUIStore.getState().commandPaletteOpen).toBe(true);
+  });
+
+  it('typing on needs a new ↵, whichever answer comes first', async () => {
+    const { router, user } = await afterMeena();
+    await user.keyboard('k{Enter}');
+    await waitFor(() => expect(held.has('meenak')).toBe(true));
+    await user.keyboard('shi');
+    await release('meenakshi');
+    await release('meenak');
+    await waitFor(() => expect(peopleShown()).toEqual([MEENAKSHI.id]));
+    expect(pathnameOf(router)).toBe(TODAY);
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(pathnameOf(router)).toBe(fileOf(MEENAKSHI)));
+  });
+
+  it('a click on a person in view opens them', async () => {
+    const { router, user } = await afterMeena();
+    await user.keyboard('kshi{Enter}');
+    await user.click(screen.getByTestId(`command-palette-person-${MEENA.id}`));
+    await waitFor(() => expect(pathnameOf(router)).toBe(fileOf(MEENA)));
+  });
+
+  it('↓ then ↵ opens the person moved to', async () => {
+    const { router, user } = await afterMeena();
+    await user.keyboard('k{ArrowDown}{Enter}');
+    await waitFor(() => expect(pathnameOf(router)).toBe(fileOf(MEENAKSHI)));
+  });
+
+  it('Esc closes the menu and drops the press', async () => {
+    const { router, user } = await afterMeena();
+    await user.keyboard('kshi');
+    await waitFor(() => expect(held.has('meenakshi')).toBe(true));
+    await user.keyboard('{Enter}{Escape}');
+    await release('meenakshi');
+    expect(useUIStore.getState().commandPaletteOpen).toBe(false);
+    expect(pathnameOf(router)).toBe(TODAY);
+  });
+
+  it('runs a command that matches at once, though people are on their way', async () => {
+    const { router, user } = await afterMeena();
+    await user.clear(search());
+    await user.type(search(), 'new lead{Enter}');
+    await waitFor(() =>
+      expect(pathnameOf(router)).toBe('/organization/acme/leads/create'),
+    );
+  });
+
+  it('waits in the patient finder too', async () => {
+    const { router, user } = await renderMenu();
+    await user.click(
+      await screen.findByTestId('command-palette-action-write-prescription'),
+    );
+    await user.type(search(), 'meena');
+    await screen.findByTestId(`command-palette-prescribe-${MEENA.id}`);
+    await user.keyboard('kshi{Enter}');
+    expect(pathnameOf(router)).toBe(TODAY);
+    await waitFor(() =>
+      expect(pathnameOf(router)).toBe(`${fileOf(MEENAKSHI)}/prescriptions/create`),
+    );
   });
 });

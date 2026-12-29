@@ -8,6 +8,7 @@ import { resolveAccessFromCodes } from '@/shared/api/app/access-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { deleteTask, restoreTask } from '@/shared/api/app/tasks-api.ts';
 import type { TaskDetail, TaskRow } from '@/shared/api/app/tasks-contracts.ts';
+import { dropTaskNote, keepTaskNote } from '@/shared/app/task-follow-on.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import type { AppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useChatContact } from '@/shared/hooks/useContacts/index.ts';
@@ -372,7 +373,7 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
       outcomeId: 'notInterested',
       note: 'Wants Saturday',
       now: NOW,
-      onRecorded: expect.any(Function),
+      onNoteSafe: expect.any(Function),
     });
   });
 
@@ -445,7 +446,7 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
   it('closes at once without a note, and after an outcome saved it', async () => {
     const actions = spyActions();
     vi.mocked(actions.recordOutcome).mockImplementation((_detail, choice) =>
-      act(() => choice.onRecorded?.()),
+      act(() => choice.onNoteSafe?.()),
     );
     const { user, onClose } = await openDrawer(replyDetail(), { actions });
     await user.type(screen.getByTestId('task-drawer-note'), '   ');
@@ -456,6 +457,28 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
     await user.click(screen.getByTestId('task-drawer-close'));
     expect(onClose).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('leaves for the form of an answer without asking: its note is kept (bugs 18, 80)', async () => {
+    const detail = replyDetail();
+    const actions = spyActions();
+    vi.mocked(actions.recordOutcome).mockImplementation((_detail, choice) => {
+      keepTaskNote(detail.task.id, choice.note);
+      act(() => choice.onNoteSafe?.());
+    });
+    const { user, onClose } = await openDrawer(detail, { actions });
+    const note = screen.getByTestId('task-drawer-note');
+    await user.type(note, 'Wants Saturday');
+    await user.click(screen.getByTestId('task-drawer-outcome-bookedVisit'));
+    expect(note).toHaveValue('Wants Saturday');
+    await user.click(screen.getByTestId('task-drawer-close'));
+    expect(onClose).toHaveBeenCalledOnce();
+    // What is typed on top of the kept note would be lost.
+    await user.type(note, ' morning');
+    await user.click(screen.getByTestId('task-drawer-close'));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+    dropTaskNote(detail.task.id);
   });
 
   it('says a reason is hidden for the role (bug 12)', async () => {
@@ -477,9 +500,10 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
   it('hides what a Therapist’s codes can’t do on a lead’s task — Snooze stays, Assigned is read-only', async () => {
     member.codes = [...THERAPIST_CODES];
     await openDrawer(replyDetail());
-    // Every reply outcome writes the lead (lead:update), so the section goes.
-    expect(screen.queryByTestId('task-drawer-outcome-bookedVisit')).toBeNull();
-    expect(screen.queryByTestId('task-drawer-note')).toBeNull();
+    // "Booked a visit" needs only the booking (it moves the lead itself); the others write the lead.
+    expect(screen.getByTestId('task-drawer-outcome-bookedVisit')).toBeInTheDocument();
+    expect(screen.queryByTestId('task-drawer-outcome-notInterested')).toBeNull();
+    expect(screen.queryByTestId('task-drawer-outcome-spamOrWrongNumber')).toBeNull();
     // No lead:read: no tiles' record, no "Open lead".
     expect(screen.queryByTestId('task-drawer-source')).toBeNull();
     expect(screen.getByTestId('task-drawer-snooze')).toBeInTheDocument();

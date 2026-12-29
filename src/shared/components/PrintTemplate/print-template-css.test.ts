@@ -100,6 +100,7 @@ const THEME_FREE = new Set([
   'box-content',
   'inline-block',
   'whitespace-nowrap',
+  'whitespace-pre',
   'wrap-anywhere',
   'overflow-hidden',
   'text-start',

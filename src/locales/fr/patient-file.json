@@ -764,7 +764,11 @@
       "summary": "{{type}} · {{files}}",
       "save": "Importer",
       "noName": "Nommez le compte rendu",
+      "saved": "Compte rendu enregistré",
       "uploaded": "Compte rendu importé",
+      "missing_one": "{{name}} · {{count}} fichier manquant · Réessayez dans la fenêtre des importations",
+      "missing_many": "{{name}} · {{count}} de fichiers manquants · Réessayez dans la fenêtre des importations",
+      "missing_other": "{{name}} · {{count}} fichiers manquants · Réessayez dans la fenêtre des importations",
       "files_one": "{{count}} fichier",
       "files_many": "{{count}} de fichiers",
       "files_other": "{{count}} fichiers"

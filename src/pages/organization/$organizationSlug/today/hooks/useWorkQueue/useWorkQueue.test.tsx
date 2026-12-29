@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PRODUCT_NAME } from '@/lib/product-identity.ts';
+import { appToday } from '@/shared/api/app/app-time.ts';
+import { fetchPersonAppointments } from '@/shared/api/app/appointments-api.ts';
 import type * as TasksApiModule from '@/shared/api/app/tasks-api.ts';
 import {
   countOpenTasks,
@@ -16,10 +18,12 @@ import type {
   TaskRecord,
   TaskRow,
 } from '@/shared/api/app/tasks-contracts.ts';
+import { dropTaskNote, keepTaskNote, keptTaskNote } from '@/shared/app/task-follow-on.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
+import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
 import { PRITI_VISIT_ID, taskRowFixture } from '@/tests/utils/task-row-fixture.ts';
 
 import {
@@ -38,6 +42,17 @@ vi.mock('@/shared/api/app/tasks-api.ts', async (importOriginal) => ({
   listTasks: vi.fn(),
   countOpenTasks: vi.fn(),
   recordTaskOutcome: vi.fn(),
+}));
+
+vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchPersonAppointments: vi.fn(),
+}));
+
+/** The member's codes: they read appointments. */
+vi.mock('@/shared/hooks/useAppAccess/index.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAppAccess: () => ({ isResolved: true, canCode: () => true }),
 }));
 
 /** Priti's confirm task, due 10:50 — and a rebook task due earlier, and Asha's call-back. */
@@ -121,6 +136,7 @@ beforeEach(() => {
   vi.mocked(listTasks).mockReset();
   vi.mocked(countOpenTasks).mockReset();
   vi.mocked(recordTaskOutcome).mockReset();
+  vi.mocked(fetchPersonAppointments).mockReset().mockResolvedValue([]);
   serve();
 });
 afterEach(() => {
@@ -266,10 +282,7 @@ describe('useWorkQueue (KICKOFF §6.2 Work queue aside; Q-T3) on clinozy-be', ()
     );
   });
 
-  it('opens a booking for the person (by their contact) after an outcome that books', async () => {
-    vi.mocked(recordTaskOutcome).mockResolvedValue(
-      taskAfter(REBOOK, { status: 'done', resultText: 'Rebooked' }),
-    );
+  it('opens the form of an answer that books and leaves the card open: the form closes it (bug 18)', async () => {
     const { result, onFollowOn } = renderQueue();
     await waitFor(() => expect(entryOf(result.current.entries, REBOOK.id)).toBeDefined());
     act(() => result.current.record(REBOOK, 'rebooked'));
@@ -278,9 +291,55 @@ describe('useWorkQueue (KICKOFF §6.2 Work queue aside; Q-T3) on clinozy-be', ()
         kind: 'newAppointment',
         whoId: REBOOK.person?.id,
         copyOf: PRITI_VISIT_ID,
+        closes: { taskId: REBOOK.id, outcomeId: 'rebooked' },
       }),
     );
-    expect(notify.success).toHaveBeenCalledWith('Priti Soni: Rebooked');
+    expect(recordTaskOutcome).not.toHaveBeenCalled();
+    expect(notify.success).not.toHaveBeenCalled();
+    expect(entryOf(result.current.entries, REBOOK.id)).toMatchObject({
+      result: null,
+      busy: false,
+    });
+  });
+
+  it('closes the card when the visit is already booked, with no form (bug 19)', async () => {
+    vi.mocked(fetchPersonAppointments).mockResolvedValue([
+      appointmentRow({ date: appToday(), status: 'scheduled' }),
+    ]);
+    vi.mocked(recordTaskOutcome).mockResolvedValue(
+      taskAfter(REBOOK, { status: 'done', resultText: 'Rebooked' }),
+    );
+    const { result, onFollowOn } = renderQueue();
+    await waitFor(() => expect(entryOf(result.current.entries, REBOOK.id)).toBeDefined());
+    act(() => result.current.record(REBOOK, 'rebooked'));
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith('Priti Soni: Rebooked'),
+    );
+    expect(onFollowOn).not.toHaveBeenCalled();
+  });
+
+  it('leaves the note kept from the Tasks room to go with the answer', async () => {
+    keepTaskNote(REBOOK.id, 'Prefers mornings');
+    const { result, onFollowOn } = renderQueue();
+    await waitFor(() => expect(entryOf(result.current.entries, REBOOK.id)).toBeDefined());
+    act(() => result.current.record(REBOOK, 'rebooked'));
+    await waitFor(() => expect(onFollowOn).toHaveBeenCalledOnce());
+    expect(keptTaskNote(REBOOK.id)).toBe('Prefers mornings');
+    dropTaskNote(REBOOK.id);
+  });
+
+  it('opens the card again when the bookings cannot be read', async () => {
+    vi.mocked(fetchPersonAppointments).mockRejectedValue(refusal(500, 'down'));
+    const { result, onFollowOn } = renderQueue();
+    await waitFor(() => expect(entryOf(result.current.entries, REBOOK.id)).toBeDefined());
+    act(() => result.current.record(REBOOK, 'rebooked'));
+    await waitFor(() => expect(notify.error).toHaveBeenCalledOnce());
+    expect(entryOf(result.current.entries, REBOOK.id)).toMatchObject({
+      result: null,
+      busy: false,
+    });
+    expect(onFollowOn).not.toHaveBeenCalled();
+    expect(recordTaskOutcome).not.toHaveBeenCalled();
   });
 
   it('says a task closed first in the room’s words, reads the queue again, and reopens the card', async () => {

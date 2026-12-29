@@ -349,8 +349,20 @@ describe('SendPaymentDrawer — new (payments.md:112–130)', () => {
     expect(updatePayment).toHaveBeenCalledWith({
       record: TEA,
       patch: { attachmentKeys: ['org/bill.jpg'] },
-      idempotencyKey: `payment-file:${TEA.id}:org/bill.jpg`,
+      idempotencyKey: `payment-file:${TEA.id}:org/bill.jpg:${TEA.updatedAt}`,
     });
+  });
+});
+
+describe('SendPaymentDrawer — the bill photo needs payment:update', () => {
+  it('offers no upload to a member who may pay but not change an entry (Pharmacist)', async () => {
+    const user = setUser();
+    signIn(DESK.filter((code) => code !== 'payment:update'));
+    renderWithProviders(<SendPaymentDrawer open mode="create" onClose={vi.fn()} />);
+    await user.click(await screen.findByTestId(`${D}-quick-fill-tea`));
+    await user.click(part('step-payment-trigger'));
+    expect(part('amount')).toBeInTheDocument();
+    expect(screen.queryByTestId(`${D}-files-input`)).toBeNull();
   });
 });
 

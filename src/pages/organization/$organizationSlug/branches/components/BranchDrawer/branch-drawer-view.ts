@@ -125,8 +125,8 @@ export function useBranchDrawerView({
           label: t(K.fields.days),
           value: format.days(values.workingDays),
         },
-        { kind: 'value', label: t(K.fields.opens), value: values.opensAt },
-        { kind: 'value', label: t(K.fields.closes), value: values.closesAt },
+        { kind: 'value', label: t(K.fields.opens), value: format.time(values.opensAt) },
+        { kind: 'value', label: t(K.fields.closes), value: format.time(values.closesAt) },
       ],
       missing: missingContactFields(values).map((field) => fieldLabel[field]),
       problems: [

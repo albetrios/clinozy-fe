@@ -8,6 +8,10 @@
  * and this module loads with the room.
  */
 import { matchOf, oneOf, PUBLIC_ID, textOf } from '@/lib/routes/search-params.ts';
+import {
+  type TaskFollowOnSearch,
+  validateTaskFollowOnSearch,
+} from '@/shared/app/task-follow-on.ts';
 
 const SOURCES = ['chat', 'task'] as const;
 const MODES = ['reschedule'] as const;
@@ -17,7 +21,7 @@ const CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
  * The booking prefill on `/appointments/create` (`S:27`; the date and doctor
  * are the page's `date` and `doctor`).
  */
-export interface AppointmentCreateSearch {
+export interface AppointmentCreateSearch extends TaskFollowOnSearch {
   /** The start, `HH:mm` — an empty Day slot's time, rounded to 15 minutes. */
   time?: string;
   /** Who: the contact (`con_…`) — a booking points at its contact (api-integration §5.3). */
@@ -44,11 +48,12 @@ export function validateAppointmentCreateSearch(
     copyOf: matchOf(PUBLIC_ID, search.copyOf),
     source: oneOf(SOURCES, search.source),
     from: textOf(search.from) || undefined,
+    ...validateTaskFollowOnSearch(search),
   };
 }
 
 /** The drawer's params on `/appointments/$appointmentId` (`S:28`). */
-export interface AppointmentSearch {
+export interface AppointmentSearch extends TaskFollowOnSearch {
   /** "Move to another time" / "Reschedule": the form opens as "Reschedule #<seq>" (plan-only). */
   mode?: 'reschedule';
   /** The room it was opened from (KICKOFF §4, A-P1) — as given; see {@link AppointmentCreateSearch.from}. */
@@ -62,5 +67,6 @@ export function validateAppointmentSearch(
   return {
     mode: oneOf(MODES, search.mode),
     from: textOf(search.from) || undefined,
+    ...validateTaskFollowOnSearch(search),
   };
 }

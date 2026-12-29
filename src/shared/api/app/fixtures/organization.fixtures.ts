@@ -2,7 +2,8 @@ import { seedCommon } from '@/shared/api/app/app-fixture-seed.ts';
 import { FIXTURE_ORGANIZATION_ID } from '@/shared/api/app/app-fixture-store.ts';
 import type { Branch, Organization, Tone, Weekday } from '@/shared/api/app/app-schema.ts';
 import { WEEKDAY_VALUES } from '@/shared/api/app/app-schema.ts';
-import { APP_TIME_ZONE, appToday } from '@/shared/api/app/app-time.ts';
+import { appToday } from '@/shared/api/app/app-time.ts';
+import { APP_TIME_ZONE } from '@/shared/api/app/app-time-zone.ts';
 
 import { must, ref, seedAt, seedMobile } from './refs.fixtures.ts';
 

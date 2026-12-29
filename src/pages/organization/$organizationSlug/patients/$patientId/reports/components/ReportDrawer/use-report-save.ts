@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { FieldPath, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import {
   attachPatientReportFile,
   patientReportQueryKeys,
@@ -10,6 +11,7 @@ import type { PatientReport } from '@/shared/api/app/patient-reports-contracts.t
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useCreatePatientReport } from '@/shared/hooks/usePatientReports/index.ts';
 import { useUploadQueue } from '@/shared/hooks/useUploadQueue/index.ts';
+import { notify } from '@/shared/notify/index.ts';
 
 import { REPORT_KEYS, REPORT_NS } from '../../reports.constants.ts';
 import { type ReportFormValues, reportInputOf } from './report-form.ts';
@@ -45,6 +47,9 @@ export interface UseReportSaveOptions {
  * `file_keys`) as the tray confirms it — the prototype saves neither the
  * files nor the note (H:4831); the build saves both (§7.3, F17). The tray
  * outlives the drawer, so the attach does not depend on it staying open.
+ * One toast tells how far it is: "Report saved" with the record, "Report
+ * uploaded" once every file is in it, or how many files are missing — each
+ * replacing the one before.
  */
 export function useReportSave({ form, patientId, onStep, onDone }: UseReportSaveOptions) {
   const { t } = useTranslation(REPORT_NS);
@@ -71,15 +76,31 @@ export function useReportSave({ form, patientId, onStep, onDone }: UseReportSave
       create.mutateAsync({ patientId, input: reportInputOf(form.getValues()) }),
     onDone: (report) => {
       const files = form.getValues('files').map((picked) => picked.file);
+      const toast = { id: `report-files:${report.id}` };
+      notify.success(t(REPORT_KEYS.upload.saved), toast);
       if (files.length > 0) {
         enqueue(files, {
-          onUploaded: async (key) => {
+          onUploaded: async (key, _file, pickedOrder) => {
             await attachPatientReportFile({
               patientId,
               reportId: report.id,
               fileKey: key,
+              pickedOrder,
             });
             void queryClient.invalidateQueries({ queryKey: patientReportQueryKeys.all });
+          },
+          onSettled: ({ failed, removed }) => {
+            if (failed > 0) {
+              notify.warning(
+                t(REPORT_KEYS.upload.missing, {
+                  count: failed,
+                  name: isolateText(report.name),
+                }),
+                toast,
+              );
+            } else if (removed === 0) {
+              notify.success(t(REPORT_KEYS.upload.uploaded), toast);
+            }
           },
         });
       }

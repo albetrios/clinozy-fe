@@ -1,8 +1,9 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
+import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import {
   APPOINTMENT_NOW,
@@ -54,6 +55,20 @@ describe('HourRail (H:2060)', () => {
     expect(labels).toHaveLength(13);
     expect(labels.at(-1)).toHaveTextContent('9 PM');
     expect((labels[1] as HTMLElement).style.getPropertyValue('--rail-top')).toBe('88px');
+  });
+
+  it('labels 09:00 to 21:00 on a 24-hour clock', async () => {
+    useLocaleStore.setState({ hourCycle: 'h23' });
+    try {
+      const { container } = renderInAppointments(<HourRail rail={BASE_RAIL} />);
+      expect(await screen.findByText('09:00')).toBeInTheDocument();
+      const labels = [...container.querySelectorAll('[aria-hidden="true"] > span')];
+      expect(labels[4]).toHaveTextContent('13:00');
+      expect(labels.at(-1)).toHaveTextContent('21:00');
+    } finally {
+      cleanup();
+      useLocaleStore.setState({ hourCycle: 'auto' });
+    }
   });
 });
 

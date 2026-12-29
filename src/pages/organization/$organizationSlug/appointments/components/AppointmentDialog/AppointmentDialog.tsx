@@ -5,7 +5,9 @@ import {
   organizationAppointment,
   organizationAppointmentCreate,
 } from '@/lib/routes/appointments-builders.ts';
+import { isOtherSlot } from '@/shared/api/app/appointment-status.ts';
 import { safeReferrer } from '@/shared/app/app-referrer.ts';
+import { taskFollowOnOf } from '@/shared/app/task-follow-on.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import {
   APPOINTMENT_FORM_KEYS,
@@ -15,6 +17,7 @@ import {
 } from '@/shared/forms/AppointmentForm/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useCrossRoomDialog } from '@/shared/hooks/useCrossRoomDialog/index.ts';
+import { useCloseTaskAfterForm } from '@/shared/hooks/useTaskFollowOn/index.ts';
 
 import { APPOINTMENTS_KEYS, APPOINTMENTS_NS } from '../../appointments.constants.ts';
 import { useAppointmentsDialogRoute } from '../../hooks/useAppointmentsDialogRoute/index.ts';
@@ -28,7 +31,8 @@ import { useAppointmentsNavigation } from '../../hooks/useAppointmentsNavigation
  * the Appointments page over itself, and by the app's cross-room host over
  * the room a booking was opened from (A-P1) — where Copy and the chip keep
  * that room behind them too. A booking that cannot be read says why in the
- * form's place, with "Try again".
+ * form's place, with "Try again". A form a task's answer opened closes that
+ * task once it is saved — a move, once the visit is on another slot.
  */
 export function AppointmentDialog() {
   const { t } = useTranslation([APPOINTMENTS_NS, APPOINTMENT_FORM_NS]);
@@ -36,6 +40,7 @@ export function AppointmentDialog() {
   const navigation = useAppointmentsNavigation();
   const crossRoom = useCrossRoomDialog();
   const go = useAppNavigate();
+  const closeTask = useCloseTaskAfterForm();
   const { organizationSlug = '' } = useParams({ strict: false });
   const from = crossRoom ? safeReferrer(crossRoom.search.from, '') : '';
   const openCreate = (copyOf: string) =>
@@ -66,7 +71,10 @@ export function AppointmentDialog() {
           collapsed: prefill.source !== undefined,
         }}
         onClose={() => close()}
-        onSaved={(outcome) => close({ date: outcome.appointment.date })}
+        onSaved={({ appointment }) => {
+          closeTask(taskFollowOnOf(prefill), { contactId: appointment.contactId });
+          close({ date: appointment.date });
+        }}
       />
     );
   }
@@ -82,6 +90,7 @@ export function AppointmentDialog() {
       />
     );
   }
+  const { appointment: opened, closes } = dialog;
   return (
     <AppointmentForm
       open
@@ -90,7 +99,12 @@ export function AppointmentDialog() {
       appointment={dialog.appointment}
       readOnly={dialog.readOnly}
       onClose={() => close()}
-      onSaved={() => close()}
+      onSaved={({ appointment }) => {
+        if (opened && isOtherSlot(opened, appointment)) {
+          closeTask(closes, { contactId: appointment.contactId });
+        }
+        close();
+      }}
       onCopy={(appointment) => openCreate(appointment.id)}
       onOpenAppointment={openAppointment}
     />

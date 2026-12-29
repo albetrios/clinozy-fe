@@ -309,12 +309,15 @@ export function SendPaymentFields({
   readOnly,
   today,
   dateLocked,
+  canAttach,
   files,
   onFiles,
 }: SendFieldsProps & {
   today: string;
   /** An edit keeps the entry on its day: its day close counted it. */
   dateLocked: boolean;
+  /** The member may file a photo on the entry; without it the zone is left out. */
+  canAttach: boolean;
   files: readonly PickedFile[];
   onFiles: (files: PickedFile[]) => void;
 }) {
@@ -408,22 +411,24 @@ export function SendPaymentFields({
           )}
         />
       </DrawerField>
-      <DrawerField label={t(K.files)} htmlFor={filesId}>
-        <DrawerFilesField
-          id={filesId}
-          files={files}
-          onChange={onFiles}
-          accept="image/*,application/pdf"
-          takes={(file) =>
-            file.type.startsWith('image/') || file.type === 'application/pdf'
-          }
-          title={t(K.filesDrop)}
-          hint={t(K.filesHint)}
-          removeLabel={(name) => t(K.filesRemove, { name })}
-          disabled={readOnly}
-          testId={`${testId}-files`}
-        />
-      </DrawerField>
+      {canAttach ? (
+        <DrawerField label={t(K.files)} htmlFor={filesId}>
+          <DrawerFilesField
+            id={filesId}
+            files={files}
+            onChange={onFiles}
+            accept="image/*,application/pdf"
+            takes={(file) =>
+              file.type.startsWith('image/') || file.type === 'application/pdf'
+            }
+            title={t(K.filesDrop)}
+            hint={t(K.filesHint)}
+            removeLabel={(name) => t(K.filesRemove, { name })}
+            disabled={readOnly}
+            testId={`${testId}-files`}
+          />
+        </DrawerField>
+      ) : null}
     </DrawerFieldGrid>
   );
 }

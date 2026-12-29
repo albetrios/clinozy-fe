@@ -744,7 +744,10 @@
       "summary": "{{type}} · {{files}}",
       "save": "Hochladen",
       "noName": "Benennen Sie den Befund",
+      "saved": "Befund gespeichert",
       "uploaded": "Befund hochgeladen",
+      "missing_one": "{{name}} · {{count}} Datei fehlt · In der Upload-Box erneut versuchen",
+      "missing_other": "{{name}} · {{count}} Dateien fehlen · In der Upload-Box erneut versuchen",
       "files_one": "{{count}} Datei",
       "files_other": "{{count}} Dateien"
     },

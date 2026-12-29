@@ -39,7 +39,12 @@ export const REPORT_KEYS = {
     files: 'report.upload.files',
     save: 'report.upload.save',
     noName: 'report.upload.noName',
+    /** The record is saved; its files, if any, are on their way. */
+    saved: 'report.upload.saved',
+    /** Every picked file is in the report. */
     uploaded: 'report.upload.uploaded',
+    /** "CBC · 2 files missing · Retry in the upload box" (plural). */
+    missing: 'report.upload.missing',
   },
   view: {
     /** "Dharti Galani · 20 Sep 2026". */

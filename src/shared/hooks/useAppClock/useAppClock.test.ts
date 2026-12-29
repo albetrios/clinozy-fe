@@ -229,6 +229,21 @@ describe('useAppClock', () => {
       expect(moment('2026-10-04T18:20:00.000Z')).toBe('Yesterday 11:50 pm');
     });
 
+    it('keeps to the clinic’s time for a message, whatever zone the viewer picked', () => {
+      useLocaleStore.setState({
+        formatLocale: 'en-GB',
+        hourCycle: 'h12',
+        timeZone: 'America/New_York',
+      });
+      const { result } = renderHook(() => useAppClock({ clinicTime: true }));
+      const clock = result.current;
+      expect(clock.today).toBe('2026-10-05');
+      expect(plain(clock.shortTime('2026-10-06T05:30:00.000Z'))).toBe('11 am');
+      expect(plain(clock.time('2026-10-06T10:30:00.000Z'))).toBe('4:00 pm');
+      expect(clock.dayOf('2026-10-04T18:40:00.000Z')).toBe('2026-10-05');
+      expect(plain(clock.moment('2026-10-04T18:40:00.000Z'))).toBe('Today 12:10 am');
+    });
+
     it('moves the day with the time in a zone the viewer picked', () => {
       useLocaleStore.setState({
         formatLocale: 'en-GB',

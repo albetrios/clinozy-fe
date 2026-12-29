@@ -97,7 +97,8 @@ function assertStillUnder(organizationId: string | null): void {
  *   exists to prevent. This is the one call in the app that legitimately leaves the API
  *   origin, and it carries no credential of ours. It is an XHR rather than `fetch` because
  *   only XHR reports upload progress, which the upload tray shows as "<n>%".
- * - **Failure modes:** a refused presign (403 without `upload:manage` on the organization),
+ * - **Failure modes:** a refused presign (403: the logo needs `upload:manage`; an `organization-file`
+ *   that, or the right to add a file to a record of the clinic — a photo, a report, a review, a bill),
  *   a storage write that does not return 2xx (`UPLOAD_STORAGE_REJECTED`) or never answers
  *   (`UPLOAD_STORAGE_UNREACHABLE` — offline, or the bucket's CORS refusing this origin), or a
  *   confirm that comes back anything other than `UPLOADED` (`UPLOAD_NOT_CONFIRMED`) all throw,

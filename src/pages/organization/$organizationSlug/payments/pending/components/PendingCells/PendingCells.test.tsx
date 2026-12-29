@@ -14,6 +14,7 @@ import {
   isChangeableCredit,
   isOpenCredit,
   useCreditLockLabel,
+  useCreditSince,
 } from './pending-cells.ts';
 import {
   PendingAmountCell,
@@ -157,5 +158,12 @@ describe('the Pending cells', () => {
     expect(screen.getByText('₹1,250.50')).toHaveClass('text-tone-sky-foreground');
     expect(screen.getByText('₹80')).toHaveClass('text-muted-foreground');
     expect(screen.queryByText(/adjusted/)).toBeNull();
+  });
+});
+
+describe('useCreditSince', () => {
+  it('names the clinic’s day: 2 AM on 20 December there is the 20th on every computer', () => {
+    const { result } = renderHook(() => useCreditSince());
+    expect(result.current({ createdAt: '2026-12-19T20:30:00.000Z' })).toMatch(/\b20\b/);
   });
 });

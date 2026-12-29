@@ -227,7 +227,7 @@ describe('ContactQuickPick — select faster', () => {
     expect(search()).toHaveValue('');
   });
 
-  it('highlights the first person who arrives after a slow answer — never the add row', async () => {
+  it('picks the first person who arrives after a slow answer — never the add row', async () => {
     let release: (people: ContactSummary[]) => void = () => {};
     vi.mocked(searchContacts).mockReturnValue(
       new Promise((resolve) => {
@@ -241,12 +241,10 @@ describe('ContactQuickPick — select faster', () => {
     await user.keyboard('{Enter}');
     expect(screen.queryByTestId(IDS.quickAdd(ROOT))).toBeNull();
 
+    await waitFor(() => expect(searchContacts).toHaveBeenCalled());
     await act(async () => release([ASHA, ASHWIN]));
-    const asha = await screen.findByTestId('who-hit-10234');
-    await waitFor(() => expect(asha).toHaveAttribute('data-selected', 'true'));
-    expect(screen.getByTestId('who-add')).toHaveAttribute('data-selected', 'false');
-    await user.keyboard('{Enter}');
-    expect(callbacks.onPick).toHaveBeenCalledWith(ASHA);
+    await waitFor(() => expect(callbacks.onPick).toHaveBeenCalledExactlyOnceWith(ASHA));
+    expect(search()).toHaveValue('');
   });
 
   it('picks on a press as before', async () => {
@@ -586,5 +584,156 @@ describe('ContactQuickPick — what was typed becomes the contact (change-natura
       'Asha Patel+919825011241',
     );
     expect(screen.getByTestId('who-hit-10234')).not.toHaveTextContent('lead');
+  });
+});
+
+describe('ContactQuickPick — ↵ never picks a person of the search before (bug 17)', () => {
+  const MEENA = person({
+    id: 'con_meena0000000000000000',
+    contactNumber: 10301,
+    name: 'Meena Kapoor',
+    primaryPhone: '+919825011301',
+  });
+  const MEENAKSHI = person({
+    id: 'con_meenakshi000000000000',
+    contactNumber: 10302,
+    name: 'Meenakshi Iyer',
+    primaryPhone: '+919825011302',
+  });
+  type Answer = {
+    resolve: (people: ContactSummary[]) => void;
+    reject: (error: Error) => void;
+  };
+  /** The searches asked after "meena", each answered by the test. */
+  let asked: Map<string, Answer>;
+  const answer = async (words: string, people: ContactSummary[]) => {
+    await waitFor(() => expect(asked.has(words)).toBe(true));
+    await act(async () => asked.get(words)?.resolve(people));
+  };
+
+  /** "meena" answered and on screen: Meena first. */
+  async function afterMeena() {
+    asked = new Map();
+    vi.mocked(searchContacts).mockImplementation((typed) =>
+      typed === 'meena'
+        ? Promise.resolve([MEENA, MEENAKSHI])
+        : new Promise((resolve, reject) => {
+            asked.set(typed, { resolve, reject });
+          }),
+    );
+    const view = renderPick();
+    await view.user.type(search(), 'meena');
+    await waitFor(() =>
+      expect(screen.getByTestId(IDS.status(ROOT))).toHaveTextContent('2 people found'),
+    );
+    return view;
+  }
+
+  it('waits for the answer to "meenakshi", then picks Meenakshi once', async () => {
+    const { user } = await afterMeena();
+    await user.keyboard('kshi{Enter}{Enter}');
+    expect(callbacks.onPick).not.toHaveBeenCalled();
+    // The rows stay, the wait is said, and no old row offers its ↵.
+    expect(screen.getByTestId('who-hit-10301')).not.toHaveTextContent('↵');
+    expect(screen.getByTestId(IDS.status(ROOT))).toHaveTextContent('Searching…');
+
+    // Still waiting once the request is out.
+    await waitFor(() => expect(asked.has('meenakshi')).toBe(true));
+    await user.keyboard('{Enter}');
+    expect(callbacks.onPick).not.toHaveBeenCalled();
+
+    await answer('meenakshi', [MEENAKSHI]);
+    await waitFor(() =>
+      expect(callbacks.onPick).toHaveBeenCalledExactlyOnceWith(MEENAKSHI),
+    );
+    expect(search()).toHaveValue('');
+  });
+
+  it('does the same for a pasted mobile number', async () => {
+    const { user } = await afterMeena();
+    await user.clear(search());
+    await user.paste('98250 11302');
+    await user.keyboard('{Enter}');
+    expect(callbacks.onPick).not.toHaveBeenCalled();
+    await answer('98250 11302', [MEENAKSHI]);
+    await waitFor(() =>
+      expect(callbacks.onPick).toHaveBeenCalledExactlyOnceWith(MEENAKSHI),
+    );
+  });
+
+  it('picks nobody and opens no quick add when nobody matches; the next ↵ opens it', async () => {
+    const { user } = await afterMeena();
+    await user.keyboard('x{Enter}');
+    await answer('meenax', []);
+    expect(await screen.findByTestId('who-no-match')).toBeInTheDocument();
+    expect(callbacks.onPick).not.toHaveBeenCalled();
+    expect(screen.queryByTestId(IDS.quickAdd(ROOT))).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId(IDS.quickAdd(ROOT))).toBeInTheDocument();
+  });
+
+  it('drops the press when the search fails', async () => {
+    const { user } = await afterMeena();
+    await user.keyboard('kshi{Enter}');
+    await waitFor(() => expect(asked.has('meenakshi')).toBe(true));
+    await act(async () => asked.get('meenakshi')?.reject(new Error('offline')));
+    await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+    expect(callbacks.onPick).not.toHaveBeenCalled();
+    expect(screen.queryByTestId(IDS.quickAdd(ROOT))).toBeNull();
+  });
+
+  it('typing on needs a new ↵, whichever answer comes first', async () => {
+    const { user } = await afterMeena();
+    await user.keyboard('k{Enter}');
+    await waitFor(() => expect(asked.has('meenak')).toBe(true));
+    await user.keyboard('shi');
+    await answer('meenakshi', [MEENAKSHI]);
+    await answer('meenak', [MEENA]);
+    await waitFor(() =>
+      expect(screen.getByTestId(IDS.status(ROOT))).toHaveTextContent('1 person found'),
+    );
+    expect(callbacks.onPick).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(callbacks.onPick).toHaveBeenCalledExactlyOnceWith(MEENAKSHI);
+  });
+
+  it('a click on a row in view picks it, and a kept ↵ picks nobody after', async () => {
+    const { user } = await afterMeena();
+    await user.keyboard('kshi{Enter}');
+    await user.click(screen.getByTestId('who-hit-10301'));
+    expect(callbacks.onPick).toHaveBeenCalledExactlyOnceWith(MEENA);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    expect(callbacks.onPick).toHaveBeenCalledTimes(1);
+  });
+
+  it('↓ then ↵ picks the row moved to, old or not', async () => {
+    const { user } = await afterMeena();
+    await user.keyboard('k{ArrowDown}');
+    expect(screen.getByTestId('who-hit-10302')).toHaveTextContent('↵');
+    await user.keyboard('{Enter}');
+    expect(callbacks.onPick).toHaveBeenCalledExactlyOnceWith(MEENAKSHI);
+  });
+
+  it.each(['{Escape}', '{Tab}'])('%s drops the press', async (key) => {
+    const { user } = await afterMeena();
+    await user.keyboard(`kshi{Enter}${key}`);
+    await answer('meenakshi', [MEENAKSHI]);
+    expect(await screen.findByTestId('who-hit-10302')).toBeInTheDocument();
+    expect(callbacks.onPick).not.toHaveBeenCalled();
+  });
+
+  it('picks nobody of the search before under 3 letters', async () => {
+    const { user } = await afterMeena();
+    await user.keyboard('{Backspace}{Backspace}{Backspace}{Enter}');
+    expect(callbacks.onPick).not.toHaveBeenCalled();
+  });
+
+  it('picks nobody before Recent is there', async () => {
+    vi.mocked(fetchRecentContacts).mockReturnValue(new Promise(() => {}));
+    const { user } = renderPick();
+    await user.click(search());
+    await user.keyboard('{Enter}');
+    expect(callbacks.onPick).not.toHaveBeenCalled();
+    expect(screen.queryByTestId(IDS.quickAdd(ROOT))).toBeNull();
   });
 });
