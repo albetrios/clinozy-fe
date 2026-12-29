@@ -725,7 +725,7 @@ export function InvoiceDeleteConfirm({
  * — and the drawer shows its preview as the member types, never its own sums; the save creates
  * the invoice with "Paid now" as one receipt, or changes what differs with the read's
  * `updated_at`. A Medical sale is the Medical room's write, handed in (`sale`): the server draws
- * its batches and prices it, the drawer's sums a guide till then. Every opening starts a fresh
+ * its batches and prices it, and the drawer adds up the same packs. Every opening starts a fresh
  * form.
  */
 export function InvoiceDrawer(props: InvoiceDrawerProps) {

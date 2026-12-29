@@ -292,6 +292,33 @@ describe('a Medical sale’s form (MD19: the server draws and prices it)', () =>
     ]);
   });
 
+  it('weighs rows’ discounts, and the overall percent, by what their packs cost', () => {
+    const packs = [
+      { qty: 2, rate: 10_000 },
+      { qty: 9, rate: 12_000 },
+    ];
+    const listed = {
+      byKey: new Map([['med_azel00000000000000000', { packs, price: 10_000 }]]),
+    } as never;
+    const draft = saleDraftOf(
+      sale({
+        items: [
+          { ...azel, qty: 2, discountPct: 10 },
+          { ...azel, qty: 1 },
+        ],
+        overallDiscountPct: '10',
+      }),
+      {
+        contactId: TEST_MONEY_CONTACT_ID,
+        fallbackBranchId: 'fallback',
+        catalog: listed,
+      },
+    );
+    // ₹180 and ₹120: ₹20 off ₹320, then a tenth of ₹300
+    expect(draft.items[0]).toMatchObject({ qty: 3, discountPct: 6.25 });
+    expect(draft.overallDiscount).toBe(30);
+  });
+
   it('carries a medicine’s description — the first one its rows typed, trimmed', () => {
     const draft = saleDraftOf(
       sale({

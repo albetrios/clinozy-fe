@@ -33,7 +33,7 @@ import { belowLowestMessage } from './use-invoice-save.ts';
 interface DrawerFiguresInput {
   form: UseFormReturn<InvoiceFormValues>;
   values: InvoiceFormValues;
-  /** A Medical sale: the drawer's own sums (the server prices it on save). */
+  /** A Medical sale: the drawer's own sums (the packs it draws). */
   sale: boolean;
   /** The saved invoice an edit opened on. */
   invoice: InvoiceRecord | null;

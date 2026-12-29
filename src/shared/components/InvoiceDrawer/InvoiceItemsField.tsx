@@ -66,7 +66,7 @@ const LINE_TERMS: readonly QuickLineTerm[] = ['qty', 'discount'];
 export interface InvoiceRowFigures {
   /** The rate per unit — of the first pack a sale draws. */
   rate: number | null;
-  /** A sale's packs by price, when it draws them at more than one MRP. */
+  /** A sale's packs by price; more than one shows each. */
   packs?: readonly SalePacks[];
   gstPct: number | null;
   /** What the line comes to. */

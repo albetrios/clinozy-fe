@@ -102,8 +102,8 @@ export function discountForPacksFinal(
 /**
  * The sale's lines, one per medicine — clinozy-be takes each medicine once (`eachMedicineOnce`),
  * while the quick line, Browse and a prescription can each add a medicine's row again. Rows of one
- * medicine add up their packs; their discount is the share of their price the rows take off, so
- * the bill stays what the rows showed; their description is the first one typed (trimmed).
+ * medicine add up their packs; their discount is the share of their price the rows take off, to the
+ * two decimals the server takes; their description is the first one typed (trimmed).
  */
 export function saleItemsOf(items: readonly InvoiceLineForm[], byKey: ByKey): SaleItem[] {
   const rows = namedLines(items);

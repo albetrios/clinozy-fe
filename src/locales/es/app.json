@@ -1500,6 +1500,7 @@
       "belowPaid": "La factura no puede quedar por debajo de lo ya pagado",
       "offeringInUse": "Ya se usó una sesión de este paquete · conserva su línea",
       "treatmentBilled": "Un tratamiento de esta factura se facturó mientras tanto · quítalo y guarda de nuevo",
+      "saleBillChanged": "El stock cambió mientras tanto · revisa la nueva cuenta y guarda de nuevo",
       "ofSale": "Esta factura pertenece a una venta de Medical · cámbiala desde Medical",
       "paid": "Esta factura tiene pagos o una nota de crédito · no se puede eliminar",
       "inUseDelete": "Ya se usó una sesión de este paquete · la factura no se puede eliminar"

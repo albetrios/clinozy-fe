@@ -1500,6 +1500,7 @@
       "belowPaid": "La facture ne peut pas descendre sous le montant déjà payé",
       "offeringInUse": "Une séance de ce forfait est déjà utilisée · gardez sa ligne",
       "treatmentBilled": "Un soin de cette facture a été facturé entre-temps · retirez-le et enregistrez à nouveau",
+      "saleBillChanged": "Le stock a changé entre-temps · vérifiez la nouvelle facture, puis enregistrez à nouveau",
       "ofSale": "Cette facture appartient à une vente Medical · modifiez-la depuis Medical",
       "paid": "Cette facture a des paiements ou un avoir · elle ne peut pas être supprimée",
       "inUseDelete": "Une séance de ce forfait est déjà utilisée · la facture ne peut pas être supprimée"

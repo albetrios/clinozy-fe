@@ -100,8 +100,9 @@ export function offeringCatalogItem(
 
 /**
  * One medicine as a sale bills it (D45, Q-M3): its packs, each batch at its own price
- * (change-pharmacy-record-fields D2, D6) — the list shows the first one's — GST 0% on top, the near-expiry discount with the units it is for, and
- * the units that can be sold beside the expired ones.
+ * (change-pharmacy-record-fields D2, D6) — the list shows the first one's — GST 0% on top, the
+ * near-expiry discount with the units it is for, and the units that can be sold beside the expired
+ * ones.
  */
 export function medicineCatalogItem(medicine: MedicineRow): InvoiceCatalogItem {
   const mrp = saleUnitPaise(medicine);
@@ -207,4 +208,21 @@ export function nearExpiryDiscountChanges(
     const discountPct = startingDiscount(item, units.get(item.key) ?? row.qty);
     return discountPct === row.discountPct ? [] : [{ index, discountPct }];
   });
+}
+
+/** A sale's rows with their filled discounts as {@link nearExpiryDiscountChanges} would set them. */
+export function withNearExpiryDiscounts(
+  rows: readonly InvoiceLineForm[],
+  byKey: ReadonlyMap<string, InvoiceCatalogItem>,
+): InvoiceLineForm[] {
+  const changes = new Map(
+    nearExpiryDiscountChanges(rows, byKey).map((change) => [
+      change.index,
+      change.discountPct,
+    ]),
+  );
+  return rows.map((row, index) => ({
+    ...row,
+    discountPct: changes.get(index) ?? row.discountPct,
+  }));
 }

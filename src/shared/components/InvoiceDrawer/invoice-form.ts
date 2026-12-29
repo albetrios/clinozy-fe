@@ -32,7 +32,7 @@ export type PaidNowMode = (typeof PAID_NOW_MODES)[number];
 /**
  * One item row. An invoice's line is an offering, its quantity and its discount — the server
  * prices it; a kept line carries its saved id, the plan row it bills and the treatments it pays
- * for. A sale's line is a medicine at its MRP (paise) — a guide: the server prices the sale.
+ * for. A sale's line is a medicine; its price is its packs' (`sale-bill.ts`).
  */
 export interface InvoiceLineForm {
   /** A saved line's id (`iitm_…`) — an edit keeps the line by it; null for a new one. */
@@ -45,7 +45,7 @@ export interface InvoiceLineForm {
   description: string;
   packSize: string | null;
   qty: number;
-  /** A sale's rate, in paise; an invoice's is the server's (0 here). */
+  /** A sale's: the price it was filled with, in paise, for a medicine the list no longer has. */
   rate: number;
   /** The line's own discount, two places. */
   discountPct: number;
