@@ -56,7 +56,7 @@ function cappedText(figure: number | string, max: number | undefined): string {
 /** Why a number box refused what was typed, under the box — a wrapping row gives it a line. */
 function RefusedNumber({ id, message }: { id: string; message: string | undefined }) {
   return message ? (
-    <span id={id} role="alert" className="text-destructive w-full text-start text-xs">
+    <span id={id} role="alert" className="text-destructive w-full text-xs">
       {message}
     </span>
   ) : null;

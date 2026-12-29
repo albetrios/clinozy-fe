@@ -102,7 +102,7 @@ export function DayCloseGate({
         {source}
       </span>
       {canAct ? (
-        <div className="mt-1.5 flex max-w-full flex-wrap items-center justify-center gap-2 *:[[role=alert]]:order-last *:[[role=alert]]:text-center">
+        <div className="mt-1.5 flex max-w-full flex-wrap items-center justify-center gap-2 *:[[role=alert]]:order-last">
           <DrawerNumberInput
             value={recount}
             onValueChange={onRecountChange}
