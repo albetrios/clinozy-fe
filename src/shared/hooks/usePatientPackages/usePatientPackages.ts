@@ -35,7 +35,17 @@ export function usePatientPackages(patientId: string, { enabled = true } = {}) {
  * (`GET …/offerings`, every page): New treatment, Copy and the visit flow choose with
  * `purchaseToSpend`; idle without a patient or an organization.
  */
-export function usePatientBoughtOfferings(patientId: string, { enabled = true } = {}) {
+export function usePatientBoughtOfferings(
+  patientId: string,
+  {
+    enabled = true,
+    notifyOnError = true,
+  }: {
+    enabled?: boolean;
+    /** Off where the screen shows the failure in place (a patient's delete confirm). */
+    notifyOnError?: boolean;
+  } = {},
+) {
   const organizationId = useOrganizationStore((state) => state.organizationId);
   return useAppQuery({
     queryKey: patientPackageQueryKeys.bought(organizationId, patientId),
@@ -43,6 +53,7 @@ export function usePatientBoughtOfferings(patientId: string, { enabled = true } 
     enabled: enabled && patientId !== '' && organizationId !== null,
     // Bought at one desk and spent in another room: each opening asks again.
     staleTime: 0,
+    notifyOnError,
   });
 }
 

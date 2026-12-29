@@ -8908,6 +8908,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         }[];
@@ -9028,6 +9030,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -9113,6 +9117,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -9263,6 +9269,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -10009,6 +10017,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -10093,6 +10103,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -13486,6 +13498,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: date-time */
+                    expected_updated_at?: string;
                     items?: ({
                         batch_number?: string;
                         expiry_month?: string;
@@ -26093,6 +26107,7 @@ export interface operations {
                             status?: "open" | "adjusted";
                             supplier_id?: string;
                             supplier_name?: string;
+                            units_per_pack?: number;
                         }[];
                         meta?: {
                             pagination: {
@@ -26451,6 +26466,7 @@ export interface operations {
                             status?: "open" | "adjusted";
                             supplier_id?: string;
                             supplier_name?: string;
+                            units_per_pack?: number;
                         }[];
                         meta?: {
                             pagination: {
@@ -26486,7 +26502,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    expected_amount?: number;
                     medicine_batch_id: string;
+                    pack_rate?: number;
                     quantity: number;
                 };
             };
@@ -26516,6 +26534,7 @@ export interface operations {
                             status?: "open" | "adjusted";
                             supplier_id?: string;
                             supplier_name?: string;
+                            units_per_pack?: number;
                         };
                         meta?: {
                             request_id: string;
@@ -26570,6 +26589,7 @@ export interface operations {
                             status?: "open" | "adjusted";
                             supplier_id?: string;
                             supplier_name?: string;
+                            units_per_pack?: number;
                         };
                         meta?: {
                             request_id: string;
@@ -26656,6 +26676,7 @@ export interface operations {
                             status?: "open" | "adjusted";
                             supplier_id?: string;
                             supplier_name?: string;
+                            units_per_pack?: number;
                         };
                         meta?: {
                             request_id: string;

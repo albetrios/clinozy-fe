@@ -94,6 +94,9 @@ const contactFieldsWire = {
   referred_by_name: z.string().nullable(),
   has_marketing_consent: z.boolean(),
   patient_number: z.number().int().nullable(),
+  // Left out by a server that predates them: read as none.
+  removed_patient_id: z.string().nullish(),
+  removed_patient_number: z.number().int().nullish(),
 };
 
 /** One contact (`GET /app/contacts/:contact_id`) — with every number. */
@@ -160,6 +163,10 @@ export interface ContactProfile {
   hasMarketingConsent: boolean;
   /** Their patient file's number ("#3508"), once they have one. */
   patientNumber: number | null;
+  /** Their deleted patient file, while they have no live one (needs `patient:read`). */
+  removedPatientId: string | null;
+  /** That file's number ("#3508"). */
+  removedPatientNumber: number | null;
 }
 
 /**
@@ -216,6 +223,8 @@ export function toContactProfile(row: z.output<typeof contactRowWire>): ContactP
     referredByName: row.referred_by_name,
     hasMarketingConsent: row.has_marketing_consent,
     patientNumber: row.patient_number,
+    removedPatientId: row.removed_patient_id ?? null,
+    removedPatientNumber: row.removed_patient_number ?? null,
   };
 }
 

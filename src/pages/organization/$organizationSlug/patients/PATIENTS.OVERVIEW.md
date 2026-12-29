@@ -59,7 +59,9 @@ The data is the shared patients domain on clinozy-be: `@/shared/api/app/patients
 (`/app/patients`, each list page joined with its people through `GET /app/contacts?ids=`),
 its contracts beside it, and the hooks in `@/shared/hooks/usePatients/` — every room reads
 them. The delete confirm (a reason, Undo = restore) is
-`@/shared/components/PatientDeleteConfirm/`.
+`@/shared/components/PatientDeleteConfirm/`; it says how many bought sessions are not used yet —
+they stay with the person. New patient on a deleted patient's mobile offers "Reopen file" to who
+may delete patients (`removed_patient_id` on the contact), and so does the patient field's quick add; a new file keeps the sessions too.
 
 ## Files
 

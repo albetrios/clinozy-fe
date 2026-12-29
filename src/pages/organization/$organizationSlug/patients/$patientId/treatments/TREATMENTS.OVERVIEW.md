@@ -19,16 +19,16 @@ says why in its place, with "Try again".
 
 ## Data
 
-| Read / write                  | Route                                                                                          | Where                                                                |
-| ----------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| The sessions (every page)     | `GET …/treatments?sort=performed_at&order=desc`                                                | the table, the drawer's last session                                 |
-| One session (the edit's read) | `GET …/treatments/:patient_treatment_id`                                                       | `usePatientRecordRoute`, a stale reload                              |
-| "Feedback on this treatment"  | `GET …/check-ins?patient_treatment_id=` (one read for the open drawer)                         | `useTreatmentFeedback`                                               |
-| What the patient bought       | `GET …/offerings` (`usePatientBoughtOfferings`) — packages and treatments paid ahead           | "From package", Quick fill, Copy                                     |
-| The clinic's treatments       | `GET /app/offerings` (`useBookableTreatments`: active treatments and laser treatments, A to Z) | the name's four chips, its searchable list, the link of a typed name |
-| Record / Copy as next session | `POST …/treatments` — on a package `patient_offering_id`, the server numbers it                | `useCreateTreatment`; Copy `useCreateNextTreatment`                  |
-| Save changes                  | `PATCH …/treatments/:id` with `expected_updated_at` (a package session keeps its number)       | `useUpdateTreatment`                                                 |
-| Reverse                       | `POST …/treatments/:id/reverse {reason}` — the row stays, the session comes back               | `useReverseTreatment`                                                |
+| Read / write                  | Route                                                                                                                                              | Where                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| The sessions (every page)     | `GET …/treatments?sort=performed_at&order=desc`                                                                                                    | the table, the drawer's last session                                 |
+| One session (the edit's read) | `GET …/treatments/:patient_treatment_id`                                                                                                           | `usePatientRecordRoute`, a stale reload                              |
+| "Feedback on this treatment"  | `GET …/check-ins?patient_treatment_id=` (one read for the open drawer)                                                                             | `useTreatmentFeedback`                                               |
+| What the patient bought       | `GET …/offerings` (`usePatientBoughtOfferings`) — packages and treatments paid ahead                                                               | "From package", Quick fill, Copy                                     |
+| The clinic's treatments       | `GET /app/offerings` (`useBookableTreatments`: active treatments and laser treatments, A to Z)                                                     | the name's four chips, its searchable list, the link of a typed name |
+| Record / Copy as next session | `POST …/treatments` — on a package `patient_offering_id`, the server numbers it; off one, the next after the patient's highest (`sessionNumberOf`) | `useCreateTreatment`; Copy `useCreateNextTreatment`                  |
+| Save changes                  | `PATCH …/treatments/:id` with `expected_updated_at` (a package session keeps its number)                                                           | `useUpdateTreatment`                                                 |
+| Reverse                       | `POST …/treatments/:id/reverse {reason}` — the row stays, the session comes back                                                                   | `useReverseTreatment`                                                |
 
 The server spends and gives back package sessions and counts them (§6 #20, §7); the section
 counts nothing. Which purchase a session spends is one rule, `purchaseToSpend`: the last session's

@@ -29,6 +29,7 @@ export const CONFIRM_TEST_IDS = {
   accept: 'confirm-accept',
   close: 'confirm-close',
   record: 'confirm-record',
+  warning: 'confirm-warning',
   note: 'confirm-note',
   noteError: 'confirm-note-error',
   reasonError: 'confirm-reasons-error',

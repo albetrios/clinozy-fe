@@ -46,7 +46,7 @@ export interface PatientRecordRouteOptions<T> {
  * A member without create who follows a create link lands back on the
  * section with the permission toast; an id that names no record goes back
  * with "<Record> not found · it may have been deleted"; one that cannot be
- * read is the section's drawer to say (`isUnread`, `failure`). `close` returns to
+ * read is the section's drawer to say (`failure`). `close` returns to
  * the section, replacing the dialog's URL and keeping the hash.
  */
 export function usePatientRecordRoute<T>({
