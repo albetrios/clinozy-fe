@@ -30,8 +30,8 @@ Started 2026-12-29.
 - **The review's cases again:** a read that lands after a save changes nothing; two clinics in two tabs make one quiet
   401 in 130 seconds and no refresh or switch; two background tabs of one clinic show a notice once; a person who leaves
   from inside a frame gets the message.
-- **Gates** on `8269bbf`: the full suite (13,183 tests), lint, types, the static gates and SonarQube (0 issues) green.
-- **Budgets,** built as CI builds: entry 249.13 kB of 250, CSS 36.14 kB of 36.2 (with the latest `main`).
+- **Gates** on `ab3406c` (the latest `main` merged in): the full suite (13,325 tests), lint, types, the static gates and SonarQube (0 issues) green.
+- **Budgets,** built as CI builds: entry 249.88 kB of 250, CSS 36.17 kB of 36.2 (with the latest `main`).
 
 ## Summary
 
