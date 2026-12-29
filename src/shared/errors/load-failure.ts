@@ -103,7 +103,9 @@ export function queryFailure(read: FailedRead): LoadFailure | null {
   if (read.data !== undefined || !hasFailed(read)) return null;
   return loadFailureOf({
     error: read.error,
-    onRetry: () => void read.refetch(),
+    onRetry: () => {
+      read.refetch();
+    },
     isRetrying: read.isFetching,
   });
 }

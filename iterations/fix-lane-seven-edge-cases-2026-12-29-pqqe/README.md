@@ -9,7 +9,7 @@
 | Opened | 2026-12-29 |
 | Branch | fix/lane-seven-edge-cases |
 | Baseline | none |
-| Status | implementing |
+| Status | frozen |
 | Summary | Branches, lists and records that fail to load tell the truth and lose nothing (Round 1 bugs 29, 30, 35, 75, 83, 89, 93, 97) |
 | Drop placed | 2026-12-29 |
 | Drop source | /home/user/.lane-seven/drop/BRIEF.md |
@@ -23,3 +23,5 @@
 - 2026-12-29 · planning → ready-for-approval · — · Claude
 - 2026-12-29 · ready-for-approval → approved · — · Claude
 - 2026-12-29 · approved → implementing · — · Claude
+- 2026-12-29 · implementing → done · — · Claude
+- 2026-12-29 · done → frozen · — · Claude

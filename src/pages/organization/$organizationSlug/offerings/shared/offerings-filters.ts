@@ -1,8 +1,10 @@
 import { ALL_BRANCHES } from '@/shared/api/app/app-list-filters.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import { openBranchPicks } from '@/shared/app/app-branch.ts';
-import type { RoomFilterValues } from '@/shared/components/RoomToolbar/index.ts';
-import type { RoomFilterField } from '@/shared/components/RoomToolbar/index.ts';
+import type {
+  RoomFilterField,
+  RoomFilterValues,
+} from '@/shared/components/RoomToolbar/index.ts';
 
 /*
  * The Offerings family's Filters (KICKOFF §6.11 Filters; `offerings.md:187`):

@@ -13,6 +13,21 @@ interface RetryErrorProps {
   isRetrying?: boolean;
 }
 
+/** The boxes around an element, the closest first. */
+function boxesAround(element: HTMLElement): HTMLElement[] {
+  const boxes: HTMLElement[] = [];
+  for (let box = element.parentElement; box; box = box.parentElement) boxes.push(box);
+  return boxes;
+}
+
+/** Focuses the closest of the boxes still on the page, unless something else has the focus by now. */
+function focusClosest(boxes: readonly HTMLElement[]) {
+  const box = boxes.find((candidate) => candidate.isConnected);
+  if (!box || box === document.body || document.activeElement !== document.body) return;
+  if (!box.hasAttribute('tabindex')) box.tabIndex = -1;
+  box.focus({ preventScroll: true });
+}
+
 /**
  * Leaves the focus where the content was: "Try again" goes when the content comes, and a keyboard
  * or screen-reader user would start again from the top of the page.
@@ -23,17 +38,9 @@ function useFocusKept() {
     const element = ref.current;
     return () => {
       if (!element?.contains(document.activeElement)) return;
-      const around: HTMLElement[] = [];
-      for (let host = element.parentElement; host; host = host.parentElement)
-        around.push(host);
-      // Once this commit has put the content in: the closest box that is still there.
-      queueMicrotask(() => {
-        const host = around.find((box) => box.isConnected);
-        if (!host || host === document.body || document.activeElement !== document.body)
-          return;
-        if (!host.hasAttribute('tabindex')) host.tabIndex = -1;
-        host.focus({ preventScroll: true });
-      });
+      const boxes = boxesAround(element);
+      // Once this commit has put the content in.
+      queueMicrotask(() => focusClosest(boxes));
     };
   }, []);
   return ref;

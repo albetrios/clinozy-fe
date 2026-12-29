@@ -31,7 +31,9 @@ export function useSectionFailure(
   { hasRows, listId }: { hasRows: boolean; listId: string },
 ): LoadFailure | null {
   const { isError, error, isPending, isFetching, errorUpdateCount } = read;
-  const onRetry = () => void read.refetch();
+  const onRetry = () => {
+    read.refetch();
+  };
   useListLoadError(
     {
       isError: isError && hasRows,
