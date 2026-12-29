@@ -875,7 +875,7 @@ export function settlePendingRevoke(): Promise<void> | null {
   return pendingRevoke;
 }
 
-/** How long a sign-out waits for a removal still behind its Undo to be answered. */
+/** How long a sign-out waits for what the person already confirmed or changed to be answered. */
 const HELD_WORK_WAIT_MS = 3_000;
 
 let logoutPromise: Promise<void> | null = null;
@@ -916,10 +916,14 @@ async function doLogout(reason: SessionEndReason): Promise<void> {
   // the session, and finishes the revoke itself behind the login screen (`finishPendingRevoke`).
   // Pessimistic on purpose — the marker is cleared only by a revoke we actually saw succeed.
   //
-  // The one thing it does wait for, and not for long: a confirmed removal still behind its Undo
-  // goes out while the session can still carry it. With nothing held there is no wait at all.
-  const held = unsentWork.sendHeld?.();
-  if (held) await atMost(held, HELD_WORK_WAIT_MS);
+  // The one thing it does wait for, and not for long: writes the person already made go out while
+  // the session can still carry them — a confirmed removal still behind its Undo, a role's ticks
+  // still in their queue, a message on its way. With none there is no wait at all.
+  const unanswered = [
+    unsentWork.sendHeld?.(),
+    unsentWork.settle?.(HELD_WORK_WAIT_MS),
+  ].filter((work) => work != null);
+  if (unanswered.length > 0) await atMost(Promise.all(unanswered), HELD_WORK_WAIT_MS);
   const token = getAccessToken();
   markRevokePending();
   void revokeServerSession(token, { keepalive: true })

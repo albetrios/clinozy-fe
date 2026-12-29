@@ -7,7 +7,7 @@ import { notify } from '@/shared/notify/index.ts';
 import { SEND_WITHIN_MS } from './pending-removals.ts';
 import { claimRemoval } from './removal-lock.ts';
 import { clearRemovalNote, readRemovalNotes, type RemovalNote } from './removal-notes.ts';
-import { isStillThere, sendRemoval, verdictOf } from './removal-request.ts';
+import { readRemovalState, sendRemoval, verdictOf } from './removal-request.ts';
 
 /**
  * What became of a noted removal: `finished` here, `gone` before we asked, `missed` — it did not
@@ -27,28 +27,36 @@ async function finish(note: RemovalNote): Promise<Outcome> {
     return 'finished';
   } catch (error) {
     const verdict = await verdictOf(error, note);
-    if (verdict === 'unanswered') return 'open';
-    return verdict === 'gone' ? 'gone' : 'missed';
+    if (verdict === 'gone') return 'gone';
+    return verdict === 'refused' ? 'missed' : 'open';
   }
 }
 
-/** An older one is only looked at: most did go through, their page was just gone by then. */
-async function lookUp(note: RemovalNote): Promise<Outcome> {
-  try {
-    return (await isStillThere(note)) ? 'missed' : 'gone';
-  } catch {
-    return 'open';
-  }
-}
-
+/** Look first, always: a page that was gone never heard that its removal went through. */
 async function settleNote(note: RemovalNote): Promise<Outcome> {
   // Another tab may have settled it while this one waited for its turn.
-  const isOpen = readRemovalNotes(note).some(({ id }) => id === note.id);
-  if (!isOpen) return 'gone';
-  const age = Date.now() - note.at;
-  const isRecent = age >= 0 && age < SEND_WITHIN_MS;
-  const outcome = isRecent ? await finish(note) : await lookUp(note);
-  if (outcome !== 'open') clearRemovalNote(note.id);
+  if (!readRemovalNotes(note).some(({ id }) => id === note.id)) return 'gone';
+  try {
+    const state = await readRemovalState(note);
+    if (state === 'gone' || state === 'returned') return 'gone';
+    const age = Date.now() - note.at;
+    const isRecent = age >= 0 && age < SEND_WITHIN_MS;
+    // Sent only when it is still what the person confirmed, whatever the device's clock says.
+    return state === 'same' && isRecent ? await finish(note) : 'missed';
+  } catch (error) {
+    // A refused look says that the person may not look: only they can tell what became of it.
+    return (await verdictOf(error, note)) === 'refused' ? 'missed' : 'open';
+  }
+}
+
+/** Settle one note, unless another tab has the removal in hand; forget it once it is settled. */
+async function resume(note: RemovalNote): Promise<Outcome> {
+  const outcome =
+    (await claimRemoval(note, async () => {
+      const settled = await settleNote(note);
+      if (settled !== 'open') clearRemovalNote(note.id);
+      return settled;
+    })) ?? 'open';
   return outcome;
 }
 
@@ -57,10 +65,11 @@ async function settleNote(note: RemovalNote): Promise<Outcome> {
  * died, there was no internet, the tab was closed.
  *
  * @remarks
- * Confirmed less than {@link SEND_WITHIN_MS} ago it is sent, and one message says so; a person who
- * is gone already needs no message. Older, nothing is sent — someone may have brought the person
- * back — and one message says that a removal did not go through, if they are in fact still there.
- * A removal another open tab still has behind its Undo is left to that tab.
+ * Each is looked up first. Gone already, or added again since: nothing to do, nothing to say. Still
+ * exactly as it was confirmed, less than {@link SEND_WITHIN_MS} ago: it is sent, and one message says
+ * so. Older, or changed since: nothing is sent — someone may have brought the person back — and one
+ * message says that a removal did not go through. A leave goes last: after it nothing else can be
+ * removed here, so it waits while another one is still open. A removal another open tab still has behind its Undo is left to that tab.
  *
  * @param onLeft - The person's own leave was finished: the session must move off this clinic.
  */
@@ -72,9 +81,18 @@ export async function resumeRemovals({
   onLeft: () => Promise<void>;
 }): Promise<void> {
   const notes = readRemovalNotes({ organizationId, userId });
+  const leaves = notes.filter(({ kind }) => kind === 'leave');
   const outcomes = await Promise.all(
-    notes.map((note) => claimRemoval(note, () => settleNote(note))),
+    notes.filter(({ kind }) => kind !== 'leave').map(resume),
   );
+  let hasLeft = false;
+  if (!outcomes.includes('open')) {
+    for (const leave of leaves) {
+      const outcome = await resume(leave);
+      outcomes.push(outcome);
+      hasLeft ||= outcome === 'finished';
+    }
+  }
   const has = (outcome: Outcome) => outcomes.includes(outcome);
   const say = (key: string) => i18n.t(key, { ns: ERRORS_NS });
   if (has('missed')) {
@@ -85,9 +103,6 @@ export async function resumeRemovals({
   }
   if (!has('finished')) return;
   notify.success(say(ERRORS_KEYS.toast.removalFinished), { id: 'removal-finished' });
-  const hasLeft = notes.some(
-    (note, index) => note.kind === 'leave' && outcomes[index] === 'finished',
-  );
   if (hasLeft) {
     await onLeft();
     return;

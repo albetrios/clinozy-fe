@@ -770,6 +770,7 @@ describe('auth/service', () => {
       });
       afterEach(() => {
         delete unsentWork.sendHeld;
+        delete unsentWork.settle;
         vi.useRealTimers();
       });
 
@@ -802,8 +803,22 @@ describe('auth/service', () => {
         expect(window.location.href).toBe('/login');
       });
 
+      it('lets writes still in a queue go out before the revoke — a role’s ticks', async () => {
+        const ticks = Promise.withResolvers<void>();
+        unsentWork.settle = vi.fn(() => ticks.promise);
+        const leaving = logout();
+        expect(unsentWork.settle).toHaveBeenCalledWith(3_000);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(revokes()).toBe(0);
+        expect(getAccessToken()).toBe(VALID_TOKEN);
+        ticks.resolve();
+        await leaving;
+        expect(revokes()).toBe(1);
+      });
+
       it('is instant when nothing waits: gone in the task of the click', () => {
         unsentWork.sendHeld = () => null;
+        unsentWork.settle = () => null;
         void logout();
         expect(window.location.href).toBe('/login');
         expect(revokes()).toBe(1);

@@ -13,7 +13,7 @@
  * (`shared/hooks/useDeferredRowRemoval`), for the same reason.
  */
 export const unsentWork: {
-  settle?: (atMostMs: number) => Promise<void>;
+  settle?: (atMostMs: number) => Promise<void> | null;
   sendHeld?: () => Promise<unknown> | null;
 } = {};
 

@@ -8,7 +8,13 @@ import { unsentWork } from '@/shared/tenancy/unsent-work.ts';
 
 import { holdRemoval } from './removal-lock.ts';
 import { clearRemovalNote, saveRemovalNote } from './removal-notes.ts';
-import { type RemovalTarget, sendRemoval, verdictOf } from './removal-request.ts';
+import {
+  type RemovalTarget,
+  type RemovalVerdict,
+  sendRemoval,
+  sendRemovalAgain,
+  verdictOf,
+} from './removal-request.ts';
 
 /**
  * How long after its confirm a removal may still be sent. Later, someone may have brought the
@@ -44,11 +50,13 @@ export interface RemovalSchedule {
 
 /** A removal between its confirm and its answer. */
 interface PendingRemoval {
+  organizationId: string | null;
   sendNow: () => void;
   /** Undo it; `false` once it is on its way. */
   undo: () => boolean;
   /** Other tabs may take it over from here on. */
   letGo: () => void;
+  /** Settles once nothing more is sent for it: answered, undone, or left to the next start. */
   answered: Promise<void>;
   /** The session is about to move on: nothing may follow the removal on this screen. */
   skipFollowUp: () => void;
@@ -81,10 +89,29 @@ function untilWorthAskingAgain(): Promise<void> {
 const mayAskAgain = (organizationId: string | null) =>
   getAccessToken() !== null && isTokenOf(organizationId);
 
+/** Make one request and read its outcome; it leaves in the same task as this call. */
+async function attempt(
+  target: RemovalTarget,
+  request: (target: RemovalTarget) => Promise<void>,
+): Promise<{ verdict: RemovalVerdict; error?: unknown }> {
+  try {
+    await request(target);
+    return { verdict: 'gone' };
+  } catch (error) {
+    return { verdict: await verdictOf(error, target), error };
+  }
+}
+
+/** What else waits in the clinic someone is leaving. */
+const othersThan = (leaveId: string, organizationId: string | null) =>
+  [...pending.entries()]
+    .filter(([id, other]) => id !== leaveId && other.organizationId === organizationId)
+    .map(([, other]) => other);
+
 /**
  * Send the removal until clinozy-be answers it, for as long as this tab may send it.
  *
- * @returns `true` once it is done; `false` when the tab moved to another clinic or signed out
+ * @returns `true` once it is done; `false` when the session ended or moved to another clinic
  *   first — its note stays, and the next start in that clinic finishes it.
  * @throws What clinozy-be refused it with, or the last failure when no answer came in time.
  */
@@ -92,22 +119,27 @@ async function sendUntilAnswered(
   { target, organizationId }: RemovalSchedule,
   confirmedAt: number,
 ): Promise<boolean> {
-  let maySend = isTokenOf(organizationId);
-  while (maySend) {
-    try {
-      // The first request leaves in the same task as the call: a closing page has no other.
-      await sendRemoval(target);
-      return true;
-    } catch (error) {
-      const verdict = await verdictOf(error, target);
-      if (verdict === 'gone') return true;
-      const isTooLate = Date.now() - confirmedAt >= SEND_WITHIN_MS;
-      if (verdict === 'refused' || isTooLate) throw error;
+  if (target.kind === 'leave') {
+    // Once the person has left, nothing can be removed there any more: what else waits goes first,
+    // also what is confirmed while it is on its way. With nothing waiting nothing is awaited.
+    let others = othersThan(target.id, organizationId);
+    while (others.length > 0) {
+      for (const other of others) other.sendNow();
+      await Promise.all(others.map((other) => other.answered));
+      others = othersThan(target.id, organizationId);
     }
-    if (mayAskAgain(organizationId)) await untilWorthAskingAgain();
-    maySend = mayAskAgain(organizationId);
   }
-  return false;
+  if (!isTokenOf(organizationId)) return false;
+  let { verdict, error } = await attempt(target, sendRemoval);
+  while (verdict === 'unanswered') {
+    if (!mayAskAgain(organizationId)) return false;
+    if (Date.now() - confirmedAt >= SEND_WITHIN_MS) throw error;
+    await untilWorthAskingAgain();
+    if (!mayAskAgain(organizationId)) return false;
+    ({ verdict, error } = await attempt(target, sendRemovalAgain));
+  }
+  if (verdict === 'refused') throw error;
+  return verdict === 'gone';
 }
 
 /** The page goes — closed, reloaded, left, or kept by the back/forward cache: send everything. */
@@ -171,6 +203,8 @@ unsentWork.sendHeld = () => {
  * - **The write goes through the mutation cache** without a hook of its own (`useAppMutation`):
  *   that hook starts a request some microtasks later and toasts a 404 as a failure. The cache
  *   still reports a refusal, and follows one that questions the person's access.
+ * - **A leave goes last**: any other removal of the clinic is sent, and answered, before it. A page
+ *   that closes meanwhile leaves the leave itself to the next start.
  * - One removal per row: the caller asks {@link makeWayForRemoval} first.
  */
 export function holdRemovalBehindUndo(
@@ -188,8 +222,8 @@ export function holdRemovalBehindUndo(
   });
 
   if (organizationId && userId) {
-    const { kind, reason } = target;
-    saveRemovalNote({ id, kind, reason, organizationId, userId, at: confirmedAt });
+    const { kind, reason, seen } = target;
+    saveRemovalNote({ id, kind, reason, organizationId, userId, at: confirmedAt, seen });
   }
   const letGo = holdRemoval(id);
 
@@ -238,6 +272,7 @@ export function holdRemovalBehindUndo(
     onCommitError: restore,
   });
   remember(id, {
+    organizationId,
     sendNow: handle.flush,
     undo: handle.cancel,
     letGo,

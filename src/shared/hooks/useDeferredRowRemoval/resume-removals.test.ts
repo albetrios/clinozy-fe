@@ -21,6 +21,11 @@ vi.mock('@/core/http/api.ts', () => ({ api: read }));
 
 const HERE = { organizationId: 'org_one', userId: 'usr_riya' };
 const MINUTE = 60_000;
+const SEEN = { updatedAt: 'then', joinedAt: 'joined' };
+/** clinozy-be's word on a membership or role: as confirmed, but for `rest`. */
+const standing = (rest: object = {}) => ({
+  data: { updated_at: 'then', joined_at: 'joined', ended_at: null, ...rest },
+});
 
 const note = (id: string, minutesAgo: number, rest: Partial<RemovalNote> = {}) =>
   saveRemovalNote({
@@ -28,6 +33,7 @@ const note = (id: string, minutesAgo: number, rest: Partial<RemovalNote> = {}) =
     kind: 'member',
     reason: 'not_needed',
     at: Date.now() - minutesAgo * MINUTE,
+    seen: SEEN,
     ...HERE,
     ...rest,
   });
@@ -43,7 +49,7 @@ beforeEach(() => {
   localStorage.clear();
   held.clear();
   for (const each of Object.values(write)) each.mockResolvedValue(undefined);
-  read.get.mockResolvedValue({ data: { ended_at: null } });
+  read.get.mockResolvedValue(standing());
   onLeft.mockResolvedValue(undefined);
   vi.stubGlobal('navigator', {
     ...navigator,
@@ -91,7 +97,8 @@ describe('resumeRemovals', () => {
   });
 
   it.each([
-    ['member', { data: { ended_at: '2026-12-29T10:00:00.000Z' } }],
+    ['member', standing({ ended_at: '2026-12-29T10:00:00.000Z' })],
+    ['leave', standing({ updated_at: 'later', joined_at: 'again' })],
     ['role', answered(404)],
   ] as const)(
     'stays silent about an old %s that did go through: only the answer was lost',
@@ -117,6 +124,54 @@ describe('resumeRemovals', () => {
     await resume();
     expect(notify.warning).toHaveBeenCalledTimes(1);
     expect(readRemovalNotes(HERE)).toHaveLength(1);
+  });
+
+  it.each([
+    ['added again', { joined_at: null }],
+    ['added again and joined', { joined_at: 'again' }],
+  ])('never removes a person %s since, under the same id', async (_case, now) => {
+    read.get.mockResolvedValue(standing({ updated_at: 'later', ...now }));
+    note('mem_a', 5);
+    await resume();
+    expect(write.removeMember).not.toHaveBeenCalled();
+    expect(notify.warning).not.toHaveBeenCalled();
+    expect(readRemovalNotes(HERE)).toEqual([]);
+  });
+
+  it.each([
+    ['changed since: restored or only edited', { updated_at: 'later' }, SEEN],
+    ['of which the list held no times', {}, undefined],
+  ])('tells, and never sends, about one %s', async (_case, now, seen) => {
+    read.get.mockResolvedValue(standing(now));
+    note('mem_a', 1, { seen });
+    await resume();
+    expect(write.removeMember).not.toHaveBeenCalled();
+    expect(notify.warning).toHaveBeenCalledTimes(1);
+    expect(readRemovalNotes(HERE)).toEqual([]);
+  });
+
+  it('keeps the note when nobody can say how it stands', async () => {
+    read.get.mockRejectedValue(answered(0));
+    note('mem_a', 1);
+    await resume();
+    expect(write.removeMember).not.toHaveBeenCalled();
+    expect(notify.warning).not.toHaveBeenCalled();
+    expect(readRemovalNotes(HERE)).toHaveLength(1);
+  });
+
+  it('leaves last, and not before every other removal is settled', async () => {
+    note('mem_me', 1, { kind: 'leave' });
+    note('mem_a', 1);
+    write.removeMember.mockRejectedValueOnce(answered(409));
+    await resume();
+    expect(write.leaveOrganization).not.toHaveBeenCalled();
+    expect(readRemovalNotes(HERE)).toHaveLength(2);
+
+    await resume();
+    const [removed] = write.removeMember.mock.invocationCallOrder.slice(-1);
+    const [left] = write.leaveOrganization.mock.invocationCallOrder;
+    expect(removed).toBeLessThan(left ?? 0);
+    expect(onLeft).toHaveBeenCalledTimes(1);
   });
 
   it('leaves alone what another tab still has behind its Undo', async () => {

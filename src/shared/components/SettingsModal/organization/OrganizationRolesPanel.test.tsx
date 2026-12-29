@@ -313,7 +313,9 @@ describe('OrganizationRolesPanel', () => {
   });
 
   it('lets a failed DELETE reject, so the rollback path can run', async () => {
-    const failure = new HttpError('Role is in use', 409, '/x', 'DELETE');
+    const failure = new HttpError('Role is in use', 409, '/x', 'DELETE', {
+      error: { reason: 'role_has_members' },
+    });
     deleteMutate.mockImplementation(() => Promise.reject(failure));
     useRolesMock.mockReturnValue(rolesQueryResult({ rows: [CUSTOM_ROLE] }));
     setCanManage(true);

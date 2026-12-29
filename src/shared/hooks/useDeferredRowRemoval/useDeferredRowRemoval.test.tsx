@@ -50,6 +50,8 @@ vi.mock('@/shared/auth/token.ts', () => ({
 interface Row {
   id: string;
   name: string;
+  updatedAt?: string;
+  joinedAt?: string;
 }
 const CLINIC = 'org_one';
 const PERSON = 'usr_riya';
@@ -60,9 +62,16 @@ const WINDOW_MS = 10_000;
 
 const refusal = (status: number, reason?: string) =>
   new HttpError('refused', status, '/x', 'DELETE', reason ? { error: { reason } } : null);
+/** clinozy-be's word on Ada's membership or role: as confirmed, but for `rest`. */
+const standing = (rest: object = {}) => ({
+  data: { updated_at: UPDATED, joined_at: JOINED, ended_at: null, ...rest },
+});
 const NO_ANSWER = new HttpError('Failed to fetch', 0, '/x', 'DELETE');
 
-const ADA = { id: 'a', name: 'Ada' };
+/** When clinozy-be last changed Ada's row, and when Ada joined. */
+const UPDATED = '2026-12-01T10:00:00.000Z';
+const JOINED = '2026-11-01T10:00:00.000Z';
+const ADA = { id: 'a', name: 'Ada', updatedAt: UPDATED, joinedAt: JOINED };
 const BOB = { id: 'b', name: 'Bob' };
 
 let client: QueryClient;
@@ -122,7 +131,7 @@ beforeEach(() => {
   session.token = 'token';
   session.claim = CLINIC;
   for (const write of Object.values(api)) write.mockResolvedValue(undefined);
-  read.get.mockResolvedValue({ data: { ended_at: null } });
+  read.get.mockResolvedValue(standing());
   useAuthStore.setState({ user: { id: PERSON } as AuthUser });
   useOrganizationStore.setState({ organizationId: CLINIC });
   client = new QueryClient({
@@ -380,6 +389,30 @@ describe('useDeferredRowRemoval — a clinic switch and a sign-out (bug 31)', ()
     expect(afterRemoved).toHaveBeenCalledTimes(1);
   });
 
+  it('sends a removal confirmed inside a leave’s window first, and leaves after its answer', async () => {
+    const answer = Promise.withResolvers<void>();
+    api.removeMember.mockReturnValue(answer.promise);
+    const view = setup();
+    remove(view, 'b', { kind: 'leave' });
+    await pass(3_000);
+    remove(view, 'a');
+    await pass(7_000);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+    expect(api.leaveOrganization).not.toHaveBeenCalled();
+
+    answer.resolve();
+    await pass(0);
+    expect(api.leaveOrganization).toHaveBeenCalledTimes(1);
+    expect(saidRemoved('a') && saidRemoved('b')).toBe(true);
+  });
+
+  it('leaves in the very task of `pagehide` when nothing else waits', async () => {
+    remove(setup(), 'a', { kind: 'leave' });
+    hidePage();
+    expect(api.leaveOrganization).toHaveBeenCalledTimes(1);
+    await pass(0);
+  });
+
   it('tells a follow-up under way that a switch has taken over', async () => {
     const moved = Promise.withResolvers<void>();
     let isCurrent = () => true;
@@ -402,7 +435,6 @@ describe('useDeferredRowRemoval — a clinic switch and a sign-out (bug 31)', ()
 describe('useDeferredRowRemoval — what clinozy-be answers', () => {
   it.each([
     ['member', 404],
-    ['member', 409],
     ['role', 404],
     ['leave', 404],
   ] as const)('counts a %s answered %i as done', async (kind, status) => {
@@ -415,8 +447,26 @@ describe('useDeferredRowRemoval — what clinozy-be answers', () => {
     expect(notes()).toEqual([]);
   });
 
-  it('refuses to call a role deleted that somebody holds (409)', async () => {
-    api.deleteRole.mockRejectedValue(refusal(409));
+  it.each([
+    ['member', 'removeMember'],
+    ['invitation', 'revokeInvitation'],
+    ['role', 'deleteRole'],
+    ['leave', 'leaveOrganization'],
+  ] as const)('asks again after a 409 on a %s: busy is not gone', async (kind, write) => {
+    api[write].mockRejectedValueOnce(refusal(409));
+    remove(setup(), 'a', { kind });
+    await pass(WINDOW_MS);
+    expect(saidRemoved('a')).toBe(false);
+    expect(notes()).toHaveLength(1);
+
+    await pass(10_000);
+    expect(api[write]).toHaveBeenCalledTimes(2);
+    expect(saidRemoved('a')).toBe(true);
+    expect(notify.error).not.toHaveBeenCalled();
+  });
+
+  it('refuses to call a role deleted that somebody holds (409 role_has_members)', async () => {
+    api.deleteRole.mockRejectedValue(refusal(409, 'role_has_members'));
     remove(setup(), 'a', { kind: 'role' });
     await pass(WINDOW_MS);
     expect(notify.error).toHaveBeenCalledTimes(1);
@@ -429,7 +479,7 @@ describe('useDeferredRowRemoval — what clinozy-be answers', () => {
     ['is refused when they accepted meanwhile', null, false],
   ])('a 404 on an invitation %s', async (_case, endedAt, isRemoved) => {
     api.revokeInvitation.mockRejectedValue(refusal(404));
-    read.get.mockResolvedValue({ data: { ended_at: endedAt } });
+    read.get.mockResolvedValue(standing({ ended_at: endedAt }));
     remove(setup(), 'a', { kind: 'invitation' });
     await pass(WINDOW_MS);
     expect(saidRemoved('a')).toBe(isRemoved);
@@ -453,6 +503,43 @@ describe('useDeferredRowRemoval — what clinozy-be answers', () => {
     expect(notes()).toEqual([]);
   });
 
+  it('never asks again for a person added back meanwhile, under the same id', async () => {
+    api.removeMember.mockRejectedValueOnce(NO_ANSWER);
+    read.get.mockResolvedValue(standing({ updated_at: 'later', joined_at: null }));
+    remove(setup(), 'a');
+    await pass(WINDOW_MS + 10_000);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+    // The first request did its work; the list then shows the person invited again.
+    expect(saidRemoved('a')).toBe(true);
+    expect(notes()).toEqual([]);
+  });
+
+  it('puts the row back when it changed meanwhile and nobody can tell how', async () => {
+    api.removeMember.mockRejectedValueOnce(NO_ANSWER);
+    read.get.mockResolvedValue(standing({ updated_at: 'later' }));
+    remove(setup(), 'a');
+    await pass(WINDOW_MS + 10_000);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+    expect(notify.error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('Someone else saved this meanwhile'),
+    );
+    expect(rowIds()).toEqual(['a', 'b']);
+  });
+
+  it('asks again when the look-up behind an invitation’s 404 fails', async () => {
+    api.revokeInvitation.mockRejectedValue(refusal(404));
+    read.get.mockRejectedValueOnce(refusal(429));
+    remove(setup(), 'a', { kind: 'invitation' });
+    await pass(WINDOW_MS);
+    expect(saidRemoved('a')).toBe(false);
+    expect(notify.error).not.toHaveBeenCalled();
+    expect(notes()).toHaveLength(1);
+
+    read.get.mockResolvedValue(standing({ ended_at: '2026-12-29T10:00:00.000Z' }));
+    await pass(10_000);
+    expect(saidRemoved('a')).toBe(true);
+  });
+
   it('gives up after ten minutes: the row is back, and the person is told', async () => {
     api.removeMember.mockRejectedValue(NO_ANSWER);
     remove(setup(), 'a');
@@ -474,6 +561,7 @@ describe('useDeferredRowRemoval — the note on the device', () => {
         organizationId: CLINIC,
         userId: PERSON,
         at: Date.now(),
+        seen: { updatedAt: UPDATED, joinedAt: JOINED },
       },
     ]);
     expect(JSON.stringify({ ...localStorage })).not.toMatch(/Farida|Removing/);

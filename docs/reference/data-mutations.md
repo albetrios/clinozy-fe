@@ -225,15 +225,19 @@ What it owns that a mutation's own `optimisticInfinite` patch cannot:
   under the clinic it was confirmed in (`unsentWork.sendHeld`; waited for 10s and 3s at
   most). Hiding the tab sends nothing: Undo still works when the person comes back.
 - **It is said only once it is true.** "Removing <name>…" stays until clinozy-be has
-  answered, then "<name> removed". A 404 counts as done — someone else was first; so does a
-  409, except on a role, where it means that somebody holds it. A refusal puts the row back
-  and says why. Without an answer it is asked again, for ten minutes at most.
+  answered, then "<name> removed". Only a 404 counts as done — someone else was first. A 409
+  means busy and is asked again with a new key, except the one that says somebody holds the
+  role (`role_has_members`). A refusal puts the row back and says why. Without an answer it is
+  asked again, for ten minutes at most, after a look that nothing changed. A session that ended
+  first says nothing about the removal: the note stays.
+- **A leave goes last.** Any other removal of the clinic is sent and answered before it.
 - **A note on the device covers what no page can** (`removal-notes.ts`): the browser died, the
-  answer never came. It holds ids, a reason code and a time, never a name or a typed note, from
-  the confirm until the answer. On the next start in that clinic by the same person
-  (`useUnfinishedRemovals` → `resume-removals.ts`) a removal under ten minutes old is finished
-  and said; an older one is only looked up, and told when the person or role is in fact still
-  there. A Web Lock per removal keeps two tabs from sending the same one.
+  answer never came. It holds ids, a reason code, the time of the confirm and the row's own
+  `updated_at` / `joined_at`, never a name or a typed note, from the confirm until the answer. On
+  the next start in that clinic by the same person (`useUnfinishedRemovals` →
+  `resume-removals.ts`) each is looked up first: gone, or added again since (same membership id,
+  another `joined_at`) is dropped without a word; exactly as confirmed and under ten minutes old
+  is finished and said; anything else is only told. A Web Lock per removal keeps two tabs from sending the same one.
 
 The caller names what goes (`kind`: `member`, `invitation`, `role`, `leave`) with its `reason`,
 and both messages; it passes no write of its own, so the request can leave in the same task the

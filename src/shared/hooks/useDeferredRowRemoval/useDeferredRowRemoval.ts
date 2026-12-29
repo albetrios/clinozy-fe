@@ -145,10 +145,17 @@ function withRow<TRow extends { id: string }>(
   };
 }
 
+/** A row that can be removed, with clinozy-be's times on it where the list has them. */
+interface RemovableRow {
+  id: string;
+  updatedAt?: string;
+  joinedAt?: string;
+}
+
 /** One confirmed removal: what goes ({@link RemovalTarget}) and what the toast says. */
 export interface DeferredRowRemovalInput
   extends
-    RemovalTarget,
+    Omit<RemovalTarget, 'seen'>,
     Pick<
       RemovalSchedule,
       'pendingMessage' | 'committedMessage' | 'toastId' | 'delayMs' | 'afterRemoved'
@@ -182,7 +189,7 @@ export interface DeferredRowRemovalInput
  * @param queryKey Prefix matching every cached variant of the list (params are
  *   part of the key, so a single removal must patch them all).
  */
-export function useDeferredRowRemoval<TRow extends { id: string }>(queryKey: QueryKey) {
+export function useDeferredRowRemoval<TRow extends RemovableRow>(queryKey: QueryKey) {
   const queryClient = useQueryClient();
   /** The rows this screen scheduled; sending one already answered or undone does nothing. */
   const scheduled = useRef(new Set<string>());
@@ -234,10 +241,14 @@ export function useDeferredRowRemoval<TRow extends { id: string }>(queryKey: Que
         withoutRow(old, id),
       );
 
+      const row = sites[0]?.row;
+      const seen = row?.updatedAt
+        ? { updatedAt: row.updatedAt, joinedAt: row.joinedAt ?? '' }
+        : undefined;
       scheduled.current.add(id);
       holdRemovalBehindUndo(queryClient, {
         ...messages,
-        target: { id, kind, reason, note },
+        target: { id, kind, reason, note, seen },
         organizationId: useOrganizationStore.getState().organizationId,
         restore: () => {
           for (const site of sites)

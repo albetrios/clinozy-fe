@@ -55,6 +55,8 @@ interface Clinic {
   person: { email: string; membershipId: string };
   /** Whether clinozy-be has the person in the clinic: it answers an ended membership too. */
   isPersonIn: () => Promise<boolean>;
+  /** Invites the same person again; clinozy-be gives them their old membership back. */
+  inviteAgain: () => Promise<string>;
 }
 
 /** Opens the owner's new clinic in `page` and has one invited person join it. */
@@ -84,10 +86,12 @@ async function openClinicWithPerson(page: Page, api: APIRequestContext): Promise
     (await roles.json()) as { data: { id: string; name: string }[] }
   ).data.find(({ name }) => name === 'Front desk');
   const email = uniqueE2eEmail('removed');
-  const invited = await api.post(MEMBERSHIPS, {
-    headers: bearerHeaders(token, true),
-    data: { email, role_ids: [role?.id] },
-  });
+  const invite = () =>
+    api.post(MEMBERSHIPS, {
+      headers: bearerHeaders(token, true),
+      data: { email, role_ids: [role?.id] },
+    });
+  const invited = await invite();
   expect(invited.status(), await invited.text()).toBe(200);
   const { data: membership } = (await invited.json()) as {
     data: { id: string; invitation: { id: string } };
@@ -120,6 +124,11 @@ async function openClinicWithPerson(page: Page, api: APIRequestContext): Promise
     organizationId,
     person: { email, membershipId: membership.id },
     isPersonIn,
+    inviteAgain: async () => {
+      const again = await invite();
+      expect(again.status(), await again.text()).toBe(200);
+      return ((await again.json()) as { data: { id: string } }).data.id;
+    },
   };
 }
 
@@ -257,6 +266,32 @@ test.describe('A confirmed removal is sent, whatever happens to the page', () =>
     await expect(personRow(page, clinic)).toBeVisible({ timeout: 15_000 });
     expect(sent).toHaveLength(0);
     expect(await clinic.isPersonIn()).toBe(true);
+  });
+
+  test('someone removed as the tab closed and invited again is not removed a second time', async ({
+    page,
+  }) => {
+    const clinic = await openClinicWithPerson(page, api);
+    const sent = removalsSentBy(page);
+    await confirmDelete(page, clinic);
+    await page.goto('about:blank');
+    await expectEndedAtOnce(clinic);
+    // Same person, same membership id: only its times tell the two apart.
+    expect(await clinic.inviteAgain()).toBe(clinic.person.membershipId);
+    const sentBefore = sent.length;
+    const lookedUp = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        response.url().endsWith(`${MEMBERSHIPS}/${clinic.person.membershipId}`),
+      { timeout: 20_000 },
+    );
+    await page.goto(`/organization/${clinic.slug}/users`);
+    await lookedUp;
+    await expect(personRow(page, clinic)).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(1_000);
+    expect(sent).toHaveLength(sentBefore);
+    expect(await clinic.isPersonIn()).toBe(true);
+    await expect(page.getByText('did not go through')).toHaveCount(0);
   });
 
   test('a removal that never reached clinozy-be is finished at the next start', async ({

@@ -8,8 +8,19 @@ const REMOVAL_KINDS = ['member', 'invitation', 'role', 'leave'] as const;
 export type RemovalKind = (typeof REMOVAL_KINDS)[number];
 
 /**
+ * How the membership or role stood when its removal was confirmed, in clinozy-be's own times. Someone
+ * added again keeps their membership id, so the id alone does not say that it is the same state.
+ */
+export interface RemovalSeen {
+  /** The row's `updated_at`: moves with every change, a removal and a return included. */
+  updatedAt: string;
+  /** A membership's `joined_at`, `''` until they join: cleared only when they are added again. */
+  joinedAt: string;
+}
+
+/**
  * A confirmed removal clinozy-be has not answered yet, as this device remembers it: ids, a reason
- * code and a time — never a name, an email or the note the person typed.
+ * code and times — never a name, an email or the note the person typed.
  */
 export interface RemovalNote {
   /** The membership or role that goes. */
@@ -20,6 +31,8 @@ export interface RemovalNote {
   userId: string;
   /** When it was confirmed (epoch ms, this device's clock). */
   at: number;
+  /** Absent when the list held no such times: the removal is then told, never sent again. */
+  seen?: RemovalSeen;
 }
 
 /** One entry per removal, so two tabs never write over each other's. */
@@ -52,13 +65,14 @@ function parseNote(text: string | null): RemovalNote | null {
     return null;
   }
   if (typeof value !== 'object' || value === null) return null;
-  const { id, kind, reason, organizationId, userId, at } = value;
+  const { id, kind, reason, organizationId, userId, at, seen } = value;
   const isNote =
     typeof id === 'string' &&
     typeof organizationId === 'string' &&
     typeof userId === 'string' &&
     typeof at === 'number' &&
     typeof reason === 'string' &&
+    (seen === undefined || typeof seen?.updatedAt === 'string') &&
     REMOVAL_KINDS.some((known) => known === kind);
   return isNote ? (value as RemovalNote) : null;
 }
