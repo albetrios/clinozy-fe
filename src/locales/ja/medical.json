@@ -614,7 +614,8 @@
         "gstRate": "{{value}}%",
         "ratesIncludeGst": "単価は GST 込み",
         "gstOnTop": "GST 別",
-        "gstTotals": "課税対象 {{taxable}} · GST {{gst}}"
+        "gstTotals": "課税対象 {{taxable}} · GST {{gst}}",
+        "inStockLoose": "在庫 {{stock}} · {{maker}}"
       },
       "quickFill": {
         "reorder": "在庫少を再発注"
@@ -749,7 +750,9 @@
       "summary": "クレジットで {{supplier}} への買掛金が減ります",
       "save": "返品してクレジットを受け取る",
       "saved": "{{count}} 個を返品 · {{supplier}} から {{amount}} のクレジット",
-      "quantityUnits": "数量（単位）"
+      "quantityUnits": "数量（単位）",
+      "packPrice": "1 パックの価格（GST 込み）",
+      "enterPackPrice": "1 パックの価格を入力してください"
     },
     "prescriptions": {
       "sub": "処方 {{rx}} · {{date}} · {{medicines}}"

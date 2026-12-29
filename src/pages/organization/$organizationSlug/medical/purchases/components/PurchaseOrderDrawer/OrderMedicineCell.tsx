@@ -18,7 +18,7 @@ import {
 } from '../../../shared/medical-drawers.constants.ts';
 import type { OrderLineMedicine } from './order-medicine.ts';
 import {
-  supplierRateOf,
+  suggestedRateOf,
   TYPED_MEDICINE_GST,
   typedMedicineKey,
   typedMedicineName,
@@ -34,6 +34,8 @@ export interface OrderMedicineCellProps<TForm extends FieldValues> {
   options: PickerOption<MedicineRow>[];
   /** The order's supplier: its rate fills the line. */
   supplierId: string | null;
+  /** The order's GST switch: the rate is filled in with its GST, or without it when it comes on top. */
+  gstInclusive: boolean;
   /** "New medicine · “q”" opens on top; without it there are no full details. */
   openChild?: OpenMedicalChild;
   disabled: boolean;
@@ -53,6 +55,7 @@ export function OrderMedicineCell<TForm extends FieldValues>({
   binding,
   options,
   supplierId,
+  gstInclusive,
   openChild,
   disabled,
   onMedicine,
@@ -80,6 +83,7 @@ export function OrderMedicineCell<TForm extends FieldValues>({
       id: medicine.id,
       name: medicine.name,
       rate: 0,
+      suggested: null,
       mrp: 0,
       gstPercent: TYPED_MEDICINE_GST,
     });
@@ -94,10 +98,12 @@ export function OrderMedicineCell<TForm extends FieldValues>({
       disabled={disabled}
       onPick={(option) => {
         if (option?.data) {
+          const suggested = suggestedRateOf(option.data, supplierId, gstInclusive);
           onMedicine({
             id: option.data.id,
             name: option.data.name,
-            rate: supplierRateOf(option.data, supplierId),
+            rate: suggested.rate,
+            suggested,
             mrp: paiseOfRupees(option.data.mrp),
             gstPercent: option.data.gstPct,
           });
