@@ -28,7 +28,7 @@ import {
   CONTACT_EDITOR_KEYS,
   contactFieldsOf,
   contactValueOf,
-  emptyContactValue,
+  splitTypedName,
 } from '@/shared/forms/ContactEditor/index.ts';
 import {
   useAppointmentSlotLabel,
@@ -127,7 +127,9 @@ function useWhoActions(state: AppointmentFormState) {
       edit.phone && edit.phone !== phoneDigitsOf(who.phone)
         ? [{ digits: edit.phone, whatsapp: primary?.whatsapp ?? true }, ...others]
         : value.phones;
-    const { firstName, lastName } = emptyContactValue(edit.name);
+    // The name too: untouched, it goes back as just read; typed here, it is the desk's.
+    const { firstName, lastName } =
+      edit.name === who.name.trim() ? value : splitTypedName(edit.name, value);
     const saved = await updateContact.mutateAsync({
       contact,
       fields: contactFieldsOf({ ...value, firstName, lastName, phones }),

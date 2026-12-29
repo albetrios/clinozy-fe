@@ -17,6 +17,7 @@ import {
   extraReachCount,
   isPresetPreference,
   primaryPhoneOf,
+  splitTypedName,
   withCustomPreference,
   withPrimaryPhone,
 } from './contact-editor-value.ts';
@@ -123,6 +124,42 @@ describe('the name', () => {
       'Riya',
     );
     expect(contactValueName(valueWith({ firstName: '', lastName: '' }))).toBe('');
+  });
+});
+
+describe('a full name typed over a contact', () => {
+  const MARY = { firstName: 'Mary Ann', lastName: 'Smith' };
+
+  it('keeps a first name of two words together where the typed name still has it', () => {
+    expect(splitTypedName('Mary Ann Patel', MARY)).toEqual({
+      firstName: 'Mary Ann',
+      lastName: 'Patel',
+    });
+    expect(splitTypedName('Mary Ann', MARY)).toEqual({
+      firstName: 'Mary Ann',
+      lastName: '',
+    });
+    // The first name corrected, the last name as it was.
+    expect(splitTypedName('Mary Anne Smith', MARY)).toEqual({
+      firstName: 'Mary Anne',
+      lastName: 'Smith',
+    });
+    // Both corrected: as many words, split at the same place.
+    expect(splitTypedName('Marie Anne Smyth', MARY)).toEqual({
+      firstName: 'Marie Anne',
+      lastName: 'Smyth',
+    });
+  });
+
+  it('is the first word and the rest for any other name', () => {
+    expect(splitTypedName('Rhea', MARY)).toEqual({ firstName: 'Rhea', lastName: '' });
+    expect(splitTypedName(' Rhea  Shah ', MARY)).toEqual({
+      firstName: 'Rhea',
+      lastName: 'Shah',
+    });
+    expect(
+      splitTypedName('Rhea Kiran Shah', { firstName: 'Rhea', lastName: 'Shah' }),
+    ).toEqual({ firstName: 'Rhea', lastName: 'Kiran Shah' });
   });
 });
 

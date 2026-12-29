@@ -1266,6 +1266,62 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
     ]);
   });
 
+  describe('the contact’s name, saved from the booking', () => {
+    const editPerson = async (
+      user: ReturnType<typeof setUser>,
+      edit: { name?: string; mobile?: string },
+    ) => {
+      renderBooking(BOOKING);
+      const panel = await form(EDIT);
+      const card = within(panel).getByTestId(IDS.whoCard);
+      await user.hover(within(card).getAllByRole('button')[0]!);
+      const contact = await screen.findByRole('dialog', { name: 'Contact' });
+      await user.click(within(contact).getByRole('button', { name: 'Edit contact' }));
+      const fields = { [IDS.whoEditName]: edit.name, [IDS.whoEditMobile]: edit.mobile };
+      for (const [id, typed] of Object.entries(fields)) {
+        if (!typed) continue;
+        await user.clear(within(panel).getByTestId(id));
+        await user.type(within(panel).getByTestId(id), typed);
+      }
+      await user.click(within(panel).getByTestId(IDS.whoEditSave));
+      await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+      return vi.mocked(updateContact).mock.calls[0]?.[0].fields;
+    };
+    /** What a colleague saved after the booking was read. */
+    const savedMeanwhile = (firstName: string, lastName: string | null) => {
+      world.contacts = [
+        {
+          ...RIYA,
+          firstName,
+          lastName,
+          name: [firstName, lastName].filter(Boolean).join(' '),
+        },
+      ];
+    };
+
+    it('goes back as just read when only the mobile changes — a colleague’s, whole', async () => {
+      savedMeanwhile('Mary Ann', 'Smith');
+      const fields = await editPerson(setUser(), { mobile: '9876500001' });
+      expect(fields).toMatchObject({
+        firstName: 'Mary Ann',
+        lastName: 'Smith',
+        phones: [{ phone: '+919876500001' }],
+      });
+    });
+
+    it('is the one typed here over a colleague’s', async () => {
+      savedMeanwhile('Ria', 'Mehta');
+      const fields = await editPerson(setUser(), { name: 'Riya Patel' });
+      expect(fields).toMatchObject({ firstName: 'Riya', lastName: 'Patel' });
+    });
+
+    it('keeps a first name of two words when only the last name is corrected', async () => {
+      savedMeanwhile('Mary Ann', 'Smith');
+      const fields = await editPerson(setUser(), { name: 'Mary Ann Patel' });
+      expect(fields).toMatchObject({ firstName: 'Mary Ann', lastName: 'Patel' });
+    });
+  });
+
   it('hands Copy to the host', async () => {
     const user = setUser();
     const { onCopy } = renderBooking(BOOKING);

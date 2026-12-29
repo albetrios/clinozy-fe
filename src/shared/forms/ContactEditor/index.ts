@@ -18,6 +18,7 @@ export {
   extraReachCount,
   isPresetPreference,
   primaryPhoneOf,
+  splitTypedName,
 } from './contact-editor-value.ts';
 export {
   ContactEditor,

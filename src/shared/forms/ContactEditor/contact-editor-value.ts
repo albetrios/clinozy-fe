@@ -85,6 +85,36 @@ function splitPersonName(name: string): { firstName: string; lastName: string } 
   return { firstName, lastName: rest.join(' ') };
 }
 
+/**
+ * A full name typed in one field over a contact's first and last names (the booking form's inline
+ * edit). The first name keeps its words where the typed name still shows them: it begins with the
+ * first name ("Mary Ann" Patel), ends with the last one, or has as many words as before; any other
+ * name is its first word, then the rest.
+ */
+export function splitTypedName(
+  typed: string,
+  saved: { firstName: string; lastName: string },
+): { firstName: string; lastName: string } {
+  const wordsOf = (name: string) => name.trim().split(/\s+/).filter(Boolean);
+  const words = wordsOf(typed);
+  const first = wordsOf(saved.firstName);
+  const last = wordsOf(saved.lastName);
+  const same = (a: readonly string[], b: readonly string[]) =>
+    a.join(' ') === b.join(' ');
+  const keepsLast =
+    last.length > 0 &&
+    words.length > last.length &&
+    same(words.slice(-last.length), last);
+  let firstCount = 1;
+  if (same(words.slice(0, first.length), first)) firstCount = first.length;
+  else if (keepsLast) firstCount = words.length - last.length;
+  else if (words.length === first.length + last.length) firstCount = first.length;
+  return {
+    firstName: words.slice(0, firstCount).join(' '),
+    lastName: words.slice(firstCount).join(' '),
+  };
+}
+
 /** A blank contact — "New contact" in New lead; a prefilled name or mobile when known. */
 export function emptyContactValue(
   name = '',
