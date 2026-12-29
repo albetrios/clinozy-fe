@@ -285,12 +285,13 @@ describe('useTaskActions — outcomes (KICKOFF §6.10 Outcome flow)', () => {
     });
 
     it.each([
-      ['bookedVisit', taskRow()],
-      ['rebooked', missed()],
+      ['bookedVisit', 'confirmed' as const, taskRow()],
+      ['rebooked', 'scheduled' as const, missed()],
+      ['bookedVisit', 'checked_in' as const, taskRow()],
     ])(
-      '%s closes the task when the visit is already booked, with no form',
-      async (id, task) => {
-        vi.mocked(fetchPersonAppointments).mockResolvedValue([booking(0, 'confirmed')]);
+      '%s closes the task when a visit is %s, with no form',
+      async (id, status, task) => {
+        vi.mocked(fetchPersonAppointments).mockResolvedValue([booking(0, status)]);
         vi.mocked(recordTaskOutcome).mockResolvedValue(
           taskRecord({ status: 'done', outcome: 'done', resultText: 'Booked a visit' }),
         );

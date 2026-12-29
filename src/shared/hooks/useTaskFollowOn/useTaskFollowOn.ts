@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { appToday } from '@/shared/api/app/app-time.ts';
-import { nextLiveBooking } from '@/shared/api/app/appointment-status.ts';
+import { isFinalAppointmentStatus } from '@/shared/api/app/appointment-status.ts';
 import {
   appointmentQueryKeys,
   fetchPersonAppointments,
@@ -41,8 +41,9 @@ import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts'
  * @remarks
  * - **Algorithm:** an outcome without a form, or a task the form has nothing to open for (no
  *   person, no visit), closes at once. An answer that says the visit is booked ("Booked a visit",
- *   "Rebooked") reads the person's bookings first: with a scheduled or confirmed one from today on
- *   there is nothing left to book, so it closes at once too — for a member who reads appointments.
+ *   "Rebooked") reads the person's bookings first: with one from today on that is scheduled,
+ *   confirmed or checked in — what clinozy-be's rules count as booked — there is nothing left to
+ *   book, so it closes at once too — for a member who reads appointments.
  * - **Failure modes:** bookings that cannot be read throw, and the task stays as it is: closing it,
  *   or opening a second booking, would be a guess.
  */
@@ -63,7 +64,9 @@ export function useTaskFormStart(): (
       staleTime: 0,
     });
     const today = appToday();
-    return nextLiveBooking(visits.filter((visit) => visit.date >= today)) !== null;
+    return visits.some(
+      (visit) => visit.date >= today && !isFinalAppointmentStatus(visit.status),
+    );
   };
 
   return async (row, plan, note) => {
