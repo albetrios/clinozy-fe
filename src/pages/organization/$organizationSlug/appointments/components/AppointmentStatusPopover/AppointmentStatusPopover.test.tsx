@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 import type * as AppointmentsApiModule from '@/shared/api/app/appointments-api.ts';
 import { cancelAppointment, moveAppointment } from '@/shared/api/app/appointments-api.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
@@ -253,7 +254,11 @@ describe('AppointmentStatusPopover (appointments.md:165–179)', () => {
     expect(submit).toHaveAttribute('aria-disabled', 'true');
     await user.click(submit);
     expect(cancelAppointment).not.toHaveBeenCalled();
-    await user.type(screen.getByTestId('appointments-cancel-note'), 'Power cut{Enter}');
+    const note = screen.getByTestId('appointments-cancel-note');
+    await user.type(note, 'Power cut');
+    act(() => note.blur());
+    expect(hasUnfinishedWork()).toBe(true); // 21-b: the typed reason holds an update
+    await user.type(note, '{Enter}');
     await waitFor(() =>
       expect(cancelAppointment).toHaveBeenCalledWith(
         expect.objectContaining({ cancel: { reason: 'other', note: 'Power cut' } }),

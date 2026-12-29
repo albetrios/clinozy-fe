@@ -7,17 +7,18 @@
  * - When the advertised buildId differs from the one the app was built with, it
  *   marks a reload **pending** instead of reloading immediately, then applies it
  *   the moment it's *safe*:
- *     • never while the user is editing a field (input/textarea/select/CE),
  *     • immediately while the app is still on its boot splash (nothing to lose),
+ *     • never while work is unfinished (`lib/unfinished-work.ts`): a focused field,
+ *       an open form, kept text, a write on its way,
  *     • immediately when the tab is hidden (the reload is invisible),
  *     • otherwise once the user has gone idle (no input for IDLE_AFTER_MS) or
  *       returns to the tab.
  * - A **critical** update — version.json names a `minimumVersion` this bundle's
  *   release is below (`minimum-version.constants.ts`) — does not wait for a safe
  *   moment: on screen it counts down CRITICAL_UPDATE_GRACE_MS from a notice that
- *   cannot be snoozed, then reloads even over a focused field (unsaved drawers,
+ *   cannot be snoozed, then reloads even over unfinished work (unsaved drawers,
  *   Settings and onboarding still get the browser's own leave prompt); on the
- *   boot splash or in a hidden tab it reloads at once.
+ *   boot splash, or in a hidden tab with nothing unfinished, it reloads at once.
  *
  * Users get fresh code after a release without a jarring mid-task reload.
  */
@@ -25,8 +26,8 @@
 import { platformConfig } from '@/core/config/env.ts';
 import { isAppSplashActive } from '@/lib/app-splash.ts';
 import { compareReleaseVersions } from '@/lib/app-version.ts';
-import { isEditableElementFocused } from '@/lib/editable-focus.ts';
 import { readInjectedAppBuildId, readInjectedAppVersion } from '@/lib/i18n/build-env.ts';
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 
 import {
   alreadyReloadedFor as hasReloadedFor,
@@ -56,6 +57,9 @@ const SW_ACTIVATE_DEADLINE_MS = 10_000;
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
 
 let initialized = false;
+
+/** The running checker's own check; null while none runs. */
+let checkNow: (() => Promise<void>) | null = null;
 
 function getVersionUrl(): string {
   const base = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '') || '';
@@ -289,6 +293,15 @@ async function reloadThroughServiceWorker(): Promise<void> {
 }
 
 /**
+ * Look for a new build now instead of at the next poll — for stale-chunk recovery,
+ * which found one it may not reload onto yet: the update is offered at once and
+ * applied at the next quiet moment. Does nothing while no checker runs.
+ */
+export function requestVersionCheck(): Promise<void> {
+  return checkNow?.() ?? Promise.resolve();
+}
+
+/**
  * Start the version check. Only runs in production.
  * Call once from main.tsx after app bootstrap.
  *
@@ -323,7 +336,6 @@ export function startVersionCheck(
 
   // Reloading is "safe" when it won't throw away in-flight work.
   function safeToReload(): boolean {
-    if (isEditableElementFocused()) return false; // never interrupt active editing
     // Still on the boot splash: there is no screen, no session and no typed
     // input to lose, so the whole "defer until idle" policy has nothing to
     // protect — and deferring is actively harmful here. `lastActivityAt` starts
@@ -333,6 +345,7 @@ export function startVersionCheck(
     // on the splash behind a small "Update available" toast, looking like a
     // hang, until they found and pressed Refresh themselves (QA-V3-7).
     if (isAppSplashActive()) return true;
+    if (hasUnfinishedWork()) return false; // a hidden tab's open form included
     if (document.visibilityState === 'hidden') return true; // away → invisible reload
     return Date.now() - lastActivityAt >= IDLE_AFTER_MS; // otherwise wait for idle
   }
@@ -390,8 +403,11 @@ export function startVersionCheck(
   function startCriticalCountdown(buildId: string): void {
     if (criticalBuildId) return;
     criticalBuildId = buildId;
-    // Nothing on screen to lose (boot splash, hidden tab): take it now.
-    if (isAppSplashActive() || document.visibilityState === 'hidden') {
+    // Nothing to lose (boot splash, a hidden tab without unfinished work): take it now.
+    if (
+      isAppSplashActive() ||
+      (document.visibilityState === 'hidden' && !hasUnfinishedWork())
+    ) {
       applyReload(buildId);
       return;
     }
@@ -433,7 +449,7 @@ export function startVersionCheck(
     requestServiceWorkerUpdate();
 
     // Critical: a countdown instead of the toast — never snoozed, never deferred
-    // past its deadline by a focused field.
+    // past its deadline by unfinished work.
     if (isCriticalUpdate(latest)) {
       startCriticalCountdown(latest.buildId);
       return;
@@ -472,6 +488,8 @@ export function startVersionCheck(
     }
   }
 
+  checkNow = checkForUpdate;
+
   // Initial check after a short delay (avoid blocking bootstrap).
   const initialCheck = setTimeout(checkForUpdate, VERSION_CHECK_INITIAL_DELAY_MS);
 
@@ -506,6 +524,7 @@ export function startVersionCheck(
     for (const evt of ACTIVITY_EVENTS) {
       window.removeEventListener(evt, markActivity);
     }
+    checkNow = null;
     initialized = false;
   };
 }

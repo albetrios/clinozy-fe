@@ -1,12 +1,7 @@
 /**
- * Whether the user is mid-edit — the one question every "reload the app now"
- * affordance has to answer before it acts.
- *
- * @remarks
- * Extracted from `core/version/check.ts` so the deferred version-check reload
- * and the stale-chunk recovery in `core/version/stale-chunk-recovery.ts` share
- * one definition of "don't yank the page out from under them". A pure DOM read;
- * no listeners, no state.
+ * Whether the user is typing in a field: one part of what an automatic reload asks
+ * first (`unfinished-work.ts`), and what keeps a page shortcut from taking a typed
+ * key. A pure DOM read; no listeners, no state.
  */
 
 /** Editable roles a reload would destroy in-flight input for. */

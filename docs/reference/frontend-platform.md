@@ -252,8 +252,12 @@ Production only (`startVersionCheck()` in `main.tsx`):
   already `waiting` by reload time.
 - **Dismiss (×)** snoozes re-notification for **15 minutes** per buildId
   (`version-update-snooze.ts`); idle / hidden-tab reload still applies as backstop.
-- Reload is **deferred** until safe: not mid-edit; **immediately when the tab is
-  hidden**; otherwise after ~60s idle.
+- Reload is **deferred** until safe: never over **unfinished work**; **immediately when
+  the tab is hidden**; otherwise after ~60s idle. Unfinished work
+  (`src/lib/unfinished-work.ts`) is a focused field, an open drawer, sheet or confirm with
+  a form in it, or a hold a screen registered: a dirty guard, kept text (chat, notes), a
+  write or upload on its way, the sign-in code step. The command palette and a search box
+  nobody is typing in hold nothing.
 - A **stale lazy chunk** is the second trigger, and it does not wait for the poll:
   a tab open across a deploy still `import()`s the old content-hashed files, which
   now 404 (`netlify.toml` answers a missing `/assets/*` with a real 404 instead of
@@ -262,8 +266,10 @@ Production only (`startVersionCheck()` in `main.tsx`):
   via `isNewBuildAdvertised()` before running the same `reloadOntoLatestBuild()` —
   offline, a flaky CDN and the cosmetic icon/route prefetches raise the same event
   and must not trigger a reload. Once per `buildId` under its own marker key, never
-  over a focused field, and never `preventDefault()`ed (that would make the failed
-  import resolve with `undefined`).
+  over unfinished work (the version check takes over then, `requestVersionCheck()`), and
+  never `preventDefault()`ed (that would make the failed import resolve with `undefined`).
+  A drawer whose own chunk is missing shows a placeholder or a failure card; neither holds
+  work, so it still recovers by the reload.
 - The reload is **handed through the service worker** (`reloadOntoLatestBuild()`:
   `SKIP_WAITING` → `controllerchange` → reload, 10s deadline fallback) so it lands on
   the NEW precached shell — a bare `location.reload()` under the old controlling
@@ -293,7 +299,8 @@ running — a security fix, a clinozy-be change an older bundle would break on �
   is sure: its own baked-in version is below `minimumVersion` AND the advertised build
   meets it. Anything unknown — no version (local builds), a missing or malformed field —
   takes the ordinary path, so a guess never forces a reload.
-- **What the user sees:** on the boot splash or in a hidden tab, an immediate reload.
+- **What the user sees:** on the boot splash, or in a hidden tab with no unfinished work, an
+  immediate reload.
   On screen, the **"Update required"** notice (`app/version/CriticalUpdateNotice.tsx`) —
   the design's notice pill, bottom centre, as `OfflineIndicator`, one layer above the
   cookie card (`z-alert`) — counting down `CRITICAL_UPDATE_GRACE_MS` (60 s) with
@@ -301,8 +308,8 @@ running — a security fix, a clinozy-be change an older bundle would break on �
   fit). It cannot be dismissed or snoozed, replaces any "Update available" toast, and
   does not cover the page, so the user can still press Save. The root route mounts
   only its lazy shell (`CriticalUpdateNoticeLazy`) — the pill loads, precached by the
-  service worker, when a countdown starts. At the deadline the tab reloads **even over a focused
-  field**; unsaved drawers, Settings and onboarding still get the browser's own leave
+  service worker, when a countdown starts. At the deadline the tab reloads **even over
+  unfinished work**; unsaved drawers, Settings and onboarding still get the browser's own leave
   prompt (`useUnsavedChangesGuard`'s `enableBeforeUnload`). A safe moment before the
   deadline (idle, the tab hidden) reloads sooner.
 - **Offline at the deadline:** the tab waits for the `online` event — an offline reload

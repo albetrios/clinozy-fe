@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HTTP } from '@/core/config/constants.ts';
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 import { clearAccessToken, setAccessToken } from '@/shared/auth/token.ts';
 import {
   HttpError,
@@ -67,6 +68,27 @@ describe('fetch-client', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     clearAccessToken();
+  });
+
+  describe('unfinished work', () => {
+    it('21-d: a write holds an update until it is answered, a read never does', async () => {
+      const answer = Promise.withResolvers<Response>();
+      fetchMock.mockReturnValue(answer.promise);
+      const read = apiClient.get('/patients');
+      expect(hasUnfinishedWork()).toBe(false);
+
+      const write = apiClient.post('/appointments', { note: 'x' });
+      expect(hasUnfinishedWork()).toBe(true);
+      answer.resolve(ok());
+      await Promise.allSettled([write, read]);
+      expect(hasUnfinishedWork()).toBe(false);
+    });
+
+    it('21-d: a refused write lets go too', async () => {
+      fetchMock.mockResolvedValue(new Response('{}', { status: 422 }));
+      await expect(apiClient.post('/appointments', {})).rejects.toThrow();
+      expect(hasUnfinishedWork()).toBe(false);
+    });
   });
 
   describe('apiClient.get', () => {

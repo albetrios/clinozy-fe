@@ -64,6 +64,7 @@ vi.mock('@/core/http/queryClient.ts', () => ({
 }));
 
 import { queryClient } from '@/core/http/queryClient.ts';
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 // The real auth-shell form slot the panel lives inside — see LOGIN-7 below.
 import { AuthForm as AuthFormSlot } from '@/shared/layouts/AuthLayout/AuthLayout.shared.tsx';
 import { notify } from '@/shared/notify/index.ts';
@@ -400,6 +401,38 @@ describe('AuthEmailPanel', () => {
     expect(
       screen.getByText('Not in your inbox? Check spam or promotions.'),
     ).toBeInTheDocument();
+  });
+
+  it('21-b: a typed address holds an update, an empty box does not', async () => {
+    const user = userEvent.setup();
+    render(<RouterProvider router={createTestRouter()} />);
+    const email = await screen.findByTestId('auth-email');
+    act(() => email.blur());
+    expect(hasUnfinishedWork()).toBe(false);
+
+    await user.type(email, 'user@example.com');
+    act(() => email.blur());
+    expect(hasUnfinishedWork()).toBe(true);
+
+    await user.clear(email);
+    act(() => email.blur());
+    expect(hasUnfinishedWork()).toBe(false);
+  });
+
+  it('21-b: the code step holds an update while the user is in their mail tab', async () => {
+    const user = userEvent.setup();
+    render(<RouterProvider router={createTestRouter()} />);
+    await user.type(await screen.findByTestId('auth-email'), 'user@example.com');
+    await user.click(screen.getByTestId('auth-email-submit'));
+    await screen.findByTestId('auth-email-verify-panel');
+
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(hasUnfinishedWork()).toBe(true);
+
+    await user.click(screen.getByTestId('auth-email-change'));
+    await user.clear(await screen.findByTestId('auth-email'));
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(hasUnfinishedWork()).toBe(false);
   });
 
   it('returns to the email step and clears any error when changing email', async () => {

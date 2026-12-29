@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
@@ -96,6 +97,17 @@ describe('BugReport', () => {
         expect(screen.queryByTestId(BUG_REPORT_TEST_IDS.panel)).not.toBeInTheDocument(),
       { timeout: BUG_REPORT_SENT_HOLD_MS + 2000 },
     );
+  });
+
+  it('21-b: a half-written report holds an update, an empty one does not', async () => {
+    const user = await openPanel();
+    const field = screen.getByTestId(BUG_REPORT_TEST_IDS.description);
+    act(() => field.blur());
+    expect(hasUnfinishedWork()).toBe(false);
+
+    await user.type(field, 'Froze');
+    act(() => field.blur());
+    expect(hasUnfinishedWork()).toBe(true);
   });
 
   it('sends with Ctrl+Enter', async () => {

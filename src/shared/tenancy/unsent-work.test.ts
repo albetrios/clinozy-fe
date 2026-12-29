@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const token = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('@/shared/auth/token.ts', () => ({ getAccessToken: () => token.value }));
 
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
+
 import { guardUnsentWork } from './guard-unsent-work.ts';
 import { unsentWork } from './unsent-work.ts';
 
@@ -33,6 +35,15 @@ describe('unsent work', () => {
     two.reject(new Error('refused'));
     await two.promise.catch(() => undefined);
     expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  it('21-d: a photo still being sent holds an automatic update', async () => {
+    const photo = Promise.withResolvers<void>();
+    guardUnsentWork(photo.promise, { holdsSwitch: false });
+    expect(hasUnfinishedWork()).toBe(true);
+    photo.reject(new Error('refused'));
+    await photo.promise.catch(() => undefined);
+    expect(hasUnfinishedWork()).toBe(false);
   });
 
   it('never holds a signed-out screen open', async () => {
