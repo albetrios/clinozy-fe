@@ -40,6 +40,7 @@ import {
   usePrescriptionAccess,
   usePrescriptionKits,
 } from '@/shared/hooks/usePrescriptions/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import {
   useCreateNextTreatment,
   usePatientTreatments,
@@ -399,6 +400,7 @@ function useRecordActions({
   const { patientId } = usePatientFileContext();
   const createRx = useCreatePrescription();
   const createNext = useCreateNextTreatment();
+  const once = useSingleFlight();
   const doctor = useDefaultStaff('doctor', visit.booking.doctorId);
   const { appointmentId } = visit;
   // The drawers keep the flow open behind them and close back to it.
@@ -418,43 +420,49 @@ function useRecordActions({
       search: inFlow,
     });
   const { lastTreatment } = records;
+  const doctorId = doctor.id;
 
-  const prescribeKit = (doctorId: string) => (kit: PrescriptionKit) =>
-    createRx.mutate(
-      {
-        patientId,
-        appointmentId,
-        approve: can.rx.approves,
-        fields: {
-          doctorId,
-          date: appToday(),
-          items: kit.items,
-          advice: null,
-          labReport: null,
-          procedureToday: null,
+  const prescribe = (doctorId: string, kit: PrescriptionKit) =>
+    void once('prescription', () =>
+      createRx.mutateAsync(
+        {
+          patientId,
+          appointmentId,
+          approve: can.rx.approves,
+          fields: {
+            doctorId,
+            date: appToday(),
+            items: kit.items,
+            advice: null,
+            labReport: null,
+            procedureToday: null,
+          },
         },
-      },
-      {
-        onSuccess: () => {
-          flow.advanceAfter('prescription');
-          notify.success(t(K.rx.prescribed, { name: kit.name }));
+        {
+          onSuccess: () => {
+            flow.advanceAfter('prescription');
+            notify.success(t(K.rx.prescribed, { name: kit.name }));
+          },
         },
-      },
+      ),
     );
 
   const repeat = (last: TreatmentRecord) =>
-    createNext.mutate(
-      { patientId, after: last, input: repeatedSession(last, appointmentId) },
-      {
-        onSuccess: (saved) => {
-          flow.advanceAfter('treatment');
-          notify.success(t(K.treatment.repeated, { session: saved.sessionNumber }));
+    void once('treatment', () =>
+      createNext.mutateAsync(
+        { patientId, after: last, input: repeatedSession(last, appointmentId) },
+        {
+          onSuccess: (saved) => {
+            flow.advanceAfter('treatment');
+            notify.success(t(K.treatment.repeated, { session: saved.sessionNumber }));
+          },
         },
-      },
+      ),
     );
 
   return {
-    prescribeKit: can.rx.writes && doctor.id ? prescribeKit(doctor.id) : undefined,
+    prescribeKit:
+      can.rx.writes && doctorId ? (kit) => prescribe(doctorId, kit) : undefined,
     writeRx: can.rx.writes
       ? () =>
           void navigate({

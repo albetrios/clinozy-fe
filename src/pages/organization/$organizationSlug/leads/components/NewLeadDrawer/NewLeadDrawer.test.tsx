@@ -11,6 +11,7 @@ import { notify } from '@/shared/notify/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
+import { discardThrough, expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import {
@@ -518,11 +519,38 @@ describe('NewLeadDrawer (KICKOFF §6.3)', () => {
     expect(callbacks.onOpenLead).not.toHaveBeenCalled();
   });
 
-  it('closes from Cancel without asking', async () => {
+  it('closes from Cancel without asking when nothing was entered — a prefill is not an edit', async () => {
     const { user } = await openNewLead({ name: 'Priya', phone: '+919898011111' });
     await user.click(screen.getByTestId('new-lead-drawer-dismiss'));
     expect(callbacks.onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('asks before a new lead’s details are lost (bug 61)', async () => {
+    const { user } = await openNewLead({ name: 'Priya', phone: '+919898011111' });
+    const walkIn = () => screen.getByRole('button', { name: 'Walk-in' });
+    await user.click(walkIn());
+    const cancel = () => user.click(screen.getByTestId('new-lead-drawer-dismiss'));
+    await expectAsksAndKeeps(user, cancel);
+    expect(callbacks.onClose).not.toHaveBeenCalled();
+    expect(walkIn()).toHaveAttribute('aria-pressed', 'true');
+    await discardThrough(user, cancel);
+    await waitFor(() => expect(callbacks.onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('asks before a person half-typed in the quick add is lost (bug 61)', async () => {
+    const { user } = await openNewLead();
+    const cancel = () => user.click(screen.getByTestId('new-lead-drawer-dismiss'));
+    await searchFor(user, 'Zubin');
+    await user.click(await screen.findByTestId('new-lead-new-contact'));
+    const name = await screen.findByTestId('new-lead-contact-quick-add-name');
+    expect(name).toHaveValue('Zubin');
+    await expectAsksAndKeeps(user, cancel);
+    expect(name).toHaveValue('Zubin');
+    expect(callbacks.onClose).not.toHaveBeenCalled();
+    await user.clear(name);
+    await cancel();
+    expect(callbacks.onClose).toHaveBeenCalledTimes(1);
   });
 
   it('has no accessibility violations', async () => {

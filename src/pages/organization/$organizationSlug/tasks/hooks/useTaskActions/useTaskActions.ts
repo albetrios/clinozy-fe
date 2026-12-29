@@ -19,6 +19,7 @@ import { shortPersonName } from '@/shared/components/Cells/index.ts';
 import { apiErrorReason, mapWriteError } from '@/shared/errors/errorHandler.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBranchHours } from '@/shared/hooks/useBranchHours/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import {
   useReassignTask,
   useSnoozeTask,
@@ -136,6 +137,8 @@ export function useTaskActions({
     [],
   );
 
+  // `busy` lands a render late: a second press inside it is dropped here, with its message.
+  const once = useSingleFlight();
   const busy = outcomeWrite.isPending || snoozeWrite.isPending || reassignWrite.isPending;
 
   /** A refusal in the room's words: a lead the member may not move, a task already closed. */
@@ -278,13 +281,13 @@ export function useTaskActions({
   return {
     busy,
     recordOutcome: (detail, choice) => {
-      void recordOutcome(detail, choice);
+      void once('task', () => recordOutcome(detail, choice));
     },
     snooze: (row, option, now) => {
-      void snooze(row, option, now);
+      void once('task', () => snooze(row, option, now));
     },
     reassign: (row, assignee) => {
-      void reassign(row, assignee);
+      void once('task', () => reassign(row, assignee));
     },
   };
 }

@@ -137,6 +137,13 @@ Three properties to know before relying on it:
   a busy flag in `onSettled` would otherwise stay locked for the rest of the session
   after a double tap.
 
+That last property is why a flow that says something itself needs its own lock. A second press
+inside the first render joins the request, and then both calls raise their toast — two "… used ·
+Undo" for one use, the second Undo refused (fix-lane-eight-edge-cases, bug 95). A form saves through
+`useDrawerSave` / `useSaveAttempt`, which take the lock; any other "write, then toast / move on"
+runs through [`useSingleFlight`](../../src/shared/hooks/useSingleFlight): `once(row.id, () =>
+write.mutateAsync(vars, { onSuccess }))`.
+
 ## A failed save: known, unknown, and never twice
 
 - **Offline fails at once.** Writes run with `networkMode: 'always'` (`queryClient.ts`), so a save
@@ -158,6 +165,9 @@ Three properties to know before relying on it:
   toast offers "Reload". An open form is never refreshed under the person's text; closing it
   refreshes the lists. A person's contact is joined instead of started over: "Reload" keeps what was
   typed and brings the other person's changes in (`joinContactEdits`, `use-contact-save.ts`).
+- **A question before a save** ("Is this right?" on an expiry already past) is `useDrawerSave`'s
+  `ask`: it runs after the form's checks, a toast's Retry passes it too, and nothing is sent until
+  the answer calls `go`.
 - **One save at a time per form** — [`useSaveAttempt`](../../src/shared/hooks/useSaveAttempt),
   which `useDrawerSave`, the appointment form, the lead drawers and the contact editor share: a new save, a success or
   closing the form takes the old "Retry" away. A save that fails after its form closed only says how

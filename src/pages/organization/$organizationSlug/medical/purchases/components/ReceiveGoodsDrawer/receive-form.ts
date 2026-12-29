@@ -1,5 +1,9 @@
 import { paiseOfRupees, rupeesOfPaise } from '@/lib/number-text.ts';
-import { expiryMonthSchema } from '@/shared/api/app/app-schema.ts';
+import {
+  BATCH_PACKS_MAX,
+  isPastExpiry,
+  readExpiryMonth,
+} from '@/shared/api/app/medicines-contracts.ts';
 
 import type { PurchaseOrderRow } from '../../../shared/medical-contracts.ts';
 import type { ReceiveInput } from '../../../shared/medical-records-contracts.ts';
@@ -109,13 +113,18 @@ export const emptyUnexpectedLine = (): ReceiveLineValues => ({
   unexpected: true,
 });
 
+/** A ticked line: an ordered one, or an unexpected one with its medicine picked. */
+const isTicked = (line: ReceiveLineValues) =>
+  line.arrived && (!line.unexpected || line.medicineId !== null);
+
 /**
- * A line that comes into stock: an ordered one ticked ✓, an unexpected one
- * ticked ✓ with its medicine picked — one left blank is not sent, as an
- * order's blank line is not.
+ * A line that comes into stock: an ordered one ticked ✓ with a pack or a free
+ * pack of it — free packs alone are a delivery too (bug 57), none at all is not
+ * (feat-short-delivery SD8) — and an unexpected one ticked ✓ with its medicine
+ * picked; one left blank is not sent, as an order's blank line is not.
  */
 const comesIn = (line: ReceiveLineValues) =>
-  line.arrived && (!line.unexpected || line.medicineId !== null);
+  isTicked(line) && (line.unexpected || line.received + line.receivedFree > 0);
 
 /** What is wrong with an arrived line's expiry: none typed, or not "MM/YY". */
 type ExpiryProblem = 'missing' | 'invalid';
@@ -130,17 +139,26 @@ export interface LineExpiryProblem {
 export function expiryProblems(lines: readonly ReceiveLineValues[]): LineExpiryProblem[] {
   return lines.flatMap((line, index): LineExpiryProblem[] => {
     if (!comesIn(line)) return [];
-    const expiry = line.expiry.trim();
-    if (!expiry) return [{ index, problem: 'missing' }];
-    return expiryMonthSchema.safeParse(expiry).success
-      ? []
-      : [{ index, problem: 'invalid' }];
+    if (!line.expiry.trim()) return [{ index, problem: 'missing' }];
+    return readExpiryMonth(line.expiry) === null ? [{ index, problem: 'invalid' }] : [];
   });
 }
 
-/** The indexes of the unexpected lines coming in that a check names: no count, or no rate. */
+/** The lines coming in with an expiry month already past, as "Is this right?" names them (bug 87). */
+export const pastExpiryLines = (
+  lines: readonly ReceiveLineValues[],
+): { name: string; expiry: string }[] =>
+  lines.filter(comesIn).flatMap((line) => {
+    const expiry = readExpiryMonth(line.expiry);
+    return expiry !== null && isPastExpiry(expiry)
+      ? [{ name: receiveLineName(line) ?? '', expiry }]
+      : [];
+  });
+
+/** The indexes of the unexpected lines coming in that a check names: no count, too many packs, or no rate. */
 export function unexpectedProblems(lines: readonly ReceiveLineValues[]): {
   qty: number[];
+  packs: number[];
   rate: number[];
 } {
   const coming = lines.flatMap((line, index) =>
@@ -148,12 +166,25 @@ export function unexpectedProblems(lines: readonly ReceiveLineValues[]): {
   );
   return {
     qty: coming.filter(({ line }) => line.qty < 1).map(({ index }) => index),
+    // One line fills one batch: at most its packs, the free ones included (bug 58).
+    packs: coming
+      .filter(({ line }) => line.qty + line.free > BATCH_PACKS_MAX)
+      .map(({ index }) => index),
     rate: coming.filter(({ line }) => line.rate <= 0).map(({ index }) => index),
   };
 }
 
-/** Whether anything arrived. */
-export const anyArrived = (lines: readonly ReceiveLineValues[]) => lines.some(comesIn);
+/** What keeps a delivery from being one: no line ticked, or ticked lines with no pack at all. */
+export function nothingArrived(
+  lines: readonly ReceiveLineValues[],
+): 'unticked' | 'noPacks' | null {
+  if (lines.some(comesIn)) return null;
+  return lines.some(isTicked) ? 'noPacks' : 'unticked';
+}
+
+/** The indexes of the ticked lines with neither a pack nor a free pack. */
+export const emptyLines = (lines: readonly ReceiveLineValues[]) =>
+  lines.flatMap((line, index) => (isTicked(line) && !comesIn(line) ? [index] : []));
 
 /** The lines the badge counts ("2 items", H:5394): the order's and each unexpected one coming in. */
 export const receiveLineCount = (lines: readonly ReceiveLineValues[]) =>
@@ -205,10 +236,15 @@ export function receiveLineName(
  * The contract's fields: every ordered line by its id — an empty batch is the
  * server's "NEW-<seq>" — and each unexpected line coming in as `extras`, sent
  * without an id (MD26): its medicine, or a typed one's name for the server to
- * add, and its rate in rupees.
+ * add, and its rate in rupees. A batch and an expiry go only with packs that come in — the
+ * lines whose expiry was checked.
  */
 export function receiveInputOf(values: ReceiveFormValues): ReceiveInput {
   const trimmed = (text: string) => text.trim() || null;
+  const batchOf = (line: ReceiveLineValues) =>
+    comesIn(line)
+      ? { batchNo: trimmed(line.batchNo), expiry: readExpiryMonth(line.expiry) }
+      : { batchNo: null, expiry: null };
   return {
     lines: values.lines
       .filter((line) => !line.unexpected)
@@ -218,16 +254,14 @@ export function receiveInputOf(values: ReceiveFormValues): ReceiveInput {
         ...(line.arrived
           ? { received: line.received, receivedFree: line.receivedFree }
           : {}),
-        batchNo: line.arrived ? trimmed(line.batchNo) : null,
-        expiry: line.arrived ? trimmed(line.expiry) : null,
+        ...batchOf(line),
         mrp: line.arrived && line.mrp > 0 ? rupeesOfPaise(line.mrp) : null,
       })),
     extras: values.lines
       .filter((line) => line.unexpected && comesIn(line))
       .map((line) => ({
         ...orderLineInputOf(line),
-        batchNo: trimmed(line.batchNo),
-        expiry: trimmed(line.expiry),
+        ...batchOf(line),
       })),
     note: trimmed(values.note),
   };

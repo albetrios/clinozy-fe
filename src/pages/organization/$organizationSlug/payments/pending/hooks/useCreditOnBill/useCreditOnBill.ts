@@ -15,6 +15,7 @@ import {
 } from '@/shared/errors/errorHandler.ts';
 import { useSettleCredit } from '@/shared/hooks/useCredits/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -74,6 +75,7 @@ export function useCreditOnBill(): (credit: CreditRow) => Promise<void> {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationStore((state) => state.organizationId);
   const settle = useSettleCredit({ notifyOnError: false });
+  const once = useSingleFlight();
 
   const openInvoicesOf = (patientId: string) =>
     readNow(queryClient, {
@@ -87,7 +89,7 @@ export function useCreditOnBill(): (credit: CreditRow) => Promise<void> {
       staleTime: 0,
     });
 
-  return async (credit) => {
+  const adjust = async (credit: CreditRow) => {
     let invoice: InvoiceRecord | undefined;
     try {
       [invoice] = await openInvoicesOf(credit.patientId ?? '');
@@ -116,4 +118,6 @@ export function useCreditOnBill(): (credit: CreditRow) => Promise<void> {
       notify.error(refusalOf({ error, credit, invoice, t }));
     }
   };
+
+  return (credit) => once(credit.id, () => adjust(credit));
 }

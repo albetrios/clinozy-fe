@@ -243,11 +243,13 @@ function useLineColumns(
     {
       id: 'gst',
       header: t(K.gst),
-      track: '84px',
+      // "28%" in full (bug 94): room for the figure and its arrow, no option dot before it.
+      track: '88px',
       cell: (row) => (
         <ItemsPickerCell<PurchaseOrderFormValues>
           {...row.bind('gst')}
           options={gstOptions}
+          plain
           placeholder={t(K.gst)}
           disabled={!row.editable}
         />

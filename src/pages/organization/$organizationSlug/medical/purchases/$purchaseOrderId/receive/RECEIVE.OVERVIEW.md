@@ -6,6 +6,11 @@ drawer over the list, so a refresh or a shared link reopens it; an unknown id le
 in place with "<Record> not found" (`S:115`). Gated like the room — membership
 (`organization:read`) and the `app-medical` module, after `requireOrgStatus`.
 
+Something must have come: free packs alone are a delivery (a ₹0 bill), no pack at all is not
+(fix-lane-eight-edge-cases, bug 57). An expiry is read with a two- or four-digit year (`ExpiryCell`,
+`readExpiryMonth`); a month already past asks "Is this right?" before the save (bug 87). Leaving with
+something typed asks "Discard changes?"; the MRP the drawer prefills is no edit (bug 61).
+
 ## Files
 
 | File                   | Responsibility                                                                                          |

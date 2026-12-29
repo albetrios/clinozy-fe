@@ -19,6 +19,7 @@ import { useAppRoles } from '@/shared/hooks/useAppRoles/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useCan } from '@/shared/hooks/useCan/index.ts';
 import { useChangeOnboardingSetup } from '@/shared/hooks/useOnboardingSetup/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import {
   type AppIcon,
   Calendar,
@@ -204,16 +205,19 @@ export function SetupGuide({
     if (skipping) setupEvents.guideItem(key, 'skipped');
   };
 
+  const once = useSingleFlight();
   const hide = () => {
-    change.mutate(
-      { guideHidden: true },
-      {
-        onSuccess: () => {
-          setupEvents.guideHidden();
-          notify.success(t(K.hidden));
-          onClose();
+    void once('hide', () =>
+      change.mutateAsync(
+        { guideHidden: true },
+        {
+          onSuccess: () => {
+            setupEvents.guideHidden();
+            notify.success(t(K.hidden));
+            onClose();
+          },
         },
-      },
+      ),
     );
   };
 

@@ -317,6 +317,53 @@ describe('MedicineDrawer — Edit medicine', () => {
     );
   });
 
+  it('a batch of 10,000 tablets shows, and survives a change of the medicine (bug 58)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    const vitamin = medicineRow({
+      ...GLYCOLAC,
+      name: 'Vitamin D3',
+      unitsPerPack: 100,
+      stock: 10_000,
+      batches: [{ ...GLYCOLAC.batches[0]!, qty: 10_000 }],
+    });
+    renderMedicalDrawer(
+      <MedicineDrawer mode="edit" medicine={vitamin} open onClose={onClose} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    await user.type(within(drawer).getByTestId(`${D}-composition`), ' IU');
+    await user.click(within(drawer).getByTestId(`${D}-step-batches-trigger`));
+    expect(await within(drawer).findByTestId(`${D}-batches-qty`)).toHaveValue('10000');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(vi.mocked(updateMedicine).mock.calls[0]?.[1].batches[0]?.qty).toBe(10_000);
+    expect(screen.queryByTestId('past-expiry-confirm')).not.toBeInTheDocument();
+  });
+
+  it('asks "Is this right?" about a new batch already past its month (bug 87)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(
+      <MedicineDrawer mode="edit" medicine={GLYCOLAC} open onClose={onClose} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    await user.click(within(drawer).getByTestId(`${D}-step-batches-trigger`));
+    await user.click(await within(drawer).findByTestId(`${D}-batches-add`));
+    const last = (cell: string) =>
+      within(drawer).getAllByTestId(`${D}-batches-${cell}`).at(-1) as HTMLElement;
+    await user.type(last('batch'), 'B2');
+    await user.type(last('expiry'), '06/2020');
+    await user.type(last('qty'), '5');
+    expect(last('expiry')).toHaveValue('06/20');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    const question = await screen.findByTestId('past-expiry-confirm');
+    expect(question).toHaveTextContent('Glycolac Cream · B2');
+    expect(question).not.toHaveTextContent('026-312');
+    expect(updateMedicine).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId('past-expiry-save'));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
   it('a stale save offers Reload: the medicine as saved shows, and the next save is guarded by it', async () => {
     const user = setup();
     const onClose = vi.fn();

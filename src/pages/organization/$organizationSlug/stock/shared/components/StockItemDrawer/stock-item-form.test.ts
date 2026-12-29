@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { stockItemRow, TEST_STOCK_VENDOR_ID } from '@/tests/utils/stock-doubles.ts';
 
+import { stockItemChangeOf } from '../../stock-records-contracts.ts';
 import { itemFormOf, itemInputOf, newItemForm } from './stock-item-form.ts';
 
 /** Soframycin as the API keeps it: 2.5 tubes of 30 g, half a tube a week, 1 to 10. */
@@ -43,6 +44,26 @@ describe('the item form (clinic-stock.md:105–124)', () => {
       vendorId: TEST_STOCK_VENDOR_ID,
       qtyMilli: 2500,
     });
+  });
+
+  it('saving an item used up in grams leaves its balance alone — a typed count is an Adjust (bug 60)', () => {
+    // 20 g left of a 30 g tube.
+    const item = stockItemRow({ qtyMilli: 666.666667 });
+    const form = itemFormOf(item);
+    expect(form.inStock).toBe('0.667');
+    const counted = (inStock: string) =>
+      stockItemChangeOf(item, itemInputOf({ ...form, inStock })).counted;
+    expect(counted(form.inStock)).toBeNull();
+    expect(counted('0.67')).toBeNull();
+    expect(counted('0.5')).toBe(0.5);
+    expect(counted('')).toBe(0);
+    // A rest too small for three decimals is kept until someone counts nothing.
+    const can = stockItemRow({ qtyMilli: 0.2, sizePerUnit: 5_000_000 });
+    const canForm = itemFormOf(can);
+    expect(stockItemChangeOf(can, itemInputOf(canForm)).counted).toBeNull();
+    expect(stockItemChangeOf(can, itemInputOf({ ...canForm, inStock: '' })).counted).toBe(
+      0,
+    );
   });
 
   it('keeps the levels as the API sent them — decimals too', () => {

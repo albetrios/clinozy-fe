@@ -238,6 +238,93 @@ describe('StockCheckDrawer (clinic-stock.md:73–85, 159–172, 261–273)', () 
     expect(within(drawer).queryByTestId('retry-error')).not.toBeInTheDocument();
   });
 
+  it('the figure on screen matches, however fine the balance is (bug 60)', async () => {
+    const user = setup();
+    // 20 g left of a 30 g tube.
+    vi.mocked(fetchAllStockItems).mockResolvedValue([
+      stockItemRow({ qtyMilli: 666.666667 }),
+    ]);
+    renderStockDrawer(<StockCheckDrawer open onClose={vi.fn()} />);
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    const row = rowOf('Soframycin');
+    const count = within(row).getByTestId(`${D}-count`);
+    const matches = () => {
+      expect(within(row).getByTestId(`${D}-difference`)).toHaveTextContent('Matches');
+      expect(row).toHaveTextContent('= 20 g');
+      expect(screen.getByTestId(`${D}-save`)).toBeDisabled();
+    };
+    await user.type(count, '0.67');
+    matches();
+    await user.clear(count);
+    await user.click(within(row).getByTestId(`${D}-same`));
+    expect(count).toHaveValue('0.667');
+    matches();
+    await user.clear(count);
+    await user.click(screen.getByTestId(`${D}-fill-rest`));
+    matches();
+    await user.clear(count);
+    await user.type(count, '0.5');
+    expect(within(row).getByTestId(`${D}-difference`)).toHaveTextContent('−0.17 tube');
+  });
+
+  it('counting nothing is a change while any rest is left, however small (bug 60)', async () => {
+    const user = setup();
+    vi.mocked(saveStockCount).mockResolvedValue({ id: 'scnt_a', changed: 1 });
+    // 1 ml left of a 5 litre can: the screen shows 0.
+    vi.mocked(fetchAllStockItems).mockResolvedValue([
+      stockItemRow({ qtyMilli: 0.2, sizePerUnit: 5_000_000, measureUnit: 'ml' }),
+    ]);
+    renderStockDrawer(<StockCheckDrawer open onClose={vi.fn()} />);
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    const row = rowOf('Soframycin');
+    await user.click(within(row).getByTestId(`${D}-same`));
+    expect(within(row).getByTestId(`${D}-difference`)).toHaveTextContent('Matches');
+    await user.clear(within(row).getByTestId(`${D}-count`));
+    await user.type(within(row).getByTestId(`${D}-count`), '0');
+    await user.click(screen.getByTestId(`${D}-save`));
+    await waitFor(() => expect(saveStockCount).toHaveBeenCalled());
+    expect(vi.mocked(saveStockCount).mock.calls[0]?.[0].input).toEqual({
+      lines: [{ itemId: TEST_STOCK_ITEM_ID, countedMilli: 0 }],
+    });
+  });
+
+  it('asks before typed counts are lost, on every exit; Keep editing keeps them (bug 61)', async () => {
+    const user = setup();
+    const { drawer, onClose } = await openCheck();
+    const count = within(rowOf('Soframycin')).getByTestId(`${D}-count`);
+    await user.type(count, '2');
+    const exits = [
+      () => user.keyboard('{Escape}'),
+      () => user.click(within(drawer).getByTestId(`${D}-dismiss`)),
+      () => user.click(screen.getByTestId(`${D}-close`)),
+    ];
+    for (const exit of exits) {
+      await exit();
+      const ask = await screen.findByTestId('confirm-dialog');
+      expect(ask).toHaveTextContent('Discard changes?');
+      expect(onClose).not.toHaveBeenCalled();
+      await user.click(within(ask).getByTestId('confirm-cancel'));
+      await waitFor(() =>
+        expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument(),
+      );
+      expect(count).toHaveValue('2');
+    }
+    await user.keyboard('{Escape}');
+    await user.click(await screen.findByTestId('confirm-accept'));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('closes at once untouched, and once what was typed is cleared', async () => {
+    const user = setup();
+    const { drawer, onClose } = await openCheck();
+    const count = within(rowOf('Soframycin')).getByTestId(`${D}-count`);
+    await user.type(count, '2');
+    await user.clear(count);
+    await user.click(within(drawer).getByTestId(`${D}-dismiss`));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument();
+  });
+
   it('a clinic with no items yet has nothing to count', async () => {
     vi.mocked(fetchAllStockItems).mockResolvedValue([]);
     renderStockDrawer(<StockCheckDrawer open onClose={vi.fn()} />);

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { discardThrough, expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { ApiKeyCreateDialog } from './ApiKeyCreateDialog.tsx';
@@ -275,7 +276,11 @@ describe('ApiKeyCreateDialog', () => {
     await user.click(screen.getByTestId('apikey-create'));
     expect(await screen.findByTestId('apikey-error')).toBeInTheDocument();
 
-    await user.click(screen.getByTestId('apikey-cancel'));
+    // Something was typed: it asks first (bug 61).
+    const cancel = () => user.click(screen.getByTestId('apikey-cancel'));
+    await expectAsksAndKeeps(user, cancel);
+    expect(screen.getByTestId('apikey-name')).toHaveValue('Abandoned');
+    await discardThrough(user, cancel);
     await waitFor(() =>
       expect(screen.queryByTestId('apikey-create-dialog')).not.toBeInTheDocument(),
     );

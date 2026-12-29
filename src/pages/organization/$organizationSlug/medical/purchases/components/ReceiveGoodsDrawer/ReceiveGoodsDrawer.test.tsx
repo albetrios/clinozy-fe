@@ -14,7 +14,8 @@ import { fetchAllMedicines } from '@/shared/api/app/medicines-api.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
-import { fsi } from '@/tests/utils/bidi-marks.ts';
+import { fsi, withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
+import { expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import { medicineRow, purchaseOrderRow } from '@/tests/utils/medical-doubles.ts';
 
 import {
@@ -224,6 +225,26 @@ describe('receive-form (medical.md:269–279)', () => {
     });
   });
 
+  it('sends no batch or expiry for a ticked line none of which came, whatever was typed', () => {
+    const none = { ...ORDERED, received: 0, receivedFree: 0, batchNo: 'B1' };
+    const { lines } = receiveInputOf({
+      lines: [
+        { ...none, expiry: '13/28' },
+        { ...none, expiry: '06/28' },
+      ],
+      note: '',
+    });
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      expect(line).toMatchObject({
+        arrived: true,
+        received: 0,
+        batchNo: null,
+        expiry: null,
+      });
+    }
+  });
+
   it('starts an ordered line without an MRP at its medicine’s; one with an MRP, an unexpected one or an unknown medicine keeps its own (F5)', () => {
     const mrps = new Map([[EPRIVA_ID, 125.55]]);
     expect(
@@ -302,7 +323,7 @@ describe('receive-form (medical.md:269–279)', () => {
       { ...AZELAN, rate: 0 },
       emptyUnexpectedLine(),
     ];
-    expect(unexpectedProblems(lines)).toEqual({ qty: [1], rate: [2] });
+    expect(unexpectedProblems(lines)).toEqual({ qty: [1], packs: [], rate: [2] });
     // The ordered line's ₹2,120 and 2 × ₹190, in paise; free units cost nothing.
     expect(receiveTotal([ORDERED, { ...AZELAN, free: 3 }])).toBe(212_000 + 38_000);
     expect(receiveTotal([{ ...AZELAN, arrived: false }])).toBe(0);
@@ -412,7 +433,7 @@ describe('ReceiveGoodsDrawer (medical.md:269–279)', () => {
     const drawer = await screen.findByTestId(D);
     const [expiry] = within(drawer).getAllByTestId(`${D}-lines-expiry`);
     if (!expiry) throw new Error('expected an expiry cell');
-    await user.type(expiry, '1227');
+    await user.type(expiry, '13/27');
     await user.click(within(drawer).getByTestId(`${D}-save`));
     expect(notifyMock.warning).toHaveBeenCalledWith('Enter the expiry as MM/YY');
 
@@ -556,6 +577,147 @@ describe('ReceiveGoodsDrawer (medical.md:269–279)', () => {
     expect(within(ordered as HTMLElement).getByText('Ordered 10 + 2 free')).toBeVisible();
     expect(await axeForDialog(drawer)).toHaveNoViolations();
     viewport.tier = 'desktop';
+  });
+
+  it('asks before a typed batch is lost, on every exit — the MRP it prefills is no edit (bug 61)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={ORDER} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const [mrp] = within(drawer).getAllByTestId(`${D}-lines-mrp`);
+    await waitFor(() => expect(mrp).toHaveValue('650'));
+    const cancel = () => user.click(within(drawer).getByTestId(`${D}-dismiss`));
+    await cancel();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const [batch] = within(drawer).getAllByTestId(`${D}-lines-batch`);
+    if (!batch) throw new Error('expected a batch cell');
+    await user.type(batch, 'B2');
+    await expectAsksAndKeeps(user, cancel);
+    await expectAsksAndKeeps(user, () => user.keyboard('{Escape}'));
+    await expectAsksAndKeeps(user, () => user.click(screen.getByTestId(`${D}-close`)));
+    expect(batch).toHaveValue('B2');
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Typed then cleared: as it opened, prefill and all.
+    await user.clear(batch);
+    await cancel();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes the year in full, pasted too, and saves the month it names (bug 87)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={ORDER} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const [first, second] = within(drawer).getAllByTestId(`${D}-lines-expiry`);
+    if (!(first && second)) throw new Error('expected two expiry cells');
+    await user.type(first, '06/2038');
+    await user.tab();
+    expect(first).toHaveValue('06/38');
+    await user.click(second);
+    await user.paste('2039-07');
+    // Saved from inside the cell, before it is left.
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const [call] = vi.mocked(receivePurchaseOrder).mock.calls;
+    expect(call?.[0].input.lines.map((entry) => entry.expiry)).toEqual([
+      '06/38',
+      '07/39',
+    ]);
+  });
+
+  it('a year it cannot be is refused, not cut to another one (bug 87)', async () => {
+    const user = setup();
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={ORDER} onClose={vi.fn()} />);
+    const drawer = await screen.findByTestId(D);
+    const [first] = within(drawer).getAllByTestId(`${D}-lines-expiry`);
+    if (!first) throw new Error('expected an expiry cell');
+    await user.type(first, '06/2128');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    expect(first).toHaveValue('06/2128');
+    expect(notifyMock.warning).toHaveBeenLastCalledWith('Enter the expiry as MM/YY');
+    expect(receivePurchaseOrder).not.toHaveBeenCalled();
+  });
+
+  it('asks "Is this right?" about a month already past, by medicine, before it saves (bug 87)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={ORDER} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const [first, second] = within(drawer).getAllByTestId(`${D}-lines-expiry`);
+    if (!(first && second)) throw new Error('expected two expiry cells');
+    await user.type(first, '06/2020');
+    await user.type(second, '06/2038');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    const question = await screen.findByTestId('past-expiry-confirm');
+    expect(question).toHaveTextContent('Is this right?');
+    expect(withoutBidiMarks(question.textContent)).toContain(
+      'Epriva Tab · expires 06/20',
+    );
+    expect(question).not.toHaveTextContent('Glycolac');
+    expect(receivePurchaseOrder).not.toHaveBeenCalled();
+    expect(await axeForDialog(question)).toHaveNoViolations();
+
+    await user.click(screen.getByTestId('past-expiry-change'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('past-expiry-confirm')).not.toBeInTheDocument(),
+    );
+    expect(first).toHaveValue('06/20');
+    expect(onClose).not.toHaveBeenCalled();
+
+    // A pack that did come expired: said so, it is saved — a failed save asks no second time.
+    vi.mocked(receivePurchaseOrder).mockRejectedValueOnce(
+      new TypeError('Failed to fetch'),
+    );
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await user.click(await screen.findByTestId('past-expiry-save'));
+    await waitFor(() => expect(receivePurchaseOrder).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(within(drawer).getByTestId(`${D}-save`)).toHaveTextContent('Retry save'),
+    );
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(receivePurchaseOrder).toHaveBeenCalledTimes(2);
+  });
+
+  it('a delivery of free packs alone is received, for ₹0; none at all is asked for (bug 57)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={ORDER} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const [, glycolac] = within(drawer).getAllByTestId(`${D}-lines-arrived`);
+    if (!glycolac) throw new Error('expected two lines');
+    await user.click(glycolac);
+    const [qty] = within(drawer).getAllByTestId(`${D}-lines-qty`);
+    const [free] = within(drawer).getAllByTestId(`${D}-lines-free`);
+    const [expiry] = within(drawer).getAllByTestId(`${D}-lines-expiry`);
+    if (!(qty && free && expiry)) throw new Error('expected the line’s cells');
+    await user.clear(qty);
+    await user.clear(free);
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    expect(notifyMock.warning).toHaveBeenLastCalledWith('Enter how many packs came');
+    expect(receivePurchaseOrder).not.toHaveBeenCalled();
+
+    await user.type(free, '2');
+    await user.type(expiry, '06/38');
+    expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent('₹0');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(
+      vi.mocked(receivePurchaseOrder).mock.calls[0]?.[0].input.lines[0],
+    ).toMatchObject({ arrived: true, received: 0, receivedFree: 2, expiry: '06/38' });
+  });
+
+  it('names an unexpected line of more packs than a batch holds, free ones included (bug 58)', () => {
+    const unexpected: ReceiveLineValues = {
+      ...emptyUnexpectedLine(),
+      medicineId: AZELAN_ID,
+      rate: 100,
+      qty: 9999,
+    };
+    expect(unexpectedProblems([unexpected]).packs).toEqual([]);
+    expect(unexpectedProblems([{ ...unexpected, free: 1 }]).packs).toEqual([0]);
   });
 
   it('shimmers until the order is read', async () => {

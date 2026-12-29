@@ -90,7 +90,8 @@ route renders nothing — this page reads the URL and opens the drawer over the 
   `ContactEditor`) and Lead details, locked until there is a person. Create sends the picked
   person's `contact_id` or the new one's fields; a 409 shows the server's words
   (`lead_open_exists` with "Open"). A created lead is picked out in the list; the drawer
-  closes to the list without the prefill.
+  closes to the list without the prefill. Leaving with a person or a detail entered asks
+  "Discard changes?" (fix-lane-eight-edge-cases D3); as it opened, it closes at once.
 - `$leadId/` — the lead drawer (L-34b); show is edit. An unknown id or a removed lead stays
   on the list with "Lead not found · it may have been deleted" (`S:115`), the list's
   filters kept.
