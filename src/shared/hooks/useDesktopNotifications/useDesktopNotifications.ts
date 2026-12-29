@@ -19,7 +19,7 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 
 /** What was in the inbox when the watch began, and everything seen since. */
 interface Watch {
-  /** The newest notice at the start: nothing as old as that is news. */
+  /** The newest notice at the start: nothing older than that is news. */
   since: string;
   seen: Set<string>;
 }
@@ -63,7 +63,11 @@ export function useDesktopNotifications({
     if (!(isWatching && organizationId)) return;
     startedAtRef.current = Date.now();
     watchRef.current = null;
-    return holdWhileLookedAt(organizationId);
+    const letGo = holdWhileLookedAt(organizationId);
+    return () => {
+      watchRef.current = null;
+      letGo();
+    };
   }, [isWatching, organizationId]);
 
   useEffect(() => {
@@ -78,6 +82,8 @@ export function useDesktopNotifications({
       };
       return;
     }
+    // Finding out who is looking takes a moment: the watch may be over, or another clinic's, by then.
+    const isStillWatching = () => watchRef.current === watch;
     // An older notice moves onto this page when a newer one is deleted: `since` keeps it quiet.
     const news = latest.filter(
       (item) => !watch.seen.has(item.id) && item.createdAt >= watch.since,
@@ -89,8 +95,9 @@ export function useDesktopNotifications({
       if (isLookedAt) return;
       // Oldest first, so the newest message ends up on top.
       for (const item of [...due].reverse()) {
+        if (!isStillWatching()) return;
         // Another tab of the clinic may have it on screen already, or had it dismissed.
-        if (!(await claimNotice(item.id))) continue;
+        if (!(await claimNotice(item.id)) || !isStillWatching()) continue;
         showDesktopNotification({
           title: item.title,
           body: item.body,

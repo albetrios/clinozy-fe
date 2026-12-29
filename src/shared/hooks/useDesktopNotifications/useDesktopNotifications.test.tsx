@@ -202,4 +202,29 @@ describe('useDesktopNotifications', () => {
     expect(prefsMock).toHaveBeenLastCalledWith({ enabled: permission === 'granted' });
     expect(holdMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      'another clinic is opened',
+      () => useOrganizationStore.setState({ organizationId: 'org_b' }),
+    ],
+    [
+      'Desktop is turned off',
+      () => prefsMock.mockReturnValue({ data: DEFAULT_NOTIFICATION_PREFERENCES }),
+    ],
+  ])('drops a message still being decided when %s', async (_reason, end) => {
+    const claim = Promise.withResolvers<boolean>();
+    claimMock.mockReturnValue(claim.promise);
+    const { next, rerender } = watch();
+    await next([notice('new', 5), OLD]);
+    expect(claimMock).toHaveBeenCalledWith('new');
+
+    await act(async () => {
+      end();
+      rerender();
+    });
+    await act(async () => claim.resolve(true));
+
+    expect(showMock).not.toHaveBeenCalled();
+  });
 });
