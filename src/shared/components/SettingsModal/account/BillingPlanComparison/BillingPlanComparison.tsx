@@ -38,6 +38,8 @@ export interface BillingPlanComparisonProps {
   /** The active plans, in any order — shown cheapest first. */
   plans: readonly BillingPlan[];
   subscription: BillingSubscription | null;
+  /** The plan may not be read by this member: no plan is marked as the current one. */
+  planHidden?: boolean;
   canManage: boolean;
   /** The cycle every card is priced on. */
   billingCycle: BillingCycle;
@@ -56,6 +58,7 @@ export interface BillingPlanComparisonProps {
 export function BillingPlanComparison({
   plans,
   subscription,
+  planHidden = false,
   canManage,
   billingCycle,
   pendingPlanId,
@@ -68,6 +71,7 @@ export function BillingPlanComparison({
   const current = currentPlanOf({
     sorted,
     subscriptionPlanId: subscription?.planId ?? null,
+    planHidden,
   });
   const next = nextPlanUp({ sorted, current });
 

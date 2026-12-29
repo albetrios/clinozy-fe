@@ -77,10 +77,24 @@ function planLine({
   return parts.join(' · ');
 }
 
+/** The word on the button that opens the picker. */
+function actionKey({
+  current,
+  canManage,
+}: {
+  current: BillingPlan | null;
+  canManage: boolean;
+}) {
+  if (!(canManage && current)) return YOUR_PLAN_KEYS.view;
+  return isFreePlan(current) ? YOUR_PLAN_KEYS.upgrade : YOUR_PLAN_KEYS.adjust;
+}
+
 /** Props of {@link BillingCurrentPlan}. */
 export interface BillingCurrentPlanProps {
   plans: readonly BillingPlan[];
   subscription: BillingSubscription | null;
+  /** The plan may not be read by this member: said instead of a plan. */
+  planHidden?: boolean;
   canManage: boolean;
   /** "Adjust plan" / "Upgrade plan" / "View plans": opens the plan picker. */
   onOpenPlans: () => void;
@@ -92,11 +106,13 @@ export interface BillingCurrentPlanProps {
  * "Adjust plan" on a paid plan, "Upgrade plan" on Free, "View plans" to a member who may not
  * manage billing (or with no plan at all). The status pill shows only when the subscription needs
  * attention; when it renews or ends is the notice's to say. With no subscription the workspace is
- * on Free (the cheapest plan when it costs nothing).
+ * on Free (the cheapest plan when it costs nothing). A member who may not read the plan
+ * (`planHidden`) is told so, never "Free" (bug 98).
  */
 export function BillingCurrentPlan({
   plans,
   subscription,
+  planHidden = false,
   canManage,
   onOpenPlans,
 }: BillingCurrentPlanProps) {
@@ -108,12 +124,18 @@ export function BillingCurrentPlan({
   const current = currentPlanOf({
     sorted,
     subscriptionPlanId: subscription?.planId ?? null,
+    planHidden,
   });
   const rank = current ? sorted.findIndex((plan) => plan.id === current.id) : 0;
   const upgrade = canManage && current !== null && isFreePlan(current);
-  let action = t(YOUR_PLAN_KEYS.view);
-  if (upgrade) action = t(YOUR_PLAN_KEYS.upgrade);
-  else if (canManage && current) action = t(YOUR_PLAN_KEYS.adjust);
+  const action = t(actionKey({ current, canManage }));
+  let heading = tSettings(BILLING_KEYS.noPlan);
+  let line = planLine({ current, subscription, t, format });
+  if (current) heading = tSettings(BILLING_KEYS.planHeading, { name: current.name });
+  if (planHidden) {
+    heading = t(YOUR_PLAN_KEYS.hiddenTitle);
+    line = t(YOUR_PLAN_KEYS.hiddenLine);
+  }
   // Truthiness, not `!== null`: before its data is a value a query hands over `undefined` (QA-8).
   const attentionStatus =
     subscription && subscription.status !== 'active' ? subscription.status : null;
@@ -132,9 +154,7 @@ export function BillingCurrentPlan({
             dir="auto"
             className="text-base leading-tight font-semibold tracking-tight"
           >
-            {current
-              ? tSettings(BILLING_KEYS.planHeading, { name: current.name })
-              : tSettings(BILLING_KEYS.noPlan)}
+            {heading}
           </h3>
           {attentionStatus ? (
             <TonePill
@@ -152,7 +172,7 @@ export function BillingCurrentPlan({
           className="text-muted-foreground text-detail text-pretty tabular-nums"
           data-testid="billing-plan-line"
         >
-          {planLine({ current, subscription, t, format })}
+          {line}
         </p>
       </div>
       <Button

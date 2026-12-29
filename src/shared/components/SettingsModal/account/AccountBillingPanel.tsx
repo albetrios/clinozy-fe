@@ -19,6 +19,7 @@ import type {
 import { billingQueryKeys } from '@/shared/api/billing-query-keys.ts';
 import { isStripeEnabled } from '@/shared/billing/stripe-config.ts';
 import { TonePill } from '@/shared/components/Cells/TonePill/index.ts';
+import { PanelSkeleton } from '@/shared/components/PanelSkeleton/index.ts';
 import { QueryBoundary } from '@/shared/components/QueryBoundary/index.ts';
 import { SettingsCard } from '@/shared/components/SettingsCard/index.ts';
 import { BillingCancellationSection } from '@/shared/components/SettingsModal/account/BillingCancellationSection/index.ts';
@@ -43,7 +44,8 @@ import {
 import { SettingsSectionHeader } from '@/shared/components/SettingsModal/SettingsPanelShell.tsx';
 import { StripePaymentForm } from '@/shared/components/StripePaymentForm/index.ts';
 import { SectionErrorBoundary } from '@/shared/components/WidgetErrorBoundary/index.ts';
-import { useCan } from '@/shared/hooks/useCan/index.ts';
+import { isHttpError } from '@/shared/errors/HttpError.ts';
+import { useAccessResolved, useCan } from '@/shared/hooks/useCan/index.ts';
 import {
   useBillingPlans,
   useCancelSubscription,
@@ -51,6 +53,7 @@ import {
   useSubscription,
 } from '@/shared/hooks/useSubscription/index.ts';
 import { notify } from '@/shared/notify/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
 const BILLING_KEYS = SETTINGS_KEYS.panels.billing;
@@ -145,16 +148,20 @@ function BillingCycleSwitch({
 interface BillingContentProps {
   sub: BillingSubscription | null;
   plans: BillingPlan[];
+  /** This member may not read the clinic's plan: it is said, and no plan is called theirs. */
+  planHidden?: boolean;
 }
 
-function BillingContent({ sub, plans }: BillingContentProps) {
+function BillingContent({ sub, plans, planHidden = false }: BillingContentProps) {
   const { t } = useTranslation(SETTINGS_NS);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const canManage = useCan({
+  const mayManage = useCan({
     permission: 'subscription:manage',
     teamOrganizationOnly: true,
   });
+  // Nobody moves a plan they cannot see: the picker would not know what it changes.
+  const canManage = mayManage && !planHidden;
   const selectPlan = useSelectBillingPlan();
   const [chosenCycle, setChosenCycle] = useState<BillingCycle>('monthly');
   // clinozy-be's change-plan takes the plan alone: a subscription keeps the cycle it was created
@@ -173,7 +180,11 @@ function BillingContent({ sub, plans }: BillingContentProps) {
   const cancelSubscription = useCancelSubscription();
 
   const sorted = useMemo(() => sortPlansForComparison(plans), [plans]);
-  const current = currentPlanOf({ sorted, subscriptionPlanId: sub?.planId ?? null });
+  const current = currentPlanOf({
+    sorted,
+    subscriptionPlanId: sub?.planId ?? null,
+    planHidden,
+  });
   const confirmTarget = sorted.find((plan) => plan.id === confirmPlanId) ?? null;
 
   const stripeEnabled = isStripeEnabled();
@@ -288,6 +299,7 @@ function BillingContent({ sub, plans }: BillingContentProps) {
       <BillingCurrentPlan
         plans={plans}
         subscription={sub}
+        planHidden={planHidden}
         canManage={canManage}
         onOpenPlans={() => setPickerOpen(true)}
       />
@@ -343,6 +355,7 @@ function BillingContent({ sub, plans }: BillingContentProps) {
         onClose={() => setPickerOpen(false)}
         plans={plans}
         subscription={sub}
+        planHidden={planHidden}
         canManage={canManage}
         billingCycle={billingCycle}
         // The cycle is chosen only before there is a subscription (change-plan keeps it).
@@ -377,39 +390,44 @@ function BillingContent({ sub, plans }: BillingContentProps) {
 /**
  * Account billing — current plan, payment methods, invoices, plan changes, cancellation.
  * Plan changes are gated on subscription:manage for team organizations.
+ *
+ * Who sees which plan (bug 98): a member with `subscription:read` the clinic's own; a personal
+ * workspace, which nobody may read a subscription of, Free; anyone else that it may not be shown.
  */
 export function AccountBillingPanel() {
   const { t } = useTranslation(SETTINGS_NS);
   const subscriptionQuery = useSubscription();
   const plansQuery = useBillingPlans();
+  const accessResolved = useAccessResolved();
+  const mayRead = useCan({ permission: 'subscription:read' });
+  const isPersonal = useOrganizationStore((s) => s.organizationType === 'PERSONAL');
+  // The permission can be taken away after the page has read it: the server then refuses.
+  const refused =
+    isHttpError(subscriptionQuery.error) && subscriptionQuery.error.status === 403;
 
   return (
     <section className="flex flex-col gap-4" data-testid="settings-account-billing">
       <SettingsSectionHeader section="billing" />
       {/*
-        Plans on the OUTSIDE, subscription within — and the subscription boundary
-        carries an `idle` fallback.
-
-        Billing is an ACCOUNT section, so a personal workspace reaches it; but
-        `subscription:read` is granted to TEAM owners only
-        (clinozy-be `ownerPermissionCodesForOrganizationType`). `useSubscription` is
-        gated on that permission, so in a personal workspace the query never runs
-        and sits at pending + idle forever. With the subscription boundary on the
-        outside and no `idle` branch, that rendered NOTHING — the plans list
-        included, which needs no permission at all and was fetching fine.
-
-        `null` is the honest value for "no subscription we may read", and it is
-        the same value `getActiveSubscription` already returns when the API
-        answers 403. `BillingContent` has always handled it.
+        Plans on the OUTSIDE, subscription within: the price list needs no permission, so it stays
+        for everyone. Without `subscription:read` the subscription is never asked for (the query
+        sits at pending + idle), and its absence means Free in a personal workspace only — a TEAM
+        role without the permission says nothing about the plan.
       */}
       <QueryBoundary query={plansQuery} errorMessage={t(BILLING_KEYS.plansLoadFailed)}>
         {(plans) => {
           const activePlans = plans.filter((plan) => plan.isActive);
+          // Not known yet who this is: neither "Free" nor "not for you" may flash by.
+          if (!accessResolved) return <PanelSkeleton testId="billing-access-loading" />;
+          if (!mayRead || refused) {
+            return (
+              <BillingContent sub={null} plans={activePlans} planHidden={!isPersonal} />
+            );
+          }
           return (
             <QueryBoundary
               query={subscriptionQuery}
               errorMessage={t(BILLING_KEYS.loadFailed)}
-              idle={<BillingContent sub={null} plans={activePlans} />}
             >
               {(sub) => <BillingContent sub={sub} plans={activePlans} />}
             </QueryBoundary>

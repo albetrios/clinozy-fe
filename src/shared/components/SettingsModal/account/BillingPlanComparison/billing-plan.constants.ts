@@ -46,6 +46,8 @@ export const BILLING_PLAN_KEYS = {
     seatsUsed: 'billingPlans.yourPlan.seatsUsed',
     seatsUsedUnlimited: 'billingPlans.yourPlan.seatsUsedUnlimited',
     noPlanLine: 'billingPlans.yourPlan.noPlanLine',
+    hiddenTitle: 'billingPlans.yourPlan.hiddenTitle',
+    hiddenLine: 'billingPlans.yourPlan.hiddenLine',
   },
   notice: {
     renews: 'billingPlans.notice.renews',
