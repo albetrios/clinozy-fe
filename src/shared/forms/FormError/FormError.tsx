@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
+import { revealInView } from '@/lib/reveal-in-view.ts';
 import { cn } from '@/lib/utils.ts';
 import { AlertCircle } from '@/shared/icons/index.ts';
 
@@ -20,6 +21,10 @@ interface FormErrorProps {
  * the design's "danger soft" — `destructive-tint` with `destructive` text and a
  * `destructive-border` hairline, 8px corners, 13px copy (`preset.md` Status and
  * soft fills). Flat: an inline message, not a card, so it casts no shadow.
+ *
+ * It brings itself into view when it appears or says something new: it usually sits after the
+ * fields, and under a long list that is below the screen, where a refused save looks like nothing
+ * happened (bug 100).
  */
 export function FormError({
   message,
@@ -27,13 +32,19 @@ export function FormError({
   className,
   'data-testid': dataTestId,
 }: FormErrorProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (message) revealInView(ref.current);
+  }, [message]);
+
   if (!message) return null;
 
   return (
     <div
+      ref={ref}
       data-testid={dataTestId ?? 'form-error'}
       className={cn(
-        'border-destructive-border bg-destructive-tint text-destructive text-body flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2.5',
+        'border-destructive-border bg-destructive-tint text-destructive text-body flex scroll-my-3 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2.5',
         className,
       )}
       role="alert"

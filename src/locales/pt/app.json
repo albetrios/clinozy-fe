@@ -1631,7 +1631,9 @@
       "view": "Ver planos",
       "seatsUsed": "{{used}} de {{total}} assentos em uso",
       "seatsUsedUnlimited": "{{used}} assentos em uso · sem limite",
-      "noPlanLine": "Escolha um plano para começar."
+      "noPlanLine": "Escolha um plano para começar.",
+      "hiddenTitle": "O plano da sua clínica",
+      "hiddenLine": "Só quem tem acesso ao faturamento pode ver o plano da clínica."
     },
     "notice": {
       "renews": "Seu plano é renovado em {{date}}.",
@@ -1713,5 +1715,16 @@
     "expired_many": "{{stock}} vencidos",
     "expired_other": "{{stock}} vencidos",
     "packEquivalent": "= {{packs}}"
+  },
+  "settingsNotes": {
+    "apiKeyNameTooLong": "Use no máximo {{max}} caracteres.",
+    "webhookUrlInvalid": "Digite um endereço web completo que comece com https://.",
+    "webhookUrlTooLong": "Esse endereço é longo demais.",
+    "webhookEventsRequired": "Escolha pelo menos um evento.",
+    "alwaysSent": "É sempre enviado, por isso não pode ser desligado: {{list}}.",
+    "setByClinic": "Definido pela sua clínica: {{list}}.",
+    "desktopNeedsInApp": "Área de trabalho só funciona com “No app” ligado: {{list}}.",
+    "desktopUnsupported": "Este navegador não consegue mostrar notificações na área de trabalho. Abra o app em um navegador no computador.",
+    "desktopOpenTab": "As mensagens na área de trabalho chegam enquanto o app está aberto em uma aba."
   }
 }

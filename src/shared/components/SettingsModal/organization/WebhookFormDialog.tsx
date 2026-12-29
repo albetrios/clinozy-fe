@@ -1,8 +1,6 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
-import i18n from '@/lib/i18n/i18n.ts';
 import {
   createWebhookSchema,
   updateWebhookSchema,
@@ -11,6 +9,8 @@ import {
 import {
   DrawerChips,
   DrawerField,
+  DrawerFieldError,
+  drawerFieldErrorId,
   DrawerInput,
 } from '@/shared/components/DrawerField/index.ts';
 import { EmptyState } from '@/shared/components/EmptyState/index.ts';
@@ -20,6 +20,10 @@ import {
   SETTINGS_KEYS,
   SETTINGS_NS,
 } from '@/shared/components/SettingsModal/settings.constants.ts';
+import {
+  SETTINGS_NOTES_KEYS,
+  SETTINGS_NOTES_NS,
+} from '@/shared/components/SettingsModal/settings-notes.constants.ts';
 import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
 import { mapWriteError } from '@/shared/errors/errorHandler.ts';
 import { apiErrorReason } from '@/shared/errors/HttpError.ts';
@@ -27,6 +31,8 @@ import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useWebhookEvents } from '@/shared/hooks/useWebhookEvents/index.ts';
 import { useCreateWebhook, useUpdateWebhook } from '@/shared/hooks/useWebhooks/index.ts';
 import { Zap } from '@/shared/icons/index.ts';
+
+import { useFormProblem } from './use-form-problem.ts';
 
 /**
  * Two fields, the events a chip group of many: a heavy field, so the drawer
@@ -36,6 +42,9 @@ const WEBHOOK_FORM_PROFILE = { fieldCount: 2, hasHeavyField: true } as const;
 
 /** clinozy-be's `reason` on the 409 for a URL another webhook of the clinic already has. */
 const WEBHOOK_URL_IN_USE_REASON = 'webhook_url_in_use';
+
+const URL_ID = 'webhook-url';
+const EVENTS_ID = 'webhook-events';
 
 /** Props for {@link WebhookFormDialog}. */
 export interface WebhookFormDialogProps {
@@ -72,6 +81,7 @@ export function WebhookFormDialog({
   webhook,
 }: WebhookFormDialogProps) {
   const { t } = useTranslation(SETTINGS_NS);
+  const { t: tNotes } = useTranslation(SETTINGS_NOTES_NS);
   const integrations = SETTINGS_KEYS.panels.integrations;
   const catalog = useWebhookEvents();
   const create = useCreateWebhook();
@@ -85,9 +95,12 @@ export function WebhookFormDialog({
   const [events, setEvents] = useState<string[]>(() =>
     webhook ? [...webhook.events] : [],
   );
+  /** What the server refused, about the webhook as a whole. */
   const [error, setError] = useState<string | null>(null);
-  /** Another webhook has this URL: said under the field, until the URL is changed. */
-  const [urlInUse, setUrlInUse] = useState(false);
+  /** What is wrong with one field — said beside it, until that field is changed. */
+  const problem = useFormProblem<typeof URL_ID | typeof EVENTS_ID>();
+  const urlError = problem.messageOf(URL_ID);
+  const eventsError = problem.messageOf(EVENTS_ID);
   // The URL takes focus on open, as it did when this was a dialog.
   const urlRef = useRef<HTMLInputElement>(null);
 
@@ -100,18 +113,28 @@ export function WebhookFormDialog({
   function submit() {
     const schema = isEdit ? updateWebhookSchema : createWebhookSchema;
     const parsed = schema.safeParse({ url, events });
+    setError(null);
     if (!parsed.success) {
-      setError(
-        parsed.error.issues[0]?.message ??
-          i18n.t(ERRORS_KEYS.frontend.organization.formCheck, { ns: ERRORS_NS }),
+      const [issue] = parsed.error.issues;
+      if (issue?.path[0] === 'events') {
+        problem.report(EVENTS_ID, tNotes(SETTINGS_NOTES_KEYS.webhookEventsRequired));
+        return;
+      }
+      problem.report(
+        URL_ID,
+        tNotes(
+          issue?.code === 'too_big'
+            ? SETTINGS_NOTES_KEYS.webhookUrlTooLong
+            : SETTINGS_NOTES_KEYS.webhookUrlInvalid,
+        ),
       );
       return;
     }
-    setError(null);
-    setUrlInUse(false);
+    problem.clear();
     const onError = (cause: unknown) => {
-      if (apiErrorReason(cause) === WEBHOOK_URL_IN_USE_REASON) setUrlInUse(true);
-      else setError(mapWriteError(cause));
+      if (apiErrorReason(cause) === WEBHOOK_URL_IN_USE_REASON) {
+        problem.report(URL_ID, t(integrations.webhookUrlInUse));
+      } else setError(mapWriteError(cause));
     };
 
     if (isEdit && webhook) {
@@ -150,13 +173,13 @@ export function WebhookFormDialog({
     >
       <DrawerField
         label={t(integrations.payloadUrlLabel)}
-        htmlFor="webhook-url"
-        error={urlInUse ? t(integrations.webhookUrlInUse) : undefined}
+        htmlFor={URL_ID}
+        error={urlError}
         errorTestId="webhook-url-error"
       >
         <DrawerInput
           ref={urlRef}
-          id="webhook-url"
+          id={URL_ID}
           inputMode="url"
           capitalize={false}
           autoComplete="url"
@@ -164,16 +187,31 @@ export function WebhookFormDialog({
           value={url}
           onChange={(event) => {
             setUrl(event.target.value);
-            setUrlInUse(false);
+            problem.clearField(URL_ID);
           }}
-          aria-invalid={urlInUse}
-          aria-describedby={urlInUse ? 'webhook-url-error' : undefined}
+          aria-invalid={urlError ? true : undefined}
+          aria-describedby={urlError ? drawerFieldErrorId(URL_ID) : undefined}
           placeholder={t(integrations.webhookUrlPlaceholder)}
           data-testid="webhook-url"
         />
       </DrawerField>
       <DrawerField label={t(integrations.eventsLabel)}>
-        <WebhookEventChecklist catalog={catalog} selected={events} onChange={setEvents} />
+        {/* Above the events, whose list grows past the screen. */}
+        <DrawerFieldError
+          id={drawerFieldErrorId(EVENTS_ID)}
+          message={eventsError}
+          testId="webhook-events-required"
+        />
+        <div id={EVENTS_ID}>
+          <WebhookEventChecklist
+            catalog={catalog}
+            selected={events}
+            onChange={(next) => {
+              setEvents(next);
+              problem.clearField(EVENTS_ID);
+            }}
+          />
+        </div>
       </DrawerField>
       {/*
         The same error card the sign-in form and the step-up drawer use — a bare red

@@ -91,7 +91,6 @@
       "logoInvalidType": "请选择图片文件。",
       "logoTooLarge": "Logo 必须小于 5 MB。",
       "logoReadFailed": "无法读取该文件。",
-      "formCheck": "请检查表单",
       "updateSuccess": "组织已更新",
       "createSuccess": "已创建 {{name}}",
       "createdSwitchFailed": "已创建 {{name}}，但无法打开。请在组织切换器中选择它。",

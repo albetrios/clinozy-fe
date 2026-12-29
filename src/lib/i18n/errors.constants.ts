@@ -131,7 +131,6 @@ export const ERRORS_KEYS = {
       logoReadFailed: 'frontend.organization.logoReadFailed',
       logoUpdated: 'frontend.organization.logoUpdated',
       logoRemoved: 'frontend.organization.logoRemoved',
-      formCheck: 'frontend.organization.formCheck',
     },
     account: {
       copyFailed: 'frontend.account.copyFailed',

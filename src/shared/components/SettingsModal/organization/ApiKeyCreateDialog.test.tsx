@@ -169,28 +169,96 @@ describe('ApiKeyCreateDialog', () => {
     );
   });
 
-  it('refuses to submit without a scope, and says why', async () => {
+  // Bug 100: the reason sat under about 85 permissions, below the screen.
+  it('without a scope, says why above the list and goes there, on every press', async () => {
     const user = await open();
 
     await user.type(screen.getByTestId('apikey-name'), 'No scopes');
     await user.click(screen.getByTestId('apikey-create'));
 
-    expect(await screen.findByTestId('apikey-error')).toHaveTextContent(
-      'Pick at least one scope',
-    );
+    const problem = await screen.findByTestId('apikey-scopes-error');
+    expect(problem).toHaveTextContent('Pick at least one scope');
+    const list = screen.getByRole('group', { name: 'Scopes' });
+    expect(list).toHaveAccessibleDescription('Pick at least one scope.');
+    expect(problem.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const first = screen.getByTestId('apikey-scope-organization:read');
+    expect(first).toHaveFocus();
+
+    const reveal = vi.fn();
+    problem.scrollIntoView = reveal;
+    await user.click(screen.getByTestId('apikey-create'));
+    expect(first).toHaveFocus();
+    expect(reveal).toHaveBeenCalled();
     expect(createMutate).not.toHaveBeenCalled();
+    expect(
+      await axeForDialog(screen.getByTestId('apikey-create-dialog')),
+    ).toHaveNoViolations();
+
+    await user.click(first);
+    expect(screen.queryByTestId('apikey-scopes-error')).not.toBeInTheDocument();
   });
 
-  it('refuses to submit without a name, and says why', async () => {
+  it('without a name, says why under the name and focuses it, on every press', async () => {
     const user = await open();
+    const name = screen.getByTestId('apikey-name');
 
     await user.click(screen.getByTestId('apikey-scope-organization:read'));
-    await user.click(screen.getByTestId('apikey-create'));
+    const refused = async () => {
+      await user.click(screen.getByTestId('apikey-create'));
+      expect(await screen.findByTestId('apikey-name-error')).toHaveTextContent(
+        'Give the key a name',
+      );
+      expect(name).toHaveFocus();
+    };
+    await refused();
+    await refused();
+    expect(name).toHaveAccessibleDescription('Give the key a name.');
+    expect(createMutate).not.toHaveBeenCalled();
 
-    expect(await screen.findByTestId('apikey-error')).toHaveTextContent(
-      'Give the key a name',
+    await user.type(name, 'W');
+    expect(screen.queryByTestId('apikey-name-error')).not.toBeInTheDocument();
+  });
+
+  it('takes a name of 255 characters and stops a longer one in the form', async () => {
+    const user = await open();
+    const name = screen.getByTestId('apikey-name');
+    await user.click(screen.getByTestId('apikey-scope-organization:read'));
+    await user.click(name);
+    await user.paste('n'.repeat(256));
+    await user.click(screen.getByTestId('apikey-create'));
+    expect(await screen.findByTestId('apikey-name-error')).toHaveTextContent(
+      'Use 255 characters or fewer.',
     );
     expect(createMutate).not.toHaveBeenCalled();
+
+    await user.type(name, '{Backspace}');
+    await user.click(screen.getByTestId('apikey-create'));
+    await waitFor(() => expect(createMutate).toHaveBeenCalledTimes(1));
+  });
+
+  // Bug 16: the server took 50 scopes at most while the form offered 85.
+  it('sends every permission the form offers', async () => {
+    const codes = Array.from({ length: 85 }, (_, index) => `resource-${index}:read`);
+    const listed = useAssignablePermissionsMock.getMockImplementation();
+    useAssignablePermissionsMock.mockImplementation(() => ({
+      rows: codes.map((code) => ({ code, name: code, category: 'app' })),
+      isPending: false,
+      isError: false,
+    }));
+    try {
+      const user = await open();
+      await user.type(screen.getByTestId('apikey-name'), 'All');
+      for (const code of codes)
+        act(() => screen.getByTestId(`apikey-scope-${code}`).click());
+      await user.click(screen.getByTestId('apikey-create'));
+      await waitFor(() =>
+        expect(createMutate).toHaveBeenCalledWith(
+          expect.objectContaining({ scopes: codes }),
+        ),
+      );
+    } finally {
+      if (listed) useAssignablePermissionsMock.mockImplementation(listed);
+    }
   });
 
   it('reveals the secret once and holds Done until it is acknowledged', async () => {
@@ -274,7 +342,7 @@ describe('ApiKeyCreateDialog', () => {
 
     await user.type(screen.getByTestId('apikey-name'), 'Abandoned');
     await user.click(screen.getByTestId('apikey-create'));
-    expect(await screen.findByTestId('apikey-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('apikey-scopes-error')).toBeInTheDocument();
 
     // Something was typed: it asks first (bug 61).
     const cancel = () => user.click(screen.getByTestId('apikey-cancel'));
