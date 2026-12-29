@@ -1,7 +1,4 @@
 import { queryClient } from '@/core/http/queryClient.ts';
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
-import i18n from '@/lib/i18n/i18n.ts';
-import { notify } from '@/shared/notify/index.ts';
 
 import {
   type MeContext,
@@ -9,11 +6,6 @@ import {
   type OrganizationSummary,
 } from './me-context.ts';
 import { myOrganizationsQueryKey } from './my-organization-summaries.ts';
-import { refetchMyOrganizations } from './organization-membership.ts';
-import { renewSessionAfterLeaving } from './switch.ts';
-
-/** One toast for the clinic that was lost, however often "Go home" is pressed. */
-const LOST_ORGANIZATION_TOAST_ID = 'organization-lost';
 
 /**
  * The clinic the cached me/context still names although the person's own list, as last read,
@@ -49,21 +41,14 @@ let leaving: Promise<void> | null = null;
  * - **One at a time.** A second press joins the first: one renewal, one toast.
  */
 export function leaveLostOrganization(): Promise<void> {
-  leaving ??= renewIfLost().finally(() => {
+  leaving ??= leaveIfLost().finally(() => {
     leaving = null;
   });
   return leaving;
 }
 
-async function renewIfLost(): Promise<void> {
+async function leaveIfLost(): Promise<void> {
   if (!lostOrganization()) return;
-  await refetchMyOrganizations();
-  const lost = lostOrganization();
-  if (!lost) return;
-  // A switch the person started meanwhile has taken the session on: it says where they are.
-  if (!(await renewSessionAfterLeaving())) return;
-  notify.info(
-    i18n.t(ERRORS_KEYS.route.organizationLost, { ns: ERRORS_NS, name: lost.name }),
-    { id: LOST_ORGANIZATION_TOAST_ID },
-  );
+  const { renewIfLost } = await import('./leave-lost-organization.ts');
+  await renewIfLost();
 }

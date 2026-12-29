@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { queryClient } from '@/core/http/queryClient.ts';
-import { getMyPermissions } from '@/shared/api/organization-api.ts';
+import { getMyPermissions } from '@/shared/api/my-permissions.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { meContextQueryKey } from './me-context.ts';
@@ -12,7 +12,7 @@ import {
   resetPermissionCacheForTests,
 } from './organization-membership.ts';
 
-vi.mock('@/shared/api/organization-api.ts', () => ({
+vi.mock('@/shared/api/my-permissions.ts', () => ({
   getMyPermissions: vi.fn().mockResolvedValue(['organization:read']),
 }));
 

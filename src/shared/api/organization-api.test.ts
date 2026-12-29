@@ -17,6 +17,7 @@ vi.mock('@/core/http/fetch-client.ts', () => ({
   },
 }));
 
+import { getMyPermissions, toOrganizationPermissions } from './my-permissions.ts';
 import {
   acceptInvitation,
   changeRolePermissions,
@@ -24,7 +25,6 @@ import {
   createRole,
   deleteOrganization,
   deleteRole,
-  getMyPermissions,
   getRolePermissions,
   inviteMember,
   leaveOrganization,
@@ -39,7 +39,6 @@ import {
   restoreRole,
   revokeApiKey,
   revokeInvitation,
-  toOrganizationPermissions,
   transferOwnership,
   turnOnApiKey,
   updateMember,

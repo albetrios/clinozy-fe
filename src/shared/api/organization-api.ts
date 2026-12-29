@@ -5,7 +5,6 @@ import { api, type ApiData } from '@/core/http/api.ts';
 import { apiClient } from '@/core/http/fetch-client.ts';
 import { wireSchema } from '@/core/http/wire-schema.ts';
 import type { OrganizationPermission } from '@/core/rbac/policies.ts';
-import { organizationPermissionSchema } from '@/core/types/permissions.ts';
 import { isoDateString } from '@/core/types/wire.ts';
 import { parseListTolerant } from '@/lib/parse-list-tolerant.ts';
 import type { DeleteReason, Tone } from '@/shared/api/app/app-schema.ts';
@@ -20,42 +19,14 @@ import type {
   RoleSummary,
 } from '@/shared/api/organization-contracts.ts';
 import { servedTone } from '@/shared/app/app-tone-label.ts';
-import { fetchMeContext } from '@/shared/tenancy/me-context.ts';
 
 import { fetchListPage, type ListPage, type ListPageParams } from './fetch-list-page.ts';
+import { isOrganizationPermission, toOrganizationPermissions } from './my-permissions.ts';
 
 /** Active-org scoped tenancy base (active org comes from the token, not the URL). */
 const ORG_API = `${API_BASE_PATH}/tenancy/organization`;
 /** Sibling of ORG_API, not a child: the permission catalog is platform-wide, not org-scoped. */
 const PERMISSIONS_API = `${API_BASE_PATH}/tenancy/permissions`;
-
-const VALID_PERMISSIONS = new Set<string>(organizationPermissionSchema.options);
-
-/**
- * Keeps only the permission codes this build knows about.
- *
- * Exported so a caller that already holds a me-context can reuse the same
- * filter instead of paying a second `me/context` round trip for it.
- */
-export function toOrganizationPermissions(codes: string[]): OrganizationPermission[] {
-  return codes.filter((p): p is OrganizationPermission => VALID_PERMISSIONS.has(p));
-}
-
-/**
- * The caller's permission codes in the active organization, filtered to the ones
- * this client knows about.
- *
- * @remarks
- * Reads `me/context` rather than a dedicated endpoint, so it shares that request's
- * cache. Codes clinozy-be returns that are not in the client's union are dropped by
- * `toOrganizationPermissions` — a newer backend never breaks an older client.
- *
- * @returns The granted codes, or an empty list outside an organization.
- */
-export async function getMyPermissions(): Promise<OrganizationPermission[]> {
-  const ctx = await fetchMeContext();
-  return toOrganizationPermissions(ctx.myPermissions);
-}
 
 // ── Invitations (the invitee's side) ──
 
@@ -664,7 +635,7 @@ export async function listPermissionCatalog(): Promise<PermissionCatalogEntry[]>
   const res = await apiClient.get<unknown>(PERMISSIONS_API);
   return parseListTolerant(permissionCatalogWire, res.data, 'permission catalog')
     .filter((row): row is typeof row & { code: OrganizationPermission } =>
-      VALID_PERMISSIONS.has(row.code),
+      isOrganizationPermission(row.code),
     )
     .map((row) => ({ code: row.code, name: row.name, category: row.category }));
 }

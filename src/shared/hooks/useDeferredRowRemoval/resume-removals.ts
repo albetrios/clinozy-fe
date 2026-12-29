@@ -1,5 +1,5 @@
 import { queryClient } from '@/core/http/queryClient.ts';
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
+import { ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -8,6 +8,16 @@ import { SEND_WITHIN_MS } from './pending-removals.ts';
 import { claimRemoval } from './removal-lock.ts';
 import { clearRemovalNote, readRemovalNotes, type RemovalNote } from './removal-notes.ts';
 import { readRemovalState, sendRemoval, verdictOf } from './removal-request.ts';
+
+/** Only here, so not in `ERRORS_KEYS`, which every first paint loads. */
+const REMOVAL_KEYS = {
+  /** A removal an earlier page never got an answer for, sent now. */
+  finished: 'toast.removalFinished',
+  /** One from longer ago, not sent any more. */
+  missed: 'toast.removalMissed',
+  /** Stands in for the note typed with "other", which is never kept on the device. */
+  noteLost: 'toast.removalNoteLost',
+} as const;
 
 /**
  * What became of a noted removal: `finished` here, `gone` before we asked, `missed` — it did not
@@ -20,7 +30,7 @@ async function finish(note: RemovalNote): Promise<Outcome> {
   // The typed note is never kept on the device, and "other" is refused without one.
   const words =
     note.reason === 'other'
-      ? i18n.t(ERRORS_KEYS.toast.removalNoteLost, { ns: ERRORS_NS })
+      ? i18n.t(REMOVAL_KEYS.noteLost, { ns: ERRORS_NS })
       : undefined;
   try {
     await sendRemoval({ ...note, note: words });
@@ -96,13 +106,13 @@ export async function resumeRemovals({
   const has = (outcome: Outcome) => outcomes.includes(outcome);
   const say = (key: string) => i18n.t(key, { ns: ERRORS_NS });
   if (has('missed')) {
-    notify.warning(say(ERRORS_KEYS.toast.removalMissed), {
+    notify.warning(say(REMOVAL_KEYS.missed), {
       id: 'removal-missed',
       duration: Infinity,
     });
   }
   if (!has('finished')) return;
-  notify.success(say(ERRORS_KEYS.toast.removalFinished), { id: 'removal-finished' });
+  notify.success(say(REMOVAL_KEYS.finished), { id: 'removal-finished' });
   if (hasLeft) {
     await onLeft();
     return;

@@ -19,8 +19,6 @@ export const ERRORS_KEYS = {
     pageMessage: 'route.pageMessage',
     tryAgain: 'route.tryAgain',
     goHome: 'route.goHome',
-    /** "Go home" from a clinic that was deleted, or that the person was removed from. */
-    organizationLost: 'route.organizationLost',
     refresh: 'route.refresh',
     forbidden: 'route.forbidden',
     /** The 403's heading — the sentence above is its line. */
@@ -65,12 +63,6 @@ export const ERRORS_KEYS = {
     undo: 'toast.undo',
     undone: 'toast.undone',
     processing: 'toast.processing',
-    /** A removal an earlier page never got an answer for, sent now. */
-    removalFinished: 'toast.removalFinished',
-    /** One from longer ago, not sent any more. */
-    removalMissed: 'toast.removalMissed',
-    /** Stands in for the note typed with "other", which is never kept on the device. */
-    removalNoteLost: 'toast.removalNoteLost',
   },
   api: {
     fallback: 'api.fallback',

@@ -77,7 +77,7 @@ vi.mock('@/shared/tenancy/my-organization-summaries.ts', async (importOriginal) 
   };
 });
 
-vi.mock('@/shared/api/organization-api.ts', () => ({
+vi.mock('@/shared/api/my-permissions.ts', () => ({
   getMyPermissions: vi.fn().mockResolvedValue(['organization:read']),
   // The cache-first branch `ensurePermissionsFor` takes when me/context is
   // already loaded — which, in the guard chain these tests exercise, it is.
