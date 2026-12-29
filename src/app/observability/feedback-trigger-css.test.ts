@@ -55,7 +55,16 @@ describe('Report a bug trigger placement', () => {
   // inline-end corner, so the trigger steps aside below `md` while one shows.
   it('steps aside on a phone while a floating "New" is mounted', () => {
     expect(rules).toMatch(
-      /@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='fab'\]\) \[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
+      /@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='fab'\][^{]*\)\s+\[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
+    );
+  });
+
+  // Month on a phone keeps "New" in its toolbar, so no fab is mounted — and the trigger
+  // would pop into the freed corner, over the month's last days (bug 24). The patient file's
+  // chat ends in Send there (bug 25).
+  it('steps aside on a phone while the Month or the patient chat is shown', () => {
+    expect(rules).toMatch(
+      /@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='fab'\], \[data-view='month'\], \[data-slot='patient-activity'\]\)\s+\[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
     );
   });
 

@@ -18,6 +18,12 @@ export interface RoomAction {
   /** Stable id — the test id (`<prefix>-<id>`), e.g. `new-patient`. */
   id: string;
   label: string;
+  /**
+   * One word out of the label ("New" of "New appointment"), shown instead of it
+   * on a phone narrower than 30rem when the primary sits in the toolbar there;
+   * the label stays the accessible name.
+   */
+  shortLabel?: string;
   /** Its 16px icon (default `Plus`). */
   icon?: AppIcon;
   /** The icon's own ink — Payments' "Pay" arrow in `destructive` (`payments.md:17`). */
@@ -49,8 +55,26 @@ export interface RoomPrimaryProps {
   };
   /** An outline action paired before the primary (Payments "Pay" + "Receive"). */
   secondary?: RoomAction;
+  /**
+   * Where a phone draws it: the `floating` "New" (default), or in the `toolbar`
+   * — a board that fills the screen has no row to spare under a floating pill.
+   */
+  phone?: 'floating' | 'toolbar';
   /** Test-id prefix — the room's table id. */
   testIdPrefix: string;
+  /** Its place in the toolbar's rows. */
+  className?: string;
+}
+
+/** The primary's words: on a phone's toolbar the short one, the whole label from 30rem. */
+function PrimaryLabel({ label, short }: { label: string; short: string | undefined }) {
+  if (!short) return label;
+  return (
+    <>
+      <span className="min-[30rem]:hidden">{short}</span>
+      <span className="max-[30rem]:hidden">{label}</span>
+    </>
+  );
 }
 
 /**
@@ -142,15 +166,24 @@ function CreateMenu({
  * On a phone it leaves the toolbar as the floating "New": 52px pills side by
  * side at the inline end, above the tab bar, a showing notice pill and the
  * safe area — its `data-slot="fab"` publishes `--floating-fab-height`
- * (`index.css`) so toasts and the upload tray ride above it.
+ * (`index.css`) so toasts and the upload tray ride above it. With
+ * `phone="toolbar"` it keeps the 36px toolbar button there too, in its short
+ * word where the row is narrow.
  */
-export function RoomPrimary({ action, menu, secondary, testIdPrefix }: RoomPrimaryProps) {
+export function RoomPrimary({
+  action,
+  menu,
+  secondary,
+  phone = 'floating',
+  testIdPrefix,
+  className,
+}: RoomPrimaryProps) {
   const ids = roomToolbarTestIds(testIdPrefix);
   const tier = useViewportTier();
   const PrimaryIcon = action.icon ?? Plus;
   const SecondaryIcon = secondary?.icon ?? Plus;
 
-  if (tier === 'phone') {
+  if (tier === 'phone' && phone === 'floating') {
     // The button's floating pill (52px, 14px, gap 8, the FAB shadow; H:55):
     // a labelled pill is padded 16 / 20, the chevron segment at least 44px wide.
     return createPortal(
@@ -186,8 +219,12 @@ export function RoomPrimary({ action, menu, secondary, testIdPrefix }: RoomPrima
     );
   }
 
+  const short = tier === 'phone' ? action.shortLabel : undefined;
   return (
-    <div data-slot="room-primary" className="flex flex-none items-center gap-2">
+    <div
+      data-slot="room-primary"
+      className={cn('flex flex-none items-center gap-2', className)}
+    >
       {secondary ? (
         <Button
           type="button"
@@ -206,6 +243,7 @@ export function RoomPrimary({ action, menu, secondary, testIdPrefix }: RoomPrima
         <Button
           type="button"
           title={action.title}
+          aria-label={short ? action.label : undefined}
           data-testid={ids.primary(action.id)}
           onClick={action.onSelect}
           className={cn(
@@ -215,7 +253,7 @@ export function RoomPrimary({ action, menu, secondary, testIdPrefix }: RoomPrima
           )}
         >
           <ActionIcon icon={PrimaryIcon} className={action.iconClassName} />
-          {action.label}
+          <PrimaryLabel label={action.label} short={short} />
         </Button>
         {menu ? <CreateMenu menu={menu} testId={ids.primaryMenu} side="toolbar" /> : null}
       </div>

@@ -36,7 +36,8 @@
     },
     "search": "환자, 전화번호 또는 #ID",
     "searchLabel": "예약 검색",
-    "newAppointment": "새 예약"
+    "newAppointment": "새 예약",
+    "newAppointmentShort": "새 예약"
   },
   "filters": {
     "label": "예약 필터",

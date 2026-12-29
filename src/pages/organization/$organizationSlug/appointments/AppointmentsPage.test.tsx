@@ -114,6 +114,23 @@ describe('AppointmentsPage', () => {
   );
 });
 
+describe('AppointmentsPage — the Month’s end on a phone (24-b)', () => {
+  // jsdom has no layout: what the month leaves free, by the variables the bottom stack publishes.
+  it('ends above a showing notice, and above the tab bar and cookie card once it scrolls', async () => {
+    renderAppointmentsRoutes(`${APPOINTMENTS_PAGE}?view=month`, AppointmentsPage);
+    const page = await screen.findByTestId('appointments-page');
+    expect(page).toHaveClass('max-md:min-h-auto', 'max-md:mb-(--floating-notice-height)');
+    expect(page.className).toMatch(/max-sm:after:h-\[[^\]]*--floating-bottom-offset/);
+    expect(page.className).toMatch(/max-sm:after:h-\[[^\]]*--consent-card-height/);
+  });
+
+  it('leaves the other views as they were', async () => {
+    renderAppointmentsRoutes(`${APPOINTMENTS_PAGE}?view=day`, AppointmentsPage);
+    const page = await screen.findByTestId('appointments-page');
+    expect(page.className).toBe('bg-canvas flex min-h-0 flex-1 flex-col');
+  });
+});
+
 describe('AppointmentsPage — the appointment form over it (L-38)', () => {
   it('opens the booking’s drawer over the Agenda, and a chat’s "Appointment #…" chip that booking', async () => {
     const { router } = renderAppointmentsRoutes(

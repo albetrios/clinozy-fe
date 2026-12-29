@@ -75,10 +75,17 @@ function blockClassName(
 /**
  * How a block sits: `grid` — placed on a Day or Week column by its geometry;
  * `chip` — a Month cell's single line: the person, the doctor and the time
- * (the tint and the edge carry the status); `list` — a row of the Month day
+ * (the tint and the edge carry the status), on a phone the person alone and
+ * below `sm` their initials, the rest for screen readers; `list` — a row of the Month day
  * popover, its two lines wrapping like a tall block's.
  */
 export type CalendarBlockVariant = 'grid' | 'chip' | 'list';
+
+/** What a Month chip leaves to screen readers, or hides, where its cell is narrow. */
+const NARROW = {
+  chip: { name: 'max-sm:sr-only', doctor: 'max-md:hidden', time: 'max-md:sr-only' },
+  whole: { name: '', doctor: '', time: '' },
+} as const;
 
 /** Props for {@link CalendarBlock}. */
 export interface CalendarBlockProps {
@@ -131,6 +138,7 @@ export function CalendarBlock({
   );
   const oneLine =
     variant === 'chip' || (variant === 'grid' && geometry?.oneLine === true);
+  const narrow = NARROW[variant === 'chip' ? 'chip' : 'whole'];
   const blockRef = useRef<HTMLButtonElement>(null);
   // The card's "Cancel" opens the Change status popover under the block, on
   // its cancel view (`null` = closed).
@@ -162,15 +170,25 @@ export function CalendarBlock({
           />
           <span
             dir="auto"
-            className="text-caption min-w-0 flex-[1_1_60px] truncate [text-align:match-parent] leading-[1.25] font-semibold"
+            className={cn(
+              'text-caption min-w-0 flex-[1_1_60px] truncate [text-align:match-parent] leading-[1.25] font-semibold',
+              narrow.name,
+            )}
           >
             {person.name}
           </span>
           {doctor ? (
-            <PersonAvatar size="disc" initials={doctor.initials} tone={doctor.tone} />
+            <span className={cn('contents', narrow.doctor)}>
+              <PersonAvatar size="disc" initials={doctor.initials} tone={doctor.tone} />
+            </span>
           ) : null}
           {oneLine ? null : <span aria-hidden="true" className="h-0 basis-full" />}
-          <span className="text-foreground-soft flex-none whitespace-nowrap tabular-nums">
+          <span
+            className={cn(
+              'text-foreground-soft flex-none whitespace-nowrap tabular-nums',
+              narrow.time,
+            )}
+          >
             {t(APPOINTMENTS_KEYS.calendar.blockTime, {
               time: isolateText(time),
               minutes: appointment.durationMin,

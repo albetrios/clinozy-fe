@@ -36,7 +36,8 @@
     },
     "search": "Paciente, telefone ou #ID",
     "searchLabel": "Pesquisar consultas",
-    "newAppointment": "Nova consulta"
+    "newAppointment": "Nova consulta",
+    "newAppointmentShort": "Nova"
   },
   "filters": {
     "label": "Filtros de consultas",
