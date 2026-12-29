@@ -332,6 +332,23 @@ describe('reloadedForm — the order read again under what was typed (MS9)', () 
     expect(lines.slice(1).map((line) => line.rate)).toEqual([23_600, 19_000]);
   });
 
+  it('an extra whose medicine was ordered meanwhile takes that line’s GST, as a new pick does', () => {
+    const filled = receiveFormOf(orderOf([{}]));
+    const extra = extraOf({
+      medicineId: GLYCOLAC_ID,
+      suggested: { cost: 23_600, rate: 20_000 },
+    });
+    const current = { ...filled, lines: [...filled.lines, extra] };
+    const fresh = receiveFormOf(
+      orderOf([{}, { medicineId: GLYCOLAC_ID, gstPercent: 5, gstInclusive: true }]),
+    );
+    expect(reloadedForm(current, filled, fresh).lines.at(-1)).toMatchObject({
+      gst: '5',
+      gstInclusive: true,
+      rate: 23_600,
+    });
+  });
+
   it('an extra takes the new percent of its own ordered line, unless another was picked', () => {
     const order = (gstPercent: 5 | 18) =>
       receiveFormOf(orderOf([{ medicineId: GLYCOLAC_ID, gstPercent }]));

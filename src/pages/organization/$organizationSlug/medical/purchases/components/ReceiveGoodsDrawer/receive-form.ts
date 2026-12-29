@@ -448,8 +448,8 @@ export function reloadedForm(
       const was = orderedLineOf(filled.lines, line.medicineId);
       const is = orderedLineOf(fresh.lines, line.medicineId);
       const gstInclusive = is?.gstInclusive ?? fresh.gstInclusive;
-      // The percent only while it still is its ordered line's: another one was picked here.
-      const gst = is && was?.gst === line.gst ? is.gst : line.gst;
+      // The percent too, unless another than its ordered line's was picked here.
+      const gst = is && (!was || was.gst === line.gst) ? is.gst : line.gst;
       if (gstInclusive === line.gstInclusive && gst === line.gst) return line;
       return { ...lineAtGst(line, gst, gstInclusive), gstInclusive };
     });
