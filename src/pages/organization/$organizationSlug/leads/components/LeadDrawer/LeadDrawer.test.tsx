@@ -165,6 +165,20 @@ async function openAnaya() {
   return { ...view, drawer };
 }
 
+/** "Edit contact" on the strip's contact card, opening the contact editor. */
+async function openContactEditor() {
+  const user = userEvent.setup();
+  const { drawer } = await openAnaya();
+  // The strip's own trigger — the chat header carries a contact card too.
+  const trigger = within(drawer)
+    .getAllByRole('button', { name: /Anaya Desai/ })
+    .find((button) => !button.closest('[data-testid="lead-drawer-chat"]'));
+  if (!trigger) throw new Error('no contact strip');
+  await user.hover(trigger);
+  await user.click(await screen.findByTestId('contact-card-edit'));
+  return { user, drawer, editor: await screen.findByTestId('contact-editor') };
+}
+
 /** An Info cell's text, its label first. */
 const infoCell = (drawer: HTMLElement, label: string) =>
   within(within(drawer).getByRole('region', { name: 'Info' }))
@@ -343,22 +357,13 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
   });
 
   it('edits the person from the strip’s contact card, saving with the read’s `updated_at`', async () => {
-    const user = userEvent.setup();
-    const { drawer } = await openAnaya();
-    // The strip's own trigger — the chat header carries a contact card too.
-    const trigger = within(drawer)
-      .getAllByRole('button', { name: /Anaya Desai/ })
-      .find((button) => !button.closest('[data-testid="lead-drawer-chat"]'));
-    if (!trigger) throw new Error('no contact strip');
-    await user.hover(trigger);
-    await user.click(await screen.findByTestId('contact-card-edit'));
-
-    const editor = await screen.findByTestId('contact-editor');
+    const { user, editor } = await openContactEditor();
     expect(within(editor).getByTestId('contact-editor-id')).toHaveTextContent('#2363');
     await user.clear(within(editor).getByTestId('contact-editor-first-name'));
     await user.click(within(editor).getByTestId('contact-editor-done'));
     // A contact needs its first name: the editor stays.
-    expect(notifyMock.warning).toHaveBeenCalledWith('Add a name and a 10-digit mobile');
+    expect(within(editor).getByTestId('contact-editor-first-name')).toBeInvalid();
+    expect(within(editor).getByText('Add a name')).toBeInTheDocument();
     expect(updateContact).not.toHaveBeenCalled();
 
     await user.type(within(editor).getByTestId('contact-editor-first-name'), 'Anya');
@@ -379,6 +384,42 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       idempotencyKey: expect.any(String),
     });
     expect(people.contacts[0]?.name).toBe('Anya Desai');
+  });
+
+  it('never deletes a short main number: Done marks it, and the other stays second', async () => {
+    const [main] = contactRecord().phones;
+    const second = { phone: '+919099055120', isPrimary: false, isOnWhatsapp: true };
+    Object.assign(people, { contacts: [contactRecord({ phones: [main!, second] })] });
+    const { user, editor } = await openContactEditor();
+
+    const mobile = within(editor).getByRole('textbox', { name: 'Mobile 1' });
+    await user.type(mobile, '{Backspace}');
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    expect(mobile).toHaveAccessibleDescription('Mobile needs 10 digits');
+    expect(updateContact).not.toHaveBeenCalled();
+
+    await user.type(mobile, '5');
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(people.contacts[0]?.phones).toEqual([
+      expect.objectContaining({ phone: '+919879521035', isPrimary: true }),
+      expect.objectContaining({ phone: '+919099055120', isPrimary: false }),
+    ]);
+  });
+
+  it('keeps a saved landline as it is when only the name changes', async () => {
+    const [main] = contactRecord().phones;
+    const landline = { phone: '+912812345678', isPrimary: false, isOnWhatsapp: false };
+    Object.assign(people, { contacts: [contactRecord({ phones: [main!, landline] })] });
+    const { user, editor } = await openContactEditor();
+
+    await user.type(within(editor).getByTestId('contact-editor-last-name'), 'i');
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(people.contacts[0]).toMatchObject({
+      name: 'Anaya Desaii',
+      phones: [{ phone: '+919879521034' }, landline],
+    });
   });
 
   it('resizes the chat with the arrow keys in the reading direction, double-click resets', async () => {

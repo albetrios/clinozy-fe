@@ -9,12 +9,22 @@ import {
   type ContactPreferenceTag,
 } from '@/shared/api/app/contacts-contracts.ts';
 import { toAppPhone } from '@/shared/app/app-phone.ts';
+import {
+  APP_PHONE_PREFIX,
+  type AppPhoneProblem,
+  appPhoneProblem,
+} from '@/shared/app/app-phone-field.ts';
 
 /** One number as the editor holds it: its digits as typed, and whether they are on WhatsApp on it. */
 export interface ContactEditorPhone {
   /** At most ten digits (`98250 11241` is shown, `9825011241` kept). */
   digits: string;
   whatsapp: boolean;
+  /**
+   * The number as saved, when the field could not type it — a landline: clinozy-be keeps any
+   * `+91` and ten digits. It stands while the row still shows it ({@link contactNumberOf}).
+   */
+  stored?: string;
 }
 
 /**
@@ -98,6 +108,7 @@ export function contactValueOf(contact: Contact): ContactEditorValue {
     phones: primaryFirst.map((entry) => ({
       digits: digitsOf(entry.phone),
       whatsapp: entry.isOnWhatsapp,
+      ...(toAppPhone(entry.phone) === null && { stored: entry.phone }),
     })),
     instagram: [...contact.instagramHandles],
     defaultChannel: contact.defaultChannel,
@@ -146,9 +157,64 @@ export function withCustomPreference(
   return [...preferences, tag];
 }
 
-/** The primary number as the API stores it — `null` until it is a 10-digit mobile. */
+/**
+ * A row's number as the API stores it (E.164): the saved one while the row still shows it — a
+ * landline stays as it is — else the typed 10-digit mobile; `null` until it is one.
+ */
+export function contactNumberOf(row: ContactEditorPhone): string | null {
+  if (row.stored !== undefined && row.digits === digitsOf(row.stored)) return row.stored;
+  return toAppPhone(row.digits);
+}
+
+/** The primary number as the API stores it — `null` until it is one ({@link contactNumberOf}). */
 export function primaryPhoneOf(value: ContactEditorValue): string | null {
-  return toAppPhone(value.phones[0]?.digits ?? '');
+  const [primary] = value.phones;
+  return primary ? contactNumberOf(primary) : null;
+}
+
+/** What is wrong with a number's row: no main number, or digits that are no full mobile. */
+export type ContactPhoneProblem = 'needed' | AppPhoneProblem;
+
+/** What a contact cannot be saved with — every rule the editor checks at once. */
+export interface ContactProblems {
+  /** The first name is missing. */
+  firstName: boolean;
+  /** Each number's own problem, row by row; `null` for a good or an ignored empty one. */
+  phones: (ContactPhoneProblem | null)[];
+  tooManyPhones: boolean;
+  tooManyHandles: boolean;
+  tooManyPreferences: boolean;
+}
+
+/** How many rows of a list are filled in. */
+const filledCount = (rows: readonly string[]): number =>
+  rows.filter((row) => row.trim() !== '').length;
+
+/** One row's problem: the main number is needed, an empty extra row is ignored. */
+function phoneProblemOf(
+  row: ContactEditorPhone,
+  isPrimary: boolean,
+): ContactPhoneProblem | null {
+  if (row.digits === '') return isPrimary ? 'needed' : null;
+  return contactNumberOf(row) === null ? appPhoneProblem(row.digits) : null;
+}
+
+/**
+ * Why a contact cannot be saved yet, or `null`. A number is never left out to make the rest fit:
+ * every filled row must be a full mobile (or the saved number, untouched), an emptied main number
+ * is asked for — another never takes its place unasked — and a list past its most is said.
+ */
+export function contactProblemsOf(value: ContactEditorValue): ContactProblems | null {
+  const problems: ContactProblems = {
+    firstName: value.firstName.trim() === '',
+    phones: value.phones.map((row, index) => phoneProblemOf(row, index === 0)),
+    tooManyPhones: filledCount(value.phones.map((row) => row.digits)) > CONTACT_REACH_MAX,
+    tooManyHandles: filledCount(value.instagram) > CONTACT_REACH_MAX,
+    tooManyPreferences: value.preferences.length > CONTACT_PREFERENCE_TAGS_MAX,
+  };
+  const { phones, ...rest } = problems;
+  const clean = phones.every((row) => row === null) && !Object.values(rest).some(Boolean);
+  return clean ? null : problems;
 }
 
 /** The numbers and handles beyond the primary — the contact card's " · +N more". */
@@ -159,24 +225,24 @@ export function extraReachCount(value: ContactEditorValue): number {
 }
 
 /**
- * What the editor writes: the trimmed names, the complete numbers (the primary first), the
- * handles that were typed, the channel and the tags.
+ * What the editor writes: the trimmed names, the filled numbers (the primary first), the handles
+ * that were typed, the channel and the tags. Nothing is left out or cut short here —
+ * {@link contactProblemsOf} stops those first, and a number that slipped past it goes as typed,
+ * for the server to refuse.
  */
 export function contactFieldsOf(value: ContactEditorValue): ContactFields {
-  const phones = value.phones.flatMap((entry) => {
-    const phone = toAppPhone(entry.digits);
-    return phone ? [{ phone, isOnWhatsapp: entry.whatsapp }] : [];
-  });
   const lastName = value.lastName.trim();
   return {
     firstName: value.firstName.trim(),
     lastName: lastName === '' ? null : lastName,
-    phones: phones.slice(0, CONTACT_REACH_MAX),
-    instagramHandles: value.instagram
-      .map((handle) => handle.trim())
-      .filter(Boolean)
-      .slice(0, CONTACT_REACH_MAX),
+    phones: value.phones
+      .filter((row) => row.digits !== '')
+      .map((row) => ({
+        phone: contactNumberOf(row) ?? `${APP_PHONE_PREFIX}${row.digits}`,
+        isOnWhatsapp: row.whatsapp,
+      })),
+    instagramHandles: value.instagram.map((handle) => handle.trim()).filter(Boolean),
     defaultChannel: value.defaultChannel,
-    preferenceTags: value.preferences.slice(0, CONTACT_PREFERENCE_TAGS_MAX),
+    preferenceTags: [...value.preferences],
   };
 }

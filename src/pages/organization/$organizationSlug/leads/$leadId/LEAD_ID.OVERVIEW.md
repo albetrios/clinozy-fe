@@ -15,7 +15,9 @@ page over the list. The person's contact card offers "Edit contact" (`contact:up
 shared `ContactEditor` (L-35) over the drawer on the person read from
 `GET /app/contacts/:contact_id`, its "Done" saved on the person at once
 (`PATCH /app/contacts/:contact_id` with its `updated_at` — "Contact updated · applies
-everywhere"). The chat beside it is the person's stream.
+everywhere"). Done stops on a missing first name, a number that is not a full mobile and a list past
+its most, marking each; a saved number the field cannot type (a landline) stays as saved until its
+row is edited. The chat beside it is the person's stream.
 
 ## Files
 

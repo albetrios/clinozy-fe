@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils.ts';
 import type { AppointmentStatus, Tone } from '@/shared/api/app/app-schema.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
-import { appPhoneDigits, appPhoneProblem } from '@/shared/app/app-phone-field.ts';
+import { appPhoneProblem, phoneDigitsOf } from '@/shared/app/app-phone-field.ts';
 import { LEAD_STATUS_TONES, TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { appointmentContactCard } from '@/shared/app/appointment-display.ts';
 import { PersonAvatar, personInitials } from '@/shared/components/Cells/index.ts';
@@ -146,14 +146,16 @@ function WhoEditor({
   const { t } = useTranslation(APPOINTMENT_FORM_NS);
   const id = useId();
   const [name, setName] = useState(who.name);
-  const [phone, setPhone] = useState(who.phone ? appPhoneDigits(who.phone) : '');
+  const saved = phoneDigitsOf(who.phone);
+  const [phone, setPhone] = useState(saved);
+  // The number as saved — a landline too — is no mistake; once edited it must be a full mobile.
+  const problem = phone === saved ? null : appPhoneProblem(phone);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     if (!name.trim()) {
       notify.warning(t(K.addName));
       return;
     }
-    const problem = phone ? appPhoneProblem(phone) : null;
     if (problem) {
       notify.warning(t(problem === 'start' ? K.mobileStart : K.mobileDigits));
       return;
@@ -194,7 +196,7 @@ function WhoEditor({
           value={phone}
           onChange={setPhone}
           onKeyDown={onKeyDown}
-          aria-invalid={appPhoneProblem(phone) === 'start' || undefined}
+          aria-invalid={problem === 'start' || undefined}
           data-testid={IDS.whoEditMobile}
         />
       </DrawerField>

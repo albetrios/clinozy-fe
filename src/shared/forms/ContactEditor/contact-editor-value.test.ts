@@ -6,6 +6,7 @@ import { EMPTY_CONTACT_PROFILE } from '@/tests/utils/contact-doubles.ts';
 import {
   type ContactEditorValue,
   contactFieldsOf,
+  contactProblemsOf,
   contactValueName,
   contactValueOf,
   customPreferenceLabel,
@@ -39,6 +40,15 @@ const RHEA: Contact = {
   phones: [
     { phone: '+919099055120', isPrimary: false, isOnWhatsapp: false },
     { phone: '+919825011241', isPrimary: true, isOnWhatsapp: true },
+  ],
+};
+
+/** Rhea with her clinic's landline as the second number — the API keeps any ten digits. */
+const WITH_LANDLINE: Contact = {
+  ...RHEA,
+  phones: [
+    { phone: '+917926301234', isPrimary: true, isOnWhatsapp: true },
+    { phone: '+912812345678', isPrimary: false, isOnWhatsapp: false },
   ],
 };
 
@@ -196,12 +206,12 @@ describe('what the editor writes', () => {
     expect(contactFieldsOf(valueWith({ lastName: '   ' })).lastName).toBeNull();
   });
 
-  it('writes only the complete numbers, the primary first, with their WhatsApp marks', () => {
+  it('writes every number, the primary first, with their WhatsApp marks — an empty row is ignored', () => {
     const fields = contactFieldsOf(
       valueWith({
         phones: [
           { digits: '9825011241', whatsapp: true },
-          { digits: '90990', whatsapp: true },
+          { digits: '', whatsapp: true },
           { digits: '9099055120', whatsapp: false },
         ],
         instagram: [' @rhea ', ''],
@@ -222,7 +232,37 @@ describe('what the editor writes', () => {
     });
   });
 
-  it('keeps at most five numbers, five handles and twelve tags', () => {
+  it('never drops a number that is not a full mobile: it goes as typed, for the server to refuse', () => {
+    const { phones } = contactFieldsOf(
+      valueWith({
+        phones: [
+          { digits: '982501124', whatsapp: true },
+          { digits: '9099055120', whatsapp: true },
+        ],
+      }),
+    );
+    // The second number never becomes the primary in its place.
+    expect(phones.map((entry) => entry.phone)).toEqual(['+91982501124', '+919099055120']);
+  });
+
+  it('sends a saved landline back exactly as stored, until its row is edited', () => {
+    const value = contactValueOf(WITH_LANDLINE);
+    expect(value.phones.map((entry) => entry.digits)).toEqual([
+      '7926301234',
+      '2812345678',
+    ]);
+    const renamed = contactFieldsOf({ ...value, firstName: 'Riya' });
+    expect(renamed.phones).toEqual([
+      { phone: '+917926301234', isOnWhatsapp: true },
+      { phone: '+912812345678', isOnWhatsapp: false },
+    ]);
+    // Made the primary, it is still the saved number.
+    expect(primaryPhoneOf({ ...value, phones: withPrimaryPhone(value.phones, 1) })).toBe(
+      '+912812345678',
+    );
+  });
+
+  it('cuts no list: more than the most goes as it is', () => {
     const fields = contactFieldsOf(
       valueWith({
         phones: Array.from({ length: 6 }, (_, at) => ({
@@ -233,15 +273,78 @@ describe('what the editor writes', () => {
         preferences: Array.from({ length: 13 }, (_, at) => `tag_${'a'.repeat(at + 1)}`),
       }),
     );
-    expect(fields.phones).toHaveLength(5);
-    expect(fields.phones[0]).toEqual({ phone: '+919825011200', isOnWhatsapp: true });
-    expect(fields.instagramHandles).toEqual([
-      '@rhea.0',
-      '@rhea.1',
-      '@rhea.2',
-      '@rhea.3',
-      '@rhea.4',
-    ]);
-    expect(fields.preferenceTags).toHaveLength(12);
+    expect(fields.phones).toHaveLength(6);
+    expect(fields.instagramHandles).toHaveLength(6);
+    expect(fields.preferenceTags).toHaveLength(13);
+  });
+});
+
+describe('what stops Done', () => {
+  const full = { digits: '9825011241', whatsapp: true };
+  const problemsOf = (phones: ContactEditorValue['phones']) =>
+    contactProblemsOf(valueWith({ phones }));
+
+  it('is nothing for a name and full numbers, an empty extra row ignored', () => {
+    expect(problemsOf([full, { digits: '', whatsapp: true }])).toBeNull();
+    expect(problemsOf([full, { digits: '9099055120', whatsapp: true }])).toBeNull();
+  });
+
+  it('marks every number that is not a full mobile, and says which rule it breaks', () => {
+    expect(
+      problemsOf([
+        { digits: '982501124', whatsapp: true },
+        full,
+        { digits: '5555555555', whatsapp: true },
+      ]),
+    ).toMatchObject({ phones: ['length', null, 'start'] });
+  });
+
+  it('asks for the main number when its row is empty — another never takes its place', () => {
+    expect(problemsOf([{ digits: '', whatsapp: true }, full])).toMatchObject({
+      phones: ['needed', null],
+    });
+    expect(problemsOf([{ digits: '', whatsapp: true }])).toMatchObject({
+      phones: ['needed'],
+    });
+  });
+
+  it('lets a saved landline be, and asks for a full mobile once it is edited', () => {
+    const value = contactValueOf(WITH_LANDLINE);
+    expect(contactProblemsOf(value)).toBeNull();
+    const [main, landline] = value.phones;
+    const edited = { ...value, phones: [main!, { ...landline!, digits: '2812345679' }] };
+    expect(contactProblemsOf(edited)).toMatchObject({ phones: [null, 'start'] });
+    expect(contactFieldsOf(edited).phones[1]?.phone).toBe('+912812345679');
+  });
+
+  it('is a missing first name', () => {
+    expect(contactProblemsOf(valueWith({ firstName: '  ' }))).toMatchObject({
+      firstName: true,
+    });
+  });
+
+  it('is a list past its most: six numbers, six handles, thirteen preferences', () => {
+    expect(
+      problemsOf(
+        Array.from({ length: 6 }, (_, at) => ({ ...full, digits: `982501124${at}` })),
+      ),
+    ).toMatchObject({ tooManyPhones: true });
+    expect(
+      contactProblemsOf(
+        valueWith({ instagram: Array.from({ length: 6 }, (_, at) => `@rhea.${at}`) }),
+      ),
+    ).toMatchObject({ tooManyHandles: true });
+    expect(
+      contactProblemsOf(
+        valueWith({ preferences: Array.from({ length: 13 }, (_, at) => `tag_${at}`) }),
+      ),
+    ).toMatchObject({ tooManyPreferences: true });
+    // Empty rows are not numbers.
+    expect(
+      problemsOf([
+        ...Array.from({ length: 5 }, (_, at) => ({ ...full, digits: `982501124${at}` })),
+        { digits: '', whatsapp: true },
+      ]),
+    ).toBeNull();
   });
 });

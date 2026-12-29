@@ -51,6 +51,8 @@ export const CONTACT_EDITOR_KEYS = {
   whatsAppOff: 'contactEditor.whatsAppOff',
   removeNumber: 'contactEditor.removeNumber',
   addNumber: 'contactEditor.addNumber',
+  /** "At most <max> numbers · remove one" — likewise for the handles and the preferences. */
+  numbersMax: 'contactEditor.numbersMax',
   addInstagram: 'contactEditor.addInstagram',
   handlePlaceholder: 'contactEditor.handlePlaceholder',
   /** "Instagram <n>". */
@@ -60,12 +62,21 @@ export const CONTACT_EDITOR_KEYS = {
   /** "Removed <handle>". */
   handleRemoved: 'contactEditor.handleRemoved',
   addHandle: 'contactEditor.addHandle',
+  handlesMax: 'contactEditor.handlesMax',
   defaultChannel: 'contactEditor.defaultChannel',
   /** "· switches to the last channel used", muted after the label. */
   defaultChannelHint: 'contactEditor.defaultChannelHint',
   custom: 'contactEditor.custom',
   customPlaceholder: 'contactEditor.customPlaceholder',
   customAria: 'contactEditor.customAria',
+  preferencesMax: 'contactEditor.preferencesMax',
+  /** What stops Done, under its field — the quick add's own words for the same rules. */
+  problems: {
+    firstName: 'contactPick.quickAdd.addName',
+    needed: 'contactPick.quickAdd.needMobile',
+    length: 'contactPick.quickAdd.mobileDigits',
+    start: 'contactPick.quickAdd.mobileStart',
+  },
   done: 'contactEditor.done',
   /** "Contact updated · applies everywhere" — a save from a lead or a contact card. */
   updated: 'contactEditor.updated',

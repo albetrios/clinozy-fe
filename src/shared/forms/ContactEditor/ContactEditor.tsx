@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
+import {
+  CONTACT_PREFERENCE_TAGS_MAX,
+  CONTACT_REACH_MAX,
+} from '@/shared/api/app/contacts-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
-import { formatAppPhone, toAppPhone } from '@/shared/app/app-phone.ts';
+import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import {
   PersonAvatar,
   personInitials,
@@ -48,6 +52,9 @@ import {
 } from './contact-editor-fields.tsx';
 import {
   type ContactEditorValue,
+  contactNumberOf,
+  type ContactProblems,
+  contactProblemsOf,
   contactValueName,
   customPreferenceLabel,
   isPresetPreference,
@@ -78,7 +85,10 @@ export interface ContactEditorProps extends Pick<
   record?: ContactEditorRecord | null;
   /** The contact came from an existing record (New lead's search): the notice and its Undo. */
   linked?: ContactLinkedNotice;
-  /** "Done": the values as edited. The caller saves them, or keeps them in its form. */
+  /**
+   * "Done": the values as edited, once nothing stops them ({@link contactProblemsOf}). The caller
+   * saves them, or keeps them in its form.
+   */
   onDone: (value: ContactEditorValue) => void;
   /** ×, the backdrop or Esc: nothing is kept. */
   onClose: () => void;
@@ -219,7 +229,7 @@ function ContactEditorBand({
 function useContactPeeks(draft: ContactEditorValue) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const { t: tApp } = useTranslation(APP_NS);
-  const phones = draft.phones.map((entry) => entry.digits).filter(Boolean);
+  const phones = draft.phones.filter((entry) => entry.digits);
   const handles = draft.instagram.map((handle) => handle.trim()).filter(Boolean);
   const identity: DrawerPeekItem[] = [
     { kind: 'value', label: t(K.firstName), value: draft.firstName.trim() },
@@ -228,7 +238,7 @@ function useContactPeeks(draft: ContactEditorValue) {
       kind: 'value',
       label: t(K.mobiles),
       value: phones
-        .map((digits) => formatAppPhone(toAppPhone(digits) ?? digits))
+        .map((entry) => formatAppPhone(contactNumberOf(entry) ?? entry.digits))
         .join(' · '),
     },
     {
@@ -258,6 +268,46 @@ function useContactPeeks(draft: ContactEditorValue) {
 }
 
 /**
+ * What the steps show of the draft's problems: every one once Done was refused, and before that
+ * only a list past its most — nothing typed makes one, so it is said at once.
+ */
+function shownProblems(
+  problems: ContactProblems | null,
+  attempted: boolean,
+): ContactProblems | null {
+  if (attempted || !problems) return problems;
+  return { ...problems, firstName: false, phones: [] };
+}
+
+/** The step that holds the first problem, in the order Done checks them. */
+function stepOfProblem(problems: ContactProblems): EditorStep {
+  const inIdentity =
+    problems.firstName ||
+    problems.phones.some(Boolean) ||
+    problems.tooManyPhones ||
+    problems.tooManyHandles;
+  return inIdentity ? 'identity' : 'preferences';
+}
+
+/** A folded step's problems, in the words its fields show them in. */
+function useProblemWords(problems: ContactProblems | null) {
+  const { t } = useTranslation(CONTACT_EDITOR_NS);
+  if (!problems) return { identity: [], preferences: [] };
+  const reach = { max: CONTACT_REACH_MAX };
+  return {
+    identity: [
+      ...(problems.firstName ? [t(K.problems.firstName)] : []),
+      ...problems.phones.flatMap((problem) => (problem ? [t(K.problems[problem])] : [])),
+      ...(problems.tooManyPhones ? [t(K.numbersMax, reach)] : []),
+      ...(problems.tooManyHandles ? [t(K.handlesMax, reach)] : []),
+    ],
+    preferences: problems.tooManyPreferences
+      ? [t(K.preferencesMax, { max: CONTACT_PREFERENCE_TAGS_MAX })]
+      : [],
+  };
+}
+
+/**
  * One opening of the editor (keyed on its session): its own copy of the
  * values, kept only by "Done" — ×, the backdrop and Esc ask first when it was
  * edited (Q-P1).
@@ -278,6 +328,24 @@ function ContactEditorPanel({
   // "+ Custom" is being typed: Esc leaves the field, not the editor.
   const [adding, setAdding] = useState(false);
 
+  // Done was refused once: the fields show what is wrong until it is put right.
+  const [attempted, setAttempted] = useState(false);
+  const [focusProblem, setFocusProblem] = useState(false);
+  const onProblemFocused = useCallback(() => setFocusProblem(false), []);
+
+  const problems = contactProblemsOf(draft);
+  const shown = shownProblems(problems, attempted);
+  const words = useProblemWords(shown);
+  const done = () => {
+    if (!problems) {
+      onDone(draft);
+      return;
+    }
+    setAttempted(true);
+    setStep(stepOfProblem(problems));
+    setFocusProblem(true);
+  };
+
   const name = contactValueName(draft);
   const peeks = useContactPeeks(draft);
   const steps: DrawerStep[] = [
@@ -287,12 +355,16 @@ function ContactEditorPanel({
       // Complete once named (H:4483) — the default channel alone is no answer.
       complete: draft.firstName.trim() !== '',
       peek: peeks.identity,
+      problems: words.identity,
       content: (
         <ContactIdentityFields
           value={draft}
           onChange={setDraft}
           recordId={record?.displayId ?? null}
           linked={linked}
+          problems={shown}
+          focusProblem={focusProblem}
+          onProblemFocused={onProblemFocused}
           testId={testId}
         />
       ),
@@ -301,12 +373,16 @@ function ContactEditorPanel({
       id: 'preferences',
       title: t(K.steps.preferences),
       peek: peeks.preferences,
+      problems: words.preferences,
       content: (
         <ContactPreferenceFields
           value={draft}
           onChange={setDraft}
           adding={adding}
           onAddingChange={setAdding}
+          problems={shown}
+          focusProblem={focusProblem}
+          onProblemFocused={onProblemFocused}
           testId={testId}
         />
       ),
@@ -340,7 +416,7 @@ function ContactEditorPanel({
         closeStyle="form"
         stacked
         saveLabel={t(K.done)}
-        onSave={() => onDone(draft)}
+        onSave={done}
         saveTestId={`${testId}-done`}
         dirty={JSON.stringify(draft) !== JSON.stringify(value)}
         onEscapeKeyDown={(event) => {
@@ -362,7 +438,9 @@ function ContactEditorPanel({
  * "Edit contact", the tinted band, then two step cards — "Identity & reach"
  * and "Contact preferences" — and "Done", the only way anything is kept: ×,
  * the backdrop, Esc (which the prototype misses, D33) and "Back" close without
- * it, asking first once something was edited (Q-P1). Each opening starts from
+ * it, asking first once something was edited (Q-P1). Done stops on what cannot be saved — no
+ * first name, a number that is not a full mobile, a list past its most: each is marked, the step
+ * with the first one opens on it, and the editor stays. Each opening starts from
  * `value` (`useDrawerSession`). The caller decides what Done does — save the
  * lead or patient now ("Contact updated · applies everywhere"), or carry the
  * contact back into New lead.

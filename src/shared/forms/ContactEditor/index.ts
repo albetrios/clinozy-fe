@@ -10,6 +10,7 @@ export {
   type ContactEditorPhone,
   type ContactEditorValue,
   contactFieldsOf,
+  contactProblemsOf,
   contactValueName,
   contactValueOf,
   customPreferenceLabel,

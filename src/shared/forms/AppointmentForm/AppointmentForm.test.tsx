@@ -1243,6 +1243,29 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
     expect(within(panel).getByTestId(IDS.whoCard)).toHaveTextContent('Riya Patel');
   });
 
+  it('a new name leaves the numbers as saved — a landline, and one changed meanwhile', async () => {
+    const user = setUser();
+    const phones = [
+      { phone: '+912812345678', isPrimary: true, isOnWhatsapp: false },
+      { phone: '+919099055120', isPrimary: false, isOnWhatsapp: true },
+    ];
+    // The booking still shows the number the person had when it was read.
+    world.contacts = [{ ...RIYA, primaryPhone: '+912812345678', phones }];
+    renderBooking(BOOKING);
+    const panel = await form(EDIT);
+    const card = within(panel).getByTestId(IDS.whoCard);
+    await user.hover(within(card).getAllByRole('button')[0]!);
+    const contact = await screen.findByRole('dialog', { name: 'Contact' });
+    await user.click(within(contact).getByRole('button', { name: 'Edit contact' }));
+    await user.type(within(panel).getByTestId(IDS.whoEditName), ' Patel');
+    await user.click(within(panel).getByTestId(IDS.whoEditSave));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(vi.mocked(updateContact).mock.calls[0]?.[0].fields.phones).toEqual([
+      { phone: '+912812345678', isOnWhatsapp: false },
+      { phone: '+919099055120', isOnWhatsapp: true },
+    ]);
+  });
+
   it('hands Copy to the host', async () => {
     const user = setUser();
     const { onCopy } = renderBooking(BOOKING);

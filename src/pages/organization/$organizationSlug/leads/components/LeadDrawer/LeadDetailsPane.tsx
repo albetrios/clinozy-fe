@@ -145,8 +145,7 @@ export function LeadTitleChips({ lead }: { lead: LeadRecord }) {
  * The person's strip over the cards, and "Edit contact" (its contact card's
  * pencil) opening the contact editor on the person (`GET /app/contacts/:contact_id`):
  * Done saves them with the read's `updated_at` — "Contact updated · applies
- * everywhere" — unless the first name or the primary mobile is missing. Their
- * every number and handle shows on the card once the contact is read.
+ * everywhere". Their every number and handle shows on the card once the contact is read.
  */
 function LeadPerson({
   lead,
@@ -159,7 +158,6 @@ function LeadPerson({
   canEdit: boolean;
   actions: ContactCardActions;
 }) {
-  const { t } = useTranslation(LEADS_NS);
   const { t: tApp } = useTranslation(APP_NS);
   const { t: tEditor } = useTranslation(CONTACT_EDITOR_NS);
   const [editing, setEditing] = useState(false);
@@ -168,13 +166,9 @@ function LeadPerson({
     successMessage: tEditor(CONTACT_EDITOR_KEYS.updated),
   });
   const done = (value: ContactEditorValue) => {
-    const fields = contactFieldsOf(value);
-    if (!(contact && fields.firstName && fields.phones.length > 0)) {
-      notify.warning(t(LEADS_KEYS.newLead.toasts.missing));
-      return;
-    }
+    if (!contact) return;
     setEditing(false);
-    save.mutate({ contact, fields });
+    save.mutate({ contact, fields: contactFieldsOf(value) });
   };
   return (
     <>

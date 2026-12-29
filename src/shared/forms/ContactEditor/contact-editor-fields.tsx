@@ -1,17 +1,21 @@
-import { type KeyboardEvent, useId, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { copyText } from '@/lib/sensitive-clipboard.ts';
 import { cn } from '@/lib/utils.ts';
-import { CONTACT_CHANNELS } from '@/shared/api/app/contacts-contracts.ts';
+import {
+  CONTACT_CHANNELS,
+  CONTACT_PREFERENCE_TAGS_MAX,
+} from '@/shared/api/app/contacts-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
-import { formatAppPhone, toAppPhone } from '@/shared/app/app-phone.ts';
+import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
   DrawerChips,
   DrawerField,
+  drawerFieldErrorId,
   DrawerInput,
   DrawerPhoneInput,
 } from '@/shared/components/DrawerField/index.ts';
@@ -36,6 +40,8 @@ import {
   CONTACT_PREFERENCE_PRESETS,
   CONTACT_REACH_MAX,
   type ContactEditorValue,
+  contactNumberOf,
+  type ContactProblems,
   customPreferenceLabel,
   isPresetPreference,
   withCustomPreference,
@@ -65,7 +71,52 @@ function ordinalsOf(rows: readonly unknown[]): number[] {
 interface ContactStepProps {
   value: ContactEditorValue;
   onChange: (next: ContactEditorValue) => void;
+  /** What Done refused, live: a corrected field is no longer in it. */
+  problems: ContactProblems | null;
   testId: string;
+}
+
+/** Done was refused over this step: its first problem takes the focus, once. */
+export interface ContactStepFocus {
+  focusProblem: boolean;
+  onProblemFocused: () => void;
+}
+
+/** The step's root: once Done is refused, the first field with an error in it is focused. */
+function useProblemFocus({ focusProblem, onProblemFocused }: ContactStepFocus) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusProblem) return;
+    rootRef.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"], [data-problem]')
+      ?.focus();
+    onProblemFocused();
+  }, [focusProblem, onProblemFocused]);
+  return rootRef;
+}
+
+/** An error of a field or of a whole list; a list's takes the focus itself. */
+function ProblemLine({
+  id,
+  ofList = false,
+  className,
+  children,
+}: {
+  id?: string;
+  ofList?: boolean;
+  className?: string;
+  children: string;
+}) {
+  return (
+    <p
+      id={id}
+      role="alert"
+      {...(ofList && { tabIndex: -1, 'data-problem': '' })}
+      className={cn('text-destructive text-xs outline-none', className)}
+    >
+      {children}
+    </p>
+  );
 }
 
 /**
@@ -113,20 +164,23 @@ function PhoneRow({
   value,
   index,
   onChange,
+  problems,
   testId,
 }: ContactStepProps & { index: number }) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const { t: tApp } = useTranslation(APP_NS);
+  const errorId = useId();
   const row = value.phones[index];
   if (!row) return null;
   const primary = index === 0;
   const n = index + 1;
+  const problem = problems?.phones[index];
   const setPhones = (phones: ContactEditorValue['phones']) =>
     onChange({ ...value, phones });
   const makePrimary = () => {
     if (primary) return;
     setPhones(withPrimaryPhone(value.phones, index));
-    const stored = toAppPhone(row.digits);
+    const stored = contactNumberOf(row);
     notify.success(
       t(K.primaryChanged, { number: stored ? formatAppPhone(stored) : row.digits }),
     );
@@ -143,10 +197,18 @@ function PhoneRow({
           )
         }
         aria-label={t(K.mobileAria, { n })}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? errorId : undefined}
         placeholder="98250 11241"
         data-testid={`${testId}-mobile-${n}`}
         className="min-w-40 flex-1"
       />
+      {/* Right under its number on a phone; under the whole row where the buttons sit beside it. */}
+      {problem ? (
+        <ProblemLine id={errorId} className="basis-full sm:order-last">
+          {t(K.problems[problem])}
+        </ProblemLine>
+      ) : null}
       {/* The row's buttons wrap together under a narrow number field. */}
       <div className="flex items-center gap-1.5">
         <button
@@ -225,7 +287,7 @@ function PhoneRow({
 }
 
 /** The Instagram rows (H:1976–1978): "@handle" ≤ 30, "×" on each, "+ Add handle". */
-function HandleRows({ value, onChange, testId }: ContactStepProps) {
+function HandleRows({ value, onChange, problems, testId }: ContactStepProps) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const { t: tApp } = useTranslation(APP_NS);
   const labelId = useId();
@@ -275,6 +337,9 @@ function HandleRows({ value, onChange, testId }: ContactStepProps) {
           </div>
         );
       })}
+      {problems?.tooManyHandles ? (
+        <ProblemLine ofList>{t(K.handlesMax, { max: CONTACT_REACH_MAX })}</ProblemLine>
+      ) : null}
       {value.instagram.length < CONTACT_REACH_MAX ? (
         <Button
           type="button"
@@ -308,8 +373,11 @@ export function ContactIdentityFields({
   onChange,
   recordId,
   linked,
+  problems,
   testId,
-}: ContactStepProps & { recordId: string | null; linked?: ContactLinkedNotice }) {
+  ...focus
+}: ContactStepProps &
+  ContactStepFocus & { recordId: string | null; linked?: ContactLinkedNotice }) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const { t: tApp } = useTranslation(APP_NS);
   const { t: tErrors } = useTranslation(ERRORS_NS);
@@ -317,12 +385,19 @@ export function ContactIdentityFields({
   const lastNameId = useId();
   const mobilesId = useId();
   const channelId = useId();
+  const rootRef = useProblemFocus(focus);
+  const nameProblem = problems?.firstName ? t(K.problems.firstName) : undefined;
   return (
     <>
-      <div className="flex flex-col gap-3 rounded-lg border p-3">
+      <div ref={rootRef} className="flex flex-col gap-3 rounded-lg border p-3">
         <ContactIdRow recordId={recordId} testId={testId} />
         <div className="grid grid-cols-2 gap-2 max-sm:grid-cols-1">
-          <DrawerField label={t(K.firstName)} htmlFor={nameId} required>
+          <DrawerField
+            label={t(K.firstName)}
+            htmlFor={nameId}
+            required
+            error={nameProblem}
+          >
             <DrawerInput
               id={nameId}
               value={value.firstName}
@@ -332,6 +407,8 @@ export function ContactIdentityFields({
               onChange={(event) => onChange({ ...value, firstName: event.target.value })}
               required
               aria-required="true"
+              aria-invalid={nameProblem ? true : undefined}
+              aria-describedby={nameProblem ? drawerFieldErrorId(nameId) : undefined}
               data-testid={`${testId}-first-name`}
             />
           </DrawerField>
@@ -360,9 +437,15 @@ export function ContactIdentityFields({
               value={value}
               index={n - 1}
               onChange={onChange}
+              problems={problems}
               testId={testId}
             />
           ))}
+          {problems?.tooManyPhones ? (
+            <ProblemLine ofList>
+              {t(K.numbersMax, { max: CONTACT_REACH_MAX })}
+            </ProblemLine>
+          ) : null}
           <div className="flex flex-wrap gap-1.5">
             {value.phones.length < CONTACT_REACH_MAX ? (
               <Button
@@ -427,7 +510,12 @@ export function ContactIdentityFields({
           />
         </div>
         {value.instagram.length > 0 ? (
-          <HandleRows value={value} onChange={onChange} testId={testId} />
+          <HandleRows
+            value={value}
+            onChange={onChange}
+            problems={problems}
+            testId={testId}
+          />
         ) : null}
       </div>
       {linked ? (
@@ -469,11 +557,15 @@ export function ContactPreferenceFields({
   onChange,
   adding,
   onAddingChange,
+  problems,
   testId,
-}: ContactStepProps & { adding: boolean; onAddingChange: (adding: boolean) => void }) {
+  ...focus
+}: ContactStepProps &
+  ContactStepFocus & { adding: boolean; onAddingChange: (adding: boolean) => void }) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const [typed, setTyped] = useState('');
   const labelId = useId();
+  const rootRef = useProblemFocus(focus);
   const customs = value.preferences.filter(
     (preference) => !isPresetPreference(preference),
   );
@@ -504,7 +596,7 @@ export function ContactPreferenceFields({
   };
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div ref={rootRef} className="flex flex-col gap-1.5">
       <span id={labelId} className="text-muted-foreground-strong text-xs font-medium">
         {t(K.steps.preferences)}
       </span>
@@ -546,6 +638,11 @@ export function ContactPreferenceFields({
           )
         }
       />
+      {problems?.tooManyPreferences ? (
+        <ProblemLine ofList>
+          {t(K.preferencesMax, { max: CONTACT_PREFERENCE_TAGS_MAX })}
+        </ProblemLine>
+      ) : null}
     </div>
   );
 }

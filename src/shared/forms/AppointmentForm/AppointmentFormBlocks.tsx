@@ -14,6 +14,7 @@ import {
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
 import { contactQueryKeys, fetchContact } from '@/shared/api/app/contacts-api.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
+import { phoneDigitsOf } from '@/shared/app/app-phone-field.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import type { DrawerPeekItem } from '@/shared/components/DrawerSteps/index.ts';
@@ -120,9 +121,12 @@ function useWhoActions(state: AppointmentFormState) {
     });
     const value = contactValueOf(contact);
     const [primary, ...others] = value.phones;
-    const phones = edit.phone
-      ? [{ digits: edit.phone, whatsapp: primary?.whatsapp ?? true }, ...others]
-      : value.phones;
+    // Only a number typed here replaces the main one: left alone, it goes back as just read —
+    // a landline, or what a colleague made it since the booking was read.
+    const phones =
+      edit.phone && edit.phone !== phoneDigitsOf(who.phone)
+        ? [{ digits: edit.phone, whatsapp: primary?.whatsapp ?? true }, ...others]
+        : value.phones;
     const { firstName, lastName } = emptyContactValue(edit.name);
     const saved = await updateContact.mutateAsync({
       contact,

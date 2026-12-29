@@ -287,6 +287,84 @@ describe('ContactEditor', () => {
     await waitFor(() => expect(screen.queryByTestId('contact-editor')).toBeNull());
   });
 
+  it('refuses a number that is not a full mobile: marked, focused, the form open', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />);
+    const first = await screen.findByRole('textbox', { name: 'Mobile 1' });
+    const second = screen.getByRole('textbox', { name: 'Mobile 2' });
+    await user.type(first, '{Backspace}');
+    await user.clear(second);
+    await user.type(second, '5555555555');
+    // Folded away: Done opens the step again.
+    await user.click(screen.getByTestId('contact-editor-step-preferences-trigger'));
+    await user.click(screen.getByTestId('contact-editor-done'));
+
+    expect(kept()).toBeNull();
+    const main = await screen.findByRole('textbox', { name: 'Mobile 1' });
+    await waitFor(() => expect(main).toHaveFocus());
+    expect(main).toBeInvalid();
+    expect(main).toHaveAccessibleDescription('Mobile needs 10 digits');
+    const other = screen.getByRole('textbox', { name: 'Mobile 2' });
+    expect(other).toBeInvalid();
+    expect(other).toHaveAccessibleDescription(
+      'Not a valid mobile number — Indian mobiles start with 6, 7, 8 or 9',
+    );
+
+    // Corrected, the error goes and Done keeps both, the main one still the main one.
+    await user.type(main, '2');
+    expect(main).toBeValid();
+    expect(screen.queryByText('Mobile needs 10 digits')).toBeNull();
+    await user.clear(other);
+    await user.type(other, '9099055121');
+    await user.click(screen.getByTestId('contact-editor-done'));
+    expect(kept()?.phones.map((entry) => entry.digits)).toEqual([
+      '9825011242',
+      '9099055121',
+    ]);
+  });
+
+  it('asks for the main number when it was emptied, and ignores an empty extra row', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />);
+    const main = await screen.findByRole('textbox', { name: 'Mobile 1' });
+    await user.clear(main);
+    await user.click(screen.getByTestId('contact-editor-done'));
+    expect(kept()).toBeNull();
+    expect(main).toHaveAccessibleDescription('Add a 10-digit mobile');
+
+    // Removed with the ×, the other number is the main one.
+    await user.click(screen.getByTestId('contact-editor-remove-number-1'));
+    await user.click(screen.getByTestId('contact-editor-add-number'));
+    await user.click(screen.getByTestId('contact-editor-done'));
+    expect(kept()?.phones.map((entry) => entry.digits)).toEqual(['9099055120', '']);
+  });
+
+  it('asks for the first name first', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Harness value={emptyContactValue()} record={null} />);
+    await user.click(await screen.findByTestId('contact-editor-done'));
+    const name = screen.getByTestId('contact-editor-first-name');
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(name).toHaveAccessibleDescription('Add a name');
+    expect(kept()).toBeNull();
+  });
+
+  it('says so past five numbers and drops none', async () => {
+    const user = userEvent.setup();
+    const phones = Array.from({ length: 6 }, (_, at) => ({
+      digits: `982501124${at}`,
+      whatsapp: true,
+    }));
+    renderWithProviders(<Harness value={{ ...RHEA, phones }} />);
+    expect(await screen.findByText('At most 5 numbers · remove one')).toBeInTheDocument();
+    await user.click(screen.getByTestId('contact-editor-done'));
+    expect(kept()).toBeNull();
+    await user.click(screen.getByTestId('contact-editor-remove-number-6'));
+    expect(screen.queryByText('At most 5 numbers · remove one')).toBeNull();
+    await user.click(screen.getByTestId('contact-editor-done'));
+    expect(kept()?.phones).toHaveLength(5);
+  });
+
   it('copies the record’s ID from its chip', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -349,9 +427,15 @@ describe('ContactEditor', () => {
     expect(onUndo).toHaveBeenCalledOnce();
   });
 
-  it('has no accessibility violations', async () => {
+  it('has no accessibility violations, its errors shown or not', async () => {
+    const user = userEvent.setup();
     renderWithProviders(<Harness />);
     const dialog = await screen.findByRole('dialog', { name: 'Edit contact' });
+    expect(await axeForDialog(dialog)).toHaveNoViolations();
+    await user.clear(screen.getByTestId('contact-editor-first-name'));
+    await user.type(screen.getByRole('textbox', { name: 'Mobile 2' }), '{Backspace}');
+    await user.click(screen.getByTestId('contact-editor-done'));
+    expect(screen.getByRole('textbox', { name: 'Mobile 2' })).toBeInvalid();
     expect(await axeForDialog(dialog)).toHaveNoViolations();
   });
 });

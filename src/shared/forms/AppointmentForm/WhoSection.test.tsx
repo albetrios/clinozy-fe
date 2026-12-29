@@ -288,6 +288,35 @@ describe('WhoSection — the person (H:2748–2755)', () => {
     expect(screen.queryByTestId(IDS.whoEdit)).not.toBeInTheDocument();
   });
 
+  it('takes a new name beside a saved landline, and a full mobile once the number is edited', async () => {
+    const user = userEvent.setup();
+    const who = { ...RIYA_PATIENT, phone: '+912812345678' };
+    const { onSaveContact } = renderWho({ draft: draftOf({ who }) });
+    await cardAction(user, 'Edit contact');
+    const mobile = screen.getByTestId(IDS.whoEditMobile);
+    expect(mobile).toHaveValue('28123 45678');
+    expect(mobile).not.toHaveAttribute('aria-invalid');
+
+    await user.clear(mobile);
+    await user.click(screen.getByTestId(IDS.whoEditSave));
+    expect(notifyMock.warning).toHaveBeenLastCalledWith('Mobile needs 10 digits');
+    await user.type(mobile, '2812345679');
+    await user.click(screen.getByTestId(IDS.whoEditSave));
+    expect(notifyMock.warning).toHaveBeenLastCalledWith(
+      'Not a valid mobile number — Indian mobiles start with 6, 7, 8 or 9',
+    );
+    expect(onSaveContact).not.toHaveBeenCalled();
+
+    await user.clear(mobile);
+    await user.type(mobile, '2812345678');
+    await user.type(screen.getByTestId(IDS.whoEditName), ' Patel');
+    await user.click(screen.getByTestId(IDS.whoEditSave));
+    expect(onSaveContact).toHaveBeenCalledExactlyOnceWith(who, {
+      name: 'Riya Mehta Patel',
+      phone: '2812345678',
+    });
+  });
+
   it('keeps the name and the mobile whole on a right-to-left page, in order', () => {
     const { container } = renderWho();
     const name = screen.getByText('Riya Mehta');

@@ -11,7 +11,8 @@ telemetry (`SENSITIVE_QUERY_PARAMS`). Gated like the room — membership
 Create is `useAppAccess`. The drawer is `NewLeadDrawer`
 (`../components/NewLeadDrawer/`, L-35): a 640px record drawer — Contact (the shared `ContactQuickPick`:
 Recent, the person search `GET /app/contacts?q=` with ↑ ↓ ↵, Quick start, and the quick add — Name and
-Mobile from the search, "More details" → the shared `ContactEditor`) and Lead details,
+Mobile from the search, "More details" → the shared `ContactEditor`, whose Done stops on an incomplete
+number and otherwise only goes back to the form) and Lead details,
 locked until there is a person; with a prefill or a picked person, the person's strip with "Change"
 and Lead details alone. Someone with an open lead opens it instead ("Open lead", one open lead each).
 "Create lead" checks a new person's first name and 10-digit mobile, then sends `POST /app/leads` with
