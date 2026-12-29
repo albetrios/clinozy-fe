@@ -210,7 +210,8 @@ on its surface, in both modes.
     mirrors under RTL) — see `ConsentBanner`. The clinic bottom stack is the
     designed exception: a floating "New" (phone; not in Appointments' Month,
     where it sits beside the view tabs because the board fills the screen, and
-    the trigger stays away from the last days) and the upload tray (every
+    the trigger stays away from the last days, as from the Send of the
+    patient file's chat) and the upload tray (every
     width) claim the bottom-end corner while they show, and the trigger steps
     aside for them in `index.css`. That corner is also where every drawer and
     dialog puts its footer, so while a modal is open the upload tray steps

@@ -80,6 +80,7 @@ describe('useDevicePrefsStore in several tabs', () => {
     '7',
     '{"state":null,"version":2}',
     '{"state":{"savedViews":null}}',
+    `{"state":{"savedViews":{"${PATIENTS}":5},"hiddenColumns":{"patients":5}},"version":2}`,
   ])('23-c survives a corrupt entry: %s', async (corrupt) => {
     const tab = await openTab();
     tab.getState().setPhotoSize('large');

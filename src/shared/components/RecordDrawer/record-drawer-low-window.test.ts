@@ -75,6 +75,11 @@ describe('useKeepPlaceOnTurn', () => {
     size(region, 900, 200);
     await nextFrame();
     expect(region.scrollTop).toBe(700);
+    // A swipe right after the turn is the person's: nothing pulls it back.
+    document.body.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    region.scrollTop = 10;
+    await nextFrame();
+    expect(region.scrollTop).toBe(10);
   });
 
   it('leaves a focus outside the region alone, and lets go on unmount', async () => {

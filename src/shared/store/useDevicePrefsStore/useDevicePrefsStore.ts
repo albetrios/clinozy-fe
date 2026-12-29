@@ -107,13 +107,37 @@ function rememberedComparisons(
  */
 const DEVICE_PREFS_VERSION = 2;
 
-/** The stored choices, without a per-key map that is not one (a corrupt entry): it would throw later. */
+const isObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null;
+
+/** A stored per-key map with only the values of its shape; undefined when it is no map. */
+function readMap<T>(stored: unknown, fits: (value: unknown) => boolean) {
+  if (!isObject(stored)) return undefined;
+  return Object.fromEntries(
+    Object.entries(stored).filter(([, value]) => fits(value)),
+  ) as Record<string, T>;
+}
+
+/** The stored choices, without a map or a value in it of another shape: it would throw later. */
 function readPrefs(persisted: unknown): Partial<DevicePrefsStore> {
-  const kept = { ...(persisted as Partial<DevicePrefsStore>) };
-  for (const key of ['hiddenColumns', 'savedViews', 'photoCompareFramings'] as const) {
-    if (typeof kept[key] !== 'object' || kept[key] === null) delete kept[key];
-  }
-  return kept;
+  const {
+    hiddenColumns: columns,
+    savedViews: views,
+    photoCompareFramings: framings,
+    ...kept
+  } = persisted as Partial<DevicePrefsStore>;
+  const hiddenColumns = readMap<readonly string[]>(columns, Array.isArray);
+  const savedViews = readMap<readonly SavedView[]>(views, Array.isArray);
+  const photoCompareFramings = readMap<Readonly<Record<string, PhotoFraming>>>(
+    framings,
+    isObject,
+  );
+  return {
+    ...kept,
+    ...(hiddenColumns && { hiddenColumns }),
+    ...(savedViews && { savedViews }),
+    ...(photoCompareFramings && { photoCompareFramings }),
+  };
 }
 
 /**

@@ -251,12 +251,14 @@ Production only (`startVersionCheck()` in `main.tsx`):
   and **pre-warms** the new build’s service worker (`registration.update()`) so it is
   already `waiting` by reload time.
 - **Dismiss (×)** snoozes re-notification for **15 minutes** per buildId
-  (`version-update-snooze.ts`); idle / hidden-tab reload still applies as backstop.
+  (`version-update-snooze.ts`); idle / hidden-tab reload still applies as backstop. A lazy chunk
+  found missing over unfinished work offers the update again at once.
 - Reload is **deferred** until safe: never over **unfinished work**; **immediately when
   the tab is hidden**; otherwise after ~60s idle. Unfinished work
   (`src/lib/unfinished-work.ts`) is a focused field, an open drawer, sheet or confirm with
   a form in it, or a hold a screen registered: a dirty guard, kept text (chat, notes), a
-  write or upload on its way, the sign-in code step. The command palette and a search box
+  write on its way, a file not stored yet (a failed one behind its Retry too), a delete in its
+  Undo time, the sign-in code step. The command palette and a search box
   nobody is typing in hold nothing.
 - A **stale lazy chunk** is the second trigger, and it does not wait for the poll:
   a tab open across a deploy still `import()`s the old content-hashed files, which
