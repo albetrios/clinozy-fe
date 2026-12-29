@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,6 +26,7 @@ import { CONFIRM_TEST_IDS } from '@/shared/components/ConfirmDialog/index.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAppointment } from '@/shared/hooks/useAppointments/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
+import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import {
   fixtureActiveBranches,
@@ -655,6 +656,23 @@ describe('AppointmentForm — New (KICKOFF §6.4)', () => {
         .map((slot) => slot.textContent),
     ).toEqual([':30', ':00', ':30', ':00']);
     expect(within(panel).queryByTestId(IDS.slotHint)).not.toBeInTheDocument();
+  });
+
+  it('names the hour rows on the picked 24-hour clock', async () => {
+    useLocaleStore.setState({ hourCycle: 'h23' });
+    try {
+      world.slots.set('2026-10-05', slotDay('2026-10-05', ['09:30', '16:00']));
+      renderNew({ prefill: { date: '2026-10-05' } });
+      const panel = await form(NEW);
+      await slotAt(panel, '16:00');
+      const [morning, afternoon] = within(panel).getAllByTestId(IDS.slotHour);
+      expect(morning).toHaveTextContent(/^09:30$/);
+      expect(afternoon).toHaveTextContent(/^16:00$/);
+      expect(within(panel).getByRole('radiogroup', { name: '16:00' })).toBeVisible();
+    } finally {
+      cleanup();
+      useLocaleStore.setState({ hourCycle: 'auto' });
+    }
   });
 
   it('asks the grid again for a new doctor, length or step', async () => {

@@ -409,7 +409,7 @@ export function normalizeTimeZonePreference(
   return DEFAULT_TIME_ZONE;
 }
 
-/** Resolve a preference to an IANA zone for Intl (`undefined` = device local). */
+/** Resolve a preference to an IANA zone for Intl (`undefined` for `auto`, which `localeFormatPrefs` resolves). */
 export function resolvedTimeZone(preference: TimeZonePreference): string | undefined {
   return preference === 'auto' ? undefined : preference;
 }
