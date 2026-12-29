@@ -8,7 +8,12 @@ import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts'
 import type * as ContactActivitiesApiModule from '@/shared/api/app/contact-activities-api.ts';
 import { fetchContactThread } from '@/shared/api/app/contact-activities-api.ts';
 import type * as ContactsApiModule from '@/shared/api/app/contacts-api.ts';
-import { fetchContact, updateContact } from '@/shared/api/app/contacts-api.ts';
+import {
+  contactQueryKeys,
+  fetchContact,
+  updateContact,
+} from '@/shared/api/app/contacts-api.ts';
+import type { Contact } from '@/shared/api/app/contacts-contracts.ts';
 import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
 import type * as LeadsApiModule from '@/shared/api/app/leads-api.ts';
 import {
@@ -17,6 +22,8 @@ import {
   restoreLead,
   updateLead,
 } from '@/shared/api/app/leads-api.ts';
+import { FRONTEND_ERROR_CODES } from '@/shared/errors/frontend-error-codes.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import type * as NotifyModule from '@/shared/notify/index.ts';
 import {
@@ -48,16 +55,32 @@ const { notifyMock } = vi.hoisted(() => ({
     warning: vi.fn(),
     error: vi.fn(),
     undo: vi.fn(),
+    dismiss: vi.fn(),
   },
 }));
 vi.mock('@/shared/notify/index.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof NotifyModule>()),
   notify: notifyMock,
 }));
-const viewport = vi.hoisted(() => ({ tier: 'desktop' as ViewportTier }));
-vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
-  useViewportTier: () => viewport.tier,
+const viewport = vi.hoisted(() => ({
+  tier: 'desktop' as ViewportTier,
+  changed: new Set<() => void>(),
 }));
+vi.mock('@/shared/hooks/useViewportTier/index.ts', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (listener: () => void) => {
+    viewport.changed.add(listener);
+    return () => viewport.changed.delete(listener);
+  };
+  return { useViewportTier: () => useSyncExternalStore(subscribe, () => viewport.tier) };
+});
+/** Turns the device, or drags the window across the phone width. */
+function resizeTo(tier: ViewportTier) {
+  act(() => {
+    viewport.tier = tier;
+    for (const listener of viewport.changed) listener();
+  });
+}
 /**
  * Whether the member may book (`appointment:create`) and read tasks (`task:read`) — every other
  * ability is granted.
@@ -163,6 +186,29 @@ async function openAnaya() {
   const drawer = await screen.findByTestId('lead-drawer');
   await within(drawer).findByRole('heading', { name: 'Edit lead' });
   return { ...view, drawer };
+}
+
+/** Presses "Edit contact" on the strip's contact card. */
+async function pressEditContact(
+  user: ReturnType<typeof userEvent.setup>,
+  drawer: HTMLElement,
+) {
+  // The strip's own trigger — the chat header carries a contact card too.
+  const trigger = within(drawer)
+    .getAllByRole('button', { name: /Desai/ })
+    .find((button) => !button.closest('[data-testid="lead-drawer-chat"]'));
+  if (!trigger) throw new Error('no contact strip');
+  await user.hover(trigger);
+  await user.click(await screen.findByTestId('contact-card-edit'));
+}
+
+/** The lead drawer with the contact editor open over it. */
+async function openContactEditor() {
+  const user = userEvent.setup();
+  const { drawer, queryClient } = await openAnaya();
+  await pressEditContact(user, drawer);
+  const editor = await screen.findByTestId('contact-editor');
+  return { user, drawer, queryClient, editor };
 }
 
 /** An Info cell's text, its label first. */
@@ -343,22 +389,13 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
   });
 
   it('edits the person from the strip’s contact card, saving with the read’s `updated_at`', async () => {
-    const user = userEvent.setup();
-    const { drawer } = await openAnaya();
-    // The strip's own trigger — the chat header carries a contact card too.
-    const trigger = within(drawer)
-      .getAllByRole('button', { name: /Anaya Desai/ })
-      .find((button) => !button.closest('[data-testid="lead-drawer-chat"]'));
-    if (!trigger) throw new Error('no contact strip');
-    await user.hover(trigger);
-    await user.click(await screen.findByTestId('contact-card-edit'));
-
-    const editor = await screen.findByTestId('contact-editor');
+    const { user, editor } = await openContactEditor();
     expect(within(editor).getByTestId('contact-editor-id')).toHaveTextContent('#2363');
     await user.clear(within(editor).getByTestId('contact-editor-first-name'));
     await user.click(within(editor).getByTestId('contact-editor-done'));
     // A contact needs its first name: the editor stays.
-    expect(notifyMock.warning).toHaveBeenCalledWith('Add a name and a 10-digit mobile');
+    expect(within(editor).getByTestId('contact-editor-first-name')).toBeInvalid();
+    expect(within(editor).getByText('Add a name')).toBeInTheDocument();
     expect(updateContact).not.toHaveBeenCalled();
 
     await user.type(within(editor).getByTestId('contact-editor-first-name'), 'Anya');
@@ -379,6 +416,573 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       idempotencyKey: expect.any(String),
     });
     expect(people.contacts[0]?.name).toBe('Anya Desai');
+  });
+
+  it('never deletes a short main number: Done marks it, and the other stays second', async () => {
+    const [main] = contactRecord().phones;
+    const second = { phone: '+919099055120', isPrimary: false, isOnWhatsapp: true };
+    Object.assign(people, { contacts: [contactRecord({ phones: [main!, second] })] });
+    const { user, editor } = await openContactEditor();
+
+    const mobile = within(editor).getByRole('textbox', { name: 'Mobile 1' });
+    await user.type(mobile, '{Backspace}');
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    expect(mobile).toHaveAccessibleDescription('Mobile needs 10 digits');
+    expect(updateContact).not.toHaveBeenCalled();
+
+    await user.type(mobile, '5');
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(people.contacts[0]?.phones).toEqual([
+      expect.objectContaining({ phone: '+919879521035', isPrimary: true }),
+      expect.objectContaining({ phone: '+919099055120', isPrimary: false }),
+    ]);
+  });
+
+  it('never deletes a saved second number by its empty row: Done asks, × removes', async () => {
+    const [main] = contactRecord().phones;
+    const second = { phone: '+919099055120', isPrimary: false, isOnWhatsapp: true };
+    Object.assign(people, { contacts: [contactRecord({ phones: [main!, second] })] });
+    const { user, editor } = await openContactEditor();
+    await user.click(within(editor).getByTestId('contact-editor-add-number'));
+    const saved = within(editor).getByRole('textbox', { name: 'Mobile 2' });
+    await user.clear(saved);
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    expect(saved).toHaveFocus();
+    expect(saved).toHaveAccessibleDescription(
+      'Type the 10-digit mobile, or press × to remove it',
+    );
+    // The row added here and never filled is no question.
+    expect(within(editor).getByRole('textbox', { name: 'Mobile 3' })).toBeValid();
+    expect(updateContact).not.toHaveBeenCalled();
+
+    await user.click(within(editor).getByTestId('contact-editor-remove-number-2'));
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(people.contacts[0]?.phones).toEqual([
+      expect.objectContaining({ phone: '+919879521034' }),
+    ]);
+  });
+
+  it('never deletes a saved Instagram handle by its empty row: Done asks, × removes', async () => {
+    Object.assign(people, {
+      contacts: [contactRecord({ instagramHandles: ['@anaya', '@anaya.skin'] })],
+    });
+    const { user, editor } = await openContactEditor();
+    await user.click(within(editor).getByTestId('contact-editor-add-handle'));
+    const saved = within(editor).getByRole('textbox', { name: 'Instagram 1' });
+    await user.clear(saved);
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    expect(saved).toHaveFocus();
+    expect(saved).toBeInvalid();
+    expect(saved).toHaveAccessibleDescription('Type the handle, or press × to remove it');
+    expect(within(editor).getByRole('textbox', { name: 'Instagram 3' })).toBeValid();
+    expect(updateContact).not.toHaveBeenCalled();
+
+    await user.click(
+      within(editor).getAllByRole('button', { name: 'Remove handle' })[0]!,
+    );
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(people.contacts[0]?.instagramHandles).toEqual(['@anaya.skin']);
+  });
+
+  it('keeps a saved landline as it is when only the name changes', async () => {
+    const [main] = contactRecord().phones;
+    const landline = { phone: '+912812345678', isPrimary: false, isOnWhatsapp: false };
+    Object.assign(people, { contacts: [contactRecord({ phones: [main!, landline] })] });
+    const { user, editor } = await openContactEditor();
+
+    await user.type(within(editor).getByTestId('contact-editor-last-name'), 'i');
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(people.contacts[0]).toMatchObject({
+      name: 'Anaya Desaii',
+      phones: [{ phone: '+919879521034' }, landline],
+    });
+  });
+
+  describe('Edit contact’s save (bug 14)', () => {
+    const refusal = (status: number, error?: Record<string, unknown>) =>
+      new HttpError(
+        `HTTP ${status}`,
+        status,
+        '/app/contacts',
+        'PATCH',
+        error && { error },
+      );
+    const lost = () => refusal(0);
+    const stale = () => refusal(409, { reason: 'record_changed', detail: 'by usr_x' });
+    const sends = () => vi.mocked(updateContact).mock.calls.map(([sent]) => sent);
+    const field = (editor: HTMLElement, name: string) =>
+      within(editor).getByTestId(`contact-editor-${name}`);
+    const closed = () =>
+      waitFor(() => expect(screen.queryByTestId('contact-editor')).toBeNull());
+    /** The last failure toast's button. */
+    const toastAction = () => {
+      const options = notifyMock.error.mock.lastCall?.[1] as
+        { action?: { label: string; onClick: () => void } } | undefined;
+      if (!options?.action) throw new Error('no toast action');
+      return options.action;
+    };
+    /** A colleague saves the contact: the server holds it, this screen does not know. */
+    const colleagueSaves = (patch: Partial<Contact>) => {
+      people.contacts = [
+        contactRecord({ updatedAt: '2026-10-05T08:00:00.000Z', ...patch }),
+      ];
+    };
+
+    it('closes only once saved, and saves once however often Done is pressed', async () => {
+      let answer = (_contact: Contact) => {};
+      vi.mocked(updateContact).mockImplementationOnce(
+        () => new Promise((resolve) => (answer = resolve)),
+      );
+      const { user, editor } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      const done = field(editor, 'done');
+      act(() => {
+        done.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        done.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      await user.keyboard('{Control>}{Enter}{Enter}{/Control}{Escape}');
+      expect(updateContact).toHaveBeenCalledOnce();
+      expect(editor).toBeInTheDocument();
+      expect(done).toBeDisabled();
+      expect(notifyMock.success).not.toHaveBeenCalled();
+
+      await act(async () => answer(contactRecord({ lastName: 'Desaii' })));
+      await closed();
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith(
+        'Contact updated · applies everywhere',
+      );
+      expect(updateContact).toHaveBeenCalledOnce();
+    });
+
+    it('stays open on a number of someone else, in the server’s words, then saves the corrected one', async () => {
+      const taken =
+        '+919825011241 is already on Rhea Shah (C-10412) in another household';
+      vi.mocked(updateContact).mockRejectedValueOnce(
+        refusal(409, { reason: 'contact_phone_exists', detail: taken }),
+      );
+      const { user, editor } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      const mobile = field(editor, 'mobile-1');
+      await user.clear(mobile);
+      await user.type(mobile, '9825011241');
+      await user.click(field(editor, 'done'));
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalledWith(taken));
+      expect(field(editor, 'last-name')).toHaveValue('Desaii');
+      expect(mobile).toHaveValue('98250 11241');
+
+      await user.type(mobile, '{Backspace}2');
+      await user.click(field(editor, 'done'));
+      await closed();
+      expect(people.contacts[0]).toMatchObject({
+        name: 'Anaya Desaii',
+        primaryPhone: '+919825011242',
+      });
+    });
+
+    it('says a field’s own refusal rather than the general one', async () => {
+      vi.mocked(updateContact).mockRejectedValueOnce(
+        new HttpError('HTTP 400', 400, '/app/contacts', 'PATCH', {
+          error: {
+            detail: 'Validation failed',
+            errors: [{ field: 'phones', message: 'List each number once' }],
+          },
+        }),
+      );
+      const { user, editor } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      await user.click(field(editor, 'done'));
+      await waitFor(() =>
+        expect(notifyMock.error).toHaveBeenCalledWith('List each number once'),
+      );
+    });
+
+    it('keeps the typing without internet: "Not saved", and Retry saves the form as it is now', async () => {
+      vi.mocked(updateContact).mockRejectedValueOnce(
+        refusal(0, { reason: FRONTEND_ERROR_CODES.REQUEST_NOT_SENT }),
+      );
+      const { user, editor } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      await user.click(field(editor, 'done'));
+      expect(
+        await within(editor).findByText('Not saved · your changes are kept'),
+      ).toBeInTheDocument();
+      await user.type(field(editor, 'last-name'), 'a');
+      expect(toastAction().label).toBe('Retry');
+      act(() => toastAction().onClick());
+      await closed();
+      expect(people.contacts[0]?.name).toBe('Anaya Desaiia');
+    });
+
+    it('is not sure after a lost answer, and tries again with the same key', async () => {
+      vi.mocked(updateContact).mockRejectedValueOnce(lost());
+      const { user, editor } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      await user.click(field(editor, 'done'));
+      expect(
+        await within(editor).findByText('Not sure it was saved'),
+      ).toBeInTheDocument();
+      await user.click(field(editor, 'done'));
+      await closed();
+      const [first, second] = sends();
+      expect(second).toEqual(first);
+    });
+
+    it('holds the contact it opened on: a newer read meanwhile never passes for it', async () => {
+      const { user, editor, queryClient } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      colleagueSaves({ firstName: 'Ananya' });
+      await act(() => queryClient.invalidateQueries());
+      await waitFor(() =>
+        expect(vi.mocked(fetchContact).mock.calls.length).toBeGreaterThan(1),
+      );
+      expect(field(editor, 'first-name')).toHaveValue('Anaya');
+
+      vi.mocked(updateContact).mockRejectedValueOnce(stale());
+      await user.click(field(editor, 'done'));
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+      expect(sends()[0]?.expectedUpdatedAt).toBe(contactRecord().updatedAt);
+    });
+
+    it('brings a colleague’s changes in on Reload, and the next Done keeps both', async () => {
+      const { user, editor } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      await user.click(field(editor, 'add-number'));
+      await user.type(field(editor, 'mobile-2'), '9898012345');
+      const theirs = { phone: '+919712300001', isPrimary: false, isOnWhatsapp: false };
+      colleagueSaves({
+        firstName: 'Ananya',
+        phones: [...contactRecord().phones, theirs],
+        preferenceTags: ['no_calls'],
+      });
+      vi.mocked(updateContact).mockRejectedValueOnce(stale());
+      await user.click(field(editor, 'done'));
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+      expect(field(editor, 'last-name')).toHaveValue('Desaii');
+
+      // Its own words: here the typing is not to be made again.
+      expect(notifyMock.error.mock.lastCall?.[0]).toBe(
+        'Someone else saved this contact meanwhile. Reload brings in their changes and keeps what you typed.',
+      );
+      expect(toastAction().label).toBe('Reload');
+      act(() => toastAction().onClick());
+      await waitFor(() => expect(field(editor, 'first-name')).toHaveValue('Ananya'));
+      expect(field(editor, 'last-name')).toHaveValue('Desaii');
+      expect(field(editor, 'mobile-2')).toHaveValue('98980 12345');
+      expect(field(editor, 'mobile-3')).toHaveValue('97123 00001');
+      // Not saved by itself: the joined form is there to read first.
+      expect(updateContact).toHaveBeenCalledOnce();
+
+      await user.click(field(editor, 'done'));
+      await closed();
+      expect(sends()[1]).toMatchObject({ expectedUpdatedAt: '2026-10-05T08:00:00.000Z' });
+      expect(sends()[1]?.idempotencyKey).not.toBe(sends()[0]?.idempotencyKey);
+      expect(people.contacts[0]).toMatchObject({
+        name: 'Ananya Desaii',
+        preferenceTags: ['no_calls'],
+        phones: [
+          { phone: '+919879521034' },
+          { phone: '+919898012345' },
+          { phone: '+919712300001' },
+        ],
+      });
+    });
+
+    it('shows the colleague’s value of a field both changed, and Done keeps mine', async () => {
+      const { user, editor } = await openContactEditor();
+      const first = field(editor, 'first-name');
+      await user.clear(first);
+      await user.type(first, 'Riya');
+      colleagueSaves({ firstName: 'Meera', lastName: 'Shah' });
+      vi.mocked(updateContact).mockRejectedValueOnce(stale());
+      await user.click(field(editor, 'step-preferences-trigger'));
+      await user.click(field(editor, 'done'));
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+      act(() => toastAction().onClick());
+
+      expect(await within(editor).findByText(/Someone else saved/)).toHaveTextContent(
+        'Meera',
+      );
+      expect(field(editor, 'first-name')).toHaveValue('Riya');
+      expect(field(editor, 'last-name')).toHaveValue('Shah');
+      await user.click(field(editor, 'done'));
+      await closed();
+      expect(people.contacts[0]?.name).toBe('Riya Shah');
+    });
+
+    it('blames nobody when an earlier try of its own failed, and still keeps the typing', async () => {
+      vi.mocked(updateContact)
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(stale());
+      const { user, editor } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      await user.click(field(editor, 'done'));
+      await within(editor).findByText('Not sure it was saved');
+      await user.click(field(editor, 'done'));
+      await waitFor(() =>
+        expect(notifyMock.error).toHaveBeenLastCalledWith(
+          'This contact changed after you opened it, maybe by your own earlier save. Reload brings in the changes and keeps what you typed.',
+          expect.anything(),
+        ),
+      );
+    });
+
+    it('never takes its own landed save for a colleague’s: the corrected number replaces it', async () => {
+      const { user, editor } = await openContactEditor();
+      const mobile = field(editor, 'mobile-1');
+      await user.type(mobile, '{Backspace}5');
+      vi.mocked(updateContact).mockRejectedValueOnce(lost());
+      await user.click(field(editor, 'done'));
+      await within(editor).findByText('Not sure it was saved');
+      // It had landed; the desk corrects the number before trying again.
+      colleagueSaves({
+        primaryPhone: '+919879521035',
+        phones: [{ phone: '+919879521035', isPrimary: true, isOnWhatsapp: true }],
+        preferenceTags: ['mornings'],
+      });
+      await user.type(mobile, '{Backspace}6');
+      vi.mocked(updateContact).mockRejectedValueOnce(
+        refusal(422, { code: 'idempotency_key_reuse' }),
+      );
+      await user.click(field(editor, 'done'));
+      expect(sends()[1]?.idempotencyKey).toBe(sends()[0]?.idempotencyKey);
+      expect(await within(editor).findByText('Already saved')).toBeInTheDocument();
+      expect(notifyMock.error).toHaveBeenLastCalledWith(
+        'Your earlier save went through. What you typed since is still here, so press Done to save it.',
+        expect.anything(),
+      );
+      // Read again and joined: the colleague's preference shows on the folded step.
+      await within(editor).findByText('Mornings');
+      expect(within(editor).queryByTestId('contact-editor-mobile-2')).toBeNull();
+      expect(mobile).toHaveValue('98795 21036');
+
+      await user.click(field(editor, 'done'));
+      await closed();
+      expect(sends()[2]?.idempotencyKey).not.toBe(sends()[0]?.idempotencyKey);
+      expect(people.contacts[0]).toMatchObject({
+        phones: [{ phone: '+919879521036' }],
+        preferenceTags: ['mornings'],
+      });
+    });
+
+    it('measures the typing from the lost save that landed, not from a later lost one', async () => {
+      const { user, editor } = await openContactEditor();
+      const mobile = field(editor, 'mobile-1');
+      vi.mocked(updateContact)
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(refusal(422, { code: 'idempotency_key_reuse' }));
+      for (const [at, last] of ['5', '6', '7'].entries()) {
+        await user.type(mobile, `{Backspace}${last}`);
+        await user.click(field(editor, 'done'));
+        await waitFor(() => expect(sends()).toHaveLength(at + 1));
+        // The first one landed, although no answer came for it.
+        colleagueSaves({
+          primaryPhone: '+919879521035',
+          phones: [{ phone: '+919879521035', isPrimary: true, isOnWhatsapp: true }],
+          preferenceTags: ['mornings'],
+        });
+      }
+      // Read again and joined.
+      await within(editor).findByText('Mornings');
+      await user.click(field(editor, 'done'));
+      await closed();
+      expect(sends()[3]?.fields.phones).toEqual([
+        { phone: '+919879521037', isOnWhatsapp: true },
+      ]);
+    });
+
+    it('opens again on what was just saved, before the refetch lands', async () => {
+      const { user, editor, drawer } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      vi.mocked(fetchContact).mockImplementation(() => new Promise(() => {}));
+      await user.click(field(editor, 'done'));
+      await closed();
+      await pressEditContact(user, drawer);
+      const again = await screen.findByTestId('contact-editor');
+      expect(field(again, 'last-name')).toHaveValue('Desaii');
+    });
+
+    it('never opens on a copy known to be old: it waits for the read, loading', async () => {
+      const { user, editor, drawer } = await openContactEditor();
+      await user.type(field(editor, 'mobile-1'), '{Backspace}5');
+      vi.mocked(updateContact).mockRejectedValueOnce(lost());
+      await user.click(field(editor, 'done'));
+      await within(editor).findByText('Not sure it was saved');
+      let answer = () => {};
+      vi.mocked(fetchContact).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            // The lost save had landed after all.
+            answer = () =>
+              resolve(
+                contactRecord({
+                  updatedAt: '2026-10-05T08:00:00.000Z',
+                  phones: [
+                    { phone: '+919879521035', isPrimary: true, isOnWhatsapp: true },
+                  ],
+                }),
+              );
+          }),
+      );
+      await user.click(field(editor, 'dismiss'));
+      await user.click(await screen.findByTestId('confirm-accept'));
+      await closed();
+
+      await pressEditContact(user, drawer);
+      expect(await screen.findByTestId('contact-editor-skeleton')).toBeInTheDocument();
+      expect(screen.queryByTestId('contact-editor-mobile-1')).toBeNull();
+      await act(async () => answer());
+      expect(await screen.findByTestId('contact-editor-mobile-1')).toHaveValue(
+        '98795 21035',
+      );
+    });
+
+    it('says so when that read fails, and opens nothing', async () => {
+      const { user, editor, drawer, queryClient } = await openContactEditor();
+      await user.click(field(editor, 'dismiss'));
+      await closed();
+      await act(() =>
+        queryClient.invalidateQueries({
+          queryKey: contactQueryKeys.all,
+          refetchType: 'none',
+        }),
+      );
+      vi.mocked(fetchContact).mockRejectedValueOnce(
+        new HttpError('HTTP 503', 503, '/app/contacts', 'GET'),
+      );
+      await pressEditContact(user, drawer);
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalledOnce());
+      await closed();
+      // Asked again, it opens.
+      await pressEditContact(user, drawer);
+      expect(await screen.findByTestId('contact-editor-first-name')).toHaveValue('Anaya');
+    });
+
+    it('left for the list after a lost save, opens on a fresh read too', async () => {
+      const user = userEvent.setup();
+      const { drawer, router } = await openAnaya();
+      await pressEditContact(user, drawer);
+      const editor = await screen.findByTestId('contact-editor');
+      await user.type(field(editor, 'mobile-1'), '{Backspace}5');
+      vi.mocked(updateContact).mockRejectedValueOnce(lost());
+      await user.click(field(editor, 'done'));
+      await within(editor).findByText('Not sure it was saved');
+      // The lost save had landed after all.
+      colleagueSaves({
+        phones: [{ phone: '+919879521035', isPrimary: true, isOnWhatsapp: true }],
+      });
+      void router.navigate({ to: LEADS });
+      await user.click(await screen.findByTestId('confirm-accept'));
+      await waitFor(() => expect(screen.queryByTestId('lead-drawer')).toBeNull());
+
+      await act(() => router.navigate({ to: `${LEADS}/${ANAYA.id}` }));
+      await pressEditContact(user, await screen.findByTestId('lead-drawer'));
+      expect(await screen.findByTestId('contact-editor-mobile-1')).toHaveValue(
+        '98795 21035',
+      );
+    });
+
+    it('closes when another lead opens: no form of one person over the next', async () => {
+      const other = world.leads.find((lead) => lead.contactId !== ANAYA.contactId);
+      if (!other) throw new Error('no second lead');
+      people.contacts.push(contactRecord({ id: other.contactId, firstName: 'Other' }));
+      const user = userEvent.setup();
+      const { router } = renderLeadsRoutes(`${LEADS}/${other.id}?view=all`, LeadsPage);
+      await screen.findByTestId('lead-drawer');
+      await act(() => router.navigate({ to: `${LEADS}/${ANAYA.id}` }));
+      await waitFor(() => expect(fetchContact).toHaveBeenCalledWith(ANAYA.contactId));
+      await pressEditContact(user, await screen.findByTestId('lead-drawer'));
+      expect(await screen.findByTestId('contact-editor')).toBeInTheDocument();
+      await act(() => router.navigate({ to: `${LEADS}/${other.id}` }));
+      await closed();
+      expect(screen.getByTestId('lead-drawer')).toBeInTheDocument();
+    });
+
+    it('left after a failed save, takes its toast away and opens on the newest contact', async () => {
+      const { user, editor, drawer } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      colleagueSaves({ firstName: 'Ananya', name: 'Ananya Desai' });
+      vi.mocked(updateContact).mockRejectedValueOnce(stale());
+      await user.click(field(editor, 'done'));
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+      await user.click(field(editor, 'dismiss'));
+      await user.click(await screen.findByTestId('confirm-accept'));
+      await closed();
+      expect(notifyMock.dismiss).toHaveBeenCalledWith('contact-save-failed');
+
+      await pressEditContact(user, drawer);
+      const again = await screen.findByTestId('contact-editor');
+      expect(field(again, 'first-name')).toHaveValue('Ananya');
+      expect(field(again, 'last-name')).toHaveValue('Desai');
+    });
+  });
+
+  describe('turning the device with Edit contact open', () => {
+    const part = (name: string) => screen.getByTestId(`contact-editor-${name}`);
+
+    it('keeps the typing, the words in the box and the errors, both ways', async () => {
+      const { user } = await openContactEditor();
+      await user.type(part('last-name'), 'i');
+      await user.click(part('step-preferences-trigger'));
+      await user.click(part('custom'));
+      await user.type(part('custom-input'), '10:30');
+      await user.click(part('done'));
+      for (const tier of ['phone', 'desktop', 'phone'] as const) {
+        resizeTo(tier);
+        expect(part('custom-input')).toHaveValue('10:30');
+        expect(part('custom-input')).toBeInvalid();
+        expect(part('step-identity-peek')).toHaveTextContent('Desaii');
+      }
+      await user.clear(part('custom-input'));
+      await user.type(part('custom-input'), '10 30 only');
+      await user.click(part('done'));
+      await waitFor(() => expect(screen.queryByTestId('contact-editor')).toBeNull());
+      expect(people.contacts[0]).toMatchObject({
+        name: 'Anaya Desaii',
+        preferenceTags: ['10_30_only'],
+      });
+    });
+
+    it('keeps a save that runs, and one waiting for Retry', async () => {
+      const { user } = await openContactEditor();
+      await user.type(part('last-name'), 'i');
+      let fail = (_error: unknown) => {};
+      vi.mocked(updateContact).mockImplementationOnce(
+        () => new Promise((_, reject) => (fail = reject)),
+      );
+      await user.click(part('done'));
+      resizeTo('phone');
+      expect(part('done')).toBeDisabled();
+      await act(async () => fail(new HttpError('HTTP 0', 0, '/app/contacts', 'PATCH')));
+      expect(await screen.findByText('Not sure it was saved')).toBeInTheDocument();
+
+      resizeTo('desktop');
+      expect(notifyMock.dismiss).not.toHaveBeenCalled();
+      const options = notifyMock.error.mock.lastCall?.[1] as {
+        action: { onClick: () => void };
+      };
+      act(() => options.action.onClick());
+      await waitFor(() => expect(screen.queryByTestId('contact-editor')).toBeNull());
+      const [first, second] = vi.mocked(updateContact).mock.calls.map(([sent]) => sent);
+      expect(second).toEqual(first);
+      expect(people.contacts[0]?.name).toBe('Anaya Desaii');
+    });
+
+    it('keeps New lead’s new contact too', async () => {
+      const user = userEvent.setup();
+      renderLeadsRoutes(`${LEADS}/create`, LeadsPage);
+      await user.click(await screen.findByTestId('new-lead-new-contact'));
+      await user.click(screen.getByTestId('new-lead-contact-quick-add-more'));
+      await user.type(await screen.findByTestId('contact-editor-first-name'), 'Meera');
+      for (const tier of ['phone', 'desktop'] as const) {
+        resizeTo(tier);
+        expect(part('first-name')).toHaveValue('Meera');
+      }
+    });
   });
 
   it('resizes the chat with the arrow keys in the reading direction, double-click resets', async () => {

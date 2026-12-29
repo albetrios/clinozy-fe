@@ -1033,6 +1033,8 @@
     "whatsAppOff": "Not on WhatsApp · click to turn on",
     "removeNumber": "Remove number",
     "addNumber": "+ Add number",
+    "numberEmptied": "Type the 10-digit mobile, or press × to remove it",
+    "numbersMax": "At most {{max}} numbers · remove one",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@handle",
     "handleAria": "Instagram {{n}}",
@@ -1040,13 +1042,29 @@
     "removeHandleTitle": "Remove this handle",
     "handleRemoved": "Removed {{handle}}",
     "addHandle": "+ Add handle",
+    "handleEmptied": "Type the handle, or press × to remove it",
+    "handlesMax": "At most {{max}} handles · remove one",
     "defaultChannel": "Default channel",
     "defaultChannelHint": "· switches to the last channel used",
     "custom": "+ Custom",
     "customPlaceholder": "Type a preference",
     "customAria": "Custom preference",
+    "customCharacters": "Use English letters, numbers and spaces only",
+    "customLength": "Use {{min}} to {{max}} characters",
+    "preferencesMax": "At most {{max}} preferences · remove one",
     "done": "Done",
     "updated": "Contact updated · applies everywhere",
+    "other": {
+      "saved": "Someone else saved: {{value}}",
+      "savedName": "The saved name is now: {{value}}",
+      "noLastName": "Someone else removed the last name",
+      "primary": "Someone else set as primary: {{value}}"
+    },
+    "conflict": {
+      "changed": "Someone else saved this contact meanwhile. Reload brings in their changes and keeps what you typed.",
+      "sinceTry": "This contact changed after you opened it, maybe by your own earlier save. Reload brings in the changes and keeps what you typed.",
+      "landed": "Your earlier save went through. What you typed since is still here, so press Done to save it."
+    },
     "preferences": {
       "noCalls": "No calls",
       "sundaysOnly": "Sundays only",

@@ -1047,6 +1047,8 @@
     "whatsAppOff": "Não está no WhatsApp · clique para ativar",
     "removeNumber": "Remover número",
     "addNumber": "+ Adicionar número",
+    "numberEmptied": "Digite o celular de 10 dígitos ou toque em × para removê-lo",
+    "numbersMax": "No máximo {{max}} números · remova um",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@usuario",
     "handleAria": "Instagram {{n}}",
@@ -1054,13 +1056,29 @@
     "removeHandleTitle": "Remover este usuário",
     "handleRemoved": "{{handle}} removido",
     "addHandle": "+ Adicionar usuário",
+    "handleEmptied": "Digite o usuário ou toque em × para removê-lo",
+    "handlesMax": "No máximo {{max}} usuários · remova um",
     "defaultChannel": "Canal padrão",
     "defaultChannelHint": "· muda para o último canal usado",
     "custom": "+ Personalizada",
     "customPlaceholder": "Digite uma preferência",
     "customAria": "Preferência personalizada",
+    "customCharacters": "Use apenas letras inglesas, números e espaços",
+    "customLength": "Use de {{min}} a {{max}} caracteres",
+    "preferencesMax": "No máximo {{max}} preferências · remova uma",
     "done": "Concluído",
     "updated": "Contato atualizado · vale em todo lugar",
+    "other": {
+      "saved": "Outra pessoa salvou: {{value}}",
+      "savedName": "O nome salvo agora é: {{value}}",
+      "noLastName": "Outra pessoa removeu o sobrenome",
+      "primary": "Outra pessoa definiu como principal: {{value}}"
+    },
+    "conflict": {
+      "changed": "Outra pessoa salvou este contato nesse meio-tempo. Recarregar traz as alterações dela e mantém o que você digitou.",
+      "sinceTry": "Este contato mudou depois que você o abriu, talvez por um salvamento seu anterior. Recarregar traz as alterações e mantém o que você digitou.",
+      "landed": "Seu salvamento anterior foi concluído. O que você digitou depois continua aqui: toque em Concluído para salvar."
+    },
     "preferences": {
       "noCalls": "Sem ligações",
       "sundaysOnly": "Só aos domingos",

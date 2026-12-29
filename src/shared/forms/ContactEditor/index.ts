@@ -10,6 +10,7 @@ export {
   type ContactEditorPhone,
   type ContactEditorValue,
   contactFieldsOf,
+  contactProblemsOf,
   contactValueName,
   contactValueOf,
   customPreferenceLabel,
@@ -17,6 +18,7 @@ export {
   extraReachCount,
   isPresetPreference,
   primaryPhoneOf,
+  splitTypedName,
 } from './contact-editor-value.ts';
 export {
   ContactEditor,

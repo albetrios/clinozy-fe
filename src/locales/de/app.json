@@ -1033,6 +1033,8 @@
     "whatsAppOff": "Nicht auf WhatsApp · zum Einschalten klicken",
     "removeNumber": "Nummer entfernen",
     "addNumber": "+ Nummer hinzufügen",
+    "numberEmptied": "Geben Sie die 10-stellige Mobilnummer ein oder entfernen Sie sie mit ×",
+    "numbersMax": "Höchstens {{max}} Nummern · entfernen Sie eine",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@Benutzername",
     "handleAria": "Instagram {{n}}",
@@ -1040,13 +1042,29 @@
     "removeHandleTitle": "Diesen Benutzernamen entfernen",
     "handleRemoved": "{{handle}} entfernt",
     "addHandle": "+ Benutzernamen hinzufügen",
+    "handleEmptied": "Geben Sie den Benutzernamen ein oder entfernen Sie ihn mit ×",
+    "handlesMax": "Höchstens {{max}} Benutzernamen · entfernen Sie einen",
     "defaultChannel": "Standardkanal",
     "defaultChannelHint": "· wechselt zum zuletzt genutzten Kanal",
     "custom": "+ Eigene",
     "customPlaceholder": "Präferenz eingeben",
     "customAria": "Eigene Präferenz",
+    "customCharacters": "Nur englische Buchstaben, Ziffern und Leerzeichen verwenden",
+    "customLength": "{{min}} bis {{max}} Zeichen verwenden",
+    "preferencesMax": "Höchstens {{max}} Präferenzen · entfernen Sie eine",
     "done": "Fertig",
     "updated": "Kontakt aktualisiert · gilt überall",
+    "other": {
+      "saved": "Von jemand anderem gespeichert: {{value}}",
+      "savedName": "Der gespeicherte Name ist jetzt: {{value}}",
+      "noLastName": "Jemand anderes hat den Nachnamen entfernt",
+      "primary": "Von jemand anderem als Hauptnummer festgelegt: {{value}}"
+    },
+    "conflict": {
+      "changed": "Jemand anderes hat diesen Kontakt inzwischen gespeichert. Beim Neuladen werden diese Änderungen übernommen und Ihre Eingaben bleiben erhalten.",
+      "sinceTry": "Dieser Kontakt wurde geändert, nachdem Sie ihn geöffnet haben, vielleicht durch Ihr eigenes früheres Speichern. Beim Neuladen werden die Änderungen übernommen und Ihre Eingaben bleiben erhalten.",
+      "landed": "Ihr früheres Speichern war erfolgreich. Ihre späteren Eingaben sind noch da. Drücken Sie „Fertig“, um sie zu speichern."
+    },
     "preferences": {
       "noCalls": "Keine Anrufe",
       "sundaysOnly": "Nur sonntags",

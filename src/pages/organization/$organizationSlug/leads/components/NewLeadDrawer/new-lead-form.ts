@@ -9,6 +9,7 @@ import type { LeadFields } from '@/shared/api/app/leads-contracts.ts';
 import {
   type ContactEditorValue,
   contactFieldsOf,
+  contactProblemsOf,
   emptyContactValue,
 } from '@/shared/forms/ContactEditor/index.ts';
 import { type AppIcon, House, InstagramMark } from '@/shared/icons/index.ts';
@@ -119,16 +120,15 @@ export interface NewLeadInput {
 /**
  * What "Create lead" sends (`POST /app/leads`) — the picked person's `contact_id`, or the new
  * person's fields; `null` until a new person has a first name and a 10-digit mobile ("Add a
- * name and a 10-digit mobile").
+ * name and a 10-digit mobile"), and while any other number is not a full one.
  */
 export function newLeadInputOf(form: NewLeadForm): NewLeadInput | null {
   let person: LeadPersonInput;
   if (form.picked) {
     person = { contactId: form.picked.id };
   } else {
-    const contact = contactFieldsOf(form.contact);
-    if (!(contact.firstName && contact.phones.length > 0)) return null;
-    person = { contact };
+    if (contactProblemsOf(form.contact)) return null;
+    person = { contact: contactFieldsOf(form.contact) };
   }
   return {
     person,
