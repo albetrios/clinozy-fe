@@ -21,8 +21,9 @@ export interface ContactEditorPhone {
   digits: string;
   whatsapp: boolean;
   /**
-   * The number as saved, when the field could not type it — a landline: clinozy-be keeps any
-   * `+91` and ten digits. It stands while the row still shows it ({@link contactNumberOf}).
+   * The number as saved (E.164), on every row that came from the contact. It stands while the row
+   * still shows it, a landline the field could not type too ({@link contactNumberOf}); emptied, the
+   * row asks before the number goes. A row added here has none.
    */
   stored?: string;
 }
@@ -109,7 +110,7 @@ export function contactValueOf(contact: Contact): ContactEditorValue {
     phones: primaryFirst.map((entry) => ({
       digits: digitsOf(entry.phone),
       whatsapp: entry.isOnWhatsapp,
-      ...(toAppPhone(entry.phone) === null && { stored: entry.phone }),
+      stored: entry.phone,
     })),
     instagram: [...contact.instagramHandles],
     defaultChannel: contact.defaultChannel,
@@ -197,8 +198,11 @@ export function primaryPhoneOf(value: ContactEditorValue): string | null {
   return primary ? contactNumberOf(primary) : null;
 }
 
-/** What is wrong with a number's row: no main number, or digits that are no full mobile. */
-export type ContactPhoneProblem = 'needed' | AppPhoneProblem;
+/**
+ * What is wrong with a number's row: no main number, a saved number's row emptied, or digits that
+ * are no full mobile.
+ */
+export type ContactPhoneProblem = 'needed' | 'emptied' | AppPhoneProblem;
 
 /** What a contact cannot be saved with — every rule the editor checks at once. */
 export interface ContactProblems {
@@ -215,19 +219,23 @@ export interface ContactProblems {
 const filledCount = (rows: readonly string[]): number =>
   rows.filter((row) => row.trim() !== '').length;
 
-/** One row's problem: the main number is needed, an empty extra row is ignored. */
+/** One row's problem; only an empty row that was added here is ignored. */
 function phoneProblemOf(
   row: ContactEditorPhone,
   isPrimary: boolean,
 ): ContactPhoneProblem | null {
-  if (row.digits === '') return isPrimary ? 'needed' : null;
+  if (row.digits === '') {
+    if (isPrimary) return 'needed';
+    return row.stored === undefined ? null : 'emptied';
+  }
   return contactNumberOf(row) === null ? appPhoneProblem(row.digits) : null;
 }
 
 /**
  * Why a contact cannot be saved yet, or `null`. A number is never left out to make the rest fit:
  * every filled row must be a full mobile (or the saved number, untouched), an emptied main number
- * is asked for — another never takes its place unasked — and a list past its most is said.
+ * is asked for — another never takes its place unasked — a saved number goes only by its ×, and a
+ * list past its most is said.
  */
 export function contactProblemsOf(value: ContactEditorValue): ContactProblems | null {
   const problems: ContactProblems = {

@@ -1019,6 +1019,7 @@
     "whatsAppOff": "WhatsApp पर नहीं · चालू करने के लिए क्लिक करें",
     "removeNumber": "नंबर हटाएँ",
     "addNumber": "+ नंबर जोड़ें",
+    "numberEmptied": "10 अंकों का मोबाइल नंबर लिखें, या हटाने के लिए × दबाएँ",
     "numbersMax": "ज़्यादा से ज़्यादा {{max}} नंबर · एक हटाएँ",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@हैंडल",

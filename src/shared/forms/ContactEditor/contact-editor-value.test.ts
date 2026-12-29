@@ -92,8 +92,8 @@ describe('a contact read from the API', () => {
       firstName: 'Rhea',
       lastName: 'Shah',
       phones: [
-        { digits: '9825011241', whatsapp: true },
-        { digits: '9099055120', whatsapp: false },
+        { digits: '9825011241', whatsapp: true, stored: '+919825011241' },
+        { digits: '9099055120', whatsapp: false, stored: '+919099055120' },
       ],
       instagram: ['@rhea', '@rhea.skin'],
       defaultChannel: 'instagram',
@@ -351,6 +351,21 @@ describe('what stops Done', () => {
     const edited = { ...value, phones: [main!, { ...landline!, digits: '2812345679' }] };
     expect(contactProblemsOf(edited)).toMatchObject({ phones: [null, 'start'] });
     expect(contactFieldsOf(edited).phones[1]?.phone).toBe('+912812345679');
+  });
+
+  it('asks about a saved number whose row was emptied; a row added here and left empty is ignored', () => {
+    const value = contactValueOf(RHEA);
+    const [main, second] = value.phones;
+    const emptied = { ...second!, digits: '' };
+    const added = { digits: '', whatsapp: true };
+    expect(
+      contactProblemsOf({ ...value, phones: [main!, emptied, added] }),
+    ).toMatchObject({ phones: [null, 'emptied', null] });
+    // Removed with the ×, it is no question.
+    expect(contactProblemsOf({ ...value, phones: [main!, added] })).toBeNull();
+    expect(
+      contactProblemsOf({ ...value, phones: [{ ...main!, digits: '' }] }),
+    ).toMatchObject({ phones: ['needed'] });
   });
 
   it('is a missing first name', () => {

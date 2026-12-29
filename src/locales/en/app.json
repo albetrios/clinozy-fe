@@ -1019,6 +1019,7 @@
     "whatsAppOff": "Not on WhatsApp · click to turn on",
     "removeNumber": "Remove number",
     "addNumber": "+ Add number",
+    "numberEmptied": "Type the 10-digit mobile, or press × to remove it",
     "numbersMax": "At most {{max}} numbers · remove one",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@handle",

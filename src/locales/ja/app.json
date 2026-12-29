@@ -1006,6 +1006,7 @@
     "whatsAppOff": "WhatsApp なし · クリックでオン",
     "removeNumber": "番号を削除",
     "addNumber": "+ 番号を追加",
+    "numberEmptied": "10 桁の携帯番号を入力するか、× で削除してください",
     "numbersMax": "番号は{{max}}件までです · 1件削除してください",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@ユーザー名",

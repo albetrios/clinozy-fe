@@ -79,6 +79,15 @@ describe('two edits of one contact, joined', () => {
     ).toEqual(['9825011241', '9099055120', '9898012345']);
   });
 
+  it('counts every number the colleague saved as saved, one typed here too', () => {
+    const saved = (row: ContactEditorPhone) => ({ ...row, stored: `+91${row.digits}` });
+    const joined = join(
+      { phones: [MAIN, SECOND, NEW_HERE] },
+      { phones: [saved(MAIN), saved(SECOND), saved(NEW_HERE), saved(NEW_THERE)] },
+    );
+    expect(joined.phones).toEqual([MAIN, SECOND, NEW_HERE, NEW_THERE].map(saved));
+  });
+
   it('keeps a number edited here, and the one the colleague made of it', () => {
     const joined = join({ phones: [NEW_HERE, SECOND] }, { phones: [NEW_THERE, SECOND] });
     expect(digits(joined)).toEqual(['9898012345', '9099055120', '9712300001']);

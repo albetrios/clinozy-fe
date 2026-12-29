@@ -1032,6 +1032,7 @@
     "whatsAppOff": "Non su WhatsApp · fai clic per attivare",
     "removeNumber": "Rimuovi numero",
     "addNumber": "+ Aggiungi numero",
+    "numberEmptied": "Scrivi il cellulare di 10 cifre o premi × per rimuoverlo",
     "numbersMax": "Al massimo {{max}} numeri · rimuovine uno",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@nomeutente",

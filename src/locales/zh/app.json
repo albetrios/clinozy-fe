@@ -1006,6 +1006,7 @@
     "whatsAppOff": "未使用 WhatsApp · 点击开启",
     "removeNumber": "移除号码",
     "addNumber": "+ 添加号码",
+    "numberEmptied": "请输入 10 位手机号，或按 × 移除",
     "numbersMax": "最多 {{max}} 个号码 · 请移除一个",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@账号",

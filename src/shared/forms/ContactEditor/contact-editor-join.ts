@@ -54,13 +54,16 @@ function joinPhones(edits: ListEdits<ContactEditorPhone>): ContactEditorPhone[] 
     const [was, here, there] = [base, mine, theirs].map((side) =>
       rowIn(side, row.digits),
     );
-    if (!(was && here && there)) return row;
+    if (!there) return row;
+    // Typed here too, a number the other side saved is a saved one now.
+    const saved = there.stored === undefined ? row : { ...row, stored: there.stored };
+    if (!(was && here)) return saved;
     const whatsapp = joinField({
       base: was.whatsapp,
       mine: here.whatsapp,
       theirs: there.whatsapp,
     });
-    return { ...row, whatsapp };
+    return { ...saved, whatsapp };
   });
   // Each side removed the other's last number: the row asks for one.
   if (rows.length === 0) return [{ digits: '', whatsapp: true }];

@@ -424,6 +424,31 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
     ]);
   });
 
+  it('never deletes a saved second number by its empty row: Done asks, × removes', async () => {
+    const [main] = contactRecord().phones;
+    const second = { phone: '+919099055120', isPrimary: false, isOnWhatsapp: true };
+    Object.assign(people, { contacts: [contactRecord({ phones: [main!, second] })] });
+    const { user, editor } = await openContactEditor();
+    await user.click(within(editor).getByTestId('contact-editor-add-number'));
+    const saved = within(editor).getByRole('textbox', { name: 'Mobile 2' });
+    await user.clear(saved);
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    expect(saved).toHaveFocus();
+    expect(saved).toHaveAccessibleDescription(
+      'Type the 10-digit mobile, or press × to remove it',
+    );
+    // The row added here and never filled is no question.
+    expect(within(editor).getByRole('textbox', { name: 'Mobile 3' })).toBeValid();
+    expect(updateContact).not.toHaveBeenCalled();
+
+    await user.click(within(editor).getByTestId('contact-editor-remove-number-2'));
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(people.contacts[0]?.phones).toEqual([
+      expect.objectContaining({ phone: '+919879521034' }),
+    ]);
+  });
+
   it('keeps a saved landline as it is when only the name changes', async () => {
     const [main] = contactRecord().phones;
     const landline = { phone: '+912812345678', isPrimary: false, isOnWhatsapp: false };

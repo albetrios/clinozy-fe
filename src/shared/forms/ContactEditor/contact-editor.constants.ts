@@ -84,6 +84,8 @@ export const CONTACT_EDITOR_KEYS = {
   problems: {
     firstName: 'contactPick.quickAdd.addName',
     needed: 'contactPick.quickAdd.needMobile',
+    /** A saved number's row, emptied. */
+    emptied: 'contactEditor.numberEmptied',
     length: 'contactPick.quickAdd.mobileDigits',
     start: 'contactPick.quickAdd.mobileStart',
   },
