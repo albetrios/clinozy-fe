@@ -115,19 +115,23 @@ describe('AppointmentsPage', () => {
 });
 
 describe('AppointmentsPage — the Month’s end on a phone (24-b)', () => {
-  // jsdom has no layout: what the month leaves free, by the variables the bottom stack publishes.
-  it('ends above a showing notice, and above the tab bar and cookie card once it scrolls', async () => {
-    renderAppointmentsRoutes(`${APPOINTMENTS_PAGE}?view=month`, AppointmentsPage);
-    const page = await screen.findByTestId('appointments-page');
-    expect(page).toHaveClass('max-md:min-h-auto', 'max-md:mb-(--floating-notice-height)');
-    expect(page.className).toMatch(/max-sm:after:h-\[[^\]]*--floating-bottom-offset/);
-    expect(page.className).toMatch(/max-sm:after:h-\[[^\]]*--consent-card-height/);
-  });
-
-  it('leaves the other views as they were', async () => {
+  // The geometry itself is `appointments-month.css`, keyed on these marks.
+  it('marks its room and panel in Month alone', async () => {
+    const month = renderAppointmentsRoutes(
+      `${APPOINTMENTS_PAGE}?view=month`,
+      AppointmentsPage,
+    );
+    expect(await screen.findByTestId('appointments-page')).toHaveAttribute(
+      'data-month',
+      'room',
+    );
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-month', 'panel');
+    month.unmount();
     renderAppointmentsRoutes(`${APPOINTMENTS_PAGE}?view=day`, AppointmentsPage);
-    const page = await screen.findByTestId('appointments-page');
-    expect(page.className).toBe('bg-canvas flex min-h-0 flex-1 flex-col');
+    expect(await screen.findByTestId('appointments-page')).not.toHaveAttribute(
+      'data-month',
+    );
+    expect(screen.getByRole('tabpanel')).not.toHaveAttribute('data-month');
   });
 });
 

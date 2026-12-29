@@ -1,3 +1,5 @@
+import './appointments-month.css';
+
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -69,12 +71,15 @@ function MonthCell({
   const day = localDateOf(date);
   const shown = rows.slice(0, fit);
   const more = rows.length - shown.length;
+  const phoneMark = tight ? 'tight' : 'phone';
+  const moreMark = phone ? phoneMark : undefined;
   const moreWords = t(APPOINTMENTS_KEYS.calendar.more, { count: more });
   const isToday = date === today;
   return (
     <div
       ref={cellRef}
       data-testid={APPOINTMENTS_TEST_IDS.monthCell}
+      data-month-cell={tight ? 'tight' : undefined}
       data-date={date}
       className={cn(
         'relative flex min-w-0 flex-1 flex-col gap-1 overflow-hidden rounded-lg border p-1.5 transition-colors',
@@ -82,8 +87,6 @@ function MonthCell({
           ? 'border-primary bg-canvas'
           : 'border-border bg-card hover:border-muted-foreground',
         date < today && 'opacity-62',
-        // What the 34px of its date and pill leave, in thirds: above, between, below.
-        tight && 'justify-between gap-0 px-1 py-[clamp(1px,(100cqh-34px)/3,6px)]',
       )}
     >
       <button
@@ -131,14 +134,14 @@ function MonthCell({
               type="button"
               data-slot="pill"
               data-testid={APPOINTMENTS_TEST_IDS.monthMore}
+              // Tapped at 24px on a phone, drawn smaller (`appointments-month.css`).
+              data-month-more={moreMark}
               aria-haspopup="dialog"
               aria-label={phone ? moreWords : undefined}
               className={cn(
                 'border-border bg-card text-foreground-soft hover:bg-muted text-micro relative h-5 flex-none self-start rounded-full border px-2 font-medium whitespace-nowrap transition-colors',
-                // Drawn small, tapped at 24px (WCAG 2.5.8): the day's own button lies around it.
-                phone &&
-                  "self-stretch px-0 text-center tabular-nums after:absolute after:inset-x-0 after:-inset-y-[3px] after:content-['']",
-                tight && 'h-4 leading-none after:-inset-y-[5px]',
+                phone && 'self-stretch px-0 text-center tabular-nums',
+                tight && 'h-4 leading-none',
               )}
             >
               {phone ? <bdi dir="ltr">{`+${String(more)}`}</bdi> : moreWords}
@@ -155,11 +158,7 @@ function MonthCell({
  * seven equal columns, gap 4px, the rows filling the card's height — the same
  * grid on a phone. Each cell fits as many single-line chips as its height
  * holds (`monthFit`, measured), the rest behind "+<n> more"; a cell opens its
- * day in Day. On a phone a row keeps at least 34px — six weeks on a 320 × 568
- * phone — and 64px on a low screen (a phone on its side): the board grows past
- * the screen then, and the page scrolls. From `md` a low window scrolls the board
- * in its card. The cells' content never sets a row's
- * height (size containment), as what they show follows from it.
+ * day in Day. What a phone and a low window change is in `appointments-month.css`.
  */
 export function AppointmentsMonth() {
   const { prefs } = useLocaleFormat();
@@ -175,8 +174,11 @@ export function AppointmentsMonth() {
   const rowsOf = (date: string) => read.rows.filter((row) => row.date === date);
 
   return (
-    <CalendarCard view="month" className="max-md:min-h-auto max-md:overflow-clip">
-      <div className="md:low:overflow-y-auto flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-3 max-md:min-h-auto max-md:overflow-clip">
+    <CalendarCard view="month">
+      <div
+        data-month="board"
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-3"
+      >
         <div
           aria-hidden="true"
           className="text-micro text-muted-foreground grid grid-cols-7 gap-1 px-1"
@@ -185,7 +187,10 @@ export function AppointmentsMonth() {
             <span key={date}>{headers[localDateOf(date).getDay()]}</span>
           ))}
         </div>
-        <div className="low:auto-rows-[minmax(4rem,1fr)] md:low:min-h-auto grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] grid-cols-7 gap-1 max-md:min-h-auto max-md:auto-rows-[minmax(2.125rem,1fr)]">
+        <div
+          data-month="days"
+          className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] grid-cols-7 gap-1"
+        >
           {cells.map((date, index) => {
             const measure = index === 0 ? measureCell : undefined;
             if (!date) {
@@ -198,7 +203,8 @@ export function AppointmentsMonth() {
               <div
                 key={date}
                 ref={measure}
-                className="[container-type:size] flex min-h-0 min-w-0"
+                data-month="day"
+                className="flex min-h-0 min-w-0"
               >
                 <MonthCell
                   date={date}
