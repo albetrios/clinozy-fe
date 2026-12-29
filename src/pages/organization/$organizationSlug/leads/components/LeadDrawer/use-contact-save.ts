@@ -137,6 +137,11 @@ export function useContactSave({
       onClose();
     } catch (error) {
       failed.current = true;
+      // Known to be old from here on, however the form is left; not read under the open typing.
+      void queryClient.invalidateQueries({
+        queryKey: contactQueryKeys.one(organizationId, contact.id),
+        refetchType: 'none',
+      });
       if (isOutcomeUnknown(error)) unanswered.current.push(value);
       const said = attempt.fail(error, {
         retry: () => doneRef.current?.(),

@@ -840,6 +840,46 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       expect(await screen.findByTestId('contact-editor-first-name')).toHaveValue('Anaya');
     });
 
+    it('left for the list after a lost save, opens on a fresh read too', async () => {
+      const user = userEvent.setup();
+      const { drawer, router } = await openAnaya();
+      await pressEditContact(user, drawer);
+      const editor = await screen.findByTestId('contact-editor');
+      await user.type(field(editor, 'mobile-1'), '{Backspace}5');
+      vi.mocked(updateContact).mockRejectedValueOnce(lost());
+      await user.click(field(editor, 'done'));
+      await within(editor).findByText('Not sure it was saved');
+      // The lost save had landed after all.
+      colleagueSaves({
+        phones: [{ phone: '+919879521035', isPrimary: true, isOnWhatsapp: true }],
+      });
+      void router.navigate({ to: LEADS });
+      await user.click(await screen.findByTestId('confirm-accept'));
+      await waitFor(() => expect(screen.queryByTestId('lead-drawer')).toBeNull());
+
+      await act(() => router.navigate({ to: `${LEADS}/${ANAYA.id}` }));
+      await pressEditContact(user, await screen.findByTestId('lead-drawer'));
+      expect(await screen.findByTestId('contact-editor-mobile-1')).toHaveValue(
+        '98795 21035',
+      );
+    });
+
+    it('closes when another lead opens: no form of one person over the next', async () => {
+      const other = world.leads.find((lead) => lead.contactId !== ANAYA.contactId);
+      if (!other) throw new Error('no second lead');
+      people.contacts.push(contactRecord({ id: other.contactId, firstName: 'Other' }));
+      const user = userEvent.setup();
+      const { router } = renderLeadsRoutes(`${LEADS}/${other.id}?view=all`, LeadsPage);
+      await screen.findByTestId('lead-drawer');
+      await act(() => router.navigate({ to: `${LEADS}/${ANAYA.id}` }));
+      await waitFor(() => expect(fetchContact).toHaveBeenCalledWith(ANAYA.contactId));
+      await pressEditContact(user, await screen.findByTestId('lead-drawer'));
+      expect(await screen.findByTestId('contact-editor')).toBeInTheDocument();
+      await act(() => router.navigate({ to: `${LEADS}/${other.id}` }));
+      await closed();
+      expect(screen.getByTestId('lead-drawer')).toBeInTheDocument();
+    });
+
     it('left after a failed save, takes its toast away and opens on the newest contact', async () => {
       const { user, editor, drawer } = await openContactEditor();
       await user.type(field(editor, 'last-name'), 'i');
