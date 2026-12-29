@@ -14,6 +14,7 @@ import {
   restoreOffering,
 } from '@/shared/api/app/offerings-api.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { previewPreset } from '@/tests/utils/app-preset-codes.ts';
 
@@ -320,17 +321,33 @@ describe('the Offerings tab on clinozy-be (KICKOFF §6.11)', () => {
     expect(notifyMock.success).toHaveBeenCalledWith('2 rows exported as CSV');
   });
 
-  it('shows a first read that fails in place, with Retry', async () => {
+  it('says inside the table that a first read failed, with "Try again"', async () => {
     const user = userEvent.setup();
     vi.mocked(fetchAllOfferings).mockRejectedValueOnce(new Error('connection dropped'));
     renderOfferingsRoutes(OFFERINGS_URL);
     expect(await screen.findByTestId('retry-error')).toHaveTextContent(
       'Could not load data.',
     );
+    expect(screen.getByTestId('offerings-table')).toContainElement(
+      screen.getByRole('alert'),
+    );
     // Nothing read yet: no "Showing the last copy" toast.
     expect(notifyMock.error).not.toHaveBeenCalled();
     await user.click(screen.getByTestId('retry-button'));
     await waitFor(() => expect(rows()).toHaveLength(6));
+  });
+
+  it('says a refused read is not open to the role, with nothing to try again', async () => {
+    vi.mocked(fetchAllOfferings).mockRejectedValueOnce(
+      new HttpError('HTTP 403', 403, '/api/v1/app/offerings', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
+    );
+    renderOfferingsRoutes(OFFERINGS_URL);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This page isn’t open to your role');
+    expect(within(alert).queryByRole('button')).toBeNull();
+    expect(notifyMock.error).not.toHaveBeenCalled();
   });
 
   it('keeps the last copy on a later failed read and toasts Retry for 9s', async () => {

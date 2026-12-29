@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import type { AppAction } from '@/shared/api/app/access-contracts.ts';
 import type { Section } from '@/shared/api/app/app-schema.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
@@ -28,6 +29,8 @@ export type RoomDialogRoute<T, TPrefill> =
       action: string;
       id: string;
       record: T | undefined;
+      /** The record could not be read: the drawer shows it in place, with "Try again". */
+      failure: LoadFailure | null;
     };
 
 /** The dialog, and how it closes: back to the tab with the list's own params. */
@@ -75,7 +78,7 @@ function listRouteOf(pathname: string, tabActions: readonly string[]) {
 function recordRouteOf<T, TPrefill>(
   pathname: string,
   id: string,
-  drawer: { isOpen: boolean; record: T | undefined },
+  drawer: { isOpen: boolean; record: T | undefined; failure: LoadFailure | null },
 ): RoomDialogRoute<T, TPrefill> {
   if (!drawer.isOpen) return { kind: 'none' };
   const after = pathname.split(`/${id}`)[1] ?? '';
@@ -84,6 +87,7 @@ function recordRouteOf<T, TPrefill>(
     action: after.replace(/(?:^\/)|(?:\/$)/g, ''),
     id,
     record: drawer.record,
+    failure: drawer.failure,
   };
 }
 

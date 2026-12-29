@@ -31,4 +31,41 @@ describe('RecordDrawerPending', () => {
     await user.click(within(panel).getByTestId('offering-drawer-dismiss'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('says why in the skeleton’s place when the record cannot be read (bug 83)', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const onRetry = vi.fn();
+    const props = {
+      open: true,
+      onClose: vi.fn(),
+      title: 'Edit medicine',
+      recordLabel: 'Medicine',
+      testId: 'medicine-drawer',
+    };
+    const { unmount } = renderWithProviders(
+      <RecordDrawerPending
+        {...props}
+        failure={{ message: 'Could not load data.', onRetry }}
+      />,
+    );
+    const panel = await screen.findByTestId('medicine-drawer');
+    expect(within(panel).getByRole('alert')).toHaveTextContent('Could not load data.');
+    expect(within(panel).queryByTestId('medicine-drawer-skeleton')).toBeNull();
+    expect(await axeForDialog(panel)).toHaveNoViolations();
+    await user.click(within(panel).getByTestId('retry-button'));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    // A member without access has nothing to try again.
+    unmount();
+    renderWithProviders(
+      <RecordDrawerPending
+        {...props}
+        failure={{ message: 'This page isn’t open to your role' }}
+      />,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This page isn’t open to your role',
+    );
+    expect(screen.queryByTestId('retry-button')).toBeNull();
+  });
 });

@@ -6,6 +6,7 @@ import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
 import { fetchTeamDirectory } from '@/shared/api/app/directory-api.ts';
 import type * as LeadsApiModule from '@/shared/api/app/leads-api.ts';
 import { listLeads } from '@/shared/api/app/leads-api.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import type * as MyMembershipModule from '@/shared/tenancy/my-membership.ts';
 import { findMyMembershipId } from '@/shared/tenancy/my-membership.ts';
@@ -133,6 +134,22 @@ describe('useLeadsList', () => {
     expect(state().list.rows).toEqual([]);
     expect(listLeads).not.toHaveBeenCalled();
     expect(state().unreplied).toBe(0);
+  });
+
+  it('says why when the membership could not be read, and Try again reads Mine (bug 75)', async () => {
+    // As the fetch client gives up: the query asks no second time.
+    vi.mocked(findMyMembershipId).mockRejectedValueOnce(
+      new HttpError('HTTP 500', 500, '/x', 'GET'),
+    );
+    renderLeadsRoutes(LEADS, Probe);
+    await waitFor(() => expect(state().list.failure).not.toBeNull());
+    expect(state().loading).toBe(false);
+    expect(listLeads).not.toHaveBeenCalled();
+
+    act(() => state().list.failure?.onRetry?.());
+    await answerMembership();
+    await waitFor(() => expect(state().list.rows).toHaveLength(1));
+    expect(state().list.failure).toBeNull();
   });
 
   it('reads All at once, without waiting for the membership', async () => {

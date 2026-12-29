@@ -1,5 +1,5 @@
 import { type ColumnDef, useTable } from '@tanstack/react-table';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -8,6 +8,7 @@ import {
   type DataTableFeatures,
   dataTableFeatures,
 } from '@/shared/components/DataTable/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -59,7 +60,15 @@ const VISITS: Visit[] = [
 ];
 
 /** A two-column table as the sections build theirs: When, and the doctor's pill folding to nothing. */
-function VisitsProbe({ rows, loading = false }: { rows: Visit[]; loading?: boolean }) {
+function VisitsProbe({
+  rows,
+  loading = false,
+  failure = null,
+}: {
+  rows: Visit[];
+  loading?: boolean;
+  failure?: LoadFailure | null;
+}) {
   const columns: ColumnDef<DataTableFeatures, Visit>[] = [
     {
       id: 'when',
@@ -90,6 +99,7 @@ function VisitsProbe({ rows, loading = false }: { rows: Visit[]; loading?: boole
       section="visits"
       table={table}
       loading={loading}
+      failure={failure}
       countLabel={rows.length ? `${rows.length} appointments` : undefined}
       minWidth={760}
       rowTone={(row) => (row.doctor ? 'sky' : undefined)}
@@ -106,6 +116,20 @@ afterEach(() => {
 });
 
 describe('PatientSectionTable (KICKOFF §6.6 Section tables)', () => {
+  it('says why the section could not be read in the empty state’s place, the header kept', async () => {
+    const onRetry = vi.fn();
+    renderInPatientFile(
+      <VisitsProbe rows={[]} failure={{ message: 'Could not load data.', onRetry }} />,
+    );
+    const table = await screen.findByTestId('patient-visits-table');
+    const alert = within(table).getByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(within(table).getByRole('columnheader', { name: 'When' })).toBeInTheDocument();
+    expect(screen.queryByText('No appointments yet')).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
   it('lists the rows with the count and "All appointments loaded"', async () => {
     const { container } = renderInPatientFile(<VisitsProbe rows={VISITS} />, {
       role: 'admin',

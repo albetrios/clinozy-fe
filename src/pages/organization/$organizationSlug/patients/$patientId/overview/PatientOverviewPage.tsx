@@ -2,7 +2,6 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationLead } from '@/lib/routes/leads-builders.ts';
 import {
   organizationCheckInEdit,
@@ -80,8 +79,8 @@ const CLINICAL_EMPTY_ICONS: Readonly<Record<ClinicalField, AppIcon>> = {
  * collapsed at first. Each chip is a clinical note (api-integration §5.4):
  * Patients edit adds one per chip and removes one with "<chip> removed" and
  * Undo (Q24), and logs feedback; the check-in and review drawers open over
- * this section by their routes. The notes' failed read stands in for the
- * four cards, with Retry.
+ * this section by their routes. Notes that cannot be read say why in the four
+ * cards' place, with "Try again".
  */
 export function PatientOverviewPage() {
   const { t } = useTranslation(CLINICAL_NS);
@@ -121,12 +120,9 @@ export function PatientOverviewPage() {
   return (
     <PatientSection section="overview" data-testid={manifest.testId}>
       <div className="@container grid grid-cols-12 gap-2.5 px-(--table-pad-x) pt-3 pb-(--table-pad-x)">
-        {lists.isError ? (
+        {lists.failure ? (
           <div data-slot="card" className="bg-card col-span-12 rounded-xl border">
-            <RetryError
-              message={t(ERRORS_KEYS.frontend.query.loadFailed, { ns: ERRORS_NS })}
-              onRetry={lists.retry}
-            />
+            <RetryError {...lists.failure} />
           </div>
         ) : (
           CLINICAL_LISTS.map(({ field, tone }) => (
@@ -147,12 +143,9 @@ export function PatientOverviewPage() {
           ))
         )}
         <div className="col-span-12 flex min-w-0 flex-col gap-2.5">
-          {plan.status === 'error' ? (
+          {plan.failure ? (
             <div data-slot="card" className="bg-card rounded-xl border">
-              <RetryError
-                message={t(ERRORS_KEYS.frontend.query.loadFailed, { ns: ERRORS_NS })}
-                onRetry={plan.retry}
-              />
+              <RetryError {...plan.failure} />
             </div>
           ) : null}
           {plan.props ? (

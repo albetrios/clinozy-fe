@@ -64,6 +64,13 @@ describe('TodayGreeting (KICKOFF §6.2 Greeting row)', () => {
     );
   });
 
+  it('claims no number while the floor could not be read', async () => {
+    renderGreeting({ counts: null });
+    expect((await screen.findByTestId('today-pulse')).textContent).toMatch(
+      /^— in clinic · — waiting · — arriving · Sat/,
+    );
+  });
+
   it('offers "New booking" with Leads Create and "Walk-in" with Appointments Create', async () => {
     const user = userEvent.setup();
     const onNewBooking = vi.fn();

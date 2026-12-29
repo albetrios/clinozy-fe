@@ -1,1 +1,1 @@
-export { useMyMembershipId } from './useMyMembership.ts';
+export { useMyMembership, useMyMembershipId } from './useMyMembership.ts';

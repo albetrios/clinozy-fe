@@ -11,7 +11,8 @@ The route stays reachable for a viewer: without `offering:update` the drawer is 
 ("View only · your role can’t change this"), and without `offering:delete` it has no Delete.
 An id that names no offering (a stale link, a deleted offering — the API's 404 — or no public
 id at all, never sent to the API) goes back to the list in place with "Offering not found · it
-may have been deleted" (`S:115`). The drawer is the room's `OfferingDrawer`
+may have been deleted" (`S:115`); one that cannot be read says why in the drawer, with "Try again".
+The drawer is the room's `OfferingDrawer`
 (`../../components/OfferingDrawer/`), opened by the page through
 `../../hooks/useOfferingsDialogRoute/`; saving, deleting or closing it returns to the list with
 the list's own params.

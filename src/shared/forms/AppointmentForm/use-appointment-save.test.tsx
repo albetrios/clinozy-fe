@@ -115,6 +115,7 @@ describe('saveProblem — the checks before the request (appointments.md:249)', 
     const saved = {
       date: APPOINTMENT_TODAY,
       time: '08:30',
+      branchId: null,
       status: 'checked_in' as const,
     };
     expect(saveProblem('edit', past, saved, now)).toBeNull();

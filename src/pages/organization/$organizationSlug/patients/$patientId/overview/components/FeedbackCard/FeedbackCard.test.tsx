@@ -23,6 +23,7 @@ import {
 } from '@/shared/components/ConfirmDialog/confirm-dialog.constants.ts';
 import type * as MyMembershipModule from '@/shared/tenancy/my-membership.ts';
 import { appointmentRow, DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 import { patientFile, TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
 
 import {
@@ -243,7 +244,9 @@ describe('FeedbackCard (KICKOFF §6.6 Feedback)', () => {
     expect(card).toHaveTextContent('7/10 ▲ 2');
     // A check-in's sub line is the server's words; a review's visit, from her bookings.
     expect(card).toHaveTextContent('After LHR Full Face');
-    await waitFor(() => expect(card).toHaveTextContent('Hydrafacial · Appt #2790'));
+    await waitFor(() =>
+      expect(card).toHaveTextContent(`Hydrafacial · Appt ${lri('#2790')}`),
+    );
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -372,12 +375,13 @@ describe('FeedbackCard (KICKOFF §6.6 Feedback)', () => {
     expect(onLog).toHaveBeenCalledOnce();
   });
 
-  it('says so, with Retry, when the cards cannot be read', async () => {
+  it('says why the cards cannot be read, never "No feedback yet", and tries again', async () => {
     vi.mocked(listPatientFeedback).mockRejectedValueOnce(new Error('offline'));
     const { user, card } = await openCard();
-    const failed = await within(card).findByTestId(`${ID}-error`);
-    expect(failed).toHaveTextContent('Feedback unavailable');
-    await user.click(within(failed).getByRole('button', { name: 'Retry' }));
+    const failed = await within(card).findByRole('alert');
+    expect(failed).toHaveTextContent('Could not load data.');
+    expect(within(card).queryByTestId(`${ID}-empty`)).toBeNull();
+    await user.click(within(failed).getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(items()).toHaveLength(3));
   });
 

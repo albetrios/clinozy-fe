@@ -12,8 +12,8 @@ import {
 } from '@/shared/api/app/appointments-api.ts';
 import type { AppointmentListParams } from '@/shared/api/app/appointments-contracts.ts';
 import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
-import { saveMyPreferences } from '@/shared/api/app/preferences-api.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
@@ -29,6 +29,7 @@ import {
   deferred,
   KABIR_BOOKING,
   MEERA_BOOKING,
+  pickTestBranch,
   RIYA_BOOKING,
   seededAppointmentsWorld,
 } from '../../__tests__/integration/appointments-test-data.ts';
@@ -172,7 +173,7 @@ describe('AppointmentsAgenda — the read (KICKOFF §6.4 Agenda)', () => {
   });
 
   it('hands the read the URL’s filters — one doctor — and the header’s branches', async () => {
-    await saveMyPreferences({ branchFilter: [TEST_BRANCH_ID] });
+    await pickTestBranch();
     renderAppointmentsRoutes(
       `${PAGE}?status=all&doctor=${DOCTOR_NISHA.id}&q=riya&created=last_7`,
       Agenda,
@@ -242,15 +243,51 @@ describe('AppointmentsAgenda — the read (KICKOFF §6.4 Agenda)', () => {
     );
   });
 
-  it('keeps the rows and toasts "Couldn’t load this list" with Retry when a read fails', async () => {
+  it('says in place that a first read failed, never "No appointments here", and tries again', async () => {
     vi.mocked(listAppointments).mockRejectedValueOnce(new Error('connection dropped'));
     renderAppointmentsRoutes(PAGE, Agenda);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('appointments-empty')).toBeNull();
+    // The card and its header stay; nothing says it a second time.
+    expect(within(screen.getByTestId('appointments-table')).getByRole('alert')).toBe(
+      alert,
+    );
+    expect(notify.error).not.toHaveBeenCalled();
+
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await rows()).toHaveLength(5);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the rows and toasts "Couldn’t load this list" with Retry when a later read fails', async () => {
+    const { queryClient } = renderAppointmentsRoutes(PAGE, Agenda);
+    await rows();
+    vi.mocked(listAppointments).mockRejectedValueOnce(new Error('connection dropped'));
+    await act(() => queryClient.invalidateQueries());
     await waitFor(() =>
       expect(notify.error).toHaveBeenCalledWith(
         'Couldn’t load this list · connection dropped. Showing the last copy.',
         expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
       ),
     );
+    expect(rowNames()).toHaveLength(5);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says a refused read is not open to the role, with nothing to try again', async () => {
+    vi.mocked(listAppointments).mockRejectedValue(
+      new HttpError('HTTP 403', 403, '/api/v1/app/appointments', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
+    );
+    renderAppointmentsRoutes(PAGE, Agenda);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This page isn’t open to your role');
+    expect(within(alert).queryByRole('button')).toBeNull();
+    expect(notify.error).not.toHaveBeenCalled();
   });
 });
 
@@ -301,7 +338,7 @@ describe('AppointmentsAgenda — the day headers', () => {
   });
 
   it('counts within the doctor and the branches the view keeps to', async () => {
-    await saveMyPreferences({ branchFilter: [TEST_BRANCH_ID] });
+    await pickTestBranch();
     renderAppointmentsRoutes(`${PAGE}?doctor=${DOCTOR_NISHA.id}`, Agenda);
     await rows();
     await waitFor(() =>

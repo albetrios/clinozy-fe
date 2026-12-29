@@ -19,7 +19,6 @@ import {
 import {
   beforeAnythingSaved,
   type HttpError,
-  isClientRefusal,
   isHttpError,
 } from '@/shared/errors/HttpError.ts';
 
@@ -95,11 +94,12 @@ export const queryClient = new QueryClient({
     queries: {
       staleTime: HTTP.STALE_TIME,
       retry: (failureCount, error) => {
-        // Don't retry 401s — handled by fetch client
-        if (isUnauthorized(error)) return false;
-        // Nor any other 4xx: no access, not found, a filter the API refuses — asking
-        // again gets the same answer (a 429 already waited once inside apiClient).
-        if (isClientRefusal(error)) return false;
+        // The fetch client has the one retry budget (`nextRetryDelay`): an error it answers —
+        // a 5xx or a dropped connection it asked again for, a 401 whose refresh was refused or
+        // got no answer, a refusal that would only repeat — is final. A read sent as a POST,
+        // which it never repeats, sets a `retry` of its own (`useInvoicePreview`). Asking again here multiplied the two (twelve
+        // requests, ~27 s) while the screen still looked like it was loading (bug 75).
+        if (isHttpError(error)) return false;
         return failureCount < 2;
       },
       refetchOnWindowFocus: false,

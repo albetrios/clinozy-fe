@@ -15,6 +15,7 @@ vi.mock('../shared/stock-records-api.ts', async (importOriginal) => ({
 }));
 import i18n from '@/lib/i18n/i18n.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 import { stockItemRow, stockMovementRow } from '@/tests/utils/stock-doubles.ts';
 
 import {
@@ -144,7 +145,7 @@ describe('MovementsPage (clinic-stock.md:57–71)', () => {
     expect(rows()[1]).toHaveTextContent('− 0.5 tube');
     // A receipt names its purchase and its bill.
     expect(rows()[2]).toHaveTextContent(
-      word(STOCK_KEYS.movements.purchaseBill, { seq: 16, billNo: 'INV-221' }),
+      word(STOCK_KEYS.movements.purchaseBill, { seq: 16, billNo: lri('INV-221') }),
     );
     // A deleted item: its name gone, the bare figure; a member who left: no avatar.
     expect(rows()[3]).toHaveTextContent(word(STOCK_KEYS.movements.deletedItem));
@@ -210,7 +211,7 @@ describe('MovementsPage (clinic-stock.md:57–71)', () => {
       'gauze',
     );
     expect(within(panel).queryByRole('button', { name: /Soframycin/ })).toBeNull();
-    await user.click(within(panel).getByRole('button', { name: /Gauze roll #12/ }));
+    await user.click(within(panel).getByRole('button', { name: /Gauze roll.*#12/ }));
     await user.click(within(panel).getByTestId('stock-movements-filters-apply'));
     await waitFor(() =>
       expect(router.state.location.search).toMatchObject({

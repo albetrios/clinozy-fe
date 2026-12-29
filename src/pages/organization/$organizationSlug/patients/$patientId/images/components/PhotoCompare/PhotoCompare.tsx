@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import {
@@ -15,6 +16,7 @@ import {
   photoName,
 } from '@/shared/api/app/patient-images-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   useFreshPhotoLinks,
   usePatientPhotosByIds,
@@ -305,6 +307,32 @@ function PendingPanel() {
   );
 }
 
+/** A photo that could not be read: why, in its place, with "Try again". */
+function FailedPanel({ failure }: { failure: LoadFailure }) {
+  const { t } = useTranslation(ERRORS_NS);
+  const busy = failure.isRetrying === true;
+  return (
+    <div
+      role="alert"
+      data-testid={PHOTO_COMPARE_TEST_IDS.failed}
+      className="bg-canvas/8 flex flex-col items-center justify-center gap-2.5 rounded-xl p-3 text-center text-xs"
+    >
+      <span>{failure.message}</span>
+      {failure.onRetry ? (
+        <button
+          type="button"
+          // `aria-disabled`, not `disabled`: a disabled button drops the focus.
+          aria-disabled={busy || undefined}
+          onClick={busy ? undefined : failure.onRetry}
+          className="border-canvas/20 hover:bg-canvas/10 rounded-lg border px-2.5 py-1.5 font-semibold transition-colors aria-disabled:opacity-40"
+        >
+          {t(ERRORS_KEYS.frontend.query.retry)}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Separate's "Reset all": every photo back to 100%, idle while none has moved. Not on a
  * phone, where the bar has no room and each photo's own level resets it.
@@ -358,7 +386,7 @@ export function PhotoCompare({ ids, dayLabel, onRemove, onClose }: PhotoCompareP
   const read = usePatientPhotosByIds(patientId, ids);
   const onLinkFailed = useFreshPhotoLinks(patientId);
   const photos = comparisonOrder(read.photos);
-  const count = photos.length + read.pending.length;
+  const count = photos.length + read.pending.length + read.failed.length;
   const mode = useDevicePrefsStore((state) => state.photoCompareZoom);
   const setMode = useDevicePrefsStore((state) => state.setPhotoCompareZoom);
   const pickedLayout = useDevicePrefsStore((state) => state.photoCompareLayout);
@@ -495,6 +523,9 @@ export function PhotoCompare({ ids, dayLabel, onRemove, onClose }: PhotoCompareP
                   onLinkFailed={onLinkFailed}
                   onRemove={count > 2 ? onRemove : null}
                 />
+              ))}
+              {read.failed.map(({ id, failure }) => (
+                <FailedPanel key={id} failure={failure} />
               ))}
               {read.pending.map((id) => (
                 <PendingPanel key={id} />

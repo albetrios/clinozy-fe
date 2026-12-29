@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 
 import type { ManufacturerRow, MrRow, SupplierRow } from '../../medical-contracts.ts';
 import {
@@ -65,6 +66,8 @@ export interface MedicalPickers {
   suppliers: (makerId?: string | null) => PickerOption[];
   /** MRs, sub the phone or "No phone yet". */
   mrs: PickerOption[];
+  /** Why a kind's options could not be read; its picker says it in the list's place. */
+  failures: Record<'manufacturer' | 'supplier' | 'mr', LoadFailure | null>;
   /** "Add manufacturer “acme”": created, toasted, listed — resolves to its id. */
   addManufacturer: (name: string) => Promise<string>;
   /** "Add supplier “Om Pharma”", distributing the makers given. */
@@ -87,9 +90,12 @@ export interface MedicalPickers {
  */
 export function useMedicalPickers(): MedicalPickers {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
-  const makers = useManufacturerCatalogue().data ?? [];
-  const suppliers = useSupplierCatalogue().data ?? [];
-  const reps = useMrCatalogue().data ?? [];
+  const makersRead = useManufacturerCatalogue();
+  const suppliersRead = useSupplierCatalogue();
+  const repsRead = useMrCatalogue();
+  const makers = makersRead.data ?? [];
+  const suppliers = suppliersRead.data ?? [];
+  const reps = repsRead.data ?? [];
   const [added, setAdded] = useState<Added>(NONE);
 
   const quickMaker = useQuickCreateManufacturer({
@@ -143,6 +149,11 @@ export function useMedicalPickers(): MedicalPickers {
     })),
     suppliers: supplierOptions,
     mrs: withAdded<PartnerEntry>(reps, added.mrs).map((rep) => partnerOption(rep)),
+    failures: {
+      manufacturer: queryFailure(makersRead),
+      supplier: queryFailure(suppliersRead),
+      mr: queryFailure(repsRead),
+    },
     addManufacturer: async (name) => {
       const maker = await quickMaker.mutateAsync(name);
       listMaker(maker);

@@ -25,15 +25,17 @@ import {
   type DataTableGroup,
 } from '@/shared/components/DataTable/index.ts';
 import { EmptyState } from '@/shared/components/EmptyState/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import {
   useAppointmentDayCounts,
   useAppointmentList,
   useAppointmentSlotLabel,
 } from '@/shared/hooks/useAppointments/index.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
-import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useTeamDirectory } from '@/shared/hooks/useTeamDirectory/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { Calendar } from '@/shared/icons/index.ts';
@@ -85,6 +87,29 @@ function AgendaEmpty() {
   );
 }
 
+/** What the table card holds without rows: the bars of the first load, why it failed, or the empty state. */
+function AgendaBody({
+  loading,
+  failure,
+}: {
+  loading: boolean;
+  failure: LoadFailure | null;
+}) {
+  const { t } = useTranslation(APPOINTMENTS_NS);
+  if (failure) return <RetryError {...failure} />;
+  if (loading) {
+    return (
+      <SkeletonRows
+        rows={8}
+        avatar
+        label={t(APPOINTMENTS_KEYS.manifest.title)}
+        rowClassName="h-13 px-(--table-pad-x)"
+      />
+    );
+  }
+  return <AgendaEmpty />;
+}
+
 /**
  * A day's sticky header — the table calls it for each run of one day's rows,
  * with the day's counts from `countsOf`.
@@ -111,7 +136,9 @@ function agendaDayHeader(
  * cursor pages of 50 with infinite scroll and "All appointments loaded" (D7),
  * within the header's branches; each day header counts the day from
  * `daily-counts` over the days loaded. A row opens the booking's drawer. While
- * a search or filter loads, the rows stay as bars (`refreshing`). A tablet
+ * a search or filter loads, the rows stay as bars (`refreshing`). A read that
+ * fails with nothing to show says why inside the card, with "Try again"; one
+ * that fails over rows keeps them under a toast. A tablet
  * drops Latest update; a phone re-grids each row (`regrid`).
  */
 export function AppointmentsAgenda() {
@@ -123,30 +150,30 @@ export function AppointmentsAgenda() {
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const slotLabel = useAppointmentSlotLabel();
-  const { preferences } = usePreferences();
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
   const team = useTeamDirectory();
   const [statusTarget, setStatusTarget] = useState<AgendaStatusTarget | null>(null);
 
-  const params = appointmentListParamsOf(navigation.search, preferences.branchFilter);
-  const list = useAppointmentList(params, { notifyOnError: false });
-  useListLoadError(list, TABLE_ID);
+  const params = appointmentListParamsOf(navigation.search, branchIds);
+  const list = useAppointmentList(params, {
+    notifyOnError: false,
+    enabled: !branchesPending,
+  });
+  const { rows, failure } = useListLoadError(list, TABLE_ID);
   // Each day header counts the whole day from the server, over the days loaded
   // (or the one day picked) — within the branches and the doctor; the status,
   // search and created filters do not narrow them (the API's rule).
-  const countsWindow = agendaCountsWindow(list.rows, params.date);
+  const countsWindow = agendaCountsWindow(rows, params.date);
   const counts = useAppointmentDayCounts(
     countsWindow && {
       ...countsWindow,
       doctorId: params.doctorId,
       branchIds: params.branchIds,
     },
-    { notifyOnError: false },
+    { notifyOnError: false, enabled: !branchesPending },
   );
   const countsOf = new Map(
-    groupAppointmentsByDay(list.rows, counts.data).map((group) => [
-      group.date,
-      group.counts,
-    ]),
+    groupAppointmentsByDay(rows, counts.data).map((group) => [group.date, group.counts]),
   );
   const today = appToday();
 
@@ -190,7 +217,7 @@ export function AppointmentsAgenda() {
 
   const table = useTable({
     features: dataTableFeatures,
-    data: list.rows,
+    data: rows,
     columns,
     getRowId: (row: AppointmentRow) => row.id,
     manualSorting: true,
@@ -219,18 +246,7 @@ export function AppointmentsAgenda() {
         hasNextPage={list.hasNextPage}
         isFetchingNextPage={list.isFetchingNextPage}
         fetchNextPage={list.fetchNextPage}
-        empty={
-          list.isPending ? (
-            <SkeletonRows
-              rows={8}
-              avatar
-              label={t(APPOINTMENTS_KEYS.manifest.title)}
-              rowClassName="h-13 px-(--table-pad-x)"
-            />
-          ) : (
-            <AgendaEmpty />
-          )
-        }
+        empty={<AgendaBody loading={list.isPending} failure={failure} />}
         className={`flex-1 ${AGENDA_METRICS}`}
       />
     </AgendaCellsContext.Provider>

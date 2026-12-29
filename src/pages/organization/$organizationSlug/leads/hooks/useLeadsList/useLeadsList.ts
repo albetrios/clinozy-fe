@@ -2,19 +2,18 @@ import { useSearch } from '@tanstack/react-router';
 import type { SortingState } from '@tanstack/react-table';
 
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
-import type {
-  LeadListParams,
-  LeadRecord,
-  LeadView,
-} from '@/shared/api/app/leads-contracts.ts';
-import type { CursorListResult } from '@/shared/hooks/useCursorList/index.ts';
+import type { LeadListParams, LeadView } from '@/shared/api/app/leads-contracts.ts';
 import {
   sortingFromSearch,
   sortingToSearch,
   useDataTableUrlState,
 } from '@/shared/hooks/useDataTableUrlState/index.ts';
-import { useLeadList, useUnrepliedLeadCount } from '@/shared/hooks/useLeads/index.ts';
-import { useMyMembershipId } from '@/shared/hooks/useMyMembership/index.ts';
+import {
+  type LeadList,
+  useLeadList,
+  useUnrepliedLeadCount,
+} from '@/shared/hooks/useLeads/index.ts';
+import { useMyMembership } from '@/shared/hooks/useMyMembership/index.ts';
 import { useTeamDirectory } from '@/shared/hooks/useTeamDirectory/index.ts';
 
 import {
@@ -40,7 +39,7 @@ export interface LeadsListState {
   search: LeadsSearch;
   view: LeadView;
   params: LeadListParams;
-  list: CursorListResult<LeadRecord>;
+  list: LeadList;
   /** The first page is on its way — a caller off the team has no Mine to wait for. */
   loading: boolean;
   /** The signed-in member's membership id; `null` for a caller who is not on the team. */
@@ -71,14 +70,17 @@ export function useLeadsList(): LeadsListState {
   const raw: Record<string, unknown> = useSearch({ strict: false });
   const search = validateLeadsSearch(raw);
   const { patchSearch } = useDataTableUrlState(true);
-  const membershipId = useMyMembershipId();
+  const { id: membershipId, failure: membershipFailure } = useMyMembership();
   const viewerId = membershipId ?? null;
   const view = search.view ?? LEADS_SEARCH_DEFAULTS.view;
   const params = leadListParamsOf(search, viewerId);
   // Mine and Unreplied are the viewer's own: they wait for the membership, and a caller off
   // the team (no membership) has none.
   const enabled = view === 'all' || viewerId !== null;
-  const list = useLeadList(params, { enabled });
+  const leads = useLeadList(params, { enabled });
+  // Without the membership there is no Mine to read: its failure is the list's.
+  const failure = leads.failure ?? (enabled ? null : membershipFailure);
+  const list = failure === leads.failure ? leads : { ...leads, failure };
   const directory = useTeamDirectory();
   const unreplied = useUnrepliedLeadCount(viewerId).data ?? 0;
 
@@ -87,7 +89,8 @@ export function useLeadsList(): LeadsListState {
     view,
     params,
     list,
-    loading: list.isPending && (enabled || membershipId === undefined),
+    loading:
+      failure === null && list.isPending && (enabled || membershipId === undefined),
     viewerId,
     members: directory.members,
     team: directory.byId,

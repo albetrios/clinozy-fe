@@ -203,12 +203,13 @@ describe('InvoicesLayout — the invoice routes over the ledger (KICKOFF §4, §
     renderInvoicesRoutes(
       `${BASE}/create?type=consultation&patient=${KAVYA}&copyOf=${TEST_INVOICE_ID}`,
     );
-    const drawer = await screen.findByTestId('invoice-drawer');
+    // The shell's skeleton first, then the drawer on the copy.
     await waitFor(() =>
-      expect(within(drawer).getByTestId('invoice-drawer-footer')).toHaveTextContent(
+      expect(screen.getByTestId('invoice-drawer-footer')).toHaveTextContent(
         'Kavya Mehta · 1 item',
       ),
     );
+    const drawer = screen.getByTestId('invoice-drawer');
     expect(within(drawer).getByTestId('invoice-drawer-title')).toHaveTextContent(
       'New invoice',
     );
@@ -276,14 +277,32 @@ describe('InvoicesLayout — the invoice routes over the ledger (KICKOFF §4, §
     expect(printedRemark()).toBe('Second sitting next week');
   });
 
-  it('shows the drawer’s skeleton while an invoice loads, and Retry when the read fails', async () => {
+  it('says in the drawer that the invoice a copy starts from could not be read, and tries again', async () => {
+    const user = setUser();
+    vi.mocked(fetchInvoice).mockRejectedValue(new Error('connection dropped'));
+    renderInvoicesRoutes(`${BASE}/create?copyOf=${TEST_INVOICE_ID}`);
+    const alert = await within(await screen.findByTestId('invoice-drawer')).findByRole(
+      'alert',
+    );
+    expect(alert).toHaveTextContent('Could not load data.');
+    vi.mocked(fetchInvoice).mockResolvedValue(stored);
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('invoice-drawer-title')).toHaveTextContent('New invoice'),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the drawer’s skeleton while an invoice loads, and why when it cannot be read', async () => {
     const user = setUser();
     vi.mocked(fetchInvoice).mockRejectedValue(
       new HttpError('down', 503, '/app/invoices', 'GET', {}),
     );
     renderInvoicesRoutes(`${BASE}/${TEST_INVOICE_ID}/edit`);
     expect(await screen.findByTestId('invoice-drawer-skeleton')).toBeInTheDocument();
-    const retry = await screen.findByTestId('retry-button', {}, { timeout: 8000 });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    const retry = within(alert).getByRole('button', { name: 'Try again' });
     vi.mocked(fetchInvoice).mockResolvedValue(stored);
     await user.click(retry);
     expect(await screen.findByTestId('invoice-drawer-tag')).toHaveTextContent('#5');

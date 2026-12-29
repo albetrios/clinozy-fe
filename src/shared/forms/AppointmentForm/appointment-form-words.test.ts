@@ -6,7 +6,7 @@ import {
   contactHit,
   DOCTOR_NISHA,
 } from '@/tests/utils/appointment-doubles.ts';
-import { fsi } from '@/tests/utils/bidi-marks.ts';
+import { fsi, lri } from '@/tests/utils/bidi-marks.ts';
 
 import { emptyDraft, whoOfContact } from './appointment-form-model.ts';
 import {
@@ -26,10 +26,10 @@ describe('the form’s words', () => {
     expect(formTitle(t, 'create', undefined)).toBe('appointmentForm.title.create');
     expect(formTitle(t, 'edit', undefined)).toBe('appointmentForm.title.loading');
     expect(formTitle(t, 'edit', appointmentRow())).toBe(
-      'appointmentForm.title.edit{"id":"#2861"}',
+      `appointmentForm.title.edit{"id":"${lri('#2861')}"}`,
     );
     expect(formTitle(t, 'reschedule', appointmentRow())).toBe(
-      'appointmentForm.title.reschedule{"id":"#2861"}',
+      `appointmentForm.title.reschedule{"id":"${lri('#2861')}"}`,
     );
   });
 

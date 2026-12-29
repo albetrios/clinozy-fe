@@ -45,18 +45,16 @@ const settings = (patch: TaskRuleSettings = {}): TaskRuleSettings => ({
 
 function renderRules(props: Partial<TaskRulesPopoverProps> = {}) {
   const onChange = vi.fn();
-  const onRetry = vi.fn();
   render(
     <TaskRulesPopover
       settings={settings()}
-      failed={false}
-      onRetry={onRetry}
+      failure={null}
       canEdit
       onChange={onChange}
       {...props}
     />,
   );
-  return { onChange, onRetry };
+  return { onChange };
 }
 
 const openRules = async () => {
@@ -159,24 +157,22 @@ describe('TaskRulesPopover (tasks.md:148–162)', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('shows bars while the settings load, and the error with Retry when they fail', async () => {
+  it('shows bars while the settings load, and why, with "Try again", when they fail', async () => {
     const { unmount } = render(
-      <TaskRulesPopover
-        settings={undefined}
-        failed={false}
-        onRetry={vi.fn()}
-        canEdit
-        onChange={vi.fn()}
-      />,
+      <TaskRulesPopover settings={undefined} failure={null} canEdit onChange={vi.fn()} />,
     );
     let { panel } = await openRules();
     expect(within(panel).getByTestId('skeleton-rows')).toBeInTheDocument();
     expect(within(panel).queryByRole('switch')).toBeNull();
     unmount();
-    const { onRetry } = renderRules({ settings: undefined, failed: true });
+    const onRetry = vi.fn();
+    renderRules({
+      settings: undefined,
+      failure: { message: 'Could not load data.', onRetry },
+    });
     const opened = await openRules();
     panel = opened.panel;
-    expect(within(panel).getByTestId('retry-error')).toBeInTheDocument();
+    expect(within(panel).getByRole('alert')).toHaveTextContent('Could not load data.');
     await opened.user.click(within(panel).getByTestId('retry-button'));
     expect(onRetry).toHaveBeenCalledOnce();
   });

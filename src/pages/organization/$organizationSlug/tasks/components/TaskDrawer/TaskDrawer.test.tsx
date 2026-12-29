@@ -8,6 +8,7 @@ import { resolveAccessFromCodes } from '@/shared/api/app/access-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { deleteTask, restoreTask } from '@/shared/api/app/tasks-api.ts';
 import type { TaskDetail, TaskRow } from '@/shared/api/app/tasks-contracts.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import type { AppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useContact } from '@/shared/hooks/useContacts/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
@@ -262,7 +263,7 @@ function DrawerHarness({
 
 async function openDrawer(
   detail: TaskDetail | undefined,
-  extra: { failed?: boolean; onRetry?: () => void; actions?: TaskActions } = {},
+  extra: { failure?: LoadFailure; actions?: TaskActions } = {},
 ) {
   const actions = extra.actions ?? spyActions();
   const onClose = vi.fn();
@@ -276,8 +277,7 @@ async function openDrawer(
       onClose={onClose}
       onOpenTarget={onOpenTarget}
       pendingTitle="Task"
-      failed={extra.failed}
-      onRetry={extra.onRetry}
+      failure={extra.failure}
     />,
   );
   await view.router.load();
@@ -590,9 +590,13 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
     expect(screen.queryByTestId('task-drawer-dismiss')).toBeNull();
   });
 
-  it('shows a failed read’s error with Retry in place', async () => {
+  it('says why the task could not be read, with "Try again" in place', async () => {
     const onRetry = vi.fn();
-    const { user } = await openDrawer(undefined, { failed: true, onRetry });
+    const { user } = await openDrawer(undefined, {
+      failure: { message: 'Could not load data.', onRetry },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('skeleton-rows')).toBeNull();
     await user.click(screen.getByTestId('retry-button'));
     expect(onRetry).toHaveBeenCalledOnce();
   });

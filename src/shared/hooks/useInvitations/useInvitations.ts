@@ -1,3 +1,4 @@
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import * as orgApi from '@/shared/api/organization-api.ts';
@@ -30,7 +31,7 @@ export function useInviteMember(options?: WriteReportOptions) {
       : (member) =>
           i18n.t(ERRORS_KEYS.frontend.hooks.invitations.sendSuccess, {
             ns: ERRORS_NS,
-            email: member.email,
+            email: isolateText(member.email, 'ltr'),
           }),
     notifyOnError: options?.notifyOnError ?? true,
   });
@@ -53,7 +54,7 @@ export function useResendInvitation() {
     successMessage: (result) =>
       i18n.t(ERRORS_KEYS.frontend.hooks.invitations.resendSuccess, {
         ns: ERRORS_NS,
-        email: result.email,
+        email: isolateText(result.email, 'ltr'),
       }),
   });
 }

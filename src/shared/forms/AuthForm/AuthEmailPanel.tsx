@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
 import { queryClient } from '@/core/http/queryClient.ts';
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { translateFormMessage } from '@/lib/i18n/translate-form-message.ts';
 import { warmSignedInShell } from '@/lib/signed-in-shell-warmup.ts';
@@ -337,6 +338,13 @@ type AuthEmailPanelProps = {
   onStepChange?: (step: 'email' | 'verify', email?: string) => void;
 };
 
+/** "A verification code is on its way to …", the address whole in any language. */
+const codeSentText = (email: string) =>
+  i18n.t(AUTH_KEYS.auth.email.toast.codeSent, {
+    ns: AUTH_NS,
+    email: isolateText(email, 'ltr'),
+  });
+
 export function AuthEmailPanel({
   pending = null,
   onPendingChange,
@@ -428,9 +436,7 @@ export function AuthEmailPanel({
 
       const cooldownUntil = Date.now() + AUTH_EMAIL_VERIFICATION_CODE_RESEND_COOLDOWN_MS;
       setResendCooldownUntil(cooldownUntil);
-      notify.success(
-        i18n.t(AUTH_KEYS.auth.email.toast.codeSent, { ns: AUTH_NS, email: value }),
-      );
+      notify.success(codeSentText(value));
     } catch (err) {
       surfaceError(err);
     } finally {

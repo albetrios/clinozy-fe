@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { fsi } from '@/tests/utils/bidi-marks.ts';
+
 import { type DrawerStep, DrawerSteps } from './DrawerSteps.tsx';
 
 const STEPS: DrawerStep[] = [
@@ -157,7 +159,7 @@ describe('DrawerSteps', () => {
     // The lead value in the full ink; its field's name only read out and on hover.
     expect(lead).toHaveTextContent('First name: Priya');
     expect(lead).toHaveClass('text-foreground', 'font-medium');
-    expect(lead).toHaveAttribute('title', 'First name · Priya');
+    expect(lead).toHaveAttribute('title', `First name · ${fsi('Priya')}`);
     expect(within(lead!).getByText('First name:', { exact: false })).toHaveClass(
       'sr-only',
     );

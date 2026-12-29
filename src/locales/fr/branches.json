@@ -120,7 +120,7 @@
       "mainOn": "Principal · siège",
       "mainOff": "Pas l’établissement principal",
       "openOn": "Ouvert · visible dans les listes",
-      "openOff": "Fermé · masqué partout"
+      "openOff": "Fermé · absent des listes de choix"
     },
     "nobody": "Personne",
     "you": "{{name}} (vous)",
@@ -211,7 +211,9 @@
       "switchedOn": "Activé : {{name}}",
       "switchedOff": "Désactivé : {{name}}",
       "removed": "Retiré : {{name}}",
-      "loadFailed": "Impossible de charger les salles, les appareils et les jours de fermeture"
+      "loadFailed": "Impossible de charger les salles, les appareils et les jours de fermeture",
+      "unfinished": "Complétez ou effacez votre saisie dans Lieux et jours",
+      "notAdded": "{{name}} enregistré · vérifiez ce qui reste saisi sous « Lieux et jours »"
     }
   }
 }

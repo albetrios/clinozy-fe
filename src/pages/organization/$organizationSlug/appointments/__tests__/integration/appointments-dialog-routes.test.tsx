@@ -126,6 +126,20 @@ describe('the Appointments dialog routes (D24, S:26–29)', () => {
     );
   });
 
+  it('says in the drawer that a booking could not be read, and "Try again" opens it', async () => {
+    const id = RIYA_BOOKING.id;
+    vi.mocked(fetchAppointment).mockRejectedValueOnce(new Error('connection dropped'));
+    const { router } = renderAppointmentsRoutes(`${PAGE}/${id}`, AppointmentsPage);
+    const pending = await screen.findByTestId('appointment-drawer');
+    const alert = await within(pending).findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(router.state.location.pathname).toBe(`${PAGE}/${id}`);
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    const { opened } = await drawer();
+    await waitFor(() => expect(opened()).toMatchObject({ appointmentId: id, seq: 2861 }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('keeps the booking prefill in the URL — the Day view behind on the same day', async () => {
     const who = contactHit().id;
     const { router } = renderAppointmentsRoutes(

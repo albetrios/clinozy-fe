@@ -28,8 +28,7 @@ function renderToolbar(props: Partial<TasksToolbarProps> = {}) {
       scope="mine"
       rules={{
         settings: undefined,
-        failed: false,
-        onRetry: vi.fn(),
+        failure: null,
         canEdit: true,
         onChange: vi.fn(),
       }}

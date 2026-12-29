@@ -145,13 +145,13 @@ export function useSupplierCreditList(params: SupplierCreditListParams) {
 }
 
 /** Medical › Payments — the store's slice of the ledger (`GET /app/medical-payments`, MD31). */
-export function useStoreLedger(params: LedgerListParams) {
+export function useStoreLedger(params: LedgerListParams, enabled = true) {
   const organizationId = useOrganizationId();
   return useCursorList<LedgerRow>({
     queryKey: paymentQueryKeys.store(organizationId, params),
     queryFn: async (after) => asListPage(await listStoreLedger(params, after)),
     notifyOnError: false,
-    enabled: organizationId !== null,
+    enabled: enabled && organizationId !== null,
   });
 }
 

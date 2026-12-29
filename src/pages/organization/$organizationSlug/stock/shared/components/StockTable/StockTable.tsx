@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
 import type { StockTab } from '@/lib/routes/stock-builders.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { RoomTable, type RoomTableProps } from '@/shared/components/RoomTable/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   type AppIcon,
   ArrowUpDown,
@@ -29,6 +31,8 @@ export interface StockTableProps<TRow extends { id: string }> extends Omit<
   'tableId' | 'label' | 'tone' | 'icon' | 'emptyHint' | 'exportCopy' | 'exportCode'
 > {
   tab: StockTab;
+  /** The list could not be read and there is no row to show: it says why in the table's place. */
+  failure: LoadFailure | null;
 }
 
 /**
@@ -36,14 +40,17 @@ export interface StockTableProps<TRow extends { id: string }> extends Omit<
  * the room's mint, the tab's own empty tile (a cart for Purchases, arrows for
  * Movements, …; change-empty-states), the tab's table id and name, the
  * room's words for the hint and Export, and Export on clinozy-be's
- * `stock_item:export`.
+ * `stock_item:export`. A list that could not be read shows `failure` in the table's place,
+ * never as empty.
  */
 export function StockTable<TRow extends { id: string }>({
   tab,
+  failure,
   ...props
 }: StockTableProps<TRow>) {
   const { t } = useTranslation(STOCK_NS);
   const EmptyIcon = STOCK_EMPTY_ICONS[tab];
+  if (failure) return <RetryError {...failure} />;
   return (
     <RoomTable
       {...props}

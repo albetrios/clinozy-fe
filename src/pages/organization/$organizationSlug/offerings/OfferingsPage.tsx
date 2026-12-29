@@ -2,7 +2,6 @@ import { Outlet, useNavigate, useParams, useSearch } from '@tanstack/react-route
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import {
   organizationOfferingCreate,
   organizationOfferingEdit,
@@ -19,6 +18,7 @@ import {
   type RoomFilterFields,
   useRoomFilters,
 } from '@/shared/components/RoomToolbar/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   type AppAccess,
   canExportRows,
@@ -64,6 +64,7 @@ import {
   type OfferingsCatalogue,
   useOfferingsCatalogue,
 } from './shared/hooks/useOfferingsCatalogue/index.ts';
+import { openApplied } from './shared/offerings-filters.ts';
 
 /** The exported file's name. */
 const EXPORT_FILE_NAME = 'offerings.csv';
@@ -84,29 +85,19 @@ const OFFERING_CODES = {
  * (fix-empty-state-actions): the toolbar's "New offering" is the one way to add.
  */
 function TableEmpty({
-  failed,
+  failure,
   filtered,
   searched,
   onClearFilters,
-  onRetry,
 }: {
-  /** The catalogue's read failed with nothing read before: the error in place, with Retry. */
-  failed: boolean;
+  /** The catalogue could not be read and there is no copy of it: the reason, in place. */
+  failure: LoadFailure | null;
   filtered: boolean;
   searched: boolean;
   onClearFilters: () => void;
-  onRetry: () => void;
 }) {
   const { t } = useTranslation(OFFERINGS_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
-  if (failed) {
-    return (
-      <RetryError
-        message={tErrors(ERRORS_KEYS.frontend.query.loadFailed)}
-        onRetry={onRetry}
-      />
-    );
-  }
+  if (failure) return <RetryError {...failure} />;
   return (
     <RoomTableEmpty
       filtered={filtered}
@@ -187,7 +178,12 @@ function useOfferingRows(catalogue: OfferingsCatalogue) {
   );
   const filters = useRoomFilters(fields);
   const rows = sortOfferingRows(
-    filterOfferingRows(searched, filters.applied, search.created, today),
+    filterOfferingRows(
+      searched,
+      openApplied(filters.applied, branches),
+      search.created,
+      today,
+    ),
     search.sort,
   );
   return { search, fields, filters, rows };
@@ -208,6 +204,7 @@ function drawerModeOf(
       offering:
         dialog.offering ??
         offerings.find((offering) => offering.id === dialog.offeringId),
+      failure: dialog.failure,
     };
   }
   return {
@@ -261,8 +258,9 @@ function offeringRowActions({
  * Offering drawer — "New offering" (the toolbar, the phone's floating pill,
  * the empty catalogue) opens `create/`, a row click or its Edit opens
  * `$offeringId/edit/` by the offering's public id — and closing it comes back
- * to the list as it was (D28). A first read that fails shows the error in
- * place with Retry; a later one keeps the last copy and toasts Retry.
+ * to the list as it was (D28). A read that fails with nothing to show says why
+ * inside the table, with "Try again"; a later one keeps the last copy and
+ * toasts Retry.
  */
 export function OfferingsPage() {
   const { t } = useTranslation(OFFERINGS_NS);
@@ -271,11 +269,9 @@ export function OfferingsPage() {
   const { patchSearch } = useDataTableUrlState(true);
   const access = useAppAccess();
   const catalogue = useOfferingsCatalogue();
-  // A failed read with rows on screen keeps them and toasts Retry; with none
-  // read yet the table shows the error in place instead (`TableEmpty`).
-  const hasLastCopy = catalogue.offerings.length > 0;
-  useListLoadError(
-    { isError: catalogue.isError && hasLastCopy, refetch: catalogue.refetch },
+  // The one catalogue is its own last copy (it stays cached under a failed read).
+  const { failure } = useListLoadError(
+    { ...catalogue, rows: catalogue.offerings },
     OFFERINGS_TABLE_ID,
   );
   const { search, fields, filters, rows } = useOfferingRows(catalogue);
@@ -284,7 +280,7 @@ export function OfferingsPage() {
   const [deleting, setDeleting] = useState<CatalogueDeleteTarget | null>(null);
 
   const canCreate = access.canCode(OFFERING_CODES.create);
-  const loading = catalogue.isPending && catalogue.offerings.length === 0;
+  const loading = catalogue.isPending && !failure && catalogue.offerings.length === 0;
 
   // The drawers open over the list with its search, filters and sort kept.
   const openCreate = () =>
@@ -363,11 +359,10 @@ export function OfferingsPage() {
         loading={loading}
         empty={
           <TableEmpty
-            failed={catalogue.isError && !hasLastCopy}
+            failure={failure}
             filtered={filters.count > 0}
             searched={Boolean(search.q)}
             onClearFilters={() => filters.apply({})}
-            onRetry={catalogue.refetch}
           />
         }
         className="m-(--room-card-margin) flex-1"

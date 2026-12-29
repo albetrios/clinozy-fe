@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import { isolateJoin, isolateValues } from '@/lib/bidi-isolate.ts';
+import { isolateJoin, isolateText, isolateValues } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type {
   AppointmentRow,
@@ -36,7 +36,7 @@ export function formTitle(
 ): string {
   if (mode === 'create') return t(K.title.create);
   if (!row) return t(K.title.loading);
-  const id = displayId.appointment(row.seq);
+  const id = isolateText(displayId.appointment(row.seq), 'ltr');
   return mode === 'reschedule' ? t(K.title.reschedule, { id }) : t(K.title.edit, { id });
 }
 

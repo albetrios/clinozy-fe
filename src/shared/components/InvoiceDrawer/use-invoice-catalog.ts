@@ -12,6 +12,7 @@ import {
   type QuickLineStatus,
   quickLineStatusOf,
 } from '@/shared/components/QuickLine/index.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
 import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
 import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
@@ -43,6 +44,8 @@ export interface InvoiceCatalog {
   options: PickerOption<InvoiceCatalogItem>[];
   /** Whether the list was read: until it is, nothing can be missing from it. */
   status: QuickLineStatus;
+  /** Why the items could not be read. */
+  failure: LoadFailure | null;
 }
 
 /**
@@ -111,5 +114,6 @@ export function useInvoiceCatalog(
       data: item,
     })),
     status: quickLineStatusOf(medical ? medicines : offerings),
+    failure: queryFailure(medical ? medicines : offerings),
   };
 }

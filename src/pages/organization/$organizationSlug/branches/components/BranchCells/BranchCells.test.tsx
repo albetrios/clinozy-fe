@@ -73,6 +73,26 @@ describe('the Branches cells (users.md:85)', () => {
     expect(await screen.findByText('Not set')).toHaveClass('text-muted-foreground');
   });
 
+  it('keeps a phone and an address whole on a right-to-left page', async () => {
+    renderWithProviders(
+      <>
+        <BranchLinesCell value={branchPhone(ADAJAN)} sub="adajan@clinic.com" />
+        <BranchLinesCell value="5 Lake Road" sub={branchAddressLine(ADAJAN)} />
+      </>,
+    );
+    // Each line in its own direction, aligned as the column is.
+    for (const line of [
+      '+91 74900 20099',
+      'adajan@clinic.com',
+      '5 Lake Road',
+      'Near Star Bazaar, Adajan Gam Road, Adajan, Surat 395009',
+    ]) {
+      const text = await screen.findByText(line);
+      expect(text).toHaveAttribute('dir', 'auto');
+      expect(text).toHaveClass('[text-align:match-parent]');
+    }
+  });
+
   it('shows up to four people, the first by short name, then "+N"', async () => {
     renderWithProviders(
       <BranchTeamCell

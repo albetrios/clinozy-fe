@@ -644,6 +644,7 @@
   },
   "lists": {
     "loadError": "Não foi possível carregar esta lista · conexão perdida. Mostrando a última cópia.",
+    "loadErrorServer": "Não foi possível carregar esta lista. Mostrando a última cópia.",
     "retry": "Tentar novamente"
   },
   "clock": {
@@ -1176,6 +1177,10 @@
       "searchTreatments": "Buscar tratamentos",
       "common": "Comuns",
       "fromOfferings": "Dos serviços",
+      "branch": "Unidade",
+      "pickBranch": "Escolha uma unidade",
+      "branchClosed": "Unidade fechada",
+      "branchClosedHint": "Esta unidade está fechada · escolha outra para mover a consulta",
       "doctor": "Médico",
       "pickDoctor": "Escolha um médico",
       "searchDoctors": "Buscar médicos e terapeutas",
