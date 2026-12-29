@@ -395,6 +395,8 @@
     "saveFailed": "Não foi possível salvar · conexão perdida. Tudo o que você digitou continua aqui.",
     "saveUnsure": "A conexão caiu antes da resposta, então isto pode já estar salvo. Pode tentar de novo: nunca é salvo duas vezes.",
     "readOnly": "Somente visualização · sua função não pode alterar isto",
+    "readOnlyDayClosed": "Só leitura · o dia do pagamento está fechado",
+    "readOnlyLocked": "Só leitura · este registro não pode mais mudar",
     "quickFill": "Preenchimento rápido",
     "step": {
       "next": "Próximo: {{step}} →",
@@ -1303,6 +1305,8 @@
     "suggested": "Sugestões · clique para adicionar",
     "typed": "Fora da lista · adicionar como digitado",
     "noMatch": "Nenhum resultado. Confira a grafia ou digite menos letras.",
+    "loading": "Carregando a lista…",
+    "failed": "Não foi possível carregar a lista · verifique a conexão e abra de novo",
     "keys": "↑↓ escolher · ↵ adicionar · Esc limpar",
     "browse": "Explorar",
     "browseAll": "Explorar tudo",
@@ -1501,6 +1505,7 @@
       "belowPaid": "A conta não pode ficar abaixo do que já foi pago",
       "offeringInUse": "Uma sessão deste pacote já foi usada · mantenha a linha",
       "treatmentBilled": "Um tratamento desta fatura foi faturado nesse meio-tempo · remova-o e salve de novo",
+      "saleBillChanged": "O estoque mudou nesse meio-tempo · confira a nova conta e salve de novo",
       "ofSale": "Esta fatura pertence a uma venda do Medical · altere-a no Medical",
       "paid": "Esta fatura tem pagamentos ou uma nota de crédito · não pode ser excluída",
       "inUseDelete": "Uma sessão deste pacote já foi usada · a fatura não pode ser excluída"
@@ -1709,6 +1714,9 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} por unidade",
     "inStock": "{{stock}} em estoque",
+    "expired_one": "{{stock}} vencido",
+    "expired_many": "{{stock}} vencidos",
+    "expired_other": "{{stock}} vencidos",
     "packEquivalent": "= {{packs}}"
   }
 }

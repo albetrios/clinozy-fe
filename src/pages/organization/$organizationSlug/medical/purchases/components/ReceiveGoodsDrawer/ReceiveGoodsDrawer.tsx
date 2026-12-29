@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
-import { BATCH_PACKS_MAX } from '@/shared/api/app/medicines-contracts.ts';
+import { BATCH_NO_MAX, BATCH_PACKS_MAX } from '@/shared/api/app/medicines-contracts.ts';
 import { GST_PERCENT_VALUES } from '@/shared/api/app/offerings-contracts.ts';
 import { SECTION_TONES, TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
@@ -84,9 +84,6 @@ const TOAST_ID = 'receive-goods-save-failed';
 
 /** Item rows: 840px (`medical.md:334`). */
 const CONTENT_PROFILE = { fieldCount: 1, hasItems: true } as const;
-
-/** A batch number's longest text (the medicine drawer's). */
-const BATCH_MAX = 30;
 
 /** Props of {@link ReceiveGoodsDrawer}. */
 export interface ReceiveGoodsDrawerProps {
@@ -393,7 +390,7 @@ function useColumns({
         <ItemsTextCell
           {...row.bind('batchNo')}
           placeholder={t(K.batch)}
-          maxLength={BATCH_MAX}
+          maxLength={BATCH_NO_MAX}
           readOnly={locked(row)}
         />
       ),

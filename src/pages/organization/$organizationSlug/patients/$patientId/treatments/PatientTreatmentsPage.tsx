@@ -16,6 +16,7 @@ import { fetchTreatment, treatmentQueryKeys } from '@/shared/api/app/treatments-
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
+import type { ReadOnlyReason } from '@/shared/components/DrawerFooter/index.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { type AppAccess, useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
@@ -201,6 +202,19 @@ function TreatmentDrawerPending({
   );
 }
 
+/** Whether the member may write this treatment — and when not, whether the role or the session says so. */
+function writeGateOf(
+  treatment: TreatmentRecord | null,
+  access: TreatmentRowAccess,
+): { writable: boolean; readOnlyReason: ReadOnlyReason } {
+  if (!treatment) return { writable: access.canCreate, readOnlyReason: 'role' };
+  const done = treatment.status === 'done';
+  return {
+    writable: done && access.canUpdate,
+    readOnlyReason: !done && access.canUpdate ? 'locked' : 'role',
+  };
+}
+
 /**
  * New or Edit treatment — its skeleton until what it starts from is read
  * (`useTreatmentDrawerData`): writable by the member's gate on a session still
@@ -235,7 +249,7 @@ function TreatmentDrawerHost({
         treatment={treatment}
         patientId={patientId}
         {...data}
-        writable={treatment ? done && access.canUpdate : access.canCreate}
+        {...writeGateOf(treatment, access)}
         canReverse={done && access.canUpdate}
         onLogCheckIn={checkInFor ? () => setCheckingIn(true) : undefined}
         visit={

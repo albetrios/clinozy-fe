@@ -105,7 +105,7 @@ export const rxMedicineWire = wireSchema<ApiMedicineRow>()(
     id: z.string(),
     name: z.string(),
     composition: z.string().nullable(),
-    quantity: z.number(),
+    batches: z.array(z.object({ quantity: z.number(), is_expired: z.boolean() })),
   }),
 );
 
@@ -269,9 +269,21 @@ export interface RxStoreMedicine {
   id: string;
   name: string;
   composition: string | null;
-  /** Units in stock — the server's balance across batches. */
+  /** Units that can be sold — the unexpired batches' (MD5). */
   stock: number;
+  /** Units past their month, named beside the stock; none unless said. */
+  expired?: number;
 }
+
+/** The units of a medicine's batches that are expired, or that are not. */
+const unitsOf = (
+  batches: z.output<typeof rxMedicineWire>['batches'],
+  expired: boolean,
+): number =>
+  batches.reduce(
+    (sum, batch) => (batch.is_expired === expired ? sum + batch.quantity : sum),
+    0,
+  );
 
 /** A store medicine as the drawer reads it. */
 export function toRxStoreMedicine(row: z.output<typeof rxMedicineWire>): RxStoreMedicine {
@@ -279,7 +291,8 @@ export function toRxStoreMedicine(row: z.output<typeof rxMedicineWire>): RxStore
     id: row.id,
     name: row.name,
     composition: row.composition,
-    stock: row.quantity,
+    stock: unitsOf(row.batches, false),
+    expired: unitsOf(row.batches, true),
   };
 }
 
@@ -290,8 +303,10 @@ export interface RxCatalogMedicine {
   /** The store's medicine; null for a name the store does not carry. */
   medicineId: string | null;
   composition: string | null;
-  /** Units in stock; null when the store does not carry it. */
+  /** Units that can be sold; null when the store does not carry it. */
   stock: number | null;
+  /** Units past their month; none unless said. */
+  expired?: number;
   /** Browse's Oral · Topical group, by the name (H:5058). */
   form: MedicineForm;
   /** This patient's last line of it — a new line takes its dose, timing, place and quantity. */
@@ -334,6 +349,7 @@ export function rxCatalogOf(
     medicineId: medicine.id,
     composition: medicine.composition,
     stock: medicine.stock,
+    expired: medicine.expired,
     form: medicineForm(medicine.name),
     last: mine.get(medicine.name.toLowerCase()) ?? null,
   }));

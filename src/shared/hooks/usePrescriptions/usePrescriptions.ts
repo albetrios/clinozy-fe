@@ -132,7 +132,8 @@ export function useRxCatalog(patientId: string): RxCatalogRead {
     enabled: reads && organizationId !== null,
     staleTime: CATALOG_STALE_MS,
   });
-  const ready = prescriptions.data !== undefined && !(reads && store.isPending);
+  // Settled, not succeeded: a failed read never keeps the doctor from writing a name as typed.
+  const ready = !prescriptions.isPending && !(reads && store.isPending);
   const data = useMemo(
     () => (ready ? rxCatalogOf(store.data ?? [], prescriptions.data ?? []) : undefined),
     [ready, store.data, prescriptions.data],

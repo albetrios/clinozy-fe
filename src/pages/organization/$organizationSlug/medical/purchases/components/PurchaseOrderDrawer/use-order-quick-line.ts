@@ -11,6 +11,7 @@ import {
   quickLineMatches,
   type QuickLineProps,
   type QuickLineSearchable,
+  quickLineStatusOf,
   type QuickLineTerm,
   type QuickLineTermValues,
   quickLineTypedName,
@@ -19,6 +20,7 @@ import {
   withSteppedQuickLineRow,
 } from '@/shared/components/QuickLine/index.ts';
 import { ITEMS_QTY_MAX } from '@/shared/forms/ItemsField/index.ts';
+import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
 import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
 
 import { MEDICAL_KEYS } from '../../../medical.constants.ts';
@@ -106,6 +108,7 @@ export function useOrderQuickLine({
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const units = useMedicineUnits();
   const entries = entriesOf(options);
+  const status = quickLineStatusOf(useMedicineCatalogue());
   const low = lowStockMedicines(entries.map((entry) => entry.data)).map((row) => row.id);
   const isLow = (entry: OrderEntry) => low.includes(entry.key);
   const parse = useQuickLineTerms({
@@ -134,8 +137,8 @@ export function useOrderQuickLine({
     quickLineCount(lines, (line) => line.medicineId === item.key);
 
   // What is left of a low medicine: packs and loose units for one sold loose, none as 0.
-  const leftOf = ({ stock, unitsPerPack }: MedicineRow) =>
-    (stock > 0 ? units.packs(stock, unitsPerPack) : null) ?? stock;
+  const leftOf = ({ stockParts: { sellable }, unitsPerPack }: MedicineRow) =>
+    (sellable > 0 ? units.packs(sellable, unitsPerPack) : null) ?? sellable;
 
   // The low medicines the order lacks: the chips, and the first suggestions.
   const lacking = entries
@@ -169,6 +172,7 @@ export function useOrderQuickLine({
     hint: t(K.quickHint),
     parse,
     matches: (words) => quickLineMatches(entries, words, lacking),
+    status,
     typedName: (words) => quickLineTypedName(entries, words),
     onPick: (medicine, values) =>
       addLine(orderLineFor(medicine, supplierId, gstInclusive, values)),

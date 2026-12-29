@@ -392,6 +392,7 @@ describe('CreditDrawer — Edit pending (S:90)', () => {
       ),
     );
     await waitFor(() => expect(screen.queryByTestId(`${D}-save`)).toBeNull());
+    expect(screen.getByText('View only · this record can’t change now')).toBeVisible();
     expect(screen.queryByTestId(`${D}-delete`)).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });

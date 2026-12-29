@@ -1,3 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
+
+import { readBeforeSaving } from '@/core/http/queryClient.ts';
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
 import {
   createMedicine,
@@ -19,6 +22,7 @@ import type {
   MedicineRow,
   QuickMedicineInput,
 } from '@/shared/api/app/medicines-contracts.ts';
+import { isHttpError } from '@/shared/errors/HttpError.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import type { CrudMutationOptions } from '@/shared/hooks/useCreate/index.ts';
@@ -78,6 +82,38 @@ export function useMedicine(id: string | undefined) {
     queryFn: () => fetchMedicine(id ?? ''),
     enabled: Boolean(id) && organizationId !== null,
   });
+}
+
+/**
+ * Reads some medicines from the server now, for a write that depends on their stock — a sale is
+ * billed by the packs left when it is saved. The pickers' catalogue takes the rows, so the screen
+ * shows what was read. One the server refuses (deleted meanwhile) is left out: the write is then
+ * refused in the server's words.
+ */
+export function useReadMedicinesNow() {
+  const client = useQueryClient();
+  const organizationId = useOrganizationId();
+  return async (ids: readonly string[]): Promise<MedicineRow[]> => {
+    const read = await Promise.all(
+      ids.map((id) =>
+        readBeforeSaving(client, {
+          queryKey: medicineQueryKeys.detail(organizationId, id),
+          queryFn: () => fetchMedicine(id),
+          staleTime: 0,
+        }).catch((error: unknown) => {
+          if (isHttpError(error) && error.status === 404) return null;
+          throw error;
+        }),
+      ),
+    );
+    const rows = read.filter((row) => row !== null);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    client.setQueryData<MedicineRow[]>(
+      medicineQueryKeys.catalogue(organizationId),
+      (held) => held?.map((row) => byId.get(row.id) ?? row),
+    );
+    return rows;
+  };
 }
 
 // ── Writes ──

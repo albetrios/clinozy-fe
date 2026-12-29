@@ -53,7 +53,7 @@ const EMPTY_CATALOG: InvoiceCatalog = {
   offerings: new Map(),
   words: () => ({ sub: '', meta: '' }),
   options: [],
-  isLoading: false,
+  status: 'ready',
   failure: null,
 };
 
@@ -178,6 +178,7 @@ describe('useDrawerFigures — a Medical sale’s own sums (the fixture world)',
     const { result } = render({ values: sale(), sale: true });
     expect(result.current.figures.rowFigures(glycolac, 0)).toEqual({
       rate: 16_200,
+      packs: [{ qty: 2, rate: 16_200 }],
       gstPct: 0,
       final: 32_400,
       offers: [],

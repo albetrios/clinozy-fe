@@ -8,6 +8,10 @@ import {
 } from '@/shared/api/app/offerings-contracts.ts';
 import { APP_KEYS } from '@/shared/app/app.constants.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
+import {
+  type QuickLineStatus,
+  quickLineStatusOf,
+} from '@/shared/components/QuickLine/index.ts';
 import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
 import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
@@ -38,7 +42,8 @@ export interface InvoiceCatalog {
   words: (item: InvoiceCatalogItem) => { sub: string; meta: string };
   /** The row picker's options. */
   options: PickerOption<InvoiceCatalogItem>[];
-  isLoading: boolean;
+  /** Whether the list was read: until it is, nothing can be missing from it. */
+  status: QuickLineStatus;
   /** Why the items could not be read. */
   failure: LoadFailure | null;
 }
@@ -73,14 +78,16 @@ export function useInvoiceCatalog(
   const words = (item: InvoiceCatalogItem) => {
     if (item.kind === 'medicine') {
       // A loose-selling medicine reads its stock as packs + loose and its price a unit's (D5, D6)
+      const stock = item.stock ?? 0;
+      const expired = units.expired(item.expired, item.unitsPerPack);
+      // Out for good is "Out of stock"; with expired packs on the shelf, the zero is said beside them
       const inStock =
-        item.stock && item.stock > 0
-          ? (units.inStock(item.stock, item.unitsPerPack) ??
-            t(K.inStock, { count: item.stock }))
+        stock > 0 || expired
+          ? (units.inStock(stock, item.unitsPerPack) ?? t(K.inStock, { count: stock }))
           : t(K.outOfStock);
       const price = formatPaise(item.price);
       return {
-        sub: [inStock, units.perPack(item.unitsPerPack), item.detail]
+        sub: [inStock, expired, units.perPack(item.unitsPerPack), item.detail]
           .filter(Boolean)
           .join(' · '),
         meta: item.unitsPerPack > 1 ? units.unitPrice(price) : price,
@@ -106,7 +113,7 @@ export function useInvoiceCatalog(
       keywords: item.keywords ? [item.keywords] : undefined,
       data: item,
     })),
-    isLoading: medical ? medicines.isPending : offerings.isPending,
+    status: quickLineStatusOf(medical ? medicines : offerings),
     failure: queryFailure(medical ? medicines : offerings),
   };
 }

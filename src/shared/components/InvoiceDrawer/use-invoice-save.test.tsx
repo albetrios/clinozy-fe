@@ -5,8 +5,10 @@ import { useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
+import { medicineQueryKeys } from '@/shared/api/app/medicines-api.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
 import {
@@ -15,6 +17,7 @@ import {
   TEST_PEEL_ID,
   TEST_VESU_BRANCH_ID,
 } from '@/tests/utils/invoice-doubles.ts';
+import { medicineRow } from '@/tests/utils/medical-doubles.ts';
 import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 import {
   invoiceRecord,
@@ -23,20 +26,23 @@ import {
   TEST_MONEY_PATIENT_ID,
 } from '@/tests/utils/payments-doubles.ts';
 
-const { notifyMock, invoicesApi, contactsApi, saleWrite } = vi.hoisted(() => ({
-  notifyMock: {
-    success: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-    warning: vi.fn(),
-    undo: vi.fn(),
-    dismiss: vi.fn(),
-  },
-  invoicesApi: { createInvoice: vi.fn(), updateInvoice: vi.fn() },
-  contactsApi: { createContact: vi.fn() },
-  /** The Medical room's write, as New sale hands it in. */
-  saleWrite: { create: vi.fn() },
-}));
+const { notifyMock, invoicesApi, contactsApi, medicinesApi, saleWrite } = vi.hoisted(
+  () => ({
+    notifyMock: {
+      success: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warning: vi.fn(),
+      undo: vi.fn(),
+      dismiss: vi.fn(),
+    },
+    invoicesApi: { createInvoice: vi.fn(), updateInvoice: vi.fn() },
+    contactsApi: { createContact: vi.fn() },
+    medicinesApi: { fetchMedicine: vi.fn() },
+    /** The Medical room's write, as New sale hands it in. */
+    saleWrite: { create: vi.fn() },
+  }),
+);
 vi.mock('@/shared/notify/index.ts', () => ({ notify: notifyMock }));
 vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -47,7 +53,12 @@ vi.mock('@/shared/api/app/contacts-api.ts', async (importOriginal) => ({
   ...contactsApi,
 }));
 
-import type { InvoiceFigures } from './invoice-figures.ts';
+vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...medicinesApi,
+}));
+
+import { type InvoiceFigures, saleFigures } from './invoice-figures.ts';
 import {
   blankLine,
   emptyInvoiceForm,
@@ -55,6 +66,7 @@ import {
   type InvoiceLineForm,
 } from './invoice-form.ts';
 import type { InvoiceCatalogItem } from './invoice-lines.ts';
+import { draftFigures } from './sale-form.ts';
 import type { InvoiceCatalog } from './use-invoice-catalog.ts';
 import { useInvoiceSave } from './use-invoice-save.ts';
 
@@ -97,6 +109,27 @@ const figures = (patch: Partial<InvoiceFigures> = {}): InvoiceFigures => ({
   ...patch,
 });
 
+/** Glycolac as the server has it now: its unexpired batches, in the order a sale draws them. */
+const glycolacNow = (batches: readonly { qty: number; mrp: number }[]) => {
+  const stock = batches.reduce((all, { qty }) => all + qty, 0);
+  return medicineRow({
+    id: GLYCOLAC,
+    name: 'Glycolac Cream',
+    mrp: 162,
+    stock,
+    batches: batches.map(({ qty, mrp }, index) => ({
+      id: `mbt_glyco${index}0000000000000`,
+      batchNo: `G${index}`,
+      expiry: '12/29',
+      qty,
+      mrp,
+      purchaseRate: 100,
+      supplierId: null,
+      expired: false,
+    })),
+  });
+};
+
 /** A catalogue with Research Peel (lowest price ₹1,500) and Glycolac with 3 in stock. */
 function catalog(stock: number | null = 3): InvoiceCatalog {
   const glycolac: InvoiceCatalogItem = {
@@ -114,6 +147,10 @@ function catalog(stock: number | null = 3): InvoiceCatalog {
     price: 16_200,
     sessions: 1,
     stock,
+    expired: 0,
+    nearExpiry: null,
+    packs: stock ? [{ qty: stock, rate: 16_200 }] : [],
+    unitsPerPack: 1,
     promo: null,
     detail: null,
     tone: null,
@@ -126,7 +163,7 @@ function catalog(stock: number | null = 3): InvoiceCatalog {
     offerings: new Map([[TEST_PEEL_ID, peel]]),
     words: () => ({ sub: '', meta: '' }),
     options: [],
-    isLoading: false,
+    status: 'ready',
     failure: null,
   };
 }
@@ -156,10 +193,11 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
     values,
     invoice = null,
     sale = false,
-    drawerFigures = figures(),
+    stock,
+    // A sale's are the drawer's own sums of its rows
+    drawerFigures = sale ? saleFigures(draftFigures(values, catalog(stock))) : figures(),
     refusedRows = [],
     floorVisible = false,
-    stock,
     onStale,
     billedMeanwhile,
   }: {
@@ -214,10 +252,12 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
       ...Object.values(notifyMock),
       ...Object.values(invoicesApi),
       ...Object.values(contactsApi),
+      ...Object.values(medicinesApi),
       ...Object.values(saleWrite),
     ]) {
       fn.mockReset();
     }
+    medicinesApi.fetchMedicine.mockResolvedValue(glycolacNow([{ qty: 3, mrp: 162 }]));
   });
   afterEach(() => client.clear());
 
@@ -502,6 +542,9 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
       });
       const exact = render({ values: saleValues([glycolacRow(3)]), sale: true });
       await act(() => exact.result.current.drawer.save());
+      medicinesApi.fetchMedicine.mockRejectedValue(
+        new HttpError('HTTP 404', 404, '/api/v1/app/medicines/x', 'GET', {}),
+      );
       const uncounted = render({
         values: saleValues([glycolacRow(50)]),
         sale: true,
@@ -510,6 +553,64 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
       await act(() => uncounted.result.current.drawer.save());
       expect(saleWrite.create).toHaveBeenCalledTimes(2);
       expect(notifyMock.warning).not.toHaveBeenCalled();
+    });
+
+    it('saves nothing when the packs left come to another bill, and shows them', async () => {
+      // Another till sold the packs at ₹162: the three left carry ₹180
+      const now = glycolacNow([{ qty: 3, mrp: 180 }]);
+      medicinesApi.fetchMedicine.mockResolvedValue(now);
+      const { result, onStep, onDone } = render({
+        values: saleValues([glycolacRow(2)], { ...PRIYA, contactId: null }),
+        sale: true,
+      });
+      const catalogue = medicineQueryKeys.catalogue(
+        useOrganizationStore.getState().organizationId,
+      );
+      client.setQueryData(catalogue, [glycolacNow([{ qty: 3, mrp: 162 }])]);
+
+      await act(() => result.current.drawer.save());
+
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        'Stock changed meanwhile · check the new bill, then save again',
+      );
+      expect(onStep).toHaveBeenCalledWith('items');
+      expect(saleWrite.create).not.toHaveBeenCalled();
+      expect(contactsApi.createContact).not.toHaveBeenCalled();
+      expect(onDone).not.toHaveBeenCalled();
+      expect(client.getQueryData(catalogue)).toEqual([now]);
+    });
+
+    it('saves when the packs changed and the bill did not', async () => {
+      medicinesApi.fetchMedicine.mockResolvedValue(
+        glycolacNow([
+          { qty: 1, mrp: 162 },
+          { qty: 9, mrp: 180 },
+        ]),
+      );
+      saleWrite.create.mockResolvedValue({ invoiceId: 'invc_one', seq: 1 });
+      const { result, onDone } = render({
+        values: saleValues([glycolacRow(1)]),
+        sale: true,
+      });
+      await act(() => result.current.drawer.save());
+      expect(onDone).toHaveBeenCalled();
+    });
+
+    it('asks nothing again after a lost answer: the packs gone may be this sale’s own', async () => {
+      saleWrite.create.mockRejectedValueOnce(
+        new HttpError('dropped', 0, '/api/v1/app/medical-sales', 'POST'),
+      );
+      const { result, onDone } = render({
+        values: saleValues([glycolacRow(2)]),
+        sale: true,
+      });
+      await act(() => result.current.drawer.save());
+      expect(onDone).not.toHaveBeenCalled();
+      medicinesApi.fetchMedicine.mockResolvedValue(glycolacNow([{ qty: 1, mrp: 180 }]));
+      saleWrite.create.mockResolvedValue({ invoiceId: 'invc_one', seq: 1 });
+      await act(() => result.current.drawer.save());
+      expect(medicinesApi.fetchMedicine).toHaveBeenCalledTimes(1);
+      expect(onDone).toHaveBeenCalled();
     });
 
     it('says a refused sale in the server’s words (`409 not_enough_stock`)', async () => {

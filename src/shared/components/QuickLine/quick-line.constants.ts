@@ -19,6 +19,9 @@ export const QUICK_LINE_KEYS = {
   /** Under a name the list does not have: "Not in the list · add as typed". */
   typed: 'quickLine.typed',
   noMatch: 'quickLine.noMatch',
+  /** While the list's first read is on its way, and when it failed. */
+  loading: 'quickLine.loading',
+  failed: 'quickLine.failed',
   /** The matches footer: "↑↓ choose · ↵ add · Esc clear". */
   keys: 'quickLine.keys',
   browse: 'quickLine.browse',
