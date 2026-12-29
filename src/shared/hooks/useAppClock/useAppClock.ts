@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
+import { type FormatDateMeta, formatDateValue } from '@/lib/i18n/format.ts';
 import { clockTimeOptions } from '@/lib/i18n/intl-config.ts';
 import {
   appClockTime,
@@ -9,6 +10,7 @@ import {
   civilDayReading,
   localDateOf,
 } from '@/shared/api/app/app-time.ts';
+import { APP_TIME_ZONE } from '@/shared/api/app/app-time-zone.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { PICKER_KEYS, PICKER_NS } from '@/shared/components/Picker/picker.constants.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
@@ -209,13 +211,23 @@ export function appWallClock(date: string, time: string): Date {
  * The clinic clock (`useLocaleFormat`): days are the clinic's — or the
  * viewer's chosen zone — and times follow the viewer's format and hour cycle
  * (KICKOFF §7.2); moments read by the one rule ({@link appClockOf}).
+ *
+ * `clinicTime` keeps to the clinic's zone whatever the viewer chose: what a message tells a patient
+ * is the time they come at.
  */
-export function useAppClock(): AppClock {
-  const { formatDate, prefs } = useLocaleFormat();
+export function useAppClock({
+  clinicTime = false,
+}: { clinicTime?: boolean } = {}): AppClock {
+  const { prefs } = useLocaleFormat();
   const { t } = useTranslation([APP_NS, PICKER_NS]);
   return useMemo(() => {
     const now = new Date();
-    const zone = prefs.timeZone;
+    const zone = clinicTime ? APP_TIME_ZONE : prefs.timeZone;
+    const formatDate = (
+      iso: string | Date,
+      options: Intl.DateTimeFormatOptions,
+      meta?: FormatDateMeta,
+    ) => formatDateValue(iso, { ...prefs, timeZone: zone }, options, meta);
     const today = appToday(now, zone);
     const thisYear = (date: string) => date.slice(0, 4) === today.slice(0, 4);
     const civil = (date: string, options: Intl.DateTimeFormatOptions) =>
@@ -228,19 +240,18 @@ export function useAppClock(): AppClock {
         ...(thisYear(date) ? {} : { year: 'numeric' }),
       });
     const hourCycle = clockTimeOptions(prefs.hourCycle);
-    const clockOptions: Intl.DateTimeFormatOptions = { ...hourCycle, timeZone: zone };
     return appClockOf(
       {
         today,
         appToday: appToday(now),
         dayOf: (instant) => appToday(new Date(instant), zone),
-        time: (instant) => formatDate(instant, clockOptions),
+        time: (instant) => formatDate(instant, hourCycle),
         shortTime: (instant) =>
           formatDate(
             instant,
             appClockTime(new Date(instant), zone).endsWith(':00')
-              ? { ...clockOptions, minute: undefined }
-              : clockOptions,
+              ? { ...hourCycle, minute: undefined }
+              : hourCycle,
           ),
         date: dateText,
         // Screen-only (lane hints, cards, due labels): one unbreakable token.
@@ -264,5 +275,5 @@ export function useAppClock(): AppClock {
           t(APP_KEYS.clock.dayTime, { ns: APP_NS, day, time: isolateText(time) }),
       },
     );
-  }, [formatDate, prefs, t]);
+  }, [clinicTime, prefs, t]);
 }

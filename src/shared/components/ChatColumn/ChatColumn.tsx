@@ -22,6 +22,7 @@ import {
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
+import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useKeptDraft } from '@/shared/hooks/useKeptDraft/index.ts';
 import {
   useMessagingStatus,
@@ -205,7 +206,9 @@ function ChatLoaded({
   const readOnly = canSend === false;
   const tier = useViewportTier();
   const format = useChatFormat(maskMoney);
-  const { t, clock } = format;
+  const { t } = format;
+  // Visits and messages name the time the patient comes at, whatever zone the member reads in.
+  const clock = useAppClock({ clinicTime: true });
   const { whatsappDown, isMessagingConnected } = messagingFlags(
     useMessagingStatus().data,
   );
