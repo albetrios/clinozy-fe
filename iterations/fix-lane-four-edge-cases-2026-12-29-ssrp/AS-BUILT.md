@@ -1,0 +1,28 @@
+# fix-lane-four-edge-cases-2026-12-29-ssrp — as built
+
+What was actually built, ledger row by ledger row, against the approved plan in [`KICKOFF.md`](KICKOFF.md).
+Started 2026-12-29.
+
+## Rows
+
+| #   | Ledger row | Planned                                                       | Actually built                                                                                                                                                                                                                                                                                                               | Difference                                                                            | Why                                             | Decision                           | Commit    | Reviewed |
+| --- | ---------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------- | --------- | -------- |
+| #1  | L-1        | The delete says what is not used yet; what a delete refreshes | The reason confirm takes a `warning` line, read out when it arrives; the patient's delete counts the sessions left on every active bought offering (every page) and says when it could not check. A delete, a create and a restore refresh the people, the number checks, leads, bookings and the medicine store             | —                                                                                     | —                                               | [WF2–WF4, WF9](plans/decisions.md) | `2b4576a` | —        |
+| #2  | L-2        | New patient offers the deleted file                           | "… had patient file #2, which was deleted" under the mobile, with "Reopen file" for who may delete patients, in the room's drawer and quick-add; anyone else reads who can. A refused reopen keeps the form and reads the person again. API types regenerated from clinozy-be; a server without the two fields reads as none | With details typed, the drawer asks "Discard changes?" before the reopened file opens | as "Open file" does; nothing typed goes unasked | [WF5–WF7](plans/decisions.md)      | `a6e50da` | —        |
+| #3  | L-3        | The next session's number                                     | `treatment-sessions.ts` (shared): one above the highest of the last series and of the sessions on no package. "Copy as next session" and the visit's Repeat count it as they save, from the sessions read then; the drawer's start and "Next session of …" use it too                                                        | The visit's Repeat and the drawer had the same flaw and are fixed with it             | same cause: the last session's number + 1       | [WF8](plans/decisions.md)          | `d7aa2a3` | —        |
+
+Checked, unchanged: a plan line without its `reason` (bug 18) reads without it in the plan card (`use-plan-card.ts` leaves
+an empty part out — section 6 of the plan said it is shown nowhere; it is shown to who may read it); a session on a package
+never shows a number before the server gives it.
+
+## Verification
+
+- Unit tests beside each change; the running app on 2026-12-29 at 1440px and 375px against clinozy-be's branch: the
+  warning ("4 sessions they bought are not used yet"), the notice for an Admin and for the Front desk, the reopened file
+  with its 4 sessions, and "Copy as next session" on session 1 of 3 recording session 4.
+
+## Revisions to upcoming rows
+
+| #   | Ledger row | Revised row | Decision |
+| --- | ---------- | ----------- | -------- |
+| —   | —          | —           | —        |
