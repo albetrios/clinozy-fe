@@ -17,7 +17,6 @@ import {
 import type { TextDirection } from '@/lib/i18n/locales.ts';
 import {
   localeFormatPrefs,
-  shownLocale,
   useLocaleStore,
 } from '@/shared/store/useLocaleStore/index.ts';
 
@@ -44,7 +43,7 @@ export function useLocaleFormat(): {
   ) => string;
   formatRelativeTime: (iso: string | Date, base?: Date) => string;
 } {
-  const locale = useLocaleStore(shownLocale);
+  const locale = useLocaleStore((s) => s.locale);
   const formatLocale = useLocaleStore((s) => s.formatLocale);
   const dateFormat = useLocaleStore((s) => s.dateFormat);
   const hourCycle = useLocaleStore((s) => s.hourCycle);

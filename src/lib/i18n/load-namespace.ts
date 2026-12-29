@@ -18,14 +18,14 @@ let localeTransition:
     }
   | undefined;
 /**
- * The chosen language while the app runs in the bundled one because its copy was late or failed
- * at the start. Surfaces load for the screen meanwhile and never wait on it.
+ * The saved language while its copy loads behind a usable screen: a start that could not wait
+ * for it, or a pick in another tab. Surfaces load for the screen meanwhile and never wait on it.
  */
-let lateLocale: I18nLocale | undefined;
+let behindScreen: I18nLocale | undefined;
 
-/** Name the language a start could not wait for; nothing once it is on screen or left. */
-export function markLocaleLate(locale: I18nLocale | undefined): void {
-  lateLocale = locale;
+/** Name the language that loads behind the screen; nothing when a language is being waited for. */
+export function markLocaleBehindScreen(locale: I18nLocale | undefined): void {
+  behindScreen = locale;
 }
 
 const activeNamespaces = new Set<I18nNamespace>([
@@ -85,11 +85,11 @@ export async function ensureNamespace(
   ns: I18nNamespace,
 ): Promise<void> {
   activeNamespaces.add(ns);
-  await ensureBundle(locale === lateLocale ? I18N_BUILD_UI_LOCALE : locale, ns);
+  await ensureBundle(locale, ns);
   while (true) {
     const transition = localeTransition;
-    // A late language catches up behind the screen, picking this namespace up before it commits.
-    if (!transition || transition.locale === lateLocale) {
+    // A language behind the screen catches up by itself, picking this namespace up before it commits.
+    if (!transition || transition.locale === behindScreen) {
       const committedLocale = uiLocaleFromBcp47(i18n.language ?? I18N_BUILD_UI_LOCALE);
       await ensureBundle(committedLocale, ns);
       if (

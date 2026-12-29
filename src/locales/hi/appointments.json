@@ -36,7 +36,8 @@
     },
     "search": "मरीज़, फ़ोन या #ID",
     "searchLabel": "अपॉइंटमेंट खोजें",
-    "newAppointment": "नया अपॉइंटमेंट"
+    "newAppointment": "नया अपॉइंटमेंट",
+    "newAppointmentShort": "नया"
   },
   "filters": {
     "label": "अपॉइंटमेंट फ़िल्टर",

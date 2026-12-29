@@ -114,6 +114,27 @@ describe('AppointmentsPage', () => {
   );
 });
 
+describe('AppointmentsPage — the Month’s end on a phone (24-b)', () => {
+  // The geometry itself is `appointments-month.css`, keyed on these marks.
+  it('marks its room and panel in Month alone', async () => {
+    const month = renderAppointmentsRoutes(
+      `${APPOINTMENTS_PAGE}?view=month`,
+      AppointmentsPage,
+    );
+    expect(await screen.findByTestId('appointments-page')).toHaveAttribute(
+      'data-month',
+      'room',
+    );
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-month', 'panel');
+    month.unmount();
+    renderAppointmentsRoutes(`${APPOINTMENTS_PAGE}?view=day`, AppointmentsPage);
+    expect(await screen.findByTestId('appointments-page')).not.toHaveAttribute(
+      'data-month',
+    );
+    expect(screen.getByRole('tabpanel')).not.toHaveAttribute('data-month');
+  });
+});
+
 describe('AppointmentsPage — the appointment form over it (L-38)', () => {
   it('opens the booking’s drawer over the Agenda, and a chat’s "Appointment #…" chip that booking', async () => {
     const { router } = renderAppointmentsRoutes(

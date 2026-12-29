@@ -44,8 +44,8 @@ Storage hydration alone does not establish translation readiness. Keep the curre
 language usable while the next language loads; include namespaces requested during
 that wait before committing the switch. A failed or timed-out startup shows the bundled
 language instead of a blank page and never changes a saved preference: the chosen language
-stays in the store, and the screen changes to it as soon as its copy arrives
-(`recoverInitialLocale`).
+stays saved (`savedLocale`), rooms open in the language on the screen (`locale`) without
+waiting for it, and the screen changes to it as soon as its copy arrives.
 Bootstrap route-title labels eagerly because manifests evaluate before route chunks.
 
 Failed or cancelled switches release pending navigation waiters. Namespace requests
@@ -56,7 +56,7 @@ so readiness cannot describe copy for the previous language. Regression coverage
 1. User picks **language**, **text direction**, **timezone**, **regional format locale** (country), **date format**, and **number/currency** from Appearance.
 2. `setLocale()` (multi builds) lazy-loads that locale's JSON chunks, then `i18n.changeLanguage()`, and snaps region/currency (timezone is left alone — explicit picks and `auto` stay put). Document `dir` follows text-direction preference (Auto → language; LTR/RTL forced). A generation/`isStale` guard prevents a slower earlier switch from overwriting document/i18next.
 3. `setTextDirection()` / `setFormatLocale()` / `setTimeZone()` / `setDateFormat()` / money setters update immediately (no extra fetch). `setFormatLocale` snaps currency only — never timezone.
-4. Preferences persist in `localStorage` (`locale-preference`). Pre-paint: `locale-init.js` applies `lang`/`dir`.
+4. Preferences persist in `localStorage` (`locale-preference`), one entry for every open tab: a tab reads the newest copy before it writes and takes a change made in another tab, its language included (`persistAcrossTabs`). Pre-paint: `locale-init.js` applies `lang`/`dir`.
 
 To add another language:
 

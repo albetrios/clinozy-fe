@@ -22,9 +22,12 @@
  * - **At most one reload per buildId** ({@link STALE_CHUNK_RELOADED_FOR_KEY}).
  *   If the reload lands on the same broken build the marker still matches, so a
  *   permanently missing chunk degrades instead of looping.
- * - **Never while the user is typing.** The import already failed; losing a
- *   half-filled form on top of it is a second failure. Re-checked after the
- *   probe, since focus can move while it is in flight.
+ * - **Never over unfinished work** (`lib/unfinished-work.ts`). The import already
+ *   failed; losing a half-filled form on top of it is a second failure. Re-checked
+ *   after the probe, since work can start while it is in flight. The version check
+ *   takes over then ({@link requestVersionCheck}): the update is offered at once and
+ *   applied at the next quiet moment. A drawer whose own chunk is the missing one
+ *   holds no work, so it still recovers here.
  *
  * The event is deliberately **not** `preventDefault()`ed. Vite's helper is
  * `import().catch(dispatch)`, so suppressing the rethrow makes the import
@@ -39,10 +42,14 @@
  * exact chunks that just failed.
  */
 
-import { isEditableElementFocused } from '@/lib/editable-focus.ts';
 import { readInjectedAppBuildId } from '@/lib/i18n/build-env.ts';
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 
-import { isNewBuildAdvertised, reloadOntoLatestBuild } from './check.ts';
+import {
+  isNewBuildAdvertised,
+  reloadOntoLatestBuild,
+  requestVersionCheck,
+} from './check.ts';
 import { alreadyReloadedFor, markReloadedFor } from './reload-marker.ts';
 import { STALE_CHUNK_RELOADED_FOR_KEY } from './version-check.constants.ts';
 
@@ -72,25 +79,25 @@ export function startStaleChunkRecovery(): (() => void) | undefined {
 
   let probing = false;
 
-  const standDown = (): boolean =>
-    isEditableElementFocused() ||
-    alreadyReloadedFor(STALE_CHUNK_RELOADED_FOR_KEY, buildId);
+  const isSpent = () => alreadyReloadedFor(STALE_CHUNK_RELOADED_FOR_KEY, buildId);
+
+  const recover = async (): Promise<void> => {
+    if (hasUnfinishedWork()) return requestVersionCheck();
+    const isNewBuild = await isNewBuildAdvertised();
+    // Re-checked after the await: work can start, and another failure may have
+    // spent this build's reload while the probe was open.
+    if (!isNewBuild || isSpent()) return;
+    if (hasUnfinishedWork()) return requestVersionCheck();
+    markReloadedFor(STALE_CHUNK_RELOADED_FOR_KEY, buildId);
+    reloadOntoLatestBuild();
+  };
 
   const onPreloadError = (): void => {
-    if (probing || standDown()) return;
+    if (probing || isSpent()) return;
     probing = true;
-
-    void isNewBuildAdvertised()
-      .then((isNewBuild) => {
-        // Re-checked after the await: focus can move, and the version-check
-        // poller may have spent this build's reload while the probe was open.
-        if (!isNewBuild || standDown()) return;
-        markReloadedFor(STALE_CHUNK_RELOADED_FOR_KEY, buildId);
-        reloadOntoLatestBuild();
-      })
-      .finally(() => {
-        probing = false;
-      });
+    void recover().finally(() => {
+      probing = false;
+    });
   };
 
   window.addEventListener(PRELOAD_ERROR_EVENT, onPreloadError);

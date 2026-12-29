@@ -32,6 +32,11 @@
    light OS lost them). */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* `low:` is a window too low to keep strips fixed — a phone on its side (360–430px high),
+   a laptop zoomed to 200% (about 325px). By height alone; the smallest upright phone
+   (568px) is not one. */
+@custom-variant low (@media (max-height: 30rem));
+
 /* ── Fonts: Inter + JetBrains Mono, self-hosted ──
    The CSP is `font-src 'self'`, so a font CDN can't load: the faces ship from
    @fontsource as same-origin hashed assets (`assetsInlineLimit: 0` keeps them
@@ -1698,9 +1703,12 @@
   }
 }
 /* A floating "New" owns the same corner on a phone (a primary action beats a
-   feedback button), so the trigger steps aside while one is mounted. */
+   feedback button), so the trigger steps aside while one is mounted — and
+   while Appointments shows its Month, whose last days reach that corner, or
+   the patient file its chat, whose Send does. */
 @media (max-width: 47.9375rem) {
-  :root:has([data-slot='fab']) [data-slot='feedback-trigger'] {
+  :root:has([data-slot='fab'], [data-view='month'], [data-slot='patient-activity'])
+    [data-slot='feedback-trigger'] {
     display: none;
   }
 }

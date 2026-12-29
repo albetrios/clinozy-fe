@@ -1,11 +1,9 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 
 import {
   applyDocumentDirection,
   applyDocumentLocale,
 } from '@/lib/i18n/apply-document-locale.ts';
-import { uiLocaleFromBcp47 } from '@/lib/i18n/build-config.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import {
   getBuildLocaleProfile,
@@ -42,19 +40,22 @@ import {
 } from '@/lib/i18n/intl-config.ts';
 import {
   cancelLocaleTransition,
-  markLocaleLate,
+  markLocaleBehindScreen,
   preloadLocaleIdle,
 } from '@/lib/i18n/load-namespace.ts';
 import { DEFAULT_LOCALE, type I18nLocale, isI18nLocale } from '@/lib/i18n/locales.ts';
+import { persistAcrossTabs } from '@/shared/store/persistAcrossTabs/index.ts';
 
 interface LocaleStore {
   isLocaleReady: boolean;
-  /** A language was picked since the page opened: late storage never undoes it. */
-  isLocaleChosen: boolean;
-  /** The screen is in the bundled language, not the chosen one: its copy is late or failed. */
-  isLocaleLate: boolean;
   recoverInitialLocale: () => Promise<void>;
+  /** The language on the screen. */
   locale: I18nLocale;
+  /**
+   * The device's saved language while it is not the one on the screen: another tab picked it
+   * and its copy is still loading, or startup fell back to English. Storage keeps this one.
+   */
+  savedLocale: I18nLocale | null;
   formatLocale: FormatLocaleTag;
   dateFormat: DateFormatPreference;
   hourCycle: HourCyclePreference;
@@ -114,40 +115,12 @@ function initialLocaleState(): Pick<
  */
 let localeApplyGeneration = 0;
 
-/** The direction of the language on screen, which a start in English may differ from the choice. */
-const shownDirection = (preference: TextDirectionPreference) =>
-  resolvedTextDirection(preference, uiLocaleFromBcp47(i18n.language));
-
 /** Claims the current apply generation; the returned predicate reports staleness. */
 function beginLocaleApply(): () => boolean {
   cancelLocaleTransition();
-  markLocaleLate(undefined);
+  markLocaleBehindScreen(undefined);
   const generation = ++localeApplyGeneration;
   return () => generation !== localeApplyGeneration;
-}
-
-/**
- * Bring the screen to the language the person chose after a start in English: at once when its
- * copy is there, else when it arrives. A copy that fails again leaves English up until the next
- * start — the choice itself is never touched (bug 85).
- */
-async function showChosenLocale(isStale: () => boolean): Promise<void> {
-  const { locale, textDirection } = useLocaleStore.getState();
-  if (locale === uiLocaleFromBcp47(i18n.language)) return;
-  // Until it lands, rooms open in the language on screen instead of waiting for this one.
-  markLocaleLate(locale);
-  useLocaleStore.setState({ isLocaleLate: true });
-  try {
-    await applyDocumentLocale(locale, textDirection, isStale);
-  } catch {
-    return;
-  }
-  if (isStale()) return;
-  markLocaleLate(undefined);
-  useLocaleStore.setState({ isLocaleLate: false });
-  // The direction may have been changed while the copy was on its way.
-  const { textDirection: current } = useLocaleStore.getState();
-  applyDocumentDirection(resolvedTextDirection(current, locale));
 }
 
 /** Initial readiness includes translations, not just persisted preferences. */
@@ -157,15 +130,7 @@ async function applyInitialLocale(
 ) {
   if (isStale()) {
     const current = useLocaleStore.getState();
-    if (current.isLocaleChosen) {
-      applyDocumentDirection(
-        resolvedTextDirection(current.textDirection, current.locale),
-      );
-      return;
-    }
-    // Storage answered after the start in English: the saved language is still the choice.
-    applyDocumentDirection(shownDirection(current.textDirection));
-    await showChosenLocale(beginLocaleApply());
+    applyDocumentDirection(resolvedTextDirection(current.textDirection, current.locale));
     return;
   }
   if (!state) {
@@ -181,16 +146,46 @@ async function applyInitialLocale(
   }
 }
 
+/**
+ * Put the saved language on the screen once its copy is here, unless a newer choice wins
+ * meanwhile. Until then rooms open in the language on the screen and never wait for it.
+ */
+async function applySavedLocale() {
+  const { savedLocale, locale, textDirection } = useLocaleStore.getState();
+  const target = savedLocale ?? locale;
+  const isStale = beginLocaleApply();
+  markLocaleBehindScreen(target);
+  try {
+    await applyDocumentLocale(target, textDirection, isStale);
+    if (isStale()) return;
+    // Checked in the updater: this very change may first take a still newer language.
+    useLocaleStore.setState((state) =>
+      (state.savedLocale ?? state.locale) === target
+        ? { locale: target, savedLocale: null, isLocaleReady: true }
+        : {},
+    );
+    applyStoredDirection();
+  } catch {
+    // Its copy did not load: the screen keeps its language, storage the saved one.
+    if (!isStale()) await useLocaleStore.getState().recoverInitialLocale();
+  }
+}
+
+function applyStoredDirection() {
+  const { textDirection, locale } = useLocaleStore.getState();
+  applyDocumentDirection(resolvedTextDirection(textDirection, locale));
+}
+
+/**
+ * The device's language and regional formats. Tabs share one entry and never undo each
+ * other's choices (`persistAcrossTabs`); a language picked in another tab is switched to here.
+ */
 export const useLocaleStore = create<LocaleStore>()(
-  persist(
+  persistAcrossTabs(
     (set, get) => ({
       ...initialLocaleState(),
+      savedLocale: null,
       isLocaleReady: false,
-      isLocaleChosen: false,
-      isLocaleLate: false,
-      // Starts the app in the bundled language when the chosen one is late or fails to load. It
-      // is what the screen shows, never what the person chose: `locale` stays as saved, and the
-      // screen follows it once its copy arrives.
       recoverInitialLocale: async () => {
         if (get().isLocaleReady) return;
         const isStale = beginLocaleApply();
@@ -202,20 +197,24 @@ export const useLocaleStore = create<LocaleStore>()(
         applyDocumentDirection(
           resolvedTextDirection(get().textDirection, I18N_BUILD_UI_LOCALE),
         );
-        const built = getBuildLocaleProfile();
-        set({ isLocaleReady: true, ...(built ? { locale: built.locale } : {}) });
-        void showChosenLocale(isStale);
+        // The saved language stays saved: a slow start here must not switch every tab. A build
+        // with one fixed language has no other to keep.
+        set((state) => {
+          const saved = getBuildLocaleProfile()
+            ? I18N_BUILD_UI_LOCALE
+            : (state.savedLocale ?? state.locale);
+          return {
+            locale: I18N_BUILD_UI_LOCALE,
+            savedLocale: saved === I18N_BUILD_UI_LOCALE ? null : saved,
+            isLocaleReady: true,
+          };
+        });
+        // Late, not lost: it takes over as soon as its copy arrives (bug 85).
+        if (get().savedLocale) void applySavedLocale();
       },
       setLocale: async (locale) => {
-        set({ isLocaleChosen: true });
         const isStale = beginLocaleApply();
-        try {
-          await applyDocumentLocale(locale, get().textDirection, isStale);
-        } catch (error) {
-          // Still in English at the start, and this pick failed too: rooms go on opening in it.
-          if (!isStale() && get().isLocaleLate) markLocaleLate(get().locale);
-          throw error;
-        }
+        await applyDocumentLocale(locale, get().textDirection, isStale);
         if (isStale()) return;
         // Language carries regional format + currency. Timezone is left alone —
         // clobbering `auto` or a user pick with a region default caused silent
@@ -223,8 +222,8 @@ export const useLocaleStore = create<LocaleStore>()(
         const formatLocale = defaultFormatLocaleForUi(locale);
         set({
           locale,
+          savedLocale: null,
           isLocaleReady: true,
-          isLocaleLate: false,
           formatLocale,
           currencyCode: defaultCurrencyForFormatLocale(formatLocale),
         });
@@ -241,7 +240,7 @@ export const useLocaleStore = create<LocaleStore>()(
       setTimeZone: (timeZone) => set({ timeZone }),
       setTextDirection: (textDirection) => {
         set({ textDirection });
-        applyDocumentDirection(shownDirection(textDirection));
+        applyDocumentDirection(resolvedTextDirection(textDirection, get().locale));
       },
       setNumberStyle: (numberStyle) => set({ numberStyle }),
       setCurrencyDisplay: (currencyDisplay) => set({ currencyDisplay }),
@@ -253,11 +252,9 @@ export const useLocaleStore = create<LocaleStore>()(
       merge: (persisted, current) => ({
         ...current,
         ...(persisted as Partial<LocaleStore>),
-        // Late storage cannot undo a newer language choice.
-        ...(current.isLocaleChosen ? { locale: current.locale } : {}),
+        // Late storage cannot undo timeout recovery or a newer language choice.
+        ...(current.isLocaleReady ? { locale: current.locale } : {}),
         isLocaleReady: current.isLocaleReady,
-        isLocaleChosen: current.isLocaleChosen,
-        isLocaleLate: current.isLocaleLate,
         recoverInitialLocale: current.recoverInitialLocale,
       }),
       migrate: (persisted) => {
@@ -289,7 +286,7 @@ export const useLocaleStore = create<LocaleStore>()(
         };
       },
       partialize: (state) => ({
-        locale: state.locale,
+        locale: state.savedLocale ?? state.locale,
         formatLocale: state.formatLocale,
         dateFormat: state.dateFormat,
         hourCycle: state.hourCycle,
@@ -309,12 +306,30 @@ export const useLocaleStore = create<LocaleStore>()(
         };
       },
     },
+    {
+      // The other tab's formats at once; its language once its copy is here. A build with
+      // one fixed language has no other to take.
+      take: (stored, current) => ({
+        ...current,
+        ...stored,
+        locale: current.locale,
+        savedLocale:
+          getBuildLocaleProfile() || stored.locale === current.locale
+            ? null
+            : (stored.locale ?? null),
+      }),
+      onTaken: (previous) => {
+        // After the change that took the copy, which may itself be a language choice.
+        queueMicrotask(() => {
+          if (useLocaleStore.getState().savedLocale === previous.savedLocale)
+            applyStoredDirection();
+          else void applySavedLocale();
+        });
+      },
+      hot: import.meta.hot,
+    },
   ),
 );
-
-/** The language on screen: the chosen one, or the bundled one while that is late. */
-export const shownLocale = (state: Pick<LocaleStore, 'locale' | 'isLocaleLate'>) =>
-  state.isLocaleLate ? I18N_BUILD_UI_LOCALE : state.locale;
 
 /** Current regional formatting prefs (for Intl formatters). */
 export function localeFormatPrefs(

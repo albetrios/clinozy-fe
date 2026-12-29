@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 
 import { PRODUCT_NAMESPACE } from '@/lib/product-identity.ts';
+import { persistAcrossTabs } from '@/shared/store/persistAcrossTabs/index.ts';
 
 /** Patient-file photo grid density. */
 export type PhotoSize = 'small' | 'medium' | 'large';
@@ -48,7 +48,12 @@ interface DevicePrefsStore {
   photoCompareLayout: PhotoCompareLayout | null;
   /** Each comparison's framings — keyed by its photo ids sorted, then by photo id; oldest first. */
   photoCompareFramings: Readonly<Record<string, Readonly<Record<string, PhotoFraming>>>>;
-  setHiddenColumns: (tableId: string, columns: readonly string[]) => void;
+  /** Hide `columns`, or what a function makes of the newest hidden ones (another tab's too). */
+  setHiddenColumns: (
+    tableId: string,
+    columns:
+      readonly string[] | ((hidden: readonly string[] | undefined) => readonly string[]),
+  ) => void;
   /** Save a view (a view with the same id is replaced). */
   saveView: (tableId: string, view: SavedView) => void;
   removeView: (tableId: string, viewId: string) => void;
@@ -102,6 +107,39 @@ function rememberedComparisons(
  */
 const DEVICE_PREFS_VERSION = 2;
 
+const isObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null;
+
+/** A stored per-key map with only the values of its shape; undefined when it is no map. */
+function readMap<T>(stored: unknown, fits: (value: unknown) => boolean) {
+  if (!isObject(stored)) return undefined;
+  return Object.fromEntries(
+    Object.entries(stored).filter(([, value]) => fits(value)),
+  ) as Record<string, T>;
+}
+
+/** The stored choices, without a map or a value in it of another shape: it would throw later. */
+function readPrefs(persisted: unknown): Partial<DevicePrefsStore> {
+  const {
+    hiddenColumns: columns,
+    savedViews: views,
+    photoCompareFramings: framings,
+    ...kept
+  } = persisted as Partial<DevicePrefsStore>;
+  const hiddenColumns = readMap<readonly string[]>(columns, Array.isArray);
+  const savedViews = readMap<readonly SavedView[]>(views, Array.isArray);
+  const photoCompareFramings = readMap<Readonly<Record<string, PhotoFraming>>>(
+    framings,
+    isObject,
+  );
+  return {
+    ...kept,
+    ...(hiddenColumns && { hiddenColumns }),
+    ...(savedViews && { savedViews }),
+    ...(photoCompareFramings && { photoCompareFramings }),
+  };
+}
+
 /**
  * Layout choices that belong to THIS DEVICE, not to the user (KICKOFF §3.3):
  * hidden columns, the photo grid size, the lead chat width and the photo
@@ -111,9 +149,10 @@ const DEVICE_PREFS_VERSION = 2;
  * on this device (`savedViewsKey`, F-9).
  * Per-user preferences (pins, branch filter, recent picks) are server state —
  * `usePreferences`, never this store.
+ * Tabs share one entry and never undo each other's choices (`persistAcrossTabs`).
  */
 export const useDevicePrefsStore = create<DevicePrefsStore>()(
-  persist(
+  persistAcrossTabs(
     (set) => ({
       hiddenColumns: {},
       savedViews: {},
@@ -124,7 +163,14 @@ export const useDevicePrefsStore = create<DevicePrefsStore>()(
       photoCompareFramings: {},
       setHiddenColumns: (tableId, columns) =>
         set((state) => ({
-          hiddenColumns: { ...state.hiddenColumns, [tableId]: [...columns] },
+          hiddenColumns: {
+            ...state.hiddenColumns,
+            [tableId]: [
+              ...(typeof columns === 'function'
+                ? columns(state.hiddenColumns[tableId])
+                : columns),
+            ],
+          },
         })),
       saveView: (tableId, view) =>
         set((state) => ({
@@ -165,10 +211,12 @@ export const useDevicePrefsStore = create<DevicePrefsStore>()(
       name: `${PRODUCT_NAMESPACE}-clinic-device-prefs`,
       version: DEVICE_PREFS_VERSION,
       migrate: (persisted, version) => {
-        const kept = { ...(persisted as Partial<DevicePrefsStore>) };
+        const kept = readPrefs(persisted);
         if (version < 2) kept.savedViews = {};
         return kept as DevicePrefsStore;
       },
+      merge: (persisted, current) => ({ ...current, ...readPrefs(persisted) }),
     },
+    { hot: import.meta.hot },
   ),
 );

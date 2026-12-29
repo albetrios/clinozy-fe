@@ -12,6 +12,7 @@ import {
   PopoverContent,
 } from '@/shared/components/ui/popover.tsx';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group.tsx';
+import { useHoldUnfinishedWork } from '@/shared/hooks/useHoldUnfinishedWork/index.ts';
 import { useSaveAttempt } from '@/shared/hooks/useSaveAttempt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -245,6 +246,8 @@ function UseBody({
   const [mode, setMode] = useState<QuantityMode>('unit');
   const [quantity, setQuantity] = useState('1');
   const [usedFor, setUsedFor] = useState<string | null>(null);
+  // Anything but the untouched form is work an update would lose (a popover is no drawer).
+  useHoldUnfinishedWork(quantity !== '1' || usedFor !== null || mode !== 'unit');
   const log = useLogStockMovement({ oneRecord: true, notifyOnError: false });
   const refusal = useMovementRefusal();
   const { saveState, begin, done, fail } = useSaveAttempt('stock-use-save-failed');

@@ -8,7 +8,7 @@ import * as namespaceLoader from '@/lib/i18n/load-namespace.ts';
 import { ensureNamespace } from '@/lib/i18n/load-namespace.ts';
 import { I18N_NAMESPACES } from '@/lib/i18n/namespaces.ts';
 
-import { localeFormatPrefs, shownLocale, useLocaleStore } from './useLocaleStore.ts';
+import { localeFormatPrefs, useLocaleStore } from './useLocaleStore.ts';
 
 describe('useLocaleStore', () => {
   beforeEach(async () => {
@@ -229,8 +229,7 @@ describe('initial locale readiness', () => {
     useLocaleStore.setState({
       locale: 'ar',
       isLocaleReady: false,
-      isLocaleChosen: false,
-      isLocaleLate: false,
+      savedLocale: null,
       formatLocale: 'ja-JP',
       currencyCode: 'JPY',
       timeZone: 'Asia/Kolkata',
@@ -275,7 +274,8 @@ describe('initial locale readiness', () => {
     hydrate();
     await vi.waitFor(() => expect(useLocaleStore.getState().isLocaleReady).toBe(true));
     expect(useLocaleStore.getState()).toMatchObject({
-      locale: 'ar',
+      locale: 'en',
+      savedLocale: 'ar',
       formatLocale: 'ja-JP',
       currencyCode: 'JPY',
       timeZone: 'Asia/Kolkata',
@@ -313,7 +313,8 @@ describe('initial locale readiness', () => {
     await Promise.resolve();
     await useLocaleStore.getState().recoverInitialLocale();
     expect(useLocaleStore.getState()).toMatchObject({
-      locale: 'ar',
+      locale: 'en',
+      savedLocale: 'ar',
       isLocaleReady: true,
     });
     expect(i18n.language).toBe('en');
@@ -325,6 +326,12 @@ describe('initial locale readiness', () => {
     pending.resolve();
     await vi.waitFor(() => expect(i18n.language).toBe('ar'));
     expect(document.documentElement.lang).toBe('ar');
+    await vi.waitFor(() =>
+      expect(useLocaleStore.getState()).toMatchObject({
+        locale: 'ar',
+        savedLocale: null,
+      }),
+    );
     expect(apply).toHaveBeenCalledTimes(2);
   });
 
@@ -339,17 +346,17 @@ describe('initial locale readiness', () => {
     );
     useLocaleStore.setState({ locale: 'ko', textDirection: 'auto' });
     await useLocaleStore.getState().recoverInitialLocale();
-    expect(shownLocale(useLocaleStore.getState())).toBe('en');
+    expect(useLocaleStore.getState().locale).toBe('en');
 
     // What a lazy route asks for: resolves without the late language.
-    await ensureNamespace('ko', I18N_NAMESPACES.today);
+    await ensureNamespace(useLocaleStore.getState().locale, I18N_NAMESPACES.today);
     expect(i18n.language).toBe('en');
     expect(i18n.hasResourceBundle('en', I18N_NAMESPACES.today)).toBe(true);
 
     late.resolve();
     await vi.waitFor(() => expect(i18n.language).toBe('ko'));
     expect(i18n.hasResourceBundle('ko', I18N_NAMESPACES.today)).toBe(true);
-    expect(shownLocale(useLocaleStore.getState())).toBe('ko');
+    await vi.waitFor(() => expect(useLocaleStore.getState().locale).toBe('ko'));
   });
 
   it('opens a room in English when the chosen language does not load at all', async () => {
@@ -364,13 +371,15 @@ describe('initial locale readiness', () => {
     hydrate();
     await vi.waitFor(() => expect(useLocaleStore.getState().isLocaleReady).toBe(true));
     await expect(
-      ensureNamespace('it', I18N_NAMESPACES.payments),
+      ensureNamespace(useLocaleStore.getState().locale, I18N_NAMESPACES.payments),
     ).resolves.toBeUndefined();
     // Picked again by hand, it fails again: rooms still open.
     await expect(useLocaleStore.getState().setLocale('it')).rejects.toThrow();
-    await expect(ensureNamespace('it', I18N_NAMESPACES.tasks)).resolves.toBeUndefined();
+    await expect(
+      ensureNamespace(useLocaleStore.getState().locale, I18N_NAMESPACES.tasks),
+    ).resolves.toBeUndefined();
     expect(i18n.language).toBe('en');
-    expect(useLocaleStore.getState().locale).toBe('it');
+    expect(useLocaleStore.getState()).toMatchObject({ locale: 'en', savedLocale: 'it' });
   });
 
   it('gives a language picked during the start in English the last word', async () => {
@@ -445,7 +454,7 @@ describe('initial locale readiness', () => {
     expect(useLocaleStore.getState().locale).toBe('fr');
   });
 
-  it('takes the saved language from storage that answers after the start in English', async () => {
+  it('does not let late storage overwrite recovered language or readiness', async () => {
     const previousStorage = useLocaleStore.persist.getOptions().storage;
     const stored = {
       state: {
@@ -467,19 +476,21 @@ describe('initial locale readiness', () => {
         removeItem: vi.fn(),
       },
     });
+    // Nothing was read yet, so the store holds its default language.
     useLocaleStore.setState({ locale: 'en' });
     try {
       const hydration = useLocaleStore.persist.rehydrate();
       await useLocaleStore.getState().recoverInitialLocale();
       release(stored);
       await hydration;
-      await vi.waitFor(() => expect(i18n.language).toBe('ar'));
+      await Promise.resolve();
       expect(useLocaleStore.getState()).toMatchObject({
-        locale: 'ar',
+        locale: 'en',
         isLocaleReady: true,
         timeZone: 'UTC',
         formatLocale: 'ja-JP',
       });
+      expect(i18n.language).toBe('en');
       expect(document.documentElement.dir).toBe('rtl');
     } finally {
       useLocaleStore.persist.setOptions({ storage: previousStorage });
@@ -504,6 +515,7 @@ describe('initial locale readiness', () => {
     expect(cancel).toHaveBeenCalledTimes(2);
     useLocaleStore.setState({ isLocaleReady: false });
     await useLocaleStore.getState().recoverInitialLocale();
-    expect(cancel).toHaveBeenCalledTimes(3);
+    // The recovery, and the saved language it then loads behind the screen.
+    expect(cancel).toHaveBeenCalledTimes(4);
   });
 });

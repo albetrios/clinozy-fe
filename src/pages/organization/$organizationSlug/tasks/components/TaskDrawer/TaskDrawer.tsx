@@ -18,6 +18,7 @@ import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useRefreshTasksAfterRules } from '@/shared/hooks/useTasks/index.ts';
+import { useViewportWidth } from '@/shared/hooks/useViewportWidth/index.ts';
 import { useDevicePrefsStore } from '@/shared/store/useDevicePrefsStore/index.ts';
 
 import type { TaskActions } from '../../hooks/useTaskActions/index.ts';
@@ -106,7 +107,6 @@ interface TaskDrawerGates {
   canDelete: boolean;
   /** The chat column reads the person's stream (`contact_activity:read`). */
   canChat: boolean;
-  canReadContact: boolean;
   canBook: boolean;
 }
 
@@ -120,7 +120,6 @@ function useTaskDrawerGates(row: TaskRow | undefined): TaskDrawerGates {
     canReassign: row ? taskReassignCodes(row).every(canCode) : false,
     canDelete: row !== undefined && row.kind !== 'rule' && canCode('task:delete'),
     canChat: canCode('contact_activity:read'),
-    canReadContact: canCode('contact:read'),
     canBook: canCode('appointment:create'),
   };
 }
@@ -164,7 +163,6 @@ function taskChatAside(
         <TaskDrawerChat
           person={person}
           lead={detail.source?.kind === 'lead' ? detail.source.lead : null}
-          canReadContact={gates.canReadContact}
           viewportWidth={viewportWidth}
           chatWidth={chatWidth}
           contactActions={contactActions}
@@ -241,9 +239,8 @@ export function TaskDrawer({
 }: TaskDrawerProps) {
   const { t } = useTranslation(TASKS_NS);
   const leadChatWidth = useDevicePrefsStore((state) => state.leadChatWidth);
-  const [viewportWidth] = useState(() =>
-    typeof window === 'undefined' ? 1440 : window.innerWidth,
-  );
+  // Live: a phone turned past `md` makes room for both columns.
+  const viewportWidth = useViewportWidth();
   const [note, setNote] = useState('');
   const leaveRef = useRef<((exit: () => void) => void) | null>(null);
   const [deleting, setDeleting] = useState(false);

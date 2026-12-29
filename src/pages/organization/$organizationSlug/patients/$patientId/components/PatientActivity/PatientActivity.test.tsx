@@ -1,9 +1,11 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { fetchContactThread } from '@/shared/api/app/contact-activities-api.ts';
+import { fetchContact } from '@/shared/api/app/contacts-api.ts';
+import type { Contact } from '@/shared/api/app/contacts-contracts.ts';
 import { fetchLead } from '@/shared/api/app/leads-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
@@ -45,6 +47,13 @@ vi.mock('@/shared/api/app/contact-activities-api.ts', async (importOriginal) => 
     freeSlots: [],
   })),
 }));
+// The person's channels (`GET /app/contacts/:contact_id`).
+vi.mock('@/shared/api/app/contacts-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchContact: vi.fn(),
+}));
+const { notifyMock } = vi.hoisted(() => ({ notifyMock: { error: vi.fn() } }));
+vi.mock('@/shared/notify/index.ts', () => ({ notify: notifyMock }));
 // The lead the file came from (`GET /app/leads/:lead_id`).
 vi.mock('@/shared/api/app/leads-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -69,6 +78,16 @@ function renderActivity(props: Partial<PatientActivityProps> = {}) {
   );
 }
 
+/** Priya's contact as the chat reads it: her numbers' WhatsApp mark and her default channel. */
+const contactOf = (isOnWhatsapp: boolean) =>
+  ({
+    id: TEST_CONTACT_ID,
+    phones: [{ phone: '+919825011241', isPrimary: true, isOnWhatsapp }],
+    instagramHandles: [],
+    defaultChannel: 'whatsapp',
+    preferenceTags: [],
+  }) as unknown as Contact;
+
 const LEAD_ID = 'lead_qa02000000000000000000';
 /** Priya's file, opened at the check-in of her Google lead (`lead_id`, P10). */
 const linkedFile = () => patientFile({ patient: patientRecord({ leadId: LEAD_ID }) });
@@ -85,6 +104,9 @@ beforeEach(() => {
     source: 'google',
     patientId: TEST_PATIENT_ID,
   } as LeadRecord);
+  vi.mocked(fetchContact).mockReset();
+  vi.mocked(fetchContact).mockResolvedValue(contactOf(true));
+  notifyMock.error.mockReset();
   resetOutboxes();
   vi.mocked(fetchContactThread).mockResolvedValue({
     thread: null,
@@ -145,6 +167,50 @@ describe('PatientActivity', () => {
     renderActivity({ onBookAppointment });
     await user.click(await screen.findByTestId('chat-book'));
     expect(onBookAppointment).toHaveBeenCalledOnce();
+  });
+
+  describe('the person’s channels (bug 22)', () => {
+    it('holds Send WhatsApp until her details are read, then logs a call when she is not on it', async () => {
+      let answer: (contact: Contact) => void = () => {};
+      vi.mocked(fetchContact).mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      renderActivity();
+      expect(await screen.findByTestId('chat-send')).toBeDisabled();
+      answer(contactOf(false));
+      await waitFor(() =>
+        expect(screen.getByTestId('chat-send')).toHaveTextContent('Log call'),
+      );
+      expect(screen.getByTestId('chat-send')).toBeEnabled();
+      expect(fetchContact).toHaveBeenCalledWith(TEST_CONTACT_ID);
+    });
+
+    it('limit 22-c: offers WhatsApp, without a toast, when the read fails', async () => {
+      vi.mocked(fetchContact).mockRejectedValue(
+        new HttpError('Not Found', 404, '/app/contacts/x', 'GET'),
+      );
+      renderActivity();
+      const send = await screen.findByTestId('chat-send');
+      await waitFor(() => expect(send).toBeEnabled());
+      expect(send).toHaveTextContent('Send WhatsApp');
+      expect(fetchContact).toHaveBeenCalled();
+      expect(notifyMock.error).not.toHaveBeenCalled();
+    });
+
+    it('limit 22-c: offers WhatsApp, and asks nothing, to a role without contact:read', async () => {
+      useOrganizationStore
+        .getState()
+        .setPermissions(
+          PRESET_CODES.front_desk.filter((code) => code !== 'contact:read'),
+        );
+      renderActivity();
+      const send = await screen.findByTestId('chat-send');
+      expect(send).toHaveTextContent('Send WhatsApp');
+      expect(send).toBeEnabled();
+      expect(fetchContact).not.toHaveBeenCalled();
+    });
   });
 
   describe('the divider (QA-02)', () => {

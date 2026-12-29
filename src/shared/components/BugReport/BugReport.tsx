@@ -41,6 +41,7 @@ import {
   voiceStatusKey,
 } from '@/shared/components/VoiceInputButton/index.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
+import { useHoldUnfinishedWork } from '@/shared/hooks/useHoldUnfinishedWork/index.ts';
 import {
   resolveSpeechLanguage,
   type SpeechRecognitionState,
@@ -196,6 +197,7 @@ function BugReportPanel({ onClose }: { onClose: () => void }) {
   const [usedVoice, setUsedVoice] = useState(false);
   const [typed, setTyped] = useState(false);
   const [sent, setSent] = useState(false);
+  useHoldUnfinishedWork(text.trim() !== '' && !sent);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const vocabulary = useVoiceVocabulary();
   // The text as last written, so phrases arriving together build on each other; and each spoken
