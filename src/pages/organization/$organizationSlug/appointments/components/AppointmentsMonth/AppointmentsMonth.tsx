@@ -135,8 +135,10 @@ function MonthCell({
               aria-label={phone ? moreWords : undefined}
               className={cn(
                 'border-border bg-card text-foreground-soft hover:bg-muted text-micro relative h-5 flex-none self-start rounded-full border px-2 font-medium whitespace-nowrap transition-colors',
-                phone && 'self-stretch px-0 text-center tabular-nums',
-                tight && 'h-4 leading-none',
+                // Drawn small, tapped at 24px (WCAG 2.5.8): the day's own button lies around it.
+                phone &&
+                  "self-stretch px-0 text-center tabular-nums after:absolute after:inset-x-0 after:-inset-y-[3px] after:content-['']",
+                tight && 'h-4 leading-none after:-inset-y-[5px]',
               )}
             >
               {phone ? <bdi dir="ltr">{`+${String(more)}`}</bdi> : moreWords}
