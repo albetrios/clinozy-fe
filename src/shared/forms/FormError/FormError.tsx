@@ -44,7 +44,7 @@ export function FormError({
       ref={ref}
       data-testid={dataTestId ?? 'form-error'}
       className={cn(
-        'border-destructive-border bg-destructive-tint text-destructive text-body flex scroll-my-3 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2.5',
+        'border-destructive-border bg-destructive-tint text-destructive text-body flex scroll-my-14 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2.5',
         className,
       )}
       role="alert"
