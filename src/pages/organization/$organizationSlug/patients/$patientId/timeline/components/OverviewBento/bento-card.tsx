@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { cn } from '@/lib/utils.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import type { PatientFileSectionSlug } from '@/shared/app/patient-file-sections.ts';
@@ -269,8 +268,8 @@ function BentoEmpty({
 }
 
 /**
- * A card's read in place while it holds nothing to list: two bars while it loads, its failure
- * with Retry (the card's own, no toast of its own), else its empty line once read.
+ * A card's read in place while it holds nothing to list: two bars while it loads, why it failed
+ * with "Try again" (the card's own, no toast of its own), else its empty line once read.
  */
 export function BentoReadState({
   read,
@@ -294,16 +293,8 @@ export function BentoReadState({
   /** The card's add, offered in the empty slot; none for a member who may not. */
   emptyAction?: BentoEmptyAction | null;
 }) {
-  const { t } = useTranslation(ERRORS_NS);
   if (!empty) return null;
-  if (read.isError) {
-    return (
-      <RetryError
-        message={t(ERRORS_KEYS.frontend.query.loadFailed)}
-        onRetry={read.retry}
-      />
-    );
-  }
+  if (read.failure) return <RetryError {...read.failure} />;
   if (read.isPending) return <SkeletonRows rows={2} label={label} />;
   return read.isSuccess ? (
     <BentoEmpty

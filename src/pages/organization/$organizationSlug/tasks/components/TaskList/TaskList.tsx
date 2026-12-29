@@ -2,7 +2,6 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { cn } from '@/lib/utils.ts';
 import {
   groupTasks,
@@ -18,6 +17,7 @@ import { EmptyState } from '@/shared/components/EmptyState/index.ts';
 import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   type LoadMorePaging,
   useLoadMoreSentinel,
@@ -68,9 +68,8 @@ export interface TaskListProps extends LoadMorePaging {
   loading: boolean;
   /** The rows belong to the previous view, search or type: they turn to bars in place. */
   refreshing: boolean;
-  /** The read failed with nothing to show: the card says so, with Retry (KICKOFF §6.0 States). */
-  failed: boolean;
-  onRetry: () => void;
+  /** The read failed with nothing to show: the card says why, with "Try again" (KICKOFF §6.0 States). */
+  failure: LoadFailure | null;
   /** The clock the due labels and the groups read. */
   now: Date;
   /** The row's rule is handed to Clinozy (its "Clinozy can do this" pill). */
@@ -346,7 +345,7 @@ function GroupedRows({
  * task"); Snoozed and Done are one group each, their empty line under the
  * header (§7.3). The first load shows skeleton rows; a new view, search or
  * type turns the rows on screen to bars until the next arrive; a read that
- * fails with nothing to show is the error with Retry, in place. Cursor pages
+ * fails with nothing to show says why in place, with "Try again". Cursor pages
  * of 50 (`GET /app/tasks`, the server's due order) load as the end scrolls in
  * (D7) — no end line. Above 60 entries only the rows in view render, each group
  * keeping its rowgroup and sticky header (`task-list-window.ts`, G-2).
@@ -356,8 +355,7 @@ export function TaskList({
   rows,
   loading,
   refreshing,
-  failed,
-  onRetry,
+  failure,
   now,
   handled,
   team,
@@ -369,11 +367,10 @@ export function TaskList({
   className,
 }: TaskListProps) {
   const { t } = useTranslation(TASKS_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   useLoadMoreSentinel(sentinelRef, {
-    hasNextPage: hasNextPage && !loading && !refreshing && !failed,
+    hasNextPage: hasNextPage && !loading && !refreshing && !failure,
     isFetchingNextPage,
     fetchNextPage,
   });
@@ -388,13 +385,8 @@ export function TaskList({
         rowClassName={SKELETON_ROW}
       />
     );
-  } else if (failed) {
-    body = (
-      <RetryError
-        message={tErrors(ERRORS_KEYS.frontend.query.loadFailed)}
-        onRetry={onRetry}
-      />
-    );
+  } else if (failure) {
+    body = <RetryError {...failure} />;
   } else {
     body = (
       <GroupedRows

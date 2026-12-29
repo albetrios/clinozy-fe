@@ -121,6 +121,7 @@ export interface PickerTestIds {
   create: string;
   createFull: string;
   empty: string;
+  retry: string;
   loading: string;
   loadingMore: string;
 }
@@ -136,6 +137,7 @@ export function pickerTestIds(base: string): PickerTestIds {
     create: `${base}-create`,
     createFull: `${base}-create-full`,
     empty: `${base}-empty`,
+    retry: `${base}-retry`,
     loading: `${base}-loading`,
     loadingMore: `${base}-loading-more`,
   };

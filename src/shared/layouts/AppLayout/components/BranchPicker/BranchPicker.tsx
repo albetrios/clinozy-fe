@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
+import { openBranchFilter } from '@/shared/app/app-branch.ts';
 import { CountBadge } from '@/shared/components/Cells/CountBadge/index.ts';
 import { Picker, type PickerOption } from '@/shared/components/Picker/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
@@ -34,7 +35,7 @@ export function BranchPicker() {
   if (!isMultiBranch) return null;
 
   const allIds = branches.map((branch) => branch.id);
-  const filter = preferences.branchFilter.filter((id) => allIds.includes(id));
+  const filter = openBranchFilter(branches, preferences.branchFilter);
   const selected = filter.length > 0 ? filter : allIds;
   const isAll = selected.length === allIds.length;
   const names = branches

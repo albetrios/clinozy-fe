@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as AppointmentsApiModule from '@/shared/api/app/appointments-api.ts';
 import { fetchPersonAppointments } from '@/shared/api/app/appointments-api.ts';
 import type * as ImagesApiModule from '@/shared/api/app/patient-images-api.ts';
-import { updatePatientPhoto } from '@/shared/api/app/patient-images-api.ts';
+import {
+  fetchPatientPhoto,
+  updatePatientPhoto,
+} from '@/shared/api/app/patient-images-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
@@ -208,6 +211,19 @@ describe('Photo details (KICKOFF §6.6; S:41)', () => {
     expect(
       within(drawer).queryByTestId('patient-photo-details-album-private'),
     ).not.toBeInTheDocument();
+  });
+
+  it('says in the drawer that the photo could not be read, and "Try again" opens it', async () => {
+    vi.mocked(fetchPatientPhoto).mockRejectedValueOnce(new Error('connection dropped'));
+    renderPhotos(detailsUrl(PHOTO.id));
+    const pending = await screen.findByTestId('patient-photo-details');
+    const alert = await within(pending).findByRole('alert');
+    expect(within(pending).queryByTestId('patient-photo-details-save')).toBeNull();
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('patient-photo-details-name')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says "Photo not found" for a photo that is gone', async () => {

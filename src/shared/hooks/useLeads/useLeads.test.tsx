@@ -266,12 +266,32 @@ describe('useLeadList', () => {
     expect(listLeads).not.toHaveBeenCalled();
   });
 
-  it('says once that the list failed, with Retry', async () => {
+  it('answers why a first read failed, with no toast, and reads it again', async () => {
     server.failList = true;
     const { result } = renderHook(() => useLeadList({ view: 'all', viewerId: RIYA }), {
       wrapper,
     });
+    await waitFor(() =>
+      expect(result.current.failure?.message).toBe('Could not load data.'),
+    );
+    expect(notify.error).not.toHaveBeenCalled();
+
+    server.failList = false;
+    act(() => result.current.failure?.onRetry?.());
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+    expect(result.current.failure).toBeNull();
+  });
+
+  it('keeps the leads when a later read fails, and says so once, with Retry', async () => {
+    const { result } = renderHook(() => useLeadList({ view: 'all', viewerId: RIYA }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+    server.failList = true;
+    act(() => result.current.refetch());
     await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.rows).toHaveLength(2);
+    expect(result.current.failure).toBeNull();
     expect(notify.error).toHaveBeenCalledTimes(1);
     const [message, options] = vi.mocked(notify.error).mock.lastCall ?? [];
     expect(message).toBe(
@@ -281,7 +301,8 @@ describe('useLeadList', () => {
 
     server.failList = false;
     act(() => options?.action?.onClick?.());
-    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+    await waitFor(() => expect(result.current.isError).toBe(false));
+    expect(result.current.rows).toHaveLength(2);
   });
 });
 

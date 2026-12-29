@@ -14,8 +14,8 @@ and Due (`stock_purchase_number`, `bill_amount`, `due_amount`; none is the bill 
 does not sort by supplier, so that column does not sort and a `vendor` sort in the URL is dropped. Filters:
 Status (all three `payment_status` values, fixed) · Supplier (one vendor, a searchable picker over the vendor
 catalogue — `stock_vendor_id`) · Created ("Follow-up date" is not built — a purchase has no follow-up). A first
-read that fails shows the error in place with Retry; a later failure keeps the last copy with the rooms'
-list-error toast.
+read that fails says why in place with "Try again" (no button when the member's role does not open it); a
+later failure keeps the last copy with the rooms' list-error toast.
 
 A row opens Edit purchase; "+ New purchase" (and the empty state's) shows for those who may record one
 (`stock_item:create`). "Pay ₹1,710", while something is due, opens Payments › Send payment on the bill

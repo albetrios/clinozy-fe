@@ -13,6 +13,7 @@ import {
   ledgerEntryFixed,
   ledgerEntryLock,
 } from '@/shared/components/LedgerCells/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
@@ -42,6 +43,8 @@ export type PaymentsDialogRoute =
       kind: 'edit';
       paymentId: string;
       payment: LedgerRow | undefined;
+      /** The entry could not be read: the drawer says why in place. */
+      failure: LoadFailure | null;
       /** No Edit: a read-only drawer. */
       readOnly: boolean;
     }
@@ -123,7 +126,8 @@ function useRefusal(refused: boolean, pathname: string, back: () => void) {
  * filters kept, with "Payment not found · it may have been deleted" (`S:115`);
  * an entry whose day is closed goes back the same way with "PAY-5509 · Day
  * closed" (`S:87`), a refund or a reversal with "PAY-9 · its money can’t change"
- * (it is deleted on its day, never edited). A member without `payment:create` who
+ * (it is deleted on its day, never edited); an entry that could not be read opens its drawer on
+ * why (`failure`). A member without `payment:create` who
  * follows a Receive or Pay link
  * lands on the ledger with the permission toast. `close` returns to the
  * referrer `from` (allow-listed rooms, A-P1), else to the ledger with its own
@@ -197,6 +201,7 @@ export function usePaymentsDialogRoute(): PaymentsDialogRouteState {
         kind: 'edit',
         paymentId,
         payment: entry.record,
+        failure: entry.failure,
         readOnly: access.resolved && !access.canEdit,
       },
       close,

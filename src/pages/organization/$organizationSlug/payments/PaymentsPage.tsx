@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { downloadCsv, toCsv } from '@/lib/csv.ts';
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import {
   organizationDayClose,
   organizationPaymentEdit,
@@ -36,13 +35,13 @@ import {
   type RoomFilterCopy,
   useRoomFilters,
 } from '@/shared/components/RoomToolbar/index.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useLedgerRowActions } from '@/shared/hooks/useLedgerRowActions/index.ts';
 import { ledgerRowTone, useLedgerTable } from '@/shared/hooks/useLedgerTable/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { useLedgerCount, useLedgerList } from '@/shared/hooks/usePayments/index.ts';
-import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useRequireOpenBranch } from '@/shared/hooks/useRequireOpenBranch/index.ts';
 import { ArrowDownLeft, ArrowUpRight, FileIcon, Wallet } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -209,16 +208,15 @@ function useExportAction(canExport: boolean): DataTableBulkAction<LedgerRow>[] {
  * Delete; a closed day's entry answers its click with "PAY-5509 · Day closed" and offers Reverse.
  * The gates are the member's `payment:*` codes (`usePaymentAccess`). The Show, What, Mode,
  * Created and search filters live in the URL; while Day close is open the ledger lists only its
- * day. A first read that fails shows the error in place, with Retry. The room's dialog routes
+ * day. A first read that fails shows the error in place, with "Try again". The room's dialog routes
  * render nothing: this page reads the URL and opens their drawers.
  */
 export function PaymentsPage() {
   const { t } = useTranslation(PAYMENTS_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const search = validatePaymentsSearch(useSearch({ strict: false }));
-  const { preferences } = usePreferences();
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
   const access = usePaymentAccess();
   const filters = useRoomFilters(LEDGER_FILTER_FIELDS);
   const filterCopy = useLedgerFilterCopy();
@@ -229,14 +227,14 @@ export function PaymentsPage() {
   const reviewDay =
     dialog.kind === 'dayClose' ? (dialog.search.date ?? appToday()) : undefined;
   const params = ledgerListParamsOf(search, {
-    branchIds: preferences.branchFilter,
+    branchIds,
     day: reviewDay,
   });
-  const list = useLedgerList(params);
-  const rows = withReversedParties(useListLoadError(list, LEDGER_TABLE_ID));
+  const list = useLedgerList(params, !branchesPending);
+  const { rows: listed, failure } = useListLoadError(list, LEDGER_TABLE_ID);
+  const rows = withReversedParties(listed);
   const count = useLedgerCount(params).data ?? null;
   const table = useLedgerTable(rows, LEDGER_TABLE_ID);
-  const failed = list.isError && rows.length === 0 && !list.isPending;
 
   // Receiving or paying needs an open branch: a manager without one lands on setup (§6.3).
   const requireOpenBranch = useRequireOpenBranch();
@@ -310,11 +308,8 @@ export function PaymentsPage() {
             : undefined
         }
       />
-      {failed ? (
-        <RetryError
-          message={tErrors(ERRORS_KEYS.frontend.query.loadFailed)}
-          onRetry={list.refetch}
-        />
+      {failure ? (
+        <RetryError {...failure} />
       ) : (
         <DataTable
           table={table}

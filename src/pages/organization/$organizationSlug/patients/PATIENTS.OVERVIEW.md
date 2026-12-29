@@ -32,7 +32,8 @@ accessor for export, while a null export value explicitly leaves the CSV cell bl
 
 The view, search, filters and sort live in the URL (`patients.search.ts`); the list read
 follows them — a view or sort change keeps the rows until the new page arrives, a search
-or "Apply filter" shows the skeleton over the rows. A failed read keeps the last copy and
+or "Apply filter" shows the skeleton over the rows. A read that fails with nothing to
+show says why inside the table, with "Try again"; one that fails over its rows keeps them and
 toasts "Retry". A row click opens the patient file (`$patientId/`, `activity` open from
 `md`, closed on a phone).
 

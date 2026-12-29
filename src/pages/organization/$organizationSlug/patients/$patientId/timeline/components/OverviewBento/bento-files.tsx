@@ -26,6 +26,7 @@ import { PhotoThumb } from '../../../shared/components/PhotoThumb/index.ts';
 import { UnsentNoteStatus } from '../../../shared/components/UnsentNoteStatus/index.ts';
 import { usePhotoDrop } from '../../../shared/hooks/usePhotoDrop/index.ts';
 import { usePhotoPaste } from '../../../shared/hooks/usePhotoPaste/index.ts';
+import { useSectionFailure } from '../../../shared/hooks/useSectionFailure/index.ts';
 import { useStaffLookup } from '../../../shared/hooks/useStaffLookup/index.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 import {
@@ -35,7 +36,6 @@ import {
   TIMELINE_TEST_IDS,
 } from '../../timeline.constants.ts';
 import { BentoButton, BentoCard, BentoReadState, BentoRow } from './bento-card.tsx';
-import { type BentoRead, bentoRead } from './bento-read.ts';
 
 /** How many records a card lists (H:4996 `slice(0, 3)`). */
 const LISTED = 3;
@@ -132,7 +132,10 @@ export function PhotosBentoCard({
   const rows = photos.photos.slice(0, onUpload ? THUMBS - 1 : THUMBS);
   const title = t(TIMELINE_KEYS.cards.photos);
   const testId = TIMELINE_TEST_IDS.card('photos');
-  const read: BentoRead = { ...photos, retry: photos.refetch };
+  const failure = useSectionFailure(photos, {
+    hasRows: rows.length > 0,
+    listId: `patient-photos:${patientId}`,
+  });
   const emptyDropZone = onUpload && photos.isSuccess && rows.length === 0;
   return (
     <div
@@ -190,7 +193,7 @@ export function PhotosBentoCard({
           <PhotosDropZone onClick={onUpload} testId={`${testId}-empty`} />
         ) : (
           <BentoReadState
-            read={read}
+            read={{ ...photos, failure }}
             empty={rows.length === 0}
             label={title}
             emptyTitle={t(TIMELINE_KEYS.photos.empty)}
@@ -213,6 +216,10 @@ export function ReportsBentoCard({ onOpen, onNew }: NewCardLinks) {
   const day = useTableDay();
   const reports = usePatientReports(patientId, { limit: LISTED });
   const rows = reports.data?.reports ?? [];
+  const failure = useSectionFailure(reports, {
+    hasRows: rows.length > 0,
+    listId: `patient-reports:${patientId}`,
+  });
   const title = t(TIMELINE_KEYS.cards.reports);
   const testId = TIMELINE_TEST_IDS.card('reports');
   return (
@@ -241,7 +248,7 @@ export function ReportsBentoCard({ onOpen, onNew }: NewCardLinks) {
         </div>
       ) : null}
       <BentoReadState
-        read={bentoRead(reports)}
+        read={{ ...reports, failure }}
         empty={rows.length === 0}
         label={title}
         emptyTitle={t(TIMELINE_KEYS.reports.empty)}
@@ -263,9 +270,13 @@ export function ReportsBentoCard({ onOpen, onNew }: NewCardLinks) {
  */
 export function NotesBentoCard({ onOpen, canPost }: CardLinks & { canPost: boolean }) {
   const { t } = useTranslation(TIMELINE_NS);
-  const { file } = usePatientFileContext();
+  const { patientId, file } = usePatientFileContext();
   const contactId = file?.patient.contactId;
   const notes = useContactActivities(contactId, CONTACT_NOTES_FILTER, { limit: LISTED });
+  const failure = useSectionFailure(notes, {
+    hasRows: notes.entries.length > 0,
+    listId: `patient-notes:${patientId}`,
+  });
   const composer = useNoteComposer(contactId);
   const staff = useStaffLookup();
   const clock = useAppClock();
@@ -346,8 +357,9 @@ export function NotesBentoCard({ onOpen, canPost }: CardLinks & { canPost: boole
         </div>
       ) : null}
       <BentoReadState
-        read={{ ...notes, retry: notes.refetch }}
-        empty={rows.length === 0}
+        read={{ ...notes, failure }}
+        // A note still on its way says nothing of the ones that could not be read.
+        empty={rows.length === 0 || failure !== null}
         label={title}
         emptyTitle={t(K.empty)}
         section="notes"

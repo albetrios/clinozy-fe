@@ -43,6 +43,15 @@ describe('toCsv', () => {
   });
 });
 
+describe('toCsv — text from a right-to-left page', () => {
+  it('drops the direction marks, and still guards a formula behind one (bug 93)', () => {
+    expect(toCsv(['a'], [['\u2068Riya S.\u2069 · \u2066#12\u2069']])).toBe(
+      'a\nRiya S. · #12',
+    );
+    expect(toCsv(['a'], [['\u2068=1+1\u2069']])).toBe("a\n'=1+1");
+  });
+});
+
 describe('downloadCsv', () => {
   const createObjectURL = vi.fn(() => 'blob:csv');
   const revokeObjectURL = vi.fn();

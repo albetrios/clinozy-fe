@@ -203,6 +203,36 @@ describe('RolesAccess — the role list and page (users.md:42–77)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('says across the card that the roles could not be read, and tries again', async () => {
+    api.listRoles.mockRejectedValueOnce(new Error('connection dropped'));
+    renderRoles();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('users-roles-list')).toBeNull();
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await rolePage()).toBeInTheDocument();
+  });
+
+  it('never says nobody holds a role — nor offers its delete — when the Team could not be read', async () => {
+    api.listMembers.mockRejectedValue(new Error('connection dropped'));
+    renderRoles(rolesUrl(senior));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('users-role-page')).toBeNull();
+  });
+
+  it('says on the role page that its codes could not be read, and tries again', async () => {
+    api.getRolePermissions.mockRejectedValueOnce(new Error('connection dropped'));
+    renderRoles();
+    const alert = await screen.findByRole('alert');
+    expect(screen.getByTestId('users-roles-list')).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await rolePage()).toBeInTheDocument();
+  });
+
   it('writes the whole set at once — View off clears the row, a box brings View, the Row pill fills it', async () => {
     const user = userEvent.setup();
     renderRoles();

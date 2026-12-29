@@ -36,11 +36,12 @@ import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts'
 const PLAN_WRITE_KEYS = [planQueryKeys.all];
 
 /** A patient's plan rows and the server's total; idle without a patient or an organization. */
-export function usePlan(patientId: string | null) {
+export function usePlan(patientId: string | null, { notifyOnError = true } = {}) {
   const organizationId = useOrganizationId();
   return useAppQuery({
     queryKey: planQueryKeys.patient(organizationId, patientId ?? ''),
     queryFn: () => fetchPlan(patientId ?? ''),
+    notifyOnError,
     enabled: Boolean(patientId) && organizationId !== null,
   });
 }
@@ -65,10 +66,11 @@ const CATALOGUE_STALE_MS = 5 * 60_000;
  * The clinic's offerings, active or not, A to Z — what the card names its rows by and adds
  * from, out of the one offerings catalogue (`useOfferings`).
  */
-export function usePlanOfferings({ enabled = true }: { enabled?: boolean } = {}) {
+export function usePlanOfferings({ enabled = true, notifyOnError = true } = {}) {
   return useOfferings({
     select: planOfferingsOf,
     enabled,
+    notifyOnError,
     staleTime: CATALOGUE_STALE_MS,
   });
 }

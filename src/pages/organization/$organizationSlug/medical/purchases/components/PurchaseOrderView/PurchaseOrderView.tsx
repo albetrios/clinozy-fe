@@ -29,6 +29,7 @@ import {
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   type ItemsColumn,
   ItemsField,
@@ -67,6 +68,8 @@ export interface PurchaseOrderViewProps {
   onClose: () => void;
   /** The received or paid order once read; the drawer shimmers until then. */
   order: PurchaseOrderRow | undefined;
+  /** Why it could not be read, shown in the skeleton's place. */
+  failure?: LoadFailure | null;
   /**
    * "Pay ₹2,980" on a received order with something due (Q-M1): Send payment
    * on its bill. Passed only to members who may pay.
@@ -401,6 +404,7 @@ export function PurchaseOrderView({ testId: id, ...props }: PurchaseOrderViewPro
         title={t(K.title)}
         recordLabel={t(MEDICAL_DRAWER_KEYS.records.purchaseOrder)}
         content={CONTENT_PROFILE}
+        failure={props.failure}
         testId={testId}
       />
     );

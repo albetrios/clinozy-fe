@@ -7,8 +7,8 @@ import type {
 } from '@/shared/api/app/invoices-contracts.ts';
 import { TODAY_REFETCH_MS } from '@/shared/api/app/today-contracts.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
-import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import type { TodayDues } from '../../today.flags.ts';
@@ -44,17 +44,17 @@ export function useCheckoutDues({
   today: string;
 }): TodayDues {
   const organizationId = useOrganizationStore((state) => state.organizationId);
-  const { preferences, isPending: preferencesPending } = usePreferences();
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
   const access = usePaymentAccess();
   const params: InvoiceListParams = {
     status: ['unpaid', 'partial'],
-    branchIds: preferences.branchFilter,
+    branchIds,
     day: today,
   };
   const invoices = useAppQuery({
     queryKey: invoiceQueryKeys.every(organizationId, params),
     queryFn: () => fetchAllInvoices(params),
-    enabled: enabled && access.canRead && !preferencesPending && organizationId !== null,
+    enabled: enabled && access.canRead && !branchesPending && organizationId !== null,
     refetchInterval: TODAY_REFETCH_MS,
     // A failed read leaves the cards without "to pay"; their action still opens the bill.
     notifyOnError: false,

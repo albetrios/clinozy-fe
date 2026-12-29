@@ -164,6 +164,7 @@ function catalog(stock: number | null = 3): InvoiceCatalog {
     words: () => ({ sub: '', meta: '' }),
     options: [],
     status: 'ready',
+    failure: null,
   };
 }
 

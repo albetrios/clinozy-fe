@@ -3,9 +3,7 @@ import { Outlet, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
 import {
   automaticSection,
   roomFiltersOf,
@@ -238,11 +236,10 @@ function useSupplierCount(params: SupplierListParams): string | undefined {
  * reason. The footer counts the suppliers and what they are owed; the row
  * edge shows how long while money is due. This page opens the Supplier
  * drawer for the `create/` and `$supplierId/edit/` routes. A first read that
- * fails shows in place with Retry.
+ * fails shows in place with "Try again".
  */
 export function SuppliersPage() {
   const { t } = useTranslation(MEDICAL_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
   const search = validateMedicalSearch(useSearch({ strict: false }));
   const params = supplierParamsOf(search);
   const { patchSearch } = useDataTableUrlState(true);
@@ -261,7 +258,11 @@ export function SuppliersPage() {
   });
 
   const list = useSupplierList(params);
-  const { rows, loading } = useRoomList(list, TABLE_ID, supplierFilterKey(params));
+  const { rows, loading, failure } = useRoomList(
+    list,
+    TABLE_ID,
+    supplierFilterKey(params),
+  );
   const countLabel = useSupplierCount(params);
   const table = useRoomTable({
     tableId: TABLE_ID,
@@ -270,7 +271,6 @@ export function SuppliersPage() {
     sort: search.sort,
     onSortChange: (sort) => patchSearch({ sort }),
   });
-  const failed = list.isError && rows.length === 0 && !loading;
   const keys = MEDICAL_KEYS.suppliers;
 
   return (
@@ -279,36 +279,34 @@ export function SuppliersPage() {
       className="flex min-h-0 flex-1 flex-col"
     >
       <MedicalToolbar tab="suppliers" table={table} filters={{ fields, copy }} />
-      {failed ? (
-        <RetryError
-          message={tErrors(ERRORS_KEYS.frontend.query.loadFailed)}
-          onRetry={list.refetch}
-        />
-      ) : (
-        <MedicalTable
-          tab="suppliers"
-          table={table}
-          list={list}
-          loading={loading}
-          filtered={filters.count > 0}
-          onClearFilters={() => filters.apply({})}
-          emptyTitle={t(keys.empty)}
-          recordsLabel={t(keys.records)}
-          countLabel={countLabel}
-          minWidth={980}
-          onRowClick={(supplier) => nav.supplierEdit(supplier.id)}
-          rowTone={(supplier) =>
-            supplier.ageingDays === null
-              ? undefined
-              : supplierAgeingTone(supplier.ageingDays)
-          }
-          rowActions={rowActions}
-          exportName="suppliers.csv"
-        />
-      )}
+      <MedicalTable
+        tab="suppliers"
+        table={table}
+        list={list}
+        loading={loading}
+        failure={failure}
+        filtered={filters.count > 0}
+        onClearFilters={() => filters.apply({})}
+        emptyTitle={t(keys.empty)}
+        recordsLabel={t(keys.records)}
+        countLabel={countLabel}
+        minWidth={980}
+        onRowClick={(supplier) => nav.supplierEdit(supplier.id)}
+        rowTone={(supplier) =>
+          supplier.ageingDays === null
+            ? undefined
+            : supplierAgeingTone(supplier.ageingDays)
+        }
+        rowActions={rowActions}
+        exportName="suppliers.csv"
+      />
       <SupplierDrawer
         {...(dialog.kind === 'record'
-          ? { mode: 'edit' as const, supplier: dialog.record }
+          ? {
+              mode: 'edit' as const,
+              supplier: dialog.record,
+              failure: dialog.failure,
+            }
           : {
               mode: 'create' as const,
               prefill:

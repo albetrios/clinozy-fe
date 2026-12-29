@@ -559,6 +559,7 @@ describe('OverviewBento (KICKOFF §6.6 Overview, H:769–779)', () => {
     const { user } = await openBento();
     const packages = await card('packages');
     const retry = await within(packages).findByTestId('retry-button');
+    expect(within(packages).queryByTestId('overview-card-packages-empty')).toBeNull();
     server.failPackages = false;
     await user.click(retry);
     expect(await within(packages).findByText('LHR Full Face · B4G7')).toBeInTheDocument();

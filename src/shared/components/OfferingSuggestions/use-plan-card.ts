@@ -16,6 +16,7 @@ import {
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { OFFERING_CATEGORY_TONES } from '@/shared/app/app-tones.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useLead } from '@/shared/hooks/useLeads/index.ts';
@@ -85,7 +86,8 @@ export type PlanCardProps = Omit<
 export interface PlanCard {
   /** The plan rows' read — `pending` until they and the catalogue answer. */
   status: 'pending' | 'error' | 'ready';
-  retry: () => void;
+  /** Why the plan could not be read. */
+  failure: LoadFailure | null;
   /** `null` until the plan is ready. */
   props: PlanCardProps | null;
 }
@@ -331,9 +333,11 @@ export function usePlanCard(host: PlanCardHost): PlanCard {
   const team = useTeamDirectory();
   // No patient yet: nothing to read.
   const patientId = host.patientId || null;
-  const plan = usePlan(patientId);
+  // The card says a failure in its place.
+  const quiet = { notifyOnError: false };
+  const plan = usePlan(patientId, quiet);
   const ideas = usePlanIdeas(patientId);
-  const offerings = usePlanOfferings({ enabled: patientId !== null });
+  const offerings = usePlanOfferings({ enabled: patientId !== null, ...quiet });
   const purchases = usePatientPurchases(patientId);
   const activity = usePlanActivity(host.contactId ?? null, {
     enabled: access.canCode('contact_activity:read'),
@@ -353,11 +357,11 @@ export function usePlanCard(host: PlanCardHost): PlanCard {
     day: (instant) => clock.date(clock.dayOf(instant)),
     instant: (instant) => clock.moment(instant),
   };
-  const retry = () => void plan.refetch();
+  const failure = queryFailure(plan) ?? queryFailure(offerings);
 
   const data = plan.data;
-  if (plan.isError) return { status: 'error', retry, props: null };
-  if (!data || offerings.isPending) return { status: 'pending', retry, props: null };
+  if (failure) return { status: 'error', failure, props: null };
+  if (!data || offerings.isPending) return { status: 'pending', failure, props: null };
 
   const catalogue = offerings.data ?? [];
   const byOffering = new Map(catalogue.map((row) => [row.id, row]));
@@ -381,7 +385,7 @@ export function usePlanCard(host: PlanCardHost): PlanCard {
 
   return {
     status: 'ready',
-    retry,
+    failure,
     props: {
       firstName: host.firstName,
       lines: data.suggestions.map((row) =>
@@ -412,7 +416,7 @@ export function usePlanCard(host: PlanCardHost): PlanCard {
             expectedUpdatedAt: row.updatedAt,
           },
           // Refused (a stale save, a quantity under what was invoiced): read the plan again.
-          { onError: retry },
+          { onError: () => void plan.refetch() },
         );
       },
       onRemove: async (line, choice) => {

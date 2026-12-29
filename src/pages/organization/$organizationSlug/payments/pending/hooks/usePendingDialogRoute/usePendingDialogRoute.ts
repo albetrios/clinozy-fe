@@ -7,6 +7,7 @@ import { organizationPaymentsPending } from '@/lib/routes/payments-builders.ts';
 import type { CreditDirection } from '@/shared/api/app/app-schema.ts';
 import { creditQueryKeys, fetchCredit } from '@/shared/api/app/credits-api.ts';
 import type { CreditRow } from '@/shared/api/app/credits-contracts.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -25,7 +26,14 @@ export type PendingDialogRoute =
    */
   | { kind: 'create'; prefill: { direction?: CreditDirection } }
   /** `/payments/pending/$creditId/edit` — Edit pending, while nothing of the credit is settled (`S:90`). */
-  | { kind: 'edit'; creditId: string; credit: CreditRow | undefined; readOnly: boolean };
+  | {
+      kind: 'edit';
+      creditId: string;
+      credit: CreditRow | undefined;
+      /** The credit could not be read: the drawer says why in place. */
+      failure: LoadFailure | null;
+      readOnly: boolean;
+    };
 
 /** The dialog, and how it closes: back to Pending with its own params. */
 export interface PendingDialogRouteState {
@@ -72,7 +80,8 @@ function useRefusedCreateBack(refused: boolean, pathname: string, close: () => v
  * nothing: the URL goes back to `/payments/pending` with "Pending not found ·
  * it may have been deleted" (`S:115`); a credit settled in full or in part — the
  * API keeps it as it is from the first settlement — goes back with that named
- * ("CR-1 · Received", "CR-1 · ₹50 settled · it can’t change now", `S:90`).
+ * ("CR-1 · Received", "CR-1 · ₹50 settled · it can’t change now", `S:90`); one that could
+ * not be read opens its drawer on why (`failure`).
  * Without `payment:create`, a create link lands back on Pending with the
  * permission toast; without `payment:update` the credit opens view only.
  */
@@ -118,6 +127,7 @@ export function usePendingDialogRoute(): PendingDialogRouteState {
         kind: 'edit',
         creditId,
         credit: credit.record,
+        failure: credit.failure,
         readOnly: access.resolved && !access.canEdit,
       },
       close,

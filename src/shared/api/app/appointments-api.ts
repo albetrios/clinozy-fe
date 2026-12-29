@@ -13,10 +13,10 @@ import { appToday } from './app-time.ts';
 import {
   appointmentBodyOf,
   type AppointmentCancel,
+  type AppointmentChange,
   type AppointmentCreateInput,
   type AppointmentDayCount,
   appointmentDayCountWire,
-  type AppointmentFields,
   type AppointmentFilters,
   type AppointmentListParams,
   type AppointmentMoveRoute,
@@ -364,7 +364,7 @@ export async function updateAppointment({
   idempotencyKey,
 }: {
   appointmentId: string;
-  fields: Partial<AppointmentFields>;
+  fields: AppointmentChange;
   expectedUpdatedAt: string;
   idempotencyKey: string;
 }): Promise<AppointmentRow> {

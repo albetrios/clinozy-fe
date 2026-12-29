@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import type { PatientPhoto } from '@/shared/api/app/patient-images-contracts.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useDevicePrefsStore } from '@/shared/store/useDevicePrefsStore/index.ts';
 
@@ -13,9 +14,10 @@ import { PhotoCompare } from './PhotoCompare.tsx';
 const read = vi.hoisted(() => ({
   photos: [] as PatientPhoto[],
   pending: [] as string[],
+  failed: [] as { id: string; failure: LoadFailure }[],
 }));
 vi.mock('@/shared/hooks/usePatientPhotos/index.ts', () => ({
-  usePatientPhotosByIds: () => ({ photos: read.photos, pending: read.pending }),
+  usePatientPhotosByIds: () => ({ ...read }),
   useFreshPhotoLinks: () => vi.fn(),
 }));
 vi.mock('../../../shared/patient-file-context.ts', () => ({
@@ -97,6 +99,21 @@ describe('PhotoCompare', () => {
     expect(
       await screen.findByTestId('patient-photo-compare-pending'),
     ).toBeInTheDocument();
+  });
+
+  it('says in its place that a photo could not be read, and reads it again (bug 75)', async () => {
+    const onRetry = vi.fn();
+    read.photos = [photo('pimg_a', '2026-09-03')];
+    read.pending = [];
+    read.failed = [
+      { id: 'pimg_b', failure: { message: 'Could not load data.', onRetry } },
+    ];
+    renderCompare(['pimg_a', 'pimg_b']);
+    const panel = await screen.findByTestId('patient-photo-compare-failed');
+    expect(panel).toHaveTextContent('Could not load data.');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+    read.failed = [];
   });
 
   it('removes a photo, zooms with the keys and closes', async () => {

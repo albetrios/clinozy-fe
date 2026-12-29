@@ -28,6 +28,7 @@ import {
   RecordDrawer,
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
@@ -95,7 +96,12 @@ interface MrDrawerBaseProps {
 export type MrDrawerProps = MrDrawerBaseProps &
   (
     | { mode: 'create'; prefill?: { name?: string } }
-    | { mode: 'edit'; mr: MrRow | undefined }
+    | {
+        mode: 'edit';
+        mr: MrRow | undefined;
+        /** Why the record could not be read, shown in the skeleton's place. */
+        failure?: LoadFailure | null;
+      }
   );
 
 /** A new MR's form: the picker's text as the name. */
@@ -480,6 +486,7 @@ export function MrDrawer(props: MrDrawerProps) {
         sub={t(K.sub)}
         recordLabel={t(MEDICAL_DRAWER_KEYS.records.mr)}
         content={CONTENT_PROFILE}
+        failure={props.failure}
         testId={testId}
       />
     );

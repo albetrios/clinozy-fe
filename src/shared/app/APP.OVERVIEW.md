@@ -137,5 +137,7 @@ email), else least privilege from their clinozy-be codes; the Users room and
 "Change roles & access" always follow those codes (D17). The Users room's data —
 members ⨝ staff profiles, roles ⨝ the matrix — is `src/shared/api/app/users-api.ts`,
 read through `src/shared/hooks/useTeam/` and `src/shared/hooks/useAppRoles/`;
-`src/shared/hooks/useBranches/` says whether the clinic has several open branches.
+`src/shared/hooks/useBranches/` says whether the clinic has several open branches, and
+`src/shared/hooks/useBranchFilter/` is the header's branch choice every room filters by:
+its open branches only (`tests/ci/branch-filter.policy.test.ts` keeps rooms off the raw choice).
 Data contracts and fixtures live in `src/shared/api/app/`.

@@ -24,11 +24,15 @@ import type {
 import { messageQueryKeys } from '@/shared/api/app/messages-api.ts';
 import { taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import type { CrudMutationOptions } from '@/shared/hooks/useCreate/index.ts';
-import { useCursorList } from '@/shared/hooks/useCursorList/index.ts';
+import {
+  type CursorListResult,
+  useCursorList,
+} from '@/shared/hooks/useCursorList/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
@@ -45,10 +49,18 @@ const LEAD_WRITE_KEYS = [leadQueryKeys.all, taskQueryKeys.all, messageQueryKeys.
 
 // ── Reads ──
 
+/** The Leads list as the room shows it. */
+export interface LeadList extends Omit<CursorListResult<LeadRecord>, 'rows'> {
+  /** The leads on screen — the last copy while a read fails with nothing of its own. */
+  rows: readonly LeadRecord[];
+  /** The read failed with nothing to show: the reason and "Try again" stand in the list's place. */
+  failure: LoadFailure | null;
+}
+
 /**
  * The pipeline, 50 rows a page (`GET /app/leads`) — the Leads list's infinite scroll, for the
- * URL's params; while new ones load the previous rows stay on screen. A failed page keeps the
- * last rows and says so (`useListLoadError`).
+ * URL's params; while new ones load the previous rows stay on screen. A failed read keeps the
+ * last rows and says so; with none, `failure` says why in the list's place (`useListLoadError`).
  */
 export function useLeadList(
   params: LeadListParams,
@@ -56,7 +68,7 @@ export function useLeadList(
     /** Read only once the params are known — Mine and Unreplied wait for the viewer. */
     enabled?: boolean;
   } = {},
-) {
+): LeadList {
   const organizationId = useOrganizationId();
   const list = useCursorList<LeadRecord>({
     queryKey: leadQueryKeys.list(organizationId, params),
@@ -67,8 +79,8 @@ export function useLeadList(
     notifyOnError: false,
     enabled: (options.enabled ?? true) && organizationId !== null,
   });
-  useListLoadError(list, 'leads');
-  return list;
+  const { rows, failure } = useListLoadError(list, 'leads');
+  return { ...list, rows, failure };
 }
 
 /**
@@ -99,13 +111,18 @@ export function useLead(id: string | undefined, { notifyOnError = true } = {}) {
   });
 }
 
-/** The Unreplied tab's count chip: the viewer's leads awaiting their reply; idle without a viewer. */
+/**
+ * The Unreplied tab's count chip: the viewer's leads awaiting their reply; idle without a viewer.
+ * A failed read raises no toast: the chip shows only a number it knows, and the list beside it
+ * says when the leads cannot be read.
+ */
 export function useUnrepliedLeadCount(viewerId: string | null) {
   const organizationId = useOrganizationId();
   return useAppQuery({
     queryKey: leadQueryKeys.unreplied(organizationId, viewerId),
     queryFn: () => countUnrepliedLeads(viewerId),
     enabled: viewerId !== null,
+    notifyOnError: false,
   });
 }
 

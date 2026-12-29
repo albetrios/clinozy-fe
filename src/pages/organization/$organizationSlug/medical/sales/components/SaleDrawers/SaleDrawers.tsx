@@ -96,12 +96,20 @@ export function SaleDrawers() {
   }
   if (dialog.kind !== 'record') return null;
   if (dialog.action === 'return') {
-    return <SaleReturnDrawer open sale={dialog.record} onClose={close} />;
+    return (
+      <SaleReturnDrawer
+        open
+        sale={dialog.record}
+        failure={dialog.failure}
+        onClose={close}
+      />
+    );
   }
   return (
     <SaleDrawer
       open
       sale={dialog.record}
+      failure={dialog.failure}
       onClose={close}
       onReturn={(sale) => nav.saleReturn(sale.id)}
     />

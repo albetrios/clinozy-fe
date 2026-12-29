@@ -50,7 +50,8 @@ function SignInClinicOption({
         {hint ? (
           <span
             title={hint}
-            className="text-muted-foreground text-caption block truncate"
+            dir="auto"
+            className="text-muted-foreground text-caption block truncate [text-align:match-parent]"
           >
             {hint}
           </span>
