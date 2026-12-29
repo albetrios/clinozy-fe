@@ -6,7 +6,8 @@ names none, as the schema has it — taken from the file's sections module
 (`../../patient-id.sections.ts`) through `../../shared/hooks/usePatientFileDialog/`, and the
 family-shared review drawer over it (`../../shared/components/ReviewDrawer/`), on the source
 `?source=` names (Google when none) and tied to the visit `?appointment=` names. Saving or
-closing goes back to that section. The params are parsed by `validatePatientFeedbackSearch`
+closing goes back to that section. `?task=` and `?outcome=` name the
+task a save closes and its answer. The params are parsed by `validatePatientFeedbackSearch`
 in `../../patient-id.dialog-search.ts`.
 
 Data: clinozy-be — the drawer saves with `POST /app/patients/{patient_id}/reviews` (`createReview`,

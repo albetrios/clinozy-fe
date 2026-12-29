@@ -24,7 +24,7 @@
       "outcomes": {
         "bookedVisit": {
           "label": "Besuch gebucht",
-          "effect": "Terminformular öffnet sich · Lead wechselt zu Nachfassen"
+          "effect": "Terminformular öffnet sich"
         },
         "notInterested": {
           "label": "Kein Interesse",
@@ -570,6 +570,7 @@
     "moved": "{{title}} → {{name}}",
     "removed": "{{title}} entfernt",
     "alreadyClosed": "Diese Aufgabe ist bereits abgeschlossen",
+    "stillOpen": "Gespeichert, aber die Aufgabe ist noch offen. Schließen Sie sie unter Aufgaben.",
     "claimNeedsLeads": "Einen Lead zu übernehmen erfordert Bearbeitungsrechte für Leads – frag einen Inhaber oder Admin",
     "reassignNeedsLeads": "Die Aufgabe eines Leads zu verschieben erfordert Bearbeitungsrechte für Leads – frag einen Inhaber oder Admin"
   },

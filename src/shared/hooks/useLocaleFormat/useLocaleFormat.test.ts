@@ -55,6 +55,19 @@ describe('useLocaleFormat', () => {
     expect(result.current.direction).toBe('ltr');
   });
 
+  it('reads an instant in the clinic’s timezone, whatever the computer’s, until one is picked', () => {
+    useLocaleStore.setState({ formatLocale: 'en-US' });
+    const { result } = renderHook(() => useLocaleFormat());
+    // 28 Dec, 6:13:24 PM in the clinic; 2 AM on 20 Dec there is still the 19th in UTC.
+    expect(result.current.formatDate('2026-12-28T12:43:24.000Z')).toMatch(
+      /12\/28\/2026, 06:13:24\sPM/u,
+    );
+    const day = { day: 'numeric', month: 'short' } as const;
+    expect(result.current.formatDate('2026-12-19T20:30:00.000Z', day)).toBe('Dec 20');
+    act(() => useLocaleStore.setState({ timeZone: 'America/New_York' }));
+    expect(result.current.formatDate('2026-12-19T20:30:00.000Z', day)).toBe('Dec 19');
+  });
+
   it('formats dates in the selected timezone', () => {
     const sample = '2026-06-25T14:30:45.000Z';
     useLocaleStore.setState({

@@ -52,7 +52,7 @@ export interface UseReviewSaveOptions {
  * is not https → "Add an https:// link" on the Details step; else `POST …/reviews`
  * or a stale-checked `PATCH` — the server opens the call-back for a rating of 3
  * or less — then each picked file goes to the upload tray and is filed on the
- * review (`file_keys`) as the tray confirms it.
+ * review (`file_keys`) as the tray confirms it, in the order they were picked.
  */
 export function useReviewSave({
   form,
@@ -97,11 +97,12 @@ export function useReviewSave({
       const files = form.getValues('files').map((picked) => picked.file);
       if (files.length > 0) {
         enqueue(files, {
-          onUploaded: async (fileKey) => {
+          onUploaded: async (fileKey, _file, pickedOrder) => {
             await attachReviewFile({
               patientId: saved.patientId,
               reviewId: saved.id,
               fileKey,
+              pickedOrder,
             });
             void queryClient.invalidateQueries({ queryKey: feedbackQueryKeys.all });
           },

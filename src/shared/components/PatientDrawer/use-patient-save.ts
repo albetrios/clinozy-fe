@@ -1,7 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
 import type { FieldPath, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { attachPatientImage } from '@/shared/api/app/patient-images-api.ts';
+import {
+  attachPatientImage,
+  patientImageQueryKeys,
+} from '@/shared/api/app/patient-images-api.ts';
 import type {
   PatientFields,
   PatientPersonInput,
@@ -72,9 +76,9 @@ const SERVER_FIELDS: Readonly<Record<string, keyof PatientFormValues>> = {
   'phones.1.phone': 'phone2',
 };
 
-/** What a save ended with: a new patient (and the photos it filed), or the saved one. */
+/** What a save ended with: a new patient (and how many photos are on their way), or the saved one. */
 export type PatientSaveOutcome =
-  | { kind: 'created'; patient: PatientRecord; filed: number }
+  | { kind: 'created'; patient: PatientRecord; uploading: number }
   | { kind: 'saved'; patient: PatientRecord };
 
 /** Options of {@link usePatientSave}. */
@@ -127,6 +131,7 @@ export function usePatientSave({
   const create = useCreatePatient({ oneRecord: true, notifyOnError: false });
   const update = useUpdatePatient({ notifyOnError: false });
   const { enqueue } = useUploadQueue();
+  const queryClient = useQueryClient();
 
   return useDrawerSave<PatientFormValues, PatientSaveOutcome>({
     form,
@@ -158,7 +163,7 @@ export function usePatientSave({
         return { kind: 'saved', patient: saved };
       }
       const created = await create.mutateAsync({ fields: input(), person: person() });
-      const filed =
+      const uploading =
         photos.length > 0
           ? enqueue(photos, {
               onUploaded: async (key, file) => {
@@ -167,10 +172,13 @@ export function usePatientSave({
                   fileKey: key,
                   fileName: file.name,
                 });
+                void queryClient.invalidateQueries({
+                  queryKey: patientImageQueryKeys.all,
+                });
               },
             }).accepted
           : 0;
-      return { kind: 'created', patient: created, filed };
+      return { kind: 'created', patient: created, uploading };
     },
     onDone,
   });

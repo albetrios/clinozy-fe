@@ -21,6 +21,10 @@ import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import type { CrudMutationOptions } from '@/shared/hooks/useCreate/index.ts';
 import { useDebouncedSearch } from '@/shared/hooks/useDebouncedValue/index.ts';
+import {
+  type SearchAnswer,
+  searchAnswerOf,
+} from '@/shared/hooks/useSearchedList/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 /*
@@ -97,6 +101,8 @@ export interface ContactSearch {
    * the read is in flight (the picker's spinner and progress line).
    */
   searching: boolean;
+  /** Where the answer to the query as typed stands — `hits` may still be the last one's. */
+  answer: SearchAnswer;
 }
 
 /**
@@ -119,11 +125,21 @@ export function useContactSearch(
   });
   const live = isContactSearchable(typed);
   const hits = live ? (search.data ?? []) : [];
-  const settled = live && !isPending && debounced === typed && !search.isPlaceholderData;
+  const caughtUp = !isPending && debounced === typed;
+  const settled = live && caughtUp && !search.isPlaceholderData;
   return {
     hits,
     noMatch: settled && search.isSuccess && hits.length === 0,
     searching: live && (!settled || search.isFetching),
+    answer: searchAnswerOf({
+      live,
+      caughtUp,
+      query: {
+        hasData: search.data !== undefined,
+        isPlaceholderData: search.isPlaceholderData,
+        isError: search.isError,
+      },
+    }),
   };
 }
 

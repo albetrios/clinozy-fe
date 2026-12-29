@@ -76,6 +76,12 @@ export const PICKER_RECENT_ROWS = 3;
 /** Chips a multi-select trigger shows before "+N". */
 export const PICKER_MAX_CHIPS = 3;
 
+/** The create row's cmdk value — never an option's (`all:…`, `recent:…`). */
+export const PICKER_CREATE_ROW_VALUE = 'create';
+
+/** The cmdk value of the "Try again" row. */
+export const PICKER_RETRY_ROW_VALUE = 'retry';
+
 /** Base test id when the caller passes none. */
 export const PICKER_DEFAULT_TEST_ID = 'picker';
 

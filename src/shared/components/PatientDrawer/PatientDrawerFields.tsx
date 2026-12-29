@@ -421,10 +421,13 @@ export function PatientClinicFields({
   today,
   photos,
   onPhotosChange,
+  canFilePhotos,
 }: PatientFieldsProps & {
   today: string;
   photos: readonly PickedFile[];
   onPhotosChange: (files: PickedFile[]) => void;
+  /** Offer First photos: a new patient, by a member who may file them. */
+  canFilePhotos: boolean;
 }) {
   const { t } = useTranslation(PATIENT_DRAWER_NS);
   const { t: tApp } = useTranslation(APP_NS);
@@ -567,15 +570,17 @@ export function PatientClinicFields({
             )}
           />
         </DrawerField>
-        <DrawerField label={t(K.photos)} htmlFor={photosId} hint={t(K.photosHint)}>
-          <PatientPhotosField
-            id={photosId}
-            files={photos}
-            onChange={onPhotosChange}
-            disabled={readOnly}
-            testId={testId}
-          />
-        </DrawerField>
+        {canFilePhotos ? (
+          <DrawerField label={t(K.photos)} htmlFor={photosId} hint={t(K.photosHint)}>
+            <PatientPhotosField
+              id={photosId}
+              files={photos}
+              onChange={onPhotosChange}
+              disabled={readOnly}
+              testId={testId}
+            />
+          </DrawerField>
+        ) : null}
       </DrawerFieldGrid>
     </DrawerStepBody>
   );

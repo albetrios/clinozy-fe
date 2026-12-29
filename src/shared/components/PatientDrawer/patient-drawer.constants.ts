@@ -96,7 +96,7 @@ export const PATIENT_DRAWER_KEYS = {
   openFile: 'patientDrawer.openFile',
   /** "Priya Shah saved". */
   saved: 'patientDrawer.saved',
-  /** "Priya Shah registered as patient #3509", " · 2 photos filed" with photos (plural). */
+  /** "Priya Shah registered as patient #3509", " · 2 photos uploading" with photos (plural). */
   registered: 'patientDrawer.registered',
   registeredPhotos: 'patientDrawer.registeredPhotos',
   /** "Same mobile as Priya Shah · #3508" (Q-P7). */

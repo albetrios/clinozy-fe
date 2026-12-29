@@ -1,12 +1,13 @@
 import './print-template.css';
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { localeDirection } from '@/lib/i18n/locales.ts';
 import { cn } from '@/lib/utils.ts';
 import type { Branch, Organization } from '@/shared/api/app/app-schema.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
 
+import type { PrintColumnPlan } from './print-columns.ts';
 import { usePrintTranslation } from './print-format.ts';
 import {
   PRINT_LANGUAGE,
@@ -105,6 +106,52 @@ export function PrintBox({
         {title}
       </div>
       {children}
+    </div>
+  );
+}
+
+/** What the columns of a bill's items table share: the content box less the table's two 1px borders. */
+export const BILL_TABLE_WIDTH = 169.5 - 2 * (25.4 / 96);
+
+/** A figure's cell: it never wraps, and prints at the size the table's plan gives it. */
+export const PRINT_FIGURE = 'text-(length:--print-figure) whitespace-pre';
+
+const millimetres = (value: number) => `${Number(value.toFixed(3))}mm`;
+
+/** An items table in its frame, its columns and figures as `planPrintColumns` worked them out. */
+export function PrintItemsTable({
+  plan,
+  testId,
+  className,
+  children,
+}: {
+  plan: PrintColumnPlan;
+  testId: string;
+  className?: string;
+  /** The table's row groups. */
+  children: ReactNode;
+}) {
+  // A column is known by its position; a sheet's columns never reorder. The last takes the rest.
+  const columns = plan.widths.slice(0, -1).map((width, column) => ({ width, column }));
+  return (
+    <div className="border-border-strong mt-[1.95mm] overflow-hidden rounded-md border">
+      <table
+        data-testid={testId}
+        className={cn('w-full table-fixed border-separate border-spacing-0', className)}
+        style={{ '--print-figure': millimetres(3.25 * plan.scale) } as CSSProperties}
+      >
+        <colgroup>
+          {columns.map(({ width, column }) => (
+            <col
+              key={column}
+              className="w-(--print-column)"
+              style={{ '--print-column': millimetres(width) } as CSSProperties}
+            />
+          ))}
+          <col />
+        </colgroup>
+        {children}
+      </table>
     </div>
   );
 }

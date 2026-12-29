@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { dateFormatOptions } from '@/lib/i18n/intl-config.ts';
+import { clockTimeOptions } from '@/lib/i18n/intl-config.ts';
 import { cn } from '@/lib/utils.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
@@ -241,8 +241,7 @@ export function LeadUpdatedCell({ lead, now }: { lead: LeadRecord; now: Date }) 
     month: 'short',
     year: 'numeric',
   })} · ${formatDate(at, {
-    ...dateFormatOptions('time', prefs.hourCycle),
-    second: undefined,
+    ...clockTimeOptions(prefs.hourCycle),
     timeZoneName: 'short',
   })}`;
   return (

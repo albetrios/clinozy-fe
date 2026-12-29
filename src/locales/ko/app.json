@@ -354,7 +354,7 @@
     "openFile": "파일 열기",
     "saved": "{{name}} 저장됨",
     "registered": "{{name}} 님이 환자 {{id}}(으)로 등록됨",
-    "registeredPhotos_other": "{{name}} 님이 환자 {{id}}(으)로 등록됨 · 사진 {{count}}장 저장됨",
+    "registeredPhotos_other": "{{name}} 님이 환자 {{id}}(으)로 등록됨 · 사진 {{count}}장 업로드 중",
     "duplicate": "{{name}} 님과 같은 휴대폰 번호 · {{id}}",
     "useExisting": "기존 환자 사용",
     "summaryEmpty": "새 환자",

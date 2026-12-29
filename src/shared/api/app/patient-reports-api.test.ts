@@ -182,7 +182,7 @@ describe('one report and its writes', () => {
           file_keys: [CBC, LIPID],
           expected_updated_at: '2026-10-10T01:44:20.862Z',
         },
-        idempotencyKey: `report-file:${REPORT_ID}:${LIPID}`,
+        idempotencyKey: `report-file:${REPORT_ID}:${LIPID}:2026-10-10T01:44:20.862Z`,
       },
     );
     expect(report.fileKeys).toEqual([CBC, LIPID]);
@@ -221,10 +221,12 @@ describe('one report and its writes', () => {
         patientId: PATIENT_ID,
         reportId: REPORT_ID,
         fileKey: LIPID,
+        pickedOrder: [LIPID, CBC],
       }),
     ]);
 
-    expect(keys.at(-1)).toEqual([CBC, LIPID]);
+    // The second to land was picked first.
+    expect(keys.at(-1)).toEqual([LIPID, CBC]);
   });
 
   it('deletes with the reason and note, and restores with the action’s key', async () => {

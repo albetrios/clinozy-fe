@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { OrganizationPermission } from '@/core/types/permissions.ts';
 import type * as FeedbackApiModule from '@/shared/api/app/feedback-api.ts';
 import {
   attachReviewFile,
@@ -10,6 +11,7 @@ import {
 } from '@/shared/api/app/feedback-api.ts';
 import type { PatientReview } from '@/shared/api/app/feedback-contracts.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { fsi } from '@/tests/utils/bidi-marks.ts';
 import { patientFile, TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
@@ -65,7 +67,10 @@ function review(overrides: Partial<PatientReview> = {}): PatientReview {
   };
 }
 
-async function open(props: Partial<ReviewDrawerProps> = {}) {
+async function open(
+  props: Partial<ReviewDrawerProps> = {},
+  codes: readonly OrganizationPermission[] = PRESET_CODES.admin,
+) {
   const onClose = vi.fn();
   const user = userEvent.setup({ applyAccept: false });
   const view = renderInPatientFile(
@@ -79,7 +84,7 @@ async function open(props: Partial<ReviewDrawerProps> = {}) {
       onClose={onClose}
       {...props}
     />,
-    { file: patientFile(), section: 'overview' },
+    { file: patientFile(), section: 'overview', codes },
   );
   const drawer = await screen.findByTestId(D);
   return { ...view, user, drawer, onClose };
@@ -182,6 +187,16 @@ describe('Log a review (KICKOFF §6.6; S:46–47)', () => {
       reviewId: 'rev_new',
       fileKey: 'organization-files/org/clip.mp4',
     });
+  });
+
+  it('offers no file zone to a member who may log a review but not change one', async () => {
+    const { user, drawer } = await open(
+      {},
+      PRESET_CODES.admin.filter((code) => code !== 'patient_review:update'),
+    );
+    await user.click(within(drawer).getByTestId(`${D}-step-notes-trigger`));
+    expect(within(drawer).getByTestId(`${D}-text`)).toBeInTheDocument();
+    expect(within(drawer).queryByTestId(`${D}-files-input`)).toBeNull();
   });
 
   it('opens a saved one prefilled with how many files it has, and saves its changes', async () => {

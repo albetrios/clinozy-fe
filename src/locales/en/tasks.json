@@ -24,7 +24,7 @@
       "outcomes": {
         "bookedVisit": {
           "label": "Booked a visit",
-          "effect": "Appointment form opens · lead moves to Follow-up"
+          "effect": "Appointment form opens"
         },
         "notInterested": {
           "label": "Not interested",
@@ -570,6 +570,7 @@
     "moved": "{{title}} → {{name}}",
     "removed": "{{title}} removed",
     "alreadyClosed": "This task is already closed",
+    "stillOpen": "Saved, but the task is still open. Close it in Tasks.",
     "claimNeedsLeads": "Claiming a lead needs Leads edit access — ask an Owner or Admin",
     "reassignNeedsLeads": "Moving a lead’s task needs Leads edit access — ask an Owner or Admin"
   },

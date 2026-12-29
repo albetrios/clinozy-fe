@@ -6,7 +6,6 @@ import {
   formatDateValue,
   formatNumberValue,
   formatRelativeTimeValue,
-  type LocaleFormatInput,
 } from '@/lib/i18n/format.ts';
 import {
   type FirstDayOfWeek,
@@ -26,7 +25,7 @@ import {
  * the whole app can adapt to a region — not just translate copy.
  */
 export function useLocaleFormat(): {
-  prefs: LocaleFormatInput;
+  prefs: ReturnType<typeof localeFormatPrefs>;
   direction: TextDirection;
   firstDayOfWeek: FirstDayOfWeek;
   measurementSystem: MeasurementSystem;

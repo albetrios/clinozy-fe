@@ -28,6 +28,7 @@ import {
 } from '@/shared/hooks/useOnboardingSetup/index.ts';
 import { usePatientFile } from '@/shared/hooks/usePatientFile/index.ts';
 import { useRequireOpenBranch } from '@/shared/hooks/useRequireOpenBranch/index.ts';
+import type { SearchAnswer } from '@/shared/hooks/useSearchedList/index.ts';
 import { readViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { ClipboardList, Pill, UserPlus, Users } from '@/shared/icons/index.ts';
 
@@ -40,6 +41,7 @@ import {
   type CommandRow,
   type CommandRowGroup,
   matchesCommandQuery,
+  personRowValue,
 } from './command-palette-model.ts';
 
 /**
@@ -131,6 +133,8 @@ export interface AppCommandGroups {
   searchable: boolean;
   /** The search is waiting out its debounce or in flight. */
   isSearching: boolean;
+  /** Where the search's answer to the query as typed stands. */
+  answer: SearchAnswer;
   /** The patient finder's words while it holds the menu (feat-prescription-composer §6.1). */
   prescribe?: PrescribeMode;
 }
@@ -140,6 +144,7 @@ export const NO_APP_COMMANDS: AppCommandGroups = {
   groups: [],
   searchable: false,
   isSearching: false,
+  answer: 'idle',
 };
 
 /** A stored phone's last four digits — all the search rows show of it ("•••• 3212"). */
@@ -277,7 +282,7 @@ export function useAppCommandGroups({
     if (hit.patientId && opens.patients) {
       const patientId = hit.patientId;
       return {
-        value: `person:${hit.id}`,
+        value: personRowValue(hit.id),
         label: hit.name,
         sub: sub(displayId.patient(hit.patientNumber ?? 0)),
         icon: Users,
@@ -295,7 +300,7 @@ export function useAppCommandGroups({
     if (hit.openLeadId && opens.leads) {
       const leadId = hit.openLeadId;
       return {
-        value: `person:${hit.id}`,
+        value: personRowValue(hit.id),
         label: hit.name,
         sub: sub(displayId.contact(hit.contactNumber)),
         icon: UserPlus,
@@ -324,6 +329,7 @@ export function useAppCommandGroups({
     groups: groups.filter((group) => group.rows.length > 0),
     searchable,
     isSearching: search.isSearching,
+    answer: search.answer,
   };
 }
 
@@ -384,10 +390,10 @@ function usePrescribeCommands({
   }
   const people = isCommandSearchQuery(typed) ? search.data?.people : undefined;
   const row = (
-    key: string,
+    { key, value }: { key: string; value: string },
     patient: { id: string; name: string; number: number; phone: string },
   ): CommandRow => ({
-    value: `prescribe:${key}`,
+    value,
     label: patient.name,
     sub: t(
       COMMAND_MENU_KEYS.personSub,
@@ -407,12 +413,15 @@ function usePrescribeCommands({
       ),
   });
   const herePatient = here
-    ? row('this-patient', {
-        id: here.id,
-        name: patientName(here),
-        number: here.seq,
-        phone: here.phone,
-      })
+    ? row(
+        { key: 'this-patient', value: 'prescribe:this-patient' },
+        {
+          id: here.id,
+          name: patientName(here),
+          number: here.seq,
+          phone: here.phone,
+        },
+      )
     : null;
   const thisPatient =
     herePatient && matchesCommandQuery(herePatient.label, undefined, typed)
@@ -421,12 +430,15 @@ function usePrescribeCommands({
   const found = (people ?? []).flatMap((hit) =>
     hit.patientId && hit.patientId !== here?.id
       ? [
-          row(hit.id, {
-            id: hit.patientId,
-            name: hit.name,
-            number: hit.patientNumber ?? 0,
-            phone: hit.phone,
-          }),
+          row(
+            { key: hit.id, value: personRowValue(hit.id) },
+            {
+              id: hit.patientId,
+              name: hit.name,
+              number: hit.patientNumber ?? 0,
+              phone: hit.phone,
+            },
+          ),
         ]
       : [],
   );
@@ -445,6 +457,7 @@ function usePrescribeCommands({
       groups: groups.filter((group) => group.rows.length > 0),
       searchable: true,
       isSearching: search.isSearching,
+      answer: search.answer,
       prescribe: {
         chip: t(keys.chip),
         leave: t(keys.leave),

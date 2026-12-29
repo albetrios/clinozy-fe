@@ -3,6 +3,8 @@ import { useState } from 'react';
 
 import { appToday } from '@/shared/api/app/app-time.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
+import { taskFollowOnOf } from '@/shared/app/task-follow-on.ts';
+import { useCloseTaskAfterForm } from '@/shared/hooks/useTaskFollowOn/index.ts';
 
 import { validatePatientFeedbackSearch } from '../../patient-id.dialog-search.ts';
 import { PATIENT_FILE_SECTION_PAGES } from '../../patient-id.sections.ts';
@@ -27,6 +29,7 @@ export function NewReviewPage() {
   const canEdit = reviews.resolved ? reviews.log : undefined;
   const { behind, back } = usePatientFileDialog({ canOpen: canEdit });
   const [today] = useState(() => appToday());
+  const closeTask = useCloseTaskAfterForm();
   const Section = PATIENT_FILE_SECTION_PAGES[behind];
 
   return (
@@ -40,6 +43,9 @@ export function NewReviewPage() {
           source={search.source ?? null}
           appointmentId={search.appointment ?? null}
           today={today}
+          onSaved={() =>
+            closeTask(taskFollowOnOf(search), { contactId: file.patient.contactId })
+          }
           onClose={back}
         />
       ) : null}

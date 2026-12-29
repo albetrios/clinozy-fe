@@ -98,6 +98,8 @@ describe('useUploadQueue', () => {
         organizationId: 'org_a',
       }),
     );
-    expect(onUploaded).toHaveBeenCalledWith('organization-files/org_a/a.jpg', photo);
+    expect(onUploaded).toHaveBeenCalledWith('organization-files/org_a/a.jpg', photo, [
+      'organization-files/org_a/a.jpg',
+    ]);
   });
 });

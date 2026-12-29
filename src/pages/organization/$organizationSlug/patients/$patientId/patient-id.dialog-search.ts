@@ -8,6 +8,10 @@
  * parses it, and this module loads with the room.
  */
 import { oneOf, textOf } from '@/lib/routes/search-params.ts';
+import {
+  type TaskFollowOnSearch,
+  validateTaskFollowOnSearch,
+} from '@/shared/app/task-follow-on.ts';
 
 /** Validated `?…` params of a file-level drawer (`edit/`, `S:34`). */
 export interface PatientFileDialogSearch {
@@ -39,7 +43,8 @@ export const PATIENT_REVIEW_SOURCES = [
 ] as const;
 
 /** Validated `?…` params of the check-in and review drawers (`S:44–47`). */
-export interface PatientFeedbackDialogSearch extends PatientFileDialogSearch {
+export interface PatientFeedbackDialogSearch
+  extends PatientFileDialogSearch, TaskFollowOnSearch {
   /** The visit it follows. */
   appointment?: string;
   /** The treatment an aftercare check-in follows. */
@@ -57,6 +62,7 @@ export function validatePatientFeedbackSearch(
     appointment: textOf(search.appointment) || undefined,
     treatment: textOf(search.treatment) || undefined,
     source: oneOf(PATIENT_REVIEW_SOURCES, search.source),
+    ...validateTaskFollowOnSearch(search),
   };
 }
 
