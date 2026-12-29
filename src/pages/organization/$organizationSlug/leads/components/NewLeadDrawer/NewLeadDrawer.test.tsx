@@ -521,6 +521,21 @@ describe('NewLeadDrawer (KICKOFF §6.3)', () => {
     await waitFor(() => expect(callbacks.onClose).toHaveBeenCalledTimes(1));
   });
 
+  it('asks before a person half-typed in the quick add is lost (bug 61)', async () => {
+    const { user } = await openNewLead();
+    const cancel = () => user.click(screen.getByTestId('new-lead-drawer-dismiss'));
+    await searchFor(user, 'Zubin');
+    await user.click(await screen.findByTestId('new-lead-new-contact'));
+    const name = await screen.findByTestId('new-lead-contact-quick-add-name');
+    expect(name).toHaveValue('Zubin');
+    await expectAsksAndKeeps(user, cancel);
+    expect(name).toHaveValue('Zubin');
+    expect(callbacks.onClose).not.toHaveBeenCalled();
+    await user.clear(name);
+    await cancel();
+    expect(callbacks.onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('has no accessibility violations', async () => {
     const { drawer } = await openNewLead();
     expect(await axeForDialog(drawer)).toHaveNoViolations();

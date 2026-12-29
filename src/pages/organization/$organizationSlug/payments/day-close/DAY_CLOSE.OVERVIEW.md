@@ -22,7 +22,7 @@ over `@/shared/api/app/day-close-api.ts`). Every figure is the server's, in rupe
 - **The working day** shows the server's `cash_in` / `cash_out`, `expected_cash` (live while open),
   `net_by_mode` and `by_member` (each member's entry count and net). The difference pill is a
   preview of the count being typed; a count that is off asks why under the strip, and clinozy-be
-  refuses a close without it (its `400` lands on the field). Leaving with a count typed asks
+  refuses a close without it (its `400` lands on the field). Leaving with a recount or a count typed asks
   "Discard changes?"; another day of the calendar keeps it.
 - **The report** shows the opening, cash in · out with the day's entries each way, the counted and
   expected cash, the server's `difference` ("Not counted" for a day the worker auto-closed,

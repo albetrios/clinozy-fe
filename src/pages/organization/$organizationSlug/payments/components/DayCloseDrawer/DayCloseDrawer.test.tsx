@@ -351,6 +351,22 @@ describe('Day close — the gate (payments.md:331; H:5114–5116)', () => {
     await waitFor(() => expect(fetchDayClose).toHaveBeenCalledTimes(2));
   });
 
+  it('asks before a typed recount is lost, and not once it is accepted (bug 61)', async () => {
+    const user = setUser();
+    vi.mocked(acceptOpeningCash).mockResolvedValue(record());
+    const { onClose } = await openDayClose();
+    const leave = () => user.click(part('close'));
+    await user.type(part('gate-recount'), '7000');
+    await expectAsksAndKeeps(user, leave);
+    expect(part('gate-recount')).toHaveValue('7000');
+    expect(onClose).not.toHaveBeenCalled();
+    vi.mocked(fetchDayClose).mockResolvedValue(openView());
+    await user.click(part('gate-accept'));
+    await waitFor(() => expect(part('strip-count-input')).toBeInTheDocument());
+    await leave();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
   it('shows the opening without Accept to a member without payment:update', async () => {
     await openDayClose({}, COUNSELLOR);
     expect(part('gate-amount')).toHaveTextContent('₹7,310');

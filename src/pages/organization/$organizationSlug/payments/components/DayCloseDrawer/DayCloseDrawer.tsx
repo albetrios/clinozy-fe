@@ -103,13 +103,14 @@ function useMyShortName(): string {
   return shortPersonName(me?.name ?? userName);
 }
 
-/** What the drawer types for a day: the count and, when it is off, why. */
+/** What the drawer types for a day: the opening's recount, then the count and, when it is off, why. */
 interface CountDraft {
+  recount: string;
   count: string;
   reason: string;
 }
 
-const EMPTY_DRAFT: CountDraft = { count: '', reason: '' };
+const EMPTY_DRAFT: CountDraft = { recount: '', count: '', reason: '' };
 
 /**
  * The drawer's count and reason as typed, per branch-day, with the server's refusals of them on
@@ -128,12 +129,13 @@ function useCountDraft(key: string) {
   };
   return {
     draft,
-    /** A count or a reason typed for any day and not closed on yet. */
+    /** Anything typed for any day and not accepted or closed on yet. */
     typed: Object.values(drafts).some(
-      (typed) => typed.count !== '' || typed.reason !== '',
+      (typed) => typed.recount !== '' || typed.count !== '' || typed.reason !== '',
     ),
     errors,
     setErrors,
+    setRecount: (recount: string) => patch({ recount }),
     setCount: (count: string) => {
       patch({ count });
       setErrors({});
@@ -171,13 +173,13 @@ function useDayWrites({
   branchId,
   date,
   onCountErrors,
-  onClosed,
+  onSpent,
 }: {
   branchId: string | null;
   date: string;
   onCountErrors: (errors: DayCountErrors) => void;
-  /** The day closed: the typed count is spent. */
-  onClosed: () => void;
+  /** The day opened or closed: what was typed for it is spent. */
+  onSpent: () => void;
 }) {
   const { t } = useTranslation(PAYMENTS_NS);
   const formatRupees = useRupeeFormat();
@@ -206,13 +208,15 @@ function useDayWrites({
         accept.mutateAsync(
           { branchId: branchId ?? '', date, recount },
           {
-            onSuccess: (record) =>
+            onSuccess: (record) => {
+              onSpent();
               notify.success(
                 t(K.gate.accepted, {
                   amount: formatRupees(record.openingCash),
                   time: timeOf(record.openingAcceptedAt),
                 }),
-              ),
+              );
+            },
             onError: (error) =>
               report(error, {
                 reason: 'record_already_exists',
@@ -225,7 +229,7 @@ function useDayWrites({
       void once('close', () =>
         close.mutateAsync(input, {
           onSuccess: () => {
-            onClosed();
+            onSpent();
             notify.success(t(K.closed));
           },
           onError: (error) => {
@@ -276,6 +280,8 @@ function DayStateCard({
         myName={myName}
         canAct={canAct}
         accepting={writes.accepting}
+        recount={counting.draft.recount}
+        onRecountChange={counting.setRecount}
         onAccept={writes.accept}
       />
     );
@@ -467,7 +473,7 @@ export function DayCloseDrawer({
     branchId,
     date,
     onCountErrors: counting.setErrors,
-    onClosed: counting.clear,
+    onSpent: counting.clear,
   });
   const closeDay = useCloseDayAction({ view, counting, writes });
   const [reopening, setReopening] = useState<DayCloseReopenTarget | null>(null);
