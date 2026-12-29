@@ -7,6 +7,7 @@ import i18n from '@/lib/i18n/i18n.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useWorkspaceSwitchStore } from '@/shared/store/useWorkspaceSwitchStore/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { discardThrough, expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { CreateOrganizationDialog } from './CreateOrganizationDialog.tsx';
@@ -91,6 +92,22 @@ describe('CreateOrganizationDialog', () => {
     expect(cancel).toHaveTextContent('Cancel');
     cancel.click();
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('asks before a typed name is lost, and starts empty the next time (bug 61)', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    renderWithProviders(<CreateOrganizationDialog open onOpenChange={onOpenChange} />);
+    const name = await screen.findByTestId('create-organization-dialog-name');
+    await user.type(name, 'Glow Clinic');
+    const cancel = () =>
+      user.click(screen.getByTestId('create-organization-dialog-dismiss'));
+    await expectAsksAndKeeps(user, cancel);
+    expect(name).toHaveValue('Glow Clinic');
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await discardThrough(user, cancel);
+    await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(name).toHaveValue('');
   });
 
   it('holds every exit and reads "Creating…" while the create runs', async () => {

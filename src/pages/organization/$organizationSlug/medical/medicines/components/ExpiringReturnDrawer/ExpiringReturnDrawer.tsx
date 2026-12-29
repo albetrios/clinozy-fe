@@ -150,6 +150,7 @@ function ExpiringSession({
         );
       }}
       saveState={returnStock.isPending ? 'saving' : 'idle'}
+      dirty={qty !== batch.qty || (picked !== null && picked !== options[0]?.key)}
       testId={testId}
     >
       <DrawerFieldGrid>

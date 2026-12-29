@@ -97,7 +97,7 @@ export function InviteMemberDialog({
     register,
     handleSubmit,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = form;
   const { ref: registerEmailRef, ...emailField } = register('email');
 
@@ -223,7 +223,12 @@ export function InviteMemberDialog({
       )}
       <RecordDrawer
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          // Discarded: the drawer may stay mounted, so the next opening starts afresh.
+          resetFormInPlace(form, { email: '', roleId: defaultRoleId });
+          setOpen(false);
+        }}
+        dirty={isDirty}
         title="Invite a member"
         sub="Send an email invitation to join this organization."
         content={INVITE_FORM_PROFILE}

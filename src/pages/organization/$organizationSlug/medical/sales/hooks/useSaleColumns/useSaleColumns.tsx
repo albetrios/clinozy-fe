@@ -22,6 +22,7 @@ import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { MEDICAL_KEYS, MEDICAL_NS } from '../../../medical.constants.ts';
 import { useMedicalDates } from '../../../shared/components/MedicalCells/index.ts';
 import type { SaleRow } from '../../../shared/medical-contracts.ts';
+import { MEDICAL_DRAWER_KEYS } from '../../../shared/medical-drawers.constants.ts';
 import { SALE_STATUS_TONES } from '../../../shared/medical-tones.ts';
 import { salePaymentOf } from '../useSaleActions/index.ts';
 
@@ -165,7 +166,9 @@ export function useSaleColumns(): ColumnDef<DataTableFeatures, SaleRow>[] {
                     </TonePill>
                   </TooltipTrigger>
                   <TooltipContent>
-                    {t(keys.refunded, { amount: formatRupees(sale.returned) })}
+                    {sale.returned === 0
+                      ? t(MEDICAL_DRAWER_KEYS.saleReturn.nothingToRefund)
+                      : t(keys.refunded, { amount: formatRupees(sale.returned) })}
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>

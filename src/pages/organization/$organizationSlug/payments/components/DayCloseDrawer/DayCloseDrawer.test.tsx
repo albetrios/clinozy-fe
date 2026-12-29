@@ -27,6 +27,7 @@ import {
   signInTestMember,
 } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import {
   dayCloseWire as dayCloseWireDouble,
   ledgerRow,
@@ -356,6 +357,22 @@ describe('Day close — the gate (payments.md:331; H:5114–5116)', () => {
     await waitFor(() => expect(fetchDayClose).toHaveBeenCalledTimes(2));
   });
 
+  it('asks before a typed recount is lost, and not once it is accepted (bug 61)', async () => {
+    const user = setUser();
+    vi.mocked(acceptOpeningCash).mockResolvedValue(record());
+    const { onClose } = await openDayClose();
+    const leave = () => user.click(part('close'));
+    await user.type(part('gate-recount'), '7000');
+    await expectAsksAndKeeps(user, leave);
+    expect(part('gate-recount')).toHaveValue('7000');
+    expect(onClose).not.toHaveBeenCalled();
+    vi.mocked(fetchDayClose).mockResolvedValue(openView());
+    await user.click(part('gate-accept'));
+    await waitFor(() => expect(part('strip-count-input')).toBeInTheDocument());
+    await leave();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
   it('shows the opening without Accept to a member without payment:update', async () => {
     await openDayClose({}, COUNSELLOR);
     expect(part('gate-amount')).toHaveTextContent('₹7,310');
@@ -423,6 +440,20 @@ describe('Day close — the working day (payments.md:73–80; Q-G5)', () => {
     );
     // The count is spent: a day reopened later starts a new one.
     expect(part('strip-count-input')).toHaveValue('');
+  });
+
+  it('asks before a typed count is lost (bug 61)', async () => {
+    const user = setUser();
+    vi.mocked(fetchDayClose).mockResolvedValue(openView());
+    const { onClose } = await openDayClose();
+    const leave = () => user.click(part('close'));
+    await user.type(part('strip-count-input'), '280');
+    await expectAsksAndKeeps(user, leave);
+    expect(part('strip-count-input')).toHaveValue('280');
+    expect(onClose).not.toHaveBeenCalled();
+    await user.clear(part('strip-count-input'));
+    await leave();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it('closes a matched drawer without a reason', async () => {

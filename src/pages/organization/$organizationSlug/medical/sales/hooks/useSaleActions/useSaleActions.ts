@@ -9,6 +9,7 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { useDeletePayment } from '@/shared/hooks/usePayments/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -73,8 +74,23 @@ export function useSaleActions(): SaleActions {
   const access = useAppAccess();
   const payments = usePaymentAccess();
   const collectSale = useCollectSale();
+  const once = useSingleFlight();
   const removeReceipt = useDeletePayment();
   const live = (sale: SaleRow) => sale.status !== 'voided' && sale.invoice !== null;
+  /** "Collected ₹500", with an Undo for who may take a receipt back. */
+  const sayCollected = ({ id, amount }: { id: string; amount: number }) => {
+    const message = t(MEDICAL_DRAWER_KEYS.sale.collected, {
+      amount: formatRupees(amount),
+    });
+    if (!payments.canDelete) {
+      notify.success(message);
+      return;
+    }
+    notify.undo(message, {
+      onUndo: () => removeReceipt.mutate({ id, reason: 'mistake', note: null }),
+    });
+  };
+
   return {
     canCollect: (sale) =>
       live(sale) && sale.due > 0 && sale.customer !== null && payments.canCreate,
@@ -97,24 +113,16 @@ export function useSaleActions(): SaleActions {
         .catch((error: unknown) => notifyError(error));
     },
     collect: (sale, onDone) =>
-      collectSale.mutate(
-        { sale, mode: 'upi' },
-        {
-          onSuccess: (receipt) => {
-            const message = t(MEDICAL_DRAWER_KEYS.sale.collected, {
-              amount: formatRupees(receipt.amount),
-            });
-            if (payments.canDelete) {
-              notify.undo(message, {
-                onUndo: () =>
-                  removeReceipt.mutate({ id: receipt.id, reason: 'mistake', note: null }),
-              });
-            } else {
-              notify.success(message);
-            }
-            onDone?.();
+      void once(sale.id, () =>
+        collectSale.mutateAsync(
+          { sale, mode: 'upi' },
+          {
+            onSuccess: (receipt) => {
+              sayCollected(receipt);
+              onDone?.();
+            },
           },
-        },
+        ),
       ),
   };
 }

@@ -32,6 +32,8 @@ export interface NewLeadContactStepProps {
   onQuickAdd: (draft: QuickAddDraft) => void;
   /** "More details": the contact editor, from the quick add's values. */
   onMoreDetails: (draft: QuickAddDraft) => void;
+  /** Whether a person is typed in the quick add and not added yet — the drawer asks before losing them. */
+  onTyping: (typing: boolean) => void;
 }
 
 /**
@@ -115,6 +117,7 @@ export function NewLeadContactStep({
   onOpenLead,
   onQuickAdd,
   onMoreDetails,
+  onTyping,
 }: NewLeadContactStepProps) {
   const { t } = useTranslation(LEADS_NS);
   const hitLine = useHitLine();
@@ -137,6 +140,7 @@ export function NewLeadContactStep({
       }}
       onQuickAdd={onQuickAdd}
       onMoreDetails={onMoreDetails}
+      onTyping={onTyping}
       requirePhone
       toolbar={<QuickStart pressed={pressed} onPreset={onPreset} />}
       testId={LEADS_TEST_IDS.newLeadContact}

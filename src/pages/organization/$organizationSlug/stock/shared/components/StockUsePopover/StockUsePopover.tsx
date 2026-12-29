@@ -1,4 +1,4 @@
-import { type RefObject, useId, useMemo, useRef, useState } from 'react';
+import { type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
@@ -11,6 +11,7 @@ import {
   PopoverContent,
 } from '@/shared/components/ui/popover.tsx';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group.tsx';
+import { useSaveAttempt } from '@/shared/hooks/useSaveAttempt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { useStockWords } from '../../hooks/useStockWords/index.ts';
@@ -22,10 +23,9 @@ import {
   STOCK_DRAWERS_NS,
 } from '../../stock-drawers.constants.ts';
 import {
+  amountOf,
   exceedsStock,
   hasMeasure,
-  quantityMilliOf,
-  type QuantityMode,
   quantityStep,
   quickQuantities,
   startQuantity,
@@ -33,7 +33,7 @@ import {
   TREATMENTS,
   treatmentTone,
 } from '../../stock-movement.ts';
-import { fromMilli, toMilli } from '../../stock-units.ts';
+import { fromMilli, type QuantityMode, toMilli } from '../../stock-units.ts';
 import {
   useMovementRefusal,
   useMovementUndo,
@@ -56,9 +56,11 @@ export interface StockUsePopoverProps {
   testId?: string;
 }
 
-/** A figure a step away, never below 0, at most two decimals. */
+/** A figure a step away, never below 0, at most three decimals. */
 const stepped = (text: string, step: number) =>
-  String(Math.max(0, Math.round(((Number.parseFloat(text) || 0) + step) * 100) / 100));
+  String(
+    fromMilli(Math.max(0, Math.round(toMilli((Number.parseFloat(text) || 0) + step)))),
+  );
 
 /** What the popover's parts share: the item, the typed quantity and what it counts. */
 interface UseDraft {
@@ -164,7 +166,7 @@ function QuantityField({
           placeholder="0"
           value={quantity}
           onValueChange={setQuantity}
-          decimals={2}
+          decimals={3}
           onKeyDown={(event) => {
             if (event.key !== 'Enter') return;
             event.preventDefault();
@@ -242,33 +244,39 @@ function UseBody({
   const [usedFor, setUsedFor] = useState<string | null>(null);
   const log = useLogStockMovement({ oneRecord: true, notifyOnError: false });
   const refusal = useMovementRefusal();
+  const { saveState, begin, done, fail } = useSaveAttempt('stock-use-save-failed');
 
-  const qtyMilli = quantityMilliOf(quantity, mode, item);
-  const over = exceedsStock('used', item, qtyMilli);
-  const after = stockAfter('used', item, qtyMilli);
+  const amount = amountOf(quantity, mode, item, 'used');
+  const over = exceedsStock('used', item, amount);
+  const after = stockAfter('used', item, amount);
   const countsIn =
     mode === 'measure' && item.measureUnit
       ? words.measure(item.measureUnit)
       : words.unit(item.unit);
   const typed = words.amount(Number.parseFloat(quantity) || 0, countsIn);
-  const disabled = qtyMilli === 0 || over || log.isPending;
+  const disabled = amount.milli === 0 || over || saveState === 'saving';
 
   const save = async () => {
-    if (disabled) return;
+    // `disabled` lands a render late: `begin` drops a second press inside that frame, which would
+    // join the first one's request and say it again, with a second Undo.
+    if (disabled || !begin()) return;
     let movement: StockMovementRecord;
     try {
       movement = await log.mutateAsync({
         itemId: item.id,
         type: 'used',
-        quantityMilli: qtyMilli,
+        amount,
         usedFor,
         note: mode === 'measure' ? typed : null,
       });
     } catch (error) {
-      // Refused (someone used some since) or not sent: the popover stays, with what was typed.
-      notify.error(refusal(error));
+      // Refused (someone used some since): the popover stays, with what was typed. Not sent, or
+      // with no answer: said as such, with Retry.
+      const said = fail(error, { retry: () => void latestSave.current() });
+      if (!said) notify.error(refusal(error));
       return;
     }
+    done();
     onClose();
     // "… used · 2 tube left": what is left is the server's (`quantity_after`).
     undo(
@@ -280,6 +288,12 @@ function UseBody({
       movement,
     );
   };
+
+  // The toast's Retry saves the use as it is typed now.
+  const latestSave = useRef(save);
+  useLayoutEffect(() => {
+    latestSave.current = save;
+  });
 
   let afterTone = 'text-muted-foreground-strong';
   if (over) afterTone = 'text-destructive';
@@ -357,7 +371,7 @@ function UseBody({
           className="h-9 rounded-lg"
           data-testid={`${testId}-save`}
         >
-          {qtyMilli === 0
+          {amount.milli === 0
             ? t(STOCK_DRAWER_KEYS.movement.enterQuantity)
             : t(K.save, { quantity: typed })}
         </Button>
@@ -375,7 +389,7 @@ function UseBody({
  * and "Used for"; the stock after it ("After · 2 tube · 60 g", butter at or
  * below the minimum, red over stock — a preview). "Use 1 tube" or Enter saves a
  * `used` movement (`POST /app/stock-items/:id/movements`; a figure in the
- * measure rides in its remark) — "1 tube of Soframycin 30 gm used · 2 tube
+ * measure is sent in the measure, and rides in its remark) — "1 tube of Soframycin 30 gm used · 2 tube
  * left" + Undo, which reverts it as "Logged by mistake"; someone having used
  * some since is said in the room's words. "More details" opens the Log usage
  * drawer. An outside click or Esc closes it.

@@ -195,6 +195,24 @@ describe('useWorkQueue (KICKOFF §6.2 Work queue aside; Q-T3) on clinozy-be', ()
     expect(countOpenTasks).not.toHaveBeenCalled();
   });
 
+  it('two presses at once close a task once and say it once (bug 95)', async () => {
+    vi.mocked(recordTaskOutcome).mockResolvedValue(
+      taskAfter(CONFIRM, { status: 'done', resultText: 'Confirmed on call' }),
+    );
+    const { result } = renderQueue();
+    await waitFor(() =>
+      expect(entryOf(result.current.entries, CONFIRM.id)).toBeDefined(),
+    );
+    act(() => {
+      result.current.record(CONFIRM, 'confirmedOnCall');
+      result.current.record(CONFIRM, 'confirmedOnCall');
+    });
+    await waitFor(() => expect(notify.success).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    expect(recordTaskOutcome).toHaveBeenCalledTimes(1);
+    expect(notify.success).toHaveBeenCalledTimes(1);
+  });
+
   it('closes a task in place with its result and toasts "<name>: <result>" — no Undo', async () => {
     vi.mocked(recordTaskOutcome).mockImplementation(async () => {
       serve({ open: [REBOOK], done: [DONE, BY_CLINOZY] });

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm, type UseFormReturn, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { numberFromText, sanitizeNumberText } from '@/lib/number-text.ts';
+import { sanitizeNumberText } from '@/lib/number-text.ts';
 import { cn } from '@/lib/utils.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import { type PillTone, TonePill } from '@/shared/components/Cells/index.ts';
@@ -25,7 +25,14 @@ import {
   STOCK_DRAWER_TEST_IDS,
   STOCK_DRAWERS_NS,
 } from '../../stock-drawers.constants.ts';
-import { fromMilli, MILLI, STOCK_CATEGORY_TONES } from '../../stock-units.ts';
+import {
+  balanceText,
+  countedMilliOf,
+  fromMilli,
+  isBalance,
+  measuredQuantity,
+  STOCK_CATEGORY_TONES,
+} from '../../stock-units.ts';
 
 const K = STOCK_DRAWER_KEYS.check;
 
@@ -59,8 +66,8 @@ function changedLines(items: readonly StockItemRow[], counts: Record<string, str
   return items.flatMap((item) => {
     const text = counts[item.id];
     if (text === undefined || text === '') return [];
-    const countedMilli = numberFromText(text, MILLI);
-    return countedMilli === item.qtyMilli ? [] : [{ itemId: item.id, countedMilli }];
+    const countedMilli = countedMilliOf(text);
+    return isBalance(countedMilli, item) ? [] : [{ itemId: item.id, countedMilli }];
   });
 }
 
@@ -77,7 +84,9 @@ function CountRow({
   const { t } = useTranslation(STOCK_DRAWERS_NS);
   const words = useStockWords();
   const text = useWatch({ control: form.control, name: `counts.${item.id}` }) ?? '';
-  const counted = text === '' ? null : numberFromText(text, MILLI);
+  const typed = text === '' ? null : countedMilliOf(text);
+  // The figure on screen is the item's own balance: no difference, and its exact measure.
+  const counted = typed !== null && isBalance(typed, item) ? item.qtyMilli : typed;
   const diff = counted === null ? null : counted - item.qtyMilli;
   const system = words.quantity(item, item.qtyMilli);
   const setCount = (value: string) =>
@@ -94,13 +103,11 @@ function CountRow({
       tone: diff > 0 ? 'sky' : 'blush',
     };
   }
+  const contents = counted === null ? null : measuredQuantity(counted, item.sizePerUnit);
   const measured =
-    counted !== null && item.sizePerUnit && item.measureUnit
+    contents !== null && item.measureUnit
       ? t(K.measured, {
-          quantity: words.amount(
-            fromMilli(counted) * fromMilli(item.sizePerUnit),
-            words.measure(item.measureUnit),
-          ),
+          quantity: words.amount(contents, words.measure(item.measureUnit)),
         })
       : null;
 
@@ -155,7 +162,7 @@ function CountRow({
             variant="outline"
             aria-label={t(K.same)}
             title={t(K.same)}
-            onClick={() => setCount(String(fromMilli(item.qtyMilli)))}
+            onClick={() => setCount(balanceText(item))}
             className="size-8 shrink-0 rounded-lg p-0 text-sm max-md:size-10"
             data-testid={`${testId}-same`}
           >
@@ -253,9 +260,7 @@ function CheckSession({
   const fillRest = () => {
     for (const item of shown) {
       if ((counts[item.id] ?? '') === '') {
-        form.setValue(`counts.${item.id}`, String(fromMilli(item.qtyMilli)), {
-          shouldDirty: true,
-        });
+        form.setValue(`counts.${item.id}`, balanceText(item), { shouldDirty: true });
       }
     }
   };
@@ -285,6 +290,8 @@ function CheckSession({
       onSave={() => void save()}
       saveState={saveState}
       saveDisabled={changed.length === 0}
+      // A count typed then cleared is no count: nothing would be lost.
+      dirty={counted > 0}
       notSavedLabel={t(K.failed)}
       testId={testId}
     >
@@ -395,13 +402,14 @@ function catalogueState(items: readonly StockItemRow[] | undefined): CatalogueSt
  * the header's end; the category chips ("All items" + the six) and "Fill rest
  * as matching"; then a row per item of the whole item list (every page of
  * `GET /app/stock-items`, latest first) — what the system holds, the counted
- * figure (✓ copies the system's; "= 90 g" for an item with contents) and the
+ * figure (✓ copies the system's, and the figure on screen matches it; "= 90 g" for an item with contents) and the
  * difference ("Not counted", "Matches", "+0.5 tube" sky, "−0.5 tube" blush), a
  * preview. While the list loads, bars; a failed read says why in place, with "Try again".
  * Below `md` each item is a 2 × 2 card. "Save count" waits for a count that
  * differs and sends only those (`POST /app/stock-counts`, each an Adjust noted
  * "Stock check") — "Stock check saved · 1 item updated", the server's count; a
- * failed save keeps the counts ("Not saved · your counts are kept").
+ * failed save keeps the counts ("Not saved · your counts are kept"), and leaving
+ * with a count typed asks "Discard changes?".
  */
 export function StockCheckDrawer({
   open,

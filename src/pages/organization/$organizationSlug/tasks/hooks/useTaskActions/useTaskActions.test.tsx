@@ -205,6 +205,29 @@ describe('useTaskActions — outcomes (KICKOFF §6.10 Outcome flow)', () => {
     });
   });
 
+  it('two presses at once record one outcome and say it once (bug 95)', async () => {
+    const task = confirmTask();
+    vi.mocked(recordTaskOutcome).mockResolvedValue(
+      taskRecord({ ...task, status: 'done', resultText: 'Confirmed on call' }),
+    );
+    const { result, options } = setup();
+    act(() => {
+      const press = () =>
+        result.current.recordOutcome(detailOf(task), {
+          outcomeId: 'confirmedOnCall',
+          note: '',
+          now: NOW,
+        });
+      press();
+      press();
+    });
+    await waitFor(() => expect(options.close).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    expect(recordTaskOutcome).toHaveBeenCalledTimes(1);
+    expect(notifyMock.success).toHaveBeenCalledTimes(1);
+    expect(options.close).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the follow-on screen instead — a booking for the person', async () => {
     vi.mocked(recordTaskOutcome).mockResolvedValue(
       taskRecord({ status: 'done', outcome: 'done', resultText: 'Booked a visit' }),

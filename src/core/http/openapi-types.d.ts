@@ -14524,7 +14524,7 @@ export interface operations {
                                 /** Format: date-time */
                                 created_at?: string;
                                 id?: string;
-                                invoice_credit_note_id?: string;
+                                invoice_credit_note_id?: string | null;
                                 items?: {
                                     amount?: number;
                                     invoice_item_id?: string;
@@ -14661,7 +14661,7 @@ export interface operations {
                                 /** Format: date-time */
                                 created_at?: string;
                                 id?: string;
-                                invoice_credit_note_id?: string;
+                                invoice_credit_note_id?: string | null;
                                 items?: {
                                     amount?: number;
                                     invoice_item_id?: string;
@@ -14768,7 +14768,7 @@ export interface operations {
                                 /** Format: date-time */
                                 created_at?: string;
                                 id?: string;
-                                invoice_credit_note_id?: string;
+                                invoice_credit_note_id?: string | null;
                                 items?: {
                                     amount?: number;
                                     invoice_item_id?: string;
@@ -14906,7 +14906,7 @@ export interface operations {
                                 /** Format: date-time */
                                 created_at?: string;
                                 id?: string;
-                                invoice_credit_note_id?: string;
+                                invoice_credit_note_id?: string | null;
                                 items?: {
                                     amount?: number;
                                     invoice_item_id?: string;
@@ -15030,7 +15030,7 @@ export interface operations {
                                 /** Format: date-time */
                                 created_at?: string;
                                 id?: string;
-                                invoice_credit_note_id?: string;
+                                invoice_credit_note_id?: string | null;
                                 items?: {
                                     amount?: number;
                                     invoice_item_id?: string;
@@ -25024,9 +25024,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    measure_quantity?: number;
                     note?: string;
                     patient_treatment_id?: string;
-                    quantity: number;
+                    quantity?: number;
                     /** @enum {string} */
                     type: "used" | "received" | "damaged" | "returned" | "adjust";
                     used_for?: string;

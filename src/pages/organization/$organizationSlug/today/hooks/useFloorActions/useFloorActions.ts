@@ -11,6 +11,7 @@ import { patientVisitTarget } from '@/shared/app/visit-redirect.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { useTodayMoves } from '@/shared/hooks/useTodayFloor/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -53,6 +54,7 @@ export function useFloorActions(organizationSlug: string): FloorActions {
   const access = useAppAccess();
   const money = usePaymentAccess();
   const moves = useTodayMoves();
+  const once = useSingleFlight();
   const go = (navigation: AppCommandNavigation) => void navigate(navigation);
   const canEditBookings = access.can('appointments', 'edit');
 
@@ -111,8 +113,10 @@ export function useFloorActions(organizationSlug: string): FloorActions {
     Record<TodayLane, (card: BookingCard) => (() => void) | null>
   > = {
     enquiries: () => null,
-    arriving: (card) => (canEditBookings ? () => void checkIn(card) : null),
-    waiting: (card) => (canEditBookings ? () => void sendIn(card) : null),
+    arriving: (card) =>
+      canEditBookings ? () => void once(card.id, () => checkIn(card)) : null,
+    waiting: (card) =>
+      canEditBookings ? () => void once(card.id, () => sendIn(card)) : null,
     with_doctor: () => null,
     treatment: ({ row }) =>
       openPatientVisit(row, passesPatientFileGate(access, 'treatments')),

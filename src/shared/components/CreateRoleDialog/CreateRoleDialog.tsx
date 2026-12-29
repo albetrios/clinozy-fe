@@ -180,7 +180,7 @@ export function CreateRoleDialog({
     register,
     handleSubmit,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = form;
   const { ref: registerNameRef, ...nameField } = register('name');
 
@@ -230,7 +230,12 @@ export function CreateRoleDialog({
       )}
       <RecordDrawer
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          // Discarded: the create drawer stays mounted, so the next opening starts empty.
+          if (!isEdit) resetFormInPlace(form, EMPTY_ROLE);
+          setOpen(false);
+        }}
+        dirty={isDirty}
         title={isEdit ? 'Edit role' : 'Create a role'}
         sub={
           isEdit

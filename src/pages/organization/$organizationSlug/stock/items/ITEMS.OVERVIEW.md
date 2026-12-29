@@ -39,6 +39,10 @@ for a reason, then "… removed" + Undo. The popover and the drawer show the ite
 a move refused because someone used some since (`409 not_enough_stock` — the room read again) shows what is
 really on the shelf.
 
+An amount in grams or ml is sent as `measure_quantity`, compared and previewed in the measure, never
+turned into a rounded share of the unit: three times 10 g of a 30 g tube ends at 0 and Out
+(fix-lane-eight-edge-cases, bug 60).
+
 ## Files
 
 | File                         | Responsibility                                                                                             |

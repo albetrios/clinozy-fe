@@ -11,7 +11,7 @@ import type {
   StockRevertReason,
   StockVendorRecord,
 } from './stock-contracts.ts';
-import { fromMilli } from './stock-units.ts';
+import { fromMilli, isBalance, type StockAmount } from './stock-units.ts';
 
 /*
  * What Clinic stock writes to clinozy-be (api-integration §5.6): vendors, items,
@@ -140,7 +140,7 @@ export function stockItemChangeOf(
   }
   return {
     item: Object.keys(item).length > 0 ? item : null,
-    counted: input.qtyMilli === record.qtyMilli ? null : fromMilli(input.qtyMilli),
+    counted: isBalance(input.qtyMilli, record) ? null : fromMilli(input.qtyMilli),
   };
 }
 
@@ -188,22 +188,23 @@ export const STOCK_MOVEMENT_INPUT_TYPES = [
 export type StockMovementInputType = (typeof STOCK_MOVEMENT_INPUT_TYPES)[number];
 
 /**
- * Log usage / Receive stock / Adjust stock and the Use popover: the quantity in
- * units ×1000 — for Adjust the counted quantity — what a use was for, and a
- * remark.
+ * Log usage / Receive stock / Adjust stock and the Use popover: the amount in the
+ * item's unit or its measure, as typed — for Adjust the counted one — what a use
+ * was for, and a remark.
  */
 export interface StockMovementInput {
   itemId: string;
   type: StockMovementInputType;
-  quantityMilli: number;
+  amount: StockAmount;
   /** What a use was for — only a `used` movement takes one. */
   usedFor: string | null;
   note: string | null;
 }
 
 /**
- * A movement as `POST /app/stock-items/:id/movements` takes it: `used_for` on a
- * use alone — any other type keeps that text in its remark, so nothing typed is
+ * A movement as `POST /app/stock-items/:id/movements` takes it: the amount as
+ * `quantity` (units) or `measure_quantity` (10 g of a 30 g tube), never both;
+ * `used_for` on a use alone — any other type keeps that text in its remark, so nothing typed is
  * lost.
  */
 export function stockMovementBodyOf(
@@ -211,17 +212,19 @@ export function stockMovementBodyOf(
 ): ApiBody<'/app/stock-items/{stock_item_id}/movements', 'post'> {
   const usedFor = textOrNull(input.usedFor);
   const note = textOrNull(input.note);
-  const quantity = fromMilli(input.quantityMilli);
+  const typed = fromMilli(input.amount.milli);
+  const amount =
+    input.amount.mode === 'measure' ? { measure_quantity: typed } : { quantity: typed };
   if (input.type === 'used') {
     return {
       type: input.type,
-      quantity,
+      ...amount,
       used_for: usedFor ?? undefined,
       note: note ?? undefined,
     };
   }
   const remark = [usedFor, note].filter(Boolean).join(' · ');
-  return { type: input.type, quantity, note: remark === '' ? undefined : remark };
+  return { type: input.type, ...amount, note: remark === '' ? undefined : remark };
 }
 
 /** A revert: the movement (and its item), the confirm's reason and its note. */

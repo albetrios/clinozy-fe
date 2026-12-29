@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  amountOf,
   contentsOf,
   exceedsStock,
   hasMeasure,
-  quantityMilliOf,
   quantityStep,
   quickQuantities,
   startQuantity,
@@ -12,6 +12,7 @@ import {
   TREATMENTS,
   treatmentTone,
 } from './stock-movement.ts';
+import { measuredQuantity, toMilli } from './stock-units.ts';
 
 /** Soframycin: 3 tubes of 30 g. */
 const TUBE = { qtyMilli: 3000, sizePerUnit: 30_000, measureUnit: 'g' as const };
@@ -32,14 +33,28 @@ describe('contents and the measure (`clinic-stock.md:91–93`)', () => {
     expect(hasMeasure(PIECE)).toBe(false);
   });
 
-  it('turns a typed quantity into units ×1000 — a figure in the measure is a share of a unit', () => {
-    expect(quantityMilliOf('1', 'unit', TUBE)).toBe(1000);
-    expect(quantityMilliOf('0.25', 'unit', TUBE)).toBe(250);
-    expect(quantityMilliOf('30', 'measure', TUBE)).toBe(1000);
-    expect(quantityMilliOf('15', 'measure', TUBE)).toBe(500);
-    expect(quantityMilliOf('', 'measure', TUBE)).toBe(0);
+  it('keeps a typed quantity in what it was typed in', () => {
+    expect(amountOf('1', 'unit', TUBE, 'used')).toEqual({ mode: 'unit', milli: 1000 });
+    expect(amountOf('0.25', 'unit', TUBE, 'used').milli).toBe(250);
+    expect(amountOf('10', 'measure', TUBE, 'used')).toEqual({
+      mode: 'measure',
+      milli: 10_000,
+    });
+    expect(amountOf('', 'measure', TUBE, 'used').milli).toBe(0);
     // Without contents the measure is the unit.
-    expect(quantityMilliOf('2', 'measure', PIECE)).toBe(2000);
+    expect(amountOf('2', 'measure', PIECE, 'used')).toEqual({
+      mode: 'unit',
+      milli: 2000,
+    });
+  });
+
+  it('reads the balance on screen as all of it — a receipt adds what was typed (bug 60)', () => {
+    // 10 g left of a 30 g tube: "0.33 tube · 10 g".
+    const rest = { ...TUBE, qtyMilli: 333.333333 };
+    expect(amountOf('0.33', 'unit', rest, 'used').milli).toBe(333);
+    expect(amountOf('0.333', 'unit', rest, 'damaged').milli).toBe(333);
+    expect(amountOf('0.33', 'unit', rest, 'received').milli).toBe(330);
+    expect(amountOf('0.32', 'unit', rest, 'used').milli).toBe(320);
   });
 });
 
@@ -62,25 +77,70 @@ describe('steps and quick chips (`clinic-stock.md:94–95, 131`)', () => {
 
   it('starts the measure at the contents up to 10, and units at 1', () => {
     expect(startQuantity('measure', TUBE)).toBe(10);
-    expect(startQuantity('measure', { sizePerUnit: 5000 })).toBe(5);
+    expect(startQuantity('measure', { ...TUBE, sizePerUnit: 5000 })).toBe(5);
     expect(startQuantity('unit', TUBE)).toBe(1);
     expect(startQuantity('measure', PIECE)).toBe(1);
+  });
+
+  it('starts a count at what the shelf holds, in what it is counted in', () => {
+    const rest = { ...TUBE, qtyMilli: 666.666667 };
+    expect(startQuantity('unit', rest, 'adjust')).toBeCloseTo(0.667, 6);
+    expect(startQuantity('measure', rest, 'adjust')).toBe(20);
   });
 });
 
 describe('the stock after a movement (`clinic-stock.md:97, 237`)', () => {
+  const units = (milli: number) => ({ mode: 'unit' as const, milli });
+  const measure = (milli: number) => ({ mode: 'measure' as const, milli });
+
   it('adds a receipt, sets a count and takes out the rest — never below zero', () => {
-    expect(stockAfter('received', TUBE, 1000)).toBe(4000);
-    expect(stockAfter('adjust', TUBE, 2500)).toBe(2500);
-    expect(stockAfter('used', TUBE, 1000)).toBe(2000);
-    expect(stockAfter('damaged', TUBE, 5000)).toBe(0);
+    expect(stockAfter('received', TUBE, units(1000))).toBe(4000);
+    expect(stockAfter('received', TUBE, measure(15_000))).toBe(3500);
+    expect(stockAfter('adjust', TUBE, units(2500))).toBe(2500);
+    expect(stockAfter('adjust', TUBE, measure(45_000))).toBe(1500);
+    expect(stockAfter('used', TUBE, units(1000))).toBe(2000);
+    expect(stockAfter('damaged', TUBE, units(5000))).toBe(0);
   });
 
   it('flags taking out more than the shelf holds — not a receipt or a count', () => {
-    expect(exceedsStock('used', TUBE, 3500)).toBe(true);
-    expect(exceedsStock('used', TUBE, 3000)).toBe(false);
-    expect(exceedsStock('received', TUBE, 9000)).toBe(false);
-    expect(exceedsStock('adjust', TUBE, 9000)).toBe(false);
+    expect(exceedsStock('used', TUBE, units(3500))).toBe(true);
+    expect(exceedsStock('used', TUBE, units(3000))).toBe(false);
+    expect(exceedsStock('used', TUBE, measure(90_000))).toBe(false);
+    expect(exceedsStock('used', TUBE, measure(90_001))).toBe(true);
+    expect(exceedsStock('received', TUBE, units(9000))).toBe(false);
+    expect(exceedsStock('adjust', TUBE, units(9000))).toBe(false);
+  });
+
+  it('three times 10 g of a 30 g tube, and six times 1 ml of a 6 ml kit, end at zero (bug 60)', () => {
+    /** A balance as the API sends it back: nine decimals of a unit. */
+    const wire = (milli: number) =>
+      toMilli(Math.round(milli * 1_000_000) / 1_000_000_000);
+    let tube = { ...TUBE, qtyMilli: 1000 };
+    const lefts = [1, 2, 3].map(() => {
+      expect(exceedsStock('used', tube, measure(10_000))).toBe(false);
+      tube = { ...tube, qtyMilli: wire(stockAfter('used', tube, measure(10_000))) };
+      return measuredQuantity(tube.qtyMilli, tube.sizePerUnit);
+    });
+    expect(lefts).toEqual([20, 10, 0]);
+    expect(tube.qtyMilli).toBe(0);
+
+    let kit = { qtyMilli: 1000, sizePerUnit: 6000 };
+    for (let use = 1; use <= 6; use += 1) {
+      expect(exceedsStock('used', kit, measure(1000))).toBe(false);
+      kit = { ...kit, qtyMilli: wire(stockAfter('used', kit, measure(1000))) };
+    }
+    expect(kit.qtyMilli).toBe(0);
+    expect(exceedsStock('used', kit, measure(1000))).toBe(true);
+  });
+
+  it('counting what is on screen changes nothing', () => {
+    const rest = { ...TUBE, qtyMilli: 666.666667 };
+    expect(
+      stockAfter('adjust', rest, amountOf('0.67', 'unit', rest, 'adjust')),
+    ).toBeCloseTo(666.666667, 6);
+    expect(
+      stockAfter('adjust', rest, amountOf('20', 'measure', rest, 'adjust')),
+    ).toBeCloseTo(666.666667, 6);
   });
 });
 

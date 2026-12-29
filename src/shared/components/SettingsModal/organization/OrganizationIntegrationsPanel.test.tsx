@@ -10,6 +10,7 @@ import {
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { discardThrough } from '@/tests/utils/discard-prompt.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 /** The panel's copy as the bundle renders it — never the English literal. */
@@ -479,7 +480,8 @@ describe('OrganizationIntegrationsPanel — webhooks', () => {
     const first = await screen.findByTestId('webhook-url');
     await user.clear(first);
     await user.type(first, 'https://abandoned.test/hook');
-    await user.click(screen.getByTestId('webhook-cancel'));
+    // Something was typed: it asks first (fix-lane-eight-edge-cases, bug 61).
+    await discardThrough(user, () => user.click(screen.getByTestId('webhook-cancel')));
 
     await user.click(screen.getByTestId('webhook-edit-whk_1'));
     expect(await screen.findByTestId('webhook-url')).toHaveValue('https://x.test/hook');

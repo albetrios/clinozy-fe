@@ -12,6 +12,7 @@ import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { fsi } from '@/tests/utils/bidi-marks.ts';
+import { discardThrough, expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import { paidSaleRow, TEST_SALE_ID } from '@/tests/utils/medical-doubles.ts';
 
 import {
@@ -211,6 +212,73 @@ describe('SaleReturnDrawer (medical.md:283–295)', () => {
     );
   });
 
+  it('a pack given free comes back alone: nothing to refund, no money in its words (bug 65)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    const FREE_LINE = 'iitm_facewash00000000000000';
+    const sale: SaleRow = {
+      ...SALE,
+      lines: [
+        ...SALE.lines,
+        line({
+          invoiceItemId: FREE_LINE,
+          name: 'Face wash',
+          discountPct: 100,
+          amount: 0,
+        }),
+      ],
+    };
+    vi.mocked(returnSale).mockResolvedValue(
+      answered({
+        amount: 0,
+        creditNoteId: null,
+        items: [{ invoiceItemId: FREE_LINE, qty: 1, amount: 0, restocked: true }],
+      }),
+    );
+    renderMedicalDrawer(<SaleReturnDrawer open sale={sale} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const add = within(drawer).getAllByTestId(`${D}-lines-return-increase`).at(-1);
+    if (!add) throw new Error('expected the free line');
+    await user.click(add);
+    expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent(
+      'Unused · Nothing to refund',
+    );
+    expect(within(drawer).getByTestId(`${D}-save`)).toHaveTextContent(
+      'Take back · nothing to refund',
+    );
+    await user.click(within(drawer).getByTestId(`${D}-step-reason-trigger`));
+    expect(within(drawer).getByTestId(`${D}-nothing-to-refund`)).toBeInTheDocument();
+    expect(within(drawer).queryByTestId(`${D}-mode-cash`)).not.toBeInTheDocument();
+    expect(await axeForDialog(drawer)).toHaveNoViolations();
+
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(vi.mocked(returnSale).mock.calls[0]?.[0].input).toMatchObject({
+      lines: [{ invoiceItemId: FREE_LINE, qty: 1 }],
+      mode: 'cash',
+    });
+    expect(notifyMock.success).toHaveBeenCalledWith(
+      'Stock added back · nothing to refund',
+    );
+  });
+
+  it('the last pack shows the paise that are left (bug 53)', async () => {
+    const user = setup();
+    // Two packs for ₹60.03; the first gave back ₹30.02.
+    const sale: SaleRow = {
+      ...SALE,
+      lines: [line({ qty: 2, amount: 60.03, returnedQty: 1 })],
+      returns: answered({
+        amount: 30.02,
+        items: [{ invoiceItemId: ADMOSH_LINE, qty: 1, amount: 30.02, restocked: true }],
+      }).returns,
+    };
+    renderMedicalDrawer(<SaleReturnDrawer open sale={sale} onClose={vi.fn()} />);
+    const drawer = await screen.findByTestId(D);
+    await user.click(within(drawer).getByTestId(`${D}-quick-fill-everything`));
+    expect(within(drawer).getByTestId(`${D}-save`)).toHaveTextContent('Refund ₹30.01');
+  });
+
   it('a sale still owing takes no return: "collect first" (409 sale_not_paid, MD24)', async () => {
     const user = setup();
     const onClose = vi.fn();
@@ -229,6 +297,21 @@ describe('SaleReturnDrawer (medical.md:283–295)', () => {
       ),
     );
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('asks before what is coming back is lost; untouched, it closes at once (bug 61)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(<SaleReturnDrawer open sale={SALE} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const cancel = () => user.click(within(drawer).getByTestId(`${D}-dismiss`));
+    await cancel();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await user.click(within(drawer).getByTestId(`${D}-quick-fill-everything`));
+    await expectAsksAndKeeps(user, cancel);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await discardThrough(user, cancel);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
   });
 
   it('opens read-only for a member who gives no money back, and shimmers until the sale is read', async () => {

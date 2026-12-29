@@ -8,11 +8,14 @@ import {
 import type { SupplierRate } from '@/shared/api/app/app-schema.ts';
 import { cheapestRate } from '@/shared/api/app/medicine-stock.ts';
 import {
+  batchUnitsMax,
   isHsnCode,
+  isPastExpiry,
   type MedicineGst,
   type MedicineInput,
   type MedicineRow,
   PACK_LABEL_MAX,
+  readExpiryMonth,
   UNITS_PER_PACK_MAX,
 } from '@/shared/api/app/medicines-contracts.ts';
 
@@ -179,9 +182,6 @@ export const bestFormRate = (values: Pick<MedicineFormValues, 'supplierRates'>) 
 const blankBatch = (batch: BatchFormRow) =>
   batch.batchNo.trim() === '' && batch.expiry.trim() === '' && batch.qty === 0;
 
-/** "MM/YY" — a batch's expiry month (`expiryMonthSchema`). */
-const EXPIRY = /^(0[1-9]|1[0-2])\/\d{2}$/;
-
 /** A typed HSN code that is not 4, 6 or 8 digits (an empty one is no code). */
 export const hsnCodeIsInvalid = (
   values: Pick<MedicineFormValues, 'hsnCode'>,
@@ -215,14 +215,16 @@ export function missingMedicineFields(
 /**
  * The row rule a form breaks, checked before the save: a picked supplier
  * without its rate (`medical.md:182`, red rate cells), then a started batch
- * without its number or with an expiry not "MM/YY". `null` when every row holds.
+ * without its number, with an expiry that is no month, or with more than a batch
+ * holds — the units per pack may have changed under it. `null` when every row holds.
  */
 export function medicineRowProblem(
-  values: Pick<MedicineFormValues, 'batches' | 'supplierRates'>,
+  values: Pick<MedicineFormValues, 'batches' | 'supplierRates' | 'unitsPerPack'>,
 ):
   | { rule: 'rates'; fields: `supplierRates.${number}.rate`[] }
   | { rule: 'batchNo'; fields: `batches.${number}.batchNo`[] }
   | { rule: 'expiry'; fields: `batches.${number}.expiry`[] }
+  | { rule: 'batchQty'; fields: `batches.${number}.qty`[] }
   | null {
   const rates = values.supplierRates.flatMap((row, index) =>
     row.supplierId !== '' && row.rate <= 0
@@ -238,9 +240,32 @@ export function medicineRowProblem(
   );
   if (unnumbered.length > 0) return { rule: 'batchNo', fields: unnumbered };
   const badExpiry = started.flatMap(({ batch, index }) =>
-    EXPIRY.test(batch.expiry.trim()) ? [] : [`batches.${index}.expiry` as const],
+    readExpiryMonth(batch.expiry) === null ? [`batches.${index}.expiry` as const] : [],
   );
-  return badExpiry.length > 0 ? { rule: 'expiry', fields: badExpiry } : null;
+  if (badExpiry.length > 0) return { rule: 'expiry', fields: badExpiry };
+  const max = batchUnitsMax(values.unitsPerPack);
+  const overfull = started.flatMap(({ batch, index }) =>
+    batch.qty > max ? [`batches.${index}.qty` as const] : [],
+  );
+  return overfull.length > 0 ? { rule: 'batchQty', fields: overfull } : null;
+}
+
+/**
+ * The batches to ask "Is this right?" about (bug 87): an expiry month already past that this form
+ * wrote — a new batch's, or one changed on a saved batch. A batch that expired on the shelf and was
+ * left alone is not asked about.
+ */
+export function pastExpiryBatches(
+  values: Pick<MedicineFormValues, 'name' | 'batches'>,
+  record: Pick<MedicineRow, 'batches'> | null,
+): { name: string; expiry: string }[] {
+  const saved = new Map((record?.batches ?? []).map((batch) => [batch.id, batch.expiry]));
+  return values.batches.flatMap((batch) => {
+    const expiry = readExpiryMonth(batch.expiry);
+    if (expiry === null || !isPastExpiry(expiry)) return [];
+    if (batch.id !== undefined && saved.get(batch.id) === expiry) return [];
+    return [{ name: `${values.name.trim()} · ${batch.batchNo.trim()}`, expiry }];
+  });
 }
 
 /**
@@ -270,7 +295,7 @@ export function medicineInputOf(values: MedicineFormValues): MedicineInput {
       .map((batch) => ({
         ...(batch.id ? { id: batch.id } : {}),
         batchNo: batch.batchNo.trim(),
-        expiry: batch.expiry.trim(),
+        expiry: readExpiryMonth(batch.expiry) ?? batch.expiry.trim(),
         qty: batch.qty,
         purchaseRate: batch.purchaseRate > 0 ? rupeesOfPaise(batch.purchaseRate) : null,
         mrp: batch.mrp > 0 ? rupeesOfPaise(batch.mrp) : null,

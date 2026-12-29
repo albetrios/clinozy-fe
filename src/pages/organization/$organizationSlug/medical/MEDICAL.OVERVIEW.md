@@ -75,7 +75,7 @@ The partners' writes are `shared/medical-records-api.ts` (hooks in
   back); the "Prescriptions to fill" view action and Send payment reminders
   (`GET /app/medical-sales/dues`).
 - **Purchases** (`purchases/`): New / Edit purchase order ("⚡ Reorder low stock"), Receive goods
-  (each arrived line a batch of qty + free; its expiry asked for), the received or paid view, and
+  (each arrived line a batch of qty + free, at most 9999 packs; its expiry asked for), the received or paid view, and
   Cancel order (Undo for 10s puts it back to Ordered, L-64); a line not on the order is received
   too (clinozy-be MD26). Every PO payment goes through Payments › Send payment — "Pay ₹2,980" on a
   row and the view, a supplier's "Pay ₹827" at its oldest open order — via the shared `usePayBill`

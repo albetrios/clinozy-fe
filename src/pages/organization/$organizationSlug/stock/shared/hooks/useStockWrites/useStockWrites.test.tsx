@@ -94,7 +94,7 @@ describe('useStockWrites', () => {
     const input = {
       itemId: TEST_STOCK_ITEM_ID,
       type: 'used' as const,
-      quantityMilli: 500,
+      amount: { mode: 'unit' as const, milli: 500 },
       usedFor: 'LHR',
       note: null,
     };

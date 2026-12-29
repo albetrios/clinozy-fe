@@ -32,6 +32,7 @@ import {
   useRestoreSuggestion,
   useUpdateSuggestion,
 } from '@/shared/hooks/usePlan/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { useTeamDirectory } from '@/shared/hooks/useTeamDirectory/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -346,6 +347,7 @@ export function usePlanCard(host: PlanCardHost): PlanCard {
   ).data;
   const update = useUpdateSuggestion();
   const add = useAddSuggestion();
+  const once = useSingleFlight();
   const remove = useRemoveSuggestion();
   const restore = useRestoreSuggestion();
 
@@ -370,9 +372,13 @@ export function usePlanCard(host: PlanCardHost): PlanCard {
     data.suggestions.filter(holdsOffering).map((row) => row.offeringId),
   );
   const addTo = (offeringId: string, name: string, reason: string | null = null) => {
-    add.mutate(
-      { patientId: host.patientId, offeringId, reason },
-      { onSuccess: () => notify.success(t(KEYS.added, { name, first: host.firstName })) },
+    void once(offeringId, () =>
+      add.mutateAsync(
+        { patientId: host.patientId, offeringId, reason },
+        {
+          onSuccess: () => notify.success(t(KEYS.added, { name, first: host.firstName })),
+        },
+      ),
     );
   };
   const offeringOptions = offeringOptionsOf(catalogue, held, f);
