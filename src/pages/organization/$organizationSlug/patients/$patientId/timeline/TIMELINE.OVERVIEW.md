@@ -77,7 +77,9 @@ activity. The
   each a `safety_check` clinical note at the visit; optimistic, an untick deletes the note with
   reason `not_needed`), **Prescription** (the member's one-tap kits saving an Rx at the visit,
   approved for an approver — Q19 — and "Write prescription") and **Treatment** ("⚡ Repeat" the
-  last session, on its package while it has a session left, and "New treatment" — both wait for
+  last session, on its package while it has a session left, else on another active purchase of the
+  same offering — a renewed package, a treatment paid ahead — the one that ends first
+  (`purchaseToSpend`), and "New treatment" — both wait for
   the checks: "Finish check-in first"), **Invoice** and **Collect** (D156). A step is done by its record at the visit (the Rx and the
   session carry its booking); a step whose read failed shows Retry. Once an Rx or a session is
   written the client moves the visit's stage on (`…/stage`, Q8: an Rx to Treatment while a session
@@ -89,14 +91,21 @@ activity. The
   "Complete visit" leaves the flow; opened from Today's "Open session" or "Checkout"
   (`from=today`), Pause and that exit go back to Today. **Invoice** reads the patient's invoices of
   the visit's day (`GET /app/invoices?patient_id=&invoice_date_from/_to=`) and finds the visit's —
-  the one whose lines bill a session recorded at it (`patient_treatment_ids`; invoices carry no
-  `appointment_id`, PAY-G12): "#7 · ₹ ••••" once made, else "2 items ready" (the sessions still to
-  bill), "Covered by package · nothing to bill" or "Nothing to bill yet"; "Create invoice from
-  visit" opens the Invoice drawer over the flow on `?appointment=` — its lines the visit's
-  sessions still to bill, one per offering, priced by the server — ("Nothing to bill" when there
-  are none) and "Custom invoice" on the patient alone, both until the visit has its invoice.
-  **Collect** says what that invoice owes and "Collect ₹X" opens Receive payment against it over
-  the flow (`?patient=&invoice=`); "Nothing due" once paid or covered, "Invoice the visit first"
+  those whose lines bill a session recorded at it (`patient_treatment_ids`; invoices carry no
+  `appointment_id`, PAY-G12) — and the one that bills its consultation, among all of the person's
+  invoices up to that day (`@/shared/hooks/useVisitConsultation/`: a fee can be paid ahead). It says first what is left: "2 items ready" — the
+  sessions still to bill and a booked consultation's fee, also after an earlier bill — then what the
+  desk adds by hand: "Add the consultation fee to the bill" (the price list has several) and
+  "<name> is not on the price list – add it to the bill" (a name typed freely, until a bill made by hand since then
+  sells one single treatment, still unspent, for each). With nothing left:
+  "#7 · ₹ ••••" for each bill made, "Covered by package · nothing to bill", "Billed earlier ·
+  nothing to bill" (a single treatment billed ahead) or "Nothing to bill yet". "Create invoice from
+  visit" opens the Invoice drawer over the flow on `?appointment=` — its lines the sessions still to
+  bill, one per offering, and the fee, priced by the server; `type=consultation` for the fee alone —
+  a blank bill for a name off the price list, "Nothing to bill" when there is nothing — and "Custom
+  invoice" on the patient alone, both until the visit has its invoices and nothing is left to bill. **Collect** says what those invoices — and the ones that sold what the visit
+  used — still owe, and "Collect ₹X" opens Receive payment against the oldest over the flow
+  (`?patient=&invoice=`); "Nothing due" only once all is billed and paid, "Invoice the visit first"
   before. Both need `payment:read` with the treatments' read, their controls `payment:create`;
   amounts follow the file's mask; the WhatsApp share goes (§6 #26). Each step shows only for a member
   who reads its records, each action only for one who may take it. Without an open visit the
@@ -108,28 +117,28 @@ one lazy module (`../patient-id.sections.ts`).
 
 ## Files
 
-| File                                               | Responsibility                                                                                                                                                                                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `timeline.route.tsx`                               | Route marker — exports `Component` rendering `PatientTimelinePage`.                                                                                                                                                                         |
-| `timeline.manifest.ts`                             | Manifest — `kind: 'leaf'`, permission `organization:read`, module `app-patients`, title "Overview".                                                                                                                                         |
-| `timeline.constants.ts`                            | `TIMELINE_KEYS` (the file's own words reused where they are the same), the cards and tones, test ids.                                                                                                                                       |
-| `PatientTimelinePage.tsx`                          | The section: no header, the bento, then the activity timeline — or the visit flow on `?visit=open`.                                                                                                                                         |
-| `components/OverviewBento/OverviewBento.tsx`       | The rows and what each card opens, adds and does.                                                                                                                                                                                           |
-| `components/OverviewBento/bento-card.tsx`          | A card's frame — head, "New …", "Open" — its rows, outline actions and its read in place (bars, Retry, the empty slot).                                                                                                                     |
-| `components/OverviewBento/bento-read.ts`           | A query's flags as a card reads them (`BentoRead`).                                                                                                                                                                                         |
-| `components/OverviewBento/bento-clinical.tsx`      | Clinical: the smart note and the four lists.                                                                                                                                                                                                |
-| `components/OverviewBento/bento-care.tsx`          | Visits, Packages, Prescriptions, Treatments.                                                                                                                                                                                                |
-| `components/OverviewBento/bento-files.tsx`         | Photos, Reports, Team notes.                                                                                                                                                                                                                |
-| `components/OverviewBento/smart-note.ts`           | The smart note's keys, per-locale loaders, fold and reader.                                                                                                                                                                                 |
-| `components/OverviewBento/smart-note-words/`       | One dictionary per locale (English the prototype's; the rest machine-translated, for native review).                                                                                                                                        |
-| `components/OverviewBento/use-smart-note.ts`       | The smart note's text and "Add".                                                                                                                                                                                                            |
-| `components/ActivityTimeline/ActivityTimeline.tsx` | The card on the person's stream: the view tabs, the day headings, the rows and what each opens, "Load more".                                                                                                                                |
-| `components/ActivityTimeline/activity-timeline.ts` | The views and the stream filter each asks for, a row's tile by its record, the money mask, the day rows.                                                                                                                                    |
-| `components/VisitFlow/VisitFlow.tsx`               | The visit flow: its head (Pause, Resume, Complete visit) and the five step cards with their status lines (amounts masked with the file).                                                                                                    |
-| `components/VisitFlow/flow-steps.tsx`              | Each step's controls: the checks, the kits, Repeat / New treatment, Create invoice from visit / Custom invoice, Collect; a failed read's Retry.                                                                                             |
-| `components/VisitFlow/use-visit-flow.ts`           | The flow's reads (the visit's checks, its Rx and session, the last session, the package, the kits, the patient's invoices of the visit's day) and its writes and links, each left out for a member who can't, toasting in the flow's words. |
-| `components/VisitFlow/visit-flow.ts`               | The step states, the remembered settings, the package a repeat spends, the repeated session, the visit's bill (`visitBill`) and the step button classes.                                                                                    |
-| `components/VisitFlow/visit-flow.constants.ts`     | `VISIT_FLOW_KEYS` (`patient-file` › `visitFlow.*`), the steps, test ids.                                                                                                                                                                    |
+| File                                               | Responsibility                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `timeline.route.tsx`                               | Route marker — exports `Component` rendering `PatientTimelinePage`.                                                                                                                                                                                                            |
+| `timeline.manifest.ts`                             | Manifest — `kind: 'leaf'`, permission `organization:read`, module `app-patients`, title "Overview".                                                                                                                                                                            |
+| `timeline.constants.ts`                            | `TIMELINE_KEYS` (the file's own words reused where they are the same), the cards and tones, test ids.                                                                                                                                                                          |
+| `PatientTimelinePage.tsx`                          | The section: no header, the bento, then the activity timeline — or the visit flow on `?visit=open`.                                                                                                                                                                            |
+| `components/OverviewBento/OverviewBento.tsx`       | The rows and what each card opens, adds and does.                                                                                                                                                                                                                              |
+| `components/OverviewBento/bento-card.tsx`          | A card's frame — head, "New …", "Open" — its rows, outline actions and its read in place (bars, Retry, the empty slot).                                                                                                                                                        |
+| `components/OverviewBento/bento-read.ts`           | A query's flags as a card reads them (`BentoRead`).                                                                                                                                                                                                                            |
+| `components/OverviewBento/bento-clinical.tsx`      | Clinical: the smart note and the four lists.                                                                                                                                                                                                                                   |
+| `components/OverviewBento/bento-care.tsx`          | Visits, Packages, Prescriptions, Treatments.                                                                                                                                                                                                                                   |
+| `components/OverviewBento/bento-files.tsx`         | Photos, Reports, Team notes.                                                                                                                                                                                                                                                   |
+| `components/OverviewBento/smart-note.ts`           | The smart note's keys, per-locale loaders, fold and reader.                                                                                                                                                                                                                    |
+| `components/OverviewBento/smart-note-words/`       | One dictionary per locale (English the prototype's; the rest machine-translated, for native review).                                                                                                                                                                           |
+| `components/OverviewBento/use-smart-note.ts`       | The smart note's text and "Add".                                                                                                                                                                                                                                               |
+| `components/ActivityTimeline/ActivityTimeline.tsx` | The card on the person's stream: the view tabs, the day headings, the rows and what each opens, "Load more".                                                                                                                                                                   |
+| `components/ActivityTimeline/activity-timeline.ts` | The views and the stream filter each asks for, a row's tile by its record, the money mask, the day rows.                                                                                                                                                                       |
+| `components/VisitFlow/VisitFlow.tsx`               | The visit flow: its head (Pause, Resume, Complete visit) and the five step cards with their status lines (amounts masked with the file).                                                                                                                                       |
+| `components/VisitFlow/flow-steps.tsx`              | Each step's controls: the checks, the kits, Repeat / New treatment, Create invoice from visit / Custom invoice, Collect; a failed read's Retry.                                                                                                                                |
+| `components/VisitFlow/use-visit-flow.ts`           | The flow's reads (the visit's checks, its Rx and session, the last session, her purchases, the kits, the patient's invoices of the visit's day, the open ones, the consultation) and its writes and links, each left out for a member who can't, toasting in the flow's words. |
+| `components/VisitFlow/visit-flow.ts`               | The step states, the remembered settings, the repeated session, the visit's bill (`visitBill`, `itemsToBill`, `isVisitBilled`, `owingInvoices`) and the step button classes.                                                                                                   |
+| `components/VisitFlow/visit-flow.constants.ts`     | `VISIT_FLOW_KEYS` (`patient-file` › `visitFlow.*`), the steps, test ids.                                                                                                                                                                                                       |
 
 ## Test ids
 

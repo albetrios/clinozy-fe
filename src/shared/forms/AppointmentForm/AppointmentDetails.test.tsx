@@ -34,18 +34,24 @@ const TREATMENTS: AppointmentTreatment[] = [
     specialty: 'hair',
     tone: 'lav',
   },
-  // A common treatment's name — offered once, under "Common".
+  // A common treatment's name — offered once, as the clinic's own.
   {
     id: 'off_peel0000000000000000',
-    name: 'Peel',
-    durationMin: 30,
+    name: 'peel',
+    durationMin: 60,
     specialty: 'skin',
     tone: 'blush',
   },
 ];
 
 /** The details with their draft, as the form holds it. */
-function Details({ start }: { start: AppointmentDraft }) {
+function Details({
+  start,
+  consultationPromise,
+}: {
+  start: AppointmentDraft;
+  consultationPromise?: 'added' | 'pick' | 'none';
+}) {
   const [draft, setDraft] = useState(start);
   // The Picker reads its options through a query.
   const [client] = useState(
@@ -62,6 +68,7 @@ function Details({ start }: { start: AppointmentDraft }) {
             }
             staff={[DOCTOR_NISHA, DOCTOR_ARJUN]}
             treatments={TREATMENTS}
+            consultationPromise={consultationPromise}
             disabled={false}
             idPrefix="test"
           />
@@ -100,6 +107,18 @@ describe('AppointmentDetails — step 1 (H:2764–2773)', () => {
     expect(
       await axe(container, { rules: { region: { enabled: false } } }),
     ).toHaveNoViolations();
+  });
+
+  it('says to pick the fee when checkout cannot tell which — on a consultation alone', async () => {
+    const u = user();
+    render(<Details start={emptyDraft('2026-10-05')} consultationPromise="pick" />);
+    expect(
+      screen.getByText('Pick the consultation fee on the bill at checkout'),
+    ).toBeVisible();
+    await u.click(screen.getByTestId(`${IDS.type}-follow_up`));
+    expect(
+      screen.getByText('Usually free · no invoice unless something is added'),
+    ).toBeVisible();
   });
 
   it('books a Package session with no package to pick — the length stays', async () => {
@@ -143,15 +162,36 @@ describe('AppointmentDetails — step 1 (H:2764–2773)', () => {
     // Its specialty under the name, its length beside it.
     expect(dermaplaning).toHaveTextContent('Skin');
     expect(dermaplaning).toHaveTextContent('40 min');
-    // A treatment with a common name is offered once, under "Common".
+    // A treatment with a common name is offered once, as the clinic's own.
     expect(
-      screen.queryByTestId(`${IDS.treatment}-option-off_peel0000000000000000`),
+      screen.queryByTestId(`${IDS.treatment}-option-common:Peel`),
     ).not.toBeInTheDocument();
     await u.click(dermaplaning);
     expect(draftNow()).toMatchObject({
       serviceLabel: 'Dermaplaning',
       offeringId: 'off_derma000000000000000',
       durationMin: 45,
+    });
+  });
+
+  it('books the clinic’s own treatment of a common name, with its offering and length', async () => {
+    const u = user();
+    // A booking saved with the common "Peel" names the clinic's own too.
+    const start: AppointmentDraft = {
+      ...emptyDraft('2026-10-05'),
+      type: 'treatment',
+      serviceLabel: 'Peel',
+    };
+    render(<Details start={start} />);
+    expect(screen.getByTestId(IDS.treatment)).toHaveTextContent('peel');
+    await u.click(screen.getByTestId(IDS.treatment));
+    await u.click(
+      await screen.findByTestId(`${IDS.treatment}-option-off_peel0000000000000000`),
+    );
+    expect(draftNow()).toMatchObject({
+      serviceLabel: 'peel',
+      offeringId: 'off_peel0000000000000000',
+      durationMin: 60,
     });
   });
 

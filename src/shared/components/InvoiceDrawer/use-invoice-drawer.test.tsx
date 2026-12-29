@@ -5,25 +5,36 @@ import { useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
+import { treatmentQueryKeys } from '@/shared/api/app/treatments-api.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
-import { TEST_VESU_BRANCH_ID } from '@/tests/utils/invoice-doubles.ts';
+import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
+import {
+  INVOICE_TEST_OFFERINGS,
+  TEST_CONSULTATION_ID,
+  TEST_PEEL_ID,
+  TEST_VESU_BRANCH_ID,
+} from '@/tests/utils/invoice-doubles.ts';
 import { medicineRow } from '@/tests/utils/medical-doubles.ts';
 import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
+import { invoiceRecord } from '@/tests/utils/payments-doubles.ts';
 
-const { notifyMock, rxApi, invoiceApi, offersApi, membership } = vi.hoisted(() => ({
-  notifyMock: {
-    success: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-    warning: vi.fn(),
-    undo: vi.fn(),
-    dismiss: vi.fn(),
-  },
-  rxApi: { listPatientPrescriptions: vi.fn() },
-  invoiceApi: { fetchInvoicePresets: vi.fn() },
-  offersApi: { fetchAllOffers: vi.fn() },
-  membership: { id: 'mem_me000000000000000000' as string | null },
-}));
+const { notifyMock, rxApi, invoiceApi, offersApi, visitApi, treatmentsApi, membership } =
+  vi.hoisted(() => ({
+    notifyMock: {
+      success: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warning: vi.fn(),
+      undo: vi.fn(),
+      dismiss: vi.fn(),
+    },
+    rxApi: { listPatientPrescriptions: vi.fn() },
+    invoiceApi: { fetchInvoicePresets: vi.fn(), fetchAllInvoices: vi.fn() },
+    offersApi: { fetchAllOffers: vi.fn(), fetchAllOfferings: vi.fn() },
+    visitApi: { fetchAppointment: vi.fn(), fetchPersonAppointments: vi.fn() },
+    treatmentsApi: { listVisitTreatmentsToBill: vi.fn() },
+    membership: { id: 'mem_me000000000000000000' as string | null },
+  }));
 vi.mock('@/shared/notify/index.ts', () => ({ notify: notifyMock }));
 vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -37,6 +48,14 @@ vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...offersApi,
 }));
+vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...visitApi,
+}));
+vi.mock('@/shared/api/app/treatments-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...treatmentsApi,
+}));
 vi.mock('@/shared/hooks/useMyMembership/index.ts', () => ({
   useMyMembershipId: () => membership.id,
 }));
@@ -49,12 +68,14 @@ import {
 } from './invoice-form.ts';
 import { type InvoiceCatalogItem, medicineCatalogItem } from './invoice-lines.ts';
 import { salePrescriptionOf } from './sale-form.ts';
+import { useInvoiceCatalog } from './use-invoice-catalog.ts';
 import {
   useBranchPrefill,
   useInvoiceStacks,
   usePrescriptionPrefill,
   useSaveToast,
   useTeamPrefill,
+  useVisitPrefill,
 } from './use-invoice-drawer.ts';
 
 const GLYCOLAC_ID = 'med_glycolac0000000000000';
@@ -139,6 +160,8 @@ beforeEach(() => {
     ...Object.values(rxApi),
     ...Object.values(invoiceApi),
     ...Object.values(offersApi),
+    ...Object.values(visitApi),
+    ...Object.values(treatmentsApi),
   ]) {
     fn.mockReset();
   }
@@ -222,6 +245,148 @@ describe('usePrescriptionPrefill — a sale from a prescription (clinozy-be’s)
     render(saleForm({ party: PRIYA }), [GLYCOLAC], null);
     render(saleForm(), [GLYCOLAC], RX.id, null);
     expect(rxApi.listPatientPrescriptions).not.toHaveBeenCalled();
+  });
+});
+
+describe('useVisitPrefill — a visit’s bill, on what the server says now', () => {
+  const VISIT = appointmentRow({
+    id: 'appt_priya',
+    contactId: PRIYA.contactId ?? '',
+    patientId: PRIYA_ID,
+    date: '2026-10-10',
+    createdAt: '2026-10-10T03:00:00.000Z',
+    status: 'checked_in',
+    checkedInAt: '2026-10-10T04:00:00.000Z',
+  });
+  /** The parts of a session a line reads. */
+  const SESSION = { id: 'trt_peel', offeringId: TEST_PEEL_ID, name: 'Research Peel' };
+  const FEE_LINE = expect.objectContaining({ offeringId: TEST_CONSULTATION_ID, qty: 1 });
+
+  beforeEach(() => {
+    offersApi.fetchAllOfferings.mockResolvedValue(INVOICE_TEST_OFFERINGS);
+    visitApi.fetchAppointment.mockResolvedValue(VISIT);
+    visitApi.fetchPersonAppointments.mockResolvedValue([VISIT]);
+    invoiceApi.fetchAllInvoices.mockResolvedValue([]);
+    treatmentsApi.listVisitTreatmentsToBill.mockResolvedValue([]);
+  });
+
+  /** Whether the member's branches have answered. */
+  const load = { branches: true };
+
+  function render(branchId: string | null = VISIT.branchId) {
+    return renderHook(
+      () => {
+        const form = useForm<InvoiceFormValues>({
+          defaultValues: emptyInvoiceForm('2026-10-10', { party: PRIYA, branchId }),
+        });
+        const type = form.watch('type');
+        const visit = useVisitPrefill(form, {
+          patientId: form.watch('party')?.id ?? null,
+          appointmentId: VISIT.id,
+          type,
+          catalog: useInvoiceCatalog(type, null),
+          branchId: form.watch('branchId'),
+          branches: load.branches ? [{ id: VISIT.branchId }, { id: 'brn_other' }] : null,
+        });
+        return { form, visit };
+      },
+      { wrapper },
+    );
+  }
+
+  it('never bills a session from a cached copy another desk has billed since', async () => {
+    // As in the app: a cached read counts as fresh for minutes.
+    client.setDefaultOptions({ queries: { retry: false, staleTime: 300_000 } });
+    client.setQueryData(treatmentQueryKeys.toBill('org_test', PRIYA_ID, VISIT.id), [
+      SESSION,
+    ]);
+    const { result } = render();
+    await waitFor(() =>
+      expect(result.current.form.getValues('items')).toEqual([FEE_LINE]),
+    );
+  });
+
+  it('files under the visit’s branch, whatever branch the screen is on', async () => {
+    const { result } = render('brn_other');
+    await waitFor(() =>
+      expect(result.current.form.getValues('items')).toEqual([FEE_LINE]),
+    );
+    expect(result.current.form.getValues('branchId')).toBe(VISIT.branchId);
+  });
+
+  it('waits for the branches, and leaves one the person picked meanwhile', async () => {
+    load.branches = false;
+    const { result, rerender } = render('brn_other');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(result.current.form.getValues('items')).toEqual([blankLine()]);
+    act(() =>
+      result.current.form.setValue('branchId', 'brn_picked', { shouldDirty: true }),
+    );
+    load.branches = true;
+    rerender();
+    await waitFor(() =>
+      expect(result.current.form.getValues('items')).toEqual([FEE_LINE]),
+    );
+    expect(result.current.form.getValues('branchId')).toBe('brn_picked');
+  });
+
+  it('checks a fee the desk picked among several as it does one filled in', async () => {
+    const [fee] = INVOICE_TEST_OFFERINGS.filter((row) => row.id === TEST_CONSULTATION_ID);
+    const second = { ...fee!, id: 'off_secondconsultation' };
+    offersApi.fetchAllOfferings.mockResolvedValue([...INVOICE_TEST_OFFERINGS, second]);
+    const { result } = render();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    const values = {
+      ...result.current.form.getValues(),
+      items: [{ ...blankLine(), offeringId: second.id, name: second.name }],
+    };
+    expect(await result.current.visit.billedMeanwhile(values)).toBe(false);
+    invoiceApi.fetchAllInvoices.mockResolvedValue([
+      invoiceRecord({
+        type: 'consultation',
+        date: VISIT.date,
+        createdAt: '2026-10-10T05:00:00.000Z',
+      }),
+    ]);
+    expect(await result.current.visit.billedMeanwhile(values)).toBe(true);
+  });
+
+  it('fills nothing until both reads are in', async () => {
+    treatmentsApi.listVisitTreatmentsToBill.mockResolvedValue([SESSION]);
+    invoiceApi.fetchAllInvoices.mockRejectedValue(new Error('down'));
+    const { result } = render();
+    await waitFor(() => expect(invoiceApi.fetchAllInvoices).toHaveBeenCalled());
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(result.current.form.getValues('items')).toEqual([blankLine()]);
+  });
+
+  it('fills nothing for another patient picked meanwhile', async () => {
+    const { result } = render();
+    act(() => result.current.form.setValue('party', { ...PRIYA, id: 'pat_other' }));
+    await waitFor(() =>
+      expect(treatmentsApi.listVisitTreatmentsToBill).toHaveBeenCalledWith(
+        'pat_other',
+        VISIT.id,
+      ),
+    );
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(result.current.form.getValues('items')).toEqual([blankLine()]);
+  });
+
+  it('looks the fee up again only while the bill holds it', async () => {
+    const { result } = render();
+    await waitFor(() =>
+      expect(result.current.form.getValues('items')).toEqual([FEE_LINE]),
+    );
+    const ask = () =>
+      result.current.visit.billedMeanwhile(result.current.form.getValues());
+    await act(async () => expect(await ask()).toBe(false));
+    invoiceApi.fetchAllInvoices.mockResolvedValue([invoiceRecord()]);
+    await act(async () => expect(await ask()).toBe(true));
+    act(() => result.current.form.setValue('items', [blankLine()]));
+    const reads = invoiceApi.fetchAllInvoices.mock.calls.length;
+    await act(async () => expect(await ask()).toBe(false));
+    expect(invoiceApi.fetchAllInvoices).toHaveBeenCalledTimes(reads);
   });
 });
 

@@ -1155,7 +1155,8 @@
       "typeLines": {
         "consultation": "La tariffa della consulenza viene aggiunta alla fattura al pagamento",
         "follow_up": "Di solito gratuito · nessuna fattura salvo aggiunte",
-        "other": "Indica di cosa si tratta nelle note qui sotto"
+        "other": "Indica di cosa si tratta nelle note qui sotto",
+        "consultationPick": "Scegli la tariffa della consulenza sulla fattura al pagamento"
       },
       "treatment": "Trattamento",
       "pickTreatment": "Scegli un trattamento",

@@ -4,7 +4,6 @@ import { medicineForm } from '@/shared/api/app/medicines-contracts.ts';
 import {
   INVOICE_TEST_OFFERINGS,
   INVOICE_TEST_OFFERS,
-  TEST_CONSULTATION_ID,
   TEST_LHR_ID,
   TEST_PEEL_ID,
 } from '@/tests/utils/invoice-doubles.ts';
@@ -16,7 +15,6 @@ import {
   lineFromCatalog,
   medicineCatalogItem,
   offeringCatalogItem,
-  offeringsFor,
 } from './invoice-lines.ts';
 import { rxLines } from './invoice-presets.ts';
 import { withAddedLine, withSteppedLine } from './invoice-rows.ts';
@@ -39,29 +37,6 @@ const glycolac = medicineRow({
 });
 
 describe('what an invoice lists (KICKOFF §6.9 Items)', () => {
-  it('lists active offerings of the type: consultations alone for a consultation invoice', () => {
-    const inactive = {
-      ...byId(TEST_PEEL_ID),
-      id: 'off_gone',
-      name: 'Gone',
-      isActive: false,
-    };
-    const clinic = offeringsFor([...INVOICE_TEST_OFFERINGS, inactive], 'clinic', null);
-    expect(clinic.map((row) => row.name)).toEqual(['Research Peel', 'LHR Full Face']);
-    expect(
-      offeringsFor(INVOICE_TEST_OFFERINGS, 'consultation', null).map((row) => row.id),
-    ).toEqual([TEST_CONSULTATION_ID]);
-  });
-
-  it('lists only what a branch sells once one is picked', () => {
-    const elsewhere = offeringsFor(
-      [{ ...byId(TEST_PEEL_ID), branchIds: ['brn_other'] }],
-      'clinic',
-      'brn_this',
-    );
-    expect(elsewhere).toEqual([]);
-  });
-
   it('lists an offering at its "Billed today", naming the live offer — the line itself unpriced', () => {
     // ₹1,800 offer price, ₹149.50 off: ₹1,650.50, in paise for the quick line.
     expect(item(TEST_PEEL_ID)).toMatchObject({

@@ -1,14 +1,15 @@
 /**
  * Test data for the Treatments section as clinozy-be answers it (`/app/patients/:id/treatments`,
- * `/app/patients/:id/offerings?is_package=true`, `/app/memberships`): a session, a package, the
- * team, and an in-memory server the api modules' doubles read and write. Ids are public ids.
+ * `/app/patients/:id/offerings`, `/app/memberships`): a session, a package, a treatment paid
+ * ahead, the team, and an in-memory server the api modules' doubles read and write. Ids are public ids.
  * Override what a test is about; the rest stays Priya's LHR session.
  */
 import { vi } from 'vitest';
 
 import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
-import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
+import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
+import type { PatientPurchaseRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import type {
   TreatmentCheckIn,
   TreatmentCreateInput,
@@ -16,6 +17,7 @@ import type {
   TreatmentRecord,
 } from '@/shared/api/app/treatments-contracts.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 import { TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
 
 /** Priya's LHR Full Face session. */
@@ -63,8 +65,8 @@ export function treatmentRecord(
 
 /** Priya's active LHR package: 1 of 7 used. */
 export function patientPackage(
-  overrides: Partial<PatientPackageRow> = {},
-): PatientPackageRow {
+  overrides: Partial<PatientPurchaseRow> = {},
+): PatientPurchaseRow {
   return {
     id: TEST_PACKAGE_ID,
     offeringId: 'off_lhrpack000000000000000',
@@ -77,8 +79,29 @@ export function patientPackage(
     invoiceId: 'invc_lhr0000000000000000',
     createdAt: '2026-09-30T05:00:00.000Z',
     updatedAt: '2026-10-01T09:30:00.000Z',
+    isPackage: true,
     ...overrides,
   };
+}
+
+/** One Underarm Peel paid ahead (the patient offering). */
+export const TEST_SINGLE_ID = 'poff_peel000000000000000';
+
+/** Priya's Underarm Peel, a single treatment paid ahead and not yet done. */
+export function paidPeel(
+  overrides: Partial<PatientPurchaseRow> = {},
+): PatientPurchaseRow {
+  return patientPackage({
+    id: TEST_SINGLE_ID,
+    offeringId: PEEL_ID,
+    name: 'Underarm Peel',
+    sessionsTotal: 1,
+    sessionsUsed: 0,
+    sessionsLeft: 1,
+    validUntil: null,
+    isPackage: false,
+    ...overrides,
+  });
 }
 
 /** The team: Nisha (the signed-in member) and Riya. */
@@ -103,10 +126,13 @@ export const TEAM: DirectoryMember[] = [
   },
 ];
 
+/** Underarm Peel on the price list. */
+export const PEEL_ID = 'off_peel000000000000000000';
+
 /** The clinic's active treatments — the name chips. */
-export const BOOKABLE_TREATMENTS: AppointmentTreatment[] = [
+const BOOKABLE_TREATMENTS: AppointmentTreatment[] = [
   {
-    id: 'off_peel000000000000000000',
+    id: PEEL_ID,
     name: 'Underarm Peel',
     durationMin: 30,
     specialty: 'skin',
@@ -124,7 +150,16 @@ export const BOOKABLE_TREATMENTS: AppointmentTreatment[] = [
 /** What the mocked server holds and how it answers. */
 export interface TreatmentsWorld {
   treatments: TreatmentRecord[];
-  packages: PatientPackageRow[];
+  /** What she bought: packages and treatments paid ahead. */
+  packages: PatientPurchaseRow[];
+  /** The purchases read fails. */
+  failPackages: boolean;
+  /** While set, the purchases answer only once it settles. */
+  holdPackages: Promise<void> | null;
+  /** The clinic's price list. */
+  offerings: OfferingRecord[];
+  /** The price list read fails. */
+  failOfferings: boolean;
   /** Each session's check-ins, newest first. */
   checkIns: Record<string, TreatmentCheckIn[]>;
   /** The list read fails (a dropped connection). */
@@ -146,6 +181,10 @@ export function seededTreatmentsWorld(): TreatmentsWorld {
   return {
     treatments: [treatmentRecord({ latestCheckIn: checkIn })],
     packages: [patientPackage()],
+    failPackages: false,
+    holdPackages: null,
+    offerings: BOOKABLE_TREATMENTS.map((treatment) => offeringRecord(treatment)),
+    failOfferings: false,
     checkIns: { [TEST_TREATMENT_ID]: [checkIn] },
     failList: false,
     refuseFields: null,
@@ -278,6 +317,20 @@ export function treatmentsApiDouble(world: TreatmentsWorld) {
 /** `patient-packages-api.ts` over the world. */
 export function packagesApiDouble(world: TreatmentsWorld) {
   return {
-    listPatientPackages: vi.fn(async () => structuredClone(world.packages)),
+    listPatientBoughtOfferings: vi.fn(async () => {
+      await world.holdPackages;
+      if (world.failPackages) throw new Error('connection dropped');
+      return structuredClone(world.packages);
+    }),
+  };
+}
+
+/** `offerings-api.ts` over the world. */
+export function offeringsApiDouble(world: TreatmentsWorld) {
+  return {
+    fetchAllOfferings: vi.fn(async () => {
+      if (world.failOfferings) throw new Error('connection dropped');
+      return structuredClone(world.offerings);
+    }),
   };
 }

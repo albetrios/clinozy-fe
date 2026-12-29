@@ -1,4 +1,5 @@
 import {
+  listPatientBoughtOfferings,
   listPatientPackages,
   listPatientPurchases,
   patientPackageQueryKeys,
@@ -16,8 +17,7 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 
 /**
  * One patient's packages (`GET /app/patients/:patient_id/offerings?is_package=true`) — the
- * Packages section, a treatment's "From package", the Overview's care card; idle without a
- * patient or an organization.
+ * Packages section, the Overview's care card; idle without a patient or an organization.
  */
 export function usePatientPackages(patientId: string, { enabled = true } = {}) {
   const organizationId = useOrganizationStore((state) => state.organizationId);
@@ -25,6 +25,22 @@ export function usePatientPackages(patientId: string, { enabled = true } = {}) {
     queryKey: patientPackageQueryKeys.patient(organizationId, patientId),
     queryFn: () => listPatientPackages(patientId),
     enabled: enabled && patientId !== '' && organizationId !== null,
+  });
+}
+
+/**
+ * Every bought offering a session can be recorded on — packages and single treatments paid ahead
+ * (`GET …/offerings`, every page): New treatment, Copy and the visit flow choose with
+ * `purchaseToSpend`; idle without a patient or an organization.
+ */
+export function usePatientBoughtOfferings(patientId: string, { enabled = true } = {}) {
+  const organizationId = useOrganizationStore((state) => state.organizationId);
+  return useAppQuery({
+    queryKey: patientPackageQueryKeys.bought(organizationId, patientId),
+    queryFn: () => listPatientBoughtOfferings(patientId),
+    enabled: enabled && patientId !== '' && organizationId !== null,
+    // Bought at one desk and spent in another room: each opening asks again.
+    staleTime: 0,
   });
 }
 

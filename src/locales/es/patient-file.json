@@ -1214,7 +1214,10 @@
       "done": "{{number}} · {{total}}",
       "ready_many": "{{count}} conceptos listos",
       "ready_one": "{{count}} concepto listo",
-      "ready_other": "{{count}} conceptos listos"
+      "ready_other": "{{count}} conceptos listos",
+      "unlisted": "{{name}} no está en la lista de precios – añádelo a la factura",
+      "billedEarlier": "Facturado antes · nada que facturar",
+      "consultation": "Añade la tarifa de consulta a la factura"
     },
     "collect": {
       "action": "Cobrar {{amount}}",

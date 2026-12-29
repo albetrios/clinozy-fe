@@ -92,6 +92,12 @@ export const VISIT_FLOW_KEYS = {
     /** "2 items ready" (plural) — the visit's sessions still to bill. */
     ready: 'visitFlow.invoice.ready',
     covered: 'visitFlow.invoice.covered',
+    /** "Billed earlier · nothing to bill" — covered by a single treatment billed ahead. */
+    billedEarlier: 'visitFlow.invoice.billedEarlier',
+    /** "Skin tightening is not on the price list – add it to the bill". */
+    unlisted: 'visitFlow.invoice.unlisted',
+    /** "Add the consultation fee to the bill" — several on the price list. */
+    consultation: 'visitFlow.invoice.consultation',
     empty: 'visitFlow.invoice.empty',
     /** "#7 · ₹1,533.41". */
     done: 'visitFlow.invoice.done',

@@ -6,13 +6,16 @@ import {
   organizationTreatmentCreate,
 } from '@/lib/routes/patient-file-builders.ts';
 import { appToday, localDateOf } from '@/shared/api/app/app-time.ts';
-import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
-import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
+import {
+  type PatientPackageRow,
+  purchaseToSpend,
+} from '@/shared/api/app/patient-packages-contracts.ts';
 import type {
   PrescriptionKit,
   PrescriptionRecord,
 } from '@/shared/api/app/prescriptions-contracts.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
+import type { VisitConsultation } from '@/shared/api/app/visit-consultation.ts';
 import {
   type VisitCheck,
   type VisitChecks,
@@ -27,8 +30,9 @@ import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useMoveAppointment } from '@/shared/hooks/useAppointments/index.ts';
 import { useInvoiceList } from '@/shared/hooks/useInvoices/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
-import { usePatientPackages } from '@/shared/hooks/usePatientPackages/index.ts';
+import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
+import { useOpenInvoices } from '@/shared/hooks/usePayments/index.ts';
 import {
   useCreatePrescription,
   usePatientPrescriptions,
@@ -36,9 +40,10 @@ import {
   usePrescriptionKits,
 } from '@/shared/hooks/usePrescriptions/index.ts';
 import {
-  useCreateTreatment,
+  useCreateNextTreatment,
   usePatientTreatments,
 } from '@/shared/hooks/useTreatments/index.ts';
+import { useVisitConsultation } from '@/shared/hooks/useVisitConsultation/index.ts';
 import {
   useSetVisitCheck,
   useSetVisitPaused,
@@ -55,8 +60,10 @@ import {
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 import { VISIT_FLOW_KEYS, VISIT_FLOW_NS } from './visit-flow.constants.ts';
 import {
+  isVisitBilled,
+  itemsToBill,
+  owingInvoices,
   repeatedSession,
-  spendablePackage,
   type VisitBill,
   visitBill,
 } from './visit-flow.ts';
@@ -82,8 +89,9 @@ export interface VisitFlowRecords {
   /** The patient's last session before this visit — the "⚡ Repeat" and its settings. */
   lastTreatment: TreatmentRecord | null;
   /**
-   * The package the visit's session spent a session of — or, before it, the one a repeat would
-   * spend (the last session's, while it can still spend one).
+   * The purchase the visit's session spent a session of — or, before it, the one a repeat would
+   * show it spends: the last session's while it can, else the renewed one (`purchaseToSpend`;
+   * the save asks the server again).
    */
   pack: PatientPackageRow | null;
   /** The member's Rx kits (`GET /app/prescription-kits`). */
@@ -115,7 +123,7 @@ export interface VisitFlowActions {
   createInvoice?: () => void;
   /** "Custom invoice" — the Invoice drawer for this patient (`payment:create`). */
   customInvoice?: () => void;
-  /** "Collect ₹X" — Receive payment against the visit's invoice while it owes (`payment:create`). */
+  /** "Collect ₹X" — Receive payment against the visit's invoice that owes (`payment:create`). */
   collect?: () => void;
 }
 
@@ -164,35 +172,91 @@ function useFlowAccess() {
 /** The flow's access to the visit's records. */
 type FlowAccess = ReturnType<typeof useFlowAccess>;
 
-/** The visit's bill as one read: the sessions and the day's invoices, loading, failed and Retry together. */
+/** One of the reads behind the visit's bill. */
+interface BillSource {
+  data: unknown;
+  isError: boolean;
+  refetch: () => unknown;
+}
+
+/** No consultation on the visit's bill. */
+const NO_CONSULTATION: VisitConsultation = {
+  state: 'none',
+  offering: null,
+  invoices: [],
+};
+
+/** The visit's bill as one read: everything it is worked out from, loading, failed and Retry together. */
 function billRead(
-  treatments: {
-    data: unknown;
-    isPending: boolean;
-    isError: boolean;
-    refetch: () => Promise<unknown>;
-  },
-  invoices: {
-    rows: InvoiceRecord[];
-    isPending: boolean;
-    isError: boolean;
-    refetch: () => void;
-  },
-  sessions: readonly TreatmentRecord[],
+  sources: readonly BillSource[],
+  bill: () => VisitBill,
 ): VisitFlowRead<VisitBill> {
+  const ready = sources.every((source) => source.data !== undefined);
   const failed =
-    (treatments.isError && treatments.data === undefined) ||
-    (invoices.isError && invoices.rows.length === 0);
-  const ready = treatments.data !== undefined && !invoices.isPending;
+    !ready && sources.some((source) => source.isError && source.data === undefined);
   return {
-    data: ready ? visitBill({ sessions, invoices: invoices.rows }) : undefined,
+    data: ready ? bill() : undefined,
     isLoading: !(failed || ready),
     isError: failed,
     retry: () => {
-      treatments.refetch().catch(() => undefined);
-      invoices.refetch();
+      for (const source of sources) {
+        Promise.resolve(source.refetch()).catch(() => undefined);
+      }
     },
   };
+}
+
+/**
+ * The visit's bill (D156): its sessions against the patient's invoices of its day — the visit's
+ * own are among them — its consultation, and what the purchases its sessions spent still owe on
+ * the invoices that sold them. Undefined for a member who may not read it.
+ */
+function useFlowBill(
+  visit: VisitRecord,
+  can: FlowAccess,
+  {
+    treatments,
+    purchases,
+    visitSessions,
+  }: {
+    treatments: ReturnType<typeof usePatientTreatments>;
+    purchases: ReturnType<typeof usePatientBoughtOfferings>;
+    /** The sessions done at the visit. */
+    visitSessions: readonly TreatmentRecord[];
+  },
+): VisitFlowRead<VisitBill> | undefined {
+  const { patientId } = usePatientFileContext();
+  const invoices = useInvoiceList({ patientId, day: visit.booking.date }, can.readsBill);
+  const consultation = useVisitConsultation(visit.booking, { enabled: can.readsBill });
+  const spends = visitSessions.some((row) => row.packageId !== null);
+  const openInvoices = useOpenInvoices(can.readsBill && spends ? patientId : null);
+  if (!can.readsBill) return undefined;
+  return billRead(
+    [
+      treatments,
+      // A failed read keeps no rows, which is not "no invoices".
+      {
+        ...invoices,
+        data:
+          invoices.isPending || (invoices.isError && invoices.rows.length === 0)
+            ? undefined
+            : invoices.rows,
+      },
+      consultation,
+      ...(spends ? [openInvoices] : []),
+      ...(spends || visitSessions.some((row) => row.isBilled === null)
+        ? [purchases]
+        : []),
+    ],
+    () =>
+      visitBill({
+        sessions: visitSessions,
+        invoices: invoices.rows,
+        consultation: consultation.data ?? NO_CONSULTATION,
+        purchases: purchases.data ?? [],
+        openInvoices: openInvoices.data ?? [],
+      }),
+  );
 }
 
 /** What every part of the flow's actions starts from: the visit, its records, the access, the URL. */
@@ -224,10 +288,10 @@ function useFlowRecords(visit: VisitRecord, can: FlowAccess): VisitFlowRecords {
     enabled: can.readsTreatments,
     notifyOnError: false,
   });
-  const packages = usePatientPackages(patientId, { enabled: can.readsTreatments });
+  const purchases = usePatientBoughtOfferings(patientId, {
+    enabled: can.readsTreatments,
+  });
   const kits = usePrescriptionKits({ enabled: can.rx.writes });
-  // The patient's invoices of the visit's day — the visit's own is among them.
-  const invoices = useInvoiceList({ patientId, day: visit.booking.date }, can.readsBill);
 
   const atVisit = (row: { appointmentId: string | null }) =>
     row.appointmentId === appointmentId;
@@ -235,10 +299,14 @@ function useFlowRecords(visit: VisitRecord, can: FlowAccess): VisitFlowRecords {
   const visitSessions = sessions.filter(atVisit);
   const visitSession = visitSessions[0] ?? null;
   const lastTreatment = sessions.find((row) => !atVisit(row)) ?? null;
-  const owned = packages.data ?? [];
+  const owned = purchases.data ?? [];
+  const bill = useFlowBill(visit, can, { treatments, purchases, visitSessions });
   const pack = visitSession
     ? (owned.find((row) => row.id === visitSession.packageId) ?? null)
-    : spendablePackage(owned, lastTreatment?.packageId ?? null);
+    : purchaseToSpend(owned, {
+        offeringId: lastTreatment?.offeringId ?? null,
+        purchaseId: lastTreatment?.packageId,
+      });
 
   return {
     checks: can.readsClinical ? readOf(checks, visitChecksOf) : undefined,
@@ -249,7 +317,7 @@ function useFlowRecords(visit: VisitRecord, can: FlowAccess): VisitFlowRecords {
     lastTreatment,
     pack,
     kits: kits.data ?? [],
-    bill: can.readsBill ? billRead(treatments, invoices, visitSessions) : undefined,
+    bill,
   };
 }
 
@@ -326,7 +394,7 @@ function useRecordActions({
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId } = usePatientFileContext();
   const createRx = useCreatePrescription();
-  const createTreatment = useCreateTreatment();
+  const createNext = useCreateNextTreatment();
   const doctor = useDefaultStaff('doctor', visit.booking.doctorId);
   const { appointmentId } = visit;
   // The drawers keep the flow open behind them and close back to it.
@@ -345,7 +413,7 @@ function useRecordActions({
       ...organizationTreatmentCreate(organizationSlug, patientId),
       search: inFlow,
     });
-  const { lastTreatment, pack } = records;
+  const { lastTreatment } = records;
 
   const prescribeKit = (doctorId: string) => (kit: PrescriptionKit) =>
     createRx.mutate(
@@ -371,8 +439,8 @@ function useRecordActions({
     );
 
   const repeat = (last: TreatmentRecord) =>
-    createTreatment.mutate(
-      { patientId, input: repeatedSession(last, pack, appointmentId) },
+    createNext.mutate(
+      { patientId, after: last, input: repeatedSession(last, appointmentId) },
       {
         onSuccess: (saved) => {
           flow.advanceAfter('treatment');
@@ -401,10 +469,10 @@ function useRecordActions({
 
 /**
  * Invoice and Collect (D156; `payment:create`): "Create invoice from visit" opens the Invoice
- * drawer on the visit's sessions still to bill (`?appointment=`) — "Nothing to bill" when it has
- * none — and "Custom invoice" on the patient alone, until the visit has its invoice; "Collect ₹X"
- * opens Receive payment against that invoice while it owes. Each drawer opens over the flow and
- * closes back into it.
+ * drawer on the visit's sessions still to bill and its consultation's fee (`?appointment=`), on a
+ * blank bill for a name off the price list — "Nothing to bill" when it has none — and "Custom invoice" on the patient alone, while something of the visit is still to bill;
+ * "Collect ₹X" opens Receive payment against the oldest of the visit's invoices that owes. Each
+ * drawer opens over the flow and closes back into it.
  */
 function useMoneyActions({
   visit,
@@ -427,29 +495,29 @@ function useMoneyActions({
         search: { type: 'clinic', patient: patientId, ...search },
       }),
     );
-  const { invoice } = bill;
-  if (invoice) {
-    return {
-      collect:
-        invoice.due > 0
-          ? () =>
-              void navigate(
-                appCommandNavigation('newReceipt', {
-                  organizationSlug,
-                  referrer,
-                  search: { patient: patientId, invoice: invoice.id },
-                }),
-              )
-          : undefined,
-    };
-  }
+  const [owing] = owingInvoices(bill);
+  const collect = owing
+    ? () =>
+        void navigate(
+          appCommandNavigation('newReceipt', {
+            organizationSlug,
+            referrer,
+            search: { patient: patientId, invoice: owing.id },
+          }),
+        )
+    : undefined;
+  if (bill.invoices.length > 0 && isVisitBilled(bill)) return { collect };
   return {
+    collect,
     createInvoice: () => {
-      if (bill.toBill.length === 0) {
-        notify.info(t(K.invoice.nothing));
-        return;
+      const { appointmentId: appointment } = visit;
+      if (bill.toBill.length > 0) newInvoice({ appointment });
+      else if (itemsToBill(bill) > 0 || bill.consultation.state === 'pick') {
+        newInvoice({ appointment, type: 'consultation' });
       }
-      newInvoice({ appointment: visit.appointmentId });
+      // A name off the price list: the desk adds it on a bill of its own making.
+      else if (bill.unlisted.length > 0) newInvoice({});
+      else notify.info(t(K.invoice.nothing));
     },
     customInvoice: () => newInvoice({}),
   };

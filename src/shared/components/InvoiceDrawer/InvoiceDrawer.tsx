@@ -108,7 +108,8 @@ export interface InvoiceCreatePrefill {
   prescriptionId?: string | null;
   /**
    * `?appointment=` — the visit flow's "Create invoice from visit" (D156): the visit's sessions
-   * still to bill as lines, one per offering, each carrying the sessions it bills.
+   * still to bill as lines, one per offering, each carrying the sessions it bills, and its
+   * consultation while no bill has it.
    */
   appointmentId?: string | null;
   /**
@@ -354,7 +355,7 @@ function printPreset(detail: InvoiceDetail | null): (() => void) | null {
 
 /** One opening's form: what it starts on, the invoice it edits (kept in step with a Reload). */
 function useSessionForm(props: InvoiceDrawerProps) {
-  const { openBranches } = useBranches();
+  const { openBranches, isPending: branchesPending } = useBranches();
   const { preferences } = usePreferences();
   const [today] = useState(() => appToday());
   const input = sessionInput(props);
@@ -373,6 +374,7 @@ function useSessionForm(props: InvoiceDrawerProps) {
   return {
     input,
     branches: openBranches,
+    branchesPending,
     branchId,
     form,
     values,
@@ -413,10 +415,13 @@ function useSessionParts(
     patientId: reads.patientId,
     catalog: reads.catalog.items,
   });
-  useVisitPrefill(form, {
+  const visit = useVisitPrefill(form, {
     patientId: reads.patientId,
     appointmentId: input.appointmentId,
-    catalog: reads.catalog.items,
+    type: values.type,
+    catalog: reads.catalog,
+    branchId: values.branchId,
+    branches: session.branchesPending ? null : session.branches,
   });
   useBranchPrefill(form, branchId);
   const team = useTeamPrefill({
@@ -470,6 +475,7 @@ function useSessionParts(
     figures: money.figures,
     refusedRows: preview.refusedRows,
     floorVisible: access.floorVisible,
+    billedMeanwhile: visit.billedMeanwhile,
     onStep,
     onStale: newRecord ? undefined : () => void session.reload(),
     onDone: (outcome) => {

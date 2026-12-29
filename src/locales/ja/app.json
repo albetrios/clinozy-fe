@@ -1123,7 +1123,8 @@
       "typeLines": {
         "consultation": "会計時に診察料が請求書に追加されます",
         "follow_up": "通常は無料 · 追加がなければ請求書なし",
-        "other": "内容を下のメモに記入してください"
+        "other": "内容を下のメモに記入してください",
+        "consultationPick": "会計時に請求書で診察料を選んでください"
       },
       "treatment": "施術",
       "pickTreatment": "施術を選択",

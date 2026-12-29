@@ -2,7 +2,10 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { InvoiceType, OfferingCategory } from '@/shared/api/app/app-schema.ts';
-import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
+import {
+  type OfferingRecord,
+  offeringsFor,
+} from '@/shared/api/app/offerings-contracts.ts';
 import { APP_KEYS } from '@/shared/app/app.constants.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
 import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
@@ -16,7 +19,6 @@ import {
   type InvoiceCatalogItem,
   medicineCatalogItem,
   offeringCatalogItem,
-  offeringsFor,
 } from './invoice-lines.ts';
 
 const K = INVOICE_DRAWER_KEYS.items;

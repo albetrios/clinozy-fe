@@ -10,6 +10,7 @@ import {
 import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
+import { queryClient as appQueryClient } from '@/core/http/queryClient.ts';
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
 import type { Role } from '@/shared/api/app/app-schema.ts';
 import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
@@ -84,8 +85,10 @@ function renderAt(url: string, file: PatientFile, ui: ReactNode) {
     routeTree: root.addChildren([section.addChildren(dialogs), elsewhere]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
+  // The app's own defaults (five minutes fresh, no read again on focus), each failure at once.
+  const defaults = appQueryClient.getDefaultOptions();
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: { ...defaults, queries: { ...defaults.queries, retry: false } },
   });
   const view = render(
     <QueryClientProvider client={queryClient}>

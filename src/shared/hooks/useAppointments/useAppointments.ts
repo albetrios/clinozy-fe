@@ -237,12 +237,16 @@ export function useAppointmentDayCounts(
 }
 
 /** A person's bookings, newest first — the patient file's Visits; idle without a contact. */
-export function usePersonAppointments(contactId: string | undefined) {
+export function usePersonAppointments(
+  contactId: string | undefined,
+  options: AppointmentQueryOptions = {},
+) {
   const organizationId = useOrganizationId();
   return useAppQuery({
     queryKey: appointmentQueryKeys.person(organizationId, contactId ?? ''),
     queryFn: () => fetchPersonAppointments(contactId ?? ''),
-    enabled: Boolean(contactId) && organizationId !== null,
+    enabled: Boolean(contactId) && organizationId !== null && (options.enabled ?? true),
+    notifyOnError: options.notifyOnError ?? true,
   });
 }
 
@@ -294,8 +298,8 @@ export function useAppointmentSlots(params: AppointmentSlotParams | null) {
 }
 
 /**
- * The clinic's active treatments, A to Z — the form's "From offerings", out of the one offerings
- * catalogue (`useOfferings`); taken as fresh for five minutes, refreshed by any offering write.
+ * The clinic's active treatments and laser treatments, A to Z — the form's "From offerings" and
+ * New treatment's names, out of the one offerings catalogue (`useOfferings`); taken as fresh for five minutes, refreshed by any offering write.
  */
 export function useBookableTreatments() {
   return useOfferings({ select: bookableTreatmentsOf, staleTime: 5 * 60_000 });

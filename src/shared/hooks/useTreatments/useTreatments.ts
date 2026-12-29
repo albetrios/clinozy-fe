@@ -1,3 +1,16 @@
+import { useQueryClient } from '@tanstack/react-query';
+
+import { readBeforeSaving } from '@/core/http/queryClient.ts';
+import {
+  bookableTreatmentsOf,
+  offeringNamed,
+} from '@/shared/api/app/appointments-contracts.ts';
+import { fetchAllOfferings, offeringQueryKeys } from '@/shared/api/app/offerings-api.ts';
+import {
+  listPatientBoughtOfferings,
+  patientPackageQueryKeys,
+} from '@/shared/api/app/patient-packages-api.ts';
+import { purchaseToSpend } from '@/shared/api/app/patient-packages-contracts.ts';
 import { patientQueryKeys } from '@/shared/api/app/patients-api.ts';
 import { taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
 import {
@@ -53,6 +66,8 @@ export function useVisitTreatmentsToBill(
     ),
     queryFn: () => listVisitTreatmentsToBill(patientId ?? '', appointmentId ?? ''),
     enabled: Boolean(patientId) && Boolean(appointmentId) && organizationId !== null,
+    // A bill starts from it: another desk may have billed a session since the last read.
+    staleTime: 0,
   });
 }
 
@@ -115,6 +130,62 @@ export function useCreateTreatment(
     mutationFn: ({ patientId, input }, action) =>
       createTreatment({ patientId, input, ...action }),
     // A session at the patient's open visit: the visit flow and Today's floor read it again.
+    invalidateKeys: [...TREATMENT_WRITE_KEYS, ...VISIT_WRITE_KEYS],
+    ...options,
+  });
+}
+
+/** What the next session of a treatment sends: the session it follows and its fields. */
+export interface TreatmentNextVars {
+  patientId: string;
+  /** The session it follows: its offering and the purchase it spent. */
+  after: Pick<TreatmentRecord, 'name' | 'offeringId' | 'packageId'>;
+  input: Omit<TreatmentCreateInput, 'packageId' | 'offeringId'>;
+}
+
+/**
+ * Record the next session of a treatment in one tap — "⚡ Repeat", "Copy as next session" — on the
+ * purchase that pays it (`purchaseToSpend`), read as the server has it now: one bought at another
+ * desk a moment ago is spent, and a read that fails records nothing. A session saved by name alone
+ * is linked when the price list has that name; one the clinic no longer sells keeps its name alone.
+ */
+export function useCreateNextTreatment(
+  options: CrudMutationOptions<TreatmentRecord, TreatmentNextVars> = {},
+) {
+  const client = useQueryClient();
+  const organizationId = useOrganizationId();
+  return useAppMutation<TreatmentRecord, TreatmentNextVars>({
+    mutationFn: async ({ patientId, after, input }, action) => {
+      const [purchases, offerings] = await Promise.all([
+        readBeforeSaving(client, {
+          queryKey: patientPackageQueryKeys.bought(organizationId, patientId),
+          queryFn: () => listPatientBoughtOfferings(patientId),
+          staleTime: 0,
+        }),
+        readBeforeSaving(client, {
+          queryKey: offeringQueryKeys.list(organizationId),
+          queryFn: fetchAllOfferings,
+          staleTime: 5 * 60_000,
+          // The list only names it: without it the session goes as it was, for the server to judge.
+        }).catch(() => null),
+      ]);
+      const wanted =
+        after.offeringId ??
+        offeringNamed(bookableTreatmentsOf(offerings ?? []), after.name);
+      const purchase = purchaseToSpend(purchases, {
+        offeringId: wanted,
+        purchaseId: after.packageId,
+      });
+      // One the clinic no longer sells is refused: its session is recorded by name.
+      const sold =
+        !offerings || offerings.some((row) => row.id === wanted && row.isActive);
+      const offeringId = purchase || sold ? wanted : null;
+      return createTreatment({
+        patientId,
+        input: { ...input, offeringId, packageId: purchase?.id ?? null },
+        ...action,
+      });
+    },
     invalidateKeys: [...TREATMENT_WRITE_KEYS, ...VISIT_WRITE_KEYS],
     ...options,
   });

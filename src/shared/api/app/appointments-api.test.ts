@@ -44,6 +44,7 @@ import {
   type AppointmentFilters,
   type AppointmentMoveRoute,
   bookableTreatmentsOf,
+  offeringNamed,
 } from './appointments-contracts.ts';
 import { fetchMemberNames, fetchTeamDirectory } from './directory-api.ts';
 
@@ -632,7 +633,7 @@ describe('fetchAppointmentSlots (the slot grid)', () => {
 });
 
 describe('bookableTreatmentsOf (the form’s "From offerings")', () => {
-  it('takes the active treatments of the one catalogue, A to Z, with their length', () => {
+  it('takes the active treatments and laser treatments of the one catalogue, A to Z, with their length', () => {
     const catalogue = [
       offeringRecord({ id: 'off_peel0000000000000000', name: 'Peel', durationMin: 45 }),
       offeringRecord({
@@ -647,6 +648,16 @@ describe('bookableTreatmentsOf (the form’s "From offerings")', () => {
         name: 'Serum',
         category: 'product',
       }),
+      offeringRecord({
+        id: 'off_laser00000000000000',
+        name: 'LHR Underarm',
+        category: 'lhr',
+      }),
+      offeringRecord({
+        id: 'off_pack000000000000000',
+        name: 'LHR pack',
+        category: 'package',
+      }),
     ];
 
     expect(bookableTreatmentsOf(catalogue)).toEqual([
@@ -656,6 +667,13 @@ describe('bookableTreatmentsOf (the form’s "From offerings")', () => {
         durationMin: 60,
         specialty: 'skin',
         tone: 'mint',
+      },
+      {
+        id: 'off_laser00000000000000',
+        name: 'LHR Underarm',
+        durationMin: 30,
+        specialty: 'skin',
+        tone: 'sage',
       },
       {
         id: 'off_peel0000000000000000',
@@ -865,5 +883,14 @@ describe('appointmentQueryKeys', () => {
     expect(appointmentQueryKeys.person('org_one', CONTACT_ID)).not.toEqual(
       appointmentQueryKeys.person('org_two', CONTACT_ID),
     );
+  });
+});
+
+describe('offeringNamed', () => {
+  it('is the listed treatment of a typed name, spaces and case aside', () => {
+    const names = [{ id: 'off_tight', name: 'Skin tightening' }];
+    expect(offeringNamed(names, '  skin   Tightening ')).toBe('off_tight');
+    expect(offeringNamed(names, 'Skin tightening face')).toBeNull();
+    expect(offeringNamed(names, '')).toBeNull();
   });
 });

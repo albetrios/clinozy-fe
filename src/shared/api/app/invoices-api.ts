@@ -105,7 +105,7 @@ function invoiceFilterQuery(params: InvoiceListParams) {
     order: params.oldestFirst ? ('asc' as const) : undefined,
     branch_id: params.branchIds?.length ? params.branchIds.join(',') : undefined,
     invoice_date_from: params.day,
-    invoice_date_to: params.day,
+    invoice_date_to: params.dayTo ?? params.day,
   };
 }
 

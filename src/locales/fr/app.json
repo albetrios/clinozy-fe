@@ -1155,7 +1155,8 @@
       "typeLines": {
         "consultation": "Les honoraires de consultation sont ajoutés à la facture au paiement",
         "follow_up": "Généralement gratuit · pas de facture sauf ajout",
-        "other": "Précisez dans les notes ci-dessous"
+        "other": "Précisez dans les notes ci-dessous",
+        "consultationPick": "Choisissez les honoraires de consultation sur la facture au paiement"
       },
       "treatment": "Soin",
       "pickTreatment": "Choisir un soin",

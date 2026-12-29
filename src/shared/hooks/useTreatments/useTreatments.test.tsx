@@ -3,6 +3,14 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as OfferingsApiModule from '@/shared/api/app/offerings-api.ts';
+import { fetchAllOfferings } from '@/shared/api/app/offerings-api.ts';
+import type * as PackagesApiModule from '@/shared/api/app/patient-packages-api.ts';
+import {
+  listPatientBoughtOfferings,
+  patientPackageQueryKeys,
+} from '@/shared/api/app/patient-packages-api.ts';
+import type { PatientPurchaseRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import type * as TreatmentsApiModule from '@/shared/api/app/treatments-api.ts';
 import {
   createTreatment,
@@ -17,8 +25,10 @@ import type {
 } from '@/shared/api/app/treatments-contracts.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
+import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 
 import {
+  useCreateNextTreatment,
   useCreateTreatment,
   usePatientTreatments,
   useReverseTreatment,
@@ -33,6 +43,15 @@ vi.mock('@/shared/api/app/treatments-api.ts', async (importOriginal) => ({
   createTreatment: vi.fn(),
   updateTreatment: vi.fn(),
   reverseTreatment: vi.fn(),
+}));
+
+vi.mock('@/shared/api/app/patient-packages-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof PackagesApiModule>()),
+  listPatientBoughtOfferings: vi.fn(),
+}));
+vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof OfferingsApiModule>()),
+  fetchAllOfferings: vi.fn(),
 }));
 
 const PATIENT_ID = 'pat_priya0000000000000000';
@@ -228,5 +247,98 @@ describe('the treatment writes', () => {
         reversedReason: 'Wrong patient',
       }),
     );
+  });
+});
+
+describe('useCreateNextTreatment — Repeat and Copy (bugs 2 and 5)', () => {
+  const PEEL = offeringRecord({ id: 'off_peel', name: 'Chemical peel', isActive: true });
+  const paid = (overrides: Partial<PatientPurchaseRow> = {}): PatientPurchaseRow => ({
+    id: 'poff_paid',
+    offeringId: PEEL.id,
+    name: PEEL.name,
+    sessionsTotal: 1,
+    sessionsUsed: 0,
+    sessionsLeft: 1,
+    status: 'active',
+    validUntil: null,
+    invoiceId: null,
+    createdAt: '2026-10-10T01:00:00.000Z',
+    updatedAt: '2026-10-10T01:00:00.000Z',
+    isPackage: false,
+    ...overrides,
+  });
+  const record = async (after: Partial<TreatmentRecord>) => {
+    const { result } = renderHook(() => useCreateNextTreatment(), { wrapper });
+    await act(async () => {
+      await result.current
+        .mutateAsync({
+          patientId: PATIENT_ID,
+          after: treatmentRecord(after),
+          input: FIELDS,
+        })
+        .catch(() => undefined);
+    });
+    return vi.mocked(createTreatment).mock.calls[0]?.[0].input;
+  };
+
+  beforeEach(() => {
+    vi.mocked(fetchAllOfferings).mockResolvedValue([PEEL]);
+    vi.mocked(listPatientBoughtOfferings).mockResolvedValue([paid()]);
+  });
+
+  it('spends a treatment bought at another desk since the screen was read', async () => {
+    client.setDefaultOptions({ queries: { retry: false, staleTime: 300_000 } });
+    client.setQueryData(patientPackageQueryKeys.bought('org_test', PATIENT_ID), []);
+    expect(await record({ offeringId: PEEL.id })).toMatchObject({
+      offeringId: PEEL.id,
+      packageId: 'poff_paid',
+    });
+  });
+
+  it('links a session saved by name alone when the price list has that name', async () => {
+    expect(await record({ name: 'chemical  PEEL' })).toMatchObject({
+      offeringId: PEEL.id,
+      packageId: 'poff_paid',
+    });
+  });
+
+  it('records it on its own, billable, when nothing bought pays for it', async () => {
+    vi.mocked(listPatientBoughtOfferings).mockResolvedValue([
+      paid({ status: 'used_up', sessionsLeft: 0 }),
+      paid({ id: 'poff_other', offeringId: 'off_other' }),
+    ]);
+    expect(await record({ offeringId: PEEL.id, packageId: 'poff_paid' })).toMatchObject({
+      offeringId: PEEL.id,
+      packageId: null,
+    });
+  });
+
+  it('keeps the name alone of one the clinic no longer sells, unless a purchase pays it', async () => {
+    vi.mocked(fetchAllOfferings).mockResolvedValue([{ ...PEEL, isActive: false }]);
+    expect(await record({ offeringId: PEEL.id })).toMatchObject({
+      offeringId: PEEL.id,
+      packageId: 'poff_paid',
+    });
+    vi.mocked(createTreatment).mockClear();
+    vi.mocked(listPatientBoughtOfferings).mockResolvedValue([]);
+    expect(await record({ offeringId: PEEL.id })).toMatchObject({
+      offeringId: null,
+      packageId: null,
+    });
+  });
+
+  it('still records it when only the price list cannot be read', async () => {
+    vi.mocked(fetchAllOfferings).mockRejectedValue(new TypeError('down'));
+    vi.mocked(listPatientBoughtOfferings).mockResolvedValue([]);
+    expect(await record({ offeringId: PEEL.id })).toMatchObject({
+      offeringId: PEEL.id,
+      packageId: null,
+    });
+  });
+
+  it('records nothing when the purchases cannot be read', async () => {
+    vi.mocked(listPatientBoughtOfferings).mockRejectedValue(new TypeError('down'));
+    await record({ offeringId: PEEL.id });
+    expect(createTreatment).not.toHaveBeenCalled();
   });
 });

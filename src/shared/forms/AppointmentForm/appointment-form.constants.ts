@@ -78,6 +78,8 @@ export const APPOINTMENT_FORM_KEYS = {
     /** The line under the chips (Treatment and Package session have none). */
     typeLines: {
       consultation: 'appointmentForm.details.typeLines.consultation',
+      /** The branch lists several consultations: the desk picks the fee. */
+      consultationPick: 'appointmentForm.details.typeLines.consultationPick',
       follow_up: 'appointmentForm.details.typeLines.follow_up',
       other: 'appointmentForm.details.typeLines.other',
     },

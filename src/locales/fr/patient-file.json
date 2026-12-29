@@ -1214,7 +1214,10 @@
       "done": "{{number}} · {{total}}",
       "ready_many": "{{count}} lignes prêtes",
       "ready_one": "{{count}} ligne prête",
-      "ready_other": "{{count}} lignes prêtes"
+      "ready_other": "{{count}} lignes prêtes",
+      "unlisted": "{{name}} n’est pas dans la liste des prix – ajoutez-le à la facture",
+      "billedEarlier": "Déjà facturé · rien à facturer",
+      "consultation": "Ajoutez les honoraires de consultation à la facture"
     },
     "collect": {
       "action": "Encaisser {{amount}}",

@@ -1214,7 +1214,10 @@
       "done": "{{number}} · {{total}}",
       "ready_many": "{{count}} itens prontos",
       "ready_one": "{{count}} item pronto",
-      "ready_other": "{{count}} itens prontos"
+      "ready_other": "{{count}} itens prontos",
+      "unlisted": "{{name}} não está na lista de preços – adicione à fatura",
+      "billedEarlier": "Já faturado · nada a faturar",
+      "consultation": "Adicione o valor da consulta à fatura"
     },
     "collect": {
       "action": "Receber {{amount}}",

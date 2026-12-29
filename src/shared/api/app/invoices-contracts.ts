@@ -712,6 +712,8 @@ export interface InvoiceListParams {
   branchIds?: string[];
   /** One invoice day (`invoice_date_from` = `_to`) — Today's checkout reads today's. */
   day?: string;
+  /** The last invoice day (`invoice_date_to`), every earlier one too, in place of `day`. */
+  dayTo?: string;
 }
 
 /** What is due and paid over every invoice a list's filters match (rupees). */

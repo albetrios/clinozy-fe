@@ -33,7 +33,10 @@ import {
 } from './visit-flow.constants.ts';
 import {
   DARK_BUTTON,
+  isVisitBilled,
+  itemsToBill,
   OUTLINE_BUTTON,
+  owingInvoices,
   rememberedSettings,
   stepStates,
   type VisitBill,
@@ -93,7 +96,13 @@ function StepCard({
           >
             {t(K.steps[step])}
           </h3>
-          <span className="text-muted-foreground truncate text-xs leading-[1.3]">
+          <span
+            className={cn(
+              'text-muted-foreground text-xs leading-[1.3]',
+              // The bill's lines are read in full: what the desk must still add.
+              step === 'invoice' ? 'whitespace-pre-line' : 'truncate',
+            )}
+          >
             {status}
           </span>
         </span>
@@ -113,28 +122,47 @@ function readStatus(t: TFunction, read: VisitFlowRead<unknown>): string | null {
 /** An amount as the flow shows it: "₹ ••••" while the file is masked (Q-F4). */
 type ShowMoney = (rupees: number) => string;
 
-/** Invoice's status: the visit's invoice once made, else what is ready to bill, else why nothing is. */
-function invoiceStatus(t: TFunction, bill: VisitBill, money: ShowMoney): string {
-  if (bill.invoice) {
-    return t(K.invoice.done, {
-      number: displayId.invoiceNumber(bill.invoice.seq),
-      total: money(bill.invoice.total),
-    });
-  }
-  if (bill.toBill.length > 0) return t(K.invoice.ready, { count: bill.toBill.length });
-  return t(bill.covered ? K.invoice.covered : K.invoice.empty);
-}
-
-/** Collect's status: what the visit's invoice owes, nothing once paid (or covered), else wait. */
-function collectStatus(t: TFunction, bill: VisitBill, money: ShowMoney): string {
-  const { invoice } = bill;
-  if (invoice && invoice.due > 0) return t(K.collect.due, { amount: money(invoice.due) });
-  return t(invoice || bill.covered ? K.collect.nothing : K.collect.waiting);
+/** What the desk adds to the bill by hand: a consultation to pick, each name off the price list. */
+function billNotes(t: TFunction, bill: VisitBill): string[] {
+  const names = new Set(bill.unlisted.map((session) => session.name));
+  return [
+    ...(bill.consultation.state === 'pick' ? [t(K.invoice.consultation)] : []),
+    ...[...names].map((name) => t(K.invoice.unlisted, { name })),
+  ];
 }
 
 /**
- * Invoice and Collect (D156): done once the visit has its invoice (or a package covered it all)
- * and once that invoice owes nothing — each with its status line.
+ * Invoice's lines, its status first: what is ready to bill — also once the visit has an invoice —
+ * then what the desk adds by hand; else the visit's invoices, else why nothing is billed.
+ */
+function invoiceLines(t: TFunction, bill: VisitBill, money: ShowMoney): string[] {
+  const ready = itemsToBill(bill);
+  const notes = billNotes(t, bill);
+  if (ready > 0) return [t(K.invoice.ready, { count: ready }), ...notes];
+  if (notes.length > 0) return notes;
+  if (bill.invoices.length > 0) {
+    const made = bill.invoices.map((invoice) =>
+      t(K.invoice.done, {
+        number: displayId.invoiceNumber(invoice.seq),
+        total: money(invoice.total),
+      }),
+    );
+    return [made.join(', ')];
+  }
+  if (bill.billedAhead) return [t(K.invoice.billedEarlier)];
+  return [t(bill.covered ? K.invoice.covered : K.invoice.empty)];
+}
+
+/** Collect's status: what the visit's invoices owe, nothing once all is billed and paid, else wait. */
+function collectStatus(t: TFunction, bill: VisitBill, money: ShowMoney): string {
+  const due = owingInvoices(bill).reduce((sum, invoice) => sum + invoice.due, 0);
+  if (due > 0) return t(K.collect.due, { amount: money(due) });
+  return t(isVisitBilled(bill) ? K.collect.nothing : K.collect.waiting);
+}
+
+/**
+ * Invoice and Collect (D156): done once everything of the visit is billed (or a package covered it
+ * all) and once its invoices owe nothing — each with its status line.
  */
 function billSteps(
   t: TFunction,
@@ -154,12 +182,12 @@ function billSteps(
   }
   return {
     status: {
-      invoice: invoiceStatus(t, bill, money),
+      invoice: invoiceLines(t, bill, money).join('\n'),
       collect: collectStatus(t, bill, money),
     },
     done: {
-      invoice: bill.invoice !== null || bill.covered,
-      collect: bill.invoice ? bill.invoice.due === 0 : bill.covered,
+      invoice: isVisitBilled(bill),
+      collect: isVisitBilled(bill) && owingInvoices(bill).length === 0,
     },
   };
 }
@@ -222,7 +250,8 @@ export function VisitFlow({ visit }: { visit: VisitRecord }) {
   const money: ShowMoney = (rupees) => (masked ? t(K.masked) : formatRupees(rupees));
   const { records, actions } = useVisitFlow(visit);
   const { status, states } = useSteps(records, money);
-  const owed = records.bill?.data?.invoice?.due ?? 0;
+  const [owing] = records.bill?.data ? owingInvoices(records.bill.data) : [];
+  const owed = owing?.due ?? 0;
   const paused = visit.pausedAt !== null;
   const bodies: Readonly<Record<VisitFlowStep, ReactNode>> = {
     checks: records.checks?.data ? (

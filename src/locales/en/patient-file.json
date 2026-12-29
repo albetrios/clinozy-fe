@@ -1174,7 +1174,10 @@
       "empty": "Nothing to bill yet",
       "done": "{{number}} · {{total}}",
       "ready_one": "{{count}} item ready",
-      "ready_other": "{{count}} items ready"
+      "ready_other": "{{count}} items ready",
+      "unlisted": "{{name}} is not on the price list – add it to the bill",
+      "billedEarlier": "Billed earlier · nothing to bill",
+      "consultation": "Add the consultation fee to the bill"
     },
     "collect": {
       "action": "Collect {{amount}}",

@@ -230,6 +230,21 @@ describe('the lists', () => {
       limit: 100,
     });
   });
+
+  it('reads a person’s invoices up to a day, every page', async () => {
+    answer({ '/app/invoices': () => page([invoiceWire()]) });
+
+    await fetchAllInvoices({
+      contactId: TEST_MONEY_CONTACT_ID,
+      dayTo: TODAY,
+    });
+    expect(queriesOf('/app/invoices')[0]).toMatchObject({
+      contact_id: TEST_MONEY_CONTACT_ID,
+      invoice_date_to: TODAY,
+      limit: 100,
+    });
+    expect(queriesOf('/app/invoices')[0]?.invoice_date_from).toBeUndefined();
+  });
 });
 
 describe('fetchInvoice', () => {

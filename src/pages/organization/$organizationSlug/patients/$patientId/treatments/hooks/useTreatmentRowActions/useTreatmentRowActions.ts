@@ -10,7 +10,7 @@ import {
   type TreatmentRecord,
 } from '@/shared/api/app/treatments-contracts.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
-import { useCreateTreatment } from '@/shared/hooks/useTreatments/index.ts';
+import { useCreateNextTreatment } from '@/shared/hooks/useTreatments/index.ts';
 import { Copy, MessageSquare, PenLine, XCircle } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -48,23 +48,20 @@ export function useTreatmentRowActions({
   canCreate,
   canUpdate,
   canCheckIn,
-  spendablePackageIds,
   onReverse,
 }: TreatmentRowAccess & {
-  /** The patient's packages that can still spend a session (the server's counts). */
-  spendablePackageIds: ReadonlySet<string>;
   /** Opens "Reverse this treatment?". */
   onReverse: (treatment: TreatmentRecord) => void;
 }): (treatment: TreatmentRecord) => DataTableRowAction[] {
   const { t } = useTranslation(PATIENT_TABLE_NS);
   const navigate = useNavigate();
   const { organizationSlug = '', patientId = '' } = useParams({ strict: false });
-  const create = useCreateTreatment();
+  const create = useCreateNextTreatment();
 
-  // The same treatment again now, one session on — on its package while it can
-  // spend one, which then numbers the session (the server's), as a drawer save does.
+  // The same treatment again now, one session on — on the purchase that pays it,
+  // read as it saves, which then numbers the session (the server's).
   const copy = (treatment: TreatmentRecord) => {
-    const fields = treatmentFieldsOf(
+    const input = treatmentFieldsOf(
       {
         ...treatmentFormOf(treatment),
         sessionNumber: Math.min(
@@ -75,16 +72,7 @@ export function useTreatmentRowActions({
       treatment.name,
     );
     create.mutate(
-      {
-        patientId: treatment.patientId,
-        input: {
-          ...fields,
-          packageId:
-            treatment.packageId && spendablePackageIds.has(treatment.packageId)
-              ? treatment.packageId
-              : null,
-        },
-      },
+      { patientId: treatment.patientId, after: treatment, input },
       {
         onSuccess: (saved) =>
           notify.success(t(K.treatments.copied, { session: saved.sessionNumber })),

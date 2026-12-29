@@ -337,6 +337,10 @@ vi.mock('@/shared/api/app/contact-activities-api.ts', async (importOriginal) => 
   })),
 }));
 
+import { fetchAllOfferings } from '@/shared/api/app/offerings-api.ts';
+import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
+import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
+
 import { APPOINTMENT_FORM_TEST_IDS as IDS } from './appointment-form.constants.ts';
 import type { AppointmentFormMode } from './appointment-form-model.ts';
 import { AppointmentForm, type AppointmentFormProps } from './AppointmentForm.tsx';
@@ -483,6 +487,60 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   useOrganizationStore.getState().clearOrganization();
+});
+
+describe('AppointmentForm — the consultation’s fee (fix-visit-bill D2)', () => {
+  const PROMISE = 'Consultation fee is added to the invoice at checkout';
+  const PICK = 'Pick the consultation fee on the bill at checkout';
+  const FEE = offeringRecord({
+    id: 'off_consult',
+    name: 'Consultation',
+    category: 'consultation',
+    branchIds: [],
+  });
+  const SENIOR = { ...FEE, id: 'off_senior', name: 'Senior consultation' };
+
+  it('promises the fee while the offerings load, and with one on the branch’s list', async () => {
+    let answer: (rows: OfferingRecord[]) => void = vi.fn();
+    vi.mocked(fetchAllOfferings).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    renderNew();
+    const panel = await form(NEW);
+    expect(within(panel).getByText(PROMISE)).toBeVisible();
+    await act(async () => answer([FEE, { ...SENIOR, isActive: false }]));
+    expect(within(panel).getByText(PROMISE)).toBeVisible();
+  });
+
+  it('promises nothing at a branch that lists no consultation', async () => {
+    vi.mocked(fetchAllOfferings).mockResolvedValue([]);
+    renderNew();
+    const panel = await form(NEW);
+    await waitFor(() =>
+      expect(within(panel).queryByText(PROMISE)).not.toBeInTheDocument(),
+    );
+    expect(within(panel).queryByText(PICK)).not.toBeInTheDocument();
+  });
+
+  it('says to pick it with several on the list', async () => {
+    vi.mocked(fetchAllOfferings).mockResolvedValue([FEE, SENIOR]);
+    renderNew();
+    const panel = await form(NEW);
+    expect(await within(panel).findByText(PICK)).toBeVisible();
+    expect(within(panel).queryByText(PROMISE)).not.toBeInTheDocument();
+  });
+
+  it('keeps the promise for a booking that names its own among several', async () => {
+    vi.mocked(fetchAllOfferings).mockResolvedValue([FEE, SENIOR]);
+    renderBooking({ ...BOOKING, offeringId: SENIOR.id });
+    const panel = await form(EDIT);
+    await waitFor(() => expect(fetchAllOfferings).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(within(panel).getByText(PROMISE)).toBeVisible();
+    expect(within(panel).queryByText(PICK)).not.toBeInTheDocument();
+  });
 });
 
 describe('AppointmentForm — New (KICKOFF §6.4)', () => {

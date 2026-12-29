@@ -97,6 +97,39 @@ export function toPatientPurchaseRow(
   return { ...toPatientPackageRow(row), isPackage: row.is_package };
 }
 
+/** A bought offering a session can still spend: active, with a session left (the server's counts). */
+export function canSpendSession(
+  row: Pick<PatientPackageRow, 'status' | 'sessionsLeft'>,
+): boolean {
+  return row.status === 'active' && row.sessionsLeft > 0;
+}
+
+/**
+ * What a session of `offeringId` spends: the purchase it already goes with while that one can
+ * still spend, else another active purchase of the same offering — a renewed package, a single
+ * treatment paid ahead — the one that ends first, then the oldest. Never another offering's;
+ * null when the patient holds none, and the session is billed on its own.
+ */
+export function purchaseToSpend<Row extends PatientPackageRow>(
+  rows: readonly Row[],
+  session: {
+    offeringId: string | null;
+    /** The purchase the last session spent, if any. */
+    purchaseId?: string | null;
+  },
+): Row | null {
+  const spendable = rows.filter(canSpendSession);
+  const current = spendable.find((row) => row.id === session.purchaseId);
+  if (current) return current;
+  const ends = (row: Row) => row.validUntil ?? '9999-12-31';
+  const [first] = spendable
+    .filter((row) => row.offeringId === session.offeringId)
+    .sort(
+      (a, b) => ends(a).localeCompare(ends(b)) || a.createdAt.localeCompare(b.createdAt),
+    );
+  return first ?? null;
+}
+
 /** A change of a package (`PATCH …/offerings/:patient_offering_id`, `payment:update`). */
 export interface PatientPackageChange {
   /** `YYYY-MM-DD`, never before its invoice's date; `null` = no expiry. */
