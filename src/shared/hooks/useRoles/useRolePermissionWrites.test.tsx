@@ -155,4 +155,47 @@ describe('useRolePermissionWrites', () => {
     );
     await waitFor(() => expect(notify.error).toHaveBeenCalled());
   });
+
+  it('sends no tick twice when the clinic changes twice before the first answer', async () => {
+    const { result } = visit();
+    await waitFor(() => expect(result.current.codes).toEqual(['payment:read']));
+    act(() => {
+      result.current.change({ add: ['task:read'], remove: [] });
+      result.current.change({ add: [], remove: ['task:read'] });
+    });
+    await waitFor(() => expect(answers).toHaveLength(1));
+
+    act(() => unsentWork.hurry?.());
+    act(() => unsentWork.hurry?.());
+    act(() => answers[0]?.());
+    await waitFor(() => expect(answers).toHaveLength(2));
+    act(() => answers[1]?.());
+
+    await waitFor(() => expect(result.current.codes).toEqual(['payment:read']));
+    expect(changeRolePermissions).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds a tick made after that until every request before it is answered', async () => {
+    const { result } = visit();
+    await waitFor(() => expect(result.current.codes).toEqual(['payment:read']));
+    act(() => {
+      result.current.change({ add: ['task:read'], remove: [] });
+      result.current.change({ add: ['lead:read'], remove: [] });
+    });
+    await waitFor(() => expect(answers).toHaveLength(1));
+    act(() => unsentWork.hurry?.());
+    await waitFor(() => expect(answers).toHaveLength(2));
+    act(() => result.current.change({ add: [], remove: ['task:read'] }));
+
+    // The second is answered first: the slow first one is still out, so the last tick waits.
+    await act(async () => {
+      answers[1]?.();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(changeRolePermissions).toHaveBeenCalledTimes(2);
+    act(() => answers[0]?.());
+    await waitFor(() => expect(answers).toHaveLength(3));
+    act(() => answers[2]?.());
+    await waitFor(() => expect(stored).toEqual(['payment:read', 'lead:read']));
+  });
 });

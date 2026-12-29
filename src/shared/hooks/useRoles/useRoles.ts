@@ -122,6 +122,8 @@ interface RolePermissionWrite {
   replace?: readonly string[];
   add: readonly string[];
   remove: readonly string[];
+  /** The answer of the request that carries it; none while it waits its turn. */
+  answer?: Promise<string[]>;
 }
 
 /** The writes of one role still on their way, over the list the server gave last. */
@@ -129,9 +131,8 @@ interface RolePermissionQueue {
   roleId: string;
   confirmed: readonly string[] | undefined;
   pending: RolePermissionWrite[];
+  /** Settles once every write made so far is answered. */
   last: Promise<unknown>;
-  /** The request on its way, and the writes it carries. */
-  sent?: { writes: readonly RolePermissionWrite[]; answer: Promise<string[]> };
   /** Lets the writes that wait for the one before them go on. */
   releases: Set<() => void>;
 }
@@ -203,21 +204,19 @@ function queuesOf(client: QueryClient): Map<string, RolePermissionQueue> {
 const openQueues = new Set<RolePermissionQueue>();
 
 /**
- * Sends what still waits its turn as one request, beside the one on its way — or right after it
- * where the two decide the same code.
+ * Sends what still waits its turn as one request, beside the ones on their way — or right after
+ * them where they decide a code it decides too. Refused, all of it goes back.
  */
 function hurryQueue(queue: RolePermissionQueue): void {
-  const { sent } = queue;
-  const writes = queue.pending.filter((write) => !sent?.writes.includes(write));
-  if (writes.length === 0) return;
-  const send = () => sendWrites(queue.roleId, writes);
+  const waiting = queue.pending.filter(({ answer }) => !answer);
+  if (waiting.length === 0) return;
+  const sent = queue.pending.filter(({ answer }) => answer);
+  const send = () => sendWrites(queue.roleId, waiting);
   const answer =
-    sent && isOrderKept(sent.writes, writes)
-      ? sent.answer.catch(() => undefined).then(send)
+    sent.length > 0 && isOrderKept(sent, waiting)
+      ? Promise.allSettled(sent.map((write) => write.answer)).then(send)
       : send();
-  // Each write reports the refusal itself.
-  answer.catch(() => undefined);
-  queue.sent = { writes, answer };
+  for (const write of waiting) write.answer = answer;
   for (const release of queue.releases) release();
 }
 
@@ -289,23 +288,21 @@ export function useRolePermissionWrites(roleId: string | undefined) {
     });
     const sending = turn.then(async () => {
       try {
-        // Already sent with the others that waited, or a request of its own.
-        if (!queue.sent?.writes.includes(write)) {
-          queue.sent = { writes: [write], answer: sendWrites(queue.roleId, [write]) };
-        }
-        queue.confirmed = await queue.sent.answer;
+        // Sent already with the others that waited, or a request of its own.
+        write.answer ??= sendWrites(queue.roleId, [write]);
+        queue.confirmed = await write.answer;
         return [...queue.confirmed];
       } finally {
         settle();
       }
     });
-    queue.last = sending.catch(() => undefined);
+    queue.last = Promise.allSettled([queue.last, sending]);
     guardUnsentWork(sending);
     return { run: () => sending, order: Symbol('role permissions') };
   };
 
   return {
-    change: (change: orgApi.RolePermissionChange) => mutate(enqueue(change)),
+    change: (change: orgApi.RolePermissionChange) => mutate(enqueue({ ...change })),
     replace: (codes: readonly string[]) =>
       mutateAsync(enqueue({ replace: codes, add: [], remove: [] })),
   };
