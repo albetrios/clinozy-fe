@@ -81,6 +81,8 @@ const REASON_TO_ERRORS_KEY: Record<string, string> = {
   subscription_not_past_due: ERRORS_KEYS.api.reasons.subscriptionNotPastDue,
   no_open_invoice: ERRORS_KEYS.api.reasons.noOpenInvoice,
   default_card_in_use: ERRORS_KEYS.api.reasons.defaultCardInUse,
+  subscription_payment_received: ERRORS_KEYS.api.reasons.subscriptionPaymentReceived,
+  billing_cycle_fixed: ERRORS_KEYS.api.reasons.billingCycleFixed,
   // A clinic write refused because the clinic's plan is not active (403). Any other 403 keeps
   // the server's detail or the generic permission message.
   [ORGANIZATION_READ_ONLY_REASON]: ERRORS_KEYS.api.reasons.organizationReadOnly,

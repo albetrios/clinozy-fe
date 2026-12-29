@@ -17,6 +17,7 @@ function renderConfirm(
     current: BillingPlan | null;
     subscription: BillingSubscription | null;
     paymentsEnabled: boolean;
+    billingCycle: 'monthly' | 'yearly';
     busy: boolean;
   }> = {},
 ) {
@@ -30,7 +31,7 @@ function renderConfirm(
       subscription={
         props.subscription === undefined ? subscriptionFixture() : props.subscription
       }
-      billingCycle="monthly"
+      billingCycle={props.billingCycle ?? 'monthly'}
       paymentsEnabled={props.paymentsEnabled ?? true}
       busy={props.busy ?? false}
       onConfirm={onConfirm}
@@ -214,6 +215,49 @@ describe('BillingPlanChangeConfirm', () => {
       ).toBeVisible();
       expect(screen.getByTestId('plan-change-when')).toHaveTextContent('Right away.');
       expect(screen.getByTestId('plan-change-confirm-keep')).toHaveTextContent('Not now');
+    });
+  });
+
+  describe('from a plan that was never paid', () => {
+    const unpaid = subscriptionFixture({ planId: 'pln_pro', status: 'incomplete' });
+    const words = () => dialog().textContent ?? '';
+
+    it('says the old one goes and the new one is paid next — no proration, no next invoice', () => {
+      renderConfirm({ current: byId('pln_pro'), subscription: unpaid });
+      expect(screen.getByTestId('plan-change-when')).toHaveTextContent(
+        'Right away. The Pro plan was never paid, so it is dropped. You confirm the payment for the new choice next.',
+      );
+      expect(words()).not.toMatch(/prorat|next invoice|stays until/i);
+      expect(screen.getByTestId('plan-change-route')).toHaveTextContent(
+        'Not paid yetPro',
+      );
+      // Counted from Free, the plan the clinic really has.
+      expect(screen.getByTestId('plan-change-summary')).toHaveTextContent('$0 → $30');
+      expect(screen.queryByTestId('plan-change-losses')).not.toBeInTheDocument();
+    });
+
+    it('names the other cycle of the same plan', () => {
+      renderConfirm({
+        target: byId('pln_pro'),
+        current: byId('pln_pro'),
+        subscription: unpaid,
+        billingCycle: 'yearly',
+      });
+      expect(
+        within(dialog()).getByRole('heading', { name: 'Switch to yearly' }),
+      ).toBeVisible();
+    });
+
+    it('never says that it stays until a date on the way to Free', () => {
+      renderConfirm({
+        target: byId('pln_free'),
+        current: byId('pln_pro'),
+        subscription: unpaid,
+      });
+      expect(screen.getByTestId('plan-change-when')).toHaveTextContent(
+        'Right away. The Pro plan was never paid, so nothing is charged and the workspace stays on Free.',
+      );
+      expect(words()).not.toMatch(/until|What you lose/);
     });
   });
 });

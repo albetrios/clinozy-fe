@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 
 import { API_BASE_PATH } from '@/core/config/constants.ts';
+import { api } from '@/core/http/api.ts';
 import { apiClient } from '@/core/http/fetch-client.ts';
 import { parseListTolerant } from '@/lib/parse-list-tolerant.ts';
 import type {
@@ -18,6 +19,7 @@ import {
   billingPaymentRetryWireSchema,
   billingPaymentSetupWireSchema,
   billingPlanWireSchema,
+  billingSubscriptionPaymentSetupWireSchema,
   billingSubscriptionWireSchema,
 } from '@/shared/api/billing-contracts.ts';
 import { fetchAllPages } from '@/shared/api/fetch-all-pages.ts';
@@ -189,25 +191,42 @@ export async function createSubscription(input: {
   return toBillingSubscription(billingSubscriptionWireSchema.parse(res.data));
 }
 
-/** Moves a subscription to another plan, on the cycle it was created on, and returns its updated state. */
+/**
+ * Moves a subscription to another plan. A paid one keeps the cycle it was created on; one still
+ * waiting for its first payment is replaced, on `billingCycle`, and the answer is the NEW
+ * subscription with its own id.
+ */
 export async function changeSubscriptionPlan(input: {
   subscriptionId: string;
   planId: string;
+  /** Only for a subscription not paid yet: a paid one refuses another cycle. */
+  billingCycle?: BillingCycle;
+  /** Change nothing (`409 subscription_payment_received`) once the plan is no longer unpaid. */
+  onlyIfUnpaid?: boolean;
 }): Promise<BillingSubscription> {
-  const res = await apiClient.post<unknown>(
-    `${BILLING_API}/subscriptions/${encodeURIComponent(input.subscriptionId)}/change-plan`,
-    { plan_id: input.planId },
-  );
+  const res = await api.post('/billing/subscriptions/{subscription_id}/change-plan', {
+    params: { subscription_id: input.subscriptionId },
+    body: {
+      plan_id: input.planId,
+      ...(input.billingCycle && { billing_cycle: input.billingCycle }),
+      ...(input.onlyIfUnpaid && { only_if_unpaid: true }),
+    },
+  });
   return toBillingSubscription(billingSubscriptionWireSchema.parse(res.data));
 }
 
-/** Cancels an organization subscription and returns its updated state. */
+/**
+ * Cancels an organization subscription and returns its updated state. `onlyIfUnpaid` drops a plan
+ * nobody paid, and ends nothing (`409 subscription_payment_received`) once it is no longer unpaid.
+ */
 export async function cancelSubscription(
   subscriptionId: string,
+  { onlyIfUnpaid = false }: { onlyIfUnpaid?: boolean } = {},
 ): Promise<BillingSubscription> {
-  const res = await apiClient.post<unknown>(
-    `${BILLING_API}/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
-  );
+  const res = await api.post('/billing/subscriptions/{subscription_id}/cancel', {
+    params: { subscription_id: subscriptionId },
+    body: onlyIfUnpaid ? { only_if_unpaid: true } : null,
+  });
   return toBillingSubscription(billingSubscriptionWireSchema.parse(res.data));
 }
 
@@ -221,15 +240,18 @@ export async function resumeSubscription(
   return toBillingSubscription(billingSubscriptionWireSchema.parse(res.data));
 }
 
-/** Fetches the Stripe client secret needed to finish paying for a subscription that awaits payment. */
+/**
+ * Fetches where the first payment of a subscription stands: the Stripe client secret to pay with,
+ * or that the payment is already in (no secret then).
+ */
 export async function getSubscriptionPaymentSetup(
   subscriptionId: string,
-): Promise<{ clientSecret: string | null }> {
+): Promise<{ clientSecret: string | null; paymentReceived: boolean }> {
   const res = await apiClient.get<unknown>(
     `${BILLING_API}/subscriptions/${encodeURIComponent(subscriptionId)}/payment-setup`,
   );
-  const wire = billingPaymentSetupWireSchema.parse(res.data);
-  return { clientSecret: wire.client_secret };
+  const wire = billingSubscriptionPaymentSetupWireSchema.parse(res.data);
+  return { clientSecret: wire.client_secret, paymentReceived: wire.payment_received };
 }
 
 /** Fetches the organization's full invoice history, following every page of the backend cursor. */
@@ -281,6 +303,7 @@ export async function retryOverduePayment(
     status: wire.status,
     nextActionUrl: wire.next_action_url,
     failureMessage: wire.failure_message ?? null,
+    card: wire.card ?? null,
   };
 }
 

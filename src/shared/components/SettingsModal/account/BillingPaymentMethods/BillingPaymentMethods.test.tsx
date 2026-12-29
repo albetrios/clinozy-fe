@@ -31,6 +31,10 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
 }));
 
+vi.mock('@/shared/billing/load-stripe.ts', () => ({
+  getStripePromise: async () => null,
+}));
+
 vi.mock('@/shared/billing/stripe-config.ts', () => ({
   isStripeEnabled: () => true,
 }));

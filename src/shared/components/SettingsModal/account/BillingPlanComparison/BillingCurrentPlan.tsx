@@ -82,6 +82,8 @@ export interface BillingCurrentPlanProps {
   plans: readonly BillingPlan[];
   subscription: BillingSubscription | null;
   canManage: boolean;
+  /** The notice under it says how the first payment stands: no "incomplete" pill beside it. */
+  paymentUnderWay?: boolean;
   /** "Adjust plan" / "Upgrade plan" / "View plans": opens the plan picker. */
   onOpenPlans: () => void;
 }
@@ -98,6 +100,7 @@ export function BillingCurrentPlan({
   plans,
   subscription,
   canManage,
+  paymentUnderWay = false,
   onOpenPlans,
 }: BillingCurrentPlanProps) {
   const { t } = useTranslation(BILLING_PLAN_NS);
@@ -116,7 +119,9 @@ export function BillingCurrentPlan({
   else if (canManage && current) action = t(YOUR_PLAN_KEYS.adjust);
   // Truthiness, not `!== null`: before its data is a value a query hands over `undefined` (QA-8).
   const attentionStatus =
-    subscription && subscription.status !== 'active' ? subscription.status : null;
+    subscription && subscription.status !== 'active' && !paymentUnderWay
+      ? subscription.status
+      : null;
 
   return (
     <section

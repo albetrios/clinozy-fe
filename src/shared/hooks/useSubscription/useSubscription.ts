@@ -1,10 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import * as billingApi from '@/shared/api/billing-api.ts';
-import type { BillingCycle } from '@/shared/api/billing-contracts.ts';
+import type {
+  BillingCycle,
+  BillingSubscription,
+} from '@/shared/api/billing-contracts.ts';
 import { billingQueryKeys } from '@/shared/api/billing-query-keys.ts';
+import {
+  BILLING_PLAN_KEYS,
+  BILLING_PLAN_NS,
+} from '@/shared/components/SettingsModal/account/BillingPlanComparison/billing-plan.constants.ts';
+import { AppError } from '@/shared/errors/AppError.ts';
+import { apiErrorReason } from '@/shared/errors/errorHandler.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useCan } from '@/shared/hooks/useCan/index.ts';
@@ -22,6 +32,35 @@ const planDecides = (organizationId: string | null) => [
   billingQueryKeys.org(organizationId),
   meContextQueryKey,
 ];
+
+/** clinozy-be's reason when a plan cannot be changed or dropped because its bill got paid. */
+const PAYMENT_RECEIVED_REASON = 'subscription_payment_received';
+
+/** Whether a plan was not changed or dropped because its payment had gone through. */
+export function isPaymentReceivedRefusal(error: unknown): boolean {
+  return error instanceof AppError
+    ? error.code === PAYMENT_RECEIVED_REASON
+    : apiErrorReason(error) === PAYMENT_RECEIVED_REASON;
+}
+
+/**
+ * Reads again everything the plan decides, and answers the subscription as it stands now — for a
+ * screen that has to know before it speaks (a refused change, a plan somebody else just paid).
+ */
+export function useRefreshPlan(): () => Promise<BillingSubscription | null> {
+  const orgId = useOrganizationStore((s) => s.organizationId);
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    for (const queryKey of planDecides(orgId)) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+    return queryClient.fetchQuery({
+      queryKey: billingQueryKeys.activeSubscription(orgId),
+      queryFn: billingApi.getActiveSubscription,
+      staleTime: 0,
+    });
+  }, [orgId, queryClient]);
+}
 
 /**
  * Active subscription for the current organization — query + plan mutations.
@@ -58,33 +97,99 @@ export function useBillingPlans() {
   });
 }
 
+/** A plan picked in the picker. */
+export interface PlanChoice {
+  planId: string;
+  /** The plan's display name, for the confirmation: the answer carries its id alone. */
+  planName: string;
+  billingCycle: BillingCycle;
+  /**
+   * The confirm was read for a plan not paid yet. Once that one turns out to be paid, the same
+   * request would be a prorated change nobody agreed to, so it is not sent.
+   */
+  replacesUnpaid?: boolean;
+}
+
+/**
+ * Starts a plan or moves to another. While the plan awaits its first payment it is replaced, on the
+ * picked cycle, by a new subscription with its own payment. The caller words a refusal
+ * ({@link isPaymentReceivedRefusal} is not a failure).
+ */
 export function useSelectBillingPlan() {
   const orgId = useOrganizationStore((s) => s.organizationId);
+  const queryClient = useQueryClient();
+  return useAppMutation({
+    mutationFn: async ({ planId, billingCycle, replacesUnpaid }: PlanChoice) => {
+      const existing = await billingApi.getActiveSubscription();
+      if (!existing) return billingApi.createSubscription({ planId, billingCycle });
+      const unpaid = existing.status === 'incomplete';
+      if (replacesUnpaid && !unpaid) {
+        throw new AppError('The plan is paid', 409, PAYMENT_RECEIVED_REASON);
+      }
+      return billingApi.changeSubscriptionPlan({
+        subscriptionId: existing.id,
+        planId,
+        ...(unpaid && { billingCycle, onlyIfUnpaid: true }),
+      });
+    },
+    invalidateKeys: planDecides(orgId),
+    notifyOnError: false,
+    successMessage: ({ status }, { planName }) =>
+      status === 'incomplete'
+        ? i18n.t(BILLING_PLAN_KEYS.payment.chosen, {
+            ns: BILLING_PLAN_NS,
+            plan: planName,
+          })
+        : i18n.t(ERRORS_KEYS.frontend.hooks.subscription.changePlanSuccess, {
+            ns: ERRORS_NS,
+            plan: planName,
+          }),
+    // At once, not with the next read: the replaced plan's payment form must not stay up.
+    onSuccess: (subscription) => {
+      queryClient.setQueryData(billingQueryKeys.activeSubscription(orgId), subscription);
+    },
+  });
+}
+
+/**
+ * Drops a plan that was never paid; clinozy-be ends it at once, and the clinic is on Free. The plan
+ * is read first: the same route on a paid one would set it to end. The caller words a refusal
+ * ({@link isPaymentReceivedRefusal} is not a failure).
+ */
+export function useDropUnpaidPlan() {
+  const orgId = useOrganizationStore((s) => s.organizationId);
+  const queryClient = useQueryClient();
   return useAppMutation({
     mutationFn: async ({
-      planId,
-      billingCycle,
+      subscriptionId,
     }: {
-      planId: string;
-      billingCycle: BillingCycle;
-      /** The plan's display name, for the confirmation: the answer carries its id alone. */
+      subscriptionId: string;
       planName: string;
     }) => {
       const existing = await billingApi.getActiveSubscription();
-      if (existing) {
-        return billingApi.changeSubscriptionPlan({
-          subscriptionId: existing.id,
-          planId,
-        });
+      // Somebody else dropped it already: what was asked for is done.
+      if (!existing) return null;
+      if (existing.id === subscriptionId && existing.status !== 'incomplete') {
+        throw new AppError('The plan is paid', 409, PAYMENT_RECEIVED_REASON);
       }
-      return billingApi.createSubscription({ planId, billingCycle });
+      const ended = await billingApi.cancelSubscription(subscriptionId, {
+        onlyIfUnpaid: true,
+      });
+      return ended.status === 'canceled' ? null : ended;
     },
     invalidateKeys: planDecides(orgId),
-    successMessage: (_subscription, { planName }) =>
-      i18n.t(ERRORS_KEYS.frontend.hooks.subscription.changePlanSuccess, {
-        ns: ERRORS_NS,
-        plan: planName,
-      }),
+    notifyOnError: false,
+    toastId: SUBSCRIPTION_LIFECYCLE_TOAST,
+    successMessage: (left, { planName }) =>
+      left
+        ? i18n.t(ERRORS_KEYS.frontend.hooks.subscription.cancelSuccess, { ns: ERRORS_NS })
+        : i18n.t(BILLING_PLAN_KEYS.payment.dropped, {
+            ns: BILLING_PLAN_NS,
+            name: planName,
+          }),
+    onSuccess: (left) => {
+      queryClient.setQueryData(billingQueryKeys.activeSubscription(orgId), left);
+    },
   });
 }
 
@@ -125,7 +230,7 @@ const PAID_STATUS_SETTLES_MS = 5_000;
 
 /**
  * Pays an overdue plan's invoice again. The caller says how it went (paid, refused, or a page to
- * confirm on); a paid plan is read once more after {@link PAID_STATUS_SETTLES_MS}, when its status
+ * confirm on) and why it could not be tried; a paid plan is read once more after {@link PAID_STATUS_SETTLES_MS}, when its status
  * and the clinic's read-only hold have moved.
  */
 export function useRetryOverduePayment() {
@@ -135,7 +240,7 @@ export function useRetryOverduePayment() {
     mutationFn: (subscriptionId: string) =>
       billingApi.retryOverduePayment(subscriptionId),
     invalidateKeys: planDecides(orgId),
-    toastId: SUBSCRIPTION_LIFECYCLE_TOAST,
+    notifyOnError: false,
     onSuccess: ({ status }) => {
       if (status !== 'paid') return;
       setTimeout(() => {

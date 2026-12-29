@@ -7,7 +7,7 @@ import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
-const { api, toast } = vi.hoisted(() => ({
+const { api, toast, retrieveSetupIntent } = vi.hoisted(() => ({
   api: {
     listBillingPaymentMethods: vi.fn(),
     createPaymentMethodSetup: vi.fn(),
@@ -15,17 +15,21 @@ const { api, toast } = vi.hoisted(() => ({
     removePaymentMethod: vi.fn(),
   },
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+  retrieveSetupIntent: vi.fn(),
 }));
 vi.mock('@/shared/api/billing-api.ts', () => api);
 vi.mock('@/shared/notify/index.ts', () => ({ notify: toast }));
 vi.mock('@/shared/billing/stripe-config.ts', () => ({ isStripeEnabled: () => true }));
+vi.mock('@/shared/billing/load-stripe.ts', () => ({
+  getStripePromise: async () => ({ retrieveSetupIntent }),
+}));
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useNavigate: () => vi.fn(),
 }));
 vi.mock('@/shared/components/StripePaymentForm/index.ts', () => ({
-  StripePaymentForm: ({ onComplete }: { onComplete: () => void }) => (
-    <button type="button" onClick={onComplete} data-testid="stripe-save">
+  StripePaymentForm: ({ onComplete }: { onComplete: (cardId: string) => void }) => (
+    <button type="button" onClick={() => onComplete('pm_new')} data-testid="stripe-save">
       save
     </button>
   ),
@@ -123,12 +127,20 @@ describe('BillingPaymentMethods — changing the cards', () => {
   it.each([
     ['takes the only card', [card('pm_1', '4242')], 1],
     [
-      'leaves the choice between several',
-      [card('pm_1', '4242'), card('pm_2', '1881')],
+      'takes the one Stripe saved among several',
+      [card('pm_2', '1881'), card('pm_1', '4242')],
+      1,
+    ],
+    [
+      'keeps the default of a plan in good order',
+      [card('pm_2', '1881', true), card('pm_1', '4242')],
       0,
     ],
-  ])('back from Stripe’s page with no default, it %s', async (_label, cards, calls) => {
+  ])('back from Stripe’s page, it %s', async (_label, cards, calls) => {
     onFile = cards;
+    retrieveSetupIntent.mockResolvedValue({
+      setupIntent: { status: 'succeeded', payment_method: 'pm_1' },
+    });
     window.history.replaceState(
       {},
       '',
@@ -139,7 +151,84 @@ describe('BillingPaymentMethods — changing the cards', () => {
     await waitFor(() =>
       expect(api.makeDefaultPaymentMethod).toHaveBeenCalledTimes(calls),
     );
+    if (calls > 0) expect(api.makeDefaultPaymentMethod).toHaveBeenCalledWith('pm_1');
     window.history.replaceState({}, '', '/');
+  });
+
+  describe('while a payment is overdue', () => {
+    async function addCard(onPayingCardChange = vi.fn()) {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <BillingPaymentMethods
+          canManage
+          overdue
+          onPayingCardChange={onPayingCardChange}
+        />,
+      );
+      await user.click(await screen.findByTestId('billing-add-payment-method'));
+      onFile = [...onFile, card('pm_new', '5555')];
+      await user.click(await screen.findByTestId('stripe-save'));
+      return { user, onPayingCardChange };
+    }
+
+    it('the added card takes over at once, with one message and nothing charged', async () => {
+      const { onPayingCardChange } = await addCard();
+      await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(api.makeDefaultPaymentMethod).toHaveBeenCalledExactlyOnceWith('pm_new');
+      expect(toast.success.mock.calls[0]?.[0]).toBe(
+        'Visa ending 5555 is saved and will pay for your plan. Press Pay now to pay at once.',
+      );
+      // "Pay now" is held for exactly as long as the old card would still be tried.
+      await waitFor(() =>
+        expect(onPayingCardChange.mock.calls).toEqual([[true], [false]]),
+      );
+    });
+
+    it('says that the card is saved but does not pay yet when that fails, and tries again', async () => {
+      const list = api.makeDefaultPaymentMethod.getMockImplementation();
+      api.makeDefaultPaymentMethod.mockRejectedValueOnce(new Error('down'));
+      await addCard();
+      await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+      const [message, options] = toast.error.mock.calls[0] ?? [];
+      expect(message).toBe(
+        "Visa ending 5555 is saved, but we couldn't set it to pay for your plan.",
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+
+      api.makeDefaultPaymentMethod.mockImplementation(list ?? (async () => undefined));
+      options.action.onClick();
+      await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(api.makeDefaultPaymentMethod).toHaveBeenLastCalledWith('pm_new');
+    });
+
+    it('back from Stripe’s page, it takes the card Stripe saved, not a guess', async () => {
+      retrieveSetupIntent.mockResolvedValue({
+        setupIntent: { status: 'succeeded', payment_method: 'pm_2' },
+      });
+      window.history.replaceState(
+        {},
+        '',
+        '/?setup_intent_client_secret=seti_1&redirect_status=succeeded',
+      );
+      renderWithProviders(<BillingPaymentMethods canManage overdue />);
+      await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(retrieveSetupIntent).toHaveBeenCalledExactlyOnceWith('seti_1');
+      expect(api.makeDefaultPaymentMethod).toHaveBeenCalledExactlyOnceWith('pm_2');
+      window.history.replaceState({}, '', '/');
+    });
+
+    it('leaves the pick to the reader when Stripe cannot say which card it was', async () => {
+      retrieveSetupIntent.mockRejectedValue(new Error('offline'));
+      window.history.replaceState(
+        {},
+        '',
+        '/?setup_intent_client_secret=seti_1&redirect_status=succeeded',
+      );
+      renderWithProviders(<BillingPaymentMethods canManage overdue />);
+      await waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
+      expect(api.makeDefaultPaymentMethod).not.toHaveBeenCalled();
+      window.history.replaceState({}, '', '/');
+    });
   });
 
   it('shows a member the cards without the buttons', async () => {

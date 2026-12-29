@@ -260,6 +260,37 @@ export function nextPlanUp({
   return sorted.find((plan) => plan.priceMonthly > current.priceMonthly) ?? null;
 }
 
+/** A plan that was chosen and never paid: it can be replaced, on any cycle, or dropped. */
+export function isUnpaidPlan(
+  subscription: Pick<BillingSubscription, 'status'> | null | undefined,
+): boolean {
+  return subscription?.status === 'incomplete';
+}
+
+/**
+ * The plan the workspace really has: a chosen plan gives nothing until its first payment is in, so
+ * the workspace is still on Free.
+ */
+export function planInForce({
+  sorted,
+  current,
+  subscription,
+}: {
+  sorted: readonly BillingPlan[];
+  current: BillingPlan | null;
+  subscription: BillingSubscription | null;
+}): BillingPlan | null {
+  return isUnpaidPlan(subscription) ? freePlanOf(sorted) : current;
+}
+
+/** The cycle a plan is billed on when `picked` is the switch's: monthly when it has no yearly price. */
+export function cycleOf(
+  plan: Pick<BillingPlan, 'priceYearly'>,
+  picked: BillingCycle,
+): BillingCycle {
+  return plan.priceYearly === null ? 'monthly' : picked;
+}
+
 /** What a move from one plan to another changes, for the confirm. */
 export interface PlanDifference {
   /** A dearer plan (by its monthly price) is an upgrade; anything else a downgrade. */
@@ -323,12 +354,15 @@ export function seatsOverLimit({
 
 /**
  * What a card's button does, decided from the subscription: nothing (a member who may not manage
- * billing), the plan in force, Free from the date a cancelled plan ends, or a move — which opens
- * the confirm, never the change itself.
+ * billing), the plan in force, the one chosen and not paid yet, Free from the date a cancelled plan
+ * ends, the other cycle of that unpaid plan, or a move — which opens the confirm, never the change
+ * itself.
  */
 export type PlanCardAction =
   | { kind: 'none' }
   | { kind: 'current' }
+  | { kind: 'chosen' }
+  | { kind: 'cycle'; cycle: BillingCycle }
   | { kind: 'freeFrom'; date: string }
   | { kind: 'choose' | 'upgrade' | 'switch' };
 
@@ -341,23 +375,34 @@ function isStepUp(plan: BillingPlan, current: BillingPlan | null): boolean {
  * What `plan`'s button does for this workspace: the current plan is marked; a member who may not
  * manage billing gets nothing else; with no subscription a dearer plan than Free is an upgrade and
  * any other a choice; subscribed, Free is a switch (an end at period end — or "Free from" once
- * that is set), a dearer plan an upgrade, a cheaper one a switch.
+ * that is set), a dearer plan an upgrade, a cheaper one a switch. The plan that awaits its first
+ * payment is marked as chosen on its own cycle, and can be moved to the other one.
  */
 export function planCardAction({
   plan,
   current,
   subscription,
   canManage,
+  billingCycle,
 }: {
   plan: BillingPlan;
   current: BillingPlan | null;
   subscription: BillingSubscription | null;
   canManage: boolean;
+  /** The cycle the cards are priced on. */
+  billingCycle: BillingCycle;
 }): PlanCardAction {
-  if (current?.id === plan.id) return { kind: 'current' };
+  const unpaid = isUnpaidPlan(subscription);
+  if (current?.id === plan.id) {
+    if (!unpaid) return { kind: 'current' };
+    const cycle = cycleOf(plan, billingCycle);
+    return canManage && cycle !== subscription?.billingCycle
+      ? { kind: 'cycle', cycle }
+      : { kind: 'chosen' };
+  }
   if (!canManage) return { kind: 'none' };
   if (subscription && isFreePlan(plan)) {
-    return subscription.cancelAtPeriodEnd
+    return subscription.cancelAtPeriodEnd && !unpaid
       ? { kind: 'freeFrom', date: subscription.currentPeriodEnd }
       : { kind: 'switch' };
   }
@@ -366,10 +411,11 @@ export function planCardAction({
 }
 
 /**
- * What confirming does: start a first plan, move between paid plans, or end the paid plan at the
- * end of its period (Free — the backend's cancellation).
+ * What confirming does: start a first plan, move between paid plans, end the paid plan at the end of
+ * its period (Free — the backend's cancellation), or replace or drop a plan that was never paid.
  */
-export type PlanChangeKind = 'first' | 'change' | 'toFree';
+export type PlanChangeKind =
+  'first' | 'change' | 'toFree' | 'replaceUnpaid' | 'dropUnpaid';
 
 /** Which kind of move `target` is for this workspace. */
 export function planChangeKind({
@@ -380,6 +426,9 @@ export function planChangeKind({
   subscription: BillingSubscription | null;
 }): PlanChangeKind {
   if (!subscription) return 'first';
+  if (isUnpaidPlan(subscription)) {
+    return isFreePlan(target) ? 'dropUnpaid' : 'replaceUnpaid';
+  }
   return isFreePlan(target) ? 'toFree' : 'change';
 }
 
@@ -388,8 +437,8 @@ export type SubscriptionNoticeKind =
   'renews' | 'ends' | 'trial' | 'pastDue' | 'incomplete';
 
 /**
- * The one notice under the plan, as Claude's billing page states its subscription: set to end
- * beats everything (it carries "Resubscribe"); a trial says when it ends; a payment that failed or
+ * The one notice under the plan, as Claude's billing page states its subscription: a plan never paid
+ * has no period to renew or end; set to end beats the rest (it carries "Resubscribe"); a trial says when it ends; a payment that failed or
  * has not gone through says so; a running plan says when it renews. `null` with no subscription
  * (Free) or one that is already over.
  */
@@ -397,6 +446,7 @@ export function subscriptionNoticeKind(
   subscription: BillingSubscription | null,
 ): SubscriptionNoticeKind | null {
   if (!subscription) return null;
+  if (isUnpaidPlan(subscription)) return 'incomplete';
   if (subscription.cancelAtPeriodEnd) return 'ends';
   switch (subscription.status) {
     case 'active':
@@ -406,8 +456,6 @@ export function subscriptionNoticeKind(
     case 'past_due':
     case 'unpaid':
       return 'pastDue';
-    case 'incomplete':
-      return 'incomplete';
     default:
       return null;
   }

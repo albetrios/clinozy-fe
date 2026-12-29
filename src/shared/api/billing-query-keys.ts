@@ -17,6 +17,9 @@ export const billingQueryKeys = {
     [...billingQueryKeys.org(organizationId), 'subscriptions'] as const,
   activeSubscription: (organizationId: string | null) =>
     [...billingQueryKeys.org(organizationId), 'active-subscription'] as const,
+  /** Where the first payment of one subscription stands; keyed by it, so no answer outlives it. */
+  paymentSetup: (organizationId: string | null, subscriptionId: string | null) =>
+    [...billingQueryKeys.org(organizationId), 'payment-setup', subscriptionId] as const,
   invoices: (organizationId: string | null) =>
     [...billingQueryKeys.org(organizationId), 'invoices'] as const,
   paymentMethods: (organizationId: string | null) =>

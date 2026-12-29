@@ -1,6 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -10,13 +9,11 @@ import {
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { cn } from '@/lib/utils.ts';
-import * as billingApi from '@/shared/api/billing-api.ts';
 import type {
   BillingCycle,
   BillingPlan,
   BillingSubscription,
 } from '@/shared/api/billing-contracts.ts';
-import { billingQueryKeys } from '@/shared/api/billing-query-keys.ts';
 import { isStripeEnabled } from '@/shared/billing/stripe-config.ts';
 import { TonePill } from '@/shared/components/Cells/TonePill/index.ts';
 import { QueryBoundary } from '@/shared/components/QueryBoundary/index.ts';
@@ -29,11 +26,14 @@ import {
   BILLING_PLAN_KEYS,
   BILLING_PLAN_NS,
   BillingCurrentPlan,
+  BillingFirstPayment,
   BillingPlanChangeConfirm,
   BillingPlanPicker,
   BillingSubscriptionNotice,
   currentPlanOf,
+  cycleOf,
   isFreePlan,
+  isUnpaidPlan,
   sortPlansForComparison,
 } from '@/shared/components/SettingsModal/account/BillingPlanComparison/index.ts';
 import {
@@ -43,46 +43,30 @@ import {
 import { SettingsSectionHeader } from '@/shared/components/SettingsModal/SettingsPanelShell.tsx';
 import { StripePaymentForm } from '@/shared/components/StripePaymentForm/index.ts';
 import { SectionErrorBoundary } from '@/shared/components/WidgetErrorBoundary/index.ts';
+import { notifyWriteError } from '@/shared/errors/errorHandler.ts';
+import { useBillingPaymentMethods } from '@/shared/hooks/useBillingPaymentMethods/index.ts';
 import { useCan } from '@/shared/hooks/useCan/index.ts';
 import {
+  isPaymentReceivedRefusal,
   useBillingPlans,
   useCancelSubscription,
+  useDropUnpaidPlan,
+  useFirstPayment,
+  useRefreshPlan,
   useSelectBillingPlan,
   useSubscription,
 } from '@/shared/hooks/useSubscription/index.ts';
 import { notify } from '@/shared/notify/index.ts';
-import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
 const BILLING_KEYS = SETTINGS_KEYS.panels.billing;
 
-/**
- * The plan change SUCCEEDED and the payment step did not. Silence here leaves an
- * `incomplete` subscription with no form and no message - the user has no way to
- * know money never moved (SET-13).
- */
-function notifyPaymentSetupFailed() {
-  notify.error(
-    i18n.t(ERRORS_KEYS.frontend.hooks.subscription.paymentSetupFailed, {
-      ns: ERRORS_NS,
-    }),
-    { id: 'billing-payment-setup' },
-  );
-}
+/** One toast for a plan that was not changed or dropped, and one for the plan turning on. */
+const PLAN_REFUSED_TOAST = 'billing-plan-refused';
+const PLAN_ACTIVE_TOAST = 'billing-plan-active';
 
-/**
- * The payment step for an `incomplete` subscription. Returns null — after
- * telling the user — when it cannot be started, so no caller can leave the
- * failure silent.
- */
-async function loadPaymentSetup(subscriptionId: string): Promise<string | null> {
-  try {
-    const setup = await billingApi.getSubscriptionPaymentSetup(subscriptionId);
-    if (setup.clientSecret) return setup.clientSecret;
-  } catch {
-    // Same outcome as a missing secret: no form to complete.
-  }
-  notifyPaymentSetupFailed();
-  return null;
+/** The plan's last payment did not go through: the card on file was refused. */
+function isOverdue(sub: BillingSubscription | null): boolean {
+  return sub?.status === 'past_due' || sub?.status === 'unpaid';
 }
 
 /** The segmented track's classes (the room tabs', H:1086): a 36px `muted` track of 28px segments. */
@@ -142,96 +126,60 @@ function BillingCycleSwitch({
   );
 }
 
-interface BillingContentProps {
+/**
+ * The plan moves of the Billing screen — pick, change, end, drop — with the cycle they are made on.
+ * Each says itself what came of it.
+ */
+function usePlanMoves({
+  sub,
+  planName,
+  refreshPlan,
+  settle,
+}: {
   sub: BillingSubscription | null;
-  plans: BillingPlan[];
-}
-
-function BillingContent({ sub, plans }: BillingContentProps) {
-  const { t } = useTranslation(SETTINGS_NS);
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const canManage = useCan({
-    permission: 'subscription:manage',
-    teamOrganizationOnly: true,
-  });
+  planName: string;
+  refreshPlan: ReturnType<typeof useRefreshPlan>;
+  settle: ReturnType<typeof useFirstPayment>['settle'];
+}) {
   const selectPlan = useSelectBillingPlan();
-  const [chosenCycle, setChosenCycle] = useState<BillingCycle>('monthly');
-  // clinozy-be's change-plan takes the plan alone: a subscription keeps the cycle it was created
-  // on. So the cycle is chosen only before there is one, and every card is priced on it after.
-  const billingCycle = sub ? sub.billingCycle : chosenCycle;
-  const [paymentClientSecret, setPaymentClientSecret] = useState<string | null>(null);
+  const cancelSubscription = useCancelSubscription();
+  const dropUnpaid = useDropUnpaidPlan();
+  const unpaid = isUnpaidPlan(sub);
+  /** The cycle pressed on the switch; until then the unpaid plan's own, else monthly. */
+  const [chosenCycle, setChosenCycle] = useState<BillingCycle | null>(null);
+  // A paid subscription keeps the cycle it was created on (clinozy-be refuses another). So the cycle
+  // is chosen only before one is paid, and every card is priced on it after.
+  const canPickCycle = !sub || unpaid;
+  const billingCycle =
+    (canPickCycle ? chosenCycle : null) ?? sub?.billingCycle ?? 'monthly';
   /**
    * Which plan button the user actually pressed. `selectPlan.isPending` is one
    * flag for the whole grid, so every plan greyed out together and none of them
    * showed a spinner - the click read as "the page froze" (SET-13).
    */
   const [pendingPlanId, setPendingPlanId] = useState<string | null>(null);
-  /** The plan picker over Settings, and the plan whose confirm is open (null: none). */
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [confirmPlanId, setConfirmPlanId] = useState<string | null>(null);
-  const cancelSubscription = useCancelSubscription();
 
-  const sorted = useMemo(() => sortPlansForComparison(plans), [plans]);
-  const current = currentPlanOf({ sorted, subscriptionPlanId: sub?.planId ?? null });
-  const confirmTarget = sorted.find((plan) => plan.id === confirmPlanId) ?? null;
-
-  const stripeEnabled = isStripeEnabled();
-  const showBillingExtras = stripeEnabled && Boolean(sub);
-
-  async function refreshBilling() {
-    // me/context carries the plan's hold on the clinic: the read-only notice goes once it is paid.
-    await Promise.all(
-      [billingQueryKeys.all, meContextQueryKey].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey }),
-      ),
+  /** A plan that was not changed or dropped: read it again, say why; resolves whether it is paid. */
+  async function reportNotChanged(error: unknown): Promise<boolean> {
+    // Without an answer the plan stays as it was seen; the refusal itself says enough.
+    const now = await refreshPlan().catch(() => sub);
+    if (!isPaymentReceivedRefusal(error)) {
+      notifyWriteError(error, { id: PLAN_REFUSED_TOAST });
+      return false;
+    }
+    // Not a failure: the money is in. The page waits for the plan as after paying here.
+    if (now?.id === sub?.id && isUnpaidPlan(now)) await settle('received');
+    notify.info(
+      i18n.t(ERRORS_KEYS.api.reasons.subscriptionPaymentReceived, { ns: ERRORS_NS }),
+      { id: PLAN_REFUSED_TOAST },
     );
+    return true;
   }
 
   /**
-   * Clear Stripe's return params through the router (not a raw `replaceState`), so
-   * its cached location stays in sync and a later navigation cannot bring them back
-   * — and KEEP the settings hash while doing it (see `stripeReturnCleanupNavigation`).
-   */
-  function stripStripeReturnParams() {
-    void navigate(stripeReturnCleanupNavigation());
-  }
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one-time Stripe redirect-return read on mount; navigate is a stable router handle and refreshBilling only wraps queryClient
-  useEffect(() => {
-    const { paymentIntentClientSecret, redirectStatus } = readStripeBillingReturnParams();
-    if (redirectStatus === 'succeeded') {
-      stripStripeReturnParams();
-      void refreshBilling();
-      return;
-    }
-    if (paymentIntentClientSecret) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from Stripe redirect params
-      setPaymentClientSecret(paymentIntentClientSecret);
-    }
-    // navigate is a stable router handle; this is a one-time redirect-return read.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (
-      sub?.status !== 'incomplete' ||
-      !stripeEnabled ||
-      !canManage ||
-      paymentClientSecret
-    ) {
-      return;
-    }
-    // Was a silent catch: an incomplete subscription with no form, no message.
-    void loadPaymentSetup(sub.id).then((clientSecret) => {
-      if (clientSecret) setPaymentClientSecret(clientSecret);
-    });
-  }, [sub, stripeEnabled, canManage, paymentClientSecret]);
-
-  /**
-   * Never rejects; resolves whether the plan change went through. It runs from the
-   * confirm's button, where a rejection is an unhandled promise and nothing else —
-   * no toast, no rollback, no clue.
+   * Never rejects; resolves whether there is nothing left to choose: the plan changed, or it turned
+   * out to be paid. It runs from the confirm's button, where a rejection is an unhandled promise
+   * and nothing else — no toast, no rollback, no clue.
    */
   async function handlePlanSelect(plan: BillingPlan): Promise<boolean> {
     // A second plan cannot be chosen while the first switch is still running;
@@ -240,21 +188,16 @@ function BillingContent({ sub, plans }: BillingContentProps) {
     if (pendingPlanId !== null) return false;
     setPendingPlanId(plan.id);
     try {
-      const updated = await selectPlan.mutateAsync({
+      await selectPlan.mutateAsync({
         planId: plan.id,
         planName: plan.name,
-        billingCycle,
+        billingCycle: canPickCycle ? cycleOf(plan, billingCycle) : billingCycle,
+        ...(unpaid && { replacesUnpaid: true }),
       });
-      if (updated.status !== 'incomplete' || !stripeEnabled) return true;
-      // The plan change itself went through — a payment step that will not
-      // start is a separate failure, and needs to say so.
-      const clientSecret = await loadPaymentSetup(updated.id);
-      if (clientSecret) setPaymentClientSecret(clientSecret);
+      setChosenCycle(null);
       return true;
-    } catch {
-      // `useAppMutation` already toasted the mapped error; swallow so the click
-      // handler cannot leave an unhandled rejection behind.
-      return false;
+    } catch (error) {
+      return await reportNotChanged(error);
     } finally {
       setPendingPlanId(null);
     }
@@ -270,14 +213,120 @@ function BillingContent({ sub, plans }: BillingContentProps) {
     }
   }
 
+  /** The plan nobody paid goes at once — from the payment form's Cancel, and to Free. */
+  async function dropUnpaidPlan(subscriptionId: string): Promise<boolean> {
+    try {
+      await dropUnpaid.mutateAsync({ subscriptionId, planName });
+      setChosenCycle(null);
+      return true;
+    } catch (error) {
+      return await reportNotChanged(error);
+    }
+  }
+
+  function moveTo(target: BillingPlan): Promise<boolean> {
+    if (!(sub && isFreePlan(target))) return handlePlanSelect(target);
+    return unpaid ? dropUnpaidPlan(sub.id) : endPaidPlan(sub.id);
+  }
+
+  return {
+    canPickCycle,
+    billingCycle,
+    setCycle: setChosenCycle,
+    pendingPlanId,
+    dropping: dropUnpaid.isPending,
+    busy: pendingPlanId !== null || cancelSubscription.isPending || dropUnpaid.isPending,
+    moveTo,
+    dropUnpaidPlan,
+  };
+}
+
+interface BillingContentProps {
+  sub: BillingSubscription | null;
+  plans: BillingPlan[];
+}
+
+function BillingContent({ sub, plans }: BillingContentProps) {
+  const { t } = useTranslation(SETTINGS_NS);
+  const { t: tPlan } = useTranslation(BILLING_PLAN_NS);
+  const navigate = useNavigate();
+  const refreshPlan = useRefreshPlan();
+  const canManage = useCan({
+    permission: 'subscription:manage',
+    teamOrganizationOnly: true,
+  });
+  const unpaid = isUnpaidPlan(sub);
+  /** The plan picker over Settings, and the plan whose confirm is open (null: none). */
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [confirmPlanId, setConfirmPlanId] = useState<string | null>(null);
+  /** The card the plan is charged to is being changed: "Pay now" would still try the old one. */
+  const [cardChanging, setCardChanging] = useState(false);
+
+  const sorted = useMemo(() => sortPlansForComparison(plans), [plans]);
+  const current = currentPlanOf({ sorted, subscriptionPlanId: sub?.planId ?? null });
+  const planName = current?.name ?? '';
+
+  const stripeEnabled = isStripeEnabled();
+  const showBillingExtras = stripeEnabled && Boolean(sub);
+  const overdue = isOverdue(sub);
+  const cards = useBillingPaymentMethods(showBillingExtras && overdue);
+
+  /** The plan is paid and on: say it, and lift the read-only hold (me/context). */
+  function announcePlan(settled: BillingSubscription) {
+    refreshPlan().catch(() => undefined);
+    if (settled.status !== 'active' && settled.status !== 'trialing') return;
+    const settledPlan = sorted.find((candidate) => candidate.id === settled.planId);
+    notify.success(
+      tPlan(BILLING_PLAN_KEYS.payment.active, { name: settledPlan?.name ?? planName }),
+      { id: PLAN_ACTIVE_TOAST },
+    );
+  }
+
+  const { payment, settle, retry } = useFirstPayment({
+    subscription: sub,
+    enabled: stripeEnabled,
+    onSettled: announcePlan,
+  });
+  // Money is in or on its way: nothing about the plan is changed until it lands.
+  const paymentUnderWay = payment.state === 'received' || payment.state === 'processing';
+  const plan = usePlanMoves({ sub, planName, refreshPlan, settle });
+  const canChangePlan = canManage && !paymentUnderWay;
+  const confirmTarget = paymentUnderWay
+    ? null
+    : (sorted.find((candidate) => candidate.id === confirmPlanId) ?? null);
+
+  /**
+   * Clear Stripe's return params through the router (not a raw `replaceState`), so
+   * its cached location stays in sync and a later navigation cannot bring them back
+   * — and KEEP the settings hash while doing it (see `stripeReturnCleanupNavigation`).
+   */
+  function stripStripeReturnParams() {
+    void navigate(stripeReturnCleanupNavigation());
+  }
+
+  // The params stay in the address until the router has cleared them; they are read once.
+  const returnReadRef = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one-time Stripe redirect-return read on mount
+  useEffect(() => {
+    if (returnReadRef.current) return;
+    returnReadRef.current = true;
+    const params = readStripeBillingReturnParams();
+    // A saved card's return is read, and cleared, by the payment methods card.
+    if (params.setupIntentClientSecret) return;
+    if (!(params.paymentIntentClientSecret || params.redirectStatus)) return;
+    // The address only says where the reader comes from. How the payment went — received, still
+    // processing, refused and why — is `useFirstPayment`'s to read from Stripe and clinozy-be.
+    stripStripeReturnParams();
+    if (params.redirectStatus !== 'succeeded') return;
+    if (sub && !unpaid) announcePlan(sub);
+    else refreshPlan().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time redirect-return read
+  }, []);
+
   /** The confirm's button: the move, then — when it went through — back to Billing. */
   async function confirmPlanChange() {
     if (!confirmTarget) return;
-    const done =
-      sub && isFreePlan(confirmTarget)
-        ? await endPaidPlan(sub.id)
-        : await handlePlanSelect(confirmTarget);
-    if (!done) return;
+    if (!(await plan.moveTo(confirmTarget))) return;
     setConfirmPlanId(null);
     setPickerOpen(false);
   }
@@ -288,16 +337,23 @@ function BillingContent({ sub, plans }: BillingContentProps) {
       <BillingCurrentPlan
         plans={plans}
         subscription={sub}
-        canManage={canManage}
+        canManage={canChangePlan}
+        paymentUnderWay={paymentUnderWay || payment.state === 'checking'}
         onOpenPlans={() => setPickerOpen(true)}
       />
-      <BillingSubscriptionNotice
-        subscription={sub}
-        planName={current?.name ?? ''}
-        canManage={canManage}
-      />
+      {unpaid ? (
+        <BillingFirstPayment state={payment.state} planName={planName} onRetry={retry} />
+      ) : (
+        <BillingSubscriptionNotice
+          subscription={sub}
+          planName={planName}
+          canManage={canManage}
+          payingCard={cards.data?.find((card) => card.isDefault) ?? null}
+          payHeld={cardChanging}
+        />
+      )}
 
-      {paymentClientSecret ? (
+      {sub && payment.state === 'form' && canManage ? (
         <SettingsCard
           data-testid="billing-payment-card"
           title={t(BILLING_KEYS.completePaymentTitle)}
@@ -306,24 +362,28 @@ function BillingContent({ sub, plans }: BillingContentProps) {
           {/* Stripe Elements is third-party and mounts an iframe: a throw in
                 there must cost the payment card, not the billing panel. */}
           <SectionErrorBoundary
+            key={sub.id}
             title={i18n.t(ERRORS_KEYS.widget.payment, { ns: ERRORS_NS })}
             testId="billing-payment-form-error"
           >
             <StripePaymentForm
-              clientSecret={paymentClientSecret}
+              clientSecret={payment.clientSecret}
               intent="payment"
-              onCancel={() => setPaymentClientSecret(null)}
-              onComplete={() => {
-                setPaymentClientSecret(null);
-                stripStripeReturnParams();
-                void refreshBilling();
-              }}
+              refusal={payment.refusal}
+              isCancelling={plan.dropping}
+              onCancel={() => void plan.dropUnpaidPlan(sub.id)}
+              onComplete={(outcome) => void settle(outcome)}
             />
           </SectionErrorBoundary>
         </SettingsCard>
       ) : null}
 
-      <BillingPaymentMethods enabled={showBillingExtras} canManage={canManage} />
+      <BillingPaymentMethods
+        enabled={showBillingExtras}
+        canManage={canManage}
+        overdue={overdue}
+        onPayingCardChange={setCardChanging}
+      />
 
       <BillingInvoicesTable enabled={showBillingExtras} />
 
@@ -343,19 +403,19 @@ function BillingContent({ sub, plans }: BillingContentProps) {
         onClose={() => setPickerOpen(false)}
         plans={plans}
         subscription={sub}
-        canManage={canManage}
-        billingCycle={billingCycle}
-        // The cycle is chosen only before there is a subscription (change-plan keeps it).
+        canManage={canChangePlan}
+        billingCycle={plan.billingCycle}
+        // The cycle is chosen only before a subscription is paid (change-plan keeps it then).
         cycleSwitch={
-          canManage && !sub ? (
+          canChangePlan && plan.canPickCycle ? (
             <BillingCycleSwitch
-              value={chosenCycle}
+              value={plan.billingCycle}
               savingsPercent={bestYearlySavingsPercent(plans)}
-              onChange={setChosenCycle}
+              onChange={plan.setCycle}
             />
           ) : undefined
         }
-        pendingPlanId={pendingPlanId}
+        pendingPlanId={plan.pendingPlanId}
         onChoose={setConfirmPlanId}
       />
 
@@ -364,9 +424,13 @@ function BillingContent({ sub, plans }: BillingContentProps) {
         current={current}
         sorted={sorted}
         subscription={sub}
-        billingCycle={billingCycle}
+        billingCycle={
+          plan.canPickCycle && confirmTarget
+            ? cycleOf(confirmTarget, plan.billingCycle)
+            : plan.billingCycle
+        }
         paymentsEnabled={stripeEnabled}
-        busy={pendingPlanId !== null || cancelSubscription.isPending}
+        busy={plan.busy}
         onConfirm={() => void confirmPlanChange()}
         onDismiss={() => setConfirmPlanId(null)}
       />

@@ -495,6 +495,11 @@ export const SETTINGS_KEYS = {
         removeTitle: 'panels.billing.paymentMethods.removeTitle',
         removeBody: 'panels.billing.paymentMethods.removeBody',
         removed: 'panels.billing.paymentMethods.removed',
+        cardEnding: 'panels.billing.paymentMethods.cardEnding',
+        newCard: 'panels.billing.paymentMethods.newCard',
+        paysPlan: 'panels.billing.paymentMethods.paysPlan',
+        savedNotDefault: 'panels.billing.paymentMethods.savedNotDefault',
+        savedPickDefault: 'panels.billing.paymentMethods.savedPickDefault',
       },
       paymentForm: {
         saveMethod: 'panels.billing.paymentForm.saveMethod',
@@ -502,6 +507,8 @@ export const SETTINGS_KEYS = {
         confirmPayment: 'panels.billing.paymentForm.confirmPayment',
         confirmingPayment: 'panels.billing.paymentForm.confirmingPayment',
         cancel: 'panels.billing.paymentForm.cancel',
+        paymentNotCompleted: 'panels.billing.paymentForm.paymentNotCompleted',
+        cardNotSaved: 'panels.billing.paymentForm.cardNotSaved',
       },
       invoices: {
         title: 'panels.billing.invoices.title',
