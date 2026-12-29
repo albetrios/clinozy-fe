@@ -21,6 +21,7 @@ import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { EMPTY_CONTACT_PROFILE } from '@/tests/utils/contact-doubles.ts';
 
 import {
+  useChatContact,
   useContact,
   useContactSearch,
   useCreateContact,
@@ -340,5 +341,71 @@ describe('useUpdateContact', () => {
         .catch(() => undefined);
     });
     expect(notify.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useChatContact', () => {
+  beforeEach(() => useOrganizationStore.getState().setPermissions(['contact:read']));
+
+  const offWhatsApp: Contact = {
+    ...ANAYA,
+    phones: [{ phone: '+919879521034', isPrimary: true, isOnWhatsapp: false }],
+  };
+
+  it('22-c: asks nothing, and waits for nothing, without contact:read', () => {
+    useOrganizationStore.getState().setPermissions([]);
+    const { result } = renderHook(() => useChatContact(ANAYA.id), { wrapper });
+    expect(result.current).toEqual({
+      contact: undefined,
+      isPending: false,
+      isOffWhatsApp: false,
+    });
+    expect(fetchContact).not.toHaveBeenCalled();
+  });
+
+  it('22-a: is unknown again while a failed read is asked again', async () => {
+    vi.mocked(fetchContact).mockRejectedValueOnce(new Error('offline'));
+    const first = renderHook(() => useChatContact(ANAYA.id), { wrapper });
+    expect(first.result.current.isPending).toBe(true);
+    await waitFor(() => expect(first.result.current.isPending).toBe(false));
+    first.unmount();
+
+    const answer = Promise.withResolvers<Contact>();
+    vi.mocked(fetchContact).mockReturnValueOnce(answer.promise);
+    const again = renderHook(() => useChatContact(ANAYA.id), { wrapper });
+    expect(again.result.current.isPending).toBe(true);
+    await act(async () => answer.resolve(offWhatsApp));
+    await waitFor(() => expect(again.result.current.isOffWhatsApp).toBe(true));
+    expect(again.result.current.isPending).toBe(false);
+  });
+
+  it('22-c: holds nothing again while the minute’s read after a failed one runs', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetchContact).mockRejectedValueOnce(new Error('refused'));
+      const { result } = renderHook(() => useChatContact(ANAYA.id), { wrapper });
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(result.current.isPending).toBe(false);
+      vi.mocked(fetchContact).mockReturnValue(new Promise(() => {}));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(fetchContact).toHaveBeenCalledTimes(2);
+      expect(result.current.isPending).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('22-d: hears within a minute that a colleague took the number off WhatsApp', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetchContact).mockResolvedValueOnce(ANAYA).mockResolvedValue(offWhatsApp);
+      const { result } = renderHook(() => useChatContact(ANAYA.id), { wrapper });
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(result.current.isOffWhatsApp).toBe(false);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(result.current.isOffWhatsApp).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

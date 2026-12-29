@@ -11,7 +11,7 @@ import type { TaskDetail, TaskRow } from '@/shared/api/app/tasks-contracts.ts';
 import { dropTaskNote, keepTaskNote } from '@/shared/app/task-follow-on.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import type { AppAccess } from '@/shared/hooks/useAppAccess/index.ts';
-import { useContact } from '@/shared/hooks/useContacts/index.ts';
+import { useChatContact } from '@/shared/hooks/useContacts/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import type * as NotifyModule from '@/shared/notify/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
@@ -77,7 +77,7 @@ vi.mock('@/shared/hooks/useTasks/index.ts', async (importOriginal) => ({
 }));
 vi.mock('@/shared/hooks/useContacts/index.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useContact: vi.fn(() => ({ data: undefined })),
+  useChatContact: vi.fn(),
 }));
 /** The chat column's own suites cover it: here, the person it is bound to and its send. */
 vi.mock('@/shared/components/ChatColumn/index.ts', async (importOriginal) => {
@@ -88,12 +88,14 @@ vi.mock('@/shared/components/ChatColumn/index.ts', async (importOriginal) => {
       person,
       lead,
       canSend,
+      isContactPending,
       onSent,
       onBookAppointment,
     }: {
       person: { contactId: string };
       lead?: { leadId: string };
       canSend?: boolean;
+      isContactPending?: boolean;
       onSent?: () => void;
       onBookAppointment?: (booking: { reason: string | null }) => void;
     }) =>
@@ -104,6 +106,7 @@ vi.mock('@/shared/components/ChatColumn/index.ts', async (importOriginal) => {
           'data-contact': person.contactId,
           'data-lead': lead?.leadId ?? 'none',
           'data-can-send': String(canSend ?? true),
+          'data-contact-pending': String(isContactPending ?? false),
         },
         createElement('button', { type: 'button', onClick: onSent }, 'Send'),
         onBookAppointment
@@ -292,7 +295,12 @@ beforeEach(() => {
   viewport.tier = 'desktop';
   for (const mock of Object.values(notifyMock)) mock.mockReset();
   refreshAfterRules.mockReset();
-  vi.mocked(useContact).mockClear();
+  vi.mocked(useChatContact).mockClear();
+  vi.mocked(useChatContact).mockReturnValue({
+    contact: undefined,
+    isPending: false,
+    isOffWhatsApp: false,
+  });
   vi.mocked(deleteTask).mockReset();
   vi.mocked(restoreTask).mockReset();
   signInTestMember();
@@ -338,7 +346,7 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
     expect(chat).toHaveAttribute('data-can-send', 'true');
     // A rule's task is never deleted by hand.
     expect(screen.queryByTestId('task-drawer-delete')).toBeNull();
-    expect(useContact).toHaveBeenLastCalledWith(TEST_TASK_CONTACT_ID);
+    expect(useChatContact).toHaveBeenLastCalledWith(TEST_TASK_CONTACT_ID);
     expect(await axeForDialog(drawer)).toHaveNoViolations();
   });
 
@@ -367,6 +375,18 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
       now: NOW,
       onNoteSafe: expect.any(Function),
     });
+  });
+
+  it('measures its columns again when the phone is turned past md', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const { drawer } = await openDrawer(replyDetail());
+    vi.stubGlobal('innerWidth', 844);
+    act(() => void window.dispatchEvent(new Event('resize')));
+    // 844: 804 = 411 + 393 (`taskDrawerColumns`).
+    await waitFor(() =>
+      expect(drawer.style.getPropertyValue('--drawer-panel-width')).toBe('804px'),
+    );
+    vi.unstubAllGlobals();
   });
 
   it('asks before a typed note is lost — ×, Close, Esc and Snooze (bug 80)', async () => {
@@ -633,6 +653,23 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
     member.codes = OWNER_CODES.filter((code) => code !== 'contact_activity:read');
     rerender(replyDetail());
     expect(screen.queryByTestId('chat-column-stub')).toBeNull();
+  });
+
+  it('tells the chat while the person’s details are on their way (bug 22)', async () => {
+    const answer = (isPending: boolean) =>
+      vi.mocked(useChatContact).mockReturnValue({
+        contact: undefined,
+        isPending,
+        isOffWhatsApp: false,
+      });
+    const pending = () =>
+      screen.getByTestId('chat-column-stub').getAttribute('data-contact-pending');
+    answer(true);
+    const { rerender } = await openDrawer(replyDetail());
+    expect(pending()).toBe('true');
+    answer(false);
+    rerender(replyDetail());
+    expect(pending()).toBe('false');
   });
 
   // QA-07's pattern: a member who reads the stream but may not write it had a composer the server

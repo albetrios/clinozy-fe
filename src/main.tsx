@@ -201,7 +201,7 @@ import('@/shared/tenancy/organization-access.ts')
   .catch(() => undefined);
 
 // Recover from a lazy chunk that a newer deploy has already renamed away: one
-// reload onto the current build per buildId, never over a field being typed in.
+// reload onto the current build per buildId, never over unfinished work.
 startStaleChunkRecovery();
 
 // Start version check — notify + deferred reload when a new deployment ships (prod only);

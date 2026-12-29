@@ -7,7 +7,7 @@ import {
 } from '@/shared/components/ChatColumn/index.ts';
 import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts';
 import { useContactActivityAccess } from '@/shared/hooks/useContactActivities/index.ts';
-import { useContact } from '@/shared/hooks/useContacts/index.ts';
+import { useChatContact } from '@/shared/hooks/useContacts/index.ts';
 
 import { taskContactCard } from '../../tasks.display.ts';
 
@@ -17,8 +17,6 @@ interface TaskDrawerChatProps {
   person: TaskPerson;
   /** The lead the task points at — the thread's divider names it and the composer its interests. */
   lead: LeadRecord | null;
-  /** The member may read their contact record (`contact:read`): the composer knows their channels. */
-  canReadContact: boolean;
   viewportWidth: number;
   /** The width last dragged in the lead drawer — the labels beside "Send via" follow it. */
   chatWidth: number;
@@ -41,14 +39,13 @@ interface TaskDrawerChatProps {
 export function TaskDrawerChat({
   person,
   lead,
-  canReadContact,
   viewportWidth,
   chatWidth,
   contactActions,
   onBookAppointment,
   onSent,
 }: TaskDrawerChatProps) {
-  const contact = useContact(canReadContact ? person.id : undefined).data;
+  const { contact, isPending } = useChatContact(person.id);
   // The composer needs `contact_activity:create` (the codes in force, a View-as preview's too).
   const stream = useContactActivityAccess();
   return (
@@ -63,6 +60,7 @@ export function TaskDrawerChat({
         },
         contact,
       )}
+      isContactPending={isPending}
       lead={
         lead
           ? {

@@ -1,4 +1,5 @@
 import { matchOf, PUBLIC_ID, textOf } from '@/lib/routes/search-params.ts';
+import { readDraft, writeDraft } from '@/shared/hooks/useKeptDraft/index.ts';
 
 /**
  * The task a form closes once it is saved, and the answer it closes with ("Rebooked"): what an
@@ -44,24 +45,23 @@ export function taskFollowOnOf({
 }
 
 /**
- * The notes typed with an answer whose form is still open, by task. In memory, not in the address:
- * a note may name a patient's trouble. The task drawer shows it again when the form is closed
- * without saving.
+ * Where the note typed with an answer is kept while its form is open: among the unsent texts, in
+ * memory and not in the address — a note may name a patient's trouble — and an app update waits
+ * for it. The task drawer shows it again when the form is closed without saving.
  */
-const pendingNotes = new Map<string, string>();
+const noteKey = (taskId: string) => `task-note:${taskId}`;
 
 /** Keep the note typed with an answer until its form is saved. */
 export function keepTaskNote(taskId: string, note: string): void {
-  if (note.trim() === '') pendingNotes.delete(taskId);
-  else pendingNotes.set(taskId, note);
+  writeDraft(noteKey(taskId), note.trim() === '' ? '' : note);
 }
 
 /** The note kept for a task; empty when there is none. */
 export function keptTaskNote(taskId: string): string {
-  return pendingNotes.get(taskId) ?? '';
+  return readDraft(noteKey(taskId));
 }
 
 /** Forget a task's note: it was sent, or the task is closed. */
 export function dropTaskNote(taskId: string): void {
-  pendingNotes.delete(taskId);
+  writeDraft(noteKey(taskId), '');
 }

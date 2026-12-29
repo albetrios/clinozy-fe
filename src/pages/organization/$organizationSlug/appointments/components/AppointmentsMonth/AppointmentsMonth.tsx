@@ -1,3 +1,5 @@
+import './appointments-month.css';
+
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,6 +10,7 @@ import { appointmentViewRange, monthCells } from '@/shared/api/app/appointment-v
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
 import { useElementWidth } from '@/shared/hooks/useElementWidth/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
+import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 
 import { doubleBooked, monthFit } from '../../appointments.calendar.ts';
 import {
@@ -22,6 +25,13 @@ import { CalendarBlock } from '../CalendarBlock/index.ts';
 import { CalendarCard } from '../CalendarGrid/index.ts';
 import { MonthDayPopover } from './MonthDayPopover.tsx';
 
+/**
+ * The least a phone's cell needs for its date and a full "+<n>" under it, px
+ * (1px borders, 6px padding, the 18px date, the 4px gap, the 20px pill). A
+ * lower one — a month of six weeks on a 320px phone — draws both tighter.
+ */
+const ROOMY_CELL_HEIGHT = 56;
+
 /** Props for {@link MonthCell}. */
 interface MonthCellProps {
   date: string;
@@ -30,6 +40,10 @@ interface MonthCellProps {
   rows: readonly AppointmentRow[];
   /** How many chips the cells hold (`monthFit`). */
   fit: number;
+  /** A phone's narrow cell: "+<n>" whole and as wide as the cell, the words in its name. */
+  phone: boolean;
+  /** A phone's cell under {@link ROOMY_CELL_HEIGHT}. */
+  tight: boolean;
   refreshing: boolean;
   onOpenDay: (date: string) => void;
 }
@@ -41,18 +55,31 @@ interface MonthCellProps {
  * more" for the day popover; a past day at 62%. The cell opens its day in Day
  * (its own button, behind the chips).
  */
-function MonthCell({ date, today, rows, fit, refreshing, onOpenDay }: MonthCellProps) {
+function MonthCell({
+  date,
+  today,
+  rows,
+  fit,
+  phone,
+  tight,
+  refreshing,
+  onOpenDay,
+}: MonthCellProps) {
   const { t } = useTranslation(APPOINTMENTS_NS);
   const { formatDate } = useLocaleFormat();
   const cellRef = useRef<HTMLDivElement>(null);
   const day = localDateOf(date);
   const shown = rows.slice(0, fit);
   const more = rows.length - shown.length;
+  const phoneMark = tight ? 'tight' : 'phone';
+  const moreMark = phone ? phoneMark : undefined;
+  const moreWords = t(APPOINTMENTS_KEYS.calendar.more, { count: more });
   const isToday = date === today;
   return (
     <div
       ref={cellRef}
       data-testid={APPOINTMENTS_TEST_IDS.monthCell}
+      data-month-cell={tight ? 'tight' : undefined}
       data-date={date}
       className={cn(
         'relative flex min-w-0 flex-1 flex-col gap-1 overflow-hidden rounded-lg border p-1.5 transition-colors',
@@ -75,7 +102,8 @@ function MonthCell({ date, today, rows, fit, refreshing, onOpenDay }: MonthCellP
       <span className="pointer-events-none relative flex w-full items-center gap-1">
         <span
           className={cn(
-            'text-xs leading-[1.5] tabular-nums',
+            'text-xs leading-[1.5] whitespace-nowrap tabular-nums',
+            tight && 'ps-0.5 leading-[1.15]',
             isToday ? 'text-destructive font-bold' : 'font-medium',
           )}
         >
@@ -104,12 +132,19 @@ function MonthCell({ date, today, rows, fit, refreshing, onOpenDay }: MonthCellP
           >
             <button
               type="button"
-              data-slot="pill"
               data-testid={APPOINTMENTS_TEST_IDS.monthMore}
+              // Tapped at 24px on a phone, drawn smaller (`appointments-month.css`).
+              data-month-more={moreMark}
               aria-haspopup="dialog"
-              className="border-border bg-card text-foreground-soft hover:bg-muted text-micro relative h-5 flex-none self-start rounded-full border px-2 font-medium whitespace-nowrap transition-colors"
+              aria-label={phone ? moreWords : undefined}
+              data-slot="pill"
+              className={cn(
+                'border-border bg-card text-foreground-soft hover:bg-muted text-micro relative h-5 flex-none self-start rounded-full border px-2 font-medium whitespace-nowrap transition-colors',
+                phone && 'self-stretch px-0 text-center tabular-nums',
+                tight && 'h-4 leading-none',
+              )}
             >
-              {t(APPOINTMENTS_KEYS.calendar.more, { count: more })}
+              {phone ? <bdi dir="ltr">{`+${String(more)}`}</bdi> : moreWords}
             </button>
           </MonthDayPopover>
         ) : null}
@@ -123,11 +158,12 @@ function MonthCell({ date, today, rows, fit, refreshing, onOpenDay }: MonthCellP
  * seven equal columns, gap 4px, the rows filling the card's height — the same
  * grid on a phone. Each cell fits as many single-line chips as its height
  * holds (`monthFit`, measured), the rest behind "+<n> more"; a cell opens its
- * day in Day.
+ * day in Day. What a phone and a low window change is in `appointments-month.css`.
  */
 export function AppointmentsMonth() {
   const { prefs } = useLocaleFormat();
   const headers = weekdayHeaders(prefs.formatLocale, 'short');
+  const phone = useViewportTier() === 'phone';
   const navigation = useAppointmentsNavigation();
   const clock = useCalendarClock();
   const read = useCalendarRange('month');
@@ -139,7 +175,10 @@ export function AppointmentsMonth() {
 
   return (
     <CalendarCard view="month" failure={read.failure}>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-3">
+      <div
+        data-month="board"
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-3"
+      >
         <div
           aria-hidden="true"
           className="text-micro text-muted-foreground grid grid-cols-7 gap-1 px-1"
@@ -148,7 +187,10 @@ export function AppointmentsMonth() {
             <span key={date}>{headers[localDateOf(date).getDay()]}</span>
           ))}
         </div>
-        <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] grid-cols-7 gap-1">
+        <div
+          data-month="days"
+          className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] grid-cols-7 gap-1"
+        >
           {cells.map((date, index) => {
             const measure = index === 0 ? measureCell : undefined;
             if (!date) {
@@ -158,12 +200,19 @@ export function AppointmentsMonth() {
             }
             const rows = rowsOf(date);
             return (
-              <div key={date} ref={measure} className="flex min-h-0 min-w-0">
+              <div
+                key={date}
+                ref={measure}
+                data-month="day"
+                className="flex min-h-0 min-w-0"
+              >
                 <MonthCell
                   date={date}
                   today={clock.today}
                   rows={rows}
                   fit={monthFit(cellHeight, rows.length)}
+                  phone={phone}
+                  tight={phone && cellHeight > 0 && cellHeight < ROOMY_CELL_HEIGHT}
                   refreshing={read.refreshing}
                   onOpenDay={navigation.openDay}
                 />

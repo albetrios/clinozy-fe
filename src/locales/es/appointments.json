@@ -36,7 +36,8 @@
     },
     "search": "Paciente, teléfono o #ID",
     "searchLabel": "Buscar citas",
-    "newAppointment": "Nueva cita"
+    "newAppointment": "Nueva cita",
+    "newAppointmentShort": "Nueva"
   },
   "filters": {
     "label": "Filtros de citas",

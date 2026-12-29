@@ -36,7 +36,8 @@
     },
     "search": "患者、電話番号、#ID",
     "searchLabel": "予約を検索",
-    "newAppointment": "新規予約"
+    "newAppointment": "新規予約",
+    "newAppointmentShort": "新規"
   },
   "filters": {
     "label": "予約のフィルター",

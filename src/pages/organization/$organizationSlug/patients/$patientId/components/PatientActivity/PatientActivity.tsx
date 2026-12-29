@@ -3,10 +3,12 @@ import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import {
   ChatColumn,
+  chatContactOfContact,
   type ChatHistoryTarget,
 } from '@/shared/components/ChatColumn/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useContactActivityAccess } from '@/shared/hooks/useContactActivities/index.ts';
+import { useChatContact } from '@/shared/hooks/useContacts/index.ts';
 import { useLead } from '@/shared/hooks/useLeads/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 
@@ -53,6 +55,7 @@ export function PatientActivity({
     { notifyOnError: false },
   ).data;
   const stream = useContactActivityAccess();
+  const { contact, isPending } = useChatContact(patient.contactId);
   return (
     <div
       data-slot={phone ? 'patient-activity' : 'card'}
@@ -64,12 +67,16 @@ export function PatientActivity({
     >
       <ChatColumn
         person={{ kind: 'contact', contactId: patient.contactId }}
-        contact={{
-          name: patientName(patient),
-          phone: patient.phone,
-          isPatient: true,
-          instagram: file.instagram,
-        }}
+        contact={chatContactOfContact(
+          {
+            name: patientName(patient),
+            phone: patient.phone,
+            isPatient: true,
+            instagram: file.instagram,
+          },
+          contact,
+        )}
+        isContactPending={isPending}
         lead={
           lead
             ? {

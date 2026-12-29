@@ -21,6 +21,7 @@ import { isOrganizationMfaRequired } from '@/shared/errors/HttpError.ts';
 import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
 import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useDeploymentFlags } from '@/shared/hooks/useDeploymentFlags/index.ts';
+import { useHoldUnfinishedWork } from '@/shared/hooks/useHoldUnfinishedWork/index.ts';
 import { useMeContext } from '@/shared/hooks/useMeContext/index.ts';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -821,6 +822,7 @@ export function OnboardingPage() {
     lastName,
     organizationName,
   });
+  useHoldUnfinishedWork(submitting);
   const { guardDialog } = useUnsavedChangesGuard({
     when: dirty && !submitting,
     title: t(ONBOARDING_KEYS.guard.title),

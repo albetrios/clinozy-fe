@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import i18n from '@/lib/i18n/i18n.ts';
+import { holdUnfinishedWork } from '@/lib/unfinished-work.ts';
 import { uploadFile } from '@/shared/api/uploads-api.ts';
 import {
   UPLOAD_TRAY_KEYS,
@@ -396,3 +397,14 @@ export function uploadQueueSummary(state: Pick<UploadQueueState, 'rows' | 'depar
   }
   return { left, total: state.rows.length + state.departed, failed };
 }
+
+// A file that is not stored and attached yet lives only in this tab — a failed one behind its
+// Retry too — so an automatic update waits until every row is done or given up.
+let release: (() => void) | null = null;
+useUploadQueueStore.subscribe(({ rows }) => {
+  if (rows.some((row) => row.status !== 'done')) release ??= holdUnfinishedWork();
+  else {
+    release?.();
+    release = null;
+  }
+});

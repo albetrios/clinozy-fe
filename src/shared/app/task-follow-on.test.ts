@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
+
 import {
   dropTaskNote,
   keepTaskNote,
@@ -49,7 +51,10 @@ describe('the task a form closes', () => {
     keepTaskNote(TASK, '  ');
     expect(keptTaskNote(TASK)).toBe('');
     keepTaskNote(TASK, 'Again');
+    // An app update waits for it: the form may be closed without saving, and the note shown again.
+    expect(hasUnfinishedWork()).toBe(true);
     dropTaskNote(TASK);
     expect(keptTaskNote(TASK)).toBe('');
+    expect(hasUnfinishedWork()).toBe(false);
   });
 });

@@ -14,7 +14,7 @@ import {
 } from '@/shared/components/ui/tooltip.tsx';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
-import { useContact } from '@/shared/hooks/useContacts/index.ts';
+import { useChatContact, useContact } from '@/shared/hooks/useContacts/index.ts';
 import {
   useDeleteLead,
   useOpenLeadTasks,
@@ -344,6 +344,7 @@ export function LeadDetailsBody({
 }: LeadDetailsBodyProps) {
   const { t } = useTranslation(LEADS_NS);
   const clock = useAppClock();
+  const { isOffWhatsApp } = useChatContact(lead.contactId);
   const { draft: values, update } = draft;
   const detailsDone = values.source !== null && values.interests.length > 0;
   return (
@@ -397,6 +398,7 @@ export function LeadDetailsBody({
               asking={progress.asking}
               onAsk={progress.ask}
               onCompose={onCompose}
+              isOffWhatsApp={isOffWhatsApp}
               onOpenPatient={onOpenPatient}
             />
           }

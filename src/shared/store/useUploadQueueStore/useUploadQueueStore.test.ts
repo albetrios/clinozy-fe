@@ -7,6 +7,7 @@ const { uploadFileMock, notifyInfoMock } = vi.hoisted(() => ({
 vi.mock('@/shared/api/uploads-api.ts', () => ({ uploadFile: uploadFileMock }));
 vi.mock('@/shared/notify/index.ts', () => ({ notify: { info: notifyInfoMock } }));
 
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 import { clearAccessToken, setAccessToken } from '@/shared/auth/token.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -96,6 +97,26 @@ describe('useUploadQueueStore', () => {
     await flush();
     expect(asks()).toBe(false);
     clearAccessToken();
+  });
+
+  it('21-d: a failed photo holds an update until it is stored or given up', async () => {
+    const add = (name: string) =>
+      useUploadQueueStore.getState().add([photo(name)], { onUploaded: vi.fn() }, 'org_a');
+    add('a.jpg');
+    upload(0).fail(new TypeError('Network request failed'));
+    await flush();
+    expect(row('a.jpg').status).toBe('failed');
+    expect(hasUnfinishedWork()).toBe(true);
+    useUploadQueueStore.getState().retry(row('a.jpg').id);
+    upload(1).succeed('organization-files/org_a/a.jpg');
+    await flush();
+    expect(hasUnfinishedWork()).toBe(false);
+
+    add('b.jpg');
+    upload(2).fail(new TypeError('Network request failed'));
+    await flush();
+    useUploadQueueStore.getState().dismiss(row('b.jpg').id);
+    expect(hasUnfinishedWork()).toBe(false);
   });
 
   it('moves at most three files at once; the rest wait their turn at 0%', async () => {
