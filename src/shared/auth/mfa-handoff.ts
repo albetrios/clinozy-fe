@@ -26,6 +26,27 @@ export function readMfaHandoff(): MfaHandoff {
   return handoff ?? { mfaSessionToken: '' };
 }
 
+/**
+ * The way back, `/mfa` → `/login`: why the second factor ended there, for the sign-in form to show.
+ * In memory like the token, so the line is always our own and a reload starts clean.
+ */
+let signInNotice: string | null = null;
+
+/** Leave a line for the sign-in form the person is being sent back to. */
+export function stashSignInNotice(message: string): void {
+  signInNotice = message;
+}
+
+/** The line left for the sign-in form, or `null`. Reading keeps it: a first render may run twice. */
+export function readSignInNotice(): string | null {
+  return signInNotice;
+}
+
+/** Drop the line once the sign-in form has it. */
+export function clearSignInNotice(): void {
+  signInNotice = null;
+}
+
 /** Drop the stashed hand-off (after a successful verify, or on teardown). */
 export function clearMfaHandoff(): void {
   handoff = null;

@@ -30,7 +30,6 @@ export const ONBOARDING_KEYS = {
     slugPlaceholder: 'workspace.slugPlaceholder',
     urlPreview: 'workspace.urlPreview',
     slugFallback: 'workspace.slugFallback',
-    slugInvalid: 'workspace.slugInvalid',
   },
   done: {
     nameLabel: 'done.nameLabel',
@@ -97,5 +96,6 @@ export const ONBOARDING_TEST_IDS = {
   organizationName: 'onboarding-organization-name',
   organizationSlug: 'onboarding-organization-slug',
   slugError: 'onboarding-slug-error',
+  organizationNameError: 'onboarding-organization-name-error',
   urlPreview: 'onboarding-url-preview',
 } as const;

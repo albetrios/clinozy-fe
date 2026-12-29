@@ -202,6 +202,30 @@ test.describe.serial('MFA — TOTP enrollment and challenge login', () => {
     await expect(page.getByTestId('organization-page')).toBeVisible({ timeout: 15_000 });
   });
 
+  // clinozy-be takes one code per ticket, right or wrong, so the screen must not ask for another.
+  test('a wrong code starts the sign-in over, and says so', async ({ page }) => {
+    test.skip(!secret, 'enrollment test did not run');
+
+    await gotoApp(page, '/login');
+    await installE2eCaptchaHeadersOnAuthApi(page);
+    await fillTestId(page, 'auth-email', email);
+    await page.getByTestId('auth-email-submit').click();
+    await expect(page.getByTestId('auth-email-verify-panel')).toBeVisible({
+      timeout: 15_000,
+    });
+    const loginCode = await freshEmailCode(api, email, signInCode);
+    signInCode = loginCode;
+    await typeEmailVerificationCode(page, loginCode);
+    await expect(page.getByTestId('mfa-page')).toBeVisible({ timeout: 20_000 });
+
+    await page.getByTestId('mfa-code').click();
+    await page.keyboard.type('000000', { delay: 40 });
+
+    await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+    await expect(page.getByText('Wrong code. Please sign in again')).toBeVisible();
+    await expect(page.getByTestId('auth-email')).toBeEnabled();
+  });
+
   test('a recovery code passes the MFA challenge when the authenticator is lost', async ({
     page,
   }) => {

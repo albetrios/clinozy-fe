@@ -11,7 +11,7 @@ import { translateFormMessage } from '@/lib/i18n/translate-form-message.ts';
 import { organizationHome } from '@/lib/routes/index.ts';
 import { DrawerField, DrawerInput } from '@/shared/components/DrawerField/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
-import { notifyError } from '@/shared/errors/errorHandler.ts';
+import { notifyWriteError } from '@/shared/errors/errorHandler.ts';
 import { apiErrorReason } from '@/shared/errors/HttpError.ts';
 import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
 import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
@@ -126,7 +126,7 @@ export function CreateOrganizationDialog({
         const fields = fieldErrorsOf(error, requestedSlug !== undefined);
         const named = (['name', 'slug'] as const).filter((field) => fields[field]);
         if (named.length === 0) {
-          notifyError(error);
+          notifyWriteError(error);
           return;
         }
         for (const [index, field] of named.entries()) {

@@ -93,7 +93,8 @@
       "copyFailed": "클립보드에 복사할 수 없습니다",
       "downloadStarted": "다운로드 시작됨",
       "clipboardNotice": "복사된 시크릿은 1분 후 클립보드에서 지워집니다.",
-      "acknowledge": "이 복구 코드를 안전한 곳에 저장했습니다"
+      "acknowledge": "이 복구 코드를 안전한 곳에 저장했습니다",
+      "saveFirst": "먼저 이 코드를 저장한 다음 확인란을 선택하세요. 다시 볼 수 없습니다."
     },
     "stepUp": {
       "title": "본인 확인",

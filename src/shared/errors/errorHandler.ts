@@ -7,7 +7,12 @@ import {
   isHttpError,
   isOutcomeUnknown,
 } from '@/shared/errors/HttpError.ts';
-import { resolveKnownFrontendError } from '@/shared/errors/map-frontend-error.ts';
+import {
+  resolveForeignError,
+  resolveKnownFrontendError,
+  serverWords,
+  statusFallbackMessage,
+} from '@/shared/errors/map-frontend-error.ts';
 import { notify, type NotifyOptions } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -63,26 +68,8 @@ export function reportError(error: unknown, context?: Record<string, unknown>): 
     });
 }
 
-const HTTP_STATUS_KEYS: Record<number, string> = {
-  400: ERRORS_KEYS.api.http400,
-  401: ERRORS_KEYS.api.http401,
-  403: ERRORS_KEYS.api.http403,
-  404: ERRORS_KEYS.api.http404,
-  409: ERRORS_KEYS.api.http409,
-  422: ERRORS_KEYS.api.http422,
-  429: ERRORS_KEYS.api.http429,
-  500: ERRORS_KEYS.api.http500,
-  502: ERRORS_KEYS.api.http502,
-  503: ERRORS_KEYS.api.http503,
-};
-
 function tError(key: string): string {
   return i18n.t(key, { ns: ERRORS_NS });
-}
-
-function statusFallbackMessage(status: number): string {
-  const key = HTTP_STATUS_KEYS[status];
-  return key ? tError(key) : tError(ERRORS_KEYS.api.fallback);
 }
 
 const SQL_RE = /\b(select|insert|update|delete|drop|union|where)\b/i;
@@ -102,30 +89,6 @@ function sanitizeServerMessage(message: string, status: number): string {
   return message;
 }
 
-/** Clinozy-be error envelope fields read from an HttpError response body. */
-interface ApiErrorEnvelope {
-  /** Machine-readable code for branching (e.g. 'invalid_credentials'). */
-  reason?: string;
-  /** Human-readable detail safe to surface to the user. */
-  detail?: string;
-  /** Bare `{ message }` body (non-enveloped responses). */
-  message?: string;
-}
-
-function readEnvelope(data: unknown): ApiErrorEnvelope {
-  if (!data || typeof data !== 'object') return {};
-  const body = data as { error?: unknown; message?: unknown };
-  const err = (typeof body.error === 'object' && body.error ? body.error : {}) as {
-    reason?: unknown;
-    detail?: unknown;
-  };
-  return {
-    reason: typeof err.reason === 'string' ? err.reason : undefined,
-    detail: typeof err.detail === 'string' ? err.detail : undefined,
-    message: typeof body.message === 'string' ? body.message : undefined,
-  };
-}
-
 /**
  * Map any thrown value to ONE user-facing message — the single source of error
  * wording for `notify` and inline form errors. Prefers the clinozy-be human
@@ -141,13 +104,20 @@ export function mapApiError(error: unknown): string {
   if (isEarlierSaveLanded(error)) return tError(ERRORS_KEYS.api.earlierSaveLanded);
 
   if (isHttpError(error)) {
-    const env = readEnvelope(error.data);
-    const serverMessage = env.detail ?? env.message;
-    if (typeof serverMessage === 'string') {
+    const serverMessage = serverWords(error);
+    if (serverMessage !== undefined) {
       return sanitizeServerMessage(serverMessage, error.status);
+    }
+    // A read that got no answer; a write's may have landed, which `mapWriteError` says.
+    if (error.method === 'GET') {
+      const unanswered = resolveForeignError(error);
+      if (unanswered) return unanswered;
     }
     return statusFallbackMessage(error.status);
   }
+
+  const foreign = resolveForeignError(error);
+  if (foreign) return foreign;
 
   if (error instanceof Error) return error.message;
 

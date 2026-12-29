@@ -246,7 +246,7 @@ export async function initSentry(router: AnyRouter): Promise<void> {
       // widget's domain list (preview deploys), 300030 a hung widget, and its
       // "Ignored message from unexpected source" postMessage chatter. The widget's
       // `error-callback` already clears the token and re-shows the challenge
-      // (InvisibleTurnstile), and the gated request surfaces clinozy-be's captcha error.
+      // (InvisibleTurnstile), and the pressed button says it (useCaptchaIntent).
       /^\[Cloudflare Turnstile\]/,
     ],
 

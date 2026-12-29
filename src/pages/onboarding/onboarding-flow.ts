@@ -82,7 +82,19 @@ export function stepAtIndex(
 }
 
 /**
- * Whether the typed workspace slug is one `createOrganization` will accept.
+ * What is wrong with the typed organization name, as an i18n key, or `undefined`. An empty one is
+ * not said — the Continue gate waits for it — but one that is too long is, where it is typed:
+ * unsaid, it only failed at Finish, two steps on (bug 46).
+ */
+export function workspaceNameError(name: string): string | undefined {
+  const value = name.trim();
+  if (value.length === 0) return undefined;
+  return createOrganizationSchema.shape.name.safeParse(value).error?.issues[0]?.message;
+}
+
+/**
+ * What is wrong with the typed workspace slug, as an i18n key, or `undefined` when
+ * `createOrganization` will accept it.
  *
  * Deliberately the SAME schema the create call parses with, so the wizard cannot
  * drift from the API it submits to. An empty slug is valid — the backend derives
@@ -91,8 +103,8 @@ export function stepAtIndex(
  * Shared by the Continue gate and the field's inline message so a user is never
  * blocked by a rule they cannot see (ONB-6).
  */
-export function isValidWorkspaceSlug(slug: string): boolean {
+export function workspaceSlugError(slug: string): string | undefined {
   const value = slug.trim();
-  if (value.length === 0) return true;
-  return createOrganizationSchema.shape.slug.safeParse(value).success;
+  if (value.length === 0) return undefined;
+  return createOrganizationSchema.shape.slug.safeParse(value).error?.issues[0]?.message;
 }

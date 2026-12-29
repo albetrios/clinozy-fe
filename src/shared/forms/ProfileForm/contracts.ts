@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { ERRORS_KEYS } from '@/lib/i18n/errors.constants.ts';
+
 /**
  * Editable profile fields. The source of truth for the "About you" form; the TS
  * type is inferred so the form, API payload, and completeness meter stay aligned.
@@ -12,8 +14,17 @@ import { z } from 'zod';
  * names) once the backend model gains the columns.
  */
 export const profileSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(80, 'Name is too long'),
-  jobTitle: z.string().max(80, 'Job title is too long').optional().or(z.literal('')),
+  // Trimmed first: spaces are no name (bug 45).
+  name: z
+    .string()
+    .trim()
+    .min(1, ERRORS_KEYS.frontend.profile.nameRequired)
+    .max(80, ERRORS_KEYS.frontend.profile.nameTooLong),
+  jobTitle: z
+    .string()
+    .trim()
+    .max(80, ERRORS_KEYS.frontend.profile.jobTitleTooLong)
+    .optional(),
 });
 
 export type ProfileInput = z.infer<typeof profileSchema>;

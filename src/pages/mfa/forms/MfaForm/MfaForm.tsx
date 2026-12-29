@@ -7,7 +7,14 @@ import { useTranslation } from 'react-i18next';
 import { translateFormMessage } from '@/lib/i18n/translate-form-message.ts';
 import { authApi } from '@/shared/api/auth-api.ts';
 import { type MfaVerifyInput, mfaVerifySchema } from '@/shared/api/auth-contracts.ts';
-import { clearMfaHandoff, readMfaHandoff } from '@/shared/auth/mfa-handoff.ts';
+import { skipAutoGoogleSignIn } from '@/shared/auth/auto-google-sign-in.ts';
+import { CaptchaSlot } from '@/shared/auth/captcha/CaptchaSlot.tsx';
+import { useCaptchaIntent } from '@/shared/auth/captcha/useCaptchaIntent/index.ts';
+import {
+  clearMfaHandoff,
+  readMfaHandoff,
+  stashSignInNotice,
+} from '@/shared/auth/mfa-handoff.ts';
 import { safeRedirect } from '@/shared/auth/redirect-safety.ts';
 import { establishSession } from '@/shared/auth/service.ts';
 // The field by its own module and the plain Input, not DrawerInput: that one brings the microphone.
@@ -17,12 +24,10 @@ import { PublicCardHeader } from '@/shared/components/PublicFrame/index.ts';
 import { TotpCodeInput } from '@/shared/components/TotpCodeInput/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { Input } from '@/shared/components/ui/input.tsx';
-import { apiErrorReason } from '@/shared/errors/HttpError.ts';
 import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useCodeShake } from '@/shared/hooks/useCodeShake/index.ts';
 import { useFocusWhenReady } from '@/shared/hooks/useFocusWhenReady/index.ts';
 import { useHoldUnfinishedWork } from '@/shared/hooks/useHoldUnfinishedWork/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 
 import {
   AUTH_KEYS,
@@ -30,9 +35,12 @@ import {
   AUTH_NS,
   MFA_TEST_IDS,
 } from '../../mfa.constants.ts';
-import { MFA_SESSION_INVALID_REASON, mfaErrorMessage } from './mfa-error-message.ts';
+import { endsTheSignIn, mfaErrorMessage } from './mfa-error-message.ts';
 
 type LocationState = { mfaToken?: string; redirect?: string };
+
+/** This screen's one captcha-gated control, for {@link useCaptchaIntent}. */
+const MFA_CHALLENGE_KEY = 'mfa';
 
 /** The first factor's hand-off: router state first, else this tab's stash. */
 function pendingSecondFactor(state: LocationState | undefined) {
@@ -47,6 +55,7 @@ export function MfaForm() {
   const { t } = useTranslation(AUTH_NS);
   const [apiError, setApiError] = useState<string | null>(null);
   const { codeShake, startCodeShake } = useCodeShake();
+  const { challengeFor, ensureToken } = useCaptchaIntent();
   /**
    * Synchronous single-flight latch (house rule 1). `isSubmitting` only flips on
    * the next render, so a double-click — or a second `onComplete` from the code
@@ -103,6 +112,10 @@ export function MfaForm() {
       setApiError(t(AUTH_KEYS.mfa.errors.sessionExpired));
       return;
     }
+    if (!(await ensureToken(MFA_CHALLENGE_KEY, setApiError))) {
+      verifyingRef.current = false;
+      return;
+    }
     try {
       const { accessToken } = await authApi.mfaVerify(data, mfaToken);
       // Verified. The token is spent and the route is about to change: hold the
@@ -112,23 +125,37 @@ export function MfaForm() {
       await establishSession(accessToken);
       await navigate({ to: safeRedirect(redirectTarget) ?? '/', replace: true });
     } catch (err) {
+      if (endsTheSignIn(err)) {
+        // The ticket is spent: no code can pass here any more, so the sign-in starts over, saying
+        // why, with the page first asked for kept. The latch stays held — this screen is done.
+        setHandedOff(true);
+        clearMfaHandoff();
+        stashSignInNotice(mfaErrorMessage(err));
+        skipAutoGoogleSignIn();
+        const redirect = safeRedirect(redirectTarget);
+        await navigate({
+          to: '/login',
+          search: redirect && redirect !== '/' ? { redirect } : {},
+          replace: true,
+        }).catch(() => {
+          // Never strand the person on "Verifying…": the way back is on the screen itself.
+          verifyingRef.current = false;
+          setHandedOff(false);
+          setApiError(mfaErrorMessage(err));
+        });
+        return;
+      }
       // Only a failure re-arms the form — the user needs a fresh code either way.
       verifyingRef.current = false;
       setHandedOff(false);
-      if (apiErrorReason(err) === MFA_SESSION_INVALID_REASON) {
-        // The first step is spent or gone: no code can pass here any more, so start over.
-        clearMfaHandoff();
-        notify.error(t(AUTH_KEYS.mfa.errors.sessionExpired));
-        await navigate({ to: '/login', replace: true });
-        return;
-      }
       setValue('code', '');
       if (!useRecovery) startCodeShake();
-      setApiError(mfaErrorMessage(err, useRecovery));
+      setApiError(mfaErrorMessage(err));
     }
   };
 
-  if (!mfaToken) {
+  // Not once the ticket has done its work: this screen is on its way out, not expired.
+  if (!mfaToken && !handedOff) {
     return (
       <div className="flex flex-col gap-5" data-testid={MFA_TEST_IDS.form}>
         <PublicCardHeader
@@ -217,6 +244,13 @@ export function MfaForm() {
               />
             )}
           </DrawerField>
+
+          {/* The code is captcha-gated like the sign-in's: a challenge appears above its button. */}
+          <CaptchaSlot
+            active={challengeFor === MFA_CHALLENGE_KEY}
+            testId={MFA_TEST_IDS.captchaSlot}
+            className="empty:hidden"
+          />
 
           <div>
             {/* `isLoading`, not just `disabled`: the shared Button renders the

@@ -1,7 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setTurnstileToken } from '@/shared/auth/captcha/turnstile-token-store.ts';
+import {
+  setTurnstileFailed,
+  setTurnstileResetHandler,
+  setTurnstileToken,
+} from '@/shared/auth/captcha/turnstile-token-store.ts';
 
 import { useCaptchaIntent } from './useCaptchaIntent.ts';
 
@@ -16,7 +20,12 @@ vi.mock('@/shared/auth/captcha/captcha-config.ts', () => ({
  * token exists, and the challenge really is anchored to the control that asked.
  */
 describe('useCaptchaIntent', () => {
+  const onRefused = vi.fn();
+
   beforeEach(() => {
+    onRefused.mockReset();
+    setTurnstileFailed(false);
+    setTurnstileResetHandler(undefined);
     gateActive.value = true;
     setTurnstileToken(undefined);
   });
@@ -30,7 +39,7 @@ describe('useCaptchaIntent', () => {
     setTurnstileToken('tok');
     const { result } = renderHook(() => useCaptchaIntent());
 
-    await expect(result.current.ensureToken('email-send')).resolves.toBe(true);
+    await expect(result.current.ensureToken('email-send', onRefused)).resolves.toBe(true);
     expect(result.current.challengeFor).toBeNull();
   });
 
@@ -38,7 +47,7 @@ describe('useCaptchaIntent', () => {
     gateActive.value = false;
     const { result } = renderHook(() => useCaptchaIntent());
 
-    await expect(result.current.ensureToken('email-send')).resolves.toBe(true);
+    await expect(result.current.ensureToken('email-send', onRefused)).resolves.toBe(true);
     expect(result.current.challengeFor).toBeNull();
   });
 
@@ -48,7 +57,7 @@ describe('useCaptchaIntent', () => {
 
     let settled: boolean | undefined;
     act(() => {
-      void result.current.ensureToken('email-send').then((value) => {
+      void result.current.ensureToken('email-send', onRefused).then((value) => {
         settled = value;
       });
     });
@@ -62,7 +71,7 @@ describe('useCaptchaIntent', () => {
 
     let settled: boolean | undefined;
     act(() => {
-      void result.current.ensureToken('email-verify').then((value) => {
+      void result.current.ensureToken('email-verify', onRefused).then((value) => {
         settled = value;
       });
     });
@@ -80,7 +89,7 @@ describe('useCaptchaIntent', () => {
 
     let settled: boolean | undefined;
     act(() => {
-      void result.current.ensureToken('email-send').then((value) => {
+      void result.current.ensureToken('email-send', onRefused).then((value) => {
         settled = value;
       });
     });
@@ -92,6 +101,9 @@ describe('useCaptchaIntent', () => {
 
     expect(settled).toBe(false);
     expect(result.current.challengeFor).toBeNull();
+    expect(onRefused).toHaveBeenCalledWith(
+      'The safety check was not finished. Press the button again.',
+    );
   });
 
   // Two clicks race the same single-use token; the loser would clear the
@@ -100,11 +112,49 @@ describe('useCaptchaIntent', () => {
     const { result } = renderHook(() => useCaptchaIntent());
 
     act(() => {
-      void result.current.ensureToken('email-send');
+      void result.current.ensureToken('email-send', onRefused);
     });
     await waitFor(() => expect(result.current.challengeFor).toBe('email-send'));
 
-    await expect(result.current.ensureToken('email-verify')).resolves.toBe(false);
+    await expect(result.current.ensureToken('email-verify', onRefused)).resolves.toBe(
+      false,
+    );
     expect(result.current.challengeFor).toBe('email-send');
+  });
+
+  // Bug 44: an ad blocker or a firewall stopped the check, and the button spun for two minutes.
+  it('stops at once with a message when the check cannot load', async () => {
+    const { result } = renderHook(() => useCaptchaIntent());
+    let settled: Promise<boolean> | undefined;
+    act(() => {
+      settled = result.current.ensureToken('email-send', onRefused);
+    });
+    await act(async () => {
+      setTurnstileFailed(true);
+      await settled;
+    });
+    await expect(settled).resolves.toBe(false);
+    expect(onRefused).toHaveBeenCalledWith(
+      expect.stringMatching(/^The safety check could not load\./),
+    );
+    expect(result.current.challengeFor).toBeNull();
+  });
+
+  it('tries a failed check again on the next press, and goes on once it passes', async () => {
+    const reset = vi.fn();
+    setTurnstileResetHandler(reset);
+    setTurnstileFailed(true);
+    const { result } = renderHook(() => useCaptchaIntent());
+    let settled: Promise<boolean> | undefined;
+    act(() => {
+      settled = result.current.ensureToken('email-send', onRefused);
+    });
+    expect(reset).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      setTurnstileToken('solved');
+      await settled;
+    });
+    await expect(settled).resolves.toBe(true);
+    expect(onRefused).not.toHaveBeenCalled();
   });
 });
