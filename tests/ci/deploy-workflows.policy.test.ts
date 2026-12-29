@@ -47,6 +47,7 @@ describe('deploy workflows policy', () => {
       /"\$DEPLOY_ID_INPUT" =~ (\S+) \]\]/.exec(workflow('rollback-deploy.yml'))?.[1] ??
         '$^',
     );
+    // pragma: allowlist nextline secret — a made-up deploy id
     expect(accepted.test('65f0c1d2e3a4b5c6d7e8f901')).toBe(true);
     for (const value of ['../sites', '65f0c1d2', '65f0c1d2e3a4b5c6d7e8f901/x'])
       expect(accepted.test(value), value).toBe(false);
