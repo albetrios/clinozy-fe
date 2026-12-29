@@ -13,7 +13,7 @@ import {
 } from '@/lib/app-splash.ts';
 import { zonedClockParts } from '@/lib/i18n/format.ts';
 import { cn } from '@/lib/utils.ts';
-import { APP_TIME_ZONE } from '@/shared/api/app/app-time.ts';
+import { APP_TIME_ZONE } from '@/shared/api/app/app-time-zone.ts';
 import { greetingFor } from '@/shared/app/app-greeting.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';

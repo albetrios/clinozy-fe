@@ -41,7 +41,7 @@ import {
 } from '@/lib/i18n/intl-config.ts';
 import { cancelLocaleTransition, preloadLocaleIdle } from '@/lib/i18n/load-namespace.ts';
 import { DEFAULT_LOCALE, type I18nLocale, isI18nLocale } from '@/lib/i18n/locales.ts';
-import { APP_TIME_ZONE } from '@/shared/api/app/app-time.ts';
+import { APP_TIME_ZONE } from '@/shared/api/app/app-time-zone.ts';
 
 interface LocaleStore {
   isLocaleReady: boolean;
