@@ -8907,6 +8907,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         }[];
@@ -9027,6 +9029,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -9112,6 +9116,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -9262,6 +9268,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -10008,6 +10016,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -10092,6 +10102,8 @@ export interface operations {
                             referral_source?: "patient" | "doctor" | "instagram" | "google" | "walk_in" | "other" | null;
                             referred_by_contact_id?: string | null;
                             referred_by_name?: string | null;
+                            removed_patient_id?: string | null;
+                            removed_patient_number?: number | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
