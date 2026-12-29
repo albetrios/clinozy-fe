@@ -128,6 +128,12 @@ describe('the New lead form', () => {
     ).toBeNull();
   });
 
+  it('sends nothing while a second number is not a full mobile — it is never left out', () => {
+    const form = newLeadForm({ name: 'Riya', phone: '+919825011241' }, null);
+    const phones = [...form.contact.phones, { digits: '90990', whatsapp: true }];
+    expect(newLeadInputOf({ ...form, contact: { ...form.contact, phones } })).toBeNull();
+  });
+
   it('sends a picked person by their contact id, and the lead’s fields', () => {
     const form = {
       ...withPickedContact(newLeadForm({}, ME), PATIENT),
@@ -155,7 +161,7 @@ describe('the New lead form', () => {
       contact: {
         ...typed.contact,
         lastName: '  ',
-        instagram: [' @priya ', ''],
+        instagram: [{ handle: ' @priya ' }, { handle: '' }],
         preferences: ['no_calls'],
       },
     };

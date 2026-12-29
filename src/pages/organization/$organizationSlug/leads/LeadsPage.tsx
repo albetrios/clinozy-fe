@@ -270,6 +270,8 @@ export function LeadsPage() {
         const mine = viewerId !== null && lead.ownerId === viewerId;
         return (
           <LeadDrawer
+            // One lead's drawer: another lead starts its own, no form of the last person over it.
+            key={lead.id}
             lead={lead}
             members={state.members}
             team={team}

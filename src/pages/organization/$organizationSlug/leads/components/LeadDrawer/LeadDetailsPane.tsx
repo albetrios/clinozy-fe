@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { copyText } from '@/lib/sensitive-clipboard.ts';
 import { cn } from '@/lib/utils.ts';
-import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
@@ -14,17 +12,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/shared/components/ui/tooltip.tsx';
-import {
-  CONTACT_EDITOR_KEYS,
-  CONTACT_EDITOR_NS,
-  ContactEditor,
-  type ContactEditorValue,
-  contactFieldsOf,
-  contactValueOf,
-} from '@/shared/forms/ContactEditor/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
-import { useContact, useUpdateContact } from '@/shared/hooks/useContacts/index.ts';
+import { useContact } from '@/shared/hooks/useContacts/index.ts';
 import {
   useDeleteLead,
   useOpenLeadTasks,
@@ -58,8 +48,8 @@ export interface LeadDetailsBodyProps {
   team: ReadonlyMap<string, DirectoryMember>;
   people: Omit<LeadPeopleFieldProps, 'ownerId' | 'involvedIds' | 'members'>;
   canEdit: boolean;
-  /** May edit the person (`contact:update`) — the contact card's "Edit contact". */
-  canEditContact: boolean;
+  /** The contact card's "Edit contact" — absent without `contact:update`, or before the read. */
+  onEditContact?: () => void;
   /** The contact card's and the contact editor's band actions. */
   contactActions?: ContactCardActions;
   /** Progress's booking — the step that books and the booking still to happen (clinozy-be L11). */
@@ -142,70 +132,35 @@ export function LeadTitleChips({ lead }: { lead: LeadRecord }) {
 }
 
 /**
- * The person's strip over the cards, and "Edit contact" (its contact card's
- * pencil) opening the contact editor on the person (`GET /app/contacts/:contact_id`):
- * Done saves them with the read's `updated_at` — "Contact updated · applies
- * everywhere" — unless the first name or the primary mobile is missing. Their
- * every number and handle shows on the card once the contact is read.
+ * The person's strip over the cards. "Edit contact" (its contact card's pencil) opens the contact
+ * editor the drawer holds. Their every number and handle shows on the card once the contact is read.
  */
 function LeadPerson({
   lead,
   team,
-  canEdit,
+  onEditContact,
   actions,
 }: {
   lead: LeadRecord;
   team: ReadonlyMap<string, DirectoryMember>;
-  canEdit: boolean;
+  onEditContact?: () => void;
   actions: ContactCardActions;
 }) {
-  const { t } = useTranslation(LEADS_NS);
   const { t: tApp } = useTranslation(APP_NS);
-  const { t: tEditor } = useTranslation(CONTACT_EDITOR_NS);
-  const [editing, setEditing] = useState(false);
   const contact = useContact(lead.contactId).data;
-  const save = useUpdateContact({
-    successMessage: tEditor(CONTACT_EDITOR_KEYS.updated),
-  });
-  const done = (value: ContactEditorValue) => {
-    const fields = contactFieldsOf(value);
-    if (!(contact && fields.firstName && fields.phones.length > 0)) {
-      notify.warning(t(LEADS_KEYS.newLead.toasts.missing));
-      return;
-    }
-    setEditing(false);
-    save.mutate({ contact, fields });
-  };
   return (
-    <>
-      <LeadContactStrip
-        card={leadContactCardData(
-          lead,
-          team,
-          { source: (source) => tApp(APP_KEYS.leads.sources[source]) },
-          contact,
-        )}
-        name={lead.name}
-        phone={lead.phone}
-        {...actions}
-        onEditContact={canEdit && contact ? () => setEditing(true) : undefined}
-      />
-      {contact ? (
-        <ContactEditor
-          open={editing}
-          value={contactValueOf(contact)}
-          record={{
-            kind: lead.patientId ? 'patient' : 'lead',
-            displayId: displayId.lead(lead.leadNumber),
-          }}
-          onOpenPatientFile={actions.onOpenPatientFile}
-          onNewLead={actions.onNewLead}
-          onNewAppointment={actions.onNewAppointment}
-          onDone={done}
-          onClose={() => setEditing(false)}
-        />
-      ) : null}
-    </>
+    <LeadContactStrip
+      card={leadContactCardData(
+        lead,
+        team,
+        { source: (source) => tApp(APP_KEYS.leads.sources[source]) },
+        contact,
+      )}
+      name={lead.name}
+      phone={lead.phone}
+      {...actions}
+      onEditContact={onEditContact}
+    />
   );
 }
 
@@ -380,7 +335,7 @@ export function LeadDetailsBody({
   team,
   people,
   canEdit,
-  canEditContact,
+  onEditContact,
   contactActions = {},
   booking = {},
   progress,
@@ -396,7 +351,7 @@ export function LeadDetailsBody({
       <LeadPerson
         lead={lead}
         team={team}
-        canEdit={canEditContact}
+        onEditContact={onEditContact}
         actions={contactActions}
       />
       <LeadCard label={t(LEADS_KEYS.drawer.cards.details)} number={1} done={detailsDone}>

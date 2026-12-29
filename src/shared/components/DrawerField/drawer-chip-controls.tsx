@@ -38,6 +38,8 @@ interface DrawerChipsBaseProps<T extends string> {
   /** A control that flows on after the chips, in the same wrapping row ("+ Custom"). */
   trailing?: ReactNode;
   disabled?: boolean;
+  /** The id of a line under the row that describes it. */
+  describedBy?: string;
   /** Base test id; each chip is `<testId>-<value>`. */
   testId?: string;
   className?: string;
@@ -159,6 +161,7 @@ export function DrawerChips<T extends string>(props: DrawerChipsProps<T>) {
     variant = 'tone',
     trailing,
     disabled,
+    describedBy,
     testId,
     className,
   } = props;
@@ -179,6 +182,7 @@ export function DrawerChips<T extends string>(props: DrawerChipsProps<T>) {
     <fieldset
       aria-label={labelledBy ? undefined : label}
       aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
       data-testid={testId}
       className={cn(
         'm-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0',
