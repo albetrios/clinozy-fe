@@ -23,6 +23,14 @@ export const RECORD_DRAWER_PANEL_CLASS =
   'w-full gap-0 border-s-0 outline-none max-md:shadow-none sm:max-w-none data-[state=open]:animate-drawer-in data-[state=closed]:animate-none';
 
 /**
+ * All a drawer (or a confirm) shows between its title and its buttons: no box of its own on a
+ * window of a usual height, the one scrolling region on a low one (`low:`, a phone on its side) —
+ * by CSS alone, so turning the phone never remounts a field.
+ */
+export const LOW_WINDOW_SCROLL_CLASS =
+  'contents low:flex low:min-h-0 low:flex-1 low:flex-col low:overflow-x-hidden low:overflow-y-auto';
+
+/**
  * Where the floating × sits and how it is drawn, per `closeStyle`: the record
  * drawers' 14px outside the edge, `rounded-xl`, no border (`_patterns.md:30`);
  * the form drawers' 10px outside, `rounded-lg` with a hairline (H:2742).

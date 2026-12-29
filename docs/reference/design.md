@@ -173,6 +173,14 @@ on its surface, in both modes.
   (2560px)**. Use them wherever a layout would otherwise stop growing — the
   content column, the auth hero's type and padding, large overlays. At the
   other end:
+  - **`low:` is a window too low to keep strips fixed** — `max-height: 30rem`
+    (480px), declared in `index.css`: a phone on its side (360–430px high) or a
+    laptop zoomed to 200% (about 325px). By height alone; no upright phone is one
+    (the smallest is 568px). There a drawer keeps only its title and its buttons
+    fixed: badges, band, Quick fill, strips and body scroll as one region
+    (`LOW_WINDOW_SCROLL_CLASS`, `RecordDrawer`), and a confirm's body scrolls the
+    same way (`ConfirmPanel`). CSS alone does it, so turning the phone remounts
+    nothing. A new fixed strip in a drawer goes inside that region.
   - **There is no sidebar on any viewport.** The app's one shell is the section
     bar (`AppLayoutSectionBar.tsx`, `shell.md`): a single header holds the nav —
     All sections and the pinned tabs from `md`, the section chip on a phone.
@@ -200,7 +208,9 @@ on its surface, in both modes.
   - **The end corner belongs to the Report a bug trigger and the edge handles.** A
     new floating surface takes the bottom-_start_ corner (`start-*`, so it
     mirrors under RTL) — see `ConsentBanner`. The clinic bottom stack is the
-    designed exception: a floating "New" (phone) and the upload tray (every
+    designed exception: a floating "New" (phone; not in Appointments' Month,
+    where it sits beside the view tabs because the board fills the screen, and
+    the trigger stays away from the last days) and the upload tray (every
     width) claim the bottom-end corner while they show, and the trigger steps
     aside for them in `index.css`. That corner is also where every drawer and
     dialog puts its footer, so while a modal is open the upload tray steps

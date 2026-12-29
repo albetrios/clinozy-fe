@@ -86,12 +86,14 @@ vi.mock('@/shared/components/ChatColumn/index.ts', async (importOriginal) => {
       person,
       lead,
       canSend,
+      isContactPending,
       onSent,
       onBookAppointment,
     }: {
       person: { contactId: string };
       lead?: { leadId: string };
       canSend?: boolean;
+      isContactPending?: boolean;
       onSent?: () => void;
       onBookAppointment?: (booking: { reason: string | null }) => void;
     }) =>
@@ -102,6 +104,7 @@ vi.mock('@/shared/components/ChatColumn/index.ts', async (importOriginal) => {
           'data-contact': person.contactId,
           'data-lead': lead?.leadId ?? 'none',
           'data-can-send': String(canSend ?? true),
+          'data-contact-pending': String(isContactPending ?? false),
         },
         createElement('button', { type: 'button', onClick: onSent }, 'Send'),
         onBookAppointment
@@ -292,6 +295,9 @@ beforeEach(() => {
   for (const mock of Object.values(notifyMock)) mock.mockReset();
   refreshAfterRules.mockReset();
   vi.mocked(useContact).mockClear();
+  vi.mocked(useContact).mockReturnValue({ data: undefined } as ReturnType<
+    typeof useContact
+  >);
   vi.mocked(deleteTask).mockReset();
   vi.mocked(restoreTask).mockReset();
   signInTestMember();
@@ -365,6 +371,18 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
       note: 'Wants Saturday',
       now: NOW,
     });
+  });
+
+  it('measures its columns again when the phone is turned past md', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const { drawer } = await openDrawer(replyDetail());
+    vi.stubGlobal('innerWidth', 844);
+    act(() => void window.dispatchEvent(new Event('resize')));
+    // 844: 804 = 411 + 393 (`taskDrawerColumns`).
+    await waitFor(() =>
+      expect(drawer.style.getPropertyValue('--drawer-panel-width')).toBe('804px'),
+    );
+    vi.unstubAllGlobals();
   });
 
   it('holds the outcomes while a write is in flight', async () => {
@@ -531,6 +549,28 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
 
   // QA-07's pattern: a member who reads the stream but may not write it had a composer the server
   // refused.
+  it('tells the chat the person’s details are on their way, read, or not readable (bug 22)', async () => {
+    const answer = (isFetched: boolean) =>
+      vi
+        .mocked(useContact)
+        .mockReturnValue({ data: undefined, isFetched } as ReturnType<typeof useContact>);
+    const pending = () =>
+      screen.getByTestId('chat-column-stub').getAttribute('data-contact-pending');
+    answer(false);
+    const { rerender } = await openDrawer(replyDetail());
+    expect(pending()).toBe('true');
+    // The read failed.
+    answer(true);
+    rerender(replyDetail());
+    expect(pending()).toBe('false');
+    // A role without contact:read: nothing is asked, so nothing is on its way.
+    answer(false);
+    member.codes = OWNER_CODES.filter((code) => code !== 'contact:read');
+    rerender(replyDetail());
+    expect(pending()).toBe('false');
+    expect(useContact).toHaveBeenLastCalledWith(undefined);
+  });
+
   it('reads the chat without a composer for a member who may not write it', async () => {
     member.codes = OWNER_CODES.filter((code) => code !== 'contact_activity:create');
     await openDrawer(replyDetail());

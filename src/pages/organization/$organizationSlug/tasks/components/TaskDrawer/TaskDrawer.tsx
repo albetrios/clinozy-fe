@@ -15,6 +15,7 @@ import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useRefreshTasksAfterRules } from '@/shared/hooks/useTasks/index.ts';
+import { useViewportWidth } from '@/shared/hooks/useViewportWidth/index.ts';
 import { useDevicePrefsStore } from '@/shared/store/useDevicePrefsStore/index.ts';
 
 import type { TaskActions } from '../../hooks/useTaskActions/index.ts';
@@ -234,9 +235,8 @@ export function TaskDrawer({
 }: TaskDrawerProps) {
   const { t } = useTranslation(TASKS_NS);
   const leadChatWidth = useDevicePrefsStore((state) => state.leadChatWidth);
-  const [viewportWidth] = useState(() =>
-    typeof window === 'undefined' ? 1440 : window.innerWidth,
-  );
+  // Live: a phone turned past `md` makes room for both columns.
+  const viewportWidth = useViewportWidth();
   const [note, setNote] = useState('');
   const [deleting, setDeleting] = useState(false);
   const refreshAfterRules = useRefreshTasksAfterRules();

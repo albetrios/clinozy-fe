@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
@@ -835,6 +835,108 @@ describe('RecordDrawer — the other drawers’ slots (task, Day close, contact 
     expect(screen.queryByText('the details')).toBeNull();
     // The form's footer belongs to the form pane.
     expect(screen.queryByTestId('pt-footer')).toBeNull();
+  });
+});
+
+describe('RecordDrawer — a low window (a phone on its side, a laptop at 200%)', () => {
+  const strips: HarnessProps = {
+    badges: [{ id: 'bill', label: 'Bill ₹324' }],
+    band: <p>band</p>,
+    quickFill: [{ id: 'walk-in', label: 'Walk-in', onSelect: vi.fn() }],
+    headerStrip: <p>type switch</p>,
+    footerStrip: <p>totals</p>,
+    children: <p>fields</p>,
+  };
+
+  it('scrolls everything between the title and the buttons as one region', async () => {
+    const { drawer } = await openDrawer(strips);
+    const region = within(drawer).getByTestId('pt-scroll');
+    for (const part of [
+      'pt-badges',
+      'pt-quick-fill',
+      'pt-header-strip',
+      'pt-body',
+      'pt-footer-strip',
+    ]) {
+      expect(region).toContainElement(within(drawer).getByTestId(part));
+    }
+    expect(region).toContainElement(within(drawer).getByText('band'));
+    expect(region).not.toContainElement(within(drawer).getByTestId('pt-title'));
+    expect(region).not.toContainElement(within(drawer).getByTestId('pt-footer'));
+  });
+
+  it('changes nothing on any other window: no box of its own until the window is low', async () => {
+    const { drawer } = await openDrawer(strips);
+    expect(within(drawer).getByTestId('pt-scroll')).toHaveClass(
+      'contents',
+      'low:flex',
+      'low:flex-1',
+      'low:min-h-0',
+      'low:overflow-y-auto',
+    );
+    const body = within(drawer).getByTestId('pt-body');
+    expect(body).toHaveClass('flex-1', 'overflow-y-auto');
+    // Low: the body gives its scrolling up and stands at its full height.
+    expect(body).toHaveClass('low:flex-[1_0_auto]', 'low:overflow-visible');
+  });
+
+  it('keeps the phone’s pane switch and the column in the region too', async () => {
+    viewport.tier = 'phone';
+    const { drawer } = await openDrawer({
+      ...strips,
+      aside: {
+        width: 420,
+        content: <p>the chat</p>,
+        panes: {
+          label: 'Lead panels',
+          form: { id: 'details', label: 'Details' },
+          aside: { id: 'chat', label: 'Chat' },
+          testIdPrefix: 'pt-panes',
+          value: 'aside',
+          onValueChange: vi.fn(),
+        },
+      },
+    });
+    const region = within(drawer).getByTestId('pt-scroll');
+    expect(region).toContainElement(within(drawer).getByTestId('pt-panes-tabs'));
+    expect(region).toContainElement(within(drawer).getByTestId('pt-aside'));
+  });
+
+  it('lets the column beside the form scroll as a whole', async () => {
+    const { drawer } = await openDrawer({
+      aside: { width: 420, content: <p>the chat</p> },
+    });
+    expect(within(drawer).getByTestId('pt-aside')).toHaveClass('low:overflow-y-auto');
+  });
+
+  it('keeps the same field, its text and its focus when a turn brings the column in', async () => {
+    /** Turning the phone: the tier changes and the drawer draws again. */
+    const turned = new EventTarget();
+    function Turning() {
+      const [, setTurns] = useState(0);
+      useEffect(() => {
+        const draw = () => setTurns((count) => count + 1);
+        turned.addEventListener('turn', draw);
+        return () => turned.removeEventListener('turn', draw);
+      }, []);
+      return (
+        <Harness startOpen aside={{ width: 420, content: <p>the chat</p> }}>
+          <input aria-label="Note" />
+        </Harness>
+      );
+    }
+    viewport.tier = 'phone';
+    renderWithProviders(<Turning />);
+    const note = await screen.findByLabelText('Note');
+    await user().type(note, 'Half a note');
+    for (const tier of ['tablet', 'phone'] as const) {
+      viewport.tier = tier;
+      act(() => void turned.dispatchEvent(new Event('turn')));
+      expect(screen.queryAllByText('the chat')).toHaveLength(tier === 'phone' ? 0 : 1);
+      expect(screen.getByLabelText('Note')).toBe(note);
+      expect(note).toHaveValue('Half a note');
+      expect(note).toHaveFocus();
+    }
   });
 });
 

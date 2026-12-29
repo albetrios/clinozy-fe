@@ -5,6 +5,7 @@ import {
   type RefObject,
   useCallback,
   useImperativeHandle,
+  useRef,
   useState,
 } from 'react';
 
@@ -34,12 +35,14 @@ import type { AppIcon } from '@/shared/icons/index.ts';
 
 import { RECORD_DRAWER_TEST_ID } from './record-drawer.constants.ts';
 import {
+  LOW_WINDOW_SCROLL_CLASS,
   RECORD_DRAWER_OVERLAY_CLASS,
   RECORD_DRAWER_PANEL_CLASS,
   RecordDrawerClose,
 } from './record-drawer-chrome.tsx';
 import { useDrawerTitleFocus } from './record-drawer-focus.ts';
 import { DrawerItemsContext, withMountedItems } from './record-drawer-items.ts';
+import { useFocusInViewOnTurn } from './record-drawer-low-window.ts';
 import { pressDrawerPrimary } from './record-drawer-save-shortcut.ts';
 import {
   DRAWER_WIDTH_CLASS,
@@ -124,6 +127,7 @@ export interface RecordDrawerProps {
   /**
    * A band under the header, edge to edge, that stays put while the body
    * scrolls — the contact editor's tinted band (H:1967). The caller draws it.
+   * On a low window it scrolls along, like every strip.
    */
   band?: ReactNode;
   /**
@@ -484,7 +488,11 @@ function panelStyle(
   } as CSSProperties;
 }
 
-/** The drawer's content: the form alone, or the form and the column at its inline end. */
+/**
+ * The drawer's content: the form alone, or the form and the column at its inline end. The form's
+ * box is always there, without one of its own while it is alone (`contents`): a phone turned past
+ * `md` brings the column in and the form keeps its fields, their text and the focus.
+ */
 function DrawerColumns({
   main,
   aside,
@@ -494,21 +502,30 @@ function DrawerColumns({
   aside: ReactNode | undefined;
   testId: string;
 }) {
-  if (aside === undefined) return main;
+  const split = aside !== undefined;
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_var(--drawer-aside-width)]">
+    <div
+      className={
+        split
+          ? 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_var(--drawer-aside-width)]'
+          : 'contents'
+      }
+    >
       <div
-        data-testid={`${testId}-main`}
-        className="flex min-h-0 min-w-0 flex-col border-e"
+        data-testid={split ? `${testId}-main` : undefined}
+        className={split ? 'flex min-h-0 min-w-0 flex-col border-e' : 'contents'}
       >
         {main}
       </div>
-      <div
-        data-testid={`${testId}-aside`}
-        className="relative flex min-h-0 min-w-0 flex-col"
-      >
-        {aside}
-      </div>
+      {split ? (
+        <div
+          data-testid={`${testId}-aside`}
+          // Low: what of the column cannot shrink into the window scrolls as a whole.
+          className="low:overflow-y-auto relative flex min-h-0 min-w-0 flex-col"
+        >
+          {aside}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -531,35 +548,47 @@ function DrawerStrip({
   );
 }
 
-/** The drawer's top: the header, its badges, the band and the phone's pane switch. */
+/** The drawer's title header, from the drawer's own props. */
 function DrawerTop({
   props,
   testId,
   titleRef,
   close,
-  panes,
 }: {
   props: RecordDrawerProps;
   testId: string;
   titleRef: Ref<HTMLHeadingElement>;
   close: ReactNode;
+}) {
+  return (
+    <DrawerHeader
+      title={props.title}
+      tag={props.tag}
+      titleEnd={props.titleEnd}
+      start={props.headerStart}
+      end={props.headerEnd}
+      sub={props.sub}
+      hideSubOnPhone={props.hideSubOnPhone ?? false}
+      large={props.largeTitle ?? false}
+      titleRef={titleRef}
+      testId={testId}
+      close={close}
+    />
+  );
+}
+
+/** Under the header: its badges, the band and the phone's pane switch. */
+function DrawerStrips({
+  props,
+  testId,
+  panes,
+}: {
+  props: RecordDrawerProps;
+  testId: string;
   panes: RecordDrawerPanes | undefined;
 }) {
   return (
     <>
-      <DrawerHeader
-        title={props.title}
-        tag={props.tag}
-        titleEnd={props.titleEnd}
-        start={props.headerStart}
-        end={props.headerEnd}
-        sub={props.sub}
-        hideSubOnPhone={props.hideSubOnPhone ?? false}
-        large={props.largeTitle ?? false}
-        titleRef={titleRef}
-        testId={testId}
-        close={close}
-      />
       <DrawerBadges badges={props.badges ?? []} testId={testId} />
       {props.band ? <div className="shrink-0">{props.band}</div> : null}
       {panes ? <DrawerPaneSwitch panes={panes} /> : null}
@@ -567,7 +596,7 @@ function DrawerTop({
   );
 }
 
-/** The form pane: Quick fill, the strips, the body (content, then the steps) and the footer. */
+/** The form pane: Quick fill, the strips and the body (content, then the steps). */
 function DrawerForm({
   props,
   testId,
@@ -575,9 +604,6 @@ function DrawerForm({
   onStepChange,
   revealMissing,
   markItems,
-  onDismiss,
-  onSave,
-  onSaveAndAdd,
 }: {
   props: RecordDrawerProps;
   testId: string;
@@ -585,9 +611,6 @@ function DrawerForm({
   onStepChange: (stepId: string) => void;
   revealMissing: boolean;
   markItems: () => void;
-  onDismiss: () => void;
-  onSave?: () => void;
-  onSaveAndAdd?: () => void;
 }) {
   return (
     <>
@@ -605,6 +628,8 @@ function DrawerForm({
         data-testid={`${testId}-body`}
         className={cn(
           'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto',
+          // Low: its full height in the drawer's one scrolling region, no scroller of its own.
+          'low:flex-[1_0_auto] low:overflow-visible',
           !props.flushBody && 'gap-3 p-(--drawer-body-pad)',
           props.bodyClassName,
         )}
@@ -624,35 +649,54 @@ function DrawerForm({
       </div>
 
       <DrawerStrip testId={`${testId}-footer-strip`}>{props.footerStrip}</DrawerStrip>
-      {props.hideFooter ? null : (
-        <DrawerFooter
-          start={props.footerStart}
-          summary={props.summary}
-          readOnly={props.readOnly}
-          doneLabel={props.doneLabel}
-          stacked={props.stacked}
-          onDismiss={props.onDismiss ?? onDismiss}
-          dismissLabel={props.dismissLabel}
-          saveLabel={props.saveLabel}
-          savingLabel={props.savingLabel}
-          onSave={onSave}
-          saveFormId={props.saveFormId}
-          saveState={props.saveState}
-          saveDisabled={props.saveDisabled}
-          saveIncomplete={props.saveIncomplete}
-          compact={props.compactFooter}
-          saveAndAddLabel={props.saveAndAddLabel}
-          onSaveAndAdd={onSaveAndAdd}
-          deleteLabel={props.deleteLabel}
-          onDelete={props.onDelete}
-          notSavedLabel={props.notSavedLabel}
-          saveTestId={props.saveTestId}
-          deleteTestId={props.deleteTestId}
-          dismissTestId={props.dismissTestId}
-          testId={testId}
-        />
-      )}
     </>
+  );
+}
+
+/** The form pane's footer: the summary and the buttons; none on the column's pane, or without a footer. */
+function DrawerActions({
+  props,
+  hidden,
+  testId,
+  onDismiss,
+  onSave,
+  onSaveAndAdd,
+}: {
+  props: RecordDrawerProps;
+  hidden: boolean;
+  testId: string;
+  onDismiss: () => void;
+  onSave?: () => void;
+  onSaveAndAdd?: () => void;
+}) {
+  if (hidden || props.hideFooter) return null;
+  return (
+    <DrawerFooter
+      start={props.footerStart}
+      summary={props.summary}
+      readOnly={props.readOnly}
+      doneLabel={props.doneLabel}
+      stacked={props.stacked}
+      onDismiss={props.onDismiss ?? onDismiss}
+      dismissLabel={props.dismissLabel}
+      saveLabel={props.saveLabel}
+      savingLabel={props.savingLabel}
+      onSave={onSave}
+      saveFormId={props.saveFormId}
+      saveState={props.saveState}
+      saveDisabled={props.saveDisabled}
+      saveIncomplete={props.saveIncomplete}
+      compact={props.compactFooter}
+      saveAndAddLabel={props.saveAndAddLabel}
+      onSaveAndAdd={onSaveAndAdd}
+      deleteLabel={props.deleteLabel}
+      onDelete={props.onDelete}
+      notSavedLabel={props.notSavedLabel}
+      saveTestId={props.saveTestId}
+      deleteTestId={props.deleteTestId}
+      dismissTestId={props.dismissTestId}
+      testId={testId}
+    />
   );
 }
 
@@ -686,8 +730,9 @@ function DrawerPaneSwitch({ panes }: { panes: RecordDrawerPanes }) {
  * line, badges, Quick fill), the body (`children`, then the step cards) and
  * the footer. Every exit — ×, Cancel / Back / Close, backdrop, Esc and the
  * browser Back — asks before discarding a dirty drawer (Q-P1) and is held while
- * a save runs (§26). Focus starts on the title and returns to whatever opened
- * the drawer. Screens supply the fields; stacked children are component state
+ * a save runs (§26). On a low window (the `low` variant: a phone on its side)
+ * only the title and the buttons stay put; all between them scrolls as one
+ * region. Focus starts on the title and returns to whatever opened the drawer. Screens supply the fields; stacked children are component state
  * ({@link RecordDrawerProps.stacked}). A screen that measures its own width
  * (`panelWidth`) can add a column at the inline end from `md` (`aside`) — the
  * appointment form's chat.
@@ -698,6 +743,8 @@ export function RecordDrawer(props: RecordDrawerProps) {
   const { titleRef, onOpenAutoFocus, onCloseAutoFocus } = useDrawerTitleFocus(
     props.initialFocusRef,
   );
+  const regionRef = useRef<HTMLDivElement>(null);
+  useFocusInViewOnTurn(regionRef);
   const [currentStep, selectStep] = useOpenStep(props);
   const [itemsMounted, markItems] = useMountedItems(props.open);
   const { guardDialog, requestClose, attempted, onSave, onSaveAndAdd } = useDrawerActions(
@@ -718,44 +765,48 @@ export function RecordDrawer(props: RecordDrawerProps) {
   const aside = phone ? undefined : props.aside;
   // On a phone a column with panes is the drawer's second pane.
   const panes = phone ? props.aside?.panes : undefined;
-
-  const header = (
-    <DrawerTop
-      props={props}
-      testId={testId}
-      titleRef={titleRef}
-      close={phone ? close('inside') : null}
-      panes={panes}
-    />
-  );
-
-  const form = (
-    <DrawerForm
-      props={props}
-      testId={testId}
-      step={currentStep}
-      onStepChange={selectStep}
-      revealMissing={attempted}
-      markItems={markItems}
-      onDismiss={requestClose}
-      onSave={onSave}
-      onSaveAndAdd={onSaveAndAdd}
-    />
-  );
+  const asidePane = panes?.value === 'aside';
 
   const main = (
     <>
-      {header}
-      {panes?.value === 'aside' ? (
-        <div
-          data-testid={`${testId}-aside`}
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-        >
-          {props.aside?.content}
-        </div>
-      ) : (
-        form
-      )}
+      <DrawerTop
+        props={props}
+        testId={testId}
+        titleRef={titleRef}
+        close={phone ? close('inside') : null}
+      />
+      <div
+        ref={regionRef}
+        data-testid={`${testId}-scroll`}
+        className={LOW_WINDOW_SCROLL_CLASS}
+      >
+        <DrawerStrips props={props} testId={testId} panes={panes} />
+        {asidePane ? (
+          <div
+            data-testid={`${testId}-aside`}
+            className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+          >
+            {props.aside?.content}
+          </div>
+        ) : (
+          <DrawerForm
+            props={props}
+            testId={testId}
+            step={currentStep}
+            onStepChange={selectStep}
+            revealMissing={attempted}
+            markItems={markItems}
+          />
+        )}
+      </div>
+      <DrawerActions
+        props={props}
+        hidden={asidePane}
+        testId={testId}
+        onDismiss={requestClose}
+        onSave={onSave}
+        onSaveAndAdd={onSaveAndAdd}
+      />
     </>
   );
 

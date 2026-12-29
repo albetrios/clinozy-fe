@@ -276,6 +276,8 @@ function SettingsModalBody() {
         title={t(SETTINGS_KEYS.dialog.title)}
         width={SETTINGS_DRAWER_WIDTH}
         flushBody
+        // Low too, the rail and the section keep scrolling on their own: only the title is above.
+        bodyClassName="low:flex-1"
         hideFooter
         testId="settings-modal"
       >
