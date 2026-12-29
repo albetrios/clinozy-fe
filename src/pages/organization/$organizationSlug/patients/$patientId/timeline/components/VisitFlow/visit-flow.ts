@@ -1,9 +1,6 @@
 import type { InvoiceLine, InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
-import {
-  TREATMENT_LIMITS,
-  type TreatmentRecord,
-} from '@/shared/api/app/treatments-contracts.ts';
+import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import type { VisitConsultation } from '@/shared/api/app/visit-consultation.ts';
 import type { TreatmentNextVars } from '@/shared/hooks/useTreatments/index.ts';
 
@@ -200,11 +197,6 @@ export function rememberedSettings(treatment: TreatmentRecord | null): string {
 /** A repeated session as it is sent: its offering and purchase are the save's to find. */
 type TreatmentNextInput = TreatmentNextVars['input'];
 
-/** The session after `last`, as the client numbers one off a package (at most the API's 999). */
-export function nextSessionNumber(last: Pick<TreatmentRecord, 'sessionNumber'>): number {
-  return Math.min(last.sessionNumber + 1, TREATMENT_LIMITS.session.max);
-}
-
 /**
  * "⚡ Repeat" (H:4875): the last session again at this visit, with its settings, areas and team —
  * as its next one; the save puts it on the purchase that pays it (`useCreateNextTreatment`).
@@ -220,7 +212,6 @@ export function repeatedSession(
     doctorId: last.doctorId,
     therapistId: last.therapistId,
     bodyParts: last.bodyParts,
-    sessionNumber: nextSessionNumber(last),
     parameters: { ...last.parameters },
     remark: null,
     aftercareCall: last.aftercareCall,

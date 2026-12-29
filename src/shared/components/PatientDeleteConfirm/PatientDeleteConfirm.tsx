@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
+import { canSpendSession } from '@/shared/api/app/patient-packages-contracts.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
+import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
 import { useDeletePatient, useRestorePatient } from '@/shared/hooks/usePatients/index.ts';
 
 import {
@@ -33,10 +35,25 @@ export interface PatientDeleteConfirmProps {
 }
 
 /**
+ * What the patient bought and has not used: packages and single treatments with a session they can
+ * still have. Nothing while it loads; a failed read says so — the delete goes on either way.
+ */
+function useSessionsWarning(patientId: string | undefined): string | undefined {
+  const { t } = useTranslation(PATIENT_DELETE_NS);
+  const bought = usePatientBoughtOfferings(patientId ?? '', { notifyOnError: false });
+  if (bought.isError) return t(PATIENT_DELETE_KEYS.sessionsUnread);
+  const count = (bought.data ?? [])
+    .filter(canSpendSession)
+    .reduce((sum, row) => sum + row.sessionsLeft, 0);
+  return count > 0 ? t(PATIENT_DELETE_KEYS.sessionsLeft, { count }) : undefined;
+}
+
+/**
  * Delete a patient (KICKOFF §6.5 Delete; `patients.md:151–165`): the shared
  * reason confirm — a panel at the inline end from `md`, a bottom sheet below —
  * titled "Delete this patient?", the record in a grey pill, the schema's
- * `delete_reason` chips. The soft delete is optimistic (the row leaves every
+ * `delete_reason` chips. Sessions they bought and have not used are named first
+ * (they stay with the person, not the file). The soft delete is optimistic (the row leaves every
  * list at once) and "<name> removed" offers Undo for 10s, which restores it
  * (D32, `S:1546`).
  */
@@ -49,6 +66,7 @@ export function PatientDeleteConfirm({
   const { t } = useTranslation(PATIENT_DELETE_NS);
   const remove = useDeletePatient();
   const restore = useRestorePatient();
+  const warning = useSessionsWarning(patient?.id);
   return (
     <ConfirmDialog
       open={patient !== null}
@@ -58,6 +76,7 @@ export function PatientDeleteConfirm({
       title={t(fromFile ? PATIENT_DELETE_KEYS.titleRecord : PATIENT_DELETE_KEYS.title)}
       reason={{
         record: patient ? (patient.record ?? patient.name) : undefined,
+        warning,
         undo: patient
           ? {
               message: t(PATIENT_DELETE_KEYS.removed, { name: patient.name }),

@@ -23,6 +23,7 @@ export {
   type ContactQuickPickFieldProps,
   type ContactQuickPickFieldValue,
 } from './ContactQuickPickField.tsx';
+export type { QuickAddQuestion } from './quick-add-question.ts';
 export {
   contactValueOfDraft,
   findQuickAddMobile,

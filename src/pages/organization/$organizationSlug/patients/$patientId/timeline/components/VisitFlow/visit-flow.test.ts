@@ -8,7 +8,6 @@ import { invoiceRecord } from '@/tests/utils/payments-doubles.ts';
 import {
   isVisitBilled,
   itemsToBill,
-  nextSessionNumber,
   owingInvoices,
   rememberedSettings,
   repeatedSession,
@@ -122,19 +121,11 @@ describe('repeatedSession (H:4875)', () => {
       doctorId: 'mem_nisha0000000000000000',
       therapistId: 'mem_riya00000000000000000',
       bodyParts: ['legs'],
-      sessionNumber: 4,
       parameters: LAST.parameters,
       remark: null,
       aftercareCall: 'in_two_days',
       appointmentId: 'appt_today00000000000000',
     });
-  });
-});
-
-describe('nextSessionNumber', () => {
-  it('is one on, at most the API’s 999', () => {
-    expect(nextSessionNumber({ sessionNumber: 3 })).toBe(4);
-    expect(nextSessionNumber({ sessionNumber: 999 })).toBe(999);
   });
 });
 

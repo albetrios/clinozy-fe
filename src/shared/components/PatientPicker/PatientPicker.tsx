@@ -47,7 +47,8 @@ function pickOf(hit: ContactHit): PatientPick | null {
  * scope): the clinic's patients by name, mobile or contact number — the five last in touch
  * before anything is typed — each as "#3441 · +91 98791 22840" on the sage avatar with the "P";
  * ↵ takes the first. Nobody on file: the add row's quick add registers them (Name and a 10-digit
- * Mobile, `useQuickAddPatient`). Shared by Receive payment and the Invoice drawer.
+ * Mobile, `useQuickAddPatient`) — or, for someone whose file was deleted, offers that one back
+ * first. Shared by Receive payment and the Invoice drawer.
  */
 export function PatientPicker({
   value,
@@ -60,7 +61,7 @@ export function PatientPicker({
 }: PatientPickerProps) {
   const { t } = useTranslation(PATIENT_PICKER_NS);
   const current = usePatient(value ?? undefined);
-  const addPatient = useQuickAddPatient();
+  const addPatient = useQuickAddPatient(onChange);
   const picked = current.data
     ? {
         key: current.data.id,
@@ -99,7 +100,7 @@ export function PatientPicker({
         const patient = pickOf(hit);
         if (patient) onChange(patient);
       }}
-      onQuickAdd={async (draft) => onChange(await addPatient(draft))}
+      onQuickAdd={addPatient}
       testId={testId}
       testIds={{
         search: `${testId}-search`,

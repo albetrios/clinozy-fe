@@ -5,10 +5,7 @@ import {
   organizationCheckInCreate,
   organizationTreatmentEdit,
 } from '@/lib/routes/patient-file-builders.ts';
-import {
-  TREATMENT_LIMITS,
-  type TreatmentRecord,
-} from '@/shared/api/app/treatments-contracts.ts';
+import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { useCreateNextTreatment } from '@/shared/hooks/useTreatments/index.ts';
@@ -60,19 +57,10 @@ export function useTreatmentRowActions({
   const create = useCreateNextTreatment();
   const once = useSingleFlight();
 
-  // The same treatment again now, one session on — on the purchase that pays it,
-  // read as it saves, which then numbers the session (the server's).
+  // The same treatment again now, as the patient's next session of it — on the purchase that
+  // pays it; both the purchase and the number are read as it saves (`useCreateNextTreatment`).
   const copy = (treatment: TreatmentRecord) => {
-    const input = treatmentFieldsOf(
-      {
-        ...treatmentFormOf(treatment),
-        sessionNumber: Math.min(
-          TREATMENT_LIMITS.session.max,
-          treatment.sessionNumber + 1,
-        ),
-      },
-      treatment.name,
-    );
+    const input = treatmentFieldsOf(treatmentFormOf(treatment), treatment.name);
     void once(treatment.id, () =>
       create.mutateAsync(
         { patientId: treatment.patientId, after: treatment, input },
