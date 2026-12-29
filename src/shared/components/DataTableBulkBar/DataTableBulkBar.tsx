@@ -54,6 +54,8 @@ export function DataTableBulkBar<TRow>({
       role="toolbar"
       aria-label={t(TABLE_KEYS.selection.bulkActions)}
       data-surface="light-pinned"
+      // The "Report a bug" trigger steps up for it (index.css).
+      data-slot="bulk-bar"
       data-testid={`${testIdPrefix}-table-bulk-bar`}
       className="animate-bulk-in bg-primary text-primary-foreground flex h-11 [scrollbar-width:none] items-center gap-1 overflow-x-auto ps-3.5 pe-2 whitespace-nowrap"
     >
