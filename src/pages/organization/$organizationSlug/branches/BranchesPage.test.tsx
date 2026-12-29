@@ -250,10 +250,25 @@ describe('the Branches room (users.md:79–95)', () => {
     );
   });
 
-  it('keeps the list and says so when its read fails', async () => {
+  it('says so in the list’s place when its read fails, and reads again', async () => {
     api.fetchBranches.mockRejectedValue(new Error('down'));
     renderBranches();
-    await waitFor(() => expect(notifyMock.error).toHaveBeenCalledTimes(1));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(notifyMock.error).not.toHaveBeenCalled();
+    expect(screen.queryAllByTestId('branches-table-row')).toHaveLength(0);
+
+    api.fetchBranches.mockResolvedValue([ADAJAN]);
+    await userEvent.setup().click(within(alert).getByTestId('retry-button'));
+    await waitFor(() =>
+      expect(screen.queryAllByTestId('branches-table-row')).toHaveLength(1),
+    );
+  });
+
+  it('shows no branch as empty of people when the Team cannot be read', async () => {
+    api.listMembers.mockRejectedValue(new Error('down'));
+    renderBranches();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load data.');
     expect(screen.queryAllByTestId('branches-table-row')).toHaveLength(0);
   });
 

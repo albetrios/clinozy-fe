@@ -196,7 +196,10 @@ export function renderPatientFile(
     history: createMemoryHistory({ initialEntries: [url] }),
   });
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, retryDelay: 1 },
+      mutations: { retry: false },
+    },
   });
   const view = render(
     <QueryClientProvider client={queryClient}>
@@ -269,7 +272,10 @@ export function renderInPatientFile(
     }),
   });
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, retryDelay: 1 },
+      mutations: { retry: false },
+    },
   });
   const view = render(
     <QueryClientProvider client={queryClient}>

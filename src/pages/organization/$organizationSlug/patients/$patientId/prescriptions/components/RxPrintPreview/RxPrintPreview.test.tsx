@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 import { patientRecord } from '@/tests/utils/patient-doubles.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
@@ -42,7 +43,7 @@ describe('RxPrintPreview (S:36; patient-file.md:301–315)', () => {
       <RxPrintPreview prescription={PRESCRIPTION} sheet={SHEET} onClose={onClose} />,
     );
     const preview = await screen.findByTestId('rx-print-preview');
-    expect(preview).toHaveTextContent('Print preview · Prescription #497');
+    expect(preview).toHaveTextContent(`Print preview · Prescription ${lri('#497')}`);
     const sheet = await screen.findByTestId('prescription-print');
     expect(sheet).toHaveTextContent('Sunscreen SPF 50');
     expect(sheet).toHaveTextContent('Priya Shah');

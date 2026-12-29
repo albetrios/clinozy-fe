@@ -61,7 +61,7 @@ export function PatientActivity({
       data-slot={phone ? 'patient-activity' : 'card'}
       data-testid={PATIENT_ACTIVITY_TEST_ID}
       className={cn(
-        'low:overflow-y-auto bg-card flex min-h-0 flex-col overflow-hidden rounded-xl border max-md:rounded-none max-md:border-x-0',
+        'bg-card flex min-h-0 flex-col overflow-hidden rounded-xl border max-md:rounded-none max-md:border-x-0',
         className,
       )}
     >

@@ -21,6 +21,7 @@ vi.mock('@/shared/api/app/credits-api.ts', async (importOriginal) => ({
 
 import { fetchStoreCreditCount, listStoreCredits } from '@/shared/api/app/credits-api.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 import {
   medicalPage,
   supplierCreditRow,
@@ -153,7 +154,7 @@ describe('MedicalCreditsPage', () => {
     );
     await waitFor(() =>
       expect(notifyMock.undo).toHaveBeenCalledWith(
-        'Credit · 026-312 voided',
+        `Credit · ${fsi('026-312')} voided`,
         expect.anything(),
       ),
     );

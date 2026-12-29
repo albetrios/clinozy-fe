@@ -17,6 +17,7 @@ import {
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { resetFormInPlace } from '@/shared/hooks/useEditingRecord/index.ts';
@@ -88,6 +89,8 @@ export interface OfferingCreateDrawerProps extends OfferingDrawerBaseProps {
 export interface OfferingEditDrawerProps extends OfferingDrawerBaseProps {
   mode: 'edit';
   offering: OfferingRecord | undefined;
+  /** The offering could not be read: the reason and "Try again" stand in the form's place. */
+  failure?: LoadFailure | null;
 }
 
 /** Props of {@link OfferingDrawer}. */
@@ -428,6 +431,7 @@ export function OfferingDrawer(props: OfferingDrawerProps) {
         title={t(K.title.edit)}
         sub={t(K.sub)}
         recordLabel={tRoom(OFFERINGS_KEYS.record)}
+        failure={props.failure}
         testId={OFFERING_DRAWER_TEST_ID}
       />
     );

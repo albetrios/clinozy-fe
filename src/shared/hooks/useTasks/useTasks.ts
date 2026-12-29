@@ -180,7 +180,10 @@ export function useTaskWorkerIds() {
   });
 }
 
-/** Every rule's setting — on, handed to Clinozy, and whether Clinozy can (the Rules popover). */
+/**
+ * Every rule's setting — on, handed to Clinozy, and whether Clinozy can. The Rules popover shows
+ * a failed read in place, so it raises no toast.
+ */
 export function useTaskRuleSettings() {
   const organizationId = useOrganizationId();
   return useAppQuery({
@@ -188,6 +191,7 @@ export function useTaskRuleSettings() {
     queryFn: fetchTaskRuleSettings,
     enabled: organizationId !== null,
     staleTime: 5 * 60_000,
+    notifyOnError: false,
   });
 }
 

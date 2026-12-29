@@ -2,7 +2,6 @@ import { useParams } from '@tanstack/react-router';
 import { Fragment, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import {
   organizationPatientPhoto,
   organizationPatientSection,
@@ -32,6 +31,7 @@ import {
 } from '@/shared/hooks/useContactActivities/index.ts';
 import { ClipboardList, Clock } from '@/shared/icons/index.ts';
 
+import { useSectionFailure } from '../../../shared/hooks/useSectionFailure/index.ts';
 import {
   type StaffChip,
   useStaffLookup,
@@ -257,14 +257,14 @@ function ActivityRowView({
  * who may not read the stream (`contact_activity:read`).
  */
 export function ActivityTimeline() {
-  const { t } = useTranslation([TIMELINE_NS, ERRORS_NS]);
+  const { t } = useTranslation(TIMELINE_NS);
   const titleId = useId();
   const listId = useId();
   const heading = useDayHeading();
   const clock = useAppClock();
   const open = useEntryOpen();
   const staff = useStaffLookup();
-  const { file, viewable, masked } = usePatientFileContext();
+  const { patientId, file, viewable, masked } = usePatientFileContext();
   const { reads } = useContactActivityAccess();
   const billing = viewable.includes('invoices');
   const views = activityViews({ billing });
@@ -275,6 +275,10 @@ export function ActivityTimeline() {
     activityViewFilter(active, { billing }),
     { limit: PAGE_SIZE, enabled: reads },
   );
+  const failure = useSectionFailure(stream, {
+    hasRows: stream.entries.length > 0,
+    listId: `patient-activity:${patientId}`,
+  });
   if (!reads) return null;
   const rows = activityRows(stream.entries, clock.dayOf);
 
@@ -307,13 +311,10 @@ export function ActivityTimeline() {
           controls={rows.length > 0 ? listId : undefined}
         />
       </div>
-      {stream.isPending && file ? <SkeletonRows rows={3} label={t(K.title)} /> : null}
-      {stream.isError && rows.length === 0 ? (
-        <RetryError
-          message={t(ERRORS_KEYS.frontend.query.loadFailed, { ns: ERRORS_NS })}
-          onRetry={stream.refetch}
-        />
+      {stream.isPending && !failure && file ? (
+        <SkeletonRows rows={3} label={t(K.title)} />
       ) : null}
+      {failure ? <RetryError {...failure} /> : null}
       {rows.length > 0 ? (
         <div
           id={listId}

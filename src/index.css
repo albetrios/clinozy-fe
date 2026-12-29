@@ -1459,6 +1459,14 @@
 
 /* ── Base layer resets ── */
 @layer base {
+  /* What is typed reads in its own direction, as the cells show it once saved: "5 Lake Road" on
+     an Arabic page, not "Lake Road 5". Aligned with the page; a field with its own `dir` keeps it. */
+  :where(input, textarea):not([dir]) {
+    unicode-bidi: plaintext;
+    text-align: match-parent;
+    text-align: -webkit-match-parent;
+  }
+
   /* Themed scrollbars app-wide — token-driven; replaces native OS chrome in Firefox + WebKit. */
   * {
     @apply border-border;
@@ -1524,6 +1532,17 @@
   [role='checkbox']:not(:disabled):not([data-disabled]),
   summary {
     cursor: pointer;
+  }
+}
+
+/* ── A data line aligned with its page (`fe-rtl-logical-css`) ──
+   A line with its own direction (a phone, an address) keeps its parent's
+   alignment through `[text-align:match-parent]`. Chromium knows the value only
+   by its -webkit- name and drops the standard one, so on a right-to-left page
+   the line sat at the far end of its cell; this gives it the name it knows. */
+@layer utilities {
+  .\[text-align\:match-parent\] {
+    text-align: -webkit-match-parent;
   }
 }
 

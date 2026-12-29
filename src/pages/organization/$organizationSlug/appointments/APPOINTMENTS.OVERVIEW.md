@@ -44,8 +44,10 @@ guards, its cancel view with the contract's reasons — one tap cancels, "Other"
 note in the view itself, asked once — L-64),
 the booking card (hover after 420ms, pinned from the row's eye, a sheet-like popover on a phone)
 and the row click into the drawer. A status move is its own route and optimistic — a check-in's
-toast offers Undo, a cancel's Undo reinstates it; a list that fails to load keeps the last copy and
-toasts Retry (`useListLoadError`). A doctor is the team directory's member (a name, initials and a
+toast offers Undo, a cancel's Undo reinstates it; a read that fails with nothing to show
+— the Agenda, or a Day, Week or Month never read — says why in the rows' or the board's place, with
+"Try again" (`RetryError`); one that fails over its rows keeps them and toasts Retry
+(`useListLoadError`). A day claims no number while its counts are unknown. A doctor is the team directory's member (a name, initials and a
 tone — no role or presence, api-integration M41); every active member is bookable.
 
 The calendars (L-37) read their range (`useCalendarRange` → `fetchAppointmentRange`, the last

@@ -327,10 +327,13 @@ describe('useClinicalLists (GET / POST / DELETE …/clinical-notes)', () => {
   it('says when the notes cannot be read, and Retry reads them again', async () => {
     vi.mocked(listClinicalNotes).mockRejectedValueOnce(new Error('offline'));
     const { result } = renderLists();
-    await waitFor(() => expect(result.current.isError).toBe(true));
+    await waitFor(() =>
+      expect(result.current.failure?.message).toBe('Could not load data.'),
+    );
     expect(result.current.isLoading).toBe(false);
-    act(() => result.current.retry());
-    await waitFor(() => expect(result.current.isError).toBe(false));
+    act(() => result.current.failure?.onRetry?.());
+    await waitFor(() => expect(result.current.failure).toBeNull());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(chipsOf(result.current, 'complaints')).toHaveLength(2);
   });
 });

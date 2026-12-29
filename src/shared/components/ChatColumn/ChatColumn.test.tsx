@@ -297,22 +297,6 @@ describe('the conversation', () => {
 });
 
 describe('no conversation yet', () => {
-  // Bug 25: on a low window the column stands at its full height and its host scrolls it, so Send
-  // is reached; the thread keeps a part of it and hands its scroll on at its ends.
-  it('takes its full height on a low window', async () => {
-    renderChat({ person: ANAYA, contact: ANAYA_CONTACT });
-    expect(screen.getByTestId(ids.root)).toHaveClass(
-      'low:h-auto',
-      'low:shrink-0',
-      'low:overflow-visible',
-    );
-    expect(await screen.findByTestId(ids.thread)).toHaveClass(
-      'low:max-h-48',
-      'low:flex-none',
-      'low:overscroll-auto',
-    );
-  });
-
   it('draws the dashed card with the situational line and three starters', async () => {
     const user = userEvent.setup();
     renderChat({ person: MEHUL, contact: MEHUL_CONTACT });

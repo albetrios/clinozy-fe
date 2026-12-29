@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { authApi } from '@/shared/api/auth-api.ts';
 import {
   listAuthMethods,
@@ -140,7 +141,7 @@ function StepUpFactorFields({
         // Only once a send has actually SUCCEEDED: this line used to appear
         // beside "we couldn't send the code", which cannot both be true.
         <p className="text-muted-foreground text-xs" data-testid="step-up-sent-to">
-          {t(keys.emailCodeSent, { email })}
+          {t(keys.emailCodeSent, { email: isolateText(email, 'ltr') })}
         </p>
       ) : null}
       <Button

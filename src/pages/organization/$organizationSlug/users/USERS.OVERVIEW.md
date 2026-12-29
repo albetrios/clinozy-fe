@@ -22,6 +22,10 @@ Delete on your own row or the owner's: your own row and drawer offer **Leave cli
 `POST /organization/leave`; the row leaves at once, the membership after the 10s Undo, then the
 session context is dropped and you land on your clinics (`/organization`).
 
+A Team that cannot be read says why inside the table, with "Try again" (`RetryError`; over rows
+already on screen, the list toast); Roles & access says it across its card when the roles or the
+Team cannot be read, and the drawer when the member or the roles cannot.
+
 It is the single members surface (D17): where the room is open to the member, Settings › Members
 and Settings › Roles render a link here (`shared/components/SettingsModal/organization/UsersRoomLink.tsx`) instead
 of their panels. Each Settings capability has its place: invite → "New user"; resend / cancel an
@@ -50,7 +54,7 @@ setup reads (`src/shared/hooks/useHoursFormat/`).
 | `components/UserDrawer/`          | The user drawer: form, read-outs, the two steps' fields and the save (invite or edit, D47).                                                                                                                       |
 | `components/UserDeleteConfirm/`   | "Delete this user?" — the row leaves at once, the membership after the 10s Undo (or the invitation is cancelled). Mounted by the page for the row and the drawer alike, so the window outlives the drawer (L-64). |
 | `hooks/useTeamTable/`             | The Team's columns and table instance (Roles is the phone key column; no Branches column with one open branch).                                                                                                   |
-| `hooks/useUsersDialogRoute/`      | Which drawer the URL opens; refusal and "User not found" back to the Team (or to the role it was opened from).                                                                                                    |
+| `hooks/useUsersDialogRoute/`      | Which drawer the URL opens; refusal and "User not found" back to the Team (or to the role it was opened from) — a Team that could not be read is the drawer's failure, never "not found".                         |
 | `roles/`                          | Roles & access (`/users/roles`) — renders `RolesAccess` for the URL's `role`.                                                                                                                                     |
 | `shared/components/UsersToolbar/` | The room toolbar for every tab.                                                                                                                                                                                   |
 | `shared/components/RolesAccess/`  | Roles & access: the role list, the role page, the matrix, the special permissions; instant writes with rollback.                                                                                                  |

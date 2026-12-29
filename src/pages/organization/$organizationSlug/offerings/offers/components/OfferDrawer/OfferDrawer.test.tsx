@@ -467,7 +467,7 @@ describe('OfferDrawer — Edit offer (PATCH /app/offers/:offer_id)', () => {
     );
   });
 
-  it('offers Retry in the drawer when a deep link’s own read fails', async () => {
+  it('says in the drawer that a deep link’s own read failed, and "Try again" opens it', async () => {
     const user = setUser();
     // An offer the list does not hold yet, and its read dropping.
     const [probe] = world.offers;
@@ -477,13 +477,13 @@ describe('OfferDrawer — Edit offer (PATCH /app/offers/:offer_id)', () => {
     );
     renderOffersRoutes(`${OFFERS_URL}/${PROBE_OFFER_ID}/edit`);
     await drawer();
-    // The read is tried three times before it fails (`useDialogRouteRecord`).
-    const retry = await screen.findByTestId('retry-button', {}, { timeout: 6000 });
-    expect(within(await drawer()).getByTestId('retry-error')).toBeInTheDocument();
+    const alert = await within(await drawer()).findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    const retry = within(alert).getByRole('button', { name: 'Try again' });
     vi.mocked(fetchOffer).mockResolvedValue(structuredClone(probe as OfferRecord));
     await user.click(retry);
     await waitFor(() => expect(part('name')).toHaveValue('P0 Probe offer'));
-  }, 10_000);
+  });
 
   it('closes with Escape (§7.3)', async () => {
     const { router } = await openEdit(PROBE_OFFER_ID);

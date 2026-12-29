@@ -144,6 +144,11 @@ async function openTab(tab: MedicalTestTab, query = '') {
 
 /** A 503 as clinozy-be answers a read it cannot serve. */
 const unavailable = (path: string) => new HttpError('down', 503, path, 'GET', {});
+/** A 403 as clinozy-be refuses a read the member's role does not open. */
+const refused = (path: string) =>
+  new HttpError('Forbidden', 403, path, 'GET', {
+    error: { reason: 'missing_permission' },
+  });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -371,36 +376,70 @@ describe('a Medical tab with nothing to show, or a read that fails', () => {
     await waitFor(() => expect(rows('sales')).toHaveLength(3));
   });
 
-  it('a first read that fails shows Retry in place; Retry reads the list again', async () => {
-    const user = setup();
-    vi.mocked(listSuppliers).mockRejectedValueOnce(unavailable('/app/suppliers'));
-    renderMedicalRoutes(`${ROOM}/suppliers`, PAGES);
-    expect(await screen.findByTestId('retry-error')).toBeInTheDocument();
-    await user.click(screen.getByTestId('retry-button'));
-    await waitFor(() => expect(rows('suppliers')).toHaveLength(3));
-    expect(screen.queryByTestId('retry-error')).not.toBeInTheDocument();
+  it.each([
+    { tab: 'sales', query: '', read: listMedicalSales },
+    { tab: 'medicines', query: '', read: listMedicines },
+    { tab: 'purchases', query: '', read: listPurchaseOrders },
+    { tab: 'suppliers', query: '', read: listSuppliers },
+    { tab: 'manufacturers', query: '', read: listManufacturers },
+    { tab: 'mrs', query: '', read: listMedicalReps },
+    { tab: 'payments', query: '', read: listStoreLedger },
+    { tab: 'credits', query: '', read: listSupplierCredits },
+    { tab: 'credits', query: '?side=customers', read: listStoreCredits },
+  ] as const)(
+    '$tab$query: a first read that fails says why in the table’s place, with no toast; "Try again" loads it',
+    async ({ tab, query, read }) => {
+      const user = setup();
+      vi.mocked(read as () => Promise<unknown>).mockRejectedValueOnce(
+        unavailable(`/${tab}`),
+      );
+      renderMedicalRoutes(`${ROOM}/${tab}${query}`, PAGES);
+      const failure = await screen.findByTestId('retry-error');
+      expect(failure).toHaveAttribute('role', 'alert');
+      expect(failure).toHaveTextContent('Could not load data.');
+      // Neither the empty text nor a footer's figures beside a list that was not read.
+      expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+      expect(screen.queryByTestId(`medical-${tab}-table`)).not.toBeInTheDocument();
+      expect(notifyMock.error).not.toHaveBeenCalled();
+      await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(rows(tab).length).toBeGreaterThan(0));
+      expect(screen.queryByTestId('retry-error')).not.toBeInTheDocument();
+      expect(read).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('a refused read says the page is not open to the member’s role, with no button', async () => {
+    vi.mocked(listMedicines).mockRejectedValue(refused('/app/medicines'));
+    renderMedicalRoutes(`${ROOM}/medicines`, PAGES);
+    const failure = await screen.findByTestId('retry-error');
+    expect(failure).toHaveTextContent('This page isn’t open to your role');
+    expect(within(failure).queryByRole('button')).not.toBeInTheDocument();
+    expect(notifyMock.error).not.toHaveBeenCalled();
   });
 
-  it('a failed read toasts "Couldn’t load this list" with Retry, which reads it again', async () => {
+  it('rows on screen stay when they cannot be read again, under one toast with Retry', async () => {
+    const { queryClient } = await openTab('purchases');
     vi.mocked(listPurchaseOrders).mockRejectedValueOnce(
       unavailable('/app/medical-purchase-orders'),
     );
-    renderMedicalRoutes(`${ROOM}/purchases`, PAGES);
+    await act(() => queryClient.invalidateQueries());
     await waitFor(() =>
       expect(notifyMock.error).toHaveBeenCalledWith(
-        'Couldn’t load this list · connection dropped. Showing the last copy.',
+        'Couldn’t load this list. Showing the last copy.',
         expect.objectContaining({
           id: 'list-error:medical-purchases',
           action: expect.objectContaining({ label: 'Retry' }),
         }),
       ),
     );
+    expect(rows('purchases')).toHaveLength(3);
+    expect(screen.queryByTestId('retry-error')).not.toBeInTheDocument();
     const [, options] = notifyMock.error.mock.calls[0] as [
       string,
       { action: { onClick: () => void } },
     ];
-    options.action.onClick();
-    await waitFor(() => expect(rows('purchases')).toHaveLength(3));
-    expect(listPurchaseOrders).toHaveBeenCalledTimes(2);
+    vi.mocked(listPurchaseOrders).mockClear();
+    act(() => options.action.onClick());
+    await waitFor(() => expect(listPurchaseOrders).toHaveBeenCalledOnce());
   });
 });

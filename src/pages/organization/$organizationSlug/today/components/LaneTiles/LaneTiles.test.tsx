@@ -33,6 +33,9 @@ const LANES = groupTodayLanes(
   [],
 );
 
+/** Both of the floor's reads answered. */
+const READ = { floor: null, enquiries: null };
+
 /** A tile's count: the span that carries its ink, around its RollingNumber. */
 function countOf(tile: HTMLElement): HTMLElement {
   const number = tile.querySelector<HTMLElement>('[data-slot="rolling-number"]');
@@ -49,6 +52,7 @@ function tiles(lanes: typeof LANES, loading = false) {
       selected="waiting"
       focus={todayFocus(['owner'])}
       today="2026-10-03"
+      failures={READ}
       loading={loading}
       onSelect={vi.fn()}
     />
@@ -67,6 +71,7 @@ describe('LaneTiles (KICKOFF §6.2 Lane tiles)', () => {
         selected="waiting"
         focus={todayFocus(['owner'])}
         today="2026-10-03"
+        failures={READ}
         onSelect={vi.fn()}
       />,
     );
@@ -100,6 +105,7 @@ describe('LaneTiles (KICKOFF §6.2 Lane tiles)', () => {
         selected="waiting"
         focus={todayFocus(['owner'])}
         today="2026-10-03"
+        failures={READ}
         onSelect={vi.fn()}
       />,
     );
@@ -123,6 +129,7 @@ describe('LaneTiles (KICKOFF §6.2 Lane tiles)', () => {
         selected="waiting"
         focus={todayFocus(['owner'])}
         today="2026-10-03"
+        failures={READ}
         onSelect={vi.fn()}
       />,
     );
@@ -138,6 +145,7 @@ describe('LaneTiles (KICKOFF §6.2 Lane tiles)', () => {
         selected="waiting"
         focus={todayFocus(['doctor'])}
         today="2026-10-03"
+        failures={READ}
         onSelect={vi.fn()}
       />,
     );
@@ -183,6 +191,7 @@ describe('LaneTiles (KICKOFF §6.2 Lane tiles)', () => {
         selected="enquiries"
         focus={todayFocus(['pharmacist'])}
         today="2026-10-03"
+        failures={READ}
         onSelect={vi.fn()}
       />,
     );
@@ -202,6 +211,7 @@ describe('LaneTiles (KICKOFF §6.2 Lane tiles)', () => {
         selected="waiting"
         focus={todayFocus([])}
         today="2026-10-03"
+        failures={READ}
         onSelect={onSelect}
       />,
     );
@@ -228,6 +238,23 @@ describe('LaneTiles (KICKOFF §6.2 Lane tiles)', () => {
       'md:w-auto',
     );
   });
+  it('counts "—", never 0, in the lanes of a read that failed', async () => {
+    renderWithProviders(
+      <LaneTiles
+        lanes={groupTodayLanes([], [])}
+        selected="waiting"
+        focus={todayFocus(['owner'])}
+        today="2026-10-03"
+        failures={{ ...READ, floor: { message: 'Could not load data.' } }}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(await screen.findByTestId('today-lane-waiting')).toHaveTextContent(
+      /^Waiting——$/,
+    );
+    expect(screen.getByTestId('today-lane-enquiries')).toHaveTextContent(/^Enquiries0—$/);
+  });
+
   it('rolls a count that changes — down for the lane it left, up for the one it joined', async () => {
     // No router: rerendering keeps the tiles mounted, as Today does.
     const { rerender } = renderWithQueryClient(tiles(LANES));

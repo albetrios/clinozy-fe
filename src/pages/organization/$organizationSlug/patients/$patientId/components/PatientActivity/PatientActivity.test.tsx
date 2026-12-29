@@ -252,13 +252,6 @@ describe('PatientActivity', () => {
     });
   });
 
-  it('scrolls the chat as a whole on a low window (bug 25)', async () => {
-    renderActivity();
-    expect(await screen.findByTestId('patient-file-activity-column')).toHaveClass(
-      'low:overflow-y-auto',
-    );
-  });
-
   it('reads the thread without a composer for a member who may not write it (QA-07)', async () => {
     useOrganizationStore
       .getState()

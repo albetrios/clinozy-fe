@@ -174,7 +174,7 @@ export function AppointmentsMonth() {
   const rowsOf = (date: string) => read.rows.filter((row) => row.date === date);
 
   return (
-    <CalendarCard view="month">
+    <CalendarCard view="month" failure={read.failure}>
       <div
         data-month="board"
         className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-3"

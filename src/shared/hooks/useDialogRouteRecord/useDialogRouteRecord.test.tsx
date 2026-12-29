@@ -19,7 +19,7 @@ const attempts = { down: 0 };
 async function fetchRecord(id: string) {
   if (id === 'down') {
     attempts.down += 1;
-    if (attempts.down <= 3) throw appHttpError(503, 'unavailable', 'Try again');
+    if (attempts.down <= 1) throw appHttpError(503, 'unavailable', 'Try again');
     return { id, name: 'Back' };
   }
   const record = RECORDS[id];
@@ -33,7 +33,8 @@ function renderRecord(
   // The records here have short ids; the default shape has a test of its own.
   isWellFormed: ((id: string) => boolean) | undefined = () => true,
 ) {
-  const client = new QueryClient();
+  // As the app's client: an answered read is not asked again (`queryClient.ts`).
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -62,7 +63,7 @@ describe('useDialogRouteRecord', () => {
       record: undefined,
       isOpen: false,
       isPending: false,
-      isError: false,
+      failure: null,
     });
   });
 
@@ -84,7 +85,7 @@ describe('useDialogRouteRecord', () => {
   });
 
   it('turns a cut or mistyped id away by default, without a read (bug 77)', async () => {
-    const client = new QueryClient();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const onMissing = vi.fn();
     const read = vi.fn(fetchRecord);
     renderHook(
@@ -120,7 +121,7 @@ describe('useDialogRouteRecord', () => {
     expect(result.current).toMatchObject({
       isOpen: false,
       isPending: false,
-      isError: false,
+      failure: null,
     });
     expect(notifyMock.info).toHaveBeenCalledWith(
       'Lead not found · it may have been deleted',
@@ -134,16 +135,18 @@ describe('useDialogRouteRecord', () => {
     expect(read).toHaveBeenCalledWith('l1');
   });
 
-  it('reports another failure as an error, stays open and reads again on refetch', async () => {
+  it('hands over another failure, stays open and reads again on Try again (bug 83)', async () => {
     attempts.down = 0;
     const { result, onMissing } = renderRecord('down');
-    await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 8000 });
+    await waitFor(() =>
+      expect(result.current.failure?.message).toBe('Could not load data.'),
+    );
     expect(result.current.isOpen).toBe(true);
     expect(onMissing).not.toHaveBeenCalled();
-    result.current.refetch();
+    result.current.failure?.onRetry?.();
     await waitFor(() =>
       expect(result.current.record).toEqual({ id: 'down', name: 'Back' }),
     );
-    expect(result.current.isError).toBe(false);
+    expect(result.current.failure).toBeNull();
   });
 });

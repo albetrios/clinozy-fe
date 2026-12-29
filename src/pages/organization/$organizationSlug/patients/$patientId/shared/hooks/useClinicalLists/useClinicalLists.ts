@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { PatientRecord } from '@/shared/api/app/patients-contracts.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   useClinicalNotes,
   useCreateClinicalNote,
@@ -17,6 +18,7 @@ import {
   clinicalNotesByField,
 } from '../../patient-clinical.ts';
 import { usePatientFileContext } from '../../patient-file-context.ts';
+import { useSectionFailure } from '../useSectionFailure/index.ts';
 
 /** What the chip cards read and write. */
 export interface ClinicalLists {
@@ -27,10 +29,8 @@ export interface ClinicalLists {
   readable: boolean;
   /** The notes are not read yet — the file is loading, or their read is in flight. */
   isLoading: boolean;
-  /** The notes could not be read, and there is no earlier copy to show. */
-  isError: boolean;
-  /** Read the notes again — the cards' Retry. */
-  retry: () => void;
+  /** The notes could not be read and there are none to show: the reason, in the cards' place. */
+  failure: LoadFailure | null;
   /** A list's chips: its notes, then the ones still saving; a chip being removed is gone already. */
   items: (field: ClinicalField) => readonly ClinicalChip[];
   /**
@@ -105,6 +105,10 @@ export function useClinicalLists(
   const readable = viewable.includes('overview');
   const patientId = patient?.id;
   const notes = useClinicalNotes(patientId, { enabled: readable });
+  const failure = useSectionFailure(notes, {
+    hasRows: (notes.data?.length ?? 0) > 0,
+    listId: `patient-clinical-notes:${patientId ?? ''}`,
+  });
   const create = useCreateClinicalNote();
   const removeNote = useRemoveClinicalNote();
   const restoreNote = useRestoreClinicalNote();
@@ -156,9 +160,8 @@ export function useClinicalLists(
 
   return {
     readable,
-    isLoading: readable && notes.isPending,
-    isError: notes.isError && notes.data === undefined,
-    retry: () => void notes.refetch(),
+    isLoading: readable && notes.isPending && failure === null,
+    failure,
     items,
     add: (field, text) => {
       if (patientId) {

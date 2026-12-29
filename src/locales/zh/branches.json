@@ -116,7 +116,7 @@
       "mainOn": "总院 · 总部",
       "mainOff": "不是总院",
       "openOn": "营业中 · 显示在选择列表中",
-      "openOff": "已关闭 · 在各处隐藏"
+      "openOff": "已关闭 · 不显示在选择列表中"
     },
     "nobody": "无",
     "you": "{{name}}（你）",
@@ -201,7 +201,9 @@
       "switchedOn": "已启用 {{name}}",
       "switchedOff": "已停用 {{name}}",
       "removed": "已移除 {{name}}",
-      "loadFailed": "无法加载诊室、设备和休息日"
+      "loadFailed": "无法加载诊室、设备和休息日",
+      "unfinished": "请完成或清除“地点与休息日”中输入的内容",
+      "notAdded": "已保存 {{name}} · 请检查“地点与休息日”中仍未清除的内容"
     }
   }
 }

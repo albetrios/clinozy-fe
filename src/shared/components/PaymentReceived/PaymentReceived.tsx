@@ -31,22 +31,24 @@ function outcomeText(
 ): string {
   switch (outcome.kind) {
     case 'paid':
-      return t(K.outcome.paid, { invoice: displayId.invoiceNumber(outcome.invoiceSeq) });
+      return t(K.outcome.paid, {
+        invoice: isolateText(displayId.invoiceNumber(outcome.invoiceSeq), 'ltr'),
+      });
     case 'due':
       return t(K.outcome.due, {
         amount: formatRupees(outcome.due),
-        invoice: displayId.invoiceNumber(outcome.invoiceSeq),
+        invoice: isolateText(displayId.invoiceNumber(outcome.invoiceSeq), 'ltr'),
       });
     case 'advance':
       return t(K.outcome.advance);
     case 'creditSettled':
       return t(K.outcome.creditSettled, {
-        credit: displayId.pendingCredit(outcome.creditSeq),
+        credit: isolateText(displayId.pendingCredit(outcome.creditSeq), 'ltr'),
       });
     case 'creditLeft':
       return t(K.outcome.creditLeft, {
         amount: formatRupees(outcome.left),
-        credit: displayId.pendingCredit(outcome.creditSeq),
+        credit: isolateText(displayId.pendingCredit(outcome.creditSeq), 'ltr'),
       });
   }
 }

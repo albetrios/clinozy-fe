@@ -7,6 +7,7 @@ import type {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { cn } from '@/lib/utils.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { CELLS_KEYS } from '@/shared/components/Cells/cells.constants.ts';
@@ -31,7 +32,7 @@ import {
   CommandSeparator,
 } from '@/shared/components/ui/command.tsx';
 import { Spinner } from '@/shared/components/ui/spinner.tsx';
-import { Plus, Search } from '@/shared/icons/index.ts';
+import { Plus, RefreshCw, Search } from '@/shared/icons/index.ts';
 
 import { PickerOptionItem } from './PickerOptionItem.tsx';
 
@@ -61,6 +62,8 @@ export interface PickerPanelProps<T> {
   /** Two skeleton rows after the list ("Loading more"). */
   loadingMore: boolean;
   empty?: { title: string; hint?: string };
+  /** "Try again" — a row of the list, so the arrow keys and ↵ reach it. */
+  onRetry?: () => void;
   /** The dashed "Create “<query>”" row. */
   create?: PickerPanelAction;
   /** The footer's "<New thing> · “<query>”" · "full details". */
@@ -233,6 +236,7 @@ export function PickerPanel<T>({
   skeleton,
   loadingMore,
   empty,
+  onRetry,
   create,
   createFull,
   footer,
@@ -319,6 +323,20 @@ export function PickerPanel<T>({
               )}
             </CommandGroup>
           ))}
+          {onRetry ? (
+            <CommandGroup value="retry" className={GROUP_CLASS}>
+              <CommandItem
+                value="retry"
+                onSelect={onRetry}
+                onMouseDown={keepFocus}
+                data-testid={testIds.retry}
+                className="text-body data-[selected=true]:bg-canvas data-[selected=true]:text-foreground min-h-9 justify-center gap-2 rounded-md px-2 py-1 font-medium"
+              >
+                <RefreshCw aria-hidden="true" className="size-3.5 text-current" />
+                {t(ERRORS_KEYS.frontend.query.retry, { ns: ERRORS_NS })}
+              </CommandItem>
+            </CommandGroup>
+          ) : null}
           {create ? (
             <CommandGroup value="create" className={GROUP_CLASS}>
               <CommandItem

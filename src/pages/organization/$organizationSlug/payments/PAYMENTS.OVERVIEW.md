@@ -48,7 +48,7 @@ reason confirm — "Delete this payment?", the entry in the grey pill, the ledge
 
 The filters and search live in the URL (`payments.search.ts`); a filter change shows the
 skeleton over the rows, a failed read keeps the last copy and toasts "Retry"; a first read that
-fails shows the error in place with Retry. While Day close is open the ledger lists only its day.
+fails says why in place with "Try again" (no button when the member's role does not open it). While Day close is open the ledger lists only its day.
 
 ## Pending (`pending/`)
 
@@ -70,7 +70,8 @@ over the ledger:
   out in Send. A closed day's entry goes back to the ledger with "PAY-5509 · Day closed", a
   pending credit's ("PAY-5601 · From CR-2", it is the credit's), a refund's or a reversal's
   (its money is fixed), an unknown one with "Payment not found · it may have been deleted"
-  (`S:115`).
+  (`S:115`). An entry that can't be read opens a "Payment" drawer (`payment-drawer`) that says why,
+  with "Try again".
 - `day-close/` — Day close on `?date=` (default today) and `?branch=`; its drawer loads as it
   opens (`lazy`).
 
@@ -92,7 +93,8 @@ read's `updated_at`.
 
 **Send payment** (`components/SendPaymentDrawer/`, L-39b) — `POST /app/payments`, 680px in steps:
 "Pay against a bill" (new, while bills are open — Clinic stock's with `stock_item:read`, Medical's
-with `medicine:read`; the bill picker and "Pending longest"; a failed read offers Retry) ·
+with `medicine:read`; the bill picker and "Pending longest"; a failed read says so with Retry, and opened on `?bill=` the drawer waits on
+"Try again" rather than start as other spend) ·
 "Expense" (Category — or the bill, which takes none — Paid to, its chips the clinic's four most
 recent payees from its expenses then "Electricity", feat-write-less D14 — Note) · "Payment" (Amount, Date —
 never ahead, fixed on an edit — Mode, the bill photo). A bill pays as `supplier_bill` with its
@@ -142,12 +144,13 @@ read the store's own slice through the same modules (`GET /app/medical-payments`
 | `payments.params.ts`                                 | The ledger read from the URL — `ledgerListParamsOf` (the header's branches, Day close's day) — off the entry chunk.                                                                                                                                                                   |
 | `payments.constants.ts`                              | `PAYMENTS_NS` / `PAYMENTS_KEYS` (the `payments` namespace), both table ids and the ledger's Filters fields.                                                                                                                                                                           |
 | `PaymentsPage.tsx`                                   | The ledger — toolbar, table, states, row and bulk actions, the delete confirm; reads the dialog routes and hosts their `Outlet`. Owns `data-testid="payments-page"`.                                                                                                                  |
+| `shared/components/FieldFailure/`                    | Family-shared: a drawer field whose choices could not be read — one line and "Retry", or why the member may not read them.                                                                                                                                                            |
 | `shared/components/PaymentsToolbar/`                 | Family-shared: the room toolbar both tabs mount — h1, the tab links, search, Filters, Columns, Day close and the tab's create actions.                                                                                                                                                |
 | `shared/hooks/useDayLabel/`                          | Family-shared: a day as the drawers' tiles name it — "Today", else "Oct 2" (Send's Date, Add pending's Settle by and invoice days).                                                                                                                                                   |
 | `components/DayCloseDrawer/`                         | Day close: the bar, the gate, the working strip and its net by mode, the report and its reopen confirm, the review, and the rules they share (`components/DayCloseDrawer/day-close-view.ts`).                                                                                         |
 | `components/ReceivePaymentDrawer/`                   | Receive payment / Edit payment in: the form's rules (`components/ReceivePaymentDrawer/receive-form.ts`), the fields, the save, the refusals and Reload.                                                                                                                               |
 | `components/SendPaymentDrawer/`                      | Send payment / Edit payment out: the form's rules (`components/SendPaymentDrawer/send-form.ts`), the three steps' fields, the save, the photos (`components/SendPaymentDrawer/send-attachments.ts`).                                                                                  |
-| `components/PaymentsDrawers/`                        | The drawer the URL names, and `PaymentsDialogHost` for Receive over another room; Day close loads as it opens.                                                                                                                                                                        |
+| `components/PaymentsDrawers/`                        | The drawer the URL names — loading, or why its entry could not be read, until it is — and `PaymentsDialogHost` for Receive over another room; Day close loads as it opens.                                                                                                            |
 | `hooks/useDayClose/`                                 | Day close's read and writes: the day, accept the opening, close, reopen.                                                                                                                                                                                                              |
 | `hooks/usePaymentsDialogRoute/`                      | Which dialog the URL opens, the closed-day and permission refusals, and the close back to the referrer or the ledger.                                                                                                                                                                 |
 | `__tests__/integration/`                             | The ledger end to end (`__tests__/integration/payments-ledger.test.tsx`, over `__tests__/integration/payments-ledger-data.ts`); `__tests__/integration/payments-test-router.tsx` mirrors the family's routes and signs a member in. Pending's run under `pending/` (its own harness). |

@@ -1,1 +1,1 @@
-export { useListLoadError } from './useListLoadError.ts';
+export { type ListLoadView, useListLoadError } from './useListLoadError.ts';

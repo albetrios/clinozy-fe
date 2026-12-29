@@ -197,12 +197,12 @@
       "opening": "رصيد افتتاحي"
     },
     "reverted": "مُلغى",
-    "purchase": "من المشتريات #{{seq}}",
+    "purchase": "من المشتريات \u2066#{{seq}}\u2069",
     "change": "{{sign}} {{amount}}",
     "rowActions": {
       "revert": "تراجع"
     },
-    "purchaseBill": "من المشتريات #{{seq}} · فاتورة {{billNo}}",
+    "purchaseBill": "من المشتريات \u2066#{{seq}}\u2069 · فاتورة {{billNo}}",
     "deletedItem": "صنف محذوف",
     "itemFilter": {
       "any": "أي صنف",
@@ -464,7 +464,7 @@
       "deleteVendor": "هل تريد حذف مورد العيادة هذا؟",
       "removed": "تمت إزالة {{name}}",
       "deleted": "تم حذف {{name}}",
-      "purchaseDeleted": "تم حذف المشتريات #{{seq}}",
+      "purchaseDeleted": "تم حذف المشتريات \u2066#{{seq}}\u2069",
       "revert": {
         "title": "هل تريد التراجع عن هذه الحركة؟",
         "record": "{{type}} {{quantity}} {{name}}",

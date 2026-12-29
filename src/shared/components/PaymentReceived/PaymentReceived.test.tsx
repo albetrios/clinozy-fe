@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PatientReview } from '@/shared/api/app/feedback-contracts.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import type { ReceivedPayment } from './payment-received.ts';
@@ -118,7 +119,7 @@ describe('PaymentReceived', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Cash + UPI · PAY-5512')).toBeInTheDocument();
     expect(screen.getByTestId('payment-received-outcome')).toHaveTextContent(
-      'Invoice #785 paid in full',
+      `Invoice ${lri('#785')} paid in full`,
     );
   });
 
@@ -127,7 +128,7 @@ describe('PaymentReceived', () => {
       payment({ outcome: { kind: 'due', invoiceSeq: 785, due: 1200 } }),
     );
     expect(await screen.findByTestId('payment-received-outcome')).toHaveTextContent(
-      '₹1,200 still due on invoice #785',
+      `₹1,200 still due on invoice ${lri('#785')}`,
     );
     unmount();
     const advance = show(payment({ outcome: { kind: 'advance' } }));
@@ -137,7 +138,7 @@ describe('PaymentReceived', () => {
     advance.unmount();
     show(payment({ outcome: { kind: 'creditLeft', creditSeq: 2, left: 300 } }));
     expect(await screen.findByTestId('payment-received-outcome')).toHaveTextContent(
-      '₹300 still owed on CR-2',
+      `₹300 still owed on ${lri('CR-2')}`,
     );
   });
 

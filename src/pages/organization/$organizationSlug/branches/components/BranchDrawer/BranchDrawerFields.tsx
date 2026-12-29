@@ -129,6 +129,7 @@ export function BranchPlaceFields({
   const { t: tPin } = useTranslation(PIN_PLACE_NS);
   const field = useDrawerFieldIds(form, idPrefix);
   const pin = field('pin');
+  const status = field('active');
   const { place, lookUp, areaFor } = usePinPlace();
 
   /** The sixth digit fills City and State — and Area when the PIN has one (feat-write-less, D13). */
@@ -176,11 +177,20 @@ export function BranchPlaceFields({
             data-testid={`${testId}-main`}
           />
         </DrawerField>
-        <DrawerField span="half" label={t(K.fields.status)}>
+        <DrawerField
+          span="half"
+          label={t(K.fields.status)}
+          htmlFor={status.id}
+          error={status.error}
+        >
           <DrawerToggle
+            {...status.control}
             aria-label={t(K.fields.status)}
             checked={values.active}
-            onCheckedChange={(on) => form.setValue('active', on, { shouldDirty: true })}
+            onCheckedChange={(on) => {
+              form.setValue('active', on, { shouldDirty: true });
+              form.clearErrors('active');
+            }}
             onLabel={t(K.toggles.openOn)}
             offLabel={t(K.toggles.openOff)}
             data-testid={`${testId}-status`}

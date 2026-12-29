@@ -120,7 +120,7 @@
       "mainOn": "Principal · sede",
       "mainOff": "Não é a unidade principal",
       "openOn": "Aberta · aparece nas listas",
-      "openOff": "Fechada · oculta em todo lugar"
+      "openOff": "Fechada · fora das opções de escolha"
     },
     "nobody": "Ninguém",
     "you": "{{name}} (você)",
@@ -211,7 +211,9 @@
       "switchedOn": "Ativado: {{name}}",
       "switchedOff": "Desativado: {{name}}",
       "removed": "Removido: {{name}}",
-      "loadFailed": "Não foi possível carregar as salas, as máquinas e os feriados"
+      "loadFailed": "Não foi possível carregar as salas, as máquinas e os feriados",
+      "unfinished": "Conclua ou apague o que digitou em Locais e dias",
+      "notAdded": "{{name}} salva · confira o que ainda está escrito em “Locais e dias”"
     }
   }
 }

@@ -1,3 +1,5 @@
+import './chat-column.css';
+
 import { type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utils.ts';
@@ -388,8 +390,6 @@ export function ChatColumn(props: ChatColumnProps) {
         data-testid={ids.root}
         className={cn(
           'bg-card flex h-full min-h-0 flex-col overflow-hidden',
-          // Low: its own full height, so the host's scroller reaches the composer and Send.
-          'low:h-auto low:shrink-0 low:overflow-visible',
           props.className,
         )}
       >

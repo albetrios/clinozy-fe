@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { occurrenceKeys } from '@/lib/occurrence-keys.ts';
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
@@ -89,7 +90,11 @@ function StripValue({
   else value = item.value;
   return (
     <li
-      title={item.kind === 'value' ? `${item.label} · ${item.value ?? ''}` : item.label}
+      title={
+        item.kind === 'value'
+          ? `${item.label} · ${isolateText(item.value ?? '')}`
+          : item.label
+      }
       className={cn(
         'text-detail inline-flex max-w-full min-w-0 items-center gap-2',
         lead ? 'text-foreground font-medium' : 'text-muted-foreground-strong',
@@ -155,7 +160,8 @@ export interface DrawerStepPeekProps {
  * in the softer one, split by hairlines (never one at a line's start); toned values and picks as pills; an
  * items table as a row of chips under it; at most six values, then "+N more";
  * and the empty fields counted once, "2 not filled". Each field's name is read
- * out with its value and shown on hover. Nothing filled renders nothing — the
+ * out with its value and shown on hover (the value isolated: a phone stays whole
+ * right to left). Nothing filled renders nothing — the
  * head then reads "Not filled yet".
  */
 export function DrawerStepPeek({

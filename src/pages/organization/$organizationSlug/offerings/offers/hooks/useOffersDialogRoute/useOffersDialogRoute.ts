@@ -6,6 +6,7 @@ import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationOffers } from '@/lib/routes/offerings-builders.ts';
 import { fetchOffer, offerQueryKeys } from '@/shared/api/app/offerings-api.ts';
 import type { OfferRecord } from '@/shared/api/app/offerings-contracts.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -24,10 +25,8 @@ export type OffersDialogRoute =
       kind: 'edit';
       offerId: string;
       offer: OfferRecord | undefined;
-      /** The offer's own read failed (a dropped connection, a 5xx) — not a missing offer. */
-      failed: boolean;
-      /** Read it again — the drawer's Retry. */
-      retry: () => void;
+      /** The offer could not be read: the drawer shows it in place, with "Try again". */
+      failure: LoadFailure | null;
     };
 
 /** The dialog, and how it closes: back to the list with the list's own params. */
@@ -93,8 +92,7 @@ export function useOffersDialogRoute(): OffersDialogRouteState {
             kind: 'edit',
             offerId,
             offer: drawer.record,
-            failed: drawer.isError,
-            retry: drawer.refetch,
+            failure: drawer.failure,
           }
         : { kind: 'none' },
       close,

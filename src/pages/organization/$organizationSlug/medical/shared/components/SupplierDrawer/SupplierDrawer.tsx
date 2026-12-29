@@ -30,6 +30,9 @@ import {
   RecordDrawer,
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
+import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
@@ -124,7 +127,12 @@ interface SupplierDrawerBaseProps {
 export type SupplierDrawerProps = SupplierDrawerBaseProps &
   (
     | { mode: 'create'; prefill?: SupplierPrefill }
-    | { mode: 'edit'; supplier: SupplierRow | undefined }
+    | {
+        mode: 'edit';
+        supplier: SupplierRow | undefined;
+        /** Why the record could not be read, shown in the skeleton's place. */
+        failure?: LoadFailure | null;
+      }
   );
 
 /** A new supplier's form. */
@@ -327,6 +335,7 @@ function AccountFields({ supplier, testId }: { supplier: SupplierRow; testId: st
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const words = useAccountWords(supplier);
   const account = useSupplierAccount(supplier.id);
+  const failure = queryFailure(account);
   if (!words) return null;
   return (
     <DrawerFieldGrid>
@@ -337,7 +346,13 @@ function AccountFields({ supplier, testId }: { supplier: SupplierRow; testId: st
         <DrawerInfo testId={`${testId}-orders`}>{words.orders}</DrawerInfo>
       </DrawerField>
       <DrawerField>
-        <SupplierAccountRows rows={account.data ?? []} testId={`${testId}-account`} />
+        {failure ? <RetryError {...failure} /> : null}
+        {account.isPending && !failure ? (
+          <SkeletonRows rows={2} label={t(K.fields.orders)} />
+        ) : null}
+        {account.data ? (
+          <SupplierAccountRows rows={account.data} testId={`${testId}-account`} />
+        ) : null}
       </DrawerField>
     </DrawerFieldGrid>
   );
@@ -629,7 +644,8 @@ function SupplierSession({
  * the email and the address — then "Distributes", the makers it supplies (pickable, quick-added or created
  * in full on top). Editing widens to 840px for "Account": what it is owed and
  * for how long, its orders, and every order and credit as rows; Quick fill
- * offers "New purchase order". Delete only with nothing due and no order left
+ * offers "New purchase order". An Account that could not be read says why in its rows' place,
+ * with "Try again". Delete only with nothing due and no order left
  * to settle; "Supplier saved"; a save over someone else's offers "Reload".
  * Stacked on another drawer it reads "Back" · "Add supplier" and hands the new
  * supplier back.
@@ -647,6 +663,7 @@ export function SupplierDrawer(props: SupplierDrawerProps) {
         sub={t(K.sub)}
         recordLabel={t(MEDICAL_DRAWER_KEYS.records.supplier)}
         content={EDIT_PROFILE}
+        failure={props.failure}
         testId={testId}
       />
     );

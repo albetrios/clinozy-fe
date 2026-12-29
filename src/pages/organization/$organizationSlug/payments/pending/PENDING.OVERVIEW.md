@@ -38,8 +38,8 @@ its first settlement (`409 credit_settled`). A click opens Edit pending on a cre
 has settled; a part-settled one answers "CR-1 · ₹50 settled · it can’t change now"; a
 settled one stays. Delete is the shared reason confirm — "Delete this pending?", the party in
 the grey pill — with Undo for 10s (`POST …/restore`). The filters and search live in the URL
-(`pending.search.ts`); "Nothing pending" offers Add pending; a first read that fails shows
-the error in place, with Retry.
+(`pending.search.ts`); "Nothing pending" offers Add pending; a first read that fails
+says why in place, with "Try again" (no button when the member's role does not open it).
 
 ## Dialog routes
 

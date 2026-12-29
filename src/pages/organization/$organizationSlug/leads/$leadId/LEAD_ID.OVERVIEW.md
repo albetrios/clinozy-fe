@@ -6,7 +6,7 @@ saves it. The route renders nothing: the Leads page reads the id, resolves the l
 through `useDialogRouteRecord` (`GET /app/leads/:lead_id`) and opens the lead drawer over
 the list, so a refresh or a shared link reopens it. An unknown id or a removed lead leaves
 the list in place, without a drawer, and toasts "Lead not found · it may have been
-deleted" (`S:115`). A save sends the read's `updated_at` (`409 record_changed` when someone
+deleted" (`S:115`); a lead that cannot be read says why in the drawer, with "Try again". A save sends the read's `updated_at` (`409 record_changed` when someone
 saved it meanwhile). `/leads/$leadId/edit` is a redirect to this route,
 registered in `app/routes/routeTree.tsx` with no island (`S:25`). Gated like the room —
 membership (`organization:read`) and the `app-leads` module, after

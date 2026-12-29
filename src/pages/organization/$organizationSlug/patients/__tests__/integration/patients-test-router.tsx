@@ -62,7 +62,10 @@ export function renderPatientsRoutes(
     history: createMemoryHistory({ initialEntries: [url] }),
   });
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, retryDelay: 1 },
+      mutations: { retry: false },
+    },
   });
   const app = (
     <QueryClientProvider client={queryClient}>

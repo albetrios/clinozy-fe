@@ -183,14 +183,22 @@ function IdentityBlock({
     >
       {avatar}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-field truncate leading-[1.3] font-semibold">{name}</span>
+        <span
+          dir="auto"
+          className="text-field truncate [text-align:match-parent] leading-[1.3] font-semibold"
+        >
+          {name}
+        </span>
         {roleLine ? (
           <span className="text-muted-foreground-strong truncate text-xs leading-[1.3]">
             {roleLine}
           </span>
         ) : null}
         {email ? (
-          <span className="text-muted-foreground text-caption truncate leading-[1.3]">
+          <span
+            dir="ltr"
+            className="text-muted-foreground text-caption truncate [text-align:match-parent] leading-[1.3]"
+          >
             {email}
           </span>
         ) : null}
@@ -316,7 +324,8 @@ function SignInClinicSubmenu() {
                 {clinic.slug ? (
                   <span
                     title={clinic.slug}
-                    className="text-muted-foreground truncate text-xs"
+                    dir="ltr"
+                    className="text-muted-foreground truncate [text-align:match-parent] text-xs"
                   >
                     {clinic.slug}
                   </span>

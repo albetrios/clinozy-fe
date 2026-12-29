@@ -74,6 +74,11 @@ function Probe() {
       <button type="button" onClick={close}>
         Close
       </button>
+      {dialog.kind === 'edit' && dialog.failure?.onRetry ? (
+        <button type="button" onClick={dialog.failure.onRetry}>
+          Try again
+        </button>
+      ) : null}
       <Outlet />
     </>
   );
@@ -132,12 +137,34 @@ describe('usePaymentsDialogRoute (KICKOFF §4, D24)', () => {
         kind: 'edit',
         paymentId: TEST_PAYMENT_ID,
         payment: 5,
+        failure: null,
         readOnly: false,
       }),
     );
     owner.unmount();
     routes(`${LEDGER}/${TEST_PAYMENT_ID}/edit`, ['organization:read', 'payment:read']);
     await waitFor(() => expect(read()).toMatchObject({ kind: 'edit', readOnly: true }));
+  });
+
+  it('hands over why an entry could not be read, and opens it once read again', async () => {
+    const answer = vi.mocked(fetchPayment).getMockImplementation();
+    vi.mocked(fetchPayment).mockRejectedValue(
+      new HttpError('down', 500, '/app/payments', 'GET', {}),
+    );
+    const { router } = routes(`${LEDGER}/${TEST_PAYMENT_ID}/edit`);
+    await waitFor(() =>
+      expect(read()).toMatchObject({
+        kind: 'edit',
+        payment: null,
+        failure: { message: 'Could not load data.' },
+      }),
+    );
+    // Not "not found": the link stays, and nothing is toasted.
+    expect(router.state.location.pathname).toBe(`${LEDGER}/${TEST_PAYMENT_ID}/edit`);
+    expect(notifyMock.info).not.toHaveBeenCalled();
+    vi.mocked(fetchPayment).mockImplementation(answer ?? vi.fn());
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(read()).toMatchObject({ payment: 5, failure: null }));
   });
 
   it('sends a closed day’s entry back to the ledger, named (S:87)', async () => {

@@ -16,6 +16,7 @@ import { ensureLocale } from '@/lib/i18n/load-namespace.ts';
 import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 
 import type * as UsersRoomLinkModule from './UsersRoomLink.tsx';
 
@@ -747,7 +748,7 @@ describe('OrganizationMembersPanel — pending invitations', () => {
 
     await openCancel(user);
     const dialog = await screen.findByTestId('confirm-dialog');
-    expect(dialog).toHaveTextContent('sam@acme.test');
+    expect(dialog).toHaveTextContent(lri('sam@acme.test'));
     // "Keep invitation", not a bare "Cancel" beside "Cancel invitation".
     expect(screen.getByTestId('confirm-cancel')).toHaveTextContent('Keep invitation');
     await user.click(screen.getByTestId('confirm-accept'));

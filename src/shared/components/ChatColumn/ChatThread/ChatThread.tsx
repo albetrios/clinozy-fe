@@ -509,7 +509,7 @@ export function ChatThread({
       role="log"
       aria-label={t(keys.thread)}
       data-testid={ids.thread}
-      className="bg-canvas low:max-h-48 low:flex-none low:overscroll-auto flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-(--table-pad-x) py-3.5"
+      className="bg-canvas flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-(--table-pad-x) py-3.5"
     >
       {empty ? (
         <EmptyState
