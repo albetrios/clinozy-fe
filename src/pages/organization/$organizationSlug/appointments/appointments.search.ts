@@ -19,7 +19,7 @@
  */
 import { matchOf, oneOf, PUBLIC_ID, queryOf } from '@/lib/routes/search-params.ts';
 import {
-  CALENDAR_DATE,
+  calendarDateOf,
   type CreatedFilter,
   readCreatedFilter,
 } from '@/shared/api/app/app-list-filters.ts';
@@ -79,7 +79,7 @@ export function validateAppointmentsSearch(
 ): AppointmentsSearch {
   return {
     view: oneOf(VIEWS, search.view),
-    date: matchOf(CALENDAR_DATE, search.date),
+    date: calendarDateOf(search.date),
     doctor: matchOf(
       PUBLIC_ID,
       Array.isArray(search.doctor) ? search.doctor[0] : search.doctor,

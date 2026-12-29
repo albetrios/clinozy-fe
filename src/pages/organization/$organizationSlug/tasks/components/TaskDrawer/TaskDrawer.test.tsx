@@ -364,7 +364,89 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
       outcomeId: 'notInterested',
       note: 'Wants Saturday',
       now: NOW,
+      onRecorded: expect.any(Function),
     });
+  });
+
+  it('asks before a typed note is lost — ×, Close, Esc and Snooze (bug 80)', async () => {
+    const detail = replyDetail();
+    const { user, actions, onClose } = await openDrawer(detail);
+    await user.type(screen.getByTestId('task-drawer-note'), 'She will come on Friday');
+    const leave = {
+      '×': () => user.click(screen.getByTestId('task-drawer-close')),
+      Close: () => user.click(screen.getByTestId('task-drawer-dismiss')),
+      Esc: () => user.keyboard('{Escape}'),
+      Snooze: async () => {
+        await user.click(screen.getByTestId('task-drawer-snooze'));
+        const panel = await screen.findByTestId('task-drawer-snooze-panel');
+        await user.click(within(panel).getByText('1 hour'));
+      },
+    };
+    for (const [exit, press] of Object.entries(leave)) {
+      await press();
+      const ask = await screen.findByRole('alertdialog');
+      expect(ask, exit).toHaveTextContent('Discard changes?');
+      await user.click(within(ask).getByRole('button', { name: 'Keep editing' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(screen.getByTestId('task-drawer-note'), exit).toHaveValue(
+        'She will come on Friday',
+      );
+    }
+    expect(onClose).not.toHaveBeenCalled();
+    expect(actions.snooze).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId('task-drawer-close'));
+    const ask = await screen.findByRole('alertdialog');
+    await user.click(within(ask).getByRole('button', { name: 'Discard' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('asks before an outcome that only snoozes drops the note', async () => {
+    const detail = replyDetail({ type: 'rebook', ruleKey: 'rebook' });
+    const { user, actions } = await openDrawer(detail);
+    const outcome = screen.getByTestId('task-drawer-outcome-willCallBack');
+    await user.type(screen.getByTestId('task-drawer-note'), 'She will call Friday');
+    await user.click(outcome);
+    const ask = await screen.findByRole('alertdialog');
+    expect(ask).toHaveTextContent('Discard changes?');
+    expect(actions.recordOutcome).not.toHaveBeenCalled();
+    await user.click(within(ask).getByRole('button', { name: 'Discard' }));
+    expect(actions.recordOutcome).toHaveBeenCalledOnce();
+    // The write may fail: whatever is typed next is guarded afresh.
+    expect(screen.getByTestId('task-drawer-note')).toHaveValue('');
+    await user.click(outcome);
+    expect(actions.recordOutcome).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds the note while a write is in flight', async () => {
+    await openDrawer(replyDetail(), { actions: spyActions(true) });
+    expect(screen.getByTestId('task-drawer-note')).toHaveAttribute('readonly');
+  });
+
+  it('closes at once without a note, and after an outcome saved it', async () => {
+    const actions = spyActions();
+    vi.mocked(actions.recordOutcome).mockImplementation((_detail, choice) =>
+      act(() => choice.onRecorded?.()),
+    );
+    const { user, onClose } = await openDrawer(replyDetail(), { actions });
+    await user.type(screen.getByTestId('task-drawer-note'), '   ');
+    await user.click(screen.getByTestId('task-drawer-close'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await user.type(screen.getByTestId('task-drawer-note'), 'Wants Saturday');
+    await user.click(screen.getByTestId('task-drawer-outcome-notInterested'));
+    await user.click(screen.getByTestId('task-drawer-close'));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('says a reason is hidden for the role (bug 12)', async () => {
+    const task = replyDetail({
+      type: 'call_back',
+      ruleKey: 'call_back',
+      why: null,
+      isWhyHidden: true,
+    });
+    await openDrawer({ ...task, source: null, quote: null });
+    expect(screen.getByText('Hidden for your role')).toBeInTheDocument();
   });
 
   it('holds the outcomes while a write is in flight', async () => {

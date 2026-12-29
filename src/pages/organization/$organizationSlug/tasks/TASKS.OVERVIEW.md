@@ -24,7 +24,8 @@ always shown) — 50 a page in the server's due order, each page's people from o
 `GET /app/contacts?ids=`, polled every 60s, loading as its end scrolls in. To do groups its
 rows under sticky "Overdue · Due today · Coming up" headers; Snoozed and Done are one group
 each with their empty line under the header. A row: the type's tile and tone · the title
-(with "Clinozy can do this" while its rule is handed over), the why line and, on a Done row a
+(with "Clinozy can do this" while its rule is handed over), the why line — "Hidden for your role" when it is a check-in's or a
+session's words the member may not read (`is_why_hidden`) — and, on a Done row a
 member closed, "✓ <result>" · the person (sage with the "P" badge for a patient) under their
 contact card, over the chip naming the linked record's kind ("Lead", "Appt", "Treatment" — no
 record numbers, T10) or what the person is · the owner from the team directory ("(you)" for

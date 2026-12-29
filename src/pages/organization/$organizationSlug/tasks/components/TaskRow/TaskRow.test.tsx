@@ -104,6 +104,11 @@ describe('TaskRow (tasks.md:24–38)', () => {
     expect(chip).toHaveClass('text-tone-lav-foreground');
   });
 
+  it('says the reason is hidden for the role in its place (bug 12)', () => {
+    renderRow(taskRow({ why: null, isWhyHidden: true }));
+    expect(cells()[1]).toHaveTextContent('Reply to AnayaHidden for your role');
+  });
+
   it('turns the edge and the due label red when overdue', () => {
     const { row } = renderRow(taskRow({ dueAt: '2026-10-09T19:20:00.000Z' }), {
       due: '40 min overdue',

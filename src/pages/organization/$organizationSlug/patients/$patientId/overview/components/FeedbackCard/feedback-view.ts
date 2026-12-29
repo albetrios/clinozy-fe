@@ -167,15 +167,17 @@ function followedTag(followed: CheckinFollowed | null, t: TFunction) {
 /**
  * A check-in card: what it follows in the server's words (`context`, TR9 — "After LHR Full
  * Face", "Visit · 10 Oct"), the feel, the score and its move, what was followed, the words,
- * the plan.
+ * the plan — or that its words are hidden for the member's role.
  */
 function checkInCardView(checkIn: PatientCheckIn, t: TFunction): FeedbackCardView {
   const type = checkIn.treatmentId ? 'treatment' : 'visit';
   const now = checkIn.currentState?.trim();
+  const hidden =
+    checkIn.context === null ? t(APP_KEYS.hiddenForRole, { ns: APP_NS }) : null;
   return {
     type,
     typeLabel: feedbackTypeLabel(type, t),
-    sub: checkIn.context,
+    sub: checkIn.context ?? hidden ?? '',
     head: {
       text: t(APP_KEYS.checkInFeels[checkIn.feel], { ns: APP_NS }),
       tone: CHECKIN_FEEL_TONES[checkIn.feel],
@@ -184,10 +186,11 @@ function checkInCardView(checkIn: PatientCheckIn, t: TFunction): FeedbackCardVie
     score: t(K.score, { score: checkIn.score }),
     trend: trendOf(checkIn.scoreChange, t),
     tag: followedTag(checkIn.followed, t),
-    quote: now ? `“${now}”` : t(K.noNow),
+    quote: now ? `“${now}”` : (hidden ?? t(K.noNow)),
     quoteEmpty: !now,
     detailLabel: t(K.nextLabel),
-    detail: checkIn.nextPlan?.trim() || checkIn.followedNote?.trim() || t(K.noNext), // NOSONAR(S6606): a blank plan or note is none — "" falls through
+    detail:
+      checkIn.nextPlan?.trim() || checkIn.followedNote?.trim() || hidden || t(K.noNext), // NOSONAR(S6606): a blank plan or note is none — "" falls through
   };
 }
 
