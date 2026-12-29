@@ -362,6 +362,12 @@
     "useExisting": "Usar o existente",
     "summaryEmpty": "Novo paciente",
     "knownPerson": "{{name}} já está nos seus contatos · a ficha abre no nome dessa pessoa",
+    "removedFile": {
+      "mayReopen": "{{name}} tinha a ficha de paciente {{id}}, que foi excluída · uma nova ficha mantém as sessões compradas",
+      "askToReopen": "{{name}} tinha a ficha de paciente {{id}}, que foi excluída · um proprietário ou administrador pode reabri-la · uma nova ficha mantém as sessões compradas",
+      "reopen": "Reabrir ficha",
+      "reopened": "Paciente {{id}} reaberto"
+    },
     "person": {
       "who": "Para quem é esta ficha?",
       "someoneElse": "{{name}} · outra pessoa com este celular",

@@ -362,6 +362,12 @@
     "useExisting": "Usa quello esistente",
     "summaryEmpty": "Nuovo paziente",
     "knownPerson": "{{name}} è già nei tuoi contatti · la scheda si apre a suo nome",
+    "removedFile": {
+      "mayReopen": "{{name}} aveva la scheda paziente {{id}}, poi eliminata · una nuova scheda conserva le sedute acquistate",
+      "askToReopen": "{{name}} aveva la scheda paziente {{id}}, poi eliminata · un titolare o un amministratore può riaprirla · una nuova scheda conserva le sedute acquistate",
+      "reopen": "Riapri scheda",
+      "reopened": "Paziente {{id}} riaperto"
+    },
     "person": {
       "who": "Per chi è questa scheda?",
       "someoneElse": "{{name}} · un’altra persona con questo cellulare",

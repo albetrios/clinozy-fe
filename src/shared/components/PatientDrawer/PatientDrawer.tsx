@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
+import type { SeenPerson } from '@/shared/api/app/patient-person.ts';
 import { fetchPatient, patientQueryKeys } from '@/shared/api/app/patients-api.ts';
 import { patientName, type PatientRecord } from '@/shared/api/app/patients-contracts.ts';
 import { defaultBranchId } from '@/shared/app/app-branch.ts';
@@ -23,7 +24,7 @@ import {
   useEditingRecord,
 } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
-import { usePatient } from '@/shared/hooks/usePatients/index.ts';
+import { usePatient, useRestorePatient } from '@/shared/hooks/usePatients/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -47,6 +48,7 @@ import { PatientClinicFields, PatientContactFields } from './PatientDrawerFields
 import {
   PatientDuplicateNotice,
   PatientKnownPersonNotice,
+  PatientRemovedFileNotice,
 } from './PatientDrawerParts.tsx';
 import { PatientPersonQuestions } from './PatientPersonNotice.tsx';
 import { type PatientPersonState, usePatientPerson } from './use-patient-person.ts';
@@ -245,6 +247,13 @@ function useSaveOutcome(props: PatientDrawerProps, onAnother: () => void) {
     else if (props.mode === 'create') props.onCreated(outcome.patient);
   };
 
+  /** The person's deleted file is back: it opens, or the parent field takes it. */
+  const reopened = (patient: PatientRecord) => {
+    notify.success(t(K.removedFile.reopened, { id: displayId.patient(patient.seq) }));
+    if (props.mode === 'quick') props.onPick(patient);
+    else openFile(patient.id);
+  };
+
   /** The notice's action: quick-add hands the existing patient to its parent field. */
   const existingAction =
     props.mode === 'quick'
@@ -254,7 +263,42 @@ function useSaveOutcome(props: PatientDrawerProps, onAnother: () => void) {
         }
       : { label: t(K.openFile), run: (patient: PatientRecord) => openFile(patient.id) };
 
-  return { finish, existingAction };
+  return { finish, existingAction, reopened };
+}
+
+/**
+ * Someone the clinic knows without a live file: their deleted one with "Reopen file", else "already
+ * in your contacts". A refused reopen (a colleague was first) reads the person again.
+ */
+function KnownPersonNotice({
+  known,
+  onReopened,
+  onRefused,
+  testId,
+}: {
+  known: SeenPerson;
+  onReopened: (patient: PatientRecord) => void;
+  onRefused: () => void;
+  testId: string;
+}) {
+  const access = useAppAccess();
+  const restore = useRestorePatient({ onSuccess: onReopened });
+  const { name, removedPatientId, removedPatientNumber } = known;
+  if (!removedPatientId) return <PatientKnownPersonNotice name={name} testId={testId} />;
+  return (
+    <PatientRemovedFileNotice
+      name={name}
+      number={removedPatientNumber}
+      onReopen={
+        access.can('patients', 'delete')
+          ? () => restore.mutate(removedPatientId, { onError: onRefused })
+          : undefined
+      }
+      // Done too: the notice stays up until the person is read again.
+      busy={restore.isPending || restore.isSuccess}
+      testId={testId}
+    />
+  );
 }
 
 /**
@@ -265,10 +309,12 @@ function useSaveOutcome(props: PatientDrawerProps, onAnother: () => void) {
 function MobileCheckNotice({
   person,
   action,
+  onReopened,
   testId,
 }: {
   person: PatientPersonState;
   action: ReturnType<typeof useSaveOutcome>['existingAction'];
+  onReopened: (patient: PatientRecord) => void;
   testId: string;
 }) {
   const existingRecord = usePatient(person.patient?.id).data ?? null;
@@ -283,7 +329,14 @@ function MobileCheckNotice({
     );
   }
   if (person.known) {
-    return <PatientKnownPersonNotice name={person.known.name} testId={testId} />;
+    return (
+      <KnownPersonNotice
+        known={person.known}
+        onReopened={onReopened}
+        onRefused={person.reload}
+        testId={testId}
+      />
+    );
   }
   return null;
 }
@@ -335,7 +388,7 @@ function PatientDrawerSession(props: SessionProps) {
     phone: values.phone,
     fields,
   });
-  const { finish, existingAction } = useSaveOutcome(props, onAnother);
+  const { finish, existingAction, reopened } = useSaveOutcome(props, onAnother);
   const { saveState, save } = usePatientSave({
     form,
     patient: record,
@@ -371,6 +424,7 @@ function PatientDrawerSession(props: SessionProps) {
               <MobileCheckNotice
                 person={person}
                 action={existingAction}
+                onReopened={reopened}
                 testId={chrome.testId}
               />
               <PatientPersonQuestions
@@ -450,8 +504,8 @@ function PatientDrawerSession(props: SessionProps) {
  * and "Clinic, referral & follow-up". New starts at Status New with the Quick
  * fill presets; a mobile that loses focus with ten digits is looked up, and a
  * patient already on it shows "Same mobile as …" (Q-P7) — a warning, never a
- * block; someone the clinic knows without a file says the new file opens on
- * them, and what was typed about them is saved on them — a detail that differs
+ * block; someone whose file was deleted is offered it back ("Reopen file"); someone the
+ * clinic knows without a file says the new file opens on them, and what was typed about them is saved on them — a detail that differs
  * from theirs, or another name on the number, is asked about first
  * (`use-patient-person.ts`). Save never disables: an empty First name or Mobile opens step 1 with
  * "Add name and mobile". A create files the first photos in General and

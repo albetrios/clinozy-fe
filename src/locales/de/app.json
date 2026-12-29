@@ -360,6 +360,12 @@
     "useExisting": "Vorhandenen verwenden",
     "summaryEmpty": "Neuer Patient",
     "knownPerson": "{{name}} ist schon in Ihren Kontakten · die Akte wird für diese Person angelegt",
+    "removedFile": {
+      "mayReopen": "{{name}} hatte die Patientenakte {{id}}, sie wurde gelöscht · eine neue Akte behält gekaufte Sitzungen",
+      "askToReopen": "{{name}} hatte die Patientenakte {{id}}, sie wurde gelöscht · ein Inhaber oder Admin kann sie wieder öffnen · eine neue Akte behält gekaufte Sitzungen",
+      "reopen": "Akte wieder öffnen",
+      "reopened": "Patient {{id}} wieder geöffnet"
+    },
     "person": {
       "who": "Für wen ist diese Akte?",
       "someoneElse": "{{name}} · eine andere Person mit dieser Mobilnummer",

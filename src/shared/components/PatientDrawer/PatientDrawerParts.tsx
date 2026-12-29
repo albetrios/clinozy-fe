@@ -29,7 +29,7 @@ function MobileNotice({
   testId,
 }: {
   text: string;
-  action?: { label: string; onClick: () => void };
+  action?: { label: string; onClick: () => void; busy?: boolean };
   testId: string;
 }) {
   return (
@@ -47,7 +47,8 @@ function MobileNotice({
           type="button"
           data-testid={`${testId}-duplicate-action`}
           onClick={action.onClick}
-          className="font-semibold underline underline-offset-2"
+          disabled={action.busy}
+          className="font-semibold underline underline-offset-2 disabled:opacity-50"
         >
           {action.label}
         </button>
@@ -102,6 +103,40 @@ export function PatientKnownPersonNotice({
   const { t } = useTranslation(PATIENT_DRAWER_NS);
   return (
     <MobileNotice text={t(PATIENT_DRAWER_KEYS.knownPerson, { name })} testId={testId} />
+  );
+}
+
+/**
+ * "Kavya Trivedi had patient file #2, which was deleted" — the person's file can come back with
+ * its history ("Reopen file", for who may delete patients); a new one keeps the sessions they
+ * bought either way.
+ */
+export function PatientRemovedFileNotice({
+  name,
+  number,
+  onReopen,
+  busy,
+  testId,
+}: {
+  name: string;
+  /** The deleted file's number. */
+  number: number | null;
+  /** Absent for a member who may not bring a file back. */
+  onReopen?: () => void;
+  busy: boolean;
+  testId: string;
+}) {
+  const { t } = useTranslation(PATIENT_DRAWER_NS);
+  const keys = PATIENT_DRAWER_KEYS.removedFile;
+  return (
+    <MobileNotice
+      text={t(onReopen ? keys.mayReopen : keys.askToReopen, {
+        name,
+        id: number === null ? '' : displayId.patient(number),
+      })}
+      action={onReopen && { label: t(keys.reopen), onClick: onReopen, busy }}
+      testId={testId}
+    />
   );
 }
 

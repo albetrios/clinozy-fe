@@ -15,6 +15,7 @@ import { attachPatientImage } from '@/shared/api/app/patient-images-api.ts';
 import {
   createPatient,
   fetchPatient,
+  restorePatient,
   updatePatient,
 } from '@/shared/api/app/patients-api.ts';
 import type {
@@ -61,6 +62,7 @@ vi.mock('@/shared/api/app/patients-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchPatient: vi.fn(),
   createPatient: vi.fn(),
+  restorePatient: vi.fn(),
   updatePatient: vi.fn(),
 }));
 vi.mock('@/shared/api/app/contacts-api.ts', async (importOriginal) => ({
@@ -261,6 +263,7 @@ beforeEach(() => {
     saved.set(created.id, created);
     return structuredClone(created);
   });
+  vi.mocked(restorePatient).mockReset();
   vi.mocked(updatePatient).mockReset();
   vi.mocked(updatePatient).mockImplementation(async ({ record, fields }) => {
     const next = recordWith(record, fields);
@@ -513,6 +516,88 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
       known: { seen: RIYA_PERSON, answers: {} },
     });
     expect(onCreated.mock.calls[0]?.[0]).toMatchObject({ contactId: RIYA_PERSON.id });
+  });
+
+  describe('someone whose file was deleted (bug 20)', () => {
+    /** Riya's deleted file, #2, and Riya as the number finds her. */
+    const REMOVED = patientRecord({
+      id: 'pat_riya00000000000000000',
+      seq: 2,
+      contactId: RIYA_PERSON.id,
+      name: 'Riya Mehta',
+    });
+    const typeRiya = async () => {
+      const user = setUser();
+      const view = renderCreate();
+      await fillRequired(user, { first: 'Riya', mobile: RIYA_DIGITS });
+      await user.tab();
+      return {
+        user,
+        ...view,
+        notice: await screen.findByTestId('patient-drawer-duplicate'),
+      };
+    };
+    beforeEach(() => {
+      asRole('owner');
+      vi.mocked(findContactsByPhone).mockResolvedValue([
+        { ...RIYA_PERSON, removedPatientId: REMOVED.id, removedPatientNumber: 2 },
+      ]);
+      vi.mocked(restorePatient).mockResolvedValue(REMOVED);
+    });
+
+    it('offers it back, and opens it once it is', async () => {
+      const { user, router, notice, onCreated } = await typeRiya();
+      expect(notice).toHaveTextContent(
+        `${RIYA_PERSON.name} had patient file #2, which was deleted`,
+      );
+      const reopen = within(notice).getByRole('button', { name: 'Reopen file' });
+      await user.dblClick(reopen);
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledWith('Patient #2 reopened'),
+      );
+      expect(restorePatient).toHaveBeenCalledOnce();
+      expect(restorePatient).toHaveBeenCalledWith(REMOVED.id, expect.any(String));
+      expect(notifyMock.success).toHaveBeenCalledOnce();
+      // What was typed for the new file is not dropped unasked, as with "Open file".
+      await user.click(await screen.findByRole('button', { name: 'Discard' }));
+      await waitFor(() =>
+        expect(router.state.location.pathname).toContain(`/patients/${REMOVED.id}`),
+      );
+      expect(createPatient).not.toHaveBeenCalled();
+      expect(onCreated).not.toHaveBeenCalled();
+    });
+
+    it('still makes a new file when that is what is saved', async () => {
+      const { user, onCreated } = await typeRiya();
+      await user.click(screen.getByTestId('patient-drawer-save'));
+      await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+      expect(lastCreate().person).toMatchObject({ contactId: RIYA_PERSON.id });
+      expect(restorePatient).not.toHaveBeenCalled();
+    });
+
+    it('keeps the form and reads the person again when the reopen is refused', async () => {
+      vi.mocked(restorePatient).mockRejectedValue(
+        new HttpError('Already a patient', 409, '/restore', 'POST'),
+      );
+      const { user, notice } = await typeRiya();
+      const lookups = vi.mocked(findContactsByPhone).mock.calls.length;
+      await user.click(within(notice).getByRole('button', { name: 'Reopen file' }));
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(vi.mocked(findContactsByPhone).mock.calls.length).toBeGreaterThan(lookups),
+      );
+      expect(screen.getByTestId('patient-drawer-first-name')).toHaveValue('Riya');
+      expect(notifyMock.success).not.toHaveBeenCalled();
+    });
+
+    it('says who can reopen it to a member who may not delete patients', async () => {
+      asRole('front_desk');
+      const { notice } = await typeRiya();
+      await waitFor(() =>
+        expect(notice).toHaveTextContent('an Owner or Admin can reopen it'),
+      );
+      expect(within(notice).queryByRole('button')).toBeNull();
+    });
   });
 
   it('opens the file on the lead’s person when New patient comes from a lead', async () => {
@@ -1074,6 +1159,23 @@ describe('PatientDrawer — quick-add (Q-P2)', () => {
     expect(onPick).toHaveBeenCalledWith(
       expect.objectContaining({ id: DHARTI.id, seq: 3508, name: 'Dharti Galani' }),
     );
+    expect(createPatient).not.toHaveBeenCalled();
+  });
+
+  it('reopens a deleted file and hands that patient over (bug 20)', async () => {
+    const removed = patientRecord({ id: 'pat_riya00000000000000000', seq: 2 });
+    vi.mocked(findContactsByPhone).mockResolvedValue([
+      { ...RIYA_PERSON, removedPatientId: removed.id, removedPatientNumber: 2 },
+    ]);
+    vi.mocked(restorePatient).mockResolvedValue(removed);
+    asRole('owner');
+    const user = setUser();
+    const onPick = renderQuick(RIYA_PERSON.name);
+    const panel = await drawer('patient-quick-add');
+    await user.type(within(panel).getByTestId('patient-quick-add-mobile'), RIYA_DIGITS);
+    await user.tab();
+    await user.click(await within(panel).findByRole('button', { name: 'Reopen file' }));
+    await waitFor(() => expect(onPick).toHaveBeenCalledWith(removed));
     expect(createPatient).not.toHaveBeenCalled();
   });
 

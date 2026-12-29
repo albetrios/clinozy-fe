@@ -99,6 +99,8 @@ describe('fetchContact', () => {
       referredByName: null,
       hasMarketingConsent: false,
       patientNumber: null,
+      removedPatientId: null,
+      removedPatientNumber: null,
       phones: [
         { phone: '+919879521034', isPrimary: true, isOnWhatsapp: true },
         { phone: '+919879521035', isPrimary: false, isOnWhatsapp: false },
