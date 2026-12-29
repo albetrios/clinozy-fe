@@ -54,7 +54,7 @@ export function useRefreshPlan(): () => Promise<BillingSubscription | null> {
     for (const queryKey of planDecides(orgId)) {
       void queryClient.invalidateQueries({ queryKey });
     }
-    return queryClient.fetchQuery({
+    return queryClient.query({
       queryKey: billingQueryKeys.activeSubscription(orgId),
       queryFn: billingApi.getActiveSubscription,
       staleTime: 0,

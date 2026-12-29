@@ -303,7 +303,7 @@ export function handleCrossTabLogout(): void {
   // Best effort: the other tab may have revoked the session already. A removal that is refused
   // stays noted on the device and is finished at the next start.
   unsentWork.hurry?.();
-  void unsentWork.sendHeld?.();
+  unsentWork.sendHeld?.()?.catch(() => undefined);
   if (isOnLogin) {
     // Already on the login screen: nothing on it shows the session, and no page load follows.
     clearLocalAuthState();

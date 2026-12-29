@@ -284,6 +284,35 @@ function usePlanChoice(now: ChoiceBasis) {
   return { choice: stands ? choice : null, setChoice };
 }
 
+/**
+ * Reads, once, the address Stripe sent the reader back with after a payment, and calls `onPaid`
+ * when it says that the payment succeeded.
+ *
+ * @remarks
+ * The address only says where the reader comes from. How the payment went — received, still
+ * processing, refused and why — is `useFirstPayment`'s to read from Stripe and clinozy-be. A saved
+ * card's return is read, and cleared, by the payment methods card. The params are cleared through
+ * the router (not a raw `replaceState`), so its cached location stays in sync and a later
+ * navigation cannot bring them back — and the settings hash is kept while doing it (see
+ * `stripeReturnCleanupNavigation`).
+ */
+function useStripeReturn(onPaid: () => void) {
+  const navigate = useNavigate();
+  // The params stay in the address until the router has cleared them; they are read once.
+  const returnReadRef = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one-time Stripe redirect-return read on mount
+  useEffect(() => {
+    if (returnReadRef.current) return;
+    returnReadRef.current = true;
+    const params = readStripeBillingReturnParams();
+    if (params.setupIntentClientSecret) return;
+    if (!(params.paymentIntentClientSecret || params.redirectStatus)) return;
+    void navigate(stripeReturnCleanupNavigation());
+    if (params.redirectStatus === 'succeeded') onPaid();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time redirect-return read
+  }, []);
+}
+
 interface BillingContentProps {
   sub: BillingSubscription | null;
   plans: BillingPlan[];
@@ -292,7 +321,6 @@ interface BillingContentProps {
 function BillingContent({ sub, plans }: BillingContentProps) {
   const { t } = useTranslation(SETTINGS_NS);
   const { t: tPlan } = useTranslation(BILLING_PLAN_NS);
-  const navigate = useNavigate();
   const refreshPlan = useRefreshPlan();
   const canManage = useCan({
     permission: 'subscription:manage',
@@ -338,33 +366,10 @@ function BillingContent({ sub, plans }: BillingContentProps) {
   const setConfirmPlanId = (confirmPlanId: string | null) =>
     setChoice((open) => open && { ...open, confirmPlanId });
 
-  /**
-   * Clear Stripe's return params through the router (not a raw `replaceState`), so
-   * its cached location stays in sync and a later navigation cannot bring them back
-   * — and KEEP the settings hash while doing it (see `stripeReturnCleanupNavigation`).
-   */
-  function stripStripeReturnParams() {
-    void navigate(stripeReturnCleanupNavigation());
-  }
-
-  // The params stay in the address until the router has cleared them; they are read once.
-  const returnReadRef = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one-time Stripe redirect-return read on mount
-  useEffect(() => {
-    if (returnReadRef.current) return;
-    returnReadRef.current = true;
-    const params = readStripeBillingReturnParams();
-    // A saved card's return is read, and cleared, by the payment methods card.
-    if (params.setupIntentClientSecret) return;
-    if (!(params.paymentIntentClientSecret || params.redirectStatus)) return;
-    // The address only says where the reader comes from. How the payment went — received, still
-    // processing, refused and why — is `useFirstPayment`'s to read from Stripe and clinozy-be.
-    stripStripeReturnParams();
-    if (params.redirectStatus !== 'succeeded') return;
+  useStripeReturn(() => {
     if (sub && !unpaid) announcePlan(sub);
     else refreshPlan().catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time redirect-return read
-  }, []);
+  });
 
   /** The confirm's button: the move, then — when it went through — back to Billing. */
   async function confirmPlanChange() {

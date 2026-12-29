@@ -208,9 +208,9 @@ const openQueues = new Set<RolePermissionQueue>();
  * them where they decide a code it decides too. Refused, all of it goes back.
  */
 function hurryQueue(queue: RolePermissionQueue): void {
-  const waiting = queue.pending.filter(({ answer }) => !answer);
+  const waiting = queue.pending.filter(({ answer }) => answer === undefined);
   if (waiting.length === 0) return;
-  const sent = queue.pending.filter(({ answer }) => answer);
+  const sent = queue.pending.filter(({ answer }) => answer !== undefined);
   const send = () => sendWrites(queue.roleId, waiting);
   const answer =
     sent.length > 0 && isOrderKept(sent, waiting)

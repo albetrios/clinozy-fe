@@ -15,7 +15,7 @@ export function holdRemoval(id: string): () => void {
     release = resolve;
   });
   // A browser that refuses the lock leaves the removal unguarded, never unsent.
-  void locks()
+  locks()
     ?.request(lockName(id), () => released)
     .catch(() => undefined);
   return release;

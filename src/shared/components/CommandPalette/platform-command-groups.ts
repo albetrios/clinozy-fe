@@ -74,6 +74,9 @@ export interface PlatformCommandGroups {
   trailing: CommandRowGroup[];
 }
 
+/** A navigation's search updater that leaves the page's search as it is. */
+const keepSearch = <Search>(previous: Search): Search => previous;
+
 /**
  * The palette's platform rows, kept by the relocation table (KICKOFF §3.2):
  * Settings (user, organization and every section the Settings modal would
@@ -124,8 +127,7 @@ export function usePlatformCommandGroups({
       keywords,
       // A same-route navigation states its hash — the Settings modal lives there — and keeps
       // the page's search: Settings opens over the page as it is.
-      onSelect: () =>
-        runCommand(() => navigate({ to: '.', hash, search: (previous) => previous })),
+      onSelect: () => runCommand(() => navigate({ to: '.', hash, search: keepSearch })),
     };
   };
 

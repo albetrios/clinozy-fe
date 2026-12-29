@@ -213,7 +213,7 @@ export function BillingPaymentMethods({
       // A read already out may have been answered before the card was saved: start over, never join it.
       await queryClient.cancelQueries({ queryKey, exact: true });
       const cards = await queryClient
-        .fetchQuery({
+        .query({
           queryKey,
           queryFn: billingApi.listBillingPaymentMethods,
           staleTime: 0,

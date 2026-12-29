@@ -34,7 +34,6 @@ function PaymentUnderWay({
   const Icon = received ? Check : Clock;
   return (
     <div
-      role="status"
       className={cn(
         TONE_CLASSES[received ? 'sage' : 'butter'].surface,
         'flex items-start gap-3 rounded-xl border px-4 py-3',
@@ -43,19 +42,21 @@ function PaymentUnderWay({
       data-state={state}
     >
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <div className="text-detail min-w-0 flex-1 text-pretty">
-        <p className="font-semibold">
+      <output className="text-detail block min-w-0 flex-1 text-pretty">
+        <span className="block font-semibold">
           {t(received ? PAYMENT_KEYS.received : PAYMENT_KEYS.processing)}
-        </p>
-        <p>
+        </span>
+        <span className="block">
           {t(received ? PAYMENT_KEYS.receivedBody : PAYMENT_KEYS.processingBody, {
             name: planName,
           })}
-        </p>
+        </span>
         {takesLong ? (
-          <p data-testid="billing-payment-slow">{t(PAYMENT_KEYS.slow)}</p>
+          <span className="block" data-testid="billing-payment-slow">
+            {t(PAYMENT_KEYS.slow)}
+          </span>
         ) : null}
-      </div>
+      </output>
     </div>
   );
 }
@@ -98,9 +99,9 @@ export function BillingFirstPayment({
   }[state];
   const canDrop = onDrop && !checking && state !== 'form';
   const Icon = checking ? Clock : TriangleAlert;
+  const Line = checking ? 'output' : 'p';
   return (
     <div
-      role={checking ? 'status' : undefined}
       className={cn(
         'flex min-h-12 flex-wrap items-center gap-3 rounded-xl border px-4 py-2.5',
         checking ? 'bg-muted/30' : TONE_CLASSES.butter.surface,
@@ -110,7 +111,7 @@ export function BillingFirstPayment({
       data-state={state}
     >
       <Icon aria-hidden className="size-4 shrink-0 opacity-70" />
-      <p className="text-detail min-w-40 flex-1 text-pretty">{t(line)}</p>
+      <Line className="text-detail min-w-40 flex-1 text-pretty">{t(line)}</Line>
       {state === 'unavailable' ? (
         <Button
           variant="outline"

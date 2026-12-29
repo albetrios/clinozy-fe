@@ -40,7 +40,7 @@ export type StripePaymentFormProps = StripePaymentFormBase &
         intent: 'setup';
         /** The card is saved; its id at Stripe. */
         onComplete: (cardId: string) => void;
-        refusal?: undefined;
+        refusal?: never;
       }
   );
 
