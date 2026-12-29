@@ -39,6 +39,13 @@ task. Its writes, toasts (no Undo — the API has no way back), the room's refus
 `../components/WhatsNextSheet/` — the close's second step, `POST /app/tasks` for the closed
 task's person and record.
 
+An answer that opens a form (a booking, a move, a check-in, a review) leaves the task open: the form's
+address names the task and the answer (`?task=&outcome=`, `@/shared/app/task-follow-on.ts`), and the form
+closes the task once it is saved for the task's person (`useCloseTaskAfterForm`,
+`@/shared/hooks/useTaskFollowOn/`). Closed without saving, the task and the typed note are as they were.
+"Booked a visit" and "Rebooked" read the person's bookings first: with a scheduled or confirmed one from
+today on the task closes at once and no form opens.
+
 ## Files
 
 | File                  | Responsibility                                                                               |

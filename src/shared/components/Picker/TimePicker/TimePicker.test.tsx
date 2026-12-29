@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 
 import { TimePicker } from './TimePicker.tsx';
@@ -34,9 +35,23 @@ function Controlled({
 
 beforeEach(() => {
   tier.current = 'desktop';
+  useLocaleStore.setState({ hourCycle: 'auto' });
 });
 
 describe('TimePicker', () => {
+  it('reads on the 12-hour clock when the member picked it, and still answers HH:mm', async () => {
+    useLocaleStore.setState({ hourCycle: 'h12' });
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<Controlled initial="19:30" onPick={onPick} />);
+    expect(screen.getByTestId('time-picker')).toHaveTextContent('7:30 PM');
+    await user.click(screen.getByTestId('time-picker'));
+    const tile = await screen.findByTestId('time-picker-option-23:00');
+    expect(tile).toHaveTextContent('11:00 PM');
+    await user.click(tile);
+    expect(onPick).toHaveBeenCalledWith('23:00');
+  });
+
   it('shows "Pick a time" with a clock glyph until a time is picked', () => {
     render(<Controlled />);
     const trigger = screen.getByTestId('time-picker');

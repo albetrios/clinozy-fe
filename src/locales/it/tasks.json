@@ -24,7 +24,7 @@
       "outcomes": {
         "bookedVisit": {
           "label": "Visita prenotata",
-          "effect": "Si apre il modulo appuntamento · il lead passa a Ricontatto"
+          "effect": "Si apre il modulo appuntamento"
         },
         "notInterested": {
           "label": "Non interessato",
@@ -576,6 +576,7 @@
     "moved": "{{title}} → {{name}}",
     "removed": "{{title}} rimossa",
     "alreadyClosed": "Questa attività è già chiusa",
+    "stillOpen": "Salvato, ma l’attività è ancora aperta. Chiudila in Attività.",
     "claimNeedsLeads": "Prendere un lead richiede l’accesso in modifica ai lead: chiedi a un titolare o a un amministratore",
     "reassignNeedsLeads": "Spostare l’attività di un lead richiede l’accesso in modifica ai lead: chiedi a un titolare o a un amministratore"
   },

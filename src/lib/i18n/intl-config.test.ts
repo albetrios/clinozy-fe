@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  clockHourOptions,
+  clockTimeOptions,
   currencyFormatOptions,
   dateFormatOptions,
   defaultCurrencyForFormatLocale,
@@ -143,6 +145,30 @@ describe('dateFormatOptions', () => {
     expect(dateFormatOptions('short', 'auto').hour12).toBeUndefined();
     // Pure-date presets never carry an hour cycle.
     expect(dateFormatOptions('date', 'h12').hour12).toBeUndefined();
+  });
+});
+
+describe('clock times and hours', () => {
+  const at = (hours: number, minutes: number) =>
+    new Date(Date.UTC(2026, 11, 28, hours, minutes));
+  const text = (locale: string, options: Intl.DateTimeFormatOptions, date: Date) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
+      .format(date)
+      .replace(/\s/gu, ' ');
+
+  it.each([
+    ['en-US', 'auto', '11:00 PM', '9 AM'],
+    ['en-US', 'h23', '23:00', '09:00'],
+    ['en-US', 'h12', '11:00 PM', '9 AM'],
+    ['de-DE', 'auto', '23:00', '09 Uhr'],
+    ['de-DE', 'h12', '11:00 PM', '9 AM'],
+  ] as const)('%s with the %s clock reads %s and %s', (locale, cycle, time, hour) => {
+    expect(text(locale, clockTimeOptions(cycle), at(23, 0))).toBe(time);
+    expect(text(locale, clockHourOptions(cycle), at(9, 0))).toBe(hour);
+  });
+
+  it('starts a 24-hour day at 00:05, never 24:05', () => {
+    expect(text('en-US', clockTimeOptions('h23'), at(0, 5))).toBe('00:05');
   });
 });
 

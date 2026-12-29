@@ -24,7 +24,7 @@
       "outcomes": {
         "bookedVisit": {
           "label": "Visita reservada",
-          "effect": "Se abre el formulario de cita · el prospecto pasa a Seguimiento"
+          "effect": "Se abre el formulario de cita"
         },
         "notInterested": {
           "label": "No le interesa",
@@ -576,6 +576,7 @@
     "moved": "{{title}} → {{name}}",
     "removed": "{{title}} eliminada",
     "alreadyClosed": "Esta tarea ya está cerrada",
+    "stillOpen": "Guardado, pero la tarea sigue abierta. Ciérrela en Tareas.",
     "claimNeedsLeads": "Tomar un lead requiere permiso para editar leads: pídeselo a un propietario o administrador",
     "reassignNeedsLeads": "Mover la tarea de un lead requiere permiso para editar leads: pídeselo a un propietario o administrador"
   },

@@ -24,7 +24,7 @@
       "outcomes": {
         "bookedVisit": {
           "label": "방문 예약함",
-          "effect": "예약 양식이 열림 · 리드가 후속 조치로 이동"
+          "effect": "예약 양식이 열림"
         },
         "notInterested": {
           "label": "관심 없음",
@@ -564,6 +564,7 @@
     "moved": "{{title}} → {{name}}",
     "removed": "{{title}} 삭제됨",
     "alreadyClosed": "이 작업은 이미 종료되었습니다",
+    "stillOpen": "저장했지만 작업이 아직 열려 있습니다. 작업에서 닫아 주세요.",
     "claimNeedsLeads": "리드를 가져오려면 리드 편집 권한이 필요합니다. 소유자나 관리자에게 요청하세요",
     "reassignNeedsLeads": "리드의 작업을 옮기려면 리드 편집 권한이 필요합니다. 소유자나 관리자에게 요청하세요"
   },

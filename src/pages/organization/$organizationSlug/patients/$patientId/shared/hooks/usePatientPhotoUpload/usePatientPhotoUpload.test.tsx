@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as ImagesApiModule from '@/shared/api/app/patient-images-api.ts';
 import { attachPatientImage } from '@/shared/api/app/patient-images-api.ts';
+import type { UploadBatchOutcome } from '@/shared/store/useUploadQueueStore/index.ts';
 
 import { usePatientPhotoUpload } from './usePatientPhotoUpload.ts';
 
@@ -21,19 +22,36 @@ vi.mock('@/shared/notify/index.ts', async (importOriginal) => ({
   notify: notifyMock,
 }));
 
-/** The tray, landing each file in turn once the test lets it. */
+/** The tray, landing each file in turn once the test lets it, and settling as the real one does. */
 const tray = vi.hoisted(() => ({
   pending: [] as (() => Promise<unknown>)[],
+  settle: (_outcome: Partial<UploadBatchOutcome>) => {},
 }));
 vi.mock('@/shared/hooks/useUploadQueue/index.ts', () => ({
   useUploadQueue: () => ({
     enqueue: (
       files: readonly File[],
-      target: { onUploaded: (key: string, file: File) => unknown },
+      target: {
+        onUploaded: (key: string, file: File) => unknown;
+        onSettled: (outcome: UploadBatchOutcome) => void;
+      },
     ) => {
       const list = Array.from(files);
+      let uploaded = 0;
+      tray.settle = (outcome) =>
+        target.onSettled({
+          total: list.length,
+          uploaded,
+          failed: 0,
+          removed: 0,
+          ...outcome,
+        });
       for (const file of list) {
-        tray.pending.push(async () => target.onUploaded(`uploads/${file.name}`, file));
+        tray.pending.push(async () => {
+          await target.onUploaded(`uploads/${file.name}`, file);
+          uploaded += 1;
+          if (uploaded === list.length) tray.settle({});
+        });
       }
       return { accepted: list.length, skipped: 0 };
     },
@@ -89,6 +107,18 @@ describe('usePatientPhotoUpload', () => {
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: ['app', 'patients', 'images'],
     });
+  });
+
+  it('claims nothing while a photo failed or was given up, and says so once a retry lands it', async () => {
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => usePatientPhotoUpload(PATIENT_ID), { wrapper });
+    act(() => result.current.upload([image('a.jpg'), image('b.jpg')], 'general'));
+    await act(() => tray.pending[0]?.());
+    act(() => tray.settle({ failed: 1 }));
+    act(() => tray.settle({ removed: 1 }));
+    expect(notifyMock.success).not.toHaveBeenCalled();
+    await act(() => tray.pending[1]?.());
+    expect(notifyMock.success.mock.calls).toEqual([['2 photos uploaded to General']]);
   });
 
   it('turns away a drop with no JPG or PNG in it', () => {

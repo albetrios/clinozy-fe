@@ -57,7 +57,7 @@ export const LOCALE_KEYS = {
   dateTimeHeading: 'dateTime.heading',
   dateTimeDescription: 'dateTime.description',
   timeZoneHeading: 'timeZone.heading',
-  timeZoneDevice: 'timeZone.device',
+  timeZoneClinic: 'timeZone.clinic',
   dateFormatHeading: 'dateFormat.heading',
   hourCycleHeading: 'hourCycle.heading',
   textDirectionHeading: 'direction.heading',

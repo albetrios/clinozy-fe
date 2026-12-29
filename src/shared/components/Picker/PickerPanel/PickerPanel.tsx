@@ -12,8 +12,10 @@ import { cn } from '@/lib/utils.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { CELLS_KEYS } from '@/shared/components/Cells/cells.constants.ts';
 import {
+  PICKER_CREATE_ROW_VALUE,
   PICKER_KEYS,
   PICKER_NS,
+  PICKER_RETRY_ROW_VALUE,
   type PickerTestIds,
 } from '@/shared/components/Picker/picker.constants.ts';
 import { keepFocus } from '@/shared/components/Picker/picker-dom.ts';
@@ -32,6 +34,7 @@ import {
   CommandSeparator,
 } from '@/shared/components/ui/command.tsx';
 import { Spinner } from '@/shared/components/ui/spinner.tsx';
+import type { SearchedList } from '@/shared/hooks/useSearchedList/index.ts';
 import { Plus, RefreshCw, Search } from '@/shared/icons/index.ts';
 
 import { PickerOptionItem } from './PickerOptionItem.tsx';
@@ -72,6 +75,8 @@ export interface PickerPanelProps<T> {
   footer?: ReactNode;
   onPick: (row: PickerOptionRow<T>) => void;
   onKeyDown: KeyboardEventHandler<HTMLDivElement>;
+  /** A server-searched list's highlight and keys; without it cmdk keeps its own. */
+  searched?: SearchedList;
   onScroll: UIEventHandler<HTMLDivElement>;
   inputRef?: Ref<HTMLInputElement>;
   listRef?: Ref<HTMLDivElement>;
@@ -242,6 +247,7 @@ export function PickerPanel<T>({
   footer,
   onPick,
   onKeyDown,
+  searched,
   onScroll,
   inputRef,
   listRef,
@@ -252,7 +258,13 @@ export function PickerPanel<T>({
       shouldFilter={false}
       loop
       label={searchPlaceholder}
-      onKeyDown={onKeyDown}
+      value={searched?.highlighted}
+      onValueChange={searched?.onValueChange}
+      onKeyDown={(event) => {
+        onKeyDown(event);
+        searched?.onKeyDown(event);
+      }}
+      {...searched?.boxProps}
       className="h-auto min-h-0 flex-1 rounded-none bg-transparent outline-hidden"
     >
       {searchable ? (
@@ -326,7 +338,7 @@ export function PickerPanel<T>({
           {onRetry ? (
             <CommandGroup value="retry" className={GROUP_CLASS}>
               <CommandItem
-                value="retry"
+                value={PICKER_RETRY_ROW_VALUE}
                 onSelect={onRetry}
                 onMouseDown={keepFocus}
                 data-testid={testIds.retry}
@@ -340,7 +352,7 @@ export function PickerPanel<T>({
           {create ? (
             <CommandGroup value="create" className={GROUP_CLASS}>
               <CommandItem
-                value="create"
+                value={PICKER_CREATE_ROW_VALUE}
                 onSelect={create.onSelect}
                 onMouseDown={keepFocus}
                 data-testid={testIds.create}

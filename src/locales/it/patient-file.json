@@ -764,7 +764,11 @@
       "summary": "{{type}} · {{files}}",
       "save": "Carica",
       "noName": "Dai un nome al referto",
+      "saved": "Referto salvato",
       "uploaded": "Referto caricato",
+      "missing_one": "{{name}} · manca {{count}} file · Riprova nel riquadro dei caricamenti",
+      "missing_many": "{{name}} · mancano {{count}} di file · Riprova nel riquadro dei caricamenti",
+      "missing_other": "{{name}} · mancano {{count}} file · Riprova nel riquadro dei caricamenti",
       "files_one": "{{count}} file",
       "files_many": "{{count}} di file",
       "files_other": "{{count}} file"

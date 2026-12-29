@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -670,6 +670,38 @@ describe('Picker — paging', () => {
     expect(screen.queryByTestId('patient-retry')).toBeNull();
   });
 
+  it('drops an Enter kept for a search that fails; the next one tries again (bugs 17, 75)', async () => {
+    const onPick = vi.fn();
+    let isDown = true;
+    const loadOptions = vi.fn((query: string) =>
+      query === 'pat' && isDown
+        ? Promise.reject(new Error('down'))
+        : Promise.resolve({
+            rows: numbered(3, 'Patient'),
+            next: null,
+            hasMore: false,
+          }),
+    );
+    const { user } = renderWithClient(
+      <Single
+        label="Patient"
+        loadOptions={loadOptions}
+        loadOptionsKey={['test', 'patients', 'kept-enter-fails']}
+        onPick={onPick}
+        testId="patient"
+      />,
+    );
+    await user.click(screen.getByTestId('patient'));
+    await waitFor(() => expect(optionRows()).toHaveLength(3));
+    await user.keyboard('pat{Enter}');
+    expect(await screen.findByTestId('patient-retry')).toBeInTheDocument();
+    expect(loadOptions.mock.calls.filter(([query]) => query === 'pat')).toHaveLength(1);
+    isDown = false;
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(optionRows()).toHaveLength(3));
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it('says when its static options could not be read, and creates nothing against them (bug 75)', async () => {
     const onRetry = vi.fn();
     const { user } = renderWithClient(
@@ -757,5 +789,153 @@ describe('Picker — custom trigger and menus', () => {
     expect(screen.getByTestId('more-option-o1')).not.toHaveAttribute('aria-checked');
     await user.click(screen.getByTestId('more-option-o1'));
     expect(onChange).toHaveBeenCalledWith('o1', expect.objectContaining({ key: 'o1' }));
+  });
+});
+
+describe('Picker — ↵ on a server-searched list (bug 17)', () => {
+  const MEENA: PickerOption = { key: 'meena', label: 'Meena Kapoor' };
+  const MEENAKSHI: PickerOption = { key: 'meenakshi', label: 'Meenakshi Iyer' };
+  type Answer = {
+    resolve: (rows: PickerOption[]) => void;
+    reject: (error: Error) => void;
+  };
+  let asked: Map<string, Answer>;
+  const page = (rows: PickerOption[]) => ({ rows, next: null, hasMore: false });
+  const answer = async (words: string, rows: PickerOption[]) => {
+    await waitFor(() => expect(asked.has(words)).toBe(true));
+    await act(async () => asked.get(words)?.resolve(rows));
+  };
+  const search = () => screen.getByTestId('who-search');
+
+  /** The list open on both people, before anything is typed; the test answers every search. */
+  async function openWho(props: Partial<SingleProps> = {}) {
+    asked = new Map();
+    const onPick = vi.fn();
+    const onCreate = vi.fn();
+    const loadOptions = (query: string) =>
+      query === ''
+        ? Promise.resolve(page([MEENA, MEENAKSHI]))
+        : new Promise<ReturnType<typeof page>>((resolve, reject) => {
+            asked.set(query, { resolve: (rows) => resolve(page(rows)), reject });
+          });
+    const { user } = renderWithClient(
+      <Single
+        label="Who"
+        loadOptions={loadOptions}
+        loadOptionsKey={['test', 'who']}
+        onPick={onPick}
+        onCreate={onCreate}
+        testId="who"
+        {...props}
+      />,
+    );
+    await user.click(screen.getByTestId('who'));
+    await waitFor(() => expect(optionRows()).toHaveLength(2));
+    return { user, onPick, onCreate };
+  }
+
+  it('waits for the answer to the words typed, then picks its first row once', async () => {
+    const { user, onPick, onCreate } = await openWho();
+    await user.type(search(), 'meenakshi{Enter}{Enter}');
+    expect(onPick).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId('who-panel').querySelector('[data-slot="spinner"]'),
+    ).not.toBeNull();
+    await answer('meenakshi', [MEENAKSHI]);
+    await waitFor(() => expect(onPick).toHaveBeenCalledExactlyOnceWith('meenakshi'));
+    expect(onCreate).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByTestId('who-panel')).toBeNull());
+  });
+
+  it('does the same for a pasted number', async () => {
+    const { user, onPick } = await openWho();
+    await user.click(search());
+    await user.paste('9825011302');
+    await user.keyboard('{Enter}');
+    expect(onPick).not.toHaveBeenCalled();
+    await answer('9825011302', [MEENAKSHI]);
+    await waitFor(() => expect(onPick).toHaveBeenCalledExactlyOnceWith('meenakshi'));
+  });
+
+  it('offers nothing to create while it waits; an empty answer picks and creates nothing', async () => {
+    const { user, onPick, onCreate } = await openWho();
+    await user.type(search(), 'zoya{Enter}');
+    expect(screen.queryByTestId('who-create')).toBeNull();
+    await answer('zoya', []);
+    expect(await screen.findByTestId('who-empty')).toHaveTextContent('zoya');
+    expect(onPick).not.toHaveBeenCalled();
+    expect(onCreate).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(onCreate).toHaveBeenCalledExactlyOnceWith('zoya');
+  });
+
+  it('drops the press when the search fails', async () => {
+    const { user, onPick, onCreate } = await openWho();
+    await user.type(search(), 'meenakshi{Enter}');
+    await waitFor(() => expect(asked.has('meenakshi')).toBe(true));
+    await act(async () => asked.get('meenakshi')?.reject(new Error('offline')));
+    await waitFor(() => expect(screen.queryByTestId('who-loading')).toBeNull());
+    expect(onPick).not.toHaveBeenCalled();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it('typing on needs a new ↵, whichever answer comes first', async () => {
+    const { user, onPick } = await openWho();
+    await user.type(search(), 'meena{Enter}');
+    await waitFor(() => expect(asked.has('meena')).toBe(true));
+    await user.keyboard('kshi');
+    await answer('meenakshi', [MEENAKSHI]);
+    await answer('meena', [MEENA]);
+    await waitFor(() => expect(optionRows()[0]).toHaveTextContent('Meenakshi Iyer'));
+    expect(onPick).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('meenakshi');
+  });
+
+  it('a click on a row in view picks it', async () => {
+    const { user, onPick } = await openWho();
+    await user.type(search(), 'meenakshi{Enter}');
+    await user.click(screen.getByTestId('who-option-meena'));
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('meena');
+  });
+
+  it('↓ then ↵ picks the row moved to; without ↵ it stays the active row', async () => {
+    const { user, onPick } = await openWho();
+    await user.type(search(), 'meen{ArrowDown}');
+    expect(activeRow()).toHaveTextContent('Meenakshi Iyer');
+    await answer('meen', [MEENA, MEENAKSHI]);
+    await waitFor(() => expect(activeRow()).toHaveTextContent('Meenakshi Iyer'));
+    await user.type(search(), 'a{ArrowDown}{Enter}');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('meenakshi');
+  });
+
+  it('Esc closes the list and drops the press', async () => {
+    const { user, onPick } = await openWho();
+    await user.type(search(), 'meenakshi');
+    await waitFor(() => expect(asked.has('meenakshi')).toBe(true));
+    await user.keyboard('{Enter}{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('who-panel')).toBeNull());
+    await answer('meenakshi', [MEENAKSHI]);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('auto-creates on a dismissal only once the answer says the name is new', async () => {
+    const { user, onCreate } = await openWho({ autoCreate: true });
+    await user.type(search(), 'Meenakshi Iyer');
+    await user.keyboard('{Tab}');
+    // Not known yet: nothing is created and nothing typed is lost.
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(search()).toHaveValue('Meenakshi Iyer');
+    await answer('Meenakshi Iyer', [MEENAKSHI]);
+    await waitFor(() => expect(optionRows()).toHaveLength(1));
+    await user.keyboard('{Tab}');
+    await waitFor(() => expect(screen.queryByTestId('who-panel')).toBeNull());
+    expect(onCreate).not.toHaveBeenCalled();
+
+    await user.click(screen.getByTestId('who'));
+    await user.type(await screen.findByTestId('who-search'), 'Zoya');
+    await answer('Zoya', []);
+    await user.keyboard('{Tab}');
+    expect(onCreate).toHaveBeenCalledExactlyOnceWith('Zoya');
   });
 });

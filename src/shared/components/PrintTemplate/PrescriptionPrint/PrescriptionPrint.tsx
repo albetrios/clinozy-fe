@@ -41,20 +41,36 @@ const COLUMN_WIDTHS = [
 const fullName = (person: Pick<Patient, 'firstName' | 'lastName'>) =>
   [person.firstName, person.lastName].filter(Boolean).join(' ');
 
-/** "1 - 0 - 1" morning-afternoon-night, "SOS", or both; blank when neither (H:4425). */
-function dosage(
-  item: PrescriptionItem,
-  t: TFunction,
-  count: (value: number) => string,
-): string {
-  const parts: string[] = [];
-  if (item.doseMorning || item.doseAfternoon || item.doseNight) {
-    parts.push(
-      [item.doseMorning, item.doseAfternoon, item.doseNight].map(count).join(' - '),
-    );
-  }
-  if (item.sos) parts.push(t(keys.sos));
-  return parts.join(' · ');
+/** "1 - 0 - 1" morning-afternoon-night; blank with no dose (H:4425). */
+function doses(item: PrescriptionItem, count: (value: number) => string): string {
+  if (!(item.doseMorning || item.doseAfternoon || item.doseNight)) return '';
+  return [item.doseMorning, item.doseAfternoon, item.doseNight].map(count).join(' - ');
+}
+
+/**
+ * A line's dosage: its doses, "SOS", or both. The doses always print on one line; beside
+ * them "SOS" goes to the next line, for the column holds one of the two.
+ */
+function Dosage({
+  item,
+  count,
+}: {
+  item: PrescriptionItem;
+  count: (value: number) => string;
+}) {
+  const { t } = usePrintTranslation();
+  const daily = doses(item, count);
+  return (
+    <>
+      <span className="whitespace-nowrap">{daily}</span>
+      {daily && item.sos ? ' ' : null}
+      {item.sos ? (
+        <span className="whitespace-nowrap">
+          {daily ? `· ${t(keys.sos)}` : t(keys.sos)}
+        </span>
+      ) : null}
+    </>
+  );
 }
 
 /** The meal, the timing and any free-text timing of a line. */
@@ -300,11 +316,11 @@ function PrescriptionItemsTable({
               <td className="ps-[2.28mm] pe-[0.6mm] wrap-anywhere">
                 {item.medicineName}
               </td>
-              <td className="ps-[1.6mm] pe-[1mm] whitespace-nowrap">
-                {dosage(item, t, count)}
+              <td className="ps-[1.6mm] pe-[1mm]">
+                <Dosage item={item} count={count} />
               </td>
-              <td className="ps-[2.28mm] pe-[0.6mm]">{when(item, t)}</td>
-              <td className="ps-[2.28mm] pe-[0.6mm]">{where(item, t)}</td>
+              <td className="ps-[2.28mm] pe-[0.6mm] wrap-anywhere">{when(item, t)}</td>
+              <td className="ps-[2.28mm] pe-[0.6mm] wrap-anywhere">{where(item, t)}</td>
               <td className="text-center">{count(item.qty)}</td>
               <td className="ps-[2.28mm] pe-[0.6mm] wrap-anywhere">{item.remarks}</td>
             </tr>

@@ -17,18 +17,25 @@ import {
   type AppCommandNavigation,
   appCommandNavigation,
 } from './app-command-targets.ts';
+import { type TaskFollowOn, taskFollowOnSearch } from './task-follow-on.ts';
 
 /**
  * Where a task's link goes, before it is a route (KICKOFF §6.10): a booking
  * (opened, or moved), a new booking for the person (a copy of the task's visit
  * when it rebooks), the lead drawer, a patient-file section, a check-in or
  * review on the patient file — a new one, or the one the task points at
- * (`checkInId`, `reviewId`) — an invoice, a medical rep (Medical › MRs). One vocabulary for the Tasks room's
+ * (`checkInId`, `reviewId`) — an invoice, a medical rep (Medical › MRs). A form an answer opened
+ * names the task it closes once it is saved (`closes`). One vocabulary for the Tasks room's
  * drawer and Today's work queue (Q-T3).
  */
 export type TaskTarget =
-  | { kind: 'appointment'; appointmentId: string; reschedule?: boolean }
-  | { kind: 'newAppointment'; whoId: string; copyOf?: string }
+  | {
+      kind: 'appointment';
+      appointmentId: string;
+      reschedule?: boolean;
+      closes?: TaskFollowOn;
+    }
+  | { kind: 'newAppointment'; whoId: string; copyOf?: string; closes?: TaskFollowOn }
   | { kind: 'lead'; leadId: string }
   | { kind: 'patient'; patientId: string; section: 'timeline' | 'treatments' }
   | {
@@ -37,8 +44,15 @@ export type TaskTarget =
       appointmentId?: string;
       treatmentId?: string;
       checkInId?: string;
+      closes?: TaskFollowOn;
     }
-  | { kind: 'review'; patientId: string; appointmentId?: string; reviewId?: string }
+  | {
+      kind: 'review';
+      patientId: string;
+      appointmentId?: string;
+      reviewId?: string;
+      closes?: TaskFollowOn;
+    }
   | { kind: 'invoice'; invoiceId: string }
   | { kind: 'medicalRep'; mrId: string };
 
@@ -121,8 +135,10 @@ export function taskFollowOnTarget(
 function feedbackSearch(target: {
   appointmentId?: string;
   treatmentId?: string;
+  closes?: TaskFollowOn;
 }): Record<string, string> {
   return {
+    ...taskFollowOnSearch(target.closes),
     ...(target.appointmentId ? { appointment: target.appointmentId } : {}),
     ...(target.treatmentId ? { treatment: target.treatmentId } : {}),
   };
@@ -142,7 +158,11 @@ export function taskTargetNavigation(
     case 'appointment':
       return {
         ...organizationAppointment(organizationSlug, target.appointmentId),
-        search: { from: referrer, ...(target.reschedule ? { mode: 'reschedule' } : {}) },
+        search: {
+          from: referrer,
+          ...(target.reschedule ? { mode: 'reschedule' } : {}),
+          ...taskFollowOnSearch(target.closes),
+        },
       };
     case 'newAppointment':
       return {
@@ -152,6 +172,7 @@ export function taskTargetNavigation(
           source: 'task',
           from: referrer,
           ...(target.copyOf ? { copyOf: target.copyOf } : {}),
+          ...taskFollowOnSearch(target.closes),
         },
       };
     case 'lead':

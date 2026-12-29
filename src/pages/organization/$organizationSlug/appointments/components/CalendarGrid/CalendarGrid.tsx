@@ -1,6 +1,7 @@
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { clockHourOptions } from '@/lib/i18n/intl-config.ts';
 import { cn } from '@/lib/utils.ts';
 import type { AppointmentCalendarView } from '@/shared/api/app/appointment-views.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
@@ -59,12 +60,14 @@ export function CalendarCard({ view, failure, children, className }: CalendarCar
 }
 
 /**
- * The hour rail (H:2060): "9 am" … "9 pm" at the inline end, 10.5px muted,
+ * The hour rail (H:2060): "9 am" … "9 pm" — "09:00" … "21:00" on a 24-hour clock — at the inline
+ * end, 10.5px muted,
  * each label centred on its hour line — the first sits just under the top.
  * Decorative: every block names its own time.
  */
 export function HourRail() {
-  const { formatDate } = useLocaleFormat();
+  const { formatDate, prefs } = useLocaleFormat();
+  const hourOptions = clockHourOptions(prefs.hourCycle);
   return (
     <div aria-hidden="true" className="relative">
       {RAIL_HOURS.map((hour, index) => (
@@ -76,11 +79,7 @@ export function HourRail() {
             index === 0 ? 'translate-y-px' : '-translate-y-1.5',
           )}
         >
-          {formatDate(
-            new Date(2000, 0, 1, hour),
-            { hour: 'numeric' },
-            { wallClock: true },
-          )}
+          {formatDate(new Date(2000, 0, 1, hour), hourOptions, { wallClock: true })}
         </span>
       ))}
     </div>

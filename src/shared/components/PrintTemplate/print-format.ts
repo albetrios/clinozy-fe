@@ -27,8 +27,13 @@ export function usePrintFormat(currency?: string) {
   const { formatCurrency, formatDate, formatNumber } = useLocaleFormat();
   return useMemo(
     () => ({
-      /** Paise as money: "₹1,416.00". */
-      money: (paise: number) => formatCurrency(Math.round(paise), currency),
+      /**
+       * Paise as money: "₹1,416.00". A currency written in words ("1,416.00 Indian rupees")
+       * puts each word on a line of its own where the figure keeps its lines — a table's
+       * cell; a symbol or a code is held to its figure by a no-break space.
+       */
+      money: (paise: number) =>
+        formatCurrency(Math.round(paise), currency).replaceAll(' ', '\n'),
       /** Paise as a plain amount, no symbol: "120.00". */
       amount: (paise: number) =>
         formatNumber(Math.round(paise) / 100, {

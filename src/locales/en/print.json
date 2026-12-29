@@ -37,6 +37,7 @@
     "amount": "Amount",
     "discount": "Discount",
     "gst": "GST",
+    "gstIncluded": "{{percent}} incl.",
     "netAmount": "Net Amt.",
     "notes": "Notes",
     "noNotes": "No additional notes",

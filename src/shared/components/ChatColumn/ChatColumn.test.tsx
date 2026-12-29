@@ -650,6 +650,22 @@ describe('suggestions and templates', () => {
     );
   });
 
+  it('offers a slot at the clinic’s time when the member reads in another zone', async () => {
+    useLocaleStore.setState({ timeZone: 'America/New_York' });
+    try {
+      const user = userEvent.setup();
+      renderChat({ person: ANAYA, contact: ANAYA_CONTACT });
+      await screen.findByTestId(ids.textarea);
+      await user.click(screen.getByRole('button', { name: 'Suggest' }));
+      await user.click(await screen.findByTestId(`${ids.template}-slots`));
+      const message = (textarea() as HTMLTextAreaElement).value.replace(/\s/gu, ' ');
+      expect(message).toMatch(/today 4 pm or tomorrow 11 am/iu);
+    } finally {
+      cleanup();
+      useLocaleStore.setState({ timeZone: 'auto' });
+    }
+  });
+
   it('opens on "/" and searches the templates; closing clears the search', async () => {
     const user = userEvent.setup();
     renderChat({ person: ANAYA, contact: ANAYA_CONTACT });

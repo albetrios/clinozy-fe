@@ -5,6 +5,7 @@ import type { Weekday } from '@/shared/api/app/app-schema.ts';
 import { localDateOf, workingDaysPattern } from '@/shared/api/app/app-time.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
+import { useTypedTime } from '@/shared/hooks/useTypedTime/index.ts';
 
 /**
  * The words it reads — the Users room's `hours.*` copy, declared here so a screen outside the room
@@ -40,8 +41,10 @@ export interface HoursFormat {
   weekday: (day: Weekday) => string;
   /** "Mon–Sat", "Every day", "Mon, Wed, Fri"; '' for none. */
   days: (days: readonly Weekday[]) => string;
-  /** "Mon–Sat · 09:30–19:30" — the clock times as written (clinic-local `HH:mm`). */
+  /** "Mon–Sat · 09:30–19:30" — the clock times by {@link HoursFormat.time}. */
   hours: (days: readonly Weekday[], from: string, to: string) => string;
+  /** "09:30" — a clinic-local clock time as written, "9:30 am" on a picked 12-hour clock. */
+  time: (time: string) => string;
   /** When a profile was saved, by the rooms' one time rule: "9:02 am", "Yesterday 10:38 am", "9 Dec 2025". */
   updated: (instant: string) => string;
 }
@@ -58,6 +61,7 @@ export function useHoursFormat(): HoursFormat {
   const { t } = useTranslation(HOURS_NS);
   const { formatDate } = useLocaleFormat();
   const clock = useAppClock();
+  const time = useTypedTime();
 
   const weekday = (day: Weekday) => {
     const date = localDateOf(MONDAY);
@@ -85,7 +89,9 @@ export function useHoursFormat(): HoursFormat {
   return {
     weekday,
     days,
-    hours: (picked, from, to) => t(HOURS_KEYS.line, { days: days(picked), from, to }),
+    hours: (picked, from, to) =>
+      t(HOURS_KEYS.line, { days: days(picked), from: time(from), to: time(to) }),
+    time,
     updated: (instant) => clock.moment(instant),
   };
 }

@@ -5,6 +5,7 @@ import { pageOf } from '@/core/http/pagination.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 
 import type { DeleteReason, FeedbackActionKind } from './app-schema.ts';
+import { attachRecordFile } from './attach-record-file.ts';
 import {
   checkInBodyOf,
   type CheckInCreateInput,
@@ -291,48 +292,41 @@ export async function updateReview({
   return toPatientReview(reviewWire.parse(response.data));
 }
 
-/** Each review's file attaches, run one after another — a PATCH sends the whole list. */
-const attaching = new Map<string, Promise<unknown>>();
-
 /**
- * File an uploaded file on a review — the key the upload tray confirmed. `file_keys` is the
- * whole list, so each attach reads the review and adds its key (a key already on it is not
- * added twice), one review's attaches in turn so two finishing together never drop each other.
+ * File an uploaded file on a review — the key the upload tray confirmed — at its picked place in
+ * `file_keys` ({@link attachRecordFile}). The server refuses an eleventh file.
  */
 export function attachReviewFile({
   patientId,
   reviewId,
   fileKey,
+  pickedOrder,
 }: {
   patientId: string;
   reviewId: string;
   fileKey: string;
+  /** The keys of the files picked together, in the order they were picked. */
+  pickedOrder?: readonly string[];
 }): Promise<PatientReview> {
-  const before = attaching.get(reviewId) ?? Promise.resolve();
-  const attach = before
-    .catch(() => undefined)
-    .then(async () => {
-      const review = await fetchReview(patientId, reviewId);
-      if (review.fileKeys.includes(fileKey)) return review;
+  return attachRecordFile({
+    recordId: reviewId,
+    keyPrefix: 'review-file',
+    fileKey,
+    pickedOrder,
+    read: () => fetchReview(patientId, reviewId),
+    keysOf: (review) => review.fileKeys,
+    write: async ({ record, keys, idempotencyKey }) => {
       const response = await api.patch(
         '/app/patients/{patient_id}/reviews/{patient_review_id}',
         {
           params: { patient_id: patientId, patient_review_id: reviewId },
-          body: {
-            file_keys: [...review.fileKeys, fileKey],
-            expected_updated_at: review.updatedAt,
-          },
+          body: { file_keys: keys, expected_updated_at: record.updatedAt },
+          idempotencyKey,
         },
       );
       return toPatientReview(reviewWire.parse(response.data));
-    });
-  attaching.set(reviewId, attach);
-  void attach
-    .finally(() => {
-      if (attaching.get(reviewId) === attach) attaching.delete(reviewId);
-    })
-    .catch(() => undefined);
-  return attach;
+    },
+  });
 }
 
 /** Remove a check-in or a review with the confirm's reason (`DELETE`; `other` carries a note). */

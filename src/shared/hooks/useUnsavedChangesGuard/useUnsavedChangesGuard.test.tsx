@@ -11,11 +11,19 @@ import {
 } from '@tanstack/react-router';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { type ReactElement, useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { clearAccessToken, setAccessToken } from '@/shared/auth/token.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard.tsx';
+
+/** Whether the browser would ask "Leave site?" if the tab closed now. */
+function unloadAsked(): boolean {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
 
 function GuardedPage({ dirty }: { dirty: boolean }) {
   const { guardDialog, isBlocked } = useUnsavedChangesGuard({ when: dirty });
@@ -315,6 +323,8 @@ function SavingSurface() {
 }
 
 describe('useUnsavedChangesGuard — a save running (bug 76)', () => {
+  beforeEach(() => setAccessToken('header.payload.signature'));
+
   const openSaving = async () => {
     // Only the browser's own history asks a blocker about Back.
     window.history.replaceState(null, '', '/other');
@@ -323,12 +333,6 @@ describe('useUnsavedChangesGuard — a save running (bug 76)', () => {
     await screen.findByTestId('home');
     return view;
   };
-  const unloadAsked = () => {
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  };
-
   it('holds the browser’s Back without asking, and asks before the tab closes', async () => {
     const { router } = await openSaving();
     const steps = vi.fn();
@@ -354,6 +358,40 @@ describe('useUnsavedChangesGuard — a save running (bug 76)', () => {
     fireEvent.click(screen.getByTestId('fail'));
     act(() => router.history.back());
     expect(await screen.findByTestId('confirm-dialog')).toBeInTheDocument();
+  });
+});
+
+describe('useUnsavedChangesGuard — the browser’s own question follows the session', () => {
+  /** Only the browser's own history listens to `beforeunload`. */
+  const open = async (page: ReactElement) => {
+    window.history.replaceState(null, '', '/');
+    const view = renderWithRouter(page, createBrowserHistory());
+    await screen.findByTestId('home');
+    return view;
+  };
+
+  beforeEach(() => setAccessToken('header.payload.signature'));
+
+  it('asks about unsaved changes while signed in, and not once the session has ended', async () => {
+    await open(<GuardedPage dirty />);
+    expect(unloadAsked()).toBe(true);
+
+    // The session ends without a render: the answer is read when the browser asks.
+    clearAccessToken();
+    expect(unloadAsked()).toBe(false);
+  });
+
+  it('asks about a running save while signed in, and not once the session has ended', async () => {
+    await open(<SavingSurface />);
+    expect(unloadAsked()).toBe(true);
+
+    clearAccessToken();
+    expect(unloadAsked()).toBe(false);
+  });
+
+  it('never asks when there is nothing to lose', async () => {
+    await open(<GuardedPage dirty={false} />);
+    expect(unloadAsked()).toBe(false);
   });
 });
 

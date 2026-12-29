@@ -338,11 +338,11 @@ export function resolvedTextDirection(
 }
 
 /**
- * IANA time zones for display override. `auto` follows the device clock;
- * everything else is passed to `Intl.DateTimeFormat` as `timeZone`.
+ * IANA time zones for display override. `auto` is the clinic's own zone (`localeFormatPrefs`
+ * names it); everything else is passed to `Intl.DateTimeFormat` as `timeZone`.
  */
 export const TIME_ZONE_TAGS = [
-  { id: 'auto', label: 'Device timezone' },
+  { id: 'auto', label: 'Clinic timezone' },
   { id: 'UTC', label: 'UTC' },
   { id: 'America/New_York', label: 'Eastern Time (US & Canada)' },
   { id: 'America/Chicago', label: 'Central Time (US & Canada)' },
@@ -393,7 +393,7 @@ export const TIME_ZONE_TAGS = [
 
 /** Preference id for display timezone override (`auto` or an IANA zone). */
 export type TimeZonePreference = (typeof TIME_ZONE_TAGS)[number]['id'];
-/** Default timezone preference (`auto` = device clock). */
+/** Default timezone preference (`auto` = the clinic's zone). */
 export const DEFAULT_TIME_ZONE: TimeZonePreference = 'auto';
 
 /** Type guard for {@link TimeZonePreference}. */
@@ -409,7 +409,7 @@ export function normalizeTimeZonePreference(
   return DEFAULT_TIME_ZONE;
 }
 
-/** Resolve a preference to an IANA zone for Intl (`undefined` = device local). */
+/** Resolve a preference to an IANA zone for Intl (`undefined` for `auto`, which `localeFormatPrefs` resolves). */
 export function resolvedTimeZone(preference: TimeZonePreference): string | undefined {
   return preference === 'auto' ? undefined : preference;
 }
@@ -469,6 +469,27 @@ export function dateFormatOptions(
     default:
       return { ...NUMERIC_DATE, ...NUMERIC_TIME, ...hour };
   }
+}
+
+/**
+ * A clock time — "4:00 pm", "16:00" — as the member's clock choice writes it: every screen that
+ * shows a time of day takes its shape from here, so none can forget the choice.
+ */
+export function clockTimeOptions(
+  hourCycle: HourCyclePreference,
+): Intl.DateTimeFormatOptions {
+  return { hour: 'numeric', minute: '2-digit', ...hourCycleOptions(hourCycle) };
+}
+
+/**
+ * A whole hour beside a calendar — "4 pm", "16 Uhr" — as the member's clock choice writes it. A
+ * 24-hour choice reads "09:00", since a bare "09" is no time.
+ */
+export function clockHourOptions(
+  hourCycle: HourCyclePreference,
+): Intl.DateTimeFormatOptions {
+  if (hourCycle === 'h23') return clockTimeOptions(hourCycle);
+  return { hour: 'numeric', ...hourCycleOptions(hourCycle) };
 }
 
 export function numberFormatOptions(
