@@ -914,6 +914,9 @@ describe('auth/service', () => {
       afterEach(() => {
         delete unsentWork.sendHeld;
         delete unsentWork.settle;
+        delete unsentWork.hurry;
+        document.body.hidden = false;
+        vi.restoreAllMocks();
         vi.useRealTimers();
       });
 
@@ -944,6 +947,41 @@ describe('auth/service', () => {
         await vi.advanceTimersByTimeAsync(1);
         expect(revokes()).toBe(1);
         expect(window.location.href).toBe('/login');
+      });
+
+      it.each([
+        ['a sign-out clicked', 'logout', false],
+        ['one nobody clicked', 'idle_timeout', true],
+      ] as const)(
+        'hides the screen while it waits, after %s',
+        async (_label, reason, atOnce) => {
+          vi.useFakeTimers();
+          unsentWork.sendHeld = () => new Promise(() => undefined);
+          void logout({ reason });
+          expect(document.body.hidden).toBe(atOnce);
+          await vi.advanceTimersByTimeAsync(1_000);
+          expect(document.body.hidden).toBe(true);
+          expect(revokes()).toBe(0);
+          await vi.advanceTimersByTimeAsync(2_000);
+        },
+      );
+
+      it('does not wait offline: nothing could go out', () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        unsentWork.settle = () => new Promise(() => undefined);
+        void logout();
+        expect(window.location.href).toBe('/login');
+      });
+
+      it('lets writes that wait their turn go first, under the token', async () => {
+        const order: string[] = [];
+        unsentWork.hurry = () => order.push(`hurry ${getAccessToken() === VALID_TOKEN}`);
+        unsentWork.settle = () => {
+          order.push('settle');
+          return null;
+        };
+        await logout();
+        expect(order).toEqual(['hurry true', 'settle']);
       });
 
       it('lets writes still in a queue go out before the revoke — a role’s ticks', async () => {

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { unsentWork } from '@/shared/tenancy/unsent-work.ts';
 
 const { changeRolePermissions, getRolePermissions } = vi.hoisted(() => ({
   changeRolePermissions: vi.fn(),
@@ -38,6 +39,7 @@ const visit = () =>
   );
 
 beforeEach(() => {
+  vi.resetAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   stored = ['payment:read'];
   answers = [];
@@ -80,5 +82,32 @@ describe('useRolePermissionWrites', () => {
     answers[1]?.();
     await waitFor(() => expect(stored).toEqual(['payment:read']));
     await waitFor(() => expect(second.result.current.codes).toEqual(['payment:read']));
+  });
+
+  it('sends every tick still waiting its turn when the session or the clinic goes', async () => {
+    const { result } = visit();
+    await waitFor(() => expect(result.current.codes).toEqual(['payment:read']));
+    act(() => {
+      result.current.change({ add: ['task:read'], remove: [] });
+      result.current.change({ add: ['lead:read'], remove: [] });
+      result.current.change({ add: [], remove: ['lead:read'] });
+      result.current.change({ add: [], remove: ['payment:read'] });
+    });
+    await waitFor(() => expect(changeRolePermissions).toHaveBeenCalledTimes(1));
+
+    act(() => unsentWork.hurry?.());
+
+    // Two ticks of one box: only the last one goes, as they may now arrive in any order.
+    await waitFor(() =>
+      expect(changeRolePermissions.mock.calls.map(([, change]) => change)).toEqual([
+        { add: ['task:read'], remove: [] },
+        { add: [], remove: ['lead:read'] },
+        { add: [], remove: ['payment:read'] },
+      ]),
+    );
+    act(() => {
+      for (const answer of answers) answer();
+    });
+    await waitFor(() => expect(result.current.codes).toEqual(['task:read']));
   });
 });

@@ -117,6 +117,7 @@ async function liveSwitch(
   try {
     // A removal still behind its Undo, and a message still being sent, belong to the workspace
     // being left: let them go out under its token.
+    unsentWork.hurry?.();
     const held = unsentWork.sendHeld?.();
     if (held) await atMost(held, UNSENT_WORK_WAIT_MS);
     await unsentWork.settle?.(UNSENT_WORK_WAIT_MS);

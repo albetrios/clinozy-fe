@@ -172,7 +172,15 @@ function usePhotoLink(src: string | null | undefined) {
   // link it came by, or every read would fetch it again.
   const link = src && loaded && isSameFile(src, loaded) ? loaded : src;
   const photo = link && link !== broken ? link : null;
-  return { photo, onLoad: () => setLoaded(photo), onError: () => setBroken(photo) };
+  return {
+    photo,
+    onLoad: () => setLoaded(photo),
+    onError: () => {
+      setBroken(photo);
+      // A kept link runs out after an hour: the next one the server signs is tried again.
+      setLoaded(null);
+    },
+  };
 }
 
 /**
@@ -216,6 +224,9 @@ export function PersonAvatar({
         </AvatarFallback>
         {photo ? (
           <img
+            // Another photo is another element: the browser would paint the last person's face
+            // until this one has loaded.
+            key={photo}
             src={photo}
             alt=""
             data-testid="person-avatar-photo"

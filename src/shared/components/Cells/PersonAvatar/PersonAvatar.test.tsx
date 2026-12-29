@@ -213,4 +213,32 @@ describe('PersonAvatar — photo, identity / profile sizes, the user’s Status'
     rerender(<PersonAvatar initials="RS" tone="sage" src={null} />);
     expect(screen.queryByTestId('person-avatar-photo')).not.toBeInTheDocument();
   });
+
+  it('draws another person’s photo in an element of its own, so no face stays under a new name', () => {
+    const { rerender } = render(
+      <PersonAvatar initials="RS" tone="sage" src="https://files.clinozy.test/a.png" />,
+    );
+    const first = screen.getByTestId('person-avatar-photo');
+    fireEvent.load(first);
+    rerender(
+      <PersonAvatar initials="TB" tone="sage" src="https://files.clinozy.test/b.png" />,
+    );
+    expect(first).not.toBeInTheDocument();
+    expect(screen.getByTestId('person-avatar-photo')).not.toBe(first);
+  });
+
+  it('gives up a kept link that has run out for the one signed last', () => {
+    const file = 'https://files.clinozy.test/a.png';
+    const avatarWith = (src: string | null) => (
+      <PersonAvatar initials="RS" tone="sage" src={src} />
+    );
+    const { rerender } = render(avatarWith(`${file}?signature=first`));
+    const photo = () => screen.getByTestId('person-avatar-photo');
+    fireEvent.load(photo());
+    rerender(avatarWith(null));
+    rerender(avatarWith(`${file}?signature=later`));
+    expect(photo()).toHaveAttribute('src', `${file}?signature=first`);
+    fireEvent.error(photo());
+    expect(photo()).toHaveAttribute('src', `${file}?signature=later`);
+  });
 });

@@ -11,10 +11,14 @@
  * the tab has now, and resolves when clinozy-be has answered; `null` when nothing waits. A switch
  * and a sign-out call it before that token goes. Set by the removals themselves
  * (`shared/hooks/useDeferredRowRemoval`), for the same reason.
+ *
+ * `hurry` lets writes that wait for the one before them go out at once: a role's ticks. A switch and
+ * a sign-out call it first, so none is left waiting when the token goes. Set by `useRoles`.
  */
 export const unsentWork: {
   settle?: (atMostMs: number) => Promise<void> | null;
   sendHeld?: () => Promise<unknown> | null;
+  hurry?: () => void;
 } = {};
 
 /** Waits for `work` to settle, whatever its outcome, `atMostMs` at the longest. */

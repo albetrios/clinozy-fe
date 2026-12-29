@@ -22,6 +22,7 @@ import {
 } from '@/shared/hooks/useCursorList/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { guardUnsentWork } from '@/shared/tenancy/guard-unsent-work.ts';
+import { unsentWork } from '@/shared/tenancy/unsent-work.ts';
 
 /** Server-side query params for the roles list (search + sort). */
 export type RolesListParams = OrgListKeyParams;
@@ -120,7 +121,15 @@ export function useUpdateRole(options?: WriteReportOptions) {
 interface RolePermissionWrite {
   /** The matrix and the catalog offer known codes only, so a list of known codes stays one. */
   apply: <Code extends string>(codes: readonly Code[]) => Code[];
-  send: () => Promise<string[]>;
+  /** Whether this write decides `code`, whatever the ones before it did. */
+  decides: (code: string) => boolean;
+  /**
+   * The request; `null` when there is nothing left to ask for.
+   *
+   * @param later - The writes made after this one that go out beside it, in any order: what they
+   *   decide is theirs. None while the writes go one after the other.
+   */
+  send: (later: readonly RolePermissionWrite[]) => Promise<string[]> | null;
 }
 
 /** The writes of one role still on their way, over the list the server gave last. */
@@ -150,6 +159,25 @@ function queuesOf(client: QueryClient): Map<string, RolePermissionQueue> {
   return queues;
 }
 
+/** Releases of the writes that wait for the one before them. */
+const waiting = new Set<() => void>();
+
+/** Waits for the write before, or until {@link unsentWork}`.hurry` lets every write go at once. */
+async function waitForTurn(before: Promise<unknown>): Promise<{ isHurried: boolean }> {
+  let release: () => void = () => undefined;
+  const hurried = new Promise<{ isHurried: boolean }>((resolve) => {
+    release = () => resolve({ isHurried: true });
+  });
+  waiting.add(release);
+  const turn = await Promise.race([before.then(() => ({ isHurried: false })), hurried]);
+  waiting.delete(release);
+  return turn;
+}
+
+unsentWork.hurry = () => {
+  for (const release of waiting) release();
+};
+
 /**
  * Writes to one role's codes — Roles & access' boxes and switches (`change`, the codes that
  * change) and "Copy access from" (`replace`, the whole set).
@@ -158,8 +186,9 @@ function queuesOf(client: QueryClient): Map<string, RolePermissionQueue> {
  * A role's writes go out one after the other, in the order they were made, so ticking a box on, off
  * and on again ends on. The screen shows the server's last list with the writes still on their way
  * laid over it: a colleague's change appears with the next answer, and a refused write goes back
- * alone, whatever was ticked after it. The roles are read again once nothing is on its way. A
- * clinic switch waits for them ({@link guardUnsentWork}): they belong to the clinic being left.
+ * alone, whatever was ticked after it. The roles are read again once nothing is on its way. They
+ * belong to the clinic and the session they were made in: a clinic switch and a sign-out send what
+ * still waits its turn at once, and wait for the answers ({@link guardUnsentWork}).
  */
 export function useRolePermissionWrites(roleId: string | undefined) {
   const orgId = useOrganizationStore((s) => s.organizationId);
@@ -198,10 +227,13 @@ export function useRolePermissionWrites(roleId: string | undefined) {
         predicate: (query) => !queues.has(query.queryHash),
       });
     };
-    const sending = queue.last.then(async () => {
+    const sending = waitForTurn(queue.last).then(async ({ isHurried }) => {
       try {
-        queue.confirmed = await write.send();
-        return [...queue.confirmed];
+        const later = isHurried
+          ? queue.pending.slice(queue.pending.indexOf(write) + 1)
+          : [];
+        queue.confirmed = (await write.send(later)) ?? queue.confirmed;
+        return [...(queue.confirmed ?? [])];
       } finally {
         settle();
       }
@@ -221,7 +253,14 @@ export function useRolePermissionWrites(roleId: string | undefined) {
               ...(change.add as readonly Code[]),
             ]),
           ],
-          send: () => orgApi.changeRolePermissions(roleId ?? '', change),
+          decides: (code) => change.add.includes(code) || change.remove.includes(code),
+          send: (later) => {
+            const isOurs = (code: string) => !later.some((write) => write.decides(code));
+            const add = change.add.filter(isOurs);
+            const remove = change.remove.filter(isOurs);
+            if (add.length + remove.length === 0) return null;
+            return orgApi.changeRolePermissions(roleId ?? '', { add, remove });
+          },
         }),
       );
     },
@@ -229,7 +268,9 @@ export function useRolePermissionWrites(roleId: string | undefined) {
       mutateAsync(
         enqueue({
           apply: <Code extends string>() => [...codes] as Code[],
-          send: () => orgApi.replaceRolePermissions(roleId ?? '', codes),
+          decides: () => true,
+          send: (later) =>
+            orgApi.replaceRolePermissions(roleId ?? '', withWrites(codes, later)),
         }),
       ),
   };

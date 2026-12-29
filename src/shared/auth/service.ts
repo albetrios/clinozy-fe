@@ -199,6 +199,12 @@ function hideScreen(): void {
   document.body.hidden = true;
 }
 
+/** Hide the screen at once, or a moment after a sign-out somebody clicked. */
+function hideScreenFor(reason: SessionEndReason): void {
+  if (reason !== 'logout') hideScreen();
+  else hideScreenTimer ??= setTimeout(hideScreen, SCREEN_AFTER_SIGN_OUT_MS);
+}
+
 /** The page goes: its half of the session ends, and a later Back does not flash it. */
 function endSessionOnScreen(): void {
   isLeavingForLogin = false;
@@ -234,11 +240,7 @@ function endSessionOnScreen(): void {
  */
 function leaveForLogin(reason: SessionEndReason): void {
   isLeavingForLogin = true;
-  if (reason === 'logout') {
-    hideScreenTimer = setTimeout(hideScreen, SCREEN_AFTER_SIGN_OUT_MS);
-  } else {
-    hideScreen();
-  }
+  hideScreenFor(reason);
   window.addEventListener('pagehide', endSessionOnScreen, { once: true });
   window.addEventListener('pageshow', reloadIfRestored);
   window.addEventListener('popstate', openLogin);
@@ -300,6 +302,7 @@ export function handleCrossTabLogout(): void {
   captureAnalyticsEvent(ANALYTICS_EVENTS.sessionEnded, { reason: 'cross_tab' });
   // Best effort: the other tab may have revoked the session already. A removal that is refused
   // stays noted on the device and is finished at the next start.
+  unsentWork.hurry?.();
   void unsentWork.sendHeld?.();
   if (isOnLogin) {
     // Already on the login screen: nothing on it shows the session, and no page load follows.
@@ -988,11 +991,17 @@ async function doLogout(reason: SessionEndReason): Promise<void> {
   // The one thing it does wait for, and not for long: writes the person already made go out while
   // the session can still carry them — a confirmed removal still behind its Undo, a role's ticks
   // still in their queue, a message on its way. With none there is no wait at all.
+  // Offline nothing can go out, so nothing is waited for. The screen is hidden meanwhile as it is
+  // while the login screen loads: the desk may be unattended.
+  unsentWork.hurry?.();
   const unanswered = [
     unsentWork.sendHeld?.(),
     unsentWork.settle?.(HELD_WORK_WAIT_MS),
   ].filter((work) => work != null);
-  if (unanswered.length > 0) await atMost(Promise.all(unanswered), HELD_WORK_WAIT_MS);
+  if (unanswered.length > 0 && navigator.onLine) {
+    hideScreenFor(reason);
+    await atMost(Promise.all(unanswered), HELD_WORK_WAIT_MS);
+  }
   const token = getAccessToken();
   markRevokePending();
   void revokeServerSession(token, { keepalive: true })
