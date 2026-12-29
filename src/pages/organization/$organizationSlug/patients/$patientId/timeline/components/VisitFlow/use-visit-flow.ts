@@ -416,8 +416,9 @@ function useRecordActions({
       search: inFlow,
     });
   const { lastTreatment } = records;
+  const doctorId = doctor.id;
 
-  const prescribeKit = (doctorId: string) => (kit: PrescriptionKit) =>
+  const prescribe = (doctorId: string, kit: PrescriptionKit) =>
     void once('prescription', () =>
       createRx.mutateAsync(
         {
@@ -456,7 +457,8 @@ function useRecordActions({
     );
 
   return {
-    prescribeKit: can.rx.writes && doctor.id ? prescribeKit(doctor.id) : undefined,
+    prescribeKit:
+      can.rx.writes && doctorId ? (kit) => prescribe(doctorId, kit) : undefined,
     writeRx: can.rx.writes
       ? () =>
           void navigate({

@@ -106,16 +106,12 @@ function useDiscountToggle() {
     const message = on
       ? t(MEDICAL_KEYS.toasts.discountOnOne, { name: row.name })
       : t(MEDICAL_KEYS.toasts.discountOff);
+    const onUndo = () => discount.mutate({ medicines: [row], pct: before });
     // Keyed by what it does too: taking the discount off while it goes on is another press.
     void once(`${row.id}:${on}`, () =>
       discount.mutateAsync(
         { medicines: [row], pct: on ? NEAR_EXPIRY_PCT : 0 },
-        {
-          onSuccess: () =>
-            notify.undo(message, {
-              onUndo: () => discount.mutate({ medicines: [row], pct: before }),
-            }),
-        },
+        { onSuccess: () => notify.undo(message, { onUndo }) },
       ),
     );
   };
@@ -133,22 +129,15 @@ function useWindowDiscount() {
   const once = useSingleFlight();
   return (expiringWithinDays: ExpiryWindow, on: boolean) => {
     const pct = on ? NEAR_EXPIRY_PCT : 0;
+    const message = t(
+      on ? MEDICAL_KEYS.toasts.discountOn : MEDICAL_KEYS.toasts.discountOff,
+    );
+    const onUndo = () =>
+      discount.mutate({ expiringWithinDays, pct: on ? 0 : NEAR_EXPIRY_PCT });
     void once(`${expiringWithinDays}:${on}`, () =>
       discount.mutateAsync(
         { expiringWithinDays, pct },
-        {
-          onSuccess: () =>
-            notify.undo(
-              t(on ? MEDICAL_KEYS.toasts.discountOn : MEDICAL_KEYS.toasts.discountOff),
-              {
-                onUndo: () =>
-                  discount.mutate({
-                    expiringWithinDays,
-                    pct: on ? 0 : NEAR_EXPIRY_PCT,
-                  }),
-              },
-            ),
-        },
+        { onSuccess: () => notify.undo(message, { onUndo }) },
       ),
     );
   };

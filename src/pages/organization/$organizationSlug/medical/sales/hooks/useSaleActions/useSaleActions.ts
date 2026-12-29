@@ -77,6 +77,20 @@ export function useSaleActions(): SaleActions {
   const once = useSingleFlight();
   const removeReceipt = useDeletePayment();
   const live = (sale: SaleRow) => sale.status !== 'voided' && sale.invoice !== null;
+  /** "Collected ₹500", with an Undo for who may take a receipt back. */
+  const sayCollected = ({ id, amount }: { id: string; amount: number }) => {
+    const message = t(MEDICAL_DRAWER_KEYS.sale.collected, {
+      amount: formatRupees(amount),
+    });
+    if (!payments.canDelete) {
+      notify.success(message);
+      return;
+    }
+    notify.undo(message, {
+      onUndo: () => removeReceipt.mutate({ id, reason: 'mistake', note: null }),
+    });
+  };
+
   return {
     canCollect: (sale) =>
       live(sale) && sale.due > 0 && sale.customer !== null && payments.canCreate,
@@ -104,21 +118,7 @@ export function useSaleActions(): SaleActions {
           { sale, mode: 'upi' },
           {
             onSuccess: (receipt) => {
-              const message = t(MEDICAL_DRAWER_KEYS.sale.collected, {
-                amount: formatRupees(receipt.amount),
-              });
-              if (payments.canDelete) {
-                notify.undo(message, {
-                  onUndo: () =>
-                    removeReceipt.mutate({
-                      id: receipt.id,
-                      reason: 'mistake',
-                      note: null,
-                    }),
-                });
-              } else {
-                notify.success(message);
-              }
+              sayCollected(receipt);
               onDone?.();
             },
           },
