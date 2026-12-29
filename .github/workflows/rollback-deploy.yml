@@ -16,6 +16,7 @@ name: Rollback deploy
 on:
   workflow_dispatch:
     inputs:
+      # checkov:skip=CKV_GHA_7: an operator picks an existing deploy, checked below; nothing is built
       deploy_id:
         description: Netlify deploy id to restore (empty = the previous published production deploy)
         required: false
