@@ -612,7 +612,8 @@
         "gstRate": "{{value}}%",
         "ratesIncludeGst": "单价含 GST",
         "gstOnTop": "GST 另计",
-        "gstTotals": "应税金额 {{taxable}} · GST {{gst}}"
+        "gstTotals": "应税金额 {{taxable}} · GST {{gst}}",
+        "inStockLoose": "库存 {{stock}} · {{maker}}"
       },
       "quickFill": {
         "reorder": "补货低库存"
@@ -734,7 +735,9 @@
       "summary": "抵扣会减少您欠 {{supplier}} 的金额",
       "save": "退回并获取抵扣",
       "saved": "已退回 {{count}} · 来自 {{supplier}} 的 {{amount}} 抵扣",
-      "quantityUnits": "数量（单位）"
+      "quantityUnits": "数量（单位）",
+      "packPrice": "每盒价格（含 GST）",
+      "enterPackPrice": "请输入每盒价格"
     },
     "prescriptions": {
       "sub": "处方 {{rx}} · {{date}} · {{medicines}}"

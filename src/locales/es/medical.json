@@ -654,7 +654,8 @@
         "gstRate": "{{value}} %",
         "ratesIncludeGst": "Las tarifas incluyen GST",
         "gstOnTop": "GST adicional",
-        "gstTotals": "Base imponible {{taxable}} · GST {{gst}}"
+        "gstTotals": "Base imponible {{taxable}} · GST {{gst}}",
+        "inStockLoose": "{{stock}} en existencias · {{maker}}"
       },
       "quickFill": {
         "reorder": "Reponer existencias bajas"
@@ -782,7 +783,9 @@
       "summary": "El crédito reduce lo que debes a {{supplier}}",
       "save": "Devolver y tomar crédito",
       "saved": "{{count}} devueltos · {{amount}} de crédito de {{supplier}}",
-      "quantityUnits": "Cantidad (unid.)"
+      "quantityUnits": "Cantidad (unid.)",
+      "packPrice": "Precio de un envase, con GST",
+      "enterPackPrice": "Introduce el precio de un envase"
     },
     "prescriptions": {
       "sub": "Receta {{rx}} · {{date}} · {{medicines}}"

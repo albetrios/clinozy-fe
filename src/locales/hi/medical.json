@@ -633,7 +633,8 @@
         "gstRate": "{{value}}%",
         "ratesIncludeGst": "दरों में GST शामिल है",
         "gstOnTop": "GST अलग से",
-        "gstTotals": "कर योग्य {{taxable}} · GST {{gst}}"
+        "gstTotals": "कर योग्य {{taxable}} · GST {{gst}}",
+        "inStockLoose": "{{stock}} स्टॉक में · {{maker}}"
       },
       "quickFill": {
         "reorder": "कम स्टॉक फिर से मँगाएँ"
@@ -758,7 +759,9 @@
       "summary": "क्रेडिट से {{supplier}} का बकाया घटता है",
       "save": "लौटाएँ और क्रेडिट लें",
       "saved": "{{count}} लौटाए गए · {{supplier}} से {{amount}} क्रेडिट",
-      "quantityUnits": "मात्रा (यूनिट)"
+      "quantityUnits": "मात्रा (यूनिट)",
+      "packPrice": "एक पैक की कीमत, GST सहित",
+      "enterPackPrice": "एक पैक की कीमत दर्ज करें"
     },
     "prescriptions": {
       "sub": "पर्चा {{rx}} · {{date}} · {{medicines}}"

@@ -717,7 +717,8 @@
         "gstRate": "‎{{value}}%",
         "ratesIncludeGst": "الأسعار تشمل GST",
         "gstOnTop": "GST إضافية",
-        "gstTotals": "الخاضع للضريبة {{taxable}} · GST {{gst}}"
+        "gstTotals": "الخاضع للضريبة {{taxable}} · GST {{gst}}",
+        "inStockLoose": "{{stock}} في المخزون · {{maker}}"
       },
       "quickFill": {
         "reorder": "إعادة طلب المخزون المنخفض"
@@ -854,7 +855,9 @@
       "summary": "يقلّل الرصيد ما تدين به لـ {{supplier}}",
       "save": "إرجاع وأخذ الرصيد",
       "saved": "تم إرجاع {{count}} · رصيد {{amount}} من {{supplier}}",
-      "quantityUnits": "الكمية (وحدات)"
+      "quantityUnits": "الكمية (وحدات)",
+      "packPrice": "سعر العبوة الواحدة، شامل GST",
+      "enterPackPrice": "أدخل سعر العبوة الواحدة"
     },
     "prescriptions": {
       "sub": "وصفة {{rx}} · {{date}} · {{medicines}}"

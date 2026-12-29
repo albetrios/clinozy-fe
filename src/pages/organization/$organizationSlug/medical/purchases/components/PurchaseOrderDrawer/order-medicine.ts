@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import type { MedicineRow } from '@/shared/api/app/medicines-contracts.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
 import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
+import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 
 import {
   MEDICAL_DRAWER_KEYS,
   MEDICAL_DRAWERS_NS,
 } from '../../../shared/medical-drawers.constants.ts';
-import { pricedBy, supplierRateOf } from './purchase-order-form.ts';
+import { pricedBy, type SuggestedRate, suggestedRateOf } from './purchase-order-form.ts';
 
 /*
  * A purchase line's medicine (`medical.md:261`) — the purchase order's rows
@@ -23,29 +24,34 @@ const K = MEDICAL_DRAWER_KEYS.purchaseOrder;
 /**
  * The medicine picker's options (`medical.md:261`): with a supplier picked,
  * the medicines it prices first ("From K R Medical Agency") then "Other
- * medicines"; each "8 in stock · ALVI" or "Out of stock · DERM", the
- * supplier's rate at the end (the API's rupees, as the line's paise).
+ * medicines"; each "8 in stock · ALVI" ("6 packs + 4 in stock" for one sold
+ * loose) or "Out of stock · DERM", the rate the line would start at — by the
+ * order's GST switch — at the end.
  */
 export function useMedicineOptions(
   supplierId: string | null,
   supplierName: string | undefined,
+  gstInclusive: boolean,
 ): PickerOption<MedicineRow>[] {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const formatPaise = usePaiseFormat();
+  const units = useMedicineUnits();
   const medicines = useMedicineCatalogue().data ?? [];
   const fromSupplier = supplierName
     ? t(K.fields.fromSupplier, { supplier: supplierName })
     : undefined;
   const option = (row: MedicineRow, group?: string): PickerOption<MedicineRow> => {
     const maker = row.manufacturer?.name ?? '';
-    const rate = supplierRateOf(row, supplierId);
+    const { rate } = suggestedRateOf(row, supplierId, gstInclusive);
+    const loose = units.packs(row.stock, row.unitsPerPack);
+    const inStock =
+      loose === null
+        ? t(K.fields.inStock, { count: row.stock, maker })
+        : t(K.fields.inStockLoose, { stock: loose, maker });
     return {
       key: row.id,
       label: row.name,
-      sub:
-        row.stock > 0
-          ? t(K.fields.inStock, { count: row.stock, maker })
-          : t(K.fields.outOfStock, { maker }),
+      sub: row.stock > 0 ? inStock : t(K.fields.outOfStock, { maker }),
       meta: rate > 0 ? formatPaise(rate) : undefined,
       group,
       keywords: [row.composition ?? '', maker],
@@ -69,8 +75,10 @@ export function useMedicineOptions(
 export interface OrderLineMedicine {
   id: string;
   name: string;
-  /** The supplier's rate for it, else its best rate, paise; 0 for a medicine just typed or made. */
+  /** The supplier's rate for it by the order's GST switch, else its best, paise; 0 for one just typed or made. */
   rate: number;
+  /** The rate as filled in ({@link SuggestedRate}); null for a medicine just typed or made. */
+  suggested: SuggestedRate | null;
   /** Its GST rate — a typed or just-made one's is the quick medicine's (12). */
   gstPercent: number;
   /** Its MRP, paise — the packs' printed MRP until the desk changes it (D8); 0 when not known. */

@@ -633,7 +633,8 @@
         "gstRate": "{{value}} %",
         "ratesIncludeGst": "Preise inkl. GST",
         "gstOnTop": "GST zusätzlich",
-        "gstTotals": "Netto {{taxable}} · GST {{gst}}"
+        "gstTotals": "Netto {{taxable}} · GST {{gst}}",
+        "inStockLoose": "{{stock}} auf Lager · {{maker}}"
       },
       "quickFill": {
         "reorder": "Niedrigen Bestand nachbestellen"
@@ -758,7 +759,9 @@
       "summary": "Die Gutschrift senkt, was Sie {{supplier}} schulden",
       "save": "Zurückgeben & Gutschrift nehmen",
       "saved": "{{count}} zurückgegeben · {{amount}} Gutschrift von {{supplier}}",
-      "quantityUnits": "Menge (Einheiten)"
+      "quantityUnits": "Menge (Einheiten)",
+      "packPrice": "Preis pro Packung, mit GST",
+      "enterPackPrice": "Preis pro Packung eingeben"
     },
     "prescriptions": {
       "sub": "Rezept {{rx}} · {{date}} · {{medicines}}"
