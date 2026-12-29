@@ -210,7 +210,7 @@ const MOVED_TO: Readonly<Record<AppointmentMoveRoute, AppointmentStatus>> = {
   complete: 'completed',
   'no-show': 'no_show',
   reinstate: 'scheduled',
-  'undo-check-in': 'confirmed',
+  'undo-check-in': 'scheduled',
 };
 
 /**

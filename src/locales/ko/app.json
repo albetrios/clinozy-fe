@@ -1,4 +1,5 @@
 {
+  "hiddenForRole": "내 역할에는 숨겨져 있음",
   "sections": {
     "today": {
       "label": "오늘",
@@ -1168,6 +1169,7 @@
       "doctor": "의사",
       "pickDoctor": "의사 선택",
       "searchDoctors": "의사 및 치료사 검색",
+      "doctorInactive": "이 의사는 활성 상태가 아닙니다 · 다른 의사를 선택하세요",
       "length": "소요 시간",
       "minutes": "{{minutes}}분",
       "minutesHint": "{{minutes}}분",

@@ -1,4 +1,5 @@
 {
+  "hiddenForRole": "Oculto para a sua função",
   "sections": {
     "today": {
       "label": "Hoje",
@@ -1202,6 +1203,7 @@
       "doctor": "Médico",
       "pickDoctor": "Escolha um médico",
       "searchDoctors": "Buscar médicos e terapeutas",
+      "doctorInactive": "Este médico não está ativo · escolha outro médico",
       "length": "Duração",
       "minutes": "{{minutes}} min",
       "minutesHint": "{{minutes}} minutos",

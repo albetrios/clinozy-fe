@@ -136,6 +136,17 @@ describe('a check-in card', () => {
     });
   });
 
+  it('says when the words of a check-in are hidden for the role', () => {
+    const hidden = checkIn({
+      context: null,
+      followedNote: null,
+      currentState: null,
+      nextPlan: null,
+    });
+    const words = 'Hidden for your role';
+    expect(view(hidden)).toMatchObject({ sub: words, quote: words, detail: words });
+  });
+
   it('reads the server’s move against the check-in before — up, down or the same', () => {
     expect(view(checkIn({ scoreChange: 2 })).trend).toEqual({
       text: '▲ 2',

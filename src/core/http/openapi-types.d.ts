@@ -18466,7 +18466,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -18558,7 +18558,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -18627,7 +18627,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -18748,7 +18748,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -18828,7 +18828,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -18900,7 +18900,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -26979,6 +26979,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27099,6 +27100,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27193,6 +27195,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27331,6 +27334,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27436,6 +27440,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27552,6 +27557,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27649,6 +27655,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;
@@ -27754,6 +27761,7 @@ export interface operations {
                             id?: string;
                             invoice_id?: string | null;
                             is_resolved_automatically?: boolean;
+                            is_why_hidden?: boolean;
                             /** @enum {string} */
                             kind?: "rule" | "follow_up" | "manual";
                             lead_id?: string | null;

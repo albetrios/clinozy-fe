@@ -77,8 +77,9 @@ interface SessionProps extends AppointmentFormProps {
 
 /**
  * The step card open when the form opens: Date & time from a chat, a task, a
- * Copy or a Reschedule (the time is what changes); none once the visit is
- * checked in (its slot is locked); otherwise step 1.
+ * Copy or a Reschedule (the time is what changes) — step 1 first when the
+ * booking's doctor is not active, as another one has to be picked; none once
+ * the visit is checked in (its slot is locked); otherwise step 1.
  */
 function startingStep(state: AppointmentFormState): AppointmentStepId {
   if (
@@ -88,6 +89,7 @@ function startingStep(state: AppointmentFormState): AppointmentStepId {
   ) {
     return '';
   }
+  if (state.doctorInactive) return 'details';
   if (state.prefill.collapsed || state.prefill.copyOf || state.mode === 'reschedule') {
     return 'slot';
   }
@@ -225,8 +227,9 @@ function useFormSave(
     source: state.mode === 'create' ? state.source : undefined,
     branchId: state.branchId,
     draft: state.draft,
+    doctorInactive: state.doctorInactive,
     onProblem: (problem) => {
-      if (problem === 'doctor') ui.setOpenStep('details');
+      if (problem === 'doctor' || problem === 'doctorInactive') ui.setOpenStep('details');
       else if ((problem === 'slot' || problem === 'passed') && !state.locked) {
         ui.setOpenStep('slot');
       }

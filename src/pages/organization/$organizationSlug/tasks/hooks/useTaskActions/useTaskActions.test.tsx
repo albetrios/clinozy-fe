@@ -243,10 +243,16 @@ describe('useTaskActions — outcomes (KICKOFF §6.10 Outcome flow)', () => {
   describe('an answer that opens a form (iteration 4, bugs 18 and 19)', () => {
     const press = (outcomeId: string, task = taskRow(), note = '') => {
       const view = setup();
+      const onNoteSafe = vi.fn();
       act(() =>
-        view.result.current.recordOutcome(detailOf(task), { outcomeId, note, now: NOW }),
+        view.result.current.recordOutcome(detailOf(task), {
+          outcomeId,
+          note,
+          now: NOW,
+          onNoteSafe,
+        }),
       );
-      return view;
+      return { ...view, onNoteSafe };
     };
     const missed = () =>
       taskRow({
@@ -259,7 +265,7 @@ describe('useTaskActions — outcomes (KICKOFF §6.10 Outcome flow)', () => {
       appointmentRow({ date: addCivilDays(appToday(), offset), status });
 
     it('opens the form and leaves the task open: the form closes it', async () => {
-      const { options } = press('rebooked', missed(), 'Prefers mornings');
+      const { options, onNoteSafe } = press('rebooked', missed(), 'Prefers mornings');
       await waitFor(() =>
         expect(options.openTarget).toHaveBeenCalledWith({
           kind: 'newAppointment',
@@ -271,6 +277,10 @@ describe('useTaskActions — outcomes (KICKOFF §6.10 Outcome flow)', () => {
       expect(recordTaskOutcome).not.toHaveBeenCalled();
       expect(notifyMock.success).not.toHaveBeenCalled();
       expect(keptTaskNote('task_rebookmeena00000000000')).toBe('Prefers mornings');
+      // Said before the drawer goes, or it would ask about a note that is not lost.
+      expect(onNoteSafe.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(options.openTarget).mock.invocationCallOrder[0] ?? 0,
+      );
     });
 
     it.each([

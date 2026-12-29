@@ -60,6 +60,8 @@ export interface AppointmentDetailsProps {
   /** The open branches a saved booking can move to; none, and there is no Branch field. */
   branches?: readonly BranchOption[];
   staff: readonly AppointmentStaff[];
+  /** The draft's doctor cannot be booked: the field asks for another one. */
+  doctorInactive?: boolean;
   /** The clinic's active treatments ("From offerings"). */
   treatments: readonly AppointmentTreatment[];
   /** What checkout does with a consultation's fee — the line under Type says it. */
@@ -233,14 +235,18 @@ function BranchField({
 
 /**
  * "Pick a doctor" (H:2770): the team — the API names no doctor role and no roles on the picker
- * (M41); a pick clears the time.
+ * (M41); a pick clears the time. A booking whose doctor is not active says so under the field.
  */
 function DoctorField({
   draft,
   onChange,
   staff,
+  doctorInactive = false,
   disabled,
-}: Pick<AppointmentDetailsProps, 'draft' | 'onChange' | 'staff' | 'disabled'>) {
+}: Pick<
+  AppointmentDetailsProps,
+  'draft' | 'onChange' | 'staff' | 'doctorInactive' | 'disabled'
+>) {
   const { t } = useTranslation([APPOINTMENT_FORM_NS, APP_NS, PICKER_NS]);
   const options: PickerOption<AppointmentStaff>[] = staff.map((person) => ({
     key: person.id,
@@ -252,6 +258,7 @@ function DoctorField({
   }));
   const picked = staff.find((person) => person.id === draft.doctorId);
   const name = picked ? picked.name : t(K.pickDoctor);
+  const errorId = useId();
   return (
     <StepField label={t(K.doctor)} align="picker">
       <Picker
@@ -276,6 +283,7 @@ function DoctorField({
             type="button"
             disabled={disabled}
             data-testid={IDS.doctor}
+            aria-describedby={doctorInactive ? errorId : undefined}
             className={cn(
               'border-border bg-card hover:bg-canvas flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-lg border ps-1.75 pe-3 text-start shadow-xs transition-colors disabled:opacity-50',
               open && 'border-disabled',
@@ -300,6 +308,16 @@ function DoctorField({
           </button>
         )}
       />
+      {doctorInactive ? (
+        <p
+          id={errorId}
+          role="alert"
+          data-testid={IDS.doctorInactive}
+          className="text-caption text-destructive mt-1.5"
+        >
+          {t(K.doctorInactive)}
+        </p>
+      ) : null}
     </StepField>
   );
 }
@@ -315,6 +333,7 @@ export function AppointmentDetails({
   onChange,
   branches = [],
   staff,
+  doctorInactive,
   treatments,
   consultationPromise,
   disabled,
@@ -346,7 +365,13 @@ export function AppointmentDetails({
           disabled={disabled}
         />
       ) : null}
-      <DoctorField draft={draft} onChange={onChange} staff={staff} disabled={disabled} />
+      <DoctorField
+        draft={draft}
+        onChange={onChange}
+        staff={staff}
+        doctorInactive={doctorInactive}
+        disabled={disabled}
+      />
       <StepField label={t(K.length)}>
         <DrawerChips
           label={t(K.length)}

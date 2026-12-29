@@ -28,7 +28,7 @@ the View-as role while previewing; Owner and Admin dim nothing). The default lan
 people, else the first lane shown; a picked lane lives in the URL for the session (`?lane=`). The work
 queue (`?queue=everyone`; Mine by default — the member's tasks and the unowned ones in their
 roles' queues, the server's `scope=mine`) is the Tasks room's one task model: its open tasks by
-due time and the ones closed today, the type's pill and the outcomes the member can run, the
+due time and the ones closed today, the why line (or "Hidden for your role"), the type's pill and the outcomes the member can run, the
 shared due labels, the owner by name from the team ("Riya (you)", "Kiran P."), a role's queue
 ("Front desk", research-tasks Q3) or "Anyone"; "<n> open" counts every open task, whoever owns
 it. An outcome runs the Tasks room's plan (`useTaskOutcome`: the record writes, then the

@@ -65,6 +65,11 @@ export interface TaskOutcomeChoice {
   note: string;
   /** The screen's "now" — the times the outcome sets count from it, so a retry sends the same. */
   now: Date;
+  /**
+   * The note is saved with the outcome, or kept for the form it opens — before the drawer closes
+   * or a follow-on opens.
+   */
+  onNoteSafe?: () => void;
 }
 
 /** What the task drawer does with a task. */
@@ -226,13 +231,20 @@ export function useTaskActions({
    * An outcome whose form comes first: opened, the task left as it is — or the reason it could
    * not be, said. False when the outcome closes the task at once.
    */
-  const openedForm = async (row: TaskRow, plan: TaskOutcomePlan, note: string) => {
+  const openedForm = async (
+    row: TaskRow,
+    plan: TaskOutcomePlan,
+    { note, onNoteSafe }: TaskOutcomeChoice,
+  ) => {
     if (!opensTaskForm(plan)) return false;
     setStarting(true);
     try {
       const target = await startForm(row, plan, note);
       // The member may have left while the bookings were read.
-      if (target && isOpen(row.id)) openTarget(target);
+      if (target && isOpen(row.id)) {
+        onNoteSafe?.();
+        openTarget(target);
+      }
       return target !== null;
     } catch (error) {
       refused(error, null);
@@ -253,7 +265,7 @@ export function useTaskActions({
       else close();
       return;
     }
-    if (await openedForm(row, plan, choice.note)) return;
+    if (await openedForm(row, plan, choice)) return;
     const words = taskOutcomeWords(tRules, row.type, plan.id);
     const claims = row.type === 'claim' && plan.write.type === 'resolve';
     const record = await attempt(
@@ -273,6 +285,7 @@ export function useTaskActions({
     );
     if (!record) return;
     dropTaskNote(row.id);
+    choice.onNoteSafe?.();
     notify.success(outcomeToast(detail, plan, record, words));
     followOnAfter(plan, row, record);
   };
