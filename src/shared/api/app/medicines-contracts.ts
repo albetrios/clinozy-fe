@@ -343,19 +343,38 @@ export function toMedicineRow(
   };
 }
 
+/** Units that sell at one price: a batch's, or the part of it a sale takes. */
+export interface SalePacks {
+  qty: number;
+  /** A unit's price, in paise. */
+  rate: number;
+}
+
+/** A unit's price at a pack MRP (rupees): over the pack's units, rounded down to the paisa. */
+const unitPaise = (packMrp: number, unitsPerPack: number): number =>
+  Math.floor(paiseOfRupees(packMrp) / Math.max(1, unitsPerPack));
+
 /**
- * What one unit of a medicine sells at on a new sale, paise — a guide: the server prices the line
- * from the batch it draws (D2, D6). The batch drawn first (the earliest expiry in stock) charges
- * the MRP printed on it, else the medicine's; a loose-selling medicine charges that pack MRP over
- * its units, rounded down to the paisa, never above the printed MRP.
+ * What a medicine's units sell at on a new sale, in the order a sale takes them — as clinozy-be
+ * does (D2, D6, MD5): the unexpired batches, the earliest expiry first, each at the MRP printed on
+ * it, else the medicine's; a loose-selling medicine at that pack MRP over its units.
  */
+export function salePacks(
+  medicine: Pick<MedicineRow, 'mrp' | 'unitsPerPack' | 'batches'>,
+): SalePacks[] {
+  return medicine.batches
+    .filter((batch) => !batch.expired && batch.qty > 0)
+    .map((batch) => ({
+      qty: batch.qty,
+      rate: unitPaise(batch.mrp ?? medicine.mrp, medicine.unitsPerPack),
+    }));
+}
+
+/** What the next unit of a medicine sells at, paise — the first of its {@link salePacks}. */
 export function saleUnitPaise(
   medicine: Pick<MedicineRow, 'mrp' | 'unitsPerPack' | 'batches'>,
 ): number {
-  const first = medicine.batches.find((batch) => !batch.expired && batch.qty > 0);
-  const packPaise = paiseOfRupees(first?.mrp ?? medicine.mrp);
-  const unitsPerPack = Math.max(1, medicine.unitsPerPack);
-  return Math.floor(packPaise / unitsPerPack);
+  return salePacks(medicine)[0]?.rate ?? unitPaise(medicine.mrp, medicine.unitsPerPack);
 }
 
 // ── Writes ──

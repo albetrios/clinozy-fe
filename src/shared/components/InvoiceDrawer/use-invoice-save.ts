@@ -356,7 +356,9 @@ export function useInvoiceSave({
         throw new Error('invoice drawer: a sale needs the Medical room’s write');
       const contactId = await buyerContactOf(values);
       return saleOutcomeOf(
-        await saleWrite.create(saleDraftOf(values, { contactId, fallbackBranchId })),
+        await saleWrite.create(
+          saleDraftOf(values, { contactId, fallbackBranchId, catalog }),
+        ),
       );
     }
     const result = invoice

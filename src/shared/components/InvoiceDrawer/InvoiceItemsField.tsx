@@ -7,6 +7,7 @@ import {
   INVOICE_LINE_DESCRIPTION_MAX,
   INVOICE_QTY_MAX,
 } from '@/shared/api/app/invoices-contracts.ts';
+import type { SalePacks } from '@/shared/api/app/medicines-contracts.ts';
 import { APP_KEYS } from '@/shared/app/app.constants.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { MoneyCell } from '@/shared/components/Cells/index.ts';
@@ -63,8 +64,10 @@ const LINE_TERMS: readonly QuickLineTerm[] = ['qty', 'discount'];
 
 /** What a row's read-only cells show — in paise, null while not known — and why it is refused. */
 export interface InvoiceRowFigures {
-  /** The rate per unit. */
+  /** The rate per unit — of the first pack a sale draws. */
   rate: number | null;
+  /** A sale's packs by price, when it draws them at more than one MRP. */
+  packs?: readonly SalePacks[];
   gstPct: number | null;
   /** What the line comes to. */
   final: number | null;
@@ -83,7 +86,7 @@ export interface InvoiceItemsFieldProps {
   catalog: InvoiceCatalog;
   /**
    * A row's Rate, GST and Final — an invoice's from the server's preview, a sale's from the
-   * drawer's own sums at MRP (the server prices the sale).
+   * packs it draws.
    */
   rowFigures: (row: InvoiceLineForm, index: number) => InvoiceRowFigures;
   /** A Final typed on a row: the discount that brings the line to it (paise). */
@@ -201,12 +204,28 @@ const NO_FIGURE = '—';
 
 /**
  * The Rate cell: the rate per unit — on an invoice the server's, its live offer named beside it
- * (a sage dot; the name spoken and on hover) — dimmed while a new preview is on its way.
+ * (a sage dot; the name spoken and on hover) — dimmed while a new preview is on its way. A sale
+ * whose packs carry different MRPs says how many go at each: "2 × ₹100", "1 × ₹120".
  */
 function RateCell({ figures }: { figures: InvoiceRowFigures }) {
   const { t } = useTranslation(INVOICE_DRAWER_NS);
   if (figures.rate === null) {
     return <span className="text-body text-muted-foreground">{NO_FIGURE}</span>;
+  }
+  if (figures.packs && figures.packs.length > 1) {
+    return (
+      <span className="text-caption flex flex-col items-end gap-0.5 tabular-nums">
+        {figures.packs.map(({ qty, rate }) => (
+          <bdi
+            key={rate}
+            data-testid="invoice-line-pack-rate"
+            className="whitespace-nowrap"
+          >
+            {qty} × <MoneyCell paise={rate} className="text-caption" />
+          </bdi>
+        ))}
+      </span>
+    );
   }
   const offers = figures.offers.join(', ');
   return (

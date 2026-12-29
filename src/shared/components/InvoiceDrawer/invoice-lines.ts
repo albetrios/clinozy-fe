@@ -4,6 +4,8 @@ import {
   type MedicineForm,
   medicineForm,
   type MedicineRow,
+  type SalePacks,
+  salePacks,
   saleUnitPaise,
 } from '@/shared/api/app/medicines-contracts.ts';
 import type {
@@ -20,8 +22,8 @@ import type { InvoiceLineForm } from './invoice-form.ts';
  * clinic's offerings of its type — active and sold at its branch, Consultation's alone for a
  * consultation invoice — each listed at the price the Offerings room shows as "Billed today"
  * (the line itself is priced by the server); a Medical sale clinozy-be's medicines at MRP with
- * GST included (D45), their stock and the near-expiry discount (Q-M3) — a guide: the server
- * prices the sale from the batches it draws. Each entry knows the line a pick
+ * GST included (D45), their stock and the near-expiry discount (Q-M3), priced from the batches a
+ * sale draws as the server prices it (`sale-bill.ts`). Each entry knows the line a pick
  * fills, its Browse group and its sessions.
  */
 
@@ -47,6 +49,8 @@ export interface InvoiceCatalogItem extends QuickLineSearchable {
   expired: number;
   /** A medicine's near-expiry discount and the units it is for, drawn first; null without one. */
   nearExpiry: { pct: number; units: number } | null;
+  /** A medicine's units as a sale takes them, each batch at its price; none for an offering. */
+  packs: readonly SalePacks[];
   /** A medicine's loose units per pack (1 sells whole packs); 1 for an offering. */
   unitsPerPack: number;
   /** The live price offer the list names ("Navratri glow"), if any. */
@@ -86,6 +90,7 @@ export function offeringCatalogItem(
     stock: null,
     expired: 0,
     nearExpiry: null,
+    packs: [],
     unitsPerPack: 1,
     promo: billed.priceOffer?.name ?? null,
     detail: offering.category,
@@ -94,9 +99,8 @@ export function offeringCatalogItem(
 }
 
 /**
- * One medicine as a sale bills it (D45, Q-M3): a unit's price — the MRP of the batch drawn first,
- * over the units a pack holds, rounded down (change-pharmacy-record-fields D2, D6; the server
- * prices the line itself) — GST 0% on top, the near-expiry discount with the units it is for, and
+ * One medicine as a sale bills it (D45, Q-M3): its packs, each batch at its own price
+ * (change-pharmacy-record-fields D2, D6) — the list shows the first one's — GST 0% on top, the near-expiry discount with the units it is for, and
  * the units that can be sold beside the expired ones.
  */
 export function medicineCatalogItem(medicine: MedicineRow): InvoiceCatalogItem {
@@ -124,6 +128,7 @@ export function medicineCatalogItem(medicine: MedicineRow): InvoiceCatalogItem {
       medicine.nearExpiryDiscountPct > 0 && nearExpiry > 0
         ? { pct: medicine.nearExpiryDiscountPct, units: nearExpiry }
         : null,
+    packs: salePacks(medicine),
     unitsPerPack: Math.max(1, medicine.unitsPerPack),
     promo: null,
     detail: medicine.composition,

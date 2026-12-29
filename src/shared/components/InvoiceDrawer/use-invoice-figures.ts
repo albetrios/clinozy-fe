@@ -3,7 +3,6 @@ import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { paiseOfRupees } from '@/lib/number-text.ts';
-import { discountForFinal, lineFinal } from '@/shared/api/app/app-money.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import { useOffers } from '@/shared/hooks/useOffers/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
@@ -17,13 +16,14 @@ import {
   paidNowTotal,
 } from './invoice-form.ts';
 import type { InvoiceRowFigures } from './InvoiceItemsField.tsx';
+import { discountForPacksFinal, packsByRate, packsFinal, rowPacks } from './sale-bill.ts';
 import { draftFigures } from './sale-form.ts';
 import type { InvoiceCatalog } from './use-invoice-catalog.ts';
 import type { DrawerPreview, InvoicePreviewLine } from './use-invoice-preview.ts';
 import { belowLowestMessage } from './use-invoice-save.ts';
 
 /*
- * The drawer's figures and each row's: a Medical sale's from the drawer's own sums at MRP, an
+ * The drawer's figures and each row's: a Medical sale's from the packs it draws, an
  * invoice's from the server's preview — or, when the invoice cannot change here, as it was saved.
  * A typed Final turns into the line's discount (a preview of what the member types — the server's
  * figure replaces it).
@@ -92,13 +92,22 @@ function discountForTypedFinal(line: InvoicePreviewLine, final: number): number 
   return Math.round((1 - wanted / full) * 10_000) / 100;
 }
 
-/** A sale's row as the drawer sums it, at MRP. */
-function saleRow(row: InvoiceLineForm): InvoiceRowFigures {
-  const named = row.name.trim() !== '';
+/** A sale's row as the server will bill it: each pack it draws at its own price. */
+function saleRow(
+  rows: readonly InvoiceLineForm[],
+  index: number,
+  { byKey }: InvoiceCatalog,
+): InvoiceRowFigures {
+  const row = rows[index];
+  if (!row || row.name.trim() === '') {
+    return { rate: 0, gstPct: 0, final: 0, offers: [], stale: false };
+  }
+  const packs = rowPacks(rows, index, byKey);
   return {
-    rate: row.rate,
+    rate: packs[0]?.rate ?? row.rate,
+    packs: packsByRate(packs),
     gstPct: row.gstPct,
-    final: named ? lineFinal(row) : 0,
+    final: packsFinal(packs, row.discountPct),
     offers: [],
     stale: false,
   };
@@ -181,12 +190,12 @@ export function useDrawerFigures({
 
   if (sale) {
     return {
-      figures: saleFigures(draftFigures(values)),
-      rowFigures: saleRow,
+      figures: saleFigures(draftFigures(values, catalog)),
+      rowFigures: (_row, index) => saleRow(values.items, index, catalog),
       onFinal: (index, final) => {
-        const row = form.getValues(`items.${index}`);
+        const packs = rowPacks(form.getValues('items'), index, catalog.byKey);
         form.setValue(`items.${index}.autoDiscount`, false);
-        setDiscount(index, discountForFinal(row, final));
+        setDiscount(index, discountForPacksFinal(packs, final));
       },
       sessionLines: [],
     };
