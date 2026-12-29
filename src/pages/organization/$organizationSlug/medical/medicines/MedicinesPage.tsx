@@ -2,7 +2,10 @@ import { Outlet, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { MEDICINE_STOCK_TONES } from '@/shared/api/app/medicine-stock.ts';
+import {
+  MEDICINE_STOCK_TONES,
+  NEAR_EXPIRY_DAYS,
+} from '@/shared/api/app/medicine-stock.ts';
 import { fetchMedicine, medicineQueryKeys } from '@/shared/api/app/medicines-api.ts';
 import type { MedicineRow } from '@/shared/api/app/medicines-contracts.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
@@ -49,9 +52,6 @@ import { useMedicineColumns } from './hooks/useMedicineColumns/index.ts';
 import { medicineFilterKey, medicineParamsOf } from './medicines.params.ts';
 
 const TABLE_ID = MEDICAL_TABLE_IDS.medicines;
-
-/** A batch within this many days of expiry gets the row's return and discount actions. */
-const EXPIRY_ACTIONS_WITHIN = 90;
 
 /** The near-expiry discount the store offers (Q-M3). */
 const NEAR_EXPIRY_PCT = 20;
@@ -149,7 +149,7 @@ function useWindowDiscount() {
  * "Remove near-expiry discount" with a Nearest expiry window — over the
  * medicines table. A row opens Edit medicine; a batch expiring within 90 days
  * adds "Return expiring stock to supplier" (its drawer, no URL) and the
- * discount toggle; Delete asks for a reason. The search, filters and
+ * discount toggle, which stays while a discount is set; Delete asks for a reason. The search, filters and
  * sort live in the URL. The dialog routes render nothing: this page opens the
  * Medicine drawer for `create/` (`?name=`) and `$medicineId/edit/`, with any
  * child stacked on it.
@@ -193,8 +193,7 @@ export function MedicinesPage() {
 
   const rowActions = (row: MedicineRow): DataTableRowAction[] => {
     const actions: DataTableRowAction[] = [];
-    const expiring =
-      row.nearest !== null && row.nearest.daysLeft <= EXPIRY_ACTIONS_WITHIN;
+    const expiring = row.nearest !== null && row.nearest.daysLeft <= NEAR_EXPIRY_DAYS;
     if (canEdit && expiring && row.stock > 0) {
       actions.push({
         id: 'return-expiring',
@@ -203,7 +202,8 @@ export function MedicinesPage() {
         onSelect: () => setReturning(row),
       });
     }
-    if (canEdit && expiring) {
+    // A discount can always be taken off, also once the packs it was for are gone.
+    if (canEdit && (expiring || row.nearExpiryDiscountPct > 0)) {
       const on = row.nearExpiryDiscountPct === 0;
       actions.push({
         id: 'discount',

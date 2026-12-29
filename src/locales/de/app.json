@@ -393,6 +393,8 @@
     "saveFailed": "Speichern nicht möglich · Verbindung unterbrochen. Alle Ihre Eingaben sind noch da.",
     "saveUnsure": "Die Verbindung brach ab, bevor die Antwort kam. Vielleicht ist es schon gespeichert. Erneut versuchen ist sicher: Es wird nie doppelt gespeichert.",
     "readOnly": "Nur Ansicht · Ihre Rolle kann dies nicht ändern",
+    "readOnlyDayClosed": "Nur Ansicht · der Zahlungstag ist abgeschlossen",
+    "readOnlyLocked": "Nur Ansicht · dieser Eintrag lässt sich nicht mehr ändern",
     "quickFill": "Schnell ausfüllen",
     "step": {
       "next": "Weiter: {{step}} →",
@@ -1281,6 +1283,8 @@
     "suggested": "Vorschläge · zum Hinzufügen klicken",
     "typed": "Nicht in der Liste · wie eingegeben hinzufügen",
     "noMatch": "Kein Treffer. Prüfen Sie die Schreibweise oder geben Sie weniger Buchstaben ein.",
+    "loading": "Liste wird geladen…",
+    "failed": "Liste konnte nicht geladen werden · Verbindung prüfen und erneut öffnen",
     "keys": "↑↓ auswählen · ↵ hinzufügen · Esc leeren",
     "browse": "Durchsuchen",
     "browseAll": "Alle durchsuchen",
@@ -1474,6 +1478,7 @@
       "belowPaid": "Die Rechnung darf nicht unter den bereits bezahlten Betrag fallen",
       "offeringInUse": "Eine Sitzung dieses Pakets ist bereits genutzt · Zeile beibehalten",
       "treatmentBilled": "Eine Behandlung wurde inzwischen abgerechnet · entfernen und erneut speichern",
+      "saleBillChanged": "Der Bestand hat sich inzwischen geändert · neue Rechnung prüfen und erneut speichern",
       "ofSale": "Diese Rechnung gehört zu einem Medizin-Verkauf · in Medical ändern",
       "paid": "Auf dieser Rechnung gibt es Zahlungen oder eine Gutschrift · sie kann nicht gelöscht werden",
       "inUseDelete": "Eine Sitzung dieses Pakets ist bereits genutzt · die Rechnung kann nicht gelöscht werden"
@@ -1680,6 +1685,8 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} pro Einheit",
     "inStock": "{{stock}} auf Lager",
+    "expired_one": "{{stock}} abgelaufen",
+    "expired_other": "{{stock}} abgelaufen",
     "packEquivalent": "= {{packs}}"
   }
 }

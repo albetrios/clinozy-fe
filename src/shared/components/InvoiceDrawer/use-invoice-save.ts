@@ -24,6 +24,7 @@ import {
   useDrawerSave,
 } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useCreateInvoice, useUpdateInvoice } from '@/shared/hooks/useInvoices/index.ts';
+import { useReadMedicinesNow } from '@/shared/hooks/useMedicines/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -39,6 +40,12 @@ import {
   sentLines,
 } from './invoice-form.ts';
 import {
+  type InvoiceCatalogItem,
+  medicineCatalogItem,
+  withNearExpiryDiscounts,
+} from './invoice-lines.ts';
+import {
+  draftFigures,
   type InvoiceSaleWrite,
   saleDraftOf,
   type SaleDraftOutcome,
@@ -117,6 +124,7 @@ const CONFLICTS: ReadonlyMap<
   ['offering_in_use', { key: K.refusals.offeringInUse, step: 'items' }],
   ['treatment_billed', { key: K.refusals.treatmentBilled, step: 'items' }],
   ['invoice_of_sale', { key: K.refusals.ofSale }],
+  ['sale_bill_changed', { key: K.refusals.saleBillChanged, step: 'items' }],
 ]);
 
 /**
@@ -127,6 +135,16 @@ const CONFLICTS: ReadonlyMap<
 const consultationBilled = () =>
   new HttpError('Consultation billed meanwhile', 409, '/app/invoices', 'POST', {
     error: { reason: 'treatment_billed' },
+  });
+
+/**
+ * The packs a sale draws were sold or changed since they were read, and its bill with them: nothing
+ * is sent. The server takes no expected total, so it cannot refuse this itself — it would bill
+ * another amount than the person agreed to.
+ */
+const saleBillChanged = () =>
+  new HttpError('Sale bill changed meanwhile', 409, '/app/medical-sales', 'POST', {
+    error: { reason: 'sale_bill_changed' },
   });
 
 /**
@@ -238,7 +256,8 @@ export function belowLowestMessage({
  * Items step opens), a new customer's mobile, "Paid ₹X is more than the bill ₹Y" (an invoice's
  * bill is the server's preview), a new sale's stock — "Only 3 of Glycolac Cream in stock" — and
  * a line the preview found under its lowest price. A visit's consultation is looked up again, so a
- * fee billed meanwhile is not billed twice (D4). Then `POST /app/invoices` (with "Paid now"),
+ * fee billed meanwhile is not billed twice (D4), and a sale's medicines are read again, so it is
+ * never saved at another bill than the one on screen. Then `POST /app/invoices` (with "Paid now"),
  * `PATCH /app/invoices/:id` (what changed, with the read's `updated_at`) or the Medical room's
  * sale write (a new customer's contact saved first, `POST /app/contacts`); a refusal keeps the
  * draft: a field the server names goes on its field (`items/<n>` on its row), a `409` reason is
@@ -267,7 +286,8 @@ export function useInvoiceSave({
   const update = useUpdateInvoice({ notifyOnError: false });
   const createContact = useCreateContact({ notifyOnError: false });
   const rows = form.getValues('items');
-  /** A create went out and its answer never came: the invoice may be saved. */
+  const readMedicines = useReadMedicinesNow();
+  /** A create went out and its answer never came: the invoice or the sale may be saved. */
   const unanswered = useRef(false);
 
   const check = (
@@ -330,6 +350,17 @@ export function useInvoiceSave({
     return contact.id;
   };
 
+  /** Send a create, and remember when its answer was lost. */
+  const sendOnce = async <TResult>(send: () => Promise<TResult>): Promise<TResult> => {
+    try {
+      return await send();
+    } catch (error) {
+      unanswered.current =
+        isOutcomeUnknown(error) || (unanswered.current && !isClientRefusal(error));
+      throw error;
+    }
+  };
+
   /**
    * Bill it — unless the visit's consultation was billed meanwhile. A retry after a lost answer
    * asks nothing: the bill it would find may be its own, and the kept key settles that.
@@ -339,13 +370,37 @@ export function useInvoiceSave({
     if (!unanswered.current && (await billedMeanwhile?.(values))) {
       throw consultationBilled();
     }
-    try {
-      return await create.mutateAsync(input);
-    } catch (error) {
-      unanswered.current =
-        isOutcomeUnknown(error) || (unanswered.current && !isClientRefusal(error));
-      throw error;
+    return sendOnce(() => create.mutateAsync(input));
+  };
+
+  /**
+   * Save the sale at the bill on screen: its medicines are read again first, and when the packs left
+   * come to another bill nothing is sent — the drawer shows the new one. A retry after a lost
+   * answer reads nothing: the packs that are gone may be this sale's own.
+   */
+  const sellOnce = async (
+    write: InvoiceSaleWrite,
+    values: InvoiceFormValues,
+  ): Promise<SaleDraftOutcome> => {
+    let byKey: InvoiceCatalog['byKey'] = catalog.byKey;
+    if (!unanswered.current) {
+      const ids = namedLines(values.items).flatMap((row) => row.medicineId ?? []);
+      const fresh = (await readMedicines([...new Set(ids)])).map(medicineCatalogItem);
+      byKey = new Map([
+        ...byKey,
+        ...fresh.map((item): [string, InvoiceCatalogItem] => [item.key, item]),
+      ]);
+      const items = withNearExpiryDiscounts(values.items, byKey);
+      if (draftFigures({ ...values, items }, { byKey }).totals.bill !== figures.bill) {
+        throw saleBillChanged();
+      }
     }
+    const contactId = await buyerContactOf(values);
+    return sendOnce(() =>
+      write.create(
+        saleDraftOf(values, { contactId, fallbackBranchId, catalog: { byKey } }),
+      ),
+    );
   };
 
   const write = async (): Promise<InvoiceDrawerOutcome> => {
@@ -354,10 +409,7 @@ export function useInvoiceSave({
       // Outside New sale (no room's write) a Medical invoice has nowhere to go (MD28).
       if (!saleWrite)
         throw new Error('invoice drawer: a sale needs the Medical room’s write');
-      const contactId = await buyerContactOf(values);
-      return saleOutcomeOf(
-        await saleWrite.create(saleDraftOf(values, { contactId, fallbackBranchId })),
-      );
+      return saleOutcomeOf(await sellOnce(saleWrite, values));
     }
     const result = invoice
       ? await update.mutateAsync({

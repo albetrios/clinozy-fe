@@ -9,6 +9,7 @@ import {
   quickLineMatches,
   type QuickLineProps,
   type QuickLineSearchable,
+  quickLineStatusOf,
   type QuickLineTerm,
   type QuickLineTermValues,
   quickLineTypedName,
@@ -69,7 +70,8 @@ export function usePurchaseQuickLine({
 }: PurchaseQuickLineInput): QuickLineProps<StockItemRow, QuickLineTermValues> {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
   const words = useStockWords();
-  const catalogue = useStockItemCatalogue().data ?? [];
+  const items = useStockItemCatalogue();
+  const catalogue = items.data ?? [];
   const quickItem = useQuickCreateStockItem({
     successMessage: (item) => t(STOCK_DRAWER_KEYS.quickItem.added, { name: item.name }),
   });
@@ -130,6 +132,7 @@ export function usePurchaseQuickLine({
     hint: t(K.quickHint),
     parse,
     matches: (typed) => quickLineMatches(entries, typed, lacking),
+    status: quickLineStatusOf(items),
     typedName: (typed) => quickLineTypedName(entries, typed),
     onPick: (item, values) => addLine(lineFor(item, values)),
     onCreate: create,

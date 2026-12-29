@@ -7,7 +7,11 @@ import { paiseOfRupees } from '@/lib/number-text.ts';
 import type { CreatedFilter } from './app-list-filters.ts';
 import type { Tone } from './app-schema.ts';
 import { appToday } from './app-time.ts';
-import { expiryDaysLeft } from './medicine-stock.ts';
+import {
+  expiryDaysLeft,
+  type MedicineStockParts,
+  medicineStockParts,
+} from './medicine-stock.ts';
 
 /*
  * The Medical store's medicines on clinozy-be (`/app/medicines`, api-integration §5.5): the wire
@@ -125,7 +129,8 @@ export const medicineWire = wireSchema<ApiMedicine>()(
     medicine_number: z.number().int(),
     name: z.string(),
     composition: z.string().nullable(),
-    manufacturer: makerWire.nullable(),
+    // A maker that can't be read is no maker: one record never fails the whole list.
+    manufacturer: makerWire.nullable().catch(null),
     is_prescription_only: z.boolean(),
     hsn_code: z.string().nullable(),
     pack_label: z.string().nullable(),
@@ -247,8 +252,10 @@ export interface MedicineRow {
   minStock: number;
   /** "Fill up to", in units. */
   maxStock: number;
-  /** Σ batch quantities, in units. */
+  /** Σ batch quantities, in units — expired ones too (MD4). */
   stock: number;
+  /** What can be sold and what cannot, of `stock`. */
+  stockParts: MedicineStockParts;
   stockLevel: MedicineStockLevel;
   /** The batch in stock that expires first, with its days to the end of its month. */
   nearest: { batchNo: string; expiry: string; daysLeft: number } | null;
@@ -276,6 +283,16 @@ export function toMedicineRow(
   const nearestExpiry = wire.nearest_expiry
     ? screenExpiryOf(wire.nearest_expiry.expiry_month)
     : null;
+  const batches = wire.batches.map((batch) => ({
+    id: batch.id,
+    batchNo: batch.batch_number,
+    expiry: screenExpiryOf(batch.expiry_month),
+    qty: batch.quantity,
+    purchaseRate: batch.purchase_rate,
+    mrp: batch.mrp,
+    supplierId: batch.supplier_id,
+    expired: batch.is_expired,
+  }));
   return {
     id: wire.id,
     seq: wire.medicine_number,
@@ -292,6 +309,7 @@ export function toMedicineRow(
     minStock: wire.min_stock,
     maxStock: wire.max_stock,
     stock: wire.quantity,
+    stockParts: medicineStockParts(batches, today),
     stockLevel: wire.stock_level,
     nearest:
       wire.nearest_expiry && nearestExpiry
@@ -312,16 +330,7 @@ export function toMedicineRow(
     margin: wire.margin_percent,
     isQuick: wire.is_quick,
     needsDetails: wire.needs_details,
-    batches: wire.batches.map((batch) => ({
-      id: batch.id,
-      batchNo: batch.batch_number,
-      expiry: screenExpiryOf(batch.expiry_month),
-      qty: batch.quantity,
-      purchaseRate: batch.purchase_rate,
-      mrp: batch.mrp,
-      supplierId: batch.supplier_id,
-      expired: batch.is_expired,
-    })),
+    batches,
     supplierRates: wire.supplier_prices.map((price) => ({
       supplierId: price.supplier_id,
       supplierName: price.supplier_name,
@@ -334,19 +343,38 @@ export function toMedicineRow(
   };
 }
 
+/** Units that sell at one price: a batch's, or the part of it a sale takes. */
+export interface SalePacks {
+  qty: number;
+  /** A unit's price, in paise. */
+  rate: number;
+}
+
+/** A unit's price at a pack MRP (rupees): over the pack's units, rounded down to the paisa. */
+const unitPaise = (packMrp: number, unitsPerPack: number): number =>
+  Math.floor(paiseOfRupees(packMrp) / Math.max(1, unitsPerPack));
+
 /**
- * What one unit of a medicine sells at on a new sale, paise — a guide: the server prices the line
- * from the batch it draws (D2, D6). The batch drawn first (the earliest expiry in stock) charges
- * the MRP printed on it, else the medicine's; a loose-selling medicine charges that pack MRP over
- * its units, rounded down to the paisa, never above the printed MRP.
+ * What a medicine's units sell at on a new sale, in the order a sale takes them — as clinozy-be
+ * does (D2, D6, MD5): the unexpired batches, the earliest expiry first, each at the MRP printed on
+ * it, else the medicine's; a loose-selling medicine at that pack MRP over its units.
  */
+export function salePacks(
+  medicine: Pick<MedicineRow, 'mrp' | 'unitsPerPack' | 'batches'>,
+): SalePacks[] {
+  return medicine.batches
+    .filter((batch) => !batch.expired && batch.qty > 0)
+    .map((batch) => ({
+      qty: batch.qty,
+      rate: unitPaise(batch.mrp ?? medicine.mrp, medicine.unitsPerPack),
+    }));
+}
+
+/** What the next unit of a medicine sells at, paise — the first of its {@link salePacks}. */
 export function saleUnitPaise(
   medicine: Pick<MedicineRow, 'mrp' | 'unitsPerPack' | 'batches'>,
 ): number {
-  const first = medicine.batches.find((batch) => !batch.expired && batch.qty > 0);
-  const packPaise = paiseOfRupees(first?.mrp ?? medicine.mrp);
-  const unitsPerPack = Math.max(1, medicine.unitsPerPack);
-  return Math.floor(packPaise / unitsPerPack);
+  return salePacks(medicine)[0]?.rate ?? unitPaise(medicine.mrp, medicine.unitsPerPack);
 }
 
 // ── Writes ──
@@ -364,6 +392,8 @@ const HSN_CODE_MESSAGE = 'Enter the HSN code as 4, 6 or 8 digits';
 
 /** The most loose units one pack holds (clinozy-be's `MEDICINE_UNITS_PER_PACK_MAX`). */
 export const UNITS_PER_PACK_MAX = 1000;
+/** A batch number's longest text (MD13). */
+export const BATCH_NO_MAX = 20;
 /**
  * The most packs one batch — and one line of a purchase order, free packs included — holds
  * (clinozy-be's `MEDICINE_QUANTITY_MAX`).

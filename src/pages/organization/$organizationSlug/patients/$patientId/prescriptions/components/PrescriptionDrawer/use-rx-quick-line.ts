@@ -10,6 +10,7 @@ import type {
   QuickLineItem,
   QuickLineProps,
 } from '@/shared/components/QuickLine/index.ts';
+import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
@@ -51,6 +52,18 @@ const typedMedicine = (name: string): RxCatalogMedicine => ({
   last: null,
 });
 
+/** A store medicine's stock — "8 in stock", "Out of stock · 10 expired"; none for a typed name. */
+export function useRxStockWords() {
+  const { t } = useTranslation(RX_NS);
+  const units = useMedicineUnits();
+  return ({ stock, expired = 0 }: RxCatalogMedicine): string | undefined => {
+    if (stock === null) return undefined;
+    const line = stock > 0 ? t(K.quick.inStock, { count: stock }) : t(K.quick.outOfStock);
+    // The prescription counts units: the pack size is the store's to know
+    return [line, units.expired(expired, 1)].filter(Boolean).join(' · ');
+  };
+}
+
 /** The pills a typed line shows, in the drawer's words — the quick line's and the Pad's. */
 export function useRxLineTags() {
   const { t } = useTranslation(RX_NS);
@@ -89,23 +102,17 @@ export function useRxQuickLine(
   const { t } = useTranslation(RX_NS);
   const labels = useRxLabels();
   const tags = useRxLineTags();
+  const stockOf = useRxStockWords();
   const medicines = useMemo(() => catalog?.medicines ?? [], [catalog]);
   const toItem = (medicine: RxCatalogMedicine): QuickLineItem<RxCatalogMedicine> => {
     const dosage = medicine.last
       ? labels.directions(rxFormLineOf(medicine.last, labels.dayWords)) ||
         t(K.quick.lastSaved)
       : t(K.quick.noDosage);
-    let stock: string | undefined;
-    if (medicine.stock !== null) {
-      stock =
-        medicine.stock > 0
-          ? t(K.quick.inStock, { count: medicine.stock })
-          : t(K.quick.outOfStock);
-    }
     return {
       key: medicine.name,
       label: medicine.name,
-      sub: [dosage, stock].filter(Boolean).join(' · '),
+      sub: [dosage, stockOf(medicine)].filter(Boolean).join(' · '),
       data: medicine,
     };
   };
@@ -125,6 +132,7 @@ export function useRxQuickLine(
       return { words, values, tags: tags(values) };
     },
     matches: (words) => matchRxMedicines(medicines, words).map(toItem),
+    status: catalog === undefined ? 'loading' : 'ready',
     typedName: (words) => typedRxName(medicines, words),
     onPick: add,
     onCreate: (name, values) => add(typedMedicine(name), values),

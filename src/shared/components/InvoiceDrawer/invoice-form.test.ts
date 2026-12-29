@@ -215,6 +215,8 @@ describe('a Medical sale’s form (MD19: the server draws and prices it)', () =>
     name: 'Azelaic gel 15g',
     rate: 100_000,
   };
+  // Not listed: its rows are at the price they were filled with (`sale-bill.test.ts` has the packs)
+  const catalog = { byKey: new Map() };
   const sale = (overrides: Partial<InvoiceFormValues> = {}): InvoiceFormValues => ({
     ...values({ type: 'medical', items: [{ ...azel, qty: 2 }, blankLine()] }),
     ...overrides,
@@ -223,6 +225,7 @@ describe('a Medical sale’s form (MD19: the server draws and prices it)', () =>
   it('works out the draft: the named lines, the overall percent in paise, the balance', () => {
     const figures = draftFigures(
       sale({ overallDiscountPct: '10', paidNow: [{ mode: 'cash', amount: 50_000 }] }),
+      catalog,
     );
     expect(figures.overallDiscount).toBe(20_000);
     expect(figures.totals.bill).toBe(180_000);
@@ -246,7 +249,7 @@ describe('a Medical sale’s form (MD19: the server draws and prices it)', () =>
           { mode: 'upi', amount: 0 },
         ],
       }),
-      { contactId: TEST_MONEY_CONTACT_ID, fallbackBranchId: 'fallback' },
+      { contactId: TEST_MONEY_CONTACT_ID, fallbackBranchId: 'fallback', catalog },
     );
     expect(draft).toEqual({
       branchId: TEST_MONEY_BRANCH_ID,
@@ -268,7 +271,7 @@ describe('a Medical sale’s form (MD19: the server draws and prices it)', () =>
     });
   });
 
-  it('sends each medicine once — its rows’ packs added up, their discount weighted by packs', () => {
+  it('sends each medicine once — its rows’ packs added up, their discount by what they cost', () => {
     const draft = saleDraftOf(
       sale({
         items: [
@@ -277,7 +280,7 @@ describe('a Medical sale’s form (MD19: the server draws and prices it)', () =>
           blankLine(),
         ],
       }),
-      { contactId: TEST_MONEY_CONTACT_ID, fallbackBranchId: 'fallback' },
+      { contactId: TEST_MONEY_CONTACT_ID, fallbackBranchId: 'fallback', catalog },
     );
     expect(draft.items).toEqual([
       {
@@ -289,6 +292,33 @@ describe('a Medical sale’s form (MD19: the server draws and prices it)', () =>
     ]);
   });
 
+  it('weighs rows’ discounts, and the overall percent, by what their packs cost', () => {
+    const packs = [
+      { qty: 2, rate: 10_000 },
+      { qty: 9, rate: 12_000 },
+    ];
+    const listed = {
+      byKey: new Map([['med_azel00000000000000000', { packs, price: 10_000 }]]),
+    } as never;
+    const draft = saleDraftOf(
+      sale({
+        items: [
+          { ...azel, qty: 2, discountPct: 10 },
+          { ...azel, qty: 1 },
+        ],
+        overallDiscountPct: '10',
+      }),
+      {
+        contactId: TEST_MONEY_CONTACT_ID,
+        fallbackBranchId: 'fallback',
+        catalog: listed,
+      },
+    );
+    // ₹180 and ₹120: ₹20 off ₹320, then a tenth of ₹300
+    expect(draft.items[0]).toMatchObject({ qty: 3, discountPct: 6.25 });
+    expect(draft.overallDiscount).toBe(30);
+  });
+
   it('carries a medicine’s description — the first one its rows typed, trimmed', () => {
     const draft = saleDraftOf(
       sale({
@@ -298,7 +328,7 @@ describe('a Medical sale’s form (MD19: the server draws and prices it)', () =>
           { ...azel, qty: 1, description: 'Twice a day' },
         ],
       }),
-      { contactId: TEST_MONEY_CONTACT_ID, fallbackBranchId: 'fallback' },
+      { contactId: TEST_MONEY_CONTACT_ID, fallbackBranchId: 'fallback', catalog },
     );
     expect(draft.items).toEqual([
       expect.objectContaining({ qty: 3, description: 'Apply at night' }),
@@ -309,6 +339,7 @@ describe('a Medical sale’s form (MD19: the server draws and prices it)', () =>
     const draft = saleDraftOf(sale({ branchId: null, remark: '' }), {
       contactId: TEST_MONEY_CONTACT_ID,
       fallbackBranchId: VESU,
+      catalog,
     });
     expect(draft).toMatchObject({ branchId: VESU, remark: null, payment: null });
   });

@@ -1,4 +1,5 @@
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
+import type { ReadOnlyReason } from '@/shared/components/DrawerFooter/index.ts';
 import { type AppAccess, useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 
 /*
@@ -20,12 +21,20 @@ export function canPayment(
   return access.isResolved && access.canCode(code);
 }
 
+/** Each lock as the footer names it. */
+const LOCK_REASONS = { settled: 'dayClosed', sale: 'locked' } as const satisfies Record<
+  NonNullable<InvoiceDrawerAccess['locked']>,
+  ReadOnlyReason
+>;
+
 /** What the drawer allows on this opening. */
 export interface InvoiceDrawerAccess {
   /** The access answered: before, nothing is asked of the server for the member. */
   resolved: boolean;
   /** View only: the member may not write this — or the invoice can no longer change. */
   readOnly: boolean;
+  /** Why it is view only: the role first — a member without the right cannot change it anyway. */
+  readOnlyReason: ReadOnlyReason;
   /** Why a saved invoice reads only, whatever the member holds: its day closed, a sale's. */
   locked: 'settled' | 'sale' | null;
   /** Delete — a saved, unlocked invoice, for `payment:delete`. */
@@ -58,11 +67,13 @@ export function useInvoiceAccess(
   const locked = lockOf(editing);
   let mayWrite = canPayment(access, editing ? 'payment:update' : 'payment:create');
   if (newSale) mayWrite = access.isResolved && access.can('medical', 'create');
-  const readOnly = locked !== null || (access.isResolved && !mayWrite);
+  const noRight = access.isResolved && !mayWrite;
+  const readOnly = locked !== null || noRight;
   const holds = (code: string) => access.isResolved && access.canCode(code);
   return {
     resolved: access.isResolved,
     readOnly,
+    readOnlyReason: noRight || locked === null ? 'role' : LOCK_REASONS[locked],
     locked,
     canDelete:
       editing !== null && locked === null && canPayment(access, 'payment:delete'),

@@ -569,6 +569,7 @@ describe('ReceivePaymentDrawer — edit (S:1710)', () => {
       ),
     );
     await waitFor(() => expect(screen.queryByTestId(`${D}-save`)).toBeNull());
+    expect(screen.getByText('View only · the payment day is closed')).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
   });
 
