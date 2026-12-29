@@ -8,6 +8,10 @@ import type {
   InvoiceSheet,
 } from '@/shared/api/app/invoices-contracts.ts';
 import {
+  planPrintColumns,
+  type PrintColumn,
+} from '@/shared/components/PrintTemplate/print-columns.ts';
+import {
   usePrintFormat,
   usePrintTranslation,
 } from '@/shared/components/PrintTemplate/print-format.ts';
@@ -16,9 +20,12 @@ import {
   PRINT_TEMPLATE_TEST_IDS,
 } from '@/shared/components/PrintTemplate/print-template.constants.ts';
 import {
+  BILL_TABLE_WIDTH,
+  PRINT_FIGURE,
   PrintBox,
   PrintField,
   PrintFooter,
+  PrintItemsTable,
   PrintSheet,
 } from '@/shared/components/PrintTemplate/PrintTemplate.tsx';
 
@@ -44,31 +51,55 @@ const FORM_KEYS = {
   },
 } as const;
 
-/** Item · Pack Size · Qty · Amount · Discount · GST · Net Amt. (H:442); the last takes the rest. */
-const COLUMN_WIDTHS = [
-  'w-[60.2mm]',
-  'w-[16.9mm]',
-  'w-[15mm]',
-  'w-[17.2mm]',
-  'w-[21.1mm]',
-  'w-[15.9mm]',
-  undefined,
-] as const;
+/** The money columns' cells: Amount, Discount, GST and Net Amt., which takes the rest. */
+const MONEY_COLUMNS: readonly PrintColumn[] = [
+  { width: 17.2, start: 0, end: 0, align: 'center' },
+  { width: 21.1, start: 0, end: 0, align: 'center' },
+  { width: 15.9, start: 0, end: 2, align: 'end' },
+  { start: 0, end: 4.4, align: 'end' },
+];
+
+/** Wide enough for "TABLETS"; it widens for "CAPSULES" rather than break the word. */
+const PACK_SIZE_COLUMN: PrintColumn = {
+  width: 16.9,
+  start: 0.75,
+  end: 0.75,
+  align: 'center',
+  wraps: true,
+  widest: 20,
+};
+
+const QUANTITY_COLUMN: PrintColumn = { width: 15, start: 0, end: 0, align: 'center' };
+
+/** The name's cell; it gives the money its room, down to `minimum`. */
+const nameColumn = (width: number): PrintColumn => ({
+  width,
+  start: 4.4,
+  end: 1,
+  align: 'start',
+  wraps: true,
+  minimum: 32,
+});
+
+/** Item · Pack Size · Qty · Amount · Discount · GST · Net Amt. (H:442), in millimetres. */
+const COLUMNS: readonly PrintColumn[] = [
+  nameColumn(60.2),
+  PACK_SIZE_COLUMN,
+  QUANTITY_COLUMN,
+  ...MONEY_COLUMNS,
+];
 
 /**
  * A pharmacy bill's columns: the name gives 15mm to an HSN column after the pack size
  * (change-pharmacy-record-fields D3), so the page keeps its width.
  */
-const MEDICAL_COLUMN_WIDTHS = [
-  'w-[45.3mm]',
-  'w-[16.9mm]',
-  'w-[14.9mm]',
-  'w-[15mm]',
-  'w-[17.2mm]',
-  'w-[21.1mm]',
-  'w-[15.9mm]',
-  undefined,
-] as const;
+const MEDICAL_COLUMNS: readonly PrintColumn[] = [
+  nameColumn(45.3),
+  PACK_SIZE_COLUMN,
+  { width: 14.9, start: 0, end: 0, align: 'center' },
+  QUANTITY_COLUMN,
+  ...MONEY_COLUMNS,
+];
 
 /** The pack units a name can carry (H:4416), longest first so "gm" wins over "g". */
 const PACK_UNITS = ['caps', 'tabs', 'tab', 'gm', 'ml', 'mg', 'g'] as const;
@@ -230,6 +261,38 @@ export function InvoicePrint({
   );
 }
 
+/**
+ * A line's cells as they print. On a bill with an overall discount the Discount is the amount
+ * the line was given — its own and its share of the overall one — so amount, discount and GST
+ * make its net; a price that already holds its GST then says so.
+ */
+function lineCells({
+  line,
+  shared,
+  format,
+  included,
+}: {
+  line: InvoiceLine;
+  /** The bill has an overall discount. */
+  shared: boolean;
+  format: PrintFormat;
+  included: (percent: string) => string;
+}) {
+  const gst = format.percent(line.gstPct);
+  return {
+    pack: packSize(line),
+    hsn: line.hsnCode ?? '',
+    quantity: format.count(line.qty),
+    // The line's gross — its quantity at the rate the server billed.
+    amount: format.money(paiseOfRupees(line.rate) * line.qty),
+    discount: shared
+      ? format.money(paiseOfRupees(line.discountAmount))
+      : format.percent(line.discountPct),
+    gst: shared && line.isGstInclusive && line.gstPct > 0 ? included(gst) : gst,
+    net: format.money(paiseOfRupees(line.amount)),
+  };
+}
+
 /** The items table with its totals row (H:441–445), each figure the server's. */
 function InvoiceItemsTable({
   invoice,
@@ -243,108 +306,143 @@ function InvoiceItemsTable({
   medical: boolean;
 }) {
   const { t } = usePrintTranslation();
+  const lines = invoice.items.map((line) => ({
+    line,
+    cells: lineCells({
+      line,
+      shared: invoice.overallDiscount > 0,
+      format,
+      included: (percent) => t(keys.gstIncluded, { percent }),
+    }),
+  }));
+  const totals = {
+    amount: format.money(paiseOfRupees(invoice.subtotal)),
+    // The discount total carries no ₹ (payments.md:88).
+    discount: format.amount(paiseOfRupees(invoice.discountTotal)),
+    gst: format.money(paiseOfRupees(invoice.gstTotal)),
+    net: format.money(paiseOfRupees(invoice.total)),
+  };
+  const onlyMedical = (text: string) => (medical ? [text] : []);
+  const plan = planPrintColumns({
+    columns: medical ? MEDICAL_COLUMNS : COLUMNS,
+    tableWidth: BILL_TABLE_WIDTH,
+    header: [
+      t(itemNameKey),
+      t(keys.packSize),
+      ...onlyMedical(t(keys.hsn)),
+      t(keys.qty),
+      t(keys.amount),
+      t(keys.discount),
+      t(keys.gst),
+      t(keys.netAmount),
+    ],
+    rows: [
+      ...lines.map(({ line, cells }) => [
+        line.name.toUpperCase(),
+        cells.pack.toUpperCase(),
+        ...onlyMedical(cells.hsn),
+        cells.quantity,
+        cells.amount,
+        cells.discount,
+        cells.gst,
+        cells.net,
+      ]),
+      [
+        '',
+        '',
+        ...onlyMedical(''),
+        '',
+        totals.amount,
+        totals.discount,
+        totals.gst,
+        totals.net,
+      ],
+    ],
+  });
   return (
-    <div className="border-border-strong mt-[1.95mm] overflow-hidden rounded-md border">
-      <table
-        data-testid={PRINT_TEMPLATE_TEST_IDS.invoiceItems}
-        className="w-full table-fixed border-separate border-spacing-0"
-      >
-        <colgroup>
-          {(medical ? MEDICAL_COLUMN_WIDTHS : COLUMN_WIDTHS).map((width) => (
-            <col key={width ?? 'rest'} className={width} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr className="*:border-border-strong h-[13mm] leading-[4.23mm] font-bold *:border-b">
-            <th scope="col" className="ps-[4.4mm] text-start">
-              {t(itemNameKey)}
-            </th>
+    <PrintItemsTable testId={PRINT_TEMPLATE_TEST_IDS.invoiceItems} plan={plan}>
+      <thead>
+        <tr className="*:border-border-strong h-[13mm] leading-[4.23mm] font-bold *:border-b">
+          <th scope="col" className="ps-[4.4mm] text-start">
+            {t(itemNameKey)}
+          </th>
+          <th scope="col" className="text-center">
+            {/* "Pack" over "Size" (H:442): as narrow as its longest word. */}
+            <span className="inline-block w-min">{t(keys.packSize)}</span>
+          </th>
+          {medical ? (
             <th scope="col" className="text-center">
-              {/* "Pack" over "Size" (H:442): as narrow as its longest word. */}
-              <span className="inline-block w-min">{t(keys.packSize)}</span>
+              {t(keys.hsn)}
             </th>
+          ) : null}
+          <th scope="col" className="text-center">
+            {t(keys.qty)}
+          </th>
+          <th scope="col" className="text-center">
+            {t(keys.amount)}
+          </th>
+          <th scope="col" className="text-center">
+            {t(keys.discount)}
+          </th>
+          <th scope="col" className="pe-[2mm] text-end">
+            {t(keys.gst)}
+          </th>
+          <th scope="col" className="pe-[4.4mm] text-end">
+            {t(keys.netAmount)}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map(({ line, cells }, lineIndex) => (
+          <tr
+            key={line.id}
+            // A rule above every line but the first; its 1px comes out of the
+            // padding so the row keeps the design's 7.65mm (H:443).
+            className={cn(
+              'h-[7.65mm] break-inside-avoid leading-[4.23mm] *:py-[1.7mm]',
+              lineIndex > 0 && '*:border-border *:border-t *:pt-[calc(1.7mm-1px)]',
+            )}
+          >
+            <td className="ps-[4.4mm] pe-[1mm] wrap-anywhere">
+              <span className="uppercase">{line.name}</span>
+              {/* The line's description, under its name as written (BD1: up to 280). */}
+              {line.description ? (
+                <span
+                  data-testid={PRINT_TEMPLATE_TEST_IDS.invoiceLineDescription}
+                  className="text-muted-foreground block text-[2.9mm] leading-[3.6mm] break-words"
+                >
+                  {line.description}
+                </span>
+              ) : null}
+            </td>
+            <td className="px-[0.75mm] text-center wrap-anywhere uppercase">
+              {cells.pack}
+            </td>
             {medical ? (
-              <th scope="col" className="text-center">
-                {t(keys.hsn)}
-              </th>
+              <td className={cn('text-center', PRINT_FIGURE)}>{cells.hsn}</td>
             ) : null}
-            <th scope="col" className="text-center">
-              {t(keys.qty)}
-            </th>
-            <th scope="col" className="text-center">
-              {t(keys.amount)}
-            </th>
-            <th scope="col" className="text-center">
-              {t(keys.discount)}
-            </th>
-            <th scope="col" className="pe-[2mm] text-end">
-              {t(keys.gst)}
-            </th>
-            <th scope="col" className="pe-[4.4mm] text-end">
-              {t(keys.netAmount)}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {invoice.items.map((line, lineIndex) => (
-            <tr
-              key={line.id}
-              // A rule above every line but the first; its 1px comes out of the
-              // padding so the row keeps the design's 7.65mm (H:443).
-              className={cn(
-                'h-[7.65mm] break-inside-avoid leading-[4.23mm] *:py-[1.7mm]',
-                lineIndex > 0 && '*:border-border *:border-t *:pt-[calc(1.7mm-1px)]',
-              )}
-            >
-              <td className="ps-[4.4mm] pe-[1mm]">
-                <span className="uppercase">{line.name}</span>
-                {/* The line's description, under its name as written (BD1: up to 280). */}
-                {line.description ? (
-                  <span
-                    data-testid={PRINT_TEMPLATE_TEST_IDS.invoiceLineDescription}
-                    className="text-muted-foreground block text-[2.9mm] leading-[3.6mm] break-words"
-                  >
-                    {line.description}
-                  </span>
-                ) : null}
-              </td>
-              <td className="text-center uppercase">{packSize(line)}</td>
-              {medical ? <td className="text-center">{line.hsnCode ?? ''}</td> : null}
-              <td className="text-center">{format.count(line.qty)}</td>
-              {/* The line's gross — its quantity at the rate the server billed. */}
-              <td className="text-center">
-                {format.money(paiseOfRupees(line.rate) * line.qty)}
-              </td>
-              <td className="text-center">{format.percent(line.discountPct)}</td>
-              <td className="pe-[2mm] text-end">{format.percent(line.gstPct)}</td>
-              <td className="pe-[4.4mm] text-end font-bold">
-                {format.money(paiseOfRupees(line.amount))}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        {/* An ordinary row group: a long bill's header repeats on every page, its
-            totals print once, at the end. */}
-        <tfoot className="table-row-group">
-          <tr className="*:border-border-strong h-[8.8mm] font-bold *:border-t">
-            <td colSpan={medical ? 4 : 3} />
-            <td className="text-center">
-              {format.money(paiseOfRupees(invoice.subtotal))}
-            </td>
-            {/* The discount total carries no ₹ (payments.md:88). */}
-            <td className="text-center">
-              {format.amount(paiseOfRupees(invoice.discountTotal))}
-            </td>
-            <td className="pe-[2mm] text-end">
-              {format.money(paiseOfRupees(invoice.gstTotal))}
-            </td>
-            <td className="pe-[4.4mm] text-end">
-              {format.money(paiseOfRupees(invoice.total))}
+            <td className={cn('text-center', PRINT_FIGURE)}>{cells.quantity}</td>
+            <td className={cn('text-center', PRINT_FIGURE)}>{cells.amount}</td>
+            <td className={cn('text-center', PRINT_FIGURE)}>{cells.discount}</td>
+            <td className={cn('pe-[2mm] text-end', PRINT_FIGURE)}>{cells.gst}</td>
+            <td className={cn('pe-[4.4mm] text-end font-bold', PRINT_FIGURE)}>
+              {cells.net}
             </td>
           </tr>
-        </tfoot>
-      </table>
-    </div>
+        ))}
+      </tbody>
+      {/* An ordinary row group: a long bill's header repeats on every page, its
+          totals print once, at the end. */}
+      <tfoot className="table-row-group">
+        <tr className="*:border-border-strong h-[8.8mm] font-bold *:border-t">
+          <td colSpan={medical ? 4 : 3} />
+          <td className={cn('text-center', PRINT_FIGURE)}>{totals.amount}</td>
+          <td className={cn('text-center', PRINT_FIGURE)}>{totals.discount}</td>
+          <td className={cn('pe-[2mm] text-end', PRINT_FIGURE)}>{totals.gst}</td>
+          <td className={cn('pe-[4.4mm] text-end', PRINT_FIGURE)}>{totals.net}</td>
+        </tr>
+      </tfoot>
+    </PrintItemsTable>
   );
 }
 
@@ -368,23 +466,27 @@ function InvoicePaymentSummary({
     >
       <div data-testid={PRINT_TEMPLATE_TEST_IDS.invoiceSummary}>
         <dl className="border-border-strong mt-[1.3mm] flex flex-col border-b-[0.3mm] pb-[1.3mm] leading-[4.23mm]">
-          <div className="flex justify-between font-bold">
+          <div className="flex justify-between gap-[3mm] font-bold">
             <dt>{t(keys.taxableAmount)}</dt>
-            <dd>{format.money(paiseOfRupees(invoice.taxableTotal))}</dd>
+            <dd className="text-end">
+              {format.money(paiseOfRupees(invoice.taxableTotal))}
+            </dd>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-[3mm]">
             <dt>{t(keys.gstTotal)}</dt>
-            <dd className="font-bold">{format.money(paiseOfRupees(invoice.gstTotal))}</dd>
+            <dd className="text-end font-bold">
+              {format.money(paiseOfRupees(invoice.gstTotal))}
+            </dd>
           </div>
         </dl>
         <dl className="flex flex-col leading-[4.7mm] font-bold">
-          <div className="mt-[2.6mm] flex justify-between text-[3.6mm]">
+          <div className="mt-[2.6mm] flex justify-between gap-[3mm] text-[3.6mm]">
             <dt>{t(keys.billAmount)}</dt>
-            <dd>{format.money(paiseOfRupees(invoice.total))}</dd>
+            <dd className="text-end">{format.money(paiseOfRupees(invoice.total))}</dd>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-[3mm]">
             <dt>{t(keys.balanceDue)}</dt>
-            <dd>{format.money(paiseOfRupees(invoice.due))}</dd>
+            <dd className="text-end">{format.money(paiseOfRupees(invoice.due))}</dd>
           </div>
         </dl>
       </div>
