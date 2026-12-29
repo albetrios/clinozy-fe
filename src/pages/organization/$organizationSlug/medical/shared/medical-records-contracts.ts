@@ -370,6 +370,8 @@ export interface ReceiveInput {
   supplierBillNo?: string | null;
   /** The order's note, written as the goods arrive ("30 DAYS DUE"). */
   note?: string | null;
+  /** The order's `updated_at` as read — an order changed since is refused (`409 record_changed`). */
+  expectedUpdatedAt: string;
 }
 
 /** A batch and expiry in the API's words — none when blank. */
@@ -411,6 +413,7 @@ export const receiveBodyOf = (
   ...(textOrNull(input.note ?? null)
     ? { note: textOrNull(input.note ?? null) ?? '' }
     : {}),
+  expected_updated_at: input.expectedUpdatedAt,
 });
 
 // ── Sales ──
@@ -498,6 +501,10 @@ export interface ExpiringReturnInput {
   /** The batch (`mbt_…`). */
   batchId: string;
   qty: number;
+  /** One pack's price with GST, rupees — asked when neither the batch nor the supplier has one. */
+  packRate?: number | null;
+  /** The credit the form shows, rupees — the server refuses another one (`409 record_changed`). */
+  expectedAmount: number;
 }
 
 /** A supplier credit as `POST /app/suppliers/:id/credits` takes it. */
@@ -506,4 +513,6 @@ export const expiringReturnBodyOf = (
 ): ApiBody<'/app/suppliers/{supplier_id}/credits', 'post'> => ({
   medicine_batch_id: input.batchId,
   quantity: input.qty,
+  ...(input.packRate ? { pack_rate: input.packRate } : {}),
+  expected_amount: input.expectedAmount,
 });

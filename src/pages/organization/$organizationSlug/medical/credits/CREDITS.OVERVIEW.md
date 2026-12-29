@@ -7,7 +7,8 @@ one tab beside its Payments, in "More"'s Money group, with a segmented switch be
 
 - **From suppliers** (`GET /app/supplier-credits`, MD34): every credit returned stock earned
   against a supplier's dues — Credit (the medicine over its batch) · Supplier · Packs · Amount ·
-  Adjusted · State · Since, newest first. Filters: State (Open · Adjusted). No search — the API
+  Adjusted · State · Since, newest first. Packs reads a loose-selling medicine's units as packs and
+  loose ("2 packs + 5"), in the exported file too. Filters: State (Open · Adjusted). No search — the API
   reads supplier credits by supplier and state only. A row opens its supplier (the drawer's Account
   lists the credit); Void (`medicine:delete`) asks why — "Added by mistake" · "Wrong quantity" ·
   "Supplier refused" · "Other" — puts the packs back and the supplier's dues up, and offers Undo
