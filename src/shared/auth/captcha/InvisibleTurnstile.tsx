@@ -202,7 +202,8 @@ export function InvisibleTurnstile(): ReactElement | null {
   const container = (
     <div
       ref={containerRef}
-      aria-hidden="true"
+      // A challenge on screen is for everyone; hidden, it is for no one.
+      aria-hidden={style === undefined ? undefined : true}
       data-testid="auth-captcha-widget"
       style={style}
     />

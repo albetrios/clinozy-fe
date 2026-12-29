@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { authApi } from '@/shared/api/auth-api.ts';
 import { CaptchaSlot } from '@/shared/auth/captcha/CaptchaSlot.tsx';
 import { useCaptchaIntent } from '@/shared/auth/captcha/useCaptchaIntent/index.ts';
-import { useTurnstileReady } from '@/shared/auth/captcha/useTurnstileReady/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
 import { useMeContext } from '@/shared/hooks/useMeContext/index.ts';
@@ -38,7 +37,6 @@ export function EmailVerificationBanner() {
   // value and both send a code. This flips synchronously inside the handler
   // (agent-os/rules/fe-resilient-interactions.mdc section 1).
   const sendingRef = useRef(false);
-  const turnstileReady = useTurnstileReady();
   const { ensureToken } = useCaptchaIntent();
 
   if (!data || data.user.isEmailVerified) return null;
@@ -87,8 +85,8 @@ export function EmailVerificationBanner() {
           size="sm"
           data-slot="pill"
           className="bg-canvas text-foreground hover:bg-border h-8 flex-none rounded-full px-3"
-          disabled={sending || sent || !turnstileReady}
-          isLoading={sending || !turnstileReady}
+          disabled={sending || sent}
+          isLoading={sending}
           onClick={resend}
           data-testid="email-verify-resend"
         >

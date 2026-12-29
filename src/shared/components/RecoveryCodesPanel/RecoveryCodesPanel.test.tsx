@@ -46,6 +46,14 @@ describe('RecoveryCodesPanel', () => {
     anchorClick.mockRestore();
   });
 
+  // ⌘K opens over a drawer unless something on the page is marked as running.
+  it('keeps the command palette shut until the codes are saved', async () => {
+    render(<RecoveryCodesPanel codes={CODES} onDone={vi.fn()} />);
+    expect(document.querySelector('[data-save-running]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('checkbox'));
+    await waitFor(() => expect(document.querySelector('[data-save-running]')).toBeNull());
+  });
+
   it('masks the codes by default and hides them from the a11y tree', () => {
     render(<RecoveryCodesPanel codes={CODES} onDone={vi.fn()} />);
 

@@ -135,6 +135,11 @@ export function MfaForm() {
           to: '/login',
           search: redirect && redirect !== '/' ? { redirect } : {},
           replace: true,
+        }).catch(() => {
+          // Never strand the person on "Verifying…": the way back is on the screen itself.
+          verifyingRef.current = false;
+          setHandedOff(false);
+          setApiError(mfaErrorMessage(err));
         });
         return;
       }

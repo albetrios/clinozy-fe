@@ -18,10 +18,6 @@ const { emailVerificationCodeSend, emailLogin, establishSession } = vi.hoisted((
   establishSession: vi.fn(async () => undefined),
 }));
 
-vi.mock('@/shared/auth/captcha/useTurnstileReady/index.ts', () => ({
-  useTurnstileReady: () => true,
-}));
-
 vi.mock('@/shared/api/auth-api.ts', () => ({
   authApi: {
     emailVerificationCodeSend,

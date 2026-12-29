@@ -11,12 +11,25 @@ const platformConfig = vi.hoisted(() => ({
 vi.mock('@/core/config/env.ts', () => ({ platformConfig }));
 
 // The sign-out a login screen's boot may still be finishing (see `settlePendingRevoke`).
-const { settlePendingRevoke, refreshAccessToken, getAccessToken } = vi.hoisted(() => ({
+const {
+  settlePendingRevoke,
+  refreshAccessToken,
+  getAccessToken,
+  endRefusedSession,
+  isRefreshUnanswered,
+} = vi.hoisted(() => ({
   settlePendingRevoke: vi.fn(async () => undefined),
   refreshAccessToken: vi.fn(async () => undefined),
   getAccessToken: vi.fn<() => string | null>(() => null),
+  endRefusedSession: vi.fn(),
+  isRefreshUnanswered: vi.fn(() => false),
 }));
-vi.mock('@/shared/auth/service.ts', () => ({ settlePendingRevoke, refreshAccessToken }));
+vi.mock('@/shared/auth/service.ts', () => ({
+  settlePendingRevoke,
+  refreshAccessToken,
+  endRefusedSession,
+  isRefreshUnanswered,
+}));
 vi.mock('@/shared/auth/token.ts', () => ({ getAccessToken }));
 
 import i18n from '@/lib/i18n/i18n.ts';
@@ -29,6 +42,7 @@ import {
   setTurnstileToken,
 } from '@/shared/auth/captcha/turnstile-token-store.ts';
 import { apiErrorReason, HttpError } from '@/shared/errors/HttpError.ts';
+import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
 
 import { authApi, MfaRequiredError } from './auth-api.ts';
 
@@ -632,6 +646,22 @@ describe('authApi — an answer that is not one', () => {
     ).rejects.toMatchObject({ name: 'HttpError', status: 502 });
   });
 
+  // A network's own sign-in page answers 200 with HTML.
+  it.each([
+    ['the email code', () => authApi.emailLogin({ email: 'a@b.co', code: 'ABC123' })],
+    ['the second factor', () => authApi.mfaVerify({ code: '123456' }, 'ticket')],
+  ])('never shows a success that is not ours (%s)', async (_case, signIn) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response('<html>Welcome to the Wi-Fi</html>', { status: 200 }),
+      ),
+    );
+    const error: unknown = await signIn().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HttpError);
+    expect(mapFrontendError(error)).toBe('Something went wrong. Please try again.');
+  });
+
   // Bug 49: the server answered in English on a Hindi page, and on a Spanish one.
   it('asks for the app’s language', async () => {
     const fetchMock = vi.fn(
@@ -651,6 +681,7 @@ describe('authApi — a token another tab retired', () => {
     vi.unstubAllGlobals();
     refreshAccessToken.mockReset().mockResolvedValue(undefined);
     getAccessToken.mockReset();
+    endRefusedSession.mockReset();
   });
 
   /** Answers 401 to every token but `live`. */
@@ -666,18 +697,44 @@ describe('authApi — a token another tab retired', () => {
   // clinozy-be keeps one live access token per session (bug 48, both tabs at once).
   it('renews it and sends the request again', async () => {
     const fetchMock = serverKnowing('new');
-    getAccessToken.mockReturnValue('new');
+    getAccessToken.mockReturnValue('old');
+    refreshAccessToken.mockImplementationOnce(async () => {
+      getAccessToken.mockReturnValue('new');
+      return undefined;
+    });
     await expect(authApi.completeOnboarding('old')).resolves.toBeUndefined();
     expect(refreshAccessToken).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('answers with the 401 when the session cannot be renewed', async () => {
+  it('uses the newer token this tab already has, retiring nothing', async () => {
     const fetchMock = serverKnowing('new');
-    refreshAccessToken.mockRejectedValueOnce(new Error('refused'));
+    getAccessToken.mockReturnValue('new');
+    await expect(authApi.completeOnboarding('old')).resolves.toBeUndefined();
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the session and says there is no connection when the renewal got no answer', async () => {
+    serverKnowing('new');
+    getAccessToken.mockReturnValue('old');
+    refreshAccessToken.mockRejectedValueOnce(new Error('Refresh got no answer'));
+    isRefreshUnanswered.mockReturnValueOnce(true);
+    await expect(authApi.updateProfile({ name: 'A B' }, 'old')).rejects.toMatchObject({
+      status: 0,
+      data: { error: { reason: 'REQUEST_NOT_SENT' } },
+    });
+    expect(endRefusedSession).not.toHaveBeenCalled();
+  });
+
+  it('ends the session the server refuses to renew', async () => {
+    const fetchMock = serverKnowing('new');
+    const refusal = new Error('refused');
+    refreshAccessToken.mockRejectedValueOnce(refusal);
     await expect(authApi.updateProfile({ name: 'A B' }, 'old')).rejects.toMatchObject({
       status: 401,
     });
+    expect(endRefusedSession).toHaveBeenCalledWith(refusal);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

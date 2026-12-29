@@ -179,6 +179,9 @@ async function persistOnboardingResult(input: {
  */
 const FINISH_LOCK = `${PRODUCT_NAMESPACE}-onboarding:finish`;
 
+/** How long a finish waits for another tab's: a healthy one takes a few seconds. */
+const FINISH_LOCK_WAIT_MS = 30_000;
+
 async function resolveOrganizationForFinish(input: {
   /** The person's organizations as the server lists them now. */
   organizations: readonly OrganizationSummary[];
@@ -973,7 +976,9 @@ export function OnboardingPage() {
       return activatedContext ?? refreshedContext;
     };
     try {
-      const context = await runInTabLock(FINISH_LOCK, finishInOrder);
+      const context = await runInTabLock(FINISH_LOCK, finishInOrder, {
+        waitMs: FINISH_LOCK_WAIT_MS,
+      });
 
       complete();
       notify.success(i18n.t(ONBOARDING_KEYS.toast.finishSuccess, { ns: ONBOARDING_NS }));

@@ -437,12 +437,20 @@ describe('OnboardingPage', () => {
 
   it('finishes under a lock the other tabs share, the list read inside it', async () => {
     const order: string[] = [];
-    const request = vi.fn(async (name: string, work: () => Promise<unknown>) => {
-      order.push(`lock ${name}`);
-      const result = await work();
-      order.push('release');
-      return result;
-    });
+    const request = vi.fn(
+      async (
+        name: string,
+        // A tab put to sleep with the lock never holds this one for ever.
+        { signal }: { signal: AbortSignal },
+        work: () => Promise<unknown>,
+      ) => {
+        expect(signal).toBeInstanceOf(AbortSignal);
+        order.push(`lock ${name}`);
+        const result = await work();
+        order.push('release');
+        return result;
+      },
+    );
     vi.stubGlobal(
       'navigator',
       Object.create(navigator, { locks: { value: { request } } }) as Navigator,

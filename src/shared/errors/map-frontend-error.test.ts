@@ -7,6 +7,7 @@ import { AUTH_KEYS, AUTH_NS } from '@/shared/auth/auth-shell.constants.ts';
 import { createOrganizationSchema } from '@/shared/tenancy/my-organizations.ts';
 
 import { AppError } from './AppError.ts';
+import { mapApiError } from './errorHandler.ts';
 import { FRONTEND_ERROR_CODES } from './frontend-error-codes.ts';
 import { HttpError } from './HttpError.ts';
 import { mapFrontendError, resolveKnownFrontendError } from './map-frontend-error.ts';
@@ -187,6 +188,15 @@ describe('mapFrontendError', () => {
     ['a gateway’s page', new HttpError('Login failed (504)', 504, '/x', 'POST', null)],
   ])('never shows %s', (_case, error) => {
     expect(mapFrontendError(error)).toBe('Something went wrong. Please try again.');
+  });
+
+  it('never shows a gateway’s JSON', () => {
+    const error = new HttpError('Login failed (502)', 502, '/x', 'POST', {
+      status: 'error',
+      message: 'Application failed to respond',
+    });
+    expect(mapFrontendError(error)).toMatch(/^The server is temporarily unavailable/);
+    expect(mapApiError(error)).toMatch(/^The server is temporarily unavailable/);
   });
 
   // Bug 46: the welcome screen printed the error's JSON.

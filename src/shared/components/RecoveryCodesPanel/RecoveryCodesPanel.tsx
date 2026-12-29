@@ -82,7 +82,12 @@ export function RecoveryCodesPanel({
   }
 
   return (
-    <div className="flex flex-col gap-4" data-testid={testId}>
+    // `data-save-running` keeps ⌘K shut: a room picked there would take the codes away.
+    <div
+      className="flex flex-col gap-4"
+      data-testid={testId}
+      data-save-running={acknowledged ? undefined : true}
+    >
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"

@@ -10,6 +10,7 @@ import {
 import {
   resolveForeignError,
   resolveKnownFrontendError,
+  serverWords,
   statusFallbackMessage,
 } from '@/shared/errors/map-frontend-error.ts';
 import { notify, type NotifyOptions } from '@/shared/notify/index.ts';
@@ -88,30 +89,6 @@ function sanitizeServerMessage(message: string, status: number): string {
   return message;
 }
 
-/** Clinozy-be error envelope fields read from an HttpError response body. */
-interface ApiErrorEnvelope {
-  /** Machine-readable code for branching (e.g. 'invalid_credentials'). */
-  reason?: string;
-  /** Human-readable detail safe to surface to the user. */
-  detail?: string;
-  /** Bare `{ message }` body (non-enveloped responses). */
-  message?: string;
-}
-
-function readEnvelope(data: unknown): ApiErrorEnvelope {
-  if (!data || typeof data !== 'object') return {};
-  const body = data as { error?: unknown; message?: unknown };
-  const err = (typeof body.error === 'object' && body.error ? body.error : {}) as {
-    reason?: unknown;
-    detail?: unknown;
-  };
-  return {
-    reason: typeof err.reason === 'string' ? err.reason : undefined,
-    detail: typeof err.detail === 'string' ? err.detail : undefined,
-    message: typeof body.message === 'string' ? body.message : undefined,
-  };
-}
-
 /**
  * Map any thrown value to ONE user-facing message — the single source of error
  * wording for `notify` and inline form errors. Prefers the clinozy-be human
@@ -127,9 +104,8 @@ export function mapApiError(error: unknown): string {
   if (isEarlierSaveLanded(error)) return tError(ERRORS_KEYS.api.earlierSaveLanded);
 
   if (isHttpError(error)) {
-    const env = readEnvelope(error.data);
-    const serverMessage = env.detail ?? env.message;
-    if (typeof serverMessage === 'string') {
+    const serverMessage = serverWords(error);
+    if (serverMessage !== undefined) {
       return sanitizeServerMessage(serverMessage, error.status);
     }
     // A read that got no answer; a write's may have landed, which `mapWriteError` says.

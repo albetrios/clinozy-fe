@@ -104,7 +104,7 @@ export function WorkspaceStep() {
             i18nKey={ONBOARDING_KEYS.workspace.urlPreview}
             values={{ slug: previewSlug }}
             components={{
-              1: <span className="text-foreground font-medium" />,
+              1: <span className="text-foreground font-medium break-all" />,
             }}
           />
         </p>

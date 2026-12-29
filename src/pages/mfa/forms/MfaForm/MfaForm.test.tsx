@@ -185,6 +185,14 @@ describe('MfaForm', () => {
       expect(screen.getByTestId('mfa-submit')).toBeDisabled();
     });
 
+    it('offers the way back itself when the sign-in page cannot open', async () => {
+      mfaVerifyMock.mockRejectedValueOnce(refusal(401, 'mfa_code_wrong'));
+      mockNavigate.mockRejectedValueOnce(new Error('chunk failed'));
+      await submitCode();
+      expect(await screen.findByText(/session expired/i)).toBeInTheDocument();
+      expect(screen.getByRole('link')).toHaveAttribute('href', '/login');
+    });
+
     it('starts over after a wrong recovery code too', async () => {
       stashMfaHandoff('temp-token', '/');
       mfaVerifyMock.mockRejectedValueOnce(refusal(401, 'mfa_code_wrong'));

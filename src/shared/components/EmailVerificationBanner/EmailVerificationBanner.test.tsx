@@ -2,6 +2,8 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setTurnstileToken } from '@/shared/auth/captcha/turnstile-token-store.ts';
+
 import { EmailVerificationBanner } from './EmailVerificationBanner.tsx';
 
 const { useMeContextMock, sendCodeMock, ensureTokenMock, notifyMock } = vi.hoisted(
@@ -12,9 +14,6 @@ const { useMeContextMock, sendCodeMock, ensureTokenMock, notifyMock } = vi.hoist
     sendCodeMock: vi.fn(),
   }),
 );
-vi.mock('@/shared/auth/captcha/useTurnstileReady/index.ts', () => ({
-  useTurnstileReady: () => true,
-}));
 vi.mock('@/shared/auth/captcha/useCaptchaIntent/index.ts', () => ({
   useCaptchaIntent: () => ({ challengeFor: null, ensureToken: ensureTokenMock }),
 }));
@@ -80,6 +79,21 @@ describe('EmailVerificationBanner', () => {
     );
     expect(sendCodeMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('email-verify-resend')).toBeEnabled();
+  });
+
+  // A challenge nobody finishes leaves no token and no failure: the wait belongs to the press.
+  it('can be pressed before the safety check has a token', async () => {
+    setTurnstileToken(null);
+    useMeContextMock.mockReturnValue(ctx(false));
+    ensureTokenMock.mockReturnValue(new Promise(() => undefined));
+    const user = userEvent.setup();
+    render(<EmailVerificationBanner />);
+    const resend = screen.getByTestId('email-verify-resend');
+    expect(resend).toBeEnabled();
+    expect(resend).not.toHaveAttribute('aria-busy', 'true');
+    await user.click(resend);
+    expect(ensureTokenMock).toHaveBeenCalledTimes(1);
+    expect(resend).toBeDisabled();
   });
 
   it('reports a failed me/context rather than rendering nothing (X-1)', () => {

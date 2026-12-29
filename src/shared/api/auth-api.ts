@@ -2,7 +2,12 @@ import { API_BASE_PATH, API_ENDPOINTS, HTTP } from '@/core/config/constants.ts';
 import { platformConfig } from '@/core/config/env.ts';
 import { requestLanguage } from '@/lib/i18n/request-language.ts';
 import { authCaptchaHeaders } from '@/shared/auth/captcha/auth-captcha-headers.ts';
-import { refreshAccessToken, settlePendingRevoke } from '@/shared/auth/service.ts';
+import {
+  endRefusedSession,
+  isRefreshUnanswered,
+  refreshAccessToken,
+  settlePendingRevoke,
+} from '@/shared/auth/service.ts';
 import { getAccessToken } from '@/shared/auth/token.ts';
 import type { AuthTokenResponse, AuthUser } from '@/shared/auth/types.ts';
 import { authUserSchema } from '@/shared/auth/types.ts';
@@ -90,8 +95,9 @@ const MAX_TOKEN_REPLAYS = 2;
 /**
  * {@link authFetch} as the signed-in person. clinozy-be keeps one live access token per session, so
  * another tab's refresh retires the one this tab holds: a `401` renews it (the one shared refresh)
- * and sends the request again, as `apiClient` does. A session that cannot be renewed answers with
- * the `401` itself.
+ * and sends the request again, as `apiClient` does: with this tab's newer token when it has one
+ * already, as unreachable (status 0) when the renewal gets no answer, and ending the session when
+ * the server refuses it.
  */
 async function authFetchSignedIn(
   url: string,
@@ -108,7 +114,21 @@ async function authFetchSignedIn(
       },
     });
     if (answer.response.status !== 401 || replay === MAX_TOKEN_REPLAYS) return answer;
-    const renewed = await refreshAccessToken().then(getAccessToken, () => null);
+    if (getAccessToken() === token || getAccessToken() === null) {
+      try {
+        await refreshAccessToken();
+      } catch (error) {
+        if (isRefreshUnanswered(error)) {
+          // The 401 before the renewal refused it: nothing was saved.
+          throw new HttpError((error as Error).message, 0, url, init.method ?? 'GET', {
+            error: { reason: FRONTEND_ERROR_CODES.REQUEST_NOT_SENT },
+          });
+        }
+        endRefusedSession(error);
+        return answer;
+      }
+    }
+    const renewed = getAccessToken();
     if (renewed === null || renewed === token) return answer;
     token = renewed;
   }
@@ -156,7 +176,10 @@ function throwOnNotOk(
  * (`{ data: { access_token } }`, snake_case + enveloped) and a bare
  * `{ accessToken }`; surfaces the MFA-required branch as a clear error.
  */
-function extractAccessToken(json: unknown, fallback: string): AuthTokenResponse {
+function extractAccessToken(
+  { response, json }: AuthAnswer,
+  fallback: string,
+): AuthTokenResponse {
   const payload = unwrapEnvelope(json) as
     | { access_token?: string; accessToken?: string; mfa_required?: boolean }
     | null
@@ -170,7 +193,13 @@ function extractAccessToken(json: unknown, fallback: string): AuthTokenResponse 
   }
   const token = payload?.access_token ?? payload?.accessToken;
   if (typeof token !== 'string' || token.length === 0) {
-    throw new Error(fallback);
+    // A success that is not ours (a network's own page): never shown as it is.
+    throw new HttpError(
+      fallback,
+      response.status,
+      response.url.split('?', 1)[0] ?? '',
+      'POST',
+    );
   }
   return { accessToken: token };
 }
@@ -213,7 +242,10 @@ export const authApi = {
     if (!response.ok) throwOnNotOk(response, json, `Login failed (${response.status})`);
     const mfa = parseMfaRequired(json);
     if (mfa) throw mfa;
-    return extractAccessToken(json, `Authentication failed (${response.status})`);
+    return extractAccessToken(
+      { response, json },
+      `Authentication failed (${response.status})`,
+    );
   },
 
   mfaVerify: async (
@@ -232,7 +264,10 @@ export const authApi = {
     );
     if (!response.ok)
       throwOnNotOk(response, json, `MFA verify failed (${response.status})`);
-    return extractAccessToken(json, `Authentication failed (${response.status})`);
+    return extractAccessToken(
+      { response, json },
+      `Authentication failed (${response.status})`,
+    );
   },
 
   me: async (token: string): Promise<AuthUser> => {
@@ -390,7 +425,7 @@ export const authApi = {
     const mfa = parseMfaRequired(json);
     if (mfa) throw mfa;
     return extractAccessToken(
-      json,
+      { response, json },
       `Could not complete ${provider} sign-in (${response.status})`,
     );
   },
@@ -441,6 +476,9 @@ export const authApi = {
       throwOnNotOk(response, json, `Email verification failed (${response.status})`);
     const mfa = parseMfaRequired(json);
     if (mfa) throw mfa;
-    return extractAccessToken(json, `Authentication failed (${response.status})`);
+    return extractAccessToken(
+      { response, json },
+      `Authentication failed (${response.status})`,
+    );
   },
 };

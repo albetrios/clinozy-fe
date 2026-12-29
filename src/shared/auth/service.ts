@@ -617,7 +617,7 @@ const REFRESH_RETRY_DELAY_MS = 600;
 /**
  * One refresh, retried ONCE when it got no usable answer. Once only: a request that timed out may
  * already have rotated the refresh cookie on the server without the new one reaching the browser,
- * and clinozy-be accepts the superseded secret for 10 seconds only (`REFRESH_TOKEN_REUSE_GRACE_MS`)
+ * and clinozy-be accepts the superseded secret for 60 seconds only (`REFRESH_TOKEN_REUSE_GRACE_MS`)
  * — the retry lands well inside that (`HTTP.REFRESH_TIMEOUT` + this delay), where a second retry
  * could land outside it and read as a replay, which revokes every session of the user.
  *

@@ -250,11 +250,14 @@ export function resolveForeignError(error: unknown): string | undefined {
   }
 }
 
-/** The words the server gave for its refusal, if it gave any. */
-function serverWords(error: HttpError): string | undefined {
+/**
+ * The words the server gave for its refusal, if it gave any. A 5xx with a bare `message` is a
+ * gateway's own page ("Application failed to respond"): clinozy-be always sends the `error` envelope.
+ */
+export function serverWords(error: HttpError): string | undefined {
   const body = error.data as
     { error?: { detail?: unknown }; message?: unknown } | null | undefined;
-  const words = body?.error?.detail ?? body?.message;
+  const words = body?.error?.detail ?? (error.status < 500 ? body?.message : undefined);
   return typeof words === 'string' && words !== '' ? words : undefined;
 }
 
