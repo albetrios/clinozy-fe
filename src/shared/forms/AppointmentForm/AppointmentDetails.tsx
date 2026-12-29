@@ -252,7 +252,7 @@ function DoctorField({
     key: person.id,
     label: person.name,
     tone: person.tone,
-    leading: { kind: 'avatar', initials: person.initials },
+    leading: { kind: 'avatar', initials: person.initials, avatarUrl: person.avatarUrl },
     keywords: [person.initials],
     data: person,
   }));
@@ -295,7 +295,12 @@ function DoctorField({
                 data-slot="pill"
                 className="bg-card inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full border ps-0.75 pe-2.5 whitespace-nowrap"
               >
-                <PersonAvatar size="chip" initials={picked.initials} tone={picked.tone} />
+                <PersonAvatar
+                  size="chip"
+                  initials={picked.initials}
+                  tone={picked.tone}
+                  src={picked.avatarUrl}
+                />
                 <span className="text-detail min-w-0 truncate font-medium">{name}</span>
               </span>
             ) : (

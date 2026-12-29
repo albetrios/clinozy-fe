@@ -178,7 +178,12 @@ export function CalendarBlock({
           </span>
           {doctor ? (
             <span className={cn('contents', narrow.doctor)}>
-              <PersonAvatar size="disc" initials={doctor.initials} tone={doctor.tone} />
+              <PersonAvatar
+                size="disc"
+                initials={doctor.initials}
+                tone={doctor.tone}
+                src={doctor.avatarUrl}
+              />
             </span>
           ) : null}
           {oneLine ? null : <span aria-hidden="true" className="h-0 basis-full" />}

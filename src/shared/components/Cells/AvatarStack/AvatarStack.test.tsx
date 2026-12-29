@@ -70,6 +70,18 @@ describe('AvatarStack', () => {
     expect(screen.queryByTitle('Riya Shah')).toBeNull();
   });
 
+  it('shows each person’s photo, and the initials of those without one', () => {
+    render(
+      <AvatarStack
+        people={[{ ...TEAM[0]!, avatarUrl: 'https://signed.test/riya.png' }, TEAM[1]!]}
+      />,
+    );
+    const photos = screen.getAllByTestId('person-avatar-photo');
+    expect(photos.map((photo) => photo.getAttribute('src'))).toEqual([
+      'https://signed.test/riya.png',
+    ]);
+  });
+
   it('draws the 22px avatar in a 28px bordered pill', () => {
     const { container } = render(<AvatarStack people={TEAM.slice(0, 1)} />);
     const pill = container.querySelector('[title="Riya Shah"]');

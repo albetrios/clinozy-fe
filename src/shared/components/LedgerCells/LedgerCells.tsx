@@ -166,6 +166,7 @@ export function LedgerByCell({ row }: { row: Pick<LedgerRow, 'by'> }) {
           id: row.by.id,
           name: row.by.name,
           initials: row.by.initials,
+          avatarUrl: row.by.avatarUrl,
           tone: row.by.tone,
         },
       ]}

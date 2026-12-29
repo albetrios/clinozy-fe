@@ -120,7 +120,12 @@ export function LeadPeopleField({
                 data-slot="pill"
                 className="bg-card inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full border ps-0.75 pe-2.5"
               >
-                <PersonAvatar initials={owner.initials} tone={owner.tone} size="chip" />
+                <PersonAvatar
+                  initials={owner.initials}
+                  tone={owner.tone}
+                  size="chip"
+                  src={owner.avatarUrl}
+                />
                 <span className="text-detail min-w-0 truncate font-medium">
                   {shortPersonName(owner.name)}
                 </span>
@@ -139,6 +144,7 @@ export function LeadPeopleField({
                       initials={member.initials}
                       tone={member.tone}
                       size="chip"
+                      src={member.avatarUrl}
                     />
                   </span>
                 ))}
@@ -239,6 +245,7 @@ function PersonRow({
         initials={member.initials}
         tone={member.tone}
         size="roster"
+        src={member.avatarUrl}
         selected={own}
       />
       <span className="text-body min-w-0 truncate leading-tight font-medium">

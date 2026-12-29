@@ -208,6 +208,7 @@ src/shared/tenancy/
 ├── TENANCY.OVERVIEW.md            (+ FLOWS / PATTERNS / POLICIES docs)
 ├── organization-context.ts        read canonical organization from route → sync store
 ├── organization-resolver.ts       "/" resolver logic (me/context → invitations → onboarding → my-organizations)
+├── lost-organization.ts           a deleted clinic, or one the person was removed from: "Go home" leaves it
 ├── organization-membership.ts     membership + per-organization permission loading
 ├── deployment-mode.ts             personal/team deployment-mode model (two flags → three modes)
 ├── me-context.ts                  GET /auth/me/context schema + query

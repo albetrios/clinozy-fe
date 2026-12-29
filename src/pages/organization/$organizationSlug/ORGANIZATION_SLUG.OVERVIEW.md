@@ -14,6 +14,7 @@ permissions on change. Spec: `docs/reference/routing-and-tenancy.md`.
 | `organization-slug.manifest.ts` | Manifest — `kind: 'layout'`, children `suspended` and the eleven clinic rooms.                                                                                                                                                    |
 | `OrganizationLayout.tsx`        | Thin wrapper mounting the shared AppLayout (the section bar header + `Outlet`) and the clinic setup drawer's host `SetupDrawerLazy` (`#setup/…` over any room — feat-clinic-setup; `docs/reference/routing-and-tenancy.md` §7.1). |
 | `hooks/useRoomLanding/`         | Takes the member off a clinic room the access in force can't view (Q-U11, below).                                                                                                                                                 |
+| `hooks/useUnfinishedRemovals/`  | On entering a clinic, finishes the removals this person confirmed here that never got an answer (`shared/hooks/useDeferredRowRemoval/resume-removals.ts`, loaded only when the device has one noted).                             |
 | `components/AppHomeEmpty/`      | The org home when no clinic room is open to the member (L-63, below). Owns `app-home-empty`.                                                                                                                                      |
 
 ## Guard chain (routeTree `beforeLoad`)

@@ -85,7 +85,7 @@ export async function isMembershipSuspended(organizationId: string): Promise<boo
 }
 
 /** Fetch the caller's list over the network and cache it in place of the one held. */
-async function refetchMyOrganizations(): Promise<OrganizationSummary[]> {
+export async function refetchMyOrganizations(): Promise<OrganizationSummary[]> {
   const fresh = await fetchMyOrganizationSummaries();
   queryClient.setQueryData(myOrganizationsQueryKey, fresh);
   return fresh;

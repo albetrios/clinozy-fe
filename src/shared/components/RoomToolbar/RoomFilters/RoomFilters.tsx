@@ -88,6 +88,8 @@ export interface RoomFilterPerson {
   name: string;
   /** Defaults to the name's initials. */
   initials?: string;
+  /** Their photo — a short-lived signed link; their initials show without one. */
+  avatarUrl?: string | null;
   tone: Tone;
   /** Their role, as shown under the name ("Front desk"). */
   role: string;
@@ -481,6 +483,7 @@ function PersonRow({
         size="list"
         initials={person.initials ?? personInitials(person.name)}
         tone={person.tone}
+        src={person.avatarUrl}
         selected={picked}
       />
       <span className="flex min-w-0 flex-col leading-[1.25]">
@@ -578,6 +581,7 @@ function PeopleSection({
                   size="line"
                   initials={member.initials ?? personInitials(member.name)}
                   tone={member.tone}
+                  src={member.avatarUrl}
                   className="-me-1.5"
                 />
               ))}

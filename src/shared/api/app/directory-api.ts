@@ -38,6 +38,7 @@ const teamMemberWire = wireSchema<ApiMemberPick>()(
     id: z.string(),
     user_id: z.string(),
     display_name: z.string(),
+    avatar_url: z.string().nullish(),
     tone: z.string(),
     role_ids: z.array(z.string()),
     branch_ids: z.array(z.string()),
@@ -134,6 +135,8 @@ export interface DirectoryMember {
   name: string;
   /** "NS". */
   initials: string;
+  /** Their photo — a short-lived signed link; their initials show without one. */
+  avatarUrl?: string | null;
   /** The member's colour — the palette's, else the name's own hashed tone. */
   tone: Tone;
   roleIds: string[];
@@ -147,6 +150,7 @@ function toDirectoryMember(row: z.output<typeof teamMemberWire>): DirectoryMembe
     userId: row.user_id,
     name: row.display_name,
     initials: personInitials(row.display_name),
+    avatarUrl: row.avatar_url,
     tone: servedTone(row.tone, row.display_name),
     roleIds: row.role_ids,
     branchIds: row.branch_ids,

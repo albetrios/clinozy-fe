@@ -122,8 +122,10 @@ export function usePlatformCommandGroups({
       sub: scopeLabel === label ? undefined : scopeLabel,
       icon,
       keywords,
-      // A same-route navigation states its hash: the Settings modal lives there.
-      onSelect: () => runCommand(() => navigate({ to: '.', hash })),
+      // A same-route navigation states its hash — the Settings modal lives there — and keeps
+      // the page's search: Settings opens over the page as it is.
+      onSelect: () =>
+        runCommand(() => navigate({ to: '.', hash, search: (previous) => previous })),
     };
   };
 

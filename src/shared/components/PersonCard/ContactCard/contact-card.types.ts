@@ -13,6 +13,8 @@ export interface ContactTeamMember {
   id: string;
   name: string;
   initials?: string;
+  /** Their photo — a short-lived signed link; their initials show without one. */
+  avatarUrl?: string | null;
   tone: Tone;
   /** The member's role, as shown ("Doctor", "Front desk"). */
   role: string;

@@ -1,6 +1,7 @@
 import { organizationHome, organizationPicker } from '@/lib/routes/index.ts';
 
 import { resolveDeploymentMode } from './deployment-mode.ts';
+import { leaveLostOrganization } from './lost-organization.ts';
 import { type MeContext, needsOnboarding } from './me-context.ts';
 import { ensureMyInvitations } from './my-invitations.ts';
 import { ensureSessionContext } from './session-context.ts';
@@ -126,7 +127,13 @@ export async function resolveRootTargetWithInvitations(
 /**
  * `/` resolver (dual-URL, research/11 §3.3): reads deployment mode + active org
  * from `me/context` (JWT-backed session context), and the pending invitations.
+ *
+ * @remarks
+ * The cached context can still name a clinic that was deleted or that the person was removed
+ * from: `/` then led back to its 404 for as long as the tab lived. Such a clinic is left first
+ * ({@link leaveLostOrganization}); with none lost that asks clinozy-be nothing.
  */
 export async function resolveRootRedirect(): Promise<RootTarget> {
+  await leaveLostOrganization();
   return resolveRootTargetWithInvitations(await ensureSessionContext());
 }

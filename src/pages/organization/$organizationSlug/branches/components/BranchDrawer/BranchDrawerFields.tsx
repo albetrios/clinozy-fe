@@ -481,7 +481,7 @@ function personOption(
       .map((pill) => pill.label)
       .join(' + '),
     tone: member.tone,
-    leading: { kind: 'avatar', initials: member.initials },
+    leading: { kind: 'avatar', initials: member.initials, avatarUrl: member.avatarUrl },
   };
 }
 

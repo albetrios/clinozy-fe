@@ -11,13 +11,13 @@ export type PickerSize = 'sm' | 'md' | 'lg';
 
 /**
  * What leads an option row. `dot` (the default) is a 10px tone dot with a 3px
- * halo; `avatar` a 26px initials disc (with the green "P" badge for patients);
+ * halo; `avatar` a 26px initials disc (their photo over it, with the green "P" badge for patients);
  * `icon` a 24px tone tile; `pill` draws the label itself as a tone pill; `none`
  * leaves the slot empty.
  */
 export type PickerLeading =
   | { kind: 'dot' }
-  | { kind: 'avatar'; initials: string; patient?: boolean }
+  | { kind: 'avatar'; initials: string; avatarUrl?: string | null; patient?: boolean }
   | { kind: 'icon'; icon: AppIcon }
   | { kind: 'pill'; icon?: AppIcon }
   | { kind: 'none' };

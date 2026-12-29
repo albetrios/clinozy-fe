@@ -34,6 +34,7 @@ import {
 } from '@/shared/components/ui/dropdown-menu.tsx';
 import { useRoleLabel, useRolesInForce } from '@/shared/hooks/useAppRoles/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
+import { useMeContext } from '@/shared/hooks/useMeContext/index.ts';
 import { useUnreadCount } from '@/shared/hooks/useNotifications/index.ts';
 import {
   useOnboardingSetup,
@@ -467,7 +468,11 @@ function PlatformRows({ onOpenNotifications }: { onOpenNotifications: () => void
   const setShortcutsOpen = useUIStore((state) => state.setShortcutsOpen);
   const { data: unread = 0 } = useUnreadCount();
   const openSettings = (section: AccountSettingsSection) =>
-    void navigate({ to: '.', hash: settingsHash('account', section) });
+    void navigate({
+      to: '.',
+      hash: settingsHash('account', section),
+      search: (previous) => previous,
+    });
   return (
     <DropdownMenuGroup className="flex flex-col p-1.5">
       <MenuRow
@@ -541,6 +546,9 @@ export function AccountMenu({
   const { t } = useTranslation(LAYOUT_NS);
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
+  // me/context, not the sign-in's copy: the photo's link is signed for minutes, and an upload or
+  // a removal in Settings refreshes it here at once.
+  const photo = useMeContext().data?.user.avatarUrl;
   const { presence } = usePresence();
   const [mainRole] = useRolesInForce();
   // Pending invitations to other clinics (D84): a count on the avatar, so they are seen without
@@ -561,6 +569,7 @@ export function AccountMenu({
       tone={tone}
       size={size}
       presence={presence}
+      src={photo}
     />
   );
 
@@ -620,7 +629,11 @@ export function AccountMenu({
           email={user?.email}
           avatar={avatar('identity')}
           onOpenProfile={() =>
-            void navigate({ to: '.', hash: settingsHash('account', 'profile') })
+            void navigate({
+              to: '.',
+              hash: settingsHash('account', 'profile'),
+              search: (previous) => previous,
+            })
           }
         />
         <div className="p-1.5 empty:hidden">

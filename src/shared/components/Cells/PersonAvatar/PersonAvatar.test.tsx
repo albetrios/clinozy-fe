@@ -161,6 +161,25 @@ describe('PersonAvatar — photo, identity / profile sizes, the user’s Status'
     expect(container).toHaveTextContent('AL');
   });
 
+  // The link is signed for minutes: one that ran out leaves the letters, and the next read's
+  // fresh link shows the photo again.
+  it('shows the photo again once its expired link is replaced by a fresh one', () => {
+    const avatarWith = (src: string | null) => (
+      <PersonAvatar initials="AL" tone="stone" src={src} />
+    );
+    const { rerender } = render(avatarWith('https://signed.test/a.png?sig=one'));
+    fireEvent.error(screen.getByTestId('person-avatar-photo'));
+    rerender(avatarWith('https://signed.test/a.png?sig=one'));
+    expect(screen.queryByTestId('person-avatar-photo')).not.toBeInTheDocument();
+    rerender(avatarWith('https://signed.test/a.png?sig=two'));
+    expect(screen.getByTestId('person-avatar-photo')).toHaveAttribute(
+      'src',
+      'https://signed.test/a.png?sig=two',
+    );
+    rerender(avatarWith(null));
+    expect(screen.queryByTestId('person-avatar-photo')).not.toBeInTheDocument();
+  });
+
   it.each([
     ['online', 'bg-presence-online'],
     ['away', 'bg-tone-butter-dot'],

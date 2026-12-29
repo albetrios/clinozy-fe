@@ -220,7 +220,12 @@ function ActivityRowView({
       <span className="text-muted-foreground flex-none text-xs tabular-nums">{time}</span>
       {by ? (
         <span title={shortPersonName(by.name)} className="flex-none">
-          <PersonAvatar size="chip" initials={by.initials} tone={by.tone} />
+          <PersonAvatar
+            size="chip"
+            initials={by.initials}
+            tone={by.tone}
+            src={by.avatarUrl}
+          />
         </span>
       ) : null}
     </>
