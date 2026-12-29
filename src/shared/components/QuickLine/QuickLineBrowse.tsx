@@ -13,6 +13,7 @@ import {
   quickLineTestIds,
 } from './quick-line.constants.ts';
 import type { QuickLineBrowseConfig, QuickLineItem } from './quick-line.types.ts';
+import { holdsPrice } from './quick-line-match.ts';
 
 const K = QUICK_LINE_KEYS;
 
@@ -79,7 +80,7 @@ function NewItemField({
   const [name, setName] = useState('');
   const add = () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || holdsPrice(trimmed)) return;
     onAdd(trimmed);
     setName('');
   };

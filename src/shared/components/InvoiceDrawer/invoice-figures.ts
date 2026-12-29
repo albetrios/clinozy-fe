@@ -7,7 +7,7 @@ import type { SaleDraftFigures } from './sale-form.ts';
  * The figures the drawer shows — the badges, the totals above the footer, "Paid now" and its
  * presets — in one shape for both modes, in paise like the form's money fields. An invoice's
  * are the server's preview of the save (D81 Q2), never worked out here; a Medical sale's are
- * the drawer's own sums at MRP — a guide: the server prices the sale when it saves it.
+ * the drawer's own sums, made as the server makes them (`sale-bill.ts`).
  */
 
 /**
@@ -36,7 +36,7 @@ export interface InvoiceFigures {
   due: number;
 }
 
-/** A Medical sale's figures, from the drawer's own sums at MRP. */
+/** A Medical sale's figures, from the drawer's own sums. */
 export function saleFigures(figures: SaleDraftFigures): InvoiceFigures {
   const { totals, balance } = figures;
   return {

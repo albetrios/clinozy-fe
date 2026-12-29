@@ -244,6 +244,35 @@ describe('MedicinesPage', () => {
     );
   });
 
+  it('names expired packs apart, and offers to remove a discount whose packs are gone', async () => {
+    const leftover = medicineRow({
+      id: GLYCOLAC_ID,
+      name: 'Glycolac Cream',
+      stock: 12,
+      stockParts: { sellable: 2, expired: 10, nearExpiry: 0 },
+      stockLevel: 'low',
+      nearExpiryDiscountPct: 20,
+    });
+    vi.mocked(listMedicines).mockResolvedValue(medicalPage([AZELAIC, leftover]));
+    const user = setup();
+    renderMedicines();
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(rowOf('Glycolac Cream')).toHaveTextContent('2 in stock · Low · 10 expired');
+    expect(rowOf('Glycolac Cream')).not.toHaveTextContent('near expiry');
+    // Azelaic has no discount and no pack near expiry: nothing to offer there
+    const offered = screen.getAllByTestId('medical-medicines-row-action-discount');
+    expect(offered).toHaveLength(1);
+    expect(offered[0]).toHaveAccessibleName('Remove near-expiry discount');
+    await user.click(offered[0] as HTMLElement);
+    await waitFor(() =>
+      expect(setNearExpiryDiscount).toHaveBeenCalledWith(
+        [expect.objectContaining({ id: GLYCOLAC_ID })],
+        0,
+        expect.any(String),
+      ),
+    );
+  });
+
   it('"Sell all at 20% off" discounts every medicine in the Nearest expiry window in one write', async () => {
     const user = setup();
     vi.mocked(listMedicines).mockResolvedValue(medicalPage([GLYCOLAC]));

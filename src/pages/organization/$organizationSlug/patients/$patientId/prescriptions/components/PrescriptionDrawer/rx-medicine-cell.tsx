@@ -24,6 +24,7 @@ import {
   rxStoreMedicineFor,
 } from './rx-form.ts';
 import { useRxLabels } from './use-rx-labels.ts';
+import { useRxStockWords } from './use-rx-quick-line.ts';
 
 const K = RX_KEYS;
 
@@ -82,12 +83,7 @@ function RxSourcePill({ source, stock }: { source: RxLineSource; stock: number |
 function useMedicineOptions(medicines: readonly RxCatalogMedicine[]) {
   const { t } = useTranslation(RX_NS);
   const labels = useRxLabels();
-  const stockOf = (medicine: RxCatalogMedicine) => {
-    if (medicine.stock === null) return undefined;
-    return medicine.stock > 0
-      ? t(K.quick.inStock, { count: medicine.stock })
-      : t(K.quick.outOfStock);
-  };
+  const stockOf = useRxStockWords();
   return (current: string): PickerOption<RxCatalogMedicine>[] => {
     const store = medicines
       .filter((medicine) => medicine.medicineId !== null)

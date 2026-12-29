@@ -80,6 +80,7 @@ import {
 import { type DrawerFigures, useDrawerFigures } from './use-invoice-figures.ts';
 import { type DrawerPreview, useDrawerPreview } from './use-invoice-preview.ts';
 import { useInvoiceSave } from './use-invoice-save.ts';
+import { useNearExpiryDiscount } from './use-near-expiry-discount.ts';
 
 const K = INVOICE_DRAWER_KEYS;
 
@@ -409,6 +410,7 @@ function useSessionParts(
   const sale = newRecord && values.type === 'medical';
   const access = useInvoiceAccess(invoice, newRecord && Boolean(props.sale));
   const reads = useInvoiceReads(values, sale);
+  useNearExpiryDiscount(form, values.items, reads.catalog);
   usePrefillPatientName(form);
   usePrescriptionPrefill(form, {
     prescriptionId: input.prescriptionId,
@@ -610,6 +612,7 @@ function InvoiceDrawerSession(props: InvoiceDrawerProps) {
         onMissing={() => notify.warning(missingParty)}
         summary={view.summary}
         readOnly={access.readOnly}
+        readOnlyReason={access.readOnlyReason}
         saveLabel={view.saveLabel}
         onSave={() => void parts.saving.save(false)}
         saveState={parts.saving.saveState}
@@ -722,7 +725,7 @@ export function InvoiceDeleteConfirm({
  * — and the drawer shows its preview as the member types, never its own sums; the save creates
  * the invoice with "Paid now" as one receipt, or changes what differs with the read's
  * `updated_at`. A Medical sale is the Medical room's write, handed in (`sale`): the server draws
- * its batches and prices it, the drawer's sums a guide till then. Every opening starts a fresh
+ * its batches and prices it, and the drawer adds up the same packs. Every opening starts a fresh
  * form.
  */
 export function InvoiceDrawer(props: InvoiceDrawerProps) {

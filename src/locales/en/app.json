@@ -393,6 +393,8 @@
     "saveFailed": "Couldn’t save · connection dropped. Everything you entered is still here.",
     "saveUnsure": "The connection dropped before the answer came, so this may already be saved. Retry is safe: it never saves twice.",
     "readOnly": "View only · your role can’t change this",
+    "readOnlyDayClosed": "View only · the payment day is closed",
+    "readOnlyLocked": "View only · this record can’t change now",
     "quickFill": "Quick fill",
     "step": {
       "next": "Next: {{step}} →",
@@ -1298,6 +1300,8 @@
     "suggested": "Suggested · click to add",
     "typed": "Not in the list · add as typed",
     "noMatch": "No match. Check the spelling or try fewer letters.",
+    "loading": "Loading the list…",
+    "failed": "Couldn’t load the list · check the connection, then open this again",
     "keys": "↑↓ choose · ↵ add · Esc clear",
     "browse": "Browse",
     "browseAll": "Browse all",
@@ -1491,6 +1495,7 @@
       "belowPaid": "The bill can’t go below what is already paid",
       "offeringInUse": "A session of this package is already used · keep its line",
       "treatmentBilled": "A treatment on this invoice was billed meanwhile · remove it and save again",
+      "saleBillChanged": "Stock changed meanwhile · check the new bill, then save again",
       "ofSale": "This invoice belongs to a Medical sale · change it from Medical",
       "paid": "This invoice has money paid or a credit note · it can’t be deleted",
       "inUseDelete": "A session of this package is already used · the invoice can’t be deleted"
@@ -1697,6 +1702,8 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} a unit",
     "inStock": "{{stock}} in stock",
+    "expired_one": "{{stock}} expired",
+    "expired_other": "{{stock}} expired",
     "packEquivalent": "= {{packs}}"
   }
 }

@@ -395,6 +395,8 @@
     "saveFailed": "Impossibile salvare · connessione interrotta. Tutto ciò che hai inserito è ancora qui.",
     "saveUnsure": "La connessione è caduta prima della risposta, quindi potrebbe essere già salvato. Puoi riprovare: non viene mai salvato due volte.",
     "readOnly": "Sola lettura · il tuo ruolo non può modificarlo",
+    "readOnlyDayClosed": "Sola lettura · il giorno del pagamento è chiuso",
+    "readOnlyLocked": "Sola lettura · questa scheda non può più cambiare",
     "quickFill": "Compilazione rapida",
     "step": {
       "next": "Avanti: {{step}} →",
@@ -1315,6 +1317,8 @@
     "suggested": "Suggeriti · clicca per aggiungere",
     "typed": "Non in elenco · aggiungi come scritto",
     "noMatch": "Nessun risultato. Controlla l’ortografia o digita meno lettere.",
+    "loading": "Caricamento dell’elenco…",
+    "failed": "Impossibile caricare l’elenco · controlla la connessione e riapri",
     "keys": "↑↓ scegli · ↵ aggiungi · Esc cancella",
     "browse": "Sfoglia",
     "browseAll": "Sfoglia tutto",
@@ -1513,6 +1517,7 @@
       "belowPaid": "Il conto non può scendere sotto quanto già pagato",
       "offeringInUse": "Una seduta di questo pacchetto è già usata · mantieni la riga",
       "treatmentBilled": "Un trattamento di questa fattura è stato fatturato nel frattempo · rimuovilo e salva di nuovo",
+      "saleBillChanged": "La giacenza è cambiata nel frattempo · controlla il nuovo conto e salva di nuovo",
       "ofSale": "Questa fattura appartiene a una vendita Medical · modificala da Medical",
       "paid": "Questa fattura ha pagamenti o una nota di credito · non può essere eliminata",
       "inUseDelete": "Una seduta di questo pacchetto è già usata · la fattura non può essere eliminata"
@@ -1721,6 +1726,9 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} all’unità",
     "inStock": "{{stock}} in magazzino",
+    "expired_one": "{{stock}} scaduto",
+    "expired_many": "{{stock}} scaduti",
+    "expired_other": "{{stock}} scaduti",
     "packEquivalent": "= {{packs}}"
   }
 }

@@ -46,15 +46,21 @@ export function useMedicineOptions(
   const option = (row: MedicineRow, group?: string): PickerOption<MedicineRow> => {
     const maker = row.manufacturer?.name ?? '';
     const { rate } = suggestedRateOf(row, supplierId, gstInclusive);
-    const loose = units.packs(row.stock, row.unitsPerPack);
+    const { sellable, expired } = row.stockParts;
+    const loose = units.packs(sellable, row.unitsPerPack);
     const inStock =
       loose === null
-        ? t(K.fields.inStock, { count: row.stock, maker })
+        ? t(K.fields.inStock, { count: sellable, maker })
         : t(K.fields.inStockLoose, { stock: loose, maker });
     return {
       key: row.id,
       label: row.name,
-      sub: row.stock > 0 ? inStock : t(K.fields.outOfStock, { maker }),
+      sub: [
+        sellable > 0 ? inStock : t(K.fields.outOfStock, { maker }),
+        units.expired(expired, row.unitsPerPack),
+      ]
+        .filter(Boolean)
+        .join(' · '),
       meta: rate > 0 ? formatPaise(rate) : undefined,
       group,
       keywords: [row.composition ?? '', maker],

@@ -395,6 +395,8 @@
     "saveFailed": "No se pudo guardar · se perdió la conexión. Todo lo que escribiste sigue aquí.",
     "saveUnsure": "La conexión se cortó antes de recibir la respuesta, así que quizá ya se guardó. Puedes reintentar: nunca se guarda dos veces.",
     "readOnly": "Solo lectura · tu rol no puede cambiar esto",
+    "readOnlyDayClosed": "Solo lectura · el día del pago está cerrado",
+    "readOnlyLocked": "Solo lectura · este registro ya no se puede cambiar",
     "quickFill": "Relleno rápido",
     "step": {
       "next": "Siguiente: {{step}} →",
@@ -1315,6 +1317,8 @@
     "suggested": "Sugerencias · haz clic para añadir",
     "typed": "No está en la lista · añadir tal cual",
     "noMatch": "Sin coincidencias. Revisa la ortografía o escribe menos letras.",
+    "loading": "Cargando la lista…",
+    "failed": "No se pudo cargar la lista · revisa la conexión y vuelve a abrir esto",
     "keys": "↑↓ elegir · ↵ añadir · Esc borrar",
     "browse": "Explorar",
     "browseAll": "Explorar todo",
@@ -1513,6 +1517,7 @@
       "belowPaid": "La factura no puede quedar por debajo de lo ya pagado",
       "offeringInUse": "Ya se usó una sesión de este paquete · conserva su línea",
       "treatmentBilled": "Un tratamiento de esta factura se facturó mientras tanto · quítalo y guarda de nuevo",
+      "saleBillChanged": "El stock cambió mientras tanto · revisa la nueva cuenta y guarda de nuevo",
       "ofSale": "Esta factura pertenece a una venta de Medical · cámbiala desde Medical",
       "paid": "Esta factura tiene pagos o una nota de crédito · no se puede eliminar",
       "inUseDelete": "Ya se usó una sesión de este paquete · la factura no se puede eliminar"
@@ -1721,6 +1726,9 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} por unidad",
     "inStock": "{{stock}} en stock",
+    "expired_one": "{{stock}} caducado",
+    "expired_many": "{{stock}} caducados",
+    "expired_other": "{{stock}} caducados",
     "packEquivalent": "= {{packs}}"
   }
 }

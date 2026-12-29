@@ -23,6 +23,8 @@ export interface MedicineUnitsFormat {
   packs: (units: number, unitsPerPack: number) => string | null;
   /** "3 packs + 4 in stock"; `null` while it sells whole packs. */
   inStock: (units: number, unitsPerPack: number) => string | null;
+  /** "10 expired", "1 pack + 2 expired" — units past their month; `null` when there are none. */
+  expired: (units: number, unitsPerPack: number) => string | null;
   /** "= 1 pack + 2" — a line's units as packs; `null` while it sells whole packs. */
   packEquivalent: (units: number, unitsPerPack: number) => string | null;
   /** "2 packs" — whole packs, as an order counts them. */
@@ -61,6 +63,10 @@ export function useMedicineUnits(): MedicineUnitsFormat {
         const stock = packs(units, unitsPerPack);
         return stock === null ? null : t(K.inStock, { stock });
       },
+      expired: (units, unitsPerPack) =>
+        units > 0
+          ? t(K.expired, { count: units, stock: packs(units, unitsPerPack) ?? units })
+          : null,
       packEquivalent: (units, unitsPerPack) => {
         const equal = packs(units, unitsPerPack);
         return equal === null ? null : t(K.packEquivalent, { packs: equal });

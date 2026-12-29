@@ -110,7 +110,8 @@ export function MedicineStockPanel({
   testId: string;
 }) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
-  const now = formStock(values);
+  // The levels are about what can be sold: expired packs never fill the shelf.
+  const now = formStock(values).sellable;
   const min = values.minStock;
   const max = values.maxStock;
   const words = useStockWords(values, now);

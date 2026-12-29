@@ -3,27 +3,25 @@ import {
   balanceOf,
   type InvoiceBalance,
   type InvoiceTotals,
-  invoiceTotals,
-  overallDiscountFromPercent,
 } from '@/shared/api/app/app-money.ts';
 import type { MoneySplit } from '@/shared/api/app/payments-contracts.ts';
 import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
 
 import {
   type InvoiceFormValues,
-  namedLines,
   paidNowMoney,
   paidNowTotal,
   percentOf,
 } from './invoice-form.ts';
+import { type SaleItem, saleItemsOf, saleTotals } from './sale-bill.ts';
+import type { InvoiceCatalog } from './use-invoice-catalog.ts';
 
 /*
  * Medical's New sale in the shared drawer (`type: 'medical'`): the Medical room writes it
  * (`POST /app/medical-sales`, handed in as {@link InvoiceSaleWrite} — shared code reads no
  * room). The server draws each medicine from its batches by earliest expiry and prices it; the
- * drawer's own sums — the medicines at MRP, the overall percent before tax (Q-G7), in paise like
- * every form's money — are a guide until the sale is saved. No rate, free line or sale date is
- * sent (MD19).
+ * drawer works its bill out the same way (`sale-bill.ts`), in paise like every form's money. No
+ * rate, free line or sale date is sent (MD19).
  */
 
 /**
@@ -44,17 +42,13 @@ export interface SaleDraftFigures {
 /** A sale's totals and balance, from its rows. */
 export function draftFigures(
   values: Pick<InvoiceFormValues, 'items' | 'overallDiscountPct' | 'paidNow'>,
+  { byKey }: Pick<InvoiceCatalog, 'byKey'>,
 ): SaleDraftFigures {
-  const lines = namedLines(values.items);
-  const overallDiscount = overallDiscountFromPercent(
-    lines,
-    percentOf(values.overallDiscountPct),
-  );
-  const totals = invoiceTotals({ items: lines, overallDiscount });
+  const totals = saleTotals(values.items, percentOf(values.overallDiscountPct), byKey);
   const paidNow = paidNowTotal(values.paidNow);
   return {
     totals,
-    overallDiscount,
+    overallDiscount: totals.overallDiscount,
     balance: balanceOf(totals.bill, paidNow),
     paidNow,
   };
@@ -70,12 +64,7 @@ export interface SaleDraft {
   /** The buyer's contact (`con_…`). */
   contactId: string;
   /** Each medicine once; its description lands on every batch line it draws. */
-  items: {
-    medicineId: string;
-    qty: number;
-    discountPct: number;
-    description: string | null;
-  }[];
+  items: SaleItem[];
   /** Off the whole bill, rupees. */
   overallDiscount: number;
   memberIds: string[];
@@ -95,60 +84,26 @@ export interface InvoiceSaleWrite {
   create: (draft: SaleDraft) => Promise<SaleDraftOutcome>;
 }
 
-/**
- * The sale's lines, one per medicine — clinozy-be takes each medicine once (`eachMedicineOnce`),
- * while the quick line, Browse and a prescription can each add a medicine's row again. Rows of
- * one medicine add up their packs; their discount is the packs-weighted one, so the bill stays
- * what the rows showed; their description is the first one typed (trimmed), none when none is.
- */
-function oneLinePerMedicine(
-  lines: readonly {
-    medicineId: string | null;
-    qty: number;
-    discountPct: number;
-    description: string;
-  }[],
-): SaleDraft['items'] {
-  const merged = new Map<
-    string,
-    { qty: number; discounted: number; description: string | null }
-  >();
-  for (const line of lines) {
-    if (!line.medicineId) continue;
-    const held = merged.get(line.medicineId) ?? {
-      qty: 0,
-      discounted: 0,
-      description: null,
-    };
-    merged.set(line.medicineId, {
-      qty: held.qty + line.qty,
-      discounted: held.discounted + line.qty * line.discountPct,
-      description: held.description ?? (line.description.trim() || null),
-    });
-  }
-  return [...merged].map(([medicineId, { qty, discounted, description }]) => ({
-    medicineId,
-    qty,
-    discountPct: qty > 0 ? Math.round((discounted / qty) * 100) / 100 : 0,
-    description,
-  }));
-}
-
 /** What a sale's save hands the room's write, for the buyer's contact. */
 export function saleDraftOf(
   values: InvoiceFormValues,
-  { contactId, fallbackBranchId }: { contactId: string; fallbackBranchId: string },
+  {
+    contactId,
+    fallbackBranchId,
+    catalog,
+  }: {
+    contactId: string;
+    fallbackBranchId: string;
+    catalog: Pick<InvoiceCatalog, 'byKey'>;
+  },
 ): SaleDraft {
-  const lines = namedLines(values.items);
   const remark = values.remark.trim();
   const splits = paidNowMoney(values.paidNow);
   return {
     branchId: values.branchId ?? fallbackBranchId,
     contactId,
-    items: oneLinePerMedicine(lines),
-    overallDiscount: rupeesOfPaise(
-      overallDiscountFromPercent(lines, percentOf(values.overallDiscountPct)),
-    ),
+    items: saleItemsOf(values.items, catalog.byKey),
+    overallDiscount: rupeesOfPaise(draftFigures(values, catalog).overallDiscount),
     memberIds: values.teamIds,
     prescriptionId: values.prescriptionId,
     remark: remark === '' ? null : remark,

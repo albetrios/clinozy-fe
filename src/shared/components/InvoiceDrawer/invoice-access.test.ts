@@ -53,6 +53,7 @@ describe('useInvoiceAccess — what the invoice drawer allows', () => {
     expect(result.current).toEqual({
       resolved: true,
       readOnly: false,
+      readOnlyReason: 'role',
       locked: null,
       canDelete: false,
       floorVisible: false,
@@ -93,9 +94,21 @@ describe('useInvoiceAccess — what the invoice drawer allows', () => {
       renderHook(() => useInvoiceAccess(settled, false)).result.current,
     ).toMatchObject({
       readOnly: true,
+      readOnlyReason: 'dayClosed',
       locked: 'settled',
       canDelete: false,
     });
+  });
+
+  it('names why a locked invoice only reads — the role first for a member without the right', () => {
+    const settled = invoiceRecord({ isSettled: true });
+    const sale = invoiceRecord({ type: 'medical' });
+    const reasonOf = (invoice: typeof sale) =>
+      renderHook(() => useInvoiceAccess(invoice, false)).result.current.readOnlyReason;
+    hold('payment:update');
+    expect([reasonOf(settled), reasonOf(sale)]).toEqual(['dayClosed', 'locked']);
+    hold('payment:read');
+    expect([reasonOf(settled), reasonOf(sale)]).toEqual(['role', 'role']);
   });
 
   it('locks a Medical sale’s invoice — Medical changes it, settled or not', () => {
@@ -142,6 +155,7 @@ describe('useInvoiceAccess — what the invoice drawer allows', () => {
     expect(renderHook(() => useInvoiceAccess(saved, false)).result.current).toEqual({
       resolved: false,
       readOnly: false,
+      readOnlyReason: 'role',
       locked: null,
       canDelete: false,
       floorVisible: false,
