@@ -164,6 +164,9 @@ describe('auth/service', () => {
   });
 
   afterEach(() => {
+    // A test's sign-out ends with its page, as in the browser.
+    window.dispatchEvent(new Event('pagehide'));
+    document.body.hidden = false;
     vi.unstubAllGlobals();
   });
 
@@ -263,6 +266,102 @@ describe('auth/service', () => {
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
 
       expect(reload).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('what the page shows once the session has ended', () => {
+    const leaveThePage = () => window.dispatchEvent(new Event('pagehide'));
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      window.location.pathname = '/organization/acme/today';
+      setAccessToken(VALID_TOKEN);
+      fetchMock.mockResolvedValue(mockFetchResponse({}));
+      document.body.hidden = false;
+    });
+
+    afterEach(() => {
+      leaveThePage();
+      vi.useRealTimers();
+      document.body.hidden = false;
+    });
+
+    it.each(['force_logout', 'cross_tab', 'idle_timeout', 'session_expired'] as const)(
+      'is hidden at once when nobody clicked: %s',
+      (reason) => {
+        forceLogout({ reason });
+        expect(document.body.hidden).toBe(true);
+      },
+    );
+
+    it('is hidden at once when another tab signed out', () => {
+      handleCrossTabLogout();
+      expect(document.body.hidden).toBe(true);
+    });
+
+    it('is hidden at once when the app’s own clock ends the session', () => {
+      void logout({ reason: 'idle_timeout' });
+      expect(document.body.hidden).toBe(true);
+    });
+
+    it('stays for a second after a click on Sign out, then is hidden', () => {
+      void logout();
+      vi.advanceTimersByTime(999);
+      expect(document.body.hidden).toBe(false);
+
+      vi.advanceTimersByTime(1);
+      expect(document.body.hidden).toBe(true);
+    });
+
+    it('keeps the clicked sign-out’s second when a refused request or another tab follows', () => {
+      void logout();
+      vi.advanceTimersByTime(600);
+      forceLogout();
+      handleCrossTabLogout();
+      expect(document.body.hidden).toBe(false);
+
+      // Its own second, not a new one.
+      vi.advanceTimersByTime(400);
+      expect(document.body.hidden).toBe(true);
+    });
+
+    it('stays hidden when a click on Sign out follows an end nobody clicked', () => {
+      forceLogout();
+      void logout();
+      expect(document.body.hidden).toBe(true);
+    });
+
+    it('is left once: a request refused while the login page loads starts nothing over', () => {
+      const told = vi.spyOn(BroadcastChannel.prototype, 'postMessage');
+      forceLogout();
+      expect(window.location.href).toBe('/login');
+      expect(told).toHaveBeenCalledTimes(1);
+
+      window.location.href = 'loading';
+      forceLogout();
+      handleCrossTabLogout();
+      expect(window.location.href).toBe('loading');
+      expect(told).toHaveBeenCalledTimes(1);
+    });
+
+    it('is hidden as the page goes, so Back never flashes it', () => {
+      void logout();
+      leaveThePage();
+      expect(document.body.hidden).toBe(true);
+    });
+
+    it('is only hidden, never cleared', () => {
+      document.body.innerHTML = '<main>Asha Patel</main>';
+      forceLogout();
+      expect(document.body.textContent).toBe('Asha Patel');
+      document.body.innerHTML = '';
+    });
+
+    it('is left alone on the login screen, which nothing replaces', () => {
+      window.location.pathname = '/login';
+      handleCrossTabLogout();
+      vi.advanceTimersByTime(5_000);
+      expect(document.body.hidden).toBe(false);
     });
   });
 

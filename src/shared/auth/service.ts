@@ -157,11 +157,45 @@ function reloadIfRestored(event: PageTransitionEvent): void {
   if (event.persisted) window.location.reload();
 }
 
+/** How long a clicked sign-out keeps the screen while the login screen is on its way. */
+const SCREEN_AFTER_SIGN_OUT_MS = 1000;
+
 /**
- * Hand the tab to `/login`, keeping the screen as it is until the login screen
- * replaces it.
+ * The tab is on its way to `/login`. The page being left still runs until that load answers, and
+ * each request the server now refuses ends the session again: starting over would restart the load
+ * — on a slow connection the login screen would never come — and tell every tab to sign out once
+ * more, one that has signed in again meanwhile included.
+ */
+let isLeavingForLogin = false;
+
+/** Set while a clicked sign-out still keeps its screen. */
+let hideScreenTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Take everything off the screen, portals and open dialogs included. Nothing is cleared. */
+function hideScreen(): void {
+  clearTimeout(hideScreenTimer);
+  hideScreenTimer = undefined;
+  document.body.hidden = true;
+}
+
+/** The page goes: its half of the session ends, and a later Back does not flash it. */
+function endSessionOnScreen(): void {
+  isLeavingForLogin = false;
+  hideScreen();
+  clearLocalAuthState();
+}
+
+/**
+ * Hand the tab to `/login`, and let nobody read the page being left meanwhile.
  *
  * @remarks
+ * An end nobody clicked in this tab (left alone, signed out in another tab, a session the
+ * server refused) hides the screen at once: the desk may be unattended, and the login screen
+ * can take long to load. A clicked sign-out (`logout`) keeps the screen as it is until the
+ * login screen replaces it, for {@link SCREEN_AFTER_SIGN_OUT_MS} at the longest; an end that
+ * follows it, such as a request the server now refuses, does not cut that short.
+ *
+ * Hidden, never cleared.
  * Wiping the stores and the query cache while the page was still up repainted
  * the app the user was leaving: the account menu emptied, sections behind a
  * permission vanished and every list fell back to loading and refetched without
@@ -175,8 +209,14 @@ function reloadIfRestored(event: PageTransitionEvent): void {
  * session survives into the next one — the drafts, outboxes and file links
  * that modules keep in memory included.
  */
-function leaveForLogin(): void {
-  window.addEventListener('pagehide', clearLocalAuthState, { once: true });
+function leaveForLogin(reason: SessionEndReason): void {
+  isLeavingForLogin = true;
+  if (reason === 'logout') {
+    hideScreenTimer = setTimeout(hideScreen, SCREEN_AFTER_SIGN_OUT_MS);
+  } else {
+    hideScreen();
+  }
+  window.addEventListener('pagehide', endSessionOnScreen, { once: true });
   window.addEventListener('pageshow', reloadIfRestored);
   skipSplashOnNextLoad();
   window.location.href = AUTH_ROUTES.LOGIN;
@@ -200,8 +240,8 @@ export type SessionEndReason =
  * Clear every local trace of the session and hand the tab to `/login`.
  *
  * @remarks
- * The screen stays as it is until the login screen replaces it: what it shows
- * is cleared as the page goes ({@link leaveForLogin}), everything else at once.
+ * What the screen shows is hidden, at once or a second after a clicked sign-out, and cleared
+ * as the page goes ({@link leaveForLogin}); everything else ends at once.
  *
  * **Local only — this does NOT revoke the server session.** The refresh cookie
  * is HttpOnly and stays valid, so calling this on its own for a session that is
@@ -213,6 +253,7 @@ export type SessionEndReason =
  * dialog, the absolute session cap — must go through {@link logout}.
  */
 export function forceLogout(opts: { reason?: SessionEndReason } = {}): void {
+  if (isLeavingForLogin) return;
   const reason = opts.reason ?? 'force_logout';
   captureAnalyticsEvent(ANALYTICS_EVENTS.sessionEnded, { reason });
   // A deliberate end must not be undone by the login screen: with auto-Google
@@ -222,22 +263,24 @@ export function forceLogout(opts: { reason?: SessionEndReason } = {}): void {
   if (reason !== 'force_logout') skipAutoGoogleSignIn();
   endSessionOffScreen();
   broadcastLogout();
-  leaveForLogin();
+  leaveForLogin(reason);
 }
 
 export function handleCrossTabLogout(): void {
+  const isOnLogin = window.location.pathname === AUTH_ROUTES.LOGIN;
+  if (isLeavingForLogin && !isOnLogin) return;
   captureAnalyticsEvent(ANALYTICS_EVENTS.sessionEnded, { reason: 'cross_tab' });
   // The broadcast does not say WHY the other tab ended the session, so assume
   // the case that must not be undone: a sibling that auto-started Google here
   // would sign the user back in behind the tab they just signed out of.
   skipAutoGoogleSignIn();
-  if (window.location.pathname === AUTH_ROUTES.LOGIN) {
+  if (isOnLogin) {
     // Already on the login screen: nothing on it shows the session, and no page load follows.
     clearLocalAuthState();
     return;
   }
   endSessionOffScreen();
-  leaveForLogin();
+  leaveForLogin('cross_tab');
 }
 
 export async function silentRefresh(): Promise<void> {

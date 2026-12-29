@@ -2,6 +2,7 @@ import { useBlocker } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { getAccessToken } from '@/shared/auth/token.ts';
 import {
   ConfirmDialog,
   type ConfirmTestIds,
@@ -22,11 +23,11 @@ interface LeavingStep {
 
 /** Options of {@link useUnsavedChangesGuard}: when to guard, and the prompt's copy. */
 export interface UseUnsavedChangesGuardOptions {
-  /** When true, in-app navigation, tab close and `confirmDiscard` ask first. */
+  /** When true, in-app navigation, tab close (while signed in) and `confirmDiscard` ask first. */
   when: boolean;
   /**
    * A save runs: the browser's Back and Forward stay put without asking, and closing the tab
-   * asks. Navigation the app starts goes through — the save closes its own surface that way.
+   * asks while signed in. Navigation the app starts goes through — the save closes its own surface that way.
    */
   hold?: boolean;
   /** A navigation within the same page keeps the surface and its edits, so it goes through. */
@@ -59,6 +60,11 @@ export interface UseUnsavedChangesGuardOptions {
  * while a save was still in flight (× during "Saving…"), the prompt warned
  * about changes that have since landed: once `when` turns false the parked exit
  * goes ahead on its own; a failed save keeps the surface dirty — and the prompt up.
+ *
+ * The browser's own "Leave site?" (closing or reloading the tab) is asked only while this tab
+ * is signed in, the rule `guardUnsentWork` has too. After a sign-out, here or in another tab,
+ * nothing can be saved any more and nothing may keep the patient's page up. Whether to ask is
+ * read when the browser asks, never kept from a render: the session ends without one.
  */
 export function useUnsavedChangesGuard({
   when,
@@ -93,10 +99,15 @@ export function useUnsavedChangesGuard({
     [offPageOnly],
   );
 
+  const shouldAskBeforeUnload = useCallback(
+    () => (whenRef.current || holdRef.current) && getAccessToken() !== null,
+    [],
+  );
+
   const { proceed, reset, status } = useBlocker({
     shouldBlockFn,
     withResolver: true,
-    enableBeforeUnload: when || hold,
+    enableBeforeUnload: shouldAskBeforeUnload,
   });
 
   const stopped = status === 'blocked';
