@@ -60,6 +60,7 @@ describe('custom date ranges', () => {
       '2026-09-01..9999-12-31',
       '2026-09-01..2026-09-30..2026-10-01',
       'yesterday..today',
+      ' 2026-09-01..2026-09-30',
     ]) {
       expect(dateRangeOf(value), value).toBeNull();
     }

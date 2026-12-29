@@ -122,7 +122,8 @@ export function dateRangeOf(
   const parts = value.split('..');
   if (parts.length !== 2) return null;
   const [from = '', to = ''] = parts;
-  if ((from && !calendarDateOf(from)) || (to && !calendarDateOf(to))) return null;
+  // The value is sent on as it is written: a day with a space around it is not one.
+  if ([from, to].some((day) => day !== '' && calendarDateOf(day) !== day)) return null;
   if (!(from || to)) return null;
   if (from && to && from > to) return null;
   return { from: from || null, to: to || null };
