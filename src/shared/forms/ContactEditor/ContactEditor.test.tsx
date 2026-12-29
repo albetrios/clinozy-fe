@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as NotifyModule from '@/shared/notify/index.ts';
@@ -55,6 +55,23 @@ function Harness(props: Partial<ContactEditorProps>) {
       />
     </>
   );
+}
+
+/** An open editor whose props a test changes as its caller would. */
+function renderLive(initial: Partial<ContactEditorProps>) {
+  let change = (_props: Partial<ContactEditorProps>) => {};
+  function Live() {
+    const [props, setProps] = useState(initial);
+    useEffect(() => {
+      change = setProps;
+    }, []);
+    return (
+      <ContactEditor open value={RHEA} onDone={vi.fn()} onClose={vi.fn()} {...props} />
+    );
+  }
+  renderWithProviders(<Live />);
+  return (props: Partial<ContactEditorProps>) =>
+    act(() => change({ ...initial, ...props }));
 }
 
 const kept = (): ContactEditorValue | null => {
@@ -363,6 +380,65 @@ describe('ContactEditor', () => {
     expect(screen.queryByText('At most 5 numbers · remove one')).toBeNull();
     await user.click(screen.getByTestId('contact-editor-done'));
     expect(kept()?.phones).toHaveLength(5);
+  });
+
+  it('holds every way out while the save runs, the band’s too', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onDone = vi.fn();
+    const onNewLead = vi.fn();
+    const change = renderLive({
+      record: { kind: 'lead', displayId: '#2365' },
+      onDone,
+      onClose,
+      onNewLead,
+    });
+    await user.type(await screen.findByTestId('contact-editor-last-name'), 'a');
+    change({ saveState: 'saving' });
+
+    expect(screen.getByTestId('contact-editor-done')).toBeDisabled();
+    await user.keyboard('{Control>}{Enter}{/Control}{Escape}');
+    await user.click(screen.getByTestId('contact-editor-close'));
+    await user.click(screen.getByTestId('contact-editor-new-lead'));
+    // What is typed now would not be in the save: the fields keep what was sent.
+    await user.type(screen.getByTestId('contact-editor-last-name'), 'b');
+    expect(screen.getByTestId('contact-editor-last-name')).toHaveValue('Shaha');
+    expect(onDone).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onNewLead).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+
+    // Not saving: leaving by the band asks first, like every other way out.
+    change({ saveState: 'failed' });
+    await user.click(screen.getByTestId('contact-editor-new-lead'));
+    await screen.findByTestId('confirm-dialog');
+    expect(onNewLead).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId('confirm-accept'));
+    await waitFor(() => expect(onNewLead).toHaveBeenCalledOnce());
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('joins a newer value into what was typed, and is dirty against it', async () => {
+    const user = userEvent.setup();
+    const onDone = vi.fn();
+    const change = renderLive({ onDone });
+    const first = await screen.findByTestId('contact-editor-first-name');
+    await user.clear(first);
+    await user.type(first, 'Riya');
+    // The same contact again changes nothing.
+    change({ value: structuredClone(RHEA) });
+    expect(first).toHaveValue('Riya');
+
+    change({ value: { ...RHEA, lastName: 'Mehta', instagram: ['@rhea', '@skin'] } });
+    expect(first).toHaveValue('Riya');
+    expect(screen.getByTestId('contact-editor-last-name')).toHaveValue('Mehta');
+    await user.click(screen.getByTestId('contact-editor-done'));
+    expect(onDone).toHaveBeenCalledWith({
+      ...RHEA,
+      firstName: 'Riya',
+      lastName: 'Mehta',
+      instagram: ['@rhea', '@skin'],
+    });
   });
 
   it('copies the record’s ID from its chip', async () => {

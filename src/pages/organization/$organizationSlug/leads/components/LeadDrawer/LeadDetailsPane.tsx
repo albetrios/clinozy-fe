@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { copyText } from '@/lib/sensitive-clipboard.ts';
 import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import type { Contact } from '@/shared/api/app/contacts-contracts.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
@@ -14,17 +15,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/shared/components/ui/tooltip.tsx';
-import {
-  CONTACT_EDITOR_KEYS,
-  CONTACT_EDITOR_NS,
-  ContactEditor,
-  type ContactEditorValue,
-  contactFieldsOf,
-  contactValueOf,
-} from '@/shared/forms/ContactEditor/index.ts';
+import { ContactEditor, contactValueOf } from '@/shared/forms/ContactEditor/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
-import { useContact, useUpdateContact } from '@/shared/hooks/useContacts/index.ts';
+import { useContact } from '@/shared/hooks/useContacts/index.ts';
 import {
   useDeleteLead,
   useOpenLeadTasks,
@@ -48,6 +42,7 @@ import {
   LeadSourceField,
 } from '../LeadFormFields/index.ts';
 import { type LeadComposeMode, LeadNextStep } from '../LeadNextStep/index.ts';
+import { useContactSave } from './use-contact-save.ts';
 
 /** What the lead drawer's body reads and does beyond the draft. */
 export interface LeadDetailsBodyProps {
@@ -141,11 +136,48 @@ export function LeadTitleChips({ lead }: { lead: LeadRecord }) {
   );
 }
 
+/** One opening of the contact editor over the lead, on the contact as it was then. */
+function LeadContactEditor({
+  lead,
+  opened,
+  open,
+  actions,
+  onClose,
+}: {
+  lead: LeadRecord;
+  opened: Contact;
+  open: boolean;
+  actions: ContactCardActions;
+  onClose: () => void;
+}) {
+  const doneRef = useRef<(() => void) | null>(null);
+  const { edited, saveState, save, leave } = useContactSave({ opened, doneRef, onClose });
+  return (
+    <ContactEditor
+      open={open}
+      value={contactValueOf(edited.contact)}
+      joinFrom={edited.joinFrom}
+      record={{
+        kind: lead.patientId ? 'patient' : 'lead',
+        displayId: displayId.lead(lead.leadNumber),
+      }}
+      onOpenPatientFile={actions.onOpenPatientFile}
+      onNewLead={actions.onNewLead}
+      onNewAppointment={actions.onNewAppointment}
+      onDone={(value) => void save(value)}
+      onClose={leave}
+      saveState={saveState}
+      doneRef={doneRef}
+    />
+  );
+}
+
 /**
  * The person's strip over the cards, and "Edit contact" (its contact card's
  * pencil) opening the contact editor on the person (`GET /app/contacts/:contact_id`):
- * Done saves them with the read's `updated_at` — "Contact updated · applies
- * everywhere". Their every number and handle shows on the card once the contact is read.
+ * Done saves them with that read's `updated_at` and closes once they are saved —
+ * "Contact updated · applies everywhere" ({@link useContactSave}). Their every
+ * number and handle shows on the card once the contact is read.
  */
 function LeadPerson({
   lead,
@@ -159,16 +191,15 @@ function LeadPerson({
   actions: ContactCardActions;
 }) {
   const { t: tApp } = useTranslation(APP_NS);
-  const { t: tEditor } = useTranslation(CONTACT_EDITOR_NS);
+  // The last opening stays mounted while its drawer slides out; the next one starts afresh.
+  const [opening, setOpening] = useState<{ number: number; contact: Contact } | null>(
+    null,
+  );
   const [editing, setEditing] = useState(false);
   const contact = useContact(lead.contactId).data;
-  const save = useUpdateContact({
-    successMessage: tEditor(CONTACT_EDITOR_KEYS.updated),
-  });
-  const done = (value: ContactEditorValue) => {
-    if (!contact) return;
-    setEditing(false);
-    save.mutate({ contact, fields: contactFieldsOf(value) });
+  const edit = (person: Contact) => {
+    setOpening((last) => ({ number: (last?.number ?? 0) + 1, contact: person }));
+    setEditing(true);
   };
   return (
     <>
@@ -182,20 +213,15 @@ function LeadPerson({
         name={lead.name}
         phone={lead.phone}
         {...actions}
-        onEditContact={canEdit && contact ? () => setEditing(true) : undefined}
+        onEditContact={canEdit && contact ? () => edit(contact) : undefined}
       />
-      {contact ? (
-        <ContactEditor
+      {opening ? (
+        <LeadContactEditor
+          key={opening.number}
+          lead={lead}
+          opened={opening.contact}
           open={editing}
-          value={contactValueOf(contact)}
-          record={{
-            kind: lead.patientId ? 'patient' : 'lead',
-            displayId: displayId.lead(lead.leadNumber),
-          }}
-          onOpenPatientFile={actions.onOpenPatientFile}
-          onNewLead={actions.onNewLead}
-          onNewAppointment={actions.onNewAppointment}
-          onDone={done}
+          actions={actions}
           onClose={() => setEditing(false)}
         />
       ) : null}

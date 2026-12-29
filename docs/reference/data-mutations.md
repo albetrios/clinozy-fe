@@ -156,9 +156,10 @@ Three properties to know before relying on it:
   records — a list's row action, or a first step such as the contact of a new booking.
 - **Someone else saved first** (`409 record_changed`): the cached record is marked old, and the
   toast offers "Reload". An open form is never refreshed under the person's text; closing it
-  refreshes the lists.
+  refreshes the lists. A person's contact is joined instead of started over: "Reload" keeps what was
+  typed and brings the other person's changes in (`joinContactEdits`, `use-contact-save.ts`).
 - **One save at a time per form** — [`useSaveAttempt`](../../src/shared/hooks/useSaveAttempt),
-  which `useDrawerSave`, the appointment form and the lead drawers share: a new save, a success or
+  which `useDrawerSave`, the appointment form, the lead drawers and the contact editor share: a new save, a success or
   closing the form takes the old "Retry" away. A save that fails after its form closed only says how
   it ended. `notifyError` words a write whose answer was lost as unknown;
   a screen that builds its own words uses `mapWriteError`.
