@@ -1,28 +1,17 @@
-import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { copyText } from '@/lib/sensitive-clipboard.ts';
 import { cn } from '@/lib/utils.ts';
-import { displayId } from '@/shared/api/app/app-display-id.ts';
-import type { Contact } from '@/shared/api/app/contacts-contracts.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts';
-import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/shared/components/ui/tooltip.tsx';
-import {
-  CONTACT_EDITOR_KEYS,
-  CONTACT_EDITOR_NS,
-  CONTACT_EDITOR_TEST_ID,
-  ContactEditor,
-  contactValueOf,
-} from '@/shared/forms/ContactEditor/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useContact } from '@/shared/hooks/useContacts/index.ts';
@@ -49,8 +38,6 @@ import {
   LeadSourceField,
 } from '../LeadFormFields/index.ts';
 import { type LeadComposeMode, LeadNextStep } from '../LeadNextStep/index.ts';
-import { useContactOpening } from './use-contact-opening.ts';
-import { useContactSave } from './use-contact-save.ts';
 
 /** What the lead drawer's body reads and does beyond the draft. */
 export interface LeadDetailsBodyProps {
@@ -61,8 +48,8 @@ export interface LeadDetailsBodyProps {
   team: ReadonlyMap<string, DirectoryMember>;
   people: Omit<LeadPeopleFieldProps, 'ownerId' | 'involvedIds' | 'members'>;
   canEdit: boolean;
-  /** May edit the person (`contact:update`) — the contact card's "Edit contact". */
-  canEditContact: boolean;
+  /** The contact card's "Edit contact" — absent without `contact:update`, or before the read. */
+  onEditContact?: () => void;
   /** The contact card's and the contact editor's band actions. */
   contactActions?: ContactCardActions;
   /** Progress's booking — the step that books and the booking still to happen (clinozy-be L11). */
@@ -144,107 +131,36 @@ export function LeadTitleChips({ lead }: { lead: LeadRecord }) {
   );
 }
 
-/** One opening of the contact editor over the lead, on the contact as it was then. */
-function LeadContactEditor({
-  lead,
-  opened,
-  open,
-  actions,
-  onClose,
-}: {
-  lead: LeadRecord;
-  opened: Contact;
-  open: boolean;
-  actions: ContactCardActions;
-  onClose: () => void;
-}) {
-  const doneRef = useRef<(() => void) | null>(null);
-  const { edited, saveState, save, leave } = useContactSave({ opened, doneRef, onClose });
-  return (
-    <ContactEditor
-      open={open}
-      value={contactValueOf(edited.contact)}
-      joinFrom={edited.joinFrom}
-      record={{
-        kind: lead.patientId ? 'patient' : 'lead',
-        displayId: displayId.lead(lead.leadNumber),
-      }}
-      onOpenPatientFile={actions.onOpenPatientFile}
-      onNewLead={actions.onNewLead}
-      onNewAppointment={actions.onNewAppointment}
-      onDone={(value) => void save(value)}
-      onClose={leave}
-      saveState={saveState}
-      doneRef={doneRef}
-    />
-  );
-}
-
-/** Edit contact while the person is read again: nothing to edit yet, and Back or × leaves. */
-function LeadContactPending({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation(CONTACT_EDITOR_NS);
-  return (
-    <RecordDrawerPending
-      open
-      onClose={onClose}
-      title={t(CONTACT_EDITOR_KEYS.title)}
-      sub={t(CONTACT_EDITOR_KEYS.sub)}
-      recordLabel={t(CONTACT_EDITOR_KEYS.steps.identity)}
-      content={{ fieldCount: 6 }}
-      testId={CONTACT_EDITOR_TEST_ID}
-    />
-  );
-}
-
 /**
- * The person's strip over the cards, and "Edit contact" (its contact card's
- * pencil) opening the contact editor on the person (`GET /app/contacts/:contact_id`):
- * Done saves them with that read's `updated_at` and closes once they are saved —
- * "Contact updated · applies everywhere" ({@link useContactSave}). It never opens
- * on a copy known to be old ({@link useContactOpening}). Their every
- * number and handle shows on the card once the contact is read.
+ * The person's strip over the cards. "Edit contact" (its contact card's pencil) opens the contact
+ * editor the drawer holds. Their every number and handle shows on the card once the contact is read.
  */
 function LeadPerson({
   lead,
   team,
-  canEdit,
+  onEditContact,
   actions,
 }: {
   lead: LeadRecord;
   team: ReadonlyMap<string, DirectoryMember>;
-  canEdit: boolean;
+  onEditContact?: () => void;
   actions: ContactCardActions;
 }) {
   const { t: tApp } = useTranslation(APP_NS);
-  const contactRead = useContact(lead.contactId);
-  const contact = contactRead.data;
-  const { opening, open, edit, close } = useContactOpening(contactRead);
+  const contact = useContact(lead.contactId).data;
   return (
-    <>
-      <LeadContactStrip
-        card={leadContactCardData(
-          lead,
-          team,
-          { source: (source) => tApp(APP_KEYS.leads.sources[source]) },
-          contact,
-        )}
-        name={lead.name}
-        phone={lead.phone}
-        {...actions}
-        onEditContact={canEdit && contact ? () => void edit(contact) : undefined}
-      />
-      {opening && !opening.contact ? <LeadContactPending onClose={close} /> : null}
-      {opening?.contact ? (
-        <LeadContactEditor
-          key={opening.number}
-          lead={lead}
-          opened={opening.contact}
-          open={open}
-          actions={actions}
-          onClose={close}
-        />
-      ) : null}
-    </>
+    <LeadContactStrip
+      card={leadContactCardData(
+        lead,
+        team,
+        { source: (source) => tApp(APP_KEYS.leads.sources[source]) },
+        contact,
+      )}
+      name={lead.name}
+      phone={lead.phone}
+      {...actions}
+      onEditContact={onEditContact}
+    />
   );
 }
 
@@ -419,7 +335,7 @@ export function LeadDetailsBody({
   team,
   people,
   canEdit,
-  canEditContact,
+  onEditContact,
   contactActions = {},
   booking = {},
   progress,
@@ -435,7 +351,7 @@ export function LeadDetailsBody({
       <LeadPerson
         lead={lead}
         team={team}
-        canEdit={canEditContact}
+        onEditContact={onEditContact}
         actions={contactActions}
       />
       <LeadCard label={t(LEADS_KEYS.drawer.cards.details)} number={1} done={detailsDone}>

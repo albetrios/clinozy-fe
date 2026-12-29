@@ -47,11 +47,13 @@ import {
   clampChatWidth,
   leadDrawerWidths,
 } from './lead-drawer-widths.ts';
+import { LeadContactEditor } from './LeadContactEditor.tsx';
 import {
   LeadDetailsBody,
   LeadRemoveConfirm,
   LeadTitleChips,
 } from './LeadDetailsPane.tsx';
+import { useContactOpening } from './use-contact-opening.ts';
 
 /** The phone's one pane at a time. */
 export type LeadDrawerPane = 'details' | 'chat';
@@ -276,7 +278,8 @@ function useLeadDrawerLinks({
  * · Discard (puts the draft back) or Cancel · Save lead. Focus moves to the
  * title and back; closing with an unsaved draft asks first (Q-P1). Progress's
  * Booked step and the chat's "Book an appointment" open the
- * booking form over it; the person's booking still to happen shows on the
+ * booking form over it, "Edit contact" the contact editor — both kept when the drawer changes
+ * between its phone and its wide layout; the person's booking still to happen shows on the
  * Next step card with Reschedule (the form again) and Cancel (its confirm) — clinozy-be L11.
  */
 export function LeadDrawer({
@@ -304,6 +307,9 @@ export function LeadDrawer({
     leave: (exit) => leaveRef.current?.(exit),
   });
   const booking = useLeadBooking({ lead, canBook });
+  const contactRead = useContact(lead.contactId);
+  const contact = contactRead.data;
+  const openings = useContactOpening(contactRead);
   const chat = useLeadChatAside({
     lead,
     team,
@@ -348,7 +354,9 @@ export function LeadDrawer({
           team={team}
           people={people}
           canEdit={canEdit}
-          canEditContact={canEditContact}
+          onEditContact={
+            canEditContact && contact ? () => void openings.edit(contact) : undefined
+          }
           contactActions={contactActions}
           booking={booking.progress}
           progress={progress}
@@ -356,6 +364,7 @@ export function LeadDrawer({
           onOpenPatient={links.openPatient}
         />
       </RecordDrawer>
+      <LeadContactEditor lead={lead} openings={openings} actions={contactActions} />
       <LeadRemoveConfirm
         lead={lead}
         open={removing}

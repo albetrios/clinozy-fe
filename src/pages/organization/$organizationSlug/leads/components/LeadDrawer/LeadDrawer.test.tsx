@@ -62,10 +62,25 @@ vi.mock('@/shared/notify/index.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof NotifyModule>()),
   notify: notifyMock,
 }));
-const viewport = vi.hoisted(() => ({ tier: 'desktop' as ViewportTier }));
-vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
-  useViewportTier: () => viewport.tier,
+const viewport = vi.hoisted(() => ({
+  tier: 'desktop' as ViewportTier,
+  changed: new Set<() => void>(),
 }));
+vi.mock('@/shared/hooks/useViewportTier/index.ts', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (listener: () => void) => {
+    viewport.changed.add(listener);
+    return () => viewport.changed.delete(listener);
+  };
+  return { useViewportTier: () => useSyncExternalStore(subscribe, () => viewport.tier) };
+});
+/** Turns the device, or drags the window across the phone width. */
+function resizeTo(tier: ViewportTier) {
+  act(() => {
+    viewport.tier = tier;
+    for (const listener of viewport.changed) listener();
+  });
+}
 /**
  * Whether the member may book (`appointment:create`) and read tasks (`task:read`) — every other
  * ability is granted.
@@ -818,6 +833,70 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       const again = await screen.findByTestId('contact-editor');
       expect(field(again, 'first-name')).toHaveValue('Ananya');
       expect(field(again, 'last-name')).toHaveValue('Desai');
+    });
+  });
+
+  describe('turning the device with Edit contact open', () => {
+    const part = (name: string) => screen.getByTestId(`contact-editor-${name}`);
+
+    it('keeps the typing, the words in the box and the errors, both ways', async () => {
+      const { user } = await openContactEditor();
+      await user.type(part('last-name'), 'i');
+      await user.click(part('step-preferences-trigger'));
+      await user.click(part('custom'));
+      await user.type(part('custom-input'), '10:30');
+      await user.click(part('done'));
+      for (const tier of ['phone', 'desktop', 'phone'] as const) {
+        resizeTo(tier);
+        expect(part('custom-input')).toHaveValue('10:30');
+        expect(part('custom-input')).toBeInvalid();
+        expect(part('step-identity-peek')).toHaveTextContent('Desaii');
+      }
+      await user.clear(part('custom-input'));
+      await user.type(part('custom-input'), '10 30 only');
+      await user.click(part('done'));
+      await waitFor(() => expect(screen.queryByTestId('contact-editor')).toBeNull());
+      expect(people.contacts[0]).toMatchObject({
+        name: 'Anaya Desaii',
+        preferenceTags: ['10_30_only'],
+      });
+    });
+
+    it('keeps a save that runs, and one waiting for Retry', async () => {
+      const { user } = await openContactEditor();
+      await user.type(part('last-name'), 'i');
+      let fail = (_error: unknown) => {};
+      vi.mocked(updateContact).mockImplementationOnce(
+        () => new Promise((_, reject) => (fail = reject)),
+      );
+      await user.click(part('done'));
+      resizeTo('phone');
+      expect(part('done')).toBeDisabled();
+      await act(async () => fail(new HttpError('HTTP 0', 0, '/app/contacts', 'PATCH')));
+      expect(await screen.findByText('Not sure it was saved')).toBeInTheDocument();
+
+      resizeTo('desktop');
+      expect(notifyMock.dismiss).not.toHaveBeenCalled();
+      const options = notifyMock.error.mock.lastCall?.[1] as {
+        action: { onClick: () => void };
+      };
+      act(() => options.action.onClick());
+      await waitFor(() => expect(screen.queryByTestId('contact-editor')).toBeNull());
+      const [first, second] = vi.mocked(updateContact).mock.calls.map(([sent]) => sent);
+      expect(second).toEqual(first);
+      expect(people.contacts[0]?.name).toBe('Anaya Desaii');
+    });
+
+    it('keeps New lead’s new contact too', async () => {
+      const user = userEvent.setup();
+      renderLeadsRoutes(`${LEADS}/create`, LeadsPage);
+      await user.click(await screen.findByTestId('new-lead-new-contact'));
+      await user.click(screen.getByTestId('new-lead-contact-quick-add-more'));
+      await user.type(await screen.findByTestId('contact-editor-first-name'), 'Meera');
+      for (const tier of ['phone', 'desktop'] as const) {
+        resizeTo(tier);
+        expect(part('first-name')).toHaveValue('Meera');
+      }
     });
   });
 

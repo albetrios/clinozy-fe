@@ -13,6 +13,16 @@ interface ContactOpening {
   contact: Contact | null;
 }
 
+/** What {@link useContactOpening} hands the lead drawer. */
+export interface ContactOpenings {
+  /** The last opening; none before the first, or after a read that was left or failed. */
+  opening: ContactOpening | null;
+  open: boolean;
+  /** Opens on the cached contact, or on a new read when that one is old. */
+  edit: (cached: Contact) => Promise<void>;
+  close: () => void;
+}
+
 /**
  * The openings of "Edit contact". A copy known to be old — marked so by a save that failed or
  * whose answer was lost, or past its fresh time — is read again before the editor opens on it:
@@ -20,7 +30,7 @@ interface ContactOpening {
  * and opens nothing. The last opening stays mounted while its drawer slides out; the next one
  * starts afresh.
  */
-export function useContactOpening({ isStale }: { isStale: boolean }) {
+export function useContactOpening({ isStale }: { isStale: boolean }): ContactOpenings {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationId();
   const [opening, setOpening] = useState<ContactOpening | null>(null);
