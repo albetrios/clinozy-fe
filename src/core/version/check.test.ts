@@ -312,6 +312,20 @@ describe('startVersionCheck', () => {
         cleanup?.();
       });
 
+      it('requestVersionCheck offers the update again after "Later"', async () => {
+        mockVersionResponse('build-NEW');
+        const { snoozeVersionUpdate } = await import('./version-update-snooze.ts');
+        snoozeVersionUpdate('build-NEW');
+        const { requestVersionCheck, startVersionCheck } = await import('./check.ts');
+        const onUpdateAvailable = vi.fn();
+        const cleanup = startVersionCheck({ onUpdateAvailable });
+        await vi.advanceTimersByTimeAsync(2_000); // the ordinary check stays quiet
+        expect(onUpdateAvailable).not.toHaveBeenCalled();
+        await requestVersionCheck();
+        expect(onUpdateAvailable).toHaveBeenCalledOnce();
+        cleanup?.();
+      });
+
       it('requestVersionCheck looks at once, and does nothing before the checker runs', async () => {
         mockVersionResponse('build-NEW');
         const { requestVersionCheck, startVersionCheck } = await import('./check.ts');

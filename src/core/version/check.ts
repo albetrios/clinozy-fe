@@ -59,7 +59,7 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as con
 let initialized = false;
 
 /** The running checker's own check; null while none runs. */
-let checkNow: (() => Promise<void>) | null = null;
+let checkNow: ((asked: boolean) => Promise<void>) | null = null;
 
 function getVersionUrl(): string {
   const base = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '') || '';
@@ -295,10 +295,11 @@ async function reloadThroughServiceWorker(): Promise<void> {
 /**
  * Look for a new build now instead of at the next poll — for stale-chunk recovery,
  * which found one it may not reload onto yet: the update is offered at once and
- * applied at the next quiet moment. Does nothing while no checker runs.
+ * applied at the next quiet moment. "Later" does not silence it: a part of the running
+ * build is gone, and only a refresh brings it back. Does nothing while no checker runs.
  */
 export function requestVersionCheck(): Promise<void> {
-  return checkNow?.() ?? Promise.resolve();
+  return checkNow?.(true) ?? Promise.resolve();
 }
 
 /**
@@ -425,7 +426,8 @@ export function startVersionCheck(
     startSafetyWatch();
   }
 
-  async function checkForUpdate(): Promise<void> {
+  /** `asked`: something of this build is already missing, so a snooze does not count. */
+  async function checkForUpdate(asked = false): Promise<void> {
     if (criticalBuildId) return; // a critical countdown is running; its deadline stands
     const latest = await fetchVersion();
     if (!(latest && shouldReload(latest, currentBuildId))) return;
@@ -455,7 +457,7 @@ export function startVersionCheck(
       return;
     }
 
-    if (isVersionUpdateSnoozed(latest.buildId)) {
+    if (!asked && isVersionUpdateSnoozed(latest.buildId)) {
       toastShownForBuildId = null;
     } else if (toastShownForBuildId !== latest.buildId) {
       toastShownForBuildId = latest.buildId;
@@ -478,7 +480,7 @@ export function startVersionCheck(
 
   function schedulePoll(): void {
     if (pollTimer) return;
-    pollTimer = setInterval(checkForUpdate, POLL_INTERVAL_MS);
+    pollTimer = setInterval(() => void checkForUpdate(), POLL_INTERVAL_MS);
   }
 
   function stopPoll(): void {
@@ -491,7 +493,10 @@ export function startVersionCheck(
   checkNow = checkForUpdate;
 
   // Initial check after a short delay (avoid blocking bootstrap).
-  const initialCheck = setTimeout(checkForUpdate, VERSION_CHECK_INITIAL_DELAY_MS);
+  const initialCheck = setTimeout(
+    () => void checkForUpdate(),
+    VERSION_CHECK_INITIAL_DELAY_MS,
+  );
 
   // Poll while the tab is visible.
   schedulePoll();
