@@ -16,6 +16,23 @@ describe('StockBarCell', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('says what the line leaves out on its own line, only when there is something', () => {
+    const { rerender } = render(
+      <StockBarCell
+        label="0 in stock · Out"
+        note="10 expired"
+        percent={0}
+        tone="blush"
+      />,
+    );
+    expect(screen.getByText('0 in stock · Out')).toBeVisible();
+    expect(screen.getByText('10 expired')).toBeVisible();
+    rerender(
+      <StockBarCell label="4 in stock · OK" note={null} percent={40} tone="sage" />,
+    );
+    expect(screen.queryByText('10 expired')).not.toBeInTheDocument();
+  });
+
   it('keeps the fill inside the bar', () => {
     render(<StockBarCell label="40 in stock · OK" percent={140} tone="sage" />);
     expect(screen.getByTestId('stock-bar-fill').style.getPropertyValue('--fill')).toBe(

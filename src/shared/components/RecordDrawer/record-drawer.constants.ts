@@ -32,7 +32,12 @@ export const RECORD_DRAWER_KEYS = {
   saveFailed: 'recordDrawer.saveFailed',
   /** The toast when the answer never came, with a Retry that cannot save twice. */
   saveUnsure: 'recordDrawer.saveUnsure',
+  /** "View only · your role can't change this". */
   readOnly: 'recordDrawer.readOnly',
+  /** "View only · the payment day is closed". */
+  readOnlyDayClosed: 'recordDrawer.readOnlyDayClosed',
+  /** "View only · this record can't change now" — settled, approved, reversed. */
+  readOnlyLocked: 'recordDrawer.readOnlyLocked',
   quickFill: 'recordDrawer.quickFill',
   step: {
     next: 'recordDrawer.step.next',

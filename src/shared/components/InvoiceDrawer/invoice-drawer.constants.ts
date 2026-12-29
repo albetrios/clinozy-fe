@@ -170,6 +170,7 @@ export const INVOICE_DRAWER_KEYS = {
     belowPaid: 'invoiceDrawer.refusals.belowPaid',
     offeringInUse: 'invoiceDrawer.refusals.offeringInUse',
     treatmentBilled: 'invoiceDrawer.refusals.treatmentBilled',
+    saleBillChanged: 'invoiceDrawer.refusals.saleBillChanged',
     ofSale: 'invoiceDrawer.refusals.ofSale',
     paid: 'invoiceDrawer.refusals.paid',
     inUseDelete: 'invoiceDrawer.refusals.inUseDelete',

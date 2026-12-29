@@ -54,6 +54,7 @@ vi.mock('@/shared/api/app/treatments-api.ts', async (importOriginal) => ({
 vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchAllMedicines: vi.fn(),
+  fetchMedicine: vi.fn(),
   quickCreateMedicine: vi.fn(),
 }));
 
@@ -85,6 +86,7 @@ import type {
 } from '@/shared/api/app/invoices-contracts.ts';
 import {
   fetchAllMedicines,
+  fetchMedicine,
   quickCreateMedicine,
 } from '@/shared/api/app/medicines-api.ts';
 import {
@@ -329,6 +331,7 @@ beforeEach(() => {
   printMock.mockReset();
   saleWrite.create.mockReset();
   vi.mocked(fetchAllMedicines).mockResolvedValue([GLYCOLAC]);
+  vi.mocked(fetchMedicine).mockResolvedValue(GLYCOLAC);
   vi.mocked(quickCreateMedicine).mockImplementation(async ({ name }) =>
     medicineRow({
       id: 'med_quick00000000000000000',
@@ -1457,6 +1460,47 @@ describe('InvoiceDrawer — Medical sale (§6.7, §6.9)', () => {
     await user.click(screen.getByTestId('invoice-drawer-save'));
     expect(notifyMock.warning).toHaveBeenCalledWith('Only 3 of Glycolac Cream in stock');
     expect(saleWrite.create).not.toHaveBeenCalled();
+  });
+
+  it('bills packs with different MRPs each at its own, and says how many go at which (bug 66)', async () => {
+    const user = setUser();
+    signIn();
+    asRole('pharmacist');
+    const batch = GLYCOLAC.batches[0]!;
+    const twoPrices = {
+      ...GLYCOLAC,
+      stock: 12,
+      stockParts: { sellable: 12, expired: 0, nearExpiry: 0 },
+      batches: [
+        { ...batch, id: 'mbt_old', qty: 2, mrp: 100 },
+        { ...batch, id: 'mbt_new', qty: 10, mrp: 120 },
+      ],
+    };
+    vi.mocked(fetchAllMedicines).mockResolvedValue([twoPrices]);
+    vi.mocked(fetchMedicine).mockResolvedValue(twoPrices);
+    saleWrite.create.mockResolvedValue({
+      invoiceId: 'invc_sale97900000000000000',
+      seq: 979,
+    });
+    const { onCreated } = renderCreate({ patientId: TEST_MONEY_PATIENT_ID }, true);
+    await waitFor(() =>
+      expect(screen.getByTestId('invoice-drawer-customer')).toHaveTextContent(
+        'Kavya Mehta',
+      ),
+    );
+    await quickAdd(user, 'glycolac 3 10%');
+    expect(
+      screen.getAllByTestId('invoice-line-pack-rate').map((rate) => rate.textContent),
+    ).toEqual(['2 × ₹100', '1 × ₹120']);
+    expect(totals('subtotal')).toHaveTextContent('₹320');
+    expect(totals('bill')).toHaveTextContent('₹288');
+    await user.click(screen.getByTestId('invoice-drawer-save'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(saleWrite.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [{ medicineId: GLYCOLAC.id, qty: 3, discountPct: 10, description: null }],
+      }),
+    );
   });
 
   it('saves through the Medical room’s write: the buyer’s contact, each medicine — no rate (MD19)', async () => {

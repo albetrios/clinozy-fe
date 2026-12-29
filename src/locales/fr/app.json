@@ -395,6 +395,8 @@
     "saveFailed": "Enregistrement impossible · connexion perdue. Tout ce que vous avez saisi est toujours là.",
     "saveUnsure": "La connexion a été coupée avant la réponse : c’est peut-être déjà enregistré. Vous pouvez réessayer, rien n’est jamais enregistré deux fois.",
     "readOnly": "Lecture seule · votre rôle ne peut pas modifier ceci",
+    "readOnlyDayClosed": "Lecture seule · le jour du paiement est clôturé",
+    "readOnlyLocked": "Lecture seule · cette fiche ne peut plus changer",
     "quickFill": "Remplissage rapide",
     "step": {
       "next": "Suivant : {{step}} →",
@@ -1298,6 +1300,8 @@
     "suggested": "Suggestions · cliquez pour ajouter",
     "typed": "Absent de la liste · ajouter tel quel",
     "noMatch": "Aucun résultat. Vérifiez l’orthographe ou tapez moins de lettres.",
+    "loading": "Chargement de la liste…",
+    "failed": "Impossible de charger la liste · vérifiez la connexion, puis rouvrez",
     "keys": "↑↓ choisir · ↵ ajouter · Échap effacer",
     "browse": "Parcourir",
     "browseAll": "Tout parcourir",
@@ -1496,6 +1500,7 @@
       "belowPaid": "La facture ne peut pas descendre sous le montant déjà payé",
       "offeringInUse": "Une séance de ce forfait est déjà utilisée · gardez sa ligne",
       "treatmentBilled": "Un soin de cette facture a été facturé entre-temps · retirez-le et enregistrez à nouveau",
+      "saleBillChanged": "Le stock a changé entre-temps · vérifiez la nouvelle facture, puis enregistrez à nouveau",
       "ofSale": "Cette facture appartient à une vente Medical · modifiez-la depuis Medical",
       "paid": "Cette facture a des paiements ou un avoir · elle ne peut pas être supprimée",
       "inUseDelete": "Une séance de ce forfait est déjà utilisée · la facture ne peut pas être supprimée"
@@ -1704,6 +1709,9 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} l’unité",
     "inStock": "{{stock}} en stock",
+    "expired_one": "{{stock}} périmé",
+    "expired_many": "{{stock}} périmés",
+    "expired_other": "{{stock}} périmés",
     "packEquivalent": "= {{packs}}"
   }
 }

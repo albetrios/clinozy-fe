@@ -568,6 +568,7 @@ function SendSession({
         onMissing={() => notify.warning(t(K.missing))}
         summary={chrome.summary}
         readOnly={readOnly}
+        readOnlyReason={noWrite ? 'role' : 'dayClosed'}
         saveLabel={labels.save}
         onSave={() => void save()}
         saveState={saveState}

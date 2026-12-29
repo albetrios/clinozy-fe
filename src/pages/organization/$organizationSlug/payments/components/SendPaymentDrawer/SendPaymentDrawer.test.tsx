@@ -419,6 +419,7 @@ describe('SendPaymentDrawer — edit (S:1710)', () => {
       ),
     );
     await waitFor(() => expect(screen.queryByTestId(`${D}-save`)).toBeNull());
+    expect(screen.getByText('View only · the payment day is closed')).toBeVisible();
   });
 
   it('offers Delete with payment:delete, which asks with the ledger’s reasons', async () => {
