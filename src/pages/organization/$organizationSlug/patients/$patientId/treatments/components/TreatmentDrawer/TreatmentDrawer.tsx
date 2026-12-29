@@ -164,6 +164,7 @@ function quickFillItems({
       onSelect: () =>
         fill(
           nextSessionForm(last, form.getValues(), {
+            sessions,
             purchases: packages,
             // Purchases that could not be read may still pay for it: the save asks again.
             sold: packagesRead ? sold : null,

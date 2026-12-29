@@ -34,6 +34,7 @@ import {
 } from './contact-quick-pick.constants.ts';
 import { markWords, type QuickAddDraft, railName } from './contact-quick-pick-query.ts';
 import { ContactQuickAdd } from './ContactQuickAdd.tsx';
+import { type QuickAddOutcome, whenAdded } from './quick-add-question.ts';
 import {
   QUICK_PICK_ADD_VALUE,
   type QuickPickView,
@@ -114,7 +115,7 @@ export interface ContactQuickPickProps {
    * "Add contact" in the quick add, its values checked. A promise keeps the quick add open, its
    * button busy, until it settles — and open when it fails (the host says why).
    */
-  onQuickAdd: (draft: QuickAddDraft) => void | Promise<void>;
+  onQuickAdd: (draft: QuickAddDraft) => QuickAddOutcome | Promise<QuickAddOutcome>;
   /** "More details" in the quick add — the full contact editor from its values. */
   onMoreDetails?: (draft: QuickAddDraft) => void;
   /** Whether a person is typed in the quick add and not added yet — the form's to ask about. */
@@ -806,10 +807,7 @@ export function ContactQuickPick({
           draft={pickState.adding}
           scope={scope}
           requirePhone={requirePhone}
-          onAdd={async (values) => {
-            await onQuickAdd(values);
-            done();
-          }}
+          onAdd={async (values) => whenAdded(await onQuickAdd(values), done)}
           onMoreDetails={
             onMoreDetails &&
             ((values) => {

@@ -156,10 +156,25 @@ describe('useTreatmentRowActions (H:4754)', () => {
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith('Session 2 added'),
     );
+    world.treatments = [{ ...LHR, sessionNumber: 999 }];
     const last = await actionsFor(EVERYTHING, { ...LHR, sessionNumber: 999 });
     select(last.actions, 'copy');
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith('Session 999 added'),
+    );
+  });
+
+  it('goes on from the patient’s last session, whichever one is copied (bug 24)', async () => {
+    const [first, second, third] = [1, 2, 3].map((sessionNumber) => ({
+      ...LHR,
+      id: `trt_${sessionNumber}`,
+      sessionNumber,
+    }));
+    world.treatments = [third, second, first];
+    const { actions } = await actionsFor(EVERYTHING, first);
+    select(actions, 'copy');
+    await waitFor(() =>
+      expect(notifyMock.success).toHaveBeenCalledWith('Session 4 added'),
     );
   });
 

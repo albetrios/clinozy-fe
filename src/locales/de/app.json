@@ -265,7 +265,10 @@
   "patientDelete": {
     "title": "Diesen Patienten löschen?",
     "titleRecord": "Diesen Datensatz löschen?",
-    "removed": "{{name}} entfernt"
+    "removed": "{{name}} entfernt",
+    "sessionsLeft_one": "{{count}} gekaufte Sitzung ist noch nicht genutzt. Sie bleibt bei der Person: Eine neue Akte enthält sie wieder.",
+    "sessionsLeft_other": "{{count}} gekaufte Sitzungen sind noch nicht genutzt. Sie bleiben bei der Person: Eine neue Akte enthält sie wieder.",
+    "sessionsUnread": "Offene Sitzungen konnten nicht geprüft werden."
   },
   "patientDrawer": {
     "title": {
@@ -357,6 +360,13 @@
     "useExisting": "Vorhandenen verwenden",
     "summaryEmpty": "Neuer Patient",
     "knownPerson": "{{name}} ist schon in Ihren Kontakten · die Akte wird für diese Person angelegt",
+    "removedFile": {
+      "deleted": "{{name}} hatte die Patientenakte {{id}}, sie wurde gelöscht · eine neue Akte behält gekaufte Sitzungen",
+      "askToReopen": "{{name}} hatte die Patientenakte {{id}}, sie wurde gelöscht · ein Inhaber oder Admin kann sie wieder öffnen · eine neue Akte behält gekaufte Sitzungen",
+      "reopen": "Akte wieder öffnen",
+      "newFile": "Neue Akte",
+      "reopened": "Patient {{id}} wieder geöffnet"
+    },
     "person": {
       "who": "Für wen ist diese Akte?",
       "someoneElse": "{{name}} · eine andere Person mit dieser Mobilnummer",

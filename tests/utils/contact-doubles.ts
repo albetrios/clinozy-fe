@@ -16,4 +16,6 @@ export const EMPTY_CONTACT_PROFILE: ContactProfile = {
   referredByName: null,
   hasMarketingConsent: false,
   patientNumber: null,
+  removedPatientId: null,
+  removedPatientNumber: null,
 };

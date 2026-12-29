@@ -265,7 +265,9 @@
   "patientDelete": {
     "title": "이 환자를 삭제할까요?",
     "titleRecord": "이 기록을 삭제할까요?",
-    "removed": "{{name}} 삭제됨"
+    "removed": "{{name}} 삭제됨",
+    "sessionsLeft_other": "구매한 세션 {{count}}회가 아직 사용되지 않았습니다. 세션은 본인에게 남으며 새 파일에도 이어집니다.",
+    "sessionsUnread": "사용하지 않은 세션을 확인하지 못했습니다."
   },
   "patientDrawer": {
     "title": {
@@ -356,6 +358,13 @@
     "useExisting": "기존 환자 사용",
     "summaryEmpty": "새 환자",
     "knownPerson": "{{name}} 님은 이미 연락처에 있습니다 · 이분의 파일로 생성됩니다",
+    "removedFile": {
+      "deleted": "{{name}} 님의 환자 파일 {{id}}이(가) 삭제되었습니다 · 새 파일에도 구매한 세션이 유지됩니다",
+      "askToReopen": "{{name}} 님의 환자 파일 {{id}}이(가) 삭제되었습니다 · 소유자나 관리자가 다시 열 수 있습니다 · 새 파일에도 구매한 세션이 유지됩니다",
+      "reopen": "파일 다시 열기",
+      "newFile": "새 파일",
+      "reopened": "환자 {{id}} 파일을 다시 열었습니다"
+    },
     "person": {
       "who": "누구의 파일인가요?",
       "someoneElse": "{{name}} · 이 휴대폰 번호의 다른 사람",
