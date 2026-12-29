@@ -9,7 +9,7 @@
 | Opened | 2026-12-29 |
 | Branch | fix/unsaved-forms-print-clock |
 | Baseline | none |
-| Status | implementing |
+| Status | frozen |
 | Summary | Five bugs (26 – 30): the page goes at once when the session ends, printed bills add up and large amounts keep a gap, times follow the picked clock and the clinic’s timezone |
 | Drop placed | 2026-12-29 |
 | Drop source | /tmp/claude-0/s/062687048797/scratchpad/drop |
@@ -23,3 +23,5 @@
 - 2026-12-29 · planning → ready-for-approval · — · Claude
 - 2026-12-29 · ready-for-approval → approved · — · Claude
 - 2026-12-29 · approved → implementing · — · Claude
+- 2026-12-29 · implementing → done · — · Claude
+- 2026-12-29 · done → frozen · — · Claude
