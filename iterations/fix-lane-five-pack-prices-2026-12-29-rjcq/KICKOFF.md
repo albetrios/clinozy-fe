@@ -44,6 +44,6 @@ The brief's criteria on the running app at 375 and 1440 px, each sale paid in fu
 
 | #   | Work item                                  | Kind       | Depends on | Skill/driver                  | Acceptance    | Assignee | Status |
 | --- | ------------------------------------------ | ---------- | ---------- | ----------------------------- | ------------- | -------- | ------ |
-| 1   | The sale's figures from the packs it draws | structural | —          | fe-code-structure             | A-1, A-3, A-4 | Claude   | open   |
-| 2   | The Rate cell with more than one price     | screen     | 1          | shadcn, web-design-guidelines | A-2, A-5      | Claude   | open   |
-| 3   | Replay, review and the Close gates         | gate       | 1, 2       | fe-pre-pr-sweep               | all criteria  | Claude   | open   |
+| 1   | The sale's figures from the packs it draws | structural | —          | fe-code-structure             | A-1, A-3, A-4 | Claude   | done   |
+| 2   | The Rate cell with more than one price     | screen     | 1          | shadcn, web-design-guidelines | A-2, A-5      | Claude   | done   |
+| 3   | Replay, review and the Close gates         | gate       | 1, 2       | fe-pre-pr-sweep               | all criteria  | Claude   | done   |
