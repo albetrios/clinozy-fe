@@ -113,7 +113,8 @@ function ProblemLine({
       id={id}
       role="alert"
       {...(ofList && { tabIndex: -1, 'data-problem': '' })}
-      className={cn('text-destructive text-xs outline-none', className)}
+      // Focused by Done, not by the keyboard alone: underlined, whatever moved the focus here.
+      className={cn('text-destructive text-xs focus:underline', className)}
     >
       {children}
     </p>

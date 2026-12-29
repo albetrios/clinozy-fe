@@ -608,6 +608,20 @@ describe('ContactEditor', () => {
     });
   });
 
+  it('shows the focus on a list’s own message', async () => {
+    const user = userEvent.setup();
+    const phones = Array.from({ length: 6 }, (_, at) => ({
+      digits: `982501124${at}`,
+      whatsapp: true,
+    }));
+    renderWithProviders(<Harness value={{ ...RHEA, phones }} />);
+    await user.click(await screen.findByTestId('contact-editor-done'));
+    const message = screen.getByText('At most 5 numbers · remove one');
+    await waitFor(() => expect(message).toHaveFocus());
+    expect(message).toHaveClass('focus:underline');
+    expect(message).not.toHaveClass('outline-none');
+  });
+
   it('copies the record’s ID from its chip', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
