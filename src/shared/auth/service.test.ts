@@ -127,6 +127,7 @@ describe('auth/service', () => {
   let silentRefresh: AuthServiceModule['silentRefresh'];
   let forceLogout: AuthServiceModule['forceLogout'];
   let handleCrossTabLogout: AuthServiceModule['handleCrossTabLogout'];
+  let isRevokePending: AuthServiceModule['isRevokePending'];
   let logout: AuthServiceModule['logout'];
   let refreshAccessToken: AuthServiceModule['refreshAccessToken'];
   let isRefreshUnanswered: AuthServiceModule['isRefreshUnanswered'];
@@ -139,6 +140,7 @@ describe('auth/service', () => {
     silentRefresh = mod.silentRefresh;
     forceLogout = mod.forceLogout;
     handleCrossTabLogout = mod.handleCrossTabLogout;
+    isRevokePending = mod.isRevokePending;
     logout = mod.logout;
     refreshAccessToken = mod.refreshAccessToken;
     isRefreshUnanswered = mod.isRefreshUnanswered;
@@ -929,6 +931,8 @@ describe('auth/service', () => {
         };
         const leaving = logout();
         expect(tokenWhenSent).toBe(VALID_TOKEN);
+        // Closed or reloaded now, the next start still ends the session.
+        expect(isRevokePending()).toBe(true);
         await new Promise((resolve) => setTimeout(resolve, 20));
         expect(revokes()).toBe(0);
         expect(getAccessToken()).toBe(VALID_TOKEN);

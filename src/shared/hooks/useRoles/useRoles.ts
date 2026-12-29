@@ -117,32 +117,72 @@ export function useUpdateRole(options?: WriteReportOptions) {
   });
 }
 
-/** One write to a role's codes: what it does to the list on screen, and the request. */
+/** One write to a role's codes: the whole set (`replace`), or the codes it gives and takes. */
 interface RolePermissionWrite {
-  /** The matrix and the catalog offer known codes only, so a list of known codes stays one. */
-  apply: <Code extends string>(codes: readonly Code[]) => Code[];
-  /** Whether this write decides `code`, whatever the ones before it did. */
-  decides: (code: string) => boolean;
-  /**
-   * The request; `null` when there is nothing left to ask for.
-   *
-   * @param later - The writes made after this one that go out beside it, in any order: what they
-   *   decide is theirs. None while the writes go one after the other.
-   */
-  send: (later: readonly RolePermissionWrite[]) => Promise<string[]> | null;
+  replace?: readonly string[];
+  add: readonly string[];
+  remove: readonly string[];
 }
 
 /** The writes of one role still on their way, over the list the server gave last. */
 interface RolePermissionQueue {
+  roleId: string;
   confirmed: readonly string[] | undefined;
   pending: RolePermissionWrite[];
   last: Promise<unknown>;
+  /** The request on its way, and the writes it carries. */
+  sent?: { writes: readonly RolePermissionWrite[]; answer: Promise<string[]> };
+  /** Lets the writes that wait for the one before them go on. */
+  releases: Set<() => void>;
 }
 
+/** The codes with the writes laid over them. The matrix offers known codes only, so they stay known. */
 const withWrites = <Code extends string>(
   codes: readonly Code[],
   writes: readonly RolePermissionWrite[],
-) => writes.reduce<Code[]>((shown, write) => write.apply(shown), [...codes]);
+) =>
+  writes.reduce<Code[]>(
+    (shown, { replace, add, remove }) => [
+      ...new Set([
+        ...((replace as readonly Code[] | undefined) ??
+          shown.filter((code) => !remove.includes(code))),
+        ...(add as readonly Code[]),
+      ]),
+    ],
+    [...codes],
+  );
+
+/** One request for writes made one after the other: of two that decide one code, the later wins. */
+function sendWrites(
+  roleId: string,
+  writes: readonly RolePermissionWrite[],
+): Promise<string[]> {
+  if (writes.some(({ replace }) => replace)) {
+    return orgApi.replaceRolePermissions(roleId, withWrites([], writes));
+  }
+  const isGiven = new Map<string, boolean>();
+  for (const { add, remove } of writes) {
+    for (const code of remove) isGiven.set(code, false);
+    for (const code of add) isGiven.set(code, true);
+  }
+  const codes = [...isGiven.keys()];
+  return orgApi.changeRolePermissions(roleId, {
+    add: codes.filter((code) => isGiven.get(code)),
+    remove: codes.filter((code) => !isGiven.get(code)),
+  });
+}
+
+/** Whether the outcome depends on which of the two is handled first. */
+function isOrderKept(
+  first: readonly RolePermissionWrite[],
+  second: readonly RolePermissionWrite[],
+): boolean {
+  if ([...first, ...second].some(({ replace }) => replace)) return true;
+  const decided = first.flatMap(({ add, remove }) => [...add, ...remove]);
+  return second.some(({ add, remove }) =>
+    [...add, ...remove].some((code) => decided.includes(code)),
+  );
+}
 
 /**
  * The queues of the roles with a write on its way, by the hash of the role's query key. Kept with
@@ -159,23 +199,30 @@ function queuesOf(client: QueryClient): Map<string, RolePermissionQueue> {
   return queues;
 }
 
-/** Releases of the writes that wait for the one before them. */
-const waiting = new Set<() => void>();
+/** Every queue with a write on its way, for the end of the session or of the clinic. */
+const openQueues = new Set<RolePermissionQueue>();
 
-/** Waits for the write before, or until {@link unsentWork}`.hurry` lets every write go at once. */
-async function waitForTurn(before: Promise<unknown>): Promise<{ isHurried: boolean }> {
-  let release: () => void = () => undefined;
-  const hurried = new Promise<{ isHurried: boolean }>((resolve) => {
-    release = () => resolve({ isHurried: true });
-  });
-  waiting.add(release);
-  const turn = await Promise.race([before.then(() => ({ isHurried: false })), hurried]);
-  waiting.delete(release);
-  return turn;
+/**
+ * Sends what still waits its turn as one request, beside the one on its way — or right after it
+ * where the two decide the same code.
+ */
+function hurryQueue(queue: RolePermissionQueue): void {
+  const { sent } = queue;
+  const writes = queue.pending.filter((write) => !sent?.writes.includes(write));
+  if (writes.length === 0) return;
+  const send = () => sendWrites(queue.roleId, writes);
+  const answer =
+    sent && isOrderKept(sent.writes, writes)
+      ? sent.answer.catch(() => undefined).then(send)
+      : send();
+  // Each write reports the refusal itself.
+  answer.catch(() => undefined);
+  queue.sent = { writes, answer };
+  for (const release of queue.releases) release();
 }
 
 unsentWork.hurry = () => {
-  for (const release of waiting) release();
+  for (const queue of openQueues) hurryQueue(queue);
 };
 
 /**
@@ -188,7 +235,8 @@ unsentWork.hurry = () => {
  * laid over it: a colleague's change appears with the next answer, and a refused write goes back
  * alone, whatever was ticked after it. The roles are read again once nothing is on its way. They
  * belong to the clinic and the session they were made in: a clinic switch and a sign-out send what
- * still waits its turn at once, and wait for the answers ({@link guardUnsentWork}).
+ * still waits its turn at once, as one request ({@link unsentWork}), and wait for the answers
+ * ({@link guardUnsentWork}).
  */
 export function useRolePermissionWrites(roleId: string | undefined) {
   const orgId = useOrganizationStore((s) => s.organizationId);
@@ -202,12 +250,15 @@ export function useRolePermissionWrites(roleId: string | undefined) {
     const queues = queuesOf(queryClient);
     const queryKey = orgQueryKeys.rolePermissions(orgId, roleId);
     const id = hashKey(queryKey);
-    const queue = queues.get(id) ?? {
+    const queue: RolePermissionQueue = queues.get(id) ?? {
+      roleId: roleId ?? '',
       confirmed: queryClient.getQueryData<string[]>(queryKey),
       pending: [],
       last: Promise.resolve(),
+      releases: new Set(),
     };
     queues.set(id, queue);
+    openQueues.add(queue);
     queue.pending.push(write);
     const show = () => {
       const { confirmed, pending } = queue;
@@ -221,19 +272,29 @@ export function useRolePermissionWrites(roleId: string | undefined) {
       show();
       if (queue.pending.length > 0) return;
       queues.delete(id);
+      openQueues.delete(queue);
       void queryClient.invalidateQueries({
         queryKey: orgQueryKeys.roles(orgId),
         // Another role's ticks still on their way: that role is read again when they are done.
         predicate: (query) => !queues.has(query.queryHash),
       });
     };
-    const sending = waitForTurn(queue.last).then(async ({ isHurried }) => {
+    const turn = new Promise<void>((resolve) => {
+      const release = () => {
+        queue.releases.delete(release);
+        resolve();
+      };
+      queue.releases.add(release);
+      void queue.last.then(release);
+    });
+    const sending = turn.then(async () => {
       try {
-        const later = isHurried
-          ? queue.pending.slice(queue.pending.indexOf(write) + 1)
-          : [];
-        queue.confirmed = (await write.send(later)) ?? queue.confirmed;
-        return [...(queue.confirmed ?? [])];
+        // Already sent with the others that waited, or a request of its own.
+        if (!queue.sent?.writes.includes(write)) {
+          queue.sent = { writes: [write], answer: sendWrites(queue.roleId, [write]) };
+        }
+        queue.confirmed = await queue.sent.answer;
+        return [...queue.confirmed];
       } finally {
         settle();
       }
@@ -244,35 +305,9 @@ export function useRolePermissionWrites(roleId: string | undefined) {
   };
 
   return {
-    change: (change: orgApi.RolePermissionChange) => {
-      mutate(
-        enqueue({
-          apply: <Code extends string>(codes: readonly Code[]) => [
-            ...new Set([
-              ...codes.filter((code) => !change.remove.includes(code)),
-              ...(change.add as readonly Code[]),
-            ]),
-          ],
-          decides: (code) => change.add.includes(code) || change.remove.includes(code),
-          send: (later) => {
-            const isOurs = (code: string) => !later.some((write) => write.decides(code));
-            const add = change.add.filter(isOurs);
-            const remove = change.remove.filter(isOurs);
-            if (add.length + remove.length === 0) return null;
-            return orgApi.changeRolePermissions(roleId ?? '', { add, remove });
-          },
-        }),
-      );
-    },
+    change: (change: orgApi.RolePermissionChange) => mutate(enqueue(change)),
     replace: (codes: readonly string[]) =>
-      mutateAsync(
-        enqueue({
-          apply: <Code extends string>() => [...codes] as Code[],
-          decides: () => true,
-          send: (later) =>
-            orgApi.replaceRolePermissions(roleId ?? '', withWrites(codes, later)),
-        }),
-      ),
+      mutateAsync(enqueue({ replace: codes, add: [], remove: [] })),
   };
 }
 

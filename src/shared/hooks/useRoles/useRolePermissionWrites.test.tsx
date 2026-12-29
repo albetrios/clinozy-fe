@@ -6,17 +6,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { unsentWork } from '@/shared/tenancy/unsent-work.ts';
 
-const { changeRolePermissions, getRolePermissions } = vi.hoisted(() => ({
-  changeRolePermissions: vi.fn(),
-  getRolePermissions: vi.fn(),
-}));
+const { changeRolePermissions, getRolePermissions, replaceRolePermissions, notify } =
+  vi.hoisted(() => ({
+    replaceRolePermissions: vi.fn(),
+    notify: { success: vi.fn(), error: vi.fn() },
+    changeRolePermissions: vi.fn(),
+    getRolePermissions: vi.fn(),
+  }));
 vi.mock('@/shared/api/organization-api.ts', () => ({
   changeRolePermissions,
   getRolePermissions,
+  replaceRolePermissions,
 }));
-vi.mock('@/shared/notify/index.ts', () => ({
-  notify: { success: vi.fn(), error: vi.fn() },
-}));
+vi.mock('@/shared/notify/index.ts', () => ({ notify }));
 
 import { useRolePermissions, useRolePermissionWrites } from './useRoles.ts';
 
@@ -97,17 +99,60 @@ describe('useRolePermissionWrites', () => {
 
     act(() => unsentWork.hurry?.());
 
-    // Two ticks of one box: only the last one goes, as they may now arrive in any order.
+    // One request beside the one on its way; of two ticks of one box, the last one counts.
     await waitFor(() =>
       expect(changeRolePermissions.mock.calls.map(([, change]) => change)).toEqual([
         { add: ['task:read'], remove: [] },
-        { add: [], remove: ['lead:read'] },
-        { add: [], remove: ['payment:read'] },
+        { add: [], remove: ['lead:read', 'payment:read'] },
       ]),
     );
     act(() => {
       for (const answer of answers) answer();
     });
     await waitFor(() => expect(result.current.codes).toEqual(['task:read']));
+  });
+
+  it('still waits for the request on its way where both decide the same box', async () => {
+    const { result } = visit();
+    await waitFor(() => expect(result.current.codes).toEqual(['payment:read']));
+    act(() => {
+      result.current.change({ add: ['task:read'], remove: [] });
+      result.current.change({ add: [], remove: ['task:read'] });
+    });
+    await waitFor(() => expect(answers).toHaveLength(1));
+
+    act(() => unsentWork.hurry?.());
+    await Promise.resolve();
+    expect(changeRolePermissions).toHaveBeenCalledTimes(1);
+
+    act(() => answers[0]?.());
+    await waitFor(() => expect(answers).toHaveLength(2));
+    act(() => answers[1]?.());
+    await waitFor(() => expect(result.current.codes).toEqual(['payment:read']));
+    expect(stored).toEqual(['payment:read']);
+  });
+
+  it('puts all of them back when the one request is refused, never a part in silence', async () => {
+    const { result } = visit();
+    await waitFor(() => expect(result.current.codes).toEqual(['payment:read']));
+    act(() => {
+      result.current.change({ add: ['task:read'], remove: [] });
+      result.current.change({ add: ['lead:read'], remove: [] });
+      result.current.replace(['chat:read']).catch(() => undefined);
+    });
+    await waitFor(() => expect(answers).toHaveLength(1));
+    replaceRolePermissions.mockRejectedValue(new Error('refused'));
+
+    act(() => unsentWork.hurry?.());
+    act(() => answers[0]?.());
+
+    // The copy after them decides everything: sent once the first tick is answered, and refused.
+    await waitFor(() =>
+      expect(replaceRolePermissions).toHaveBeenCalledExactlyOnceWith(ROLE, ['chat:read']),
+    );
+    await waitFor(() =>
+      expect(result.current.codes).toEqual(['payment:read', 'task:read']),
+    );
+    await waitFor(() => expect(notify.error).toHaveBeenCalled());
   });
 });

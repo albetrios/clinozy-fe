@@ -993,6 +993,8 @@ async function doLogout(reason: SessionEndReason): Promise<void> {
   // still in their queue, a message on its way. With none there is no wait at all.
   // Offline nothing can go out, so nothing is waited for. The screen is hidden meanwhile as it is
   // while the login screen loads: the desk may be unattended.
+  // Marked before the wait: a tab closed or reloaded meanwhile must not find the session again.
+  markRevokePending();
   unsentWork.hurry?.();
   const unanswered = [
     unsentWork.sendHeld?.(),
@@ -1003,7 +1005,6 @@ async function doLogout(reason: SessionEndReason): Promise<void> {
     await atMost(Promise.all(unanswered), HELD_WORK_WAIT_MS);
   }
   const token = getAccessToken();
-  markRevokePending();
   void revokeServerSession(token, { keepalive: true })
     .then((revoked) => {
       if (revoked) clearRevokePending();
