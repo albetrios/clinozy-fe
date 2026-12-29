@@ -34,10 +34,12 @@ import { useMedicineOptions } from './order-medicine.ts';
 import { OrderMedicineCell } from './OrderMedicineCell.tsx';
 import {
   emptyOrderLine,
+  lineAtGst,
   lineMoney,
   ORDER_NOTE_MAX,
   orderMoney,
   type PurchaseOrderFormValues,
+  switchedLines,
 } from './purchase-order-form.ts';
 import { useOrderQuickLine } from './use-order-quick-line.ts';
 
@@ -174,6 +176,7 @@ function useLineColumns(
           binding={row.bind('medicineId')}
           options={options}
           supplierId={supplierId}
+          gstInclusive={gstInclusive}
           openChild={openChild}
           disabled={!row.editable}
           onMedicine={(medicine) => {
@@ -181,6 +184,9 @@ function useLineColumns(
               shouldDirty: true,
             });
             form.setValue(`lines.${row.index}.rate`, medicine.rate, {
+              shouldDirty: true,
+            });
+            form.setValue(`lines.${row.index}.suggested`, medicine.suggested, {
               shouldDirty: true,
             });
             form.setValue(`lines.${row.index}.mrp`, medicine.mrp, {
@@ -220,6 +226,8 @@ function useLineColumns(
         <ItemsNumberCell
           {...row.bind('rate')}
           money
+          // Typed is no longer filled in, also when it is the same number
+          onTyped={() => form.setValue(`lines.${row.index}.suggested`, null)}
           placeholder={t(K.rate)}
           readOnly={!row.editable}
         />
@@ -252,6 +260,18 @@ function useLineColumns(
           plain
           placeholder={t(K.gst)}
           disabled={!row.editable}
+          // A filled-in rate keeps its cost at the new percent; a typed one stays
+          onPick={(option) => {
+            const line = lineAtGst(
+              form.getValues(`lines.${row.index}`),
+              option?.key ?? '',
+              gstInclusive,
+            );
+            form.setValue(`lines.${row.index}.rate`, line.rate, { shouldDirty: true });
+            form.setValue(`lines.${row.index}.suggested`, line.suggested, {
+              shouldDirty: true,
+            });
+          }}
         />
       ),
     },
@@ -277,7 +297,8 @@ function useLineColumns(
  * name for the save to add, "New medicine · “q”" opens it in full on top), its
  * quantity, the free units, the purchase rate (required once a medicine is
  * picked), its GST rate and the amount — "+ Add medicine" and the total; under them "Rates
- * include GST" (one switch for the order) and "Taxable ₹x · GST ₹y".
+ * include GST" (one switch for the order: a filled-in rate keeps its cost, a typed one stays) and
+ * "Taxable ₹x · GST ₹y".
  */
 export function ItemsFields(props: OrderFieldsProps) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
@@ -289,13 +310,14 @@ export function ItemsFields(props: OrderFieldsProps) {
   const supplierName = useSupplierCatalogue().data?.find(
     (row) => row.id === supplierId,
   )?.name;
-  const options = useMedicineOptions(supplierId, supplierName);
+  const options = useMedicineOptions(supplierId, supplierName, gstInclusive);
   const quickLine = useOrderQuickLine({
     form: props.form,
     options,
     lines,
     supplierId,
     supplierName,
+    gstInclusive,
     testId: props.testId,
   });
   const columns = useLineColumns(props, supplierId, options, gstInclusive);
@@ -322,7 +344,14 @@ export function ItemsFields(props: OrderFieldsProps) {
             <DrawerToggle
               aria-label={t(K.ratesIncludeGst)}
               checked={control.value}
-              onCheckedChange={control.onChange}
+              onCheckedChange={(inclusive) => {
+                control.onChange(inclusive);
+                props.form.setValue(
+                  'lines',
+                  switchedLines(props.form.getValues('lines'), inclusive),
+                  { shouldDirty: true },
+                );
+              }}
               onLabel={t(K.ratesIncludeGst)}
               offLabel={t(K.gstOnTop)}
               disabled={props.readOnly}

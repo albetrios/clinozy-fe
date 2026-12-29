@@ -467,6 +467,8 @@ describe('PurchaseOrderDrawer (medical.md:254–267)', () => {
     expect(totals).toHaveTextContent('Taxable ₹3,782.14 · GST ₹453.86');
     await user.click(within(drawer).getByTestId(`${D}-gst-inclusive`));
     expect(totals).toHaveTextContent('Taxable ₹4,236 · GST ₹508.32');
+    // A saved rate counts as typed: it stays.
+    expect(within(drawer).getByTestId(`${D}-lines-rate`)).toHaveValue('423.6');
     await user.click(within(drawer).getByTestId(`${D}-gst-inclusive`));
     await user.click(within(drawer).getByTestId(`${D}-step-order-trigger`));
     await user.click(within(drawer).getByTestId(`${D}-delete`));
@@ -558,5 +560,214 @@ describe('PurchaseOrderDrawer (medical.md:254–267)', () => {
       <PurchaseOrderDrawer mode="edit" order={undefined} open onClose={vi.fn()} />,
     );
     expect(await screen.findByTestId(`${D}-skeleton`)).toBeInTheDocument();
+  });
+
+  /** Azelan at 18 % GST: ₹118 a pack with it from Akshar Medicines, ₹110 from K R Medical Agency. */
+  const GST_MEDICINE = medicineRow({
+    id: 'med_azelan000000000000000',
+    name: 'Azelan 20% Cream',
+    gstPct: 18,
+    stock: 14,
+    maxStock: 100,
+    unitsPerPack: 10,
+    stockLevel: 'low',
+    supplierRates: [akshar(118), kr(110)],
+    bestRate: { supplierId: KR_ID, supplierName: 'K R Medical Agency', rate: 110 },
+  });
+
+  /** A new order on its Items step, the store holding `GST_MEDICINE` and whole-pack Arganlif. */
+  const openItems = async (user: ReturnType<typeof setup>) => {
+    vi.mocked(fetchAllMedicines).mockResolvedValue(
+      [GST_MEDICINE, CATALOGUE[2]].flatMap((row) => row ?? []),
+    );
+    renderMedicalDrawer(<PurchaseOrderDrawer mode="create" open onClose={vi.fn()} />);
+    await waitFor(() =>
+      expect(screen.getByTestId(`${D}-supplier`)).toHaveTextContent('Akshar Medicines'),
+    );
+    const drawer = screen.getByTestId(D);
+    await user.click(within(drawer).getByTestId(`${D}-step-items-trigger`));
+    const line = await within(drawer).findByTestId(`${D}-quick-line-input`);
+    return {
+      drawer,
+      line,
+      gstSwitch: within(drawer).getByTestId(`${D}-gst-inclusive`),
+      rates: () =>
+        within(drawer)
+          .getAllByTestId(`${D}-lines-rate`)
+          .map((cell) => (cell as HTMLInputElement).value),
+      totals: () => within(drawer).getByTestId(`${D}-gst-totals`),
+      summary: () => screen.getByTestId(`${D}-summary`),
+    };
+  };
+
+  // fix-medicine-stock-returns, bug 7: ₹118 with GST read as ₹118 + 18 % once GST went on top.
+  it('keeps a filled-in rate’s cost when "Rates include GST" moves, a typed one as typed', async () => {
+    const user = setup();
+    const { line, gstSwitch, rates, totals, summary } = await openItems(user);
+    await user.type(line, 'azel 10{Enter}');
+    expect(rates()).toEqual(['118']);
+    expect(summary()).toHaveTextContent('₹1,180');
+    await user.click(gstSwitch);
+    expect(rates()).toEqual(['100']);
+    expect(totals()).toHaveTextContent('Taxable ₹1,000 · GST ₹180');
+    expect(summary()).toHaveTextContent('₹1,180');
+    await user.click(gstSwitch);
+    expect(rates()).toEqual(['118']);
+    expect(totals()).toHaveTextContent('Taxable ₹1,000 · GST ₹180');
+
+    // "@100" is typed: it stays ₹100, its GST on top.
+    await user.type(line, 'arganlif 10 @100{Enter}');
+    await user.click(gstSwitch);
+    expect(rates()).toEqual(['100', '100']);
+    // 1,180 + 10 × 100 + 12 %.
+    expect(summary()).toHaveTextContent('₹2,300');
+    await user.click(gstSwitch);
+    expect(rates()).toEqual(['118', '100']);
+
+    // Typed over the filled-in one: the desk's from then on.
+    const [first] = screen.getAllByTestId(`${D}-lines-rate`);
+    if (!first) throw new Error('expected a rate cell');
+    await user.clear(first);
+    await user.type(first, '90');
+    await user.click(gstSwitch);
+    expect(rates()).toEqual(['90', '100']);
+  });
+
+  it('keeps a rate typed as the very number that was filled in', async () => {
+    const user = setup();
+    const { line, gstSwitch, rates } = await openItems(user);
+    await user.type(line, 'azel 10{Enter}');
+    const rate = screen.getByTestId(`${D}-lines-rate`);
+    await user.clear(rate);
+    await user.type(rate, '118');
+    await user.click(gstSwitch);
+    expect(rates()).toEqual(['118']);
+  });
+
+  it('with GST on top, the picker, the quick line, a chip, Browse and Reorder fill the rate without it', async () => {
+    const user = setup();
+    const { drawer, line, gstSwitch, rates, summary } = await openItems(user);
+    await user.click(gstSwitch);
+
+    await user.type(line, 'azel 10{Enter}');
+    expect(rates()).toEqual(['100']);
+    expect(summary()).toHaveTextContent('₹1,180');
+
+    // A chip: Arganlif's best, ₹677 with 12 % GST.
+    await user.click(within(drawer).getByRole('button', { name: /Arganlif.* · 2 left/ }));
+    expect(rates()).toEqual(['100', '604.46']);
+
+    // Reorder: both again, at the same rates.
+    await user.click(within(drawer).getByTestId(`${D}-quick-fill-reorder`));
+    await waitFor(() => expect(rates()).toEqual(['100', '604.46']));
+
+    // A typed name, for the picker to replace.
+    await user.click(within(drawer).getByTestId(`${D}-quick-line-browse`));
+    const panel = await screen.findByTestId(`${D}-quick-line-browse-panel`);
+    await user.type(
+      within(panel).getByTestId(`${D}-quick-line-browse-new`),
+      'Azel cream{Enter}',
+    );
+    await waitFor(() => expect(rates()).toEqual(['100', '604.46', '']));
+
+    // The picker: the typed line's medicine changed to Azelan, its option priced the same way.
+    const cell = within(drawer).getAllByTestId(`${D}-lines-medicine`)[2] as HTMLElement;
+    await user.click(cell);
+    const option = await screen.findByRole('option', { name: /Azelan 20% Cream/ });
+    expect(option).toHaveTextContent('₹100');
+    expect(option).toHaveTextContent('1 pack + 4 in stock');
+    await user.click(option);
+    await waitFor(() => expect(rates()).toEqual(['100', '604.46', '100']));
+    // Filled in by the picker, so it follows the switch too.
+    await user.click(gstSwitch);
+    expect(rates()).toEqual(['118', '677', '118']);
+  });
+
+  it.each(['the percent, then the switch', 'the switch, then the percent'])(
+    'keeps a filled-in rate’s cost whichever moves first: %s',
+    async (order) => {
+      const user = setup();
+      const { drawer, line, gstSwitch, rates, totals, summary } = await openItems(user);
+      const pickGst = async (row: number, name: string) => {
+        const cell = within(drawer).getAllByTestId(`${D}-lines-gst`)[row];
+        if (!cell) throw new Error('expected a GST cell');
+        await user.click(cell);
+        await user.click(await screen.findByRole('option', { name }));
+      };
+      await user.type(line, 'azel 10{Enter}');
+      if (order.startsWith('the percent')) {
+        await pickGst(0, '5%');
+        expect(rates()).toEqual(['118']);
+        await user.click(gstSwitch);
+      } else {
+        await user.click(gstSwitch);
+        expect(rates()).toEqual(['100']);
+        await pickGst(0, '5%');
+      }
+      // ₹118 ÷ 1.05 in whole paise: ten packs come to ₹1,179.99.
+      expect(rates()).toEqual(['112.38']);
+      expect(totals()).toHaveTextContent('Taxable ₹1,123.80 · GST ₹56.19');
+      expect(summary()).toHaveTextContent('₹1,179.99');
+
+      await pickGst(0, '18%');
+      expect(rates()).toEqual(['100']);
+      expect(summary()).toHaveTextContent('₹1,180');
+
+      // A typed rate stays through both.
+      await user.type(line, 'arganlif 10 @100{Enter}');
+      await pickGst(1, '5%');
+      expect(rates()).toEqual(['100', '100']);
+      await user.click(gstSwitch);
+      expect(rates()).toEqual(['118', '100']);
+    },
+  );
+
+  it('Browse’s tile fills the rate by the switch too', async () => {
+    const user = setup();
+    const { drawer, gstSwitch, rates } = await openItems(user);
+    await user.click(gstSwitch);
+    await user.click(within(drawer).getByTestId(`${D}-quick-line-browse`));
+    const panel = await screen.findByTestId(`${D}-quick-line-browse-panel`);
+    const [tile] = within(panel).getAllByTestId(`${D}-quick-line-browse-tile`);
+    if (!tile) throw new Error('expected a tile');
+    expect(tile).toHaveTextContent('Azelan 20% Cream');
+    await user.click(within(tile).queryAllByRole('button')[0] ?? tile);
+    await waitFor(() => expect(rates()).toEqual(['100']));
+  });
+
+  it('asks before closing once the switch moved, and not once it is back where it was', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(
+      <PurchaseOrderDrawer
+        mode="create"
+        open
+        prefill={{ reorder: 'low' }}
+        onClose={onClose}
+      />,
+    );
+    const gstSwitch = await screen.findByTestId(`${D}-gst-inclusive`);
+    // 8 × ₹677 + 8 × ₹240 + 10 × ₹310.
+    expect(screen.getByTestId(`${D}-summary`)).toHaveTextContent('₹10,436');
+    await user.click(gstSwitch);
+    await user.click(screen.getByTestId(`${D}-close`));
+    const prompt = await screen.findByRole('alertdialog');
+    expect(prompt).toHaveTextContent('Discard changes?');
+    expect(onClose).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    await user.click(gstSwitch);
+    expect(screen.getByTestId(`${D}-summary`)).toHaveTextContent('₹10,436');
+    await user.click(screen.getByTestId(`${D}-close`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('names what is left of a low medicine sold loose in packs and loose units', async () => {
+    const user = setup();
+    const { drawer } = await openItems(user);
+    const chips = within(drawer).getByTestId(`${D}-quick-line-frequent`);
+    expect(chips).toHaveTextContent('Azelan 20% Cream · 1 pack + 4 left');
+    expect(chips).toHaveTextContent('Arganlif Hair Serum 50 ml · 2 left');
   });
 });

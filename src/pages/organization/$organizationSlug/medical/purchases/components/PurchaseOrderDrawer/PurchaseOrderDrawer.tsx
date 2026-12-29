@@ -265,7 +265,8 @@ function useInitialForm(
   if (order) return orderFormOf(order);
   if (prefill?.reorder === 'low') {
     const supplierId = reorderSupplier(medicines) ?? suppliers[0]?.id ?? null;
-    return newOrderForm(supplierId, reorderLines(medicines, supplierId));
+    const form = newOrderForm(supplierId);
+    return { ...form, lines: reorderLines(medicines, supplierId, form.gstInclusive) };
   }
   // Prefilled with the first supplier (`medical.md:258`).
   return newOrderForm(prefill?.supplierId ?? suppliers[0]?.id ?? null);
@@ -332,7 +333,11 @@ function OrderSession({
             onSelect: () => {
               form.setValue(
                 'lines',
-                reorderLines(medicines, form.getValues('supplierId')),
+                reorderLines(
+                  medicines,
+                  form.getValues('supplierId'),
+                  form.getValues('gstInclusive'),
+                ),
                 {
                   shouldDirty: true,
                 },
@@ -383,8 +388,8 @@ function OrderSession({
  * on top), Invoice no., Order date — then "Items": each medicine, its qty, free
  * units and purchase rate, with the amount and the total. "⚡ Reorder low
  * stock" fills every medicine at or below its reorder level up to its fill-up
- * level at the supplier's rate (`?reorder=low` opens on it, at the supplier
- * most of them buy from). An Ordered order edits here, with the red "Cancel
+ * level at the supplier's rate — with its GST, or without it once GST goes on
+ * top (`?reorder=low` opens on it, at the supplier most of them buy from). An Ordered order edits here, with the red "Cancel
  * order" (Admin); received and paid orders open their view instead.
  */
 export function PurchaseOrderDrawer(props: PurchaseOrderDrawerProps) {

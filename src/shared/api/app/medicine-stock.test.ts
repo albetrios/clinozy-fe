@@ -20,7 +20,7 @@ import {
   reorderPacks,
   reorderQuantity,
   stockFillPercent,
-  unitRatePaise,
+  unitsCostPaise,
   withTakes,
 } from './medicine-stock.ts';
 
@@ -146,9 +146,12 @@ describe('margin', () => {
     expect(reorderPacks(2, 10, 1)).toBe(8);
   });
 
-  it('prices one unit at the pack rate over its units, to the paisa', () => {
-    expect(unitRatePaise(9_000, 10)).toBe(900);
-    expect(unitRatePaise(12_555, 10)).toBe(1_256);
-    expect(unitRatePaise(12_300, 1)).toBe(12_300);
+  it('prices units at their share of the pack rate, rounded once', () => {
+    expect(unitsCostPaise(1, 9_000, 10)).toBe(900);
+    expect(unitsCostPaise(1, 12_555, 10)).toBe(1_256);
+    expect(unitsCostPaise(6, 12_555, 10)).toBe(7_533);
+    expect(unitsCostPaise(150, 11_800, 15)).toBe(118_000);
+    expect(unitsCostPaise(3, 10_000, 3)).toBe(10_000);
+    expect(unitsCostPaise(2, 12_300, 1)).toBe(24_600);
   });
 });

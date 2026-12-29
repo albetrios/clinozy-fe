@@ -231,6 +231,8 @@ export const MEDICAL_DRAWER_KEYS = {
       otherMedicines: 'drawers.purchaseOrder.fields.otherMedicines',
       /** "8 in stock · ALVI". */
       inStock: 'drawers.purchaseOrder.fields.inStock',
+      /** A loose-selling medicine's: "6 packs + 4 in stock · ALVI". */
+      inStockLoose: 'drawers.purchaseOrder.fields.inStockLoose',
       /** "Out of stock · DERM". */
       outOfStock: 'drawers.purchaseOrder.fields.outOfStock',
       addMedicine: 'drawers.purchaseOrder.fields.addMedicine',
@@ -459,6 +461,9 @@ export const MEDICAL_DRAWER_KEYS = {
     /** "of 3". */
     of: 'drawers.expiring.of',
     creditNote: 'drawers.expiring.creditNote',
+    /** Asked when neither the batch nor the supplier has a price: "Price of one pack, with GST". */
+    packPrice: 'drawers.expiring.packPrice',
+    enterPackPrice: 'drawers.expiring.enterPackPrice',
     badges: {
       /** "Credit ₹369". */
       credit: 'drawers.expiring.badges.credit',

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { MoneyCell, TextCell, TonePill } from '@/shared/components/Cells/index.ts';
 import type { DataTableFeatures } from '@/shared/components/DataTable/index.ts';
+import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 
 import { MEDICAL_KEYS, MEDICAL_NS } from '../../../medical.constants.ts';
@@ -17,7 +18,7 @@ export const SUPPLIER_CREDIT_STATE_TONES = { open: 'butter', adjusted: 'sage' } 
 
 /**
  * Medical › Credits' "From suppliers" columns (clinozy-be MD34): Credit (the medicine over its
- * batch) · Supplier · Packs · Amount · Adjusted (what is set off against the supplier's orders) ·
+ * batch) · Supplier · Packs ("2 packs", "2 packs + 5" for a medicine sold loose) · Amount · Adjusted (what is set off against the supplier's orders) ·
  * State · Since. Money in rupees, as the API sends it; newest first — the API's one order.
  */
 export function useSupplierCreditColumns(): ColumnDef<
@@ -27,8 +28,12 @@ export function useSupplierCreditColumns(): ColumnDef<
   const { t } = useTranslation(MEDICAL_NS);
   const formatRupees = useRupeeFormat();
   const dates = useMedicalDates();
+  const units = useMedicineUnits();
   const keys = MEDICAL_KEYS.credits;
   const noValue = t(MEDICAL_KEYS.table.noValue);
+  // The cell, the folded line and an exported file read the same words.
+  const packs = ({ qty, unitsPerPack }: SupplierCreditRow) =>
+    units.packs(qty, unitsPerPack) ?? t(keys.packs, { count: qty });
   return [
     {
       id: 'credit',
@@ -60,12 +65,13 @@ export function useSupplierCreditColumns(): ColumnDef<
       enableSorting: false,
       cell: ({ row }) => (
         <span className="text-muted-foreground-strong truncate">
-          {t(keys.packs, { count: row.original.qty })}
+          {packs(row.original)}
         </span>
       ),
       meta: {
-        track: '90px',
-        foldValue: (original) => t(keys.packs, { count: rowOf(original).qty }),
+        // Wide enough for "12 packs + 5".
+        track: '130px',
+        foldValue: (original) => packs(rowOf(original)),
       },
     },
     {

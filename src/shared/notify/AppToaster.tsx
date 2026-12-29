@@ -29,6 +29,18 @@ const STACK_WIDTH = { '--width': '20rem' } as CSSProperties;
 
 type Pending = ReturnType<typeof notificationBridge.getSnapshot>['pending'];
 
+/**
+ * Keeps a press on the immediate host from the document, where an open drawer listens for outside
+ * presses: the layer branch that exempts the toasts comes with the renderer, which a slow or lost
+ * connection holds back.
+ */
+function keepPressesIn(host: HTMLElement | null) {
+  if (!host) return;
+  const keep = (event: Event) => event.stopPropagation();
+  host.addEventListener('pointerdown', keep);
+  return () => host.removeEventListener('pointerdown', keep);
+}
+
 /** The immediate host: queued toasts, shown with their real actions until Sonner is ready. */
 function PendingToasts({
   pending,
@@ -39,6 +51,7 @@ function PendingToasts({
 }) {
   return (
     <section
+      ref={keepPressesIn}
       data-sonner-toaster
       className={`z-toast pointer-events-none fixed flex w-[calc(100vw-1.5rem)] flex-col gap-2.5 sm:w-[min(100vw-2rem,20rem)] ${PENDING_BOTTOM} start-1/2 -translate-x-1/2 rtl:translate-x-1/2`}
     >
@@ -76,7 +89,8 @@ function PendingToasts({
  * The toasts are the top layer: above every drawer, sheet and dialog (Sonner's
  * own `z-index`, matched by the immediate host), and — once the renderer is
  * loaded — inside its layer branch, so a press on a toast ("Undo", "Retry", a
- * swipe) never dismisses the open drawer underneath as an outside press.
+ * swipe) never dismisses the open drawer underneath as an outside press; until
+ * then the immediate host keeps its presses to itself.
  */
 export function AppToaster() {
   const { t } = useTranslation(ERRORS_NS);

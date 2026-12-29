@@ -195,7 +195,7 @@ export function MedicinesPage() {
     const actions: DataTableRowAction[] = [];
     const expiring =
       row.nearest !== null && row.nearest.daysLeft <= EXPIRY_ACTIONS_WITHIN;
-    if (canEdit && expiring && row.stock > 0 && row.supplierRates.length > 0) {
+    if (canEdit && expiring && row.stock > 0) {
       actions.push({
         id: 'return-expiring',
         label: t(keys.returnExpiring),

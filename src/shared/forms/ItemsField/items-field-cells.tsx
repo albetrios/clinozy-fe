@@ -227,7 +227,10 @@ export type ItemsNumberCellProps<TForm extends FieldValues> = ItemsCellBinding<T
   Omit<
     ItemsNumberInputProps,
     'value' | 'onValueChange' | 'onBlur' | 'ref' | 'label' | 'testId'
-  >;
+  > & {
+    /** The user typed in the field — also when they typed the number that was there. */
+    onTyped?: () => void;
+  };
 
 /**
  * A number field of a row (H:3811): Rate, Disc %, Amount, a batch's Qty. The
@@ -239,6 +242,7 @@ export function ItemsNumberCell<TForm extends FieldValues>({
   label,
   testId,
   error,
+  onTyped,
   ...shape
 }: ItemsNumberCellProps<TForm>) {
   const {
@@ -256,6 +260,7 @@ export function ItemsNumberCell<TForm extends FieldValues>({
       onValueChange={(next) => {
         stored.edit();
         onChange(next);
+        onTyped?.();
       }}
       onBlur={onBlur}
       error={error ?? stored.message}

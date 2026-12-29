@@ -614,7 +614,8 @@
         "gstRate": "{{value}}%",
         "ratesIncludeGst": "단가에 GST 포함",
         "gstOnTop": "GST 별도",
-        "gstTotals": "과세 금액 {{taxable}} · GST {{gst}}"
+        "gstTotals": "과세 금액 {{taxable}} · GST {{gst}}",
+        "inStockLoose": "재고 {{stock}} · {{maker}}"
       },
       "quickFill": {
         "reorder": "재고 부족 재주문"
@@ -749,7 +750,9 @@
       "summary": "크레딧으로 {{supplier}}에 대한 미지급금이 줄어듭니다",
       "save": "반품하고 크레딧 받기",
       "saved": "{{count}}개 반품 · {{supplier}}에서 {{amount}} 크레딧",
-      "quantityUnits": "수량(단위)"
+      "quantityUnits": "수량(단위)",
+      "packPrice": "한 팩의 가격(GST 포함)",
+      "enterPackPrice": "한 팩의 가격을 입력하세요"
     },
     "prescriptions": {
       "sub": "처방 {{rx}} · {{date}} · {{medicines}}"
