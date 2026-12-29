@@ -7,7 +7,7 @@ import i18n from '@/lib/i18n/i18n.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { LedgerRow } from '@/shared/api/app/payments-contracts.ts';
 import { APP_NS } from '@/shared/app/app.constants.ts';
-import { fsi } from '@/tests/utils/bidi-marks.ts';
+import { fsi, lri } from '@/tests/utils/bidi-marks.ts';
 import { ledgerRow } from '@/tests/utils/payments-doubles.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
@@ -152,7 +152,7 @@ describe('the ledger’s wording (payments.md:29)', () => {
           billNo: '1631',
         },
       }),
-    ).toBe('Medical PO #431 · bill 1631');
+    ).toBe(`Medical PO #431 · bill ${lri('1631')}`);
     expect(
       sub({
         ...bill,
@@ -163,7 +163,7 @@ describe('the ledger’s wording (payments.md:29)', () => {
           billNo: 'MS-88',
         },
       }),
-    ).toBe('Stock PO #16 · bill MS-88');
+    ).toBe(`Stock PO #16 · bill ${lri('MS-88')}`);
     // Money back from a pending credit.
     expect(
       sub({

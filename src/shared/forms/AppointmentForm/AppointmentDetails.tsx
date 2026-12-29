@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
@@ -8,6 +9,7 @@ import {
   type AppointmentTreatment,
   offeringNamed,
 } from '@/shared/api/app/appointments-contracts.ts';
+import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import type { ConsultationPromise } from '@/shared/api/app/visit-consultation.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { APPOINTMENT_TYPE_TONES, serviceTone } from '@/shared/app/appointment-display.ts';
@@ -55,6 +57,8 @@ const commonKey = (label: string) => `common:${label}`;
 export interface AppointmentDetailsProps {
   draft: AppointmentDraft;
   onChange: (change: AppointmentFormChange) => void;
+  /** The open branches a saved booking can move to; none, and there is no Branch field. */
+  branches?: readonly BranchOption[];
   staff: readonly AppointmentStaff[];
   /** The clinic's active treatments ("From offerings"). */
   treatments: readonly AppointmentTreatment[];
@@ -180,6 +184,54 @@ function TreatmentField({
 }
 
 /**
+ * Branch — on a saved booking, or its copy, with another branch to go to (Round 1 bug 30: a branch
+ * closes once its visits are moved or cancelled). A booking at a closed branch says so. A pick
+ * clears the time: the slots are the new branch's.
+ */
+function BranchField({
+  draft,
+  onChange,
+  branches,
+  disabled,
+}: Pick<AppointmentDetailsProps, 'draft' | 'onChange' | 'disabled'> & {
+  branches: readonly BranchOption[];
+}) {
+  const { t } = useTranslation(APPOINTMENT_FORM_NS);
+  const closed = !branches.some((branch) => branch.id === draft.branchId);
+  const hintId = useId();
+  return (
+    <StepField label={t(K.branch)} align="picker">
+      <Picker
+        label={t(K.branch)}
+        placeholder={closed ? t(K.branchClosed) : t(K.pickBranch)}
+        minWidth={260}
+        options={branches.map((branch) => ({
+          key: branch.id,
+          label: branch.name,
+          tone: branch.tone,
+        }))}
+        value={closed ? null : draft.branchId}
+        disabled={disabled}
+        onChange={(key) => {
+          if (key) onChange({ kind: 'branch', branchId: key });
+        }}
+        testId={IDS.branch}
+        aria-describedby={closed ? hintId : undefined}
+        className="max-w-95"
+      />
+      {closed ? (
+        <span
+          id={hintId}
+          className="text-caption text-tone-butter-foreground mt-1.5 block"
+        >
+          {t(K.branchClosedHint)}
+        </span>
+      ) : null}
+    </StepField>
+  );
+}
+
+/**
  * "Pick a doctor" (H:2770): the team — the API names no doctor role and no roles on the picker
  * (M41); a pick clears the time.
  */
@@ -254,12 +306,14 @@ function DoctorField({
 
 /**
  * Step 1 · Appointment (H:2764–2773; `appointments.md:71–77`): Type — and its
- * Treatment — Doctor, Length (in the service's tone), Reason and Notes. Each
- * row's 88px label stacks above its control in a narrow form.
+ * Treatment — Branch (a saved booking that can move to another), Doctor, Length (in the
+ * service's tone), Reason and Notes. Each row's 88px label stacks above its control in a narrow
+ * form.
  */
 export function AppointmentDetails({
   draft,
   onChange,
+  branches = [],
   staff,
   treatments,
   consultationPromise,
@@ -281,6 +335,14 @@ export function AppointmentDetails({
           draft={draft}
           onChange={onChange}
           treatments={treatments}
+          disabled={disabled}
+        />
+      ) : null}
+      {branches.length > 0 ? (
+        <BranchField
+          draft={draft}
+          onChange={onChange}
+          branches={branches}
           disabled={disabled}
         />
       ) : null}

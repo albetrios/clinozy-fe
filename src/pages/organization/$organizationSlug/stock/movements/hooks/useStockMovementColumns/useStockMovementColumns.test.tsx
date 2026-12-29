@@ -7,6 +7,7 @@ import { axe } from 'vitest-axe';
 
 import i18n from '@/lib/i18n/i18n.ts';
 import type { DataTableFeatures } from '@/shared/components/DataTable/index.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 import { stockMovementRow, TEST_STOCK_PURCHASE_ID } from '@/tests/utils/stock-doubles.ts';
 
 import type { StockMovementRow } from '../../../shared/stock-contracts.ts';
@@ -154,7 +155,7 @@ describe('useStockMovementColumns', () => {
     const billed = renderCell(column('party').cell, receipt('INV-221'));
     const link = screen.getByTestId('stock-movements-purchase');
     expect(link).toHaveTextContent(
-      word(STOCK_KEYS.movements.purchaseBill, { seq: 16, billNo: 'INV-221' }),
+      word(STOCK_KEYS.movements.purchaseBill, { seq: 16, billNo: lri('INV-221') }),
     );
     await user.click(link);
     expect(onOpenPurchase).toHaveBeenCalledWith(TEST_STOCK_PURCHASE_ID);

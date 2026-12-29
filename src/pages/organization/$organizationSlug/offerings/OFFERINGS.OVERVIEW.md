@@ -25,7 +25,7 @@ header's branch with `effectivePrice` (`src/shared/api/app/offerings-pricing.ts`
 the offers the server calls `live` count, and a floor the member cannot see (`min_price` null) clamps
 nothing. A product's Duration reads "—". The Filters sections are built from the values the rows show — a
 column gets one with 2–10 values, fewer than the rows (`offerings.md:187`) — then Created. A first read
-that fails shows the error in place with Retry (`RetryError`); a later one keeps the last copy and toasts
+that fails says why inside the table, with "Try again" (`RetryError`); a later one keeps the last copy and toasts
 "Retry" (`useListLoadError`). Delete is the reason confirm (`DELETE /app/offerings/:offering_id?reason=&note=`, 204) with the toast's Undo (`POST …/restore`). No one is named as the last to save a row: the API keeps no
 saver (G10), so Updated shows the time alone.
 

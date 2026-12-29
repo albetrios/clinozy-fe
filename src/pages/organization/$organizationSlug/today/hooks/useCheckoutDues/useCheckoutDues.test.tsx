@@ -23,11 +23,8 @@ const member = vi.hoisted(() => ({ reads: true, branches: [] as string[] }));
 vi.mock('@/shared/hooks/usePaymentAccess/index.ts', () => ({
   usePaymentAccess: () => ({ canRead: member.reads }),
 }));
-vi.mock('@/shared/hooks/usePreferences/index.ts', () => ({
-  usePreferences: () => ({
-    preferences: { branchFilter: member.branches },
-    isPending: false,
-  }),
+vi.mock('@/shared/hooks/useBranchFilter/index.ts', () => ({
+  useBranchFilter: () => ({ branchIds: member.branches, isPending: false }),
 }));
 
 const TODAY = '2026-10-10';

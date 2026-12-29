@@ -23,6 +23,7 @@ import type {
   InvoiceSaveResult,
 } from '@/shared/api/app/invoices-contracts.ts';
 import { taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
+import { isClientRefusal } from '@/shared/errors/HttpError.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import type { CrudMutationOptions } from '@/shared/hooks/useCreate/index.ts';
@@ -125,6 +126,8 @@ export function useInvoicePreview(
     enabled: input !== null && organizationId !== null,
     placeholderData: keepPreviousData,
     notifyOnError: false,
+    // A read, sent as a POST — which the fetch client never repeats: asked again here.
+    retry: (failures, error) => failures < 2 && !isClientRefusal(error),
   });
 }
 

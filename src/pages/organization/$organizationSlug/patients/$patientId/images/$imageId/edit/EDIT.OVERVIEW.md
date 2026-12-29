@@ -6,7 +6,8 @@ KICKOFF §6.6 Drawers) — the 560px drawer over the Photos section, keeping its
 
 Gated by the file layout; Photo details needs `patient:update` — without it the drawer reads only
 (it opens once access has answered). A photo the API does not answer says "Photo not found · it
-may have been deleted" and goes back to Photos.
+may have been deleted" and goes back to Photos; one that could not be read says why in the drawer,
+with "Try again".
 Registered in `src/app/routes/routeTree.tsx` beside the viewer under the Photos route, through
 the file's one lazy module (`../../../patient-id.sections.ts`).
 

@@ -158,11 +158,12 @@ function rxSheetClinicQuery(
 }
 
 /** The printed sheet's clinic — its name and specialties — and the branch's phone and GSTIN. */
-export function useRxSheetClinic(branchId: string | null) {
+export function useRxSheetClinic(branchId: string | null, { notifyOnError = true } = {}) {
   const organizationId = useOrganizationId();
   const { resolved, readsBranch } = usePrescriptionAccess();
   return useAppQuery({
     ...rxSheetClinicQuery(organizationId, branchId, readsBranch),
+    notifyOnError,
     enabled: resolved && organizationId !== null,
   });
 }

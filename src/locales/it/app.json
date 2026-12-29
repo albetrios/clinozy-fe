@@ -644,6 +644,7 @@
   },
   "lists": {
     "loadError": "Impossibile caricare questo elenco · connessione persa. Viene mostrata l’ultima copia.",
+    "loadErrorServer": "Impossibile caricare questo elenco. Viene mostrata l’ultima copia.",
     "retry": "Riprova"
   },
   "clock": {
@@ -1194,6 +1195,10 @@
       "searchTreatments": "Cerca trattamenti",
       "common": "Frequenti",
       "fromOfferings": "Dai servizi",
+      "branch": "Sede",
+      "pickBranch": "Scegli una sede",
+      "branchClosed": "Sede chiusa",
+      "branchClosedHint": "Questa sede è chiusa · scegline un’altra per spostare la visita",
       "doctor": "Medico",
       "pickDoctor": "Scegli un medico",
       "searchDoctors": "Cerca medici e terapisti",

@@ -7,7 +7,6 @@ import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import type { LedgerRow } from '@/shared/api/app/payments-contracts.ts';
 import { appCommandNavigation } from '@/shared/app/app-command-targets.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
@@ -16,7 +15,6 @@ import {
   type PaymentDeleteTarget,
 } from '@/shared/components/PaymentDeleteConfirm/index.ts';
 import { PaymentReverseConfirm } from '@/shared/components/PaymentReverseConfirm/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useLedgerRowActions } from '@/shared/hooks/useLedgerRowActions/index.ts';
 import { usePatientPayments } from '@/shared/hooks/usePayments/index.ts';
@@ -28,6 +26,7 @@ import {
   PATIENT_TABLE_NS,
   PatientSectionTable,
 } from '../shared/components/PatientSectionTable/index.ts';
+import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import { usePatientPaymentsTable } from './hooks/usePatientPaymentsTable/index.ts';
 import { manifest } from './payments.manifest.ts';
@@ -42,15 +41,19 @@ import { manifest } from './payments.manifest.ts';
  * actions are the ledger's, by the entry's public id: on an open day Edit
  * (`payment:update` — the entry's drawer over the file, `from`, A-P1) and
  * Delete (`payment:delete`, Undo), on a closed day Reverse (`payment:delete`).
- * A failed read says so in place, with Retry.
+ * A failed read says why in the table, with "Try again".
  */
 export function PatientPaymentsPage() {
-  const { t } = useTranslation([PATIENT_TABLE_NS, ERRORS_NS]);
+  const { t } = useTranslation(PATIENT_TABLE_NS);
   const navigate = useAppNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId } = usePatientFileContext();
   const payments = usePatientPayments(patientId);
   const rows = payments.data ?? [];
+  const failure = useSectionFailure(payments, {
+    hasRows: rows.length > 0,
+    listId: `patient-payments:${patientId}`,
+  });
   const table = usePatientPaymentsTable(rows);
   const [deleting, setDeleting] = useState<PaymentDeleteTarget | null>(null);
   const [reversing, setReversing] = useState<LedgerRow | null>(null);
@@ -79,27 +82,20 @@ export function PatientPaymentsPage() {
       }
       className="flex flex-col"
     >
-      {payments.isError && !payments.data ? (
-        <RetryError
-          message={t(ERRORS_KEYS.frontend.query.loadFailed, { ns: ERRORS_NS })}
-          onRetry={() => void payments.refetch()}
-          isRetrying={payments.isFetching}
-        />
-      ) : (
-        <PatientSectionTable
-          section="payments"
-          table={table}
-          loading={payments.isPending}
-          countLabel={
-            rows.length > 0
-              ? t(PATIENT_TABLE_KEYS.payments.count, { count: rows.length })
-              : undefined
-          }
-          minWidth={760}
-          rowTone={(row) => (row.direction === 'paid' ? 'blush' : undefined)}
-          rowActions={rowActions}
-        />
-      )}
+      <PatientSectionTable
+        section="payments"
+        table={table}
+        loading={payments.isPending}
+        failure={failure}
+        countLabel={
+          rows.length > 0
+            ? t(PATIENT_TABLE_KEYS.payments.count, { count: rows.length })
+            : undefined
+        }
+        minWidth={760}
+        rowTone={(row) => (row.direction === 'paid' ? 'blush' : undefined)}
+        rowActions={rowActions}
+      />
       <PaymentDeleteConfirm target={deleting} onClose={() => setDeleting(null)} />
       <PaymentReverseConfirm entry={reversing} onClose={() => setReversing(null)} />
     </PatientSection>

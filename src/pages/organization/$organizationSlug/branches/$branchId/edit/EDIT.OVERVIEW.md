@@ -3,19 +3,21 @@
 Route: `/organization/$organizationSlug/branches/$branchId/edit` — the branch drawer, a
 URL-driven dialog over the Branches room (KICKOFF §4, §6.12, D24; `S:110`). The route renders
 nothing: the Branches page reads the URL and opens the drawer; an id the list doesn't have — a
-stale link — leaves the drawer with "Branch not found · it may have been deleted" (`S:115`). The `$branchId` folder has no page of its own: the schema has no
+stale link — leaves the drawer with "Branch not found · it may have been deleted" (`S:115`); a
+list that could not be read shows why in the drawer, with "Try again". The `$branchId` folder has no page of its own: the schema has no
 `/branches/$branchId` route.
 
-Edit saves the branch (`saveBranch`): its team first when the Team field changed (`PUT
-…/branches/:id/members`, the whole set — clinozy-be clears a default who no longer works there),
-then its fields (`PATCH`, with the read's `updated_at`: someone else's save first is a stale save
-with Reload). A unique name; Main is read-only. There is no Delete: a branch is closed with Status
-"Closed". Gated like Branches; without `branch:update` the drawer is view only.
+Edit saves the branch and its team in one request (`saveBranch`: `PATCH` with `membership_ids`
+when the Team field changed — the whole set, invited and paused people kept; clinozy-be clears a
+default who no longer works there), against the read's `updated_at`: someone else's save first is a
+stale save with Reload. Refused for any reason, it changes nothing. A unique name; Main is
+read-only. There is no Delete: a branch is closed with Status "Closed" — refused at Status, with
+their number, while visits are still to come there (`409 branch_has_coming_visits`). Gated like Branches; without `branch:update` the drawer is view only.
 
 Only here does the drawer have its fourth step, "Places & days" (clinic-setup KICKOFF §6.6, D23):
 the branch's rooms, machines and holidays, each row saved on its own by its `branch:*` code —
-add `branch:create`, rename and switch off `branch:update`, remove `branch:delete` — never by
-the drawer's Save (`../../BRANCHES.OVERVIEW.md`).
+add `branch:create`, rename and switch off `branch:update`, remove `branch:delete`. The drawer's
+Save takes along a row that is typed and not added yet (`../../BRANCHES.OVERVIEW.md`).
 
 ## Files
 

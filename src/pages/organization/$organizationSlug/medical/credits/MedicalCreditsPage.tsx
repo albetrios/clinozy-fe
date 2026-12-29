@@ -122,7 +122,7 @@ function SupplierCredits({ search }: { search: MedicalCreditsSearch }) {
   const params: SupplierCreditListParams = { status: search.state };
   const list = useSupplierCreditList(params);
   const summary = useMedicalSummary('supplierCredits', params).data;
-  const { rows, loading } = useRoomList(
+  const { rows, loading, failure } = useRoomList(
     list,
     TABLE_ID,
     `suppliers:${search.state ?? ''}`,
@@ -173,6 +173,7 @@ function SupplierCredits({ search }: { search: MedicalCreditsSearch }) {
         table={table}
         list={list}
         loading={loading}
+        failure={failure}
         filtered={filters.count > 0}
         onClearFilters={() => filters.apply({})}
         emptyTitle={t(K.empty.suppliers)}
@@ -214,7 +215,7 @@ function CustomerCredits({ search }: { search: MedicalCreditsSearch }) {
   const params = customerParamsOf(search);
   const list = useStoreCreditList(params);
   const count = useStoreCreditCount(params).data ?? null;
-  const { rows, loading } = useRoomList(
+  const { rows, loading, failure } = useRoomList(
     list,
     TABLE_ID,
     JSON.stringify(['customers', params]),
@@ -272,6 +273,7 @@ function CustomerCredits({ search }: { search: MedicalCreditsSearch }) {
         table={table}
         list={list}
         loading={loading}
+        failure={failure}
         filtered={filters.count > 0 || Boolean(search.q)}
         onClearFilters={() => filters.apply({})}
         emptyTitle={t(K.empty.customers)}

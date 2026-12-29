@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
 import type { MedicalTab } from '@/lib/routes/medical-builders.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { RoomTable, type RoomTableProps } from '@/shared/components/RoomTable/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   type AppIcon,
   Clock,
@@ -42,6 +44,8 @@ export interface MedicalTableProps<TRow extends { id: string }> extends Omit<
   'tableId' | 'label' | 'tone' | 'icon' | 'emptyHint' | 'exportCopy' | 'exportCode'
 > {
   tab: MedicalTab;
+  /** The list could not be read and there is no row to show: it says why in the table's place. */
+  failure: LoadFailure | null;
 }
 
 /**
@@ -49,13 +53,16 @@ export interface MedicalTableProps<TRow extends { id: string }> extends Omit<
  * room's blush, the tab's own empty tile (a receipt for Sales, a truck for
  * Suppliers, …; change-empty-states), the tab's table id and name, the
  * room's words for the hint and Export, and Export behind `medicine:export`.
+ * A list that could not be read shows `failure` in the table's place, never as empty.
  */
 export function MedicalTable<TRow extends { id: string }>({
   tab,
+  failure,
   ...props
 }: MedicalTableProps<TRow>) {
   const { t } = useTranslation(MEDICAL_NS);
   const EmptyIcon = MEDICAL_EMPTY_ICONS[tab];
+  if (failure) return <RetryError {...failure} />;
   return (
     <RoomTable
       {...props}

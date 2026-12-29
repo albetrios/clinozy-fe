@@ -182,6 +182,7 @@ function useRateColumns({
         <ItemsPickerCell
           {...row.bind('supplierId')}
           options={pickers.suppliers(makerId)}
+          failure={pickers.failures.supplier}
           placeholder={t(R.supplier)}
           searchPlaceholder={t(P.searchSupplier)}
           searchable

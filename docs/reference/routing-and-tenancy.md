@@ -379,7 +379,9 @@ titles the document from it. The rooms' own pages and tabs reach the entry the s
 lazy module, `src/app/routes/room-routes.ts` (`roomRoute(name)`), which the org shell's loader
 warms. A URL-driven drawer route reads its record through `useDialogRouteRecord`: an id
 that matches nothing — or cannot, a cut or mistyped one, which is never asked for — leaves the parent page behind, toasts "<Record> not found ·
-it may have been deleted" and replaces the URL with the parent. A room tab reads all
+it may have been deleted" and replaces the URL with the parent. A record that cannot be read
+opens the drawer on its `failure` — the reason, and "Try again" unless the member has no access
+(`RecordDrawerPending`). A room tab reads all
 of its dialog routes through `useRoomDialogRoute` (`shared/hooks/useRoomDialogRoute/`):
 a create with its prefill — read from the same location as the path, so the drawer's
 opening render already has it — a tab's own action route (Stock check's
@@ -400,7 +402,8 @@ enabled the nav is empty and the org home shows its empty state. Every shell's n
 its route's own path with `organizationSlug` as the only param. A clinic room in the URL that the
 access in force can't view — a role previewed from Users › Roles & access, or the member's own
 access after "Exit preview" — is replaced (history `replace`, hash kept) by the first viewable
-room in nav order after Today: `useRoomLanding` in the org layout (Q-U11).
+room in nav order after Today: `useRoomLanding` in the org layout (Q-U11). Someone who followed a
+link there reads "This page isn’t open to your role"; a preview moves them without a word.
 
 ## 10. Rename inventory (full-name sweep over existing code)
 

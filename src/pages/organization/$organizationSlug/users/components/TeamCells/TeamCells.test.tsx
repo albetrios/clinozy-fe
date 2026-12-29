@@ -108,6 +108,11 @@ describe('the Team cells (users.md:32)', () => {
     expect(await screen.findByText('—')).toBeInTheDocument();
   });
 
+  it('reads a text cell in its own direction — an email stays whole right to left', async () => {
+    renderWithProviders(<TeamTextCell value="98250@clinic.com" />);
+    expect(await screen.findByText('98250@clinic.com')).toHaveAttribute('dir', 'auto');
+  });
+
   it('has no axe violations', async () => {
     const { container } = renderWithProviders(
       <div>

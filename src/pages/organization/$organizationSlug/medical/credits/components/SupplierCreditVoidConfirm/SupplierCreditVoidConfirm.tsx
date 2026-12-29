@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { isolateValues } from '@/lib/bidi-isolate.ts';
 import {
   ConfirmDialog,
   type ConfirmReasonOption,
@@ -48,10 +49,10 @@ export function SupplierCreditVoidConfirm({
   const voidCredit = useVoidSupplierCredit();
   const restore = useRestoreSupplierCredit();
   const ref = credit
-    ? t(MEDICAL_KEYS.credits.creditRef, {
-        medicine: credit.medicineName,
-        batch: credit.batchNo,
-      })
+    ? t(
+        MEDICAL_KEYS.credits.creditRef,
+        isolateValues({ medicine: credit.medicineName, batch: credit.batchNo }),
+      )
     : undefined;
   return (
     <ConfirmDialog
@@ -67,7 +68,7 @@ export function SupplierCreditVoidConfirm({
         options: VOID_REASONS,
         undo: credit
           ? {
-              message: t(K.voided, { batch: credit.batchNo }),
+              message: t(K.voided, isolateValues({ batch: credit.batchNo })),
               onUndo: () =>
                 restore.mutateAsync({
                   supplierId: credit.supplierId,

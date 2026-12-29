@@ -210,24 +210,23 @@ describe('useInvoicesDialogRoute (KICKOFF §4, D24; S:92–94)', () => {
     expect(fetchInvoice).not.toHaveBeenCalled();
   });
 
-  it('says a read that failed for another reason, with its Retry', async () => {
+  it('says a read that failed for another reason, and reads it again', async () => {
     const user = userEvent.setup();
-    vi.mocked(fetchInvoice)
-      .mockRejectedValueOnce(new HttpError('down', 503, '/app/invoices', 'GET', {}))
-      .mockRejectedValueOnce(new HttpError('down', 503, '/app/invoices', 'GET', {}))
-      .mockRejectedValueOnce(new HttpError('down', 503, '/app/invoices', 'GET', {}));
+    vi.mocked(fetchInvoice).mockRejectedValueOnce(
+      new HttpError('down', 503, '/app/invoices', 'GET', {}),
+    );
     function Failed() {
       const { dialog } = useInvoicesDialogRoute();
       if (dialog.kind !== 'preview') return null;
       return (
-        <button type="button" onClick={dialog.retry}>
-          {dialog.failed ? 'failed' : 'reading'}
+        <button type="button" onClick={dialog.failure?.onRetry}>
+          {dialog.failure?.message ?? 'reading'}
         </button>
       );
     }
     renderInvoicesRoutes(`${BASE}/${TEST_INVOICE_ID}`, { host: Failed });
-    await user.click(await screen.findByRole('button', { name: 'failed' }));
-    await waitFor(() => expect(fetchInvoice).toHaveBeenCalledTimes(4));
+    await user.click(await screen.findByRole('button', { name: 'Could not load data.' }));
+    await waitFor(() => expect(fetchInvoice).toHaveBeenCalledTimes(2));
   });
 
   it('turns a create link away for a member without payment:create, with the permission toast', async () => {

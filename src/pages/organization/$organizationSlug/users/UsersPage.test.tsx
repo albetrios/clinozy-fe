@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -6,6 +7,7 @@ import type * as CsvModule from '@/lib/csv.ts';
 import type * as BranchesApiModule from '@/shared/api/app/branches-api.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import type * as OrganizationApiModule from '@/shared/api/organization-api.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { member, PLATFORM_ROLES, SELF } from '@/tests/utils/team-doubles.ts';
 
 import {
@@ -131,6 +133,43 @@ describe('UsersPage — the Team', () => {
     expect(within(riya).getByText('Admin')).toBeInTheDocument();
     expect(await within(riya).findByText('Vesu')).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('says inside the table that a first read failed, never "No user matches", and tries again', async () => {
+    api.listMembers.mockRejectedValueOnce(new Error('connection dropped'));
+    renderUsersRoutes('/organization/acme/users', UsersPage);
+    const alert = await within(await screen.findByTestId('users-team-table')).findByRole(
+      'alert',
+    );
+    expect(alert).toHaveTextContent('Could not load data.');
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await rows()).toHaveLength(4);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says a refused read is not open to the role, with nothing to try again', async () => {
+    api.listMembers.mockRejectedValue(
+      new HttpError('HTTP 403', 403, '/tenancy/organization/memberships', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
+    );
+    renderUsersRoutes('/organization/acme/users', UsersPage);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This page isn’t open to your role');
+    expect(within(alert).queryByRole('button')).toBeNull();
+  });
+
+  it('keeps the rows when a later read of the Team fails', async () => {
+    const { queryClient } = renderUsersRoutes('/organization/acme/users', UsersPage);
+    await rows();
+    const reads = api.listMembers.mock.calls.length;
+    api.listMembers.mockRejectedValue(new Error('connection dropped'));
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(api.listMembers.mock.calls.length).toBeGreaterThan(reads));
+    expect(await rows()).toHaveLength(4);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows no branch UI with one open branch: no Branches column, no Branches filter', async () => {

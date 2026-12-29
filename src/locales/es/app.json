@@ -644,6 +644,7 @@
   },
   "lists": {
     "loadError": "No se pudo cargar esta lista · se perdió la conexión. Se muestra la última copia.",
+    "loadErrorServer": "No se pudo cargar esta lista. Se muestra la última copia.",
     "retry": "Reintentar"
   },
   "clock": {
@@ -1194,6 +1195,10 @@
       "searchTreatments": "Buscar tratamientos",
       "common": "Habituales",
       "fromOfferings": "De los servicios",
+      "branch": "Sucursal",
+      "pickBranch": "Elige una sucursal",
+      "branchClosed": "Sucursal cerrada",
+      "branchClosedHint": "Esta sucursal está cerrada · elige otra para mover la cita",
       "doctor": "Médico",
       "pickDoctor": "Elige un médico",
       "searchDoctors": "Buscar médicos y terapeutas",

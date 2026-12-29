@@ -639,6 +639,7 @@
   },
   "lists": {
     "loadError": "Couldn’t load this list · connection dropped. Showing the last copy.",
+    "loadErrorServer": "Couldn’t load this list. Showing the last copy.",
     "retry": "Retry"
   },
   "clock": {
@@ -1177,6 +1178,10 @@
       "searchTreatments": "Search treatments",
       "common": "Common",
       "fromOfferings": "From offerings",
+      "branch": "Branch",
+      "pickBranch": "Pick a branch",
+      "branchClosed": "Closed branch",
+      "branchClosedHint": "This branch is closed · pick another to move the visit",
       "doctor": "Doctor",
       "pickDoctor": "Pick a doctor",
       "searchDoctors": "Search doctors and therapists",

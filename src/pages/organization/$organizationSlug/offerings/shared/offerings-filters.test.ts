@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { ALL_BRANCHES } from '@/shared/api/app/app-list-filters.ts';
+
 import {
   branchOrder,
   branchValues,
   matchesPicked,
+  openApplied,
   presentValuesField,
 } from './offerings-filters.ts';
 
@@ -57,5 +60,21 @@ describe('branchValues (H:5452)', () => {
 
   it('orders the chips "All branches" first', () => {
     expect(branchOrder([ADAJAN, VESU])).toEqual(['all', ADAJAN, VESU]);
+  });
+});
+
+describe('openApplied', () => {
+  const branches = [{ id: 'brn_vesu' }, { id: 'brn_pal' }];
+
+  it('drops a branch that has closed from an old link, and keeps the rest (bug 29)', () => {
+    const picked = { branch: ['brn_gone', 'brn_pal'], status: ['live'] };
+    expect(openApplied(picked, branches)).toEqual({
+      branch: ['brn_pal'],
+      status: ['live'],
+    });
+    expect(openApplied({ branch: ['brn_gone'] }, branches).branch).toEqual([]);
+    expect(openApplied({ branch: [ALL_BRANCHES] }, branches).branch).toEqual([
+      ALL_BRANCHES,
+    ]);
   });
 });

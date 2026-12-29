@@ -46,7 +46,9 @@ export function renderLeadsRoutes(url: string, Page: () => ReactNode) {
   });
   const queryClient = new QueryClient({
     // A read stays fresh as long as in the app.
-    defaultOptions: { queries: { retry: false, staleTime: HTTP.STALE_TIME } },
+    defaultOptions: {
+      queries: { retry: false, retryDelay: 1, staleTime: HTTP.STALE_TIME },
+    },
   });
   const view = render(
     <QueryClientProvider client={queryClient}>

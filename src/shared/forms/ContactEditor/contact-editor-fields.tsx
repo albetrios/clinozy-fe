@@ -287,7 +287,7 @@ function PhoneRow({
   const makePrimary = () => {
     if (primary) return;
     if (!setPhones(withPrimaryPhone(value.phones, index))) return;
-    notify.success(t(K.primaryChanged, { number: phoneText(row) }));
+    notify.success(t(K.primaryChanged, { number: isolateText(phoneText(row), 'ltr') }));
   };
   return (
     <div className="flex flex-wrap items-center gap-1.5">

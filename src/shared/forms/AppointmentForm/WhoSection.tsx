@@ -109,7 +109,9 @@ function WhoSearch({
       describe={(contact) => {
         const who = whoOfContact(contact);
         return {
-          line: contact.patientId ? t(K.patient) : formatAppPhone(contact.primaryPhone),
+          line: contact.patientId
+            ? t(K.patient)
+            : isolateText(formatAppPhone(contact.primaryPhone), 'ltr'),
           tone: WHO_TONES[who.kind],
         };
       }}

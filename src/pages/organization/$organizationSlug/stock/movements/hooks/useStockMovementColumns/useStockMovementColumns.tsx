@@ -2,6 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { AvatarStack, TextCell, TonePill } from '@/shared/components/Cells/index.ts';
@@ -77,7 +78,10 @@ function useMovementText(words: StockWords) {
     purchaseLine: (purchase: NonNullable<StockMovementRow['purchase']>) =>
       purchase.billNo === null
         ? t(keys.purchase, { seq: purchase.seq })
-        : t(keys.purchaseBill, { seq: purchase.seq, billNo: purchase.billNo }),
+        : t(keys.purchaseBill, {
+            seq: purchase.seq,
+            billNo: isolateText(purchase.billNo, 'ltr'),
+          }),
     /** What a use was for and the remark: "LHR · Dharti Galani · 15 g". */
     remark: (row: Pick<StockMovementRow, 'usedFor' | 'note'>) => {
       const parts = [row.usedFor, row.note].filter(

@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as FeedbackApiModule from '@/shared/api/app/feedback-api.ts';
@@ -102,7 +102,9 @@ function renderPage(url: string) {
     routeTree: root.addChildren([file.addChildren([page, section])]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 1 } },
+  });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -152,6 +154,39 @@ describe('EditCheckInPage (S:45)', () => {
       'Save changes',
     );
     expect(screen.getByTestId('patient-section-visits')).toBeInTheDocument();
+  });
+
+  it('says in the drawer that the check-in could not be read, and "Try again" opens it', async () => {
+    vi.mocked(fetchCheckIn).mockRejectedValue(new Error('connection dropped'));
+    const { router } = renderPage(`${FILE}/check-ins/${SAVED}/edit`);
+    const pending = await screen.findByTestId('check-in-drawer');
+    const alert = await within(pending).findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(notifyMock.info).not.toHaveBeenCalled();
+    vi.mocked(fetchCheckIn).mockResolvedValue({
+      id: SAVED,
+      patientId: TEST_PATIENT_ID,
+      appointmentId: null,
+      treatmentId: null,
+      context: 'Visit · 24 Sep',
+      feel: 'same',
+      score: 6,
+      scoreChange: null,
+      followed: null,
+      followedNote: null,
+      currentState: null,
+      nextPlan: null,
+      nextOfferingIds: [],
+      date: '2026-09-24',
+      needsAction: false,
+      actions: [],
+      createdAt: '2026-09-24T05:00:00.000Z',
+      updatedAt: '2026-09-24T05:00:00.000Z',
+    });
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('check-in-drawer-save')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(router.state.location.pathname).toBe(`${FILE}/check-ins/${SAVED}/edit`);
   });
 
   it('goes back with a toast when the check-in is gone', async () => {

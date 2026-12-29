@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -19,6 +20,8 @@ export interface PatientRecordRoute<T> {
   mode: PatientRecordMode;
   /** The record of a view or an edit, once loaded. */
   record: T | undefined;
+  /** The record's read has failed: the section opens the drawer to say why, with "Try again". */
+  failure: LoadFailure | null;
   /** Back to the section, in place of the dialog's URL. */
   close: () => void;
 }
@@ -42,7 +45,8 @@ export interface PatientRecordRouteOptions<T> {
  * here: `<section>/create`, `<section>/$id` (a viewer), `<section>/$id/edit`.
  * A member without create who follows a create link lands back on the
  * section with the permission toast; an id that names no record goes back
- * with "<Record> not found · it may have been deleted". `close` returns to
+ * with "<Record> not found · it may have been deleted"; one that cannot be
+ * read is the section's drawer to say (`failure`). `close` returns to
  * the section, replacing the dialog's URL and keeping the hash.
  */
 export function usePatientRecordRoute<T>({
@@ -92,6 +96,7 @@ export function usePatientRecordRoute<T>({
   return {
     mode: refused ? 'none' : mode,
     record: record.record,
+    failure: record.failure,
     close,
   };
 }

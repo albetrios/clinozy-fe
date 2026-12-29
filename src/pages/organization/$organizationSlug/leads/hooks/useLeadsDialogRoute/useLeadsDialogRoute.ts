@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { organizationLeads } from '@/lib/routes/leads-builders.ts';
 import { fetchLead, leadQueryKeys } from '@/shared/api/app/leads-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -20,7 +21,14 @@ export type LeadsDialogRoute =
   /** `/leads/create` — the New lead drawer, prefilled from `?name=&phone=` (`S:23`). */
   | { kind: 'create'; prefill: LeadCreateSearch }
   /** `/leads/$leadId` — the lead drawer; `lead` arrives once loaded. */
-  | { kind: 'lead'; leadId: string; lead: LeadRecord | undefined; isPending: boolean };
+  | {
+      kind: 'lead';
+      leadId: string;
+      lead: LeadRecord | undefined;
+      isPending: boolean;
+      /** The lead could not be read: the drawer shows it in place, with "Try again". */
+      failure: LoadFailure | null;
+    };
 
 const CREATE_PATH = /\/leads\/create\/?$/;
 
@@ -59,7 +67,13 @@ export function useLeadsDialogRoute(): LeadsDialogRoute {
 
   if (leadId !== undefined) {
     return drawer.isOpen
-      ? { kind: 'lead', leadId, lead: drawer.record, isPending: drawer.isPending }
+      ? {
+          kind: 'lead',
+          leadId,
+          lead: drawer.record,
+          isPending: drawer.isPending,
+          failure: drawer.failure,
+        }
       : { kind: 'none' };
   }
   // The prefill is parsed again here: from the list's own match the router

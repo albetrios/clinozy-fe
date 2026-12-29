@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as ReportsApiModule from '@/shared/api/app/patient-reports-api.ts';
-import { listPatientReports } from '@/shared/api/app/patient-reports-api.ts';
+import {
+  fetchPatientReport,
+  listPatientReports,
+} from '@/shared/api/app/patient-reports-api.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 
 import {
@@ -104,6 +107,22 @@ describe('PatientReportsPage', () => {
     renderReports(reportsUrl());
     await user.click(await screen.findByTestId('retry-button'));
     expect(await rows()).toHaveLength(2);
+  });
+
+  it('says in place that a report could not be read, and "Try again" opens it', async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchPatientReport).mockRejectedValueOnce(new Error('connection dropped'));
+    renderReports(reportsUrl(`/${CONSENT.id}`));
+    const pending = await screen.findByTestId('report-view');
+    const alert = await within(pending).findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('report-view')).toHaveTextContent(
+        'Chemical peel consent',
+      ),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('opens a report from its action; a row opens nothing', async () => {

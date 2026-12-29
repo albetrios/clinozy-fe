@@ -233,6 +233,23 @@ describe('AppointmentsDay (KICKOFF §6.4 Day)', () => {
     );
   });
 
+  it('says in the board’s place that the read failed — never a free day — and tries again', async () => {
+    vi.mocked(fetchAppointmentRange).mockRejectedValueOnce(
+      new Error('connection dropped'),
+    );
+    renderInAppointments(<AppointmentsDay />, `${APPOINTMENTS_PAGE}?view=day`);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(screen.queryByText('Free all day')).toBeNull();
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect((await screen.findAllByTestId('appointments-block')).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = renderInAppointments(<AppointmentsDay />, TOMORROW_URL);
     await waitFor(() =>

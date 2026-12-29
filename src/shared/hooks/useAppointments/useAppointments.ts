@@ -21,8 +21,8 @@ import {
 } from '@/shared/api/app/appointments-api.ts';
 import {
   type AppointmentCancel,
+  type AppointmentChange,
   type AppointmentCreateInput,
-  type AppointmentFields,
   type AppointmentListParams,
   type AppointmentMoveRoute,
   type AppointmentRangeParams,
@@ -349,12 +349,14 @@ export function useBookAppointment(
 /** What an edit sends: the booking as read and the changed fields. */
 export interface AppointmentUpdateVars {
   appointment: AppointmentRow;
-  fields: Partial<AppointmentFields>;
+  fields: AppointmentChange;
 }
 
-/** Whether a saved edit moved the booking to another slot. */
+/** Whether a saved edit moved the booking to another slot, or to another branch. */
 const movedBy = ({ appointment }: AppointmentUpdateVars, row: AppointmentRow) =>
-  row.date !== appointment.date || row.startTime !== appointment.startTime;
+  row.date !== appointment.date ||
+  row.startTime !== appointment.startTime ||
+  row.branchId !== appointment.branchId;
 
 /** What a saved edit says: "#2861 moved to <day> <time> …" when the slot moved, else "#2861 updated". */
 export function useAppointmentSavedText() {

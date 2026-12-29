@@ -16,7 +16,8 @@ import {
 } from '@/shared/api/app/prescriptions-api.ts';
 import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
+import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import {
   usePatientPrescriptions,
@@ -36,6 +37,7 @@ import {
 } from '../shared/components/PatientSectionTable/index.ts';
 import { useDefaultStaff } from '../shared/components/PatientStaffPicker/index.ts';
 import { usePatientRecordRoute } from '../shared/hooks/usePatientRecordRoute/index.ts';
+import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import { useVisitFlowReturn } from '../shared/hooks/useVisitFlowReturn/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import {
@@ -46,10 +48,10 @@ import {
 import { RxPrintPreview, useRxSheet } from './components/RxPrintPreview/index.ts';
 import { usePrescriptionRowActions } from './hooks/usePrescriptionRowActions/index.ts';
 import { usePrescriptionsTable } from './hooks/usePrescriptionsTable/index.ts';
-import { RX_KEYS, RX_NS } from './prescriptions.constants.ts';
+import { RX_KEYS, RX_NS, RX_TEST_IDS } from './prescriptions.constants.ts';
 import { manifest } from './prescriptions.manifest.ts';
 
-/** The print preview, once the sheet's patient, doctor, clinic and branch are read. */
+/** The print preview, once the sheet's patient, doctor, clinic and branch are read — or why not. */
 function RxPreview({
   prescription,
   onClose,
@@ -57,9 +59,37 @@ function RxPreview({
   prescription: PrescriptionRecord;
   onClose: () => void;
 }) {
-  const sheet = useRxSheet(prescription);
+  const { sheet, failure } = useRxSheet(prescription);
+  if (failure) return <RxDrawerUnread mode="view" failure={failure} onClose={onClose} />;
   if (!sheet) return null;
   return <RxPrintPreview prescription={prescription} sheet={sheet} onClose={onClose} />;
+}
+
+/**
+ * The prescription — or what its drawer starts from — could not be read: the drawer's shell says
+ * why, with "Try again", and shows its skeleton while it is read again.
+ */
+function RxDrawerUnread({
+  mode,
+  failure,
+  onClose,
+}: {
+  mode: 'create' | 'edit' | 'view';
+  failure: LoadFailure | null;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation(RX_NS);
+  const record = t(RX_KEYS.record);
+  return (
+    <RecordDrawerPending
+      open
+      onClose={onClose}
+      title={mode === 'view' ? record : t(RX_KEYS.title[mode])}
+      recordLabel={record}
+      failure={failure}
+      testId={mode === 'view' ? RX_TEST_IDS.preview : RX_TEST_IDS.drawer}
+    />
+  );
 }
 
 /**
@@ -67,7 +97,8 @@ function RxPreview({
  * and the default doctor are read — with the patient's allergies from the file for the
  * composer's guard (feat-prescription-composer D8); a new one opened from a smart note starts with the
  * medicines it named (`?medicines=`, AMBER A-F5). Opened from the visit flow (`?visit=open`)
- * with a visit open, a new one is written at that visit and closes back to the flow.
+ * with a visit open, a new one is written at that visit and closes back to the flow. Without the
+ * earlier prescriptions it says why in the drawer, with "Try again".
  */
 function RxDrawerHost({
   prescription,
@@ -83,13 +114,27 @@ function RxDrawerHost({
   // New prescription's route keeps the raw values (typed only); parsed here.
   const search = validatePatientRxCreateSearch(useSearch({ strict: false }));
   const [today] = useState(() => appToday());
-  const history = usePatientPrescriptions(patientId);
+  const history = usePatientPrescriptions(patientId, { notifyOnError: false });
+  const failure = useSectionFailure(history, {
+    hasRows: history.data !== undefined,
+    listId: `patient-prescriptions:${patientId}`,
+  });
   const catalog = useRxCatalog(patientId);
   // A member's kits list for a member who writes (`patient_prescription:create`).
   const kits = usePrescriptionKits({ enabled: access.writes });
   const doctor = useDefaultStaff('doctor', history.data?.[0]?.doctorId);
   const flow = useVisitFlowReturn();
   const kitsReady = !(access.writes && kits.isPending);
+  const leave = flow.visit ? flow.backToFlow : onClose;
+  if (failure) {
+    return (
+      <RxDrawerUnread
+        mode={prescription ? 'edit' : 'create'}
+        failure={failure}
+        onClose={leave}
+      />
+    );
+  }
   if (!(file && history.data && doctor.ready && flow.ready && kitsReady)) return null;
   return (
     <PrescriptionDrawer
@@ -113,7 +158,7 @@ function RxDrawerHost({
             }
           : undefined
       }
-      onClose={flow.visit ? flow.backToFlow : onClose}
+      onClose={leave}
     />
   );
 }
@@ -122,20 +167,23 @@ function RxDrawerHost({
  * The Prescriptions table (KICKOFF §6.6 Section tables; H:4753) in the
  * section: the patient's prescriptions newest first, a row opening Edit
  * prescription (read-only once approved, or without the gate), its actions,
- * and "Delete this prescription?" — or the read's failure with Retry.
+ * and "Delete this prescription?" — or why it could not be read, with "Try again".
  */
 function PrescriptionsTable({ access }: { access: PrescriptionDrawerAccess }) {
   const { t } = useTranslation(PATIENT_TABLE_NS);
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId, viewable } = usePatientFileContext();
-  // Read once the member's sections are known (`patient_prescription:read`); a failure shows
-  // in place, with Retry.
+  // Read once the member's sections are known (`patient_prescription:read`).
   const prescriptions = usePatientPrescriptions(patientId, {
     enabled: viewable.includes('prescriptions'),
     notifyOnError: false,
   });
   const rows = prescriptions.data ?? [];
+  const failure = useSectionFailure(prescriptions, {
+    hasRows: rows.length > 0,
+    listId: `patient-prescriptions:${patientId}`,
+  });
   const table = usePrescriptionsTable(rows);
   const [deleting, setDeleting] = useState<PrescriptionRecord | null>(null);
   const rowActions = usePrescriptionRowActions({ ...access, onDelete: setDeleting });
@@ -152,30 +200,22 @@ function PrescriptionsTable({ access }: { access: PrescriptionDrawerAccess }) {
       }
       className="flex flex-col"
     >
-      {prescriptions.isError ? (
-        <RetryError
-          onRetry={() => void prescriptions.refetch()}
-          isRetrying={prescriptions.isFetching}
-        />
-      ) : (
-        <PatientSectionTable
-          section="prescriptions"
-          table={table}
-          loading={prescriptions.isPending}
-          countLabel={
-            rows.length > 0
-              ? t(PATIENT_TABLE_KEYS.prescriptions.count, { count: rows.length })
-              : undefined
-          }
-          minWidth={1100}
-          onRowClick={(row) =>
-            void navigate(
-              organizationPrescriptionEdit(organizationSlug, patientId, row.id),
-            )
-          }
-          rowActions={rowActions}
-        />
-      )}
+      <PatientSectionTable
+        section="prescriptions"
+        table={table}
+        loading={prescriptions.isPending}
+        failure={failure}
+        countLabel={
+          rows.length > 0
+            ? t(PATIENT_TABLE_KEYS.prescriptions.count, { count: rows.length })
+            : undefined
+        }
+        minWidth={1100}
+        onRowClick={(row) =>
+          void navigate(organizationPrescriptionEdit(organizationSlug, patientId, row.id))
+        }
+        rowActions={rowActions}
+      />
       {deleting ? (
         <RxDeleteConfirm
           prescription={deleting}
@@ -229,6 +269,13 @@ export function PatientPrescriptionsPage() {
           key={editing?.id ?? 'new'}
           prescription={editing ?? null}
           access={access}
+          onClose={route.close}
+        />
+      ) : null}
+      {route.failure ? (
+        <RxDrawerUnread
+          mode={route.mode === 'edit' ? 'edit' : 'view'}
+          failure={route.failure}
           onClose={route.close}
         />
       ) : null}

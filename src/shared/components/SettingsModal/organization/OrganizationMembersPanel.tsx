@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { isListStale, listRefreshClass } from '@/lib/list-refresh.ts';
@@ -417,7 +418,9 @@ function CancelInvitationDialog({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={t(panels.cancelInviteTitle, { email: target?.member.email ?? '' })}
+      title={t(panels.cancelInviteTitle, {
+        email: isolateText(target?.member.email ?? '', 'ltr'),
+      })}
       description={t(panels.cancelInviteDescription)}
       confirmLabel={t(panels.cancelInviteConfirm)}
       cancelLabel={t(panels.cancelInviteKeep)}
@@ -675,7 +678,9 @@ function MembersManager() {
           // revoke, which clinozy-be pairs with ending that membership.
           scheduleRemoval({
             id: member.id,
-            pendingMessage: t(panels.cancelInvitePending, { email: member.email }),
+            pendingMessage: t(panels.cancelInvitePending, {
+              email: isolateText(member.email, 'ltr'),
+            }),
             committedMessage: i18n.t(
               ERRORS_KEYS.frontend.hooks.invitations.cancelSuccess,
               {

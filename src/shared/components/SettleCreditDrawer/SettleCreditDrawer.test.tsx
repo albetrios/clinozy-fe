@@ -11,7 +11,7 @@ import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
-import { fsi } from '@/tests/utils/bidi-marks.ts';
+import { fsi, lri } from '@/tests/utils/bidi-marks.ts';
 import { creditRow, TEST_CREDIT_ID } from '@/tests/utils/payments-doubles.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
@@ -290,7 +290,7 @@ describe('SettleCreditDrawer — Got it back', () => {
       '₹300 received',
     );
     expect(screen.getByTestId('payment-received-outcome')).toHaveTextContent(
-      '₹500 still owed on CR-1',
+      `₹500 still owed on ${lri('CR-1')}`,
     );
     expect(notifyMock.success).not.toHaveBeenCalled();
     await user.click(part('done'));

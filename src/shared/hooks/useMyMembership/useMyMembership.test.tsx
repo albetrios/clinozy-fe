@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,17 +12,17 @@ import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { findMyMembershipId } from '@/shared/tenancy/my-membership.ts';
 
-import { useMyMembershipId } from './useMyMembership.ts';
+import { useMyMembership } from './useMyMembership.ts';
 
 function renderMine() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useMyMembershipId(), { wrapper });
+  return renderHook(() => useMyMembership(), { wrapper });
 }
 
-describe('useMyMembershipId', () => {
+describe('useMyMembership', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     useAuthStore.setState({ user: null });
@@ -38,7 +38,7 @@ describe('useMyMembershipId', () => {
 
     const { result } = renderMine();
 
-    await waitFor(() => expect(result.current).toBe('mem_me'));
+    await waitFor(() => expect(result.current.id).toBe('mem_me'));
     expect(findMyMembershipId).toHaveBeenCalledTimes(1);
     expect(findMyMembershipId).toHaveBeenCalledWith('org_a');
   });
@@ -50,7 +50,23 @@ describe('useMyMembershipId', () => {
 
     const { result } = renderMine();
 
-    expect(result.current).toBeUndefined();
+    expect(result.current.id).toBeUndefined();
     expect(findMyMembershipId).not.toHaveBeenCalled();
+  });
+
+  it('says when it could not be read, and reads it again (bug 75)', async () => {
+    vi.mocked(findMyMembershipId)
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValue('mem_me');
+    useAuthStore.setState({
+      user: { id: 'usr_me', email: 'me@x.test', role: 'user' } as AuthUser,
+    });
+    useOrganizationStore.setState({ organizationId: 'org_a' });
+
+    const { result } = renderMine();
+
+    await waitFor(() => expect(result.current.failure).not.toBeNull());
+    act(() => result.current.failure?.onRetry?.());
+    await waitFor(() => expect(result.current).toEqual({ id: 'mem_me', failure: null }));
   });
 });

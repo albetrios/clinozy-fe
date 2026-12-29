@@ -16,7 +16,7 @@ The room reads clinozy-be (L-60, D150): `GET /app/leads` and its writes, the per
 The toolbar (`RoomToolbar`, layout `leads`) over the shared `DataTable`:
 
 - **Views** Mine · Unreplied · All — Mine first and the default (kept out of the URL).
-  Mine is `owner_membership_id=<my membership>` (`useMyMembershipId`), Unreplied adds
+  Mine is `owner_membership_id=<my membership>` (`useMyMembership`), Unreplied adds
   `is_awaiting_reply=true` — the person's last message is newer than ours — with its count
   chip; both wait for the membership, and a caller off the team has none.
 - **Search** a name, a number's digits, `#ID` or `C-12345`; **Filters** Status (one) ·
@@ -31,8 +31,9 @@ The toolbar (`RoomToolbar`, layout `leads`) over the shared `DataTable`:
   holds offers "Open · Claim"; the owner's own expired hold reads "Open to team"; the team
   card offers "Claim <first>", or "Take over from <owner>" for a held lead (a reassign — a
   claim of a held lead is `409 lead_held`). No Undo (Q7). j/k walk the rows; 50 at a time
-  with infinite scroll; the text turns to bars while a new query loads, and a failed page
-  says so ("Couldn’t load this list …" + "Retry"), its rows kept.
+  with infinite scroll; the text turns to bars while a new query loads. A read that fails with
+  nothing to show says why inside the table, with "Try again"; one that fails over its rows keeps
+  them and says so ("Couldn’t load this list …" + "Retry").
 - **Sort** from the headers through the URL (`sort=<column>:<direction>`); "Updated"
   (`activity` → `last_activity_at`) starts newest first.
 

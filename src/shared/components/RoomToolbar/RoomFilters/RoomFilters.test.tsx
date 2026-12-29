@@ -469,6 +469,32 @@ describe('RoomFilters — a people section (the Leads "Team")', () => {
     ).toBeInTheDocument();
   });
 
+  it('reads each line of a person in its own direction — a vendor’s phone stays whole', async () => {
+    const vendor = {
+      id: RIYA,
+      name: 'Care Supplies',
+      tone: 'sky',
+      role: '+91 98250 44120',
+    };
+    const { user } = renderLeads({
+      copy: {
+        ...TEAM_COPY,
+        owner: {
+          label: 'Team · assigned or involved',
+          options: {},
+          people: { ...TEAM, members: [vendor] } as RoomFilterCopy['people'],
+        },
+      },
+    });
+    const panel = await openTeam(user);
+    await user.click(within(panel).getByRole('button', { name: 'Anyone on the team' }));
+    for (const line of ['Care Supplies', '+91 98250 44120']) {
+      const text = within(panel).getByText(line);
+      expect(text).toHaveAttribute('dir', 'auto');
+      expect(text).toHaveClass('[text-align:match-parent]');
+    }
+  });
+
   it('keeps one member in a single people filter — a pick replaces the last', async () => {
     const { router, user } = renderLeads({
       path: `/leads?member=${RIYA}`,

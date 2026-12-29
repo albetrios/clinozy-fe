@@ -24,10 +24,10 @@ collapsed at first and brought into view as they open (`@/lib/reveal-in-scroller
   card is free text, as drawn — no pick from the `/app/patient-diagnoses` catalogue. A note
   carries no "added since the last visit" marker, so the chips added during this visit to the
   file stand in for it (the ring and the "1 new" pill). Bars while the notes load; a failed
-  read stands in for the four cards with Retry.
+  read says why in the four cards' place, with "Try again".
 - **Feedback** reads every check-in and review of the patient on clinozy-be, newest first
   (`listPatientFeedback`: `GET …/check-ins` and `GET …/reviews`, every page; `@/shared/hooks/useFeedback/`),
-  once the card opens — "Loading…", or a failed read with Retry: the type chips, the carousel
+  once the card opens — "Loading…", or why the read failed, with "Try again": the type chips, the carousel
   (three cards per view, two below 760px of card width), "Load more" by six, Edit (the card's
   drawer route, `?from=overview`), Remove with its reason and Undo (`DELETE`, `…/restore`), and
   "Log action ⌄" on a card that needs action (`…/actions`; `needs_action` is the server's).
@@ -59,7 +59,7 @@ shared `@/shared/hooks/useClinicalNotes/` (`@/shared/api/app/clinical-notes-api.
 ## Test ids
 
 `patient-section-overview` — the section's root; `clinical-card-<field>` (`-chip`, `-new`,
-`-input`), `retry-error` (the notes' failed read), `feedback-card` (`-toggle`, `-log`,
-`-loading`, `-error`, `-type-<type>`, `-item` and its `-edit`, `-remove`, `-log-action`,
+`-input`), `retry-error` (the notes' or the feedback's failed read), `feedback-card` (`-toggle`, `-log`,
+`-loading`, `-type-<type>`, `-item` and its `-edit`, `-remove`, `-log-action`,
 `-action-<kind>`, `-action`; `-previous`, `-next`, `-load-more`, `-empty`), `log-feedback-picker` (`-check-in-visit`, `-treatment-<id>`, `-review-<source>`)
 (`docs/reference/e2e-testids-inventory.md` › Patient file feedback).

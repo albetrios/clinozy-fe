@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as FeedbackApiModule from '@/shared/api/app/feedback-api.ts';
@@ -96,7 +96,9 @@ function renderPage(url: string) {
     routeTree: root.addChildren([file.addChildren([page, section])]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 1 } },
+  });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -145,6 +147,34 @@ describe('EditReviewPage (S:47)', () => {
       'Save changes',
     );
     expect(screen.getByTestId('patient-section-visits')).toBeInTheDocument();
+  });
+
+  it('says in the drawer that the review could not be read, and "Try again" opens it', async () => {
+    vi.mocked(fetchReview).mockRejectedValue(new Error('connection dropped'));
+    const { router } = renderPage(`${FILE}/reviews/${SAVED}/edit`);
+    const pending = await screen.findByTestId('review-drawer');
+    const alert = await within(pending).findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(notifyMock.info).not.toHaveBeenCalled();
+    vi.mocked(fetchReview).mockResolvedValue({
+      id: SAVED,
+      patientId: TEST_PATIENT_ID,
+      appointmentId: null,
+      source: 'whatsapp',
+      rating: 4,
+      text: null,
+      link: null,
+      fileKeys: [],
+      date: '2026-09-24',
+      needsAction: false,
+      actions: [],
+      createdAt: '2026-09-24T05:00:00.000Z',
+      updatedAt: '2026-09-24T05:00:00.000Z',
+    });
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('review-drawer-save')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(router.state.location.pathname).toBe(`${FILE}/reviews/${SAVED}/edit`);
   });
 
   it('goes back with a toast when the review is gone', async () => {

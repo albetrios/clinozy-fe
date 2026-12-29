@@ -10,6 +10,7 @@ import {
 } from '@/shared/api/app/appointments-api.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
 import { referrerHref, safeReferrer } from '@/shared/app/app-referrer.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
@@ -45,6 +46,8 @@ export type AppointmentsDialogRoute =
       mode: 'edit' | 'reschedule';
       appointment: AppointmentRow | undefined;
       isPending: boolean;
+      /** The booking could not be read: the drawer shows it in place, with "Try again". */
+      failure: LoadFailure | null;
       /** No Edit (Therapists): a read-only drawer (Q-A16). */
       readOnly: boolean;
     };
@@ -158,6 +161,7 @@ export function useAppointmentsDialogRoute(): AppointmentsDialogRouteState {
         mode: validateAppointmentSearch(search).mode ?? 'edit',
         appointment: drawer.record,
         isPending: drawer.isPending,
+        failure: drawer.failure,
         readOnly: access.isResolved && !access.can('appointments', 'edit'),
       },
       close,

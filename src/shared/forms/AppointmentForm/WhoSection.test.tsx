@@ -13,7 +13,7 @@ import {
   DOCTOR_NISHA,
   TEST_BRANCH_ID,
 } from '@/tests/utils/appointment-doubles.ts';
-import { withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
+import { lri, withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
 
 const { notifyMock, searchContactsMock, fetchRecentContactsMock, fetchLeadMock } =
   vi.hoisted(() => ({
@@ -155,7 +155,7 @@ describe('WhoSection — the person search (H:2749–2753)', () => {
     const hits = await screen.findAllByTestId(IDS.whoHit);
     expect(searchContactsMock).toHaveBeenCalledWith('riy', 'everyone');
     expect(hits).toHaveLength(2);
-    expect(hits[0]).toHaveTextContent('Riya Mehta+91 98250 11241');
+    expect(hits[0]).toHaveTextContent(`Riya Mehta${lri('+91 98250 11241')}`);
     expect(hits[0]).not.toHaveTextContent('Use contact');
     // A patient's hit says so (its avatar carries the "P"), not their number.
     expect(hits[1]).toHaveTextContent('Riyan ShahPatient');

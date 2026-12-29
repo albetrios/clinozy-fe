@@ -54,6 +54,7 @@ const EMPTY_CATALOG: InvoiceCatalog = {
   words: () => ({ sub: '', meta: '' }),
   options: [],
   status: 'ready',
+  failure: null,
 };
 
 /** A preview the drawer holds: each form row in order is the preview's line, current or not. */
