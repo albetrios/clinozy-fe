@@ -64,7 +64,7 @@ export function DrawerFieldError({
       id={id}
       role="alert"
       data-testid={testId}
-      className="text-destructive scroll-my-3 text-xs"
+      className="text-destructive scroll-mt-14 scroll-mb-3 text-xs"
     >
       {message}
     </p>

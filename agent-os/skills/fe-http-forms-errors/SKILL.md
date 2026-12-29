@@ -114,6 +114,11 @@ unresolved key leak) — fix it in clinozy-be's serializer, not with a per-key F
   giving the user NO feedback). Critical failures MUST render an inline `role="alert"`
   surface (`FormError` banner) as the reliable channel; keep the toast as a secondary echo.
   Clear the banner when the user retries / edits. (See the AuthForm/AuthEmailPanel banners.)
+- **An error the person cannot see** — a reason drawn under a list longer than the screen, where a
+  refused save looks like nothing happened (bug 100). What one field lacks is said beside that field
+  (above it when the field is a long checklist: `DrawerFieldError`), and every press moves the focus
+  there (`useFormProblem` in Settings, `form.setFocus` with react-hook-form). `FormError` brings
+  itself into view, so keep it for what is about the form as a whole.
 - **A bare `form.reset(values)` on a mounted form** — a drawer's "Reload" after `409
   record_changed`, a Quick fill, a template switch. It drops react-hook-form's field refs, and
   under React Compiler (on in the app, off in Vitest) the memoized `{...form.register(…)}`

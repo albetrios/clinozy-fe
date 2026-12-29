@@ -134,7 +134,7 @@ export type NotificationChoice = Pick<
   'notification_type' | 'channel' | 'is_enabled'
 >;
 
-/** UI channel → clinozy-be channel. SMS has no UI equivalent; its saved choices are kept. */
+/** UI channel → clinozy-be channel. SMS has no UI equivalent: nothing sends it. */
 const CHANNEL_TO_WIRE: Record<NotificationChannel, NotificationPreferenceRow['channel']> =
   { email: 'EMAIL', inApp: 'IN_APP', desktop: 'WEB_PUSH' };
 
@@ -211,7 +211,9 @@ export function desktopCategories(
 /**
  * The whole set of choices to save after some switches moved: what was saved before, and every free
  * type of the moved switches. A default nobody touched is left out, so it stays a default and a
- * later rule of the clinic still counts.
+ * later rule of the clinic still counts. A locked row is left out too: its `is_enabled` is what the
+ * clinic or the service decides, not what the person chose, and must not be saved as their choice —
+ * clinozy-be keeps the choice it holds.
  */
 export function choicesAfter(
   rows: readonly NotificationPreferenceRow[],
@@ -224,7 +226,7 @@ export function choicesAfter(
       channel,
       is_enabled,
     });
-  for (const row of rows) if (row.is_saved) put(row);
+  for (const row of rows) if (row.is_saved && !row.is_locked) put(row);
   for (const { enabled, ...key } of moved) {
     for (const row of rowsOfCell(rows, key)) {
       if (!row.is_locked) put({ ...row, is_enabled: enabled });

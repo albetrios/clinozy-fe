@@ -19,7 +19,7 @@ const TYPES = [
 
 /**
  * What clinozy-be answers for a person who never chose anything: email and in-app are sent, SMS and
- * desktop are not, and the account's own messages cannot be turned off.
+ * desktop are not, and neither SMS nor the account's own messages can be changed.
  */
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferenceRow[] =
   TYPES.flatMap((type) =>
@@ -30,7 +30,9 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferenceRow[] =
         channel,
         is_enabled: isSent,
         is_saved: false,
-        is_locked: isSent && (type === 'security.alert' || type.startsWith('system.')),
+        is_locked:
+          channel === 'SMS' ||
+          (isSent && (type === 'security.alert' || type.startsWith('system.'))),
       };
     }),
   );

@@ -40,6 +40,7 @@ export const NOTIFICATION_CATEGORIES: {
   },
 ];
 
+/** The grid's columns; labels are keys, as above. */
 export const NOTIFICATION_CHANNELS: { id: NotificationChannel; labelKey: string }[] = [
   { id: 'email', labelKey: SETTINGS_KEYS.panels.notifications.channels.email },
   { id: 'inApp', labelKey: SETTINGS_KEYS.panels.notifications.channels.inApp },

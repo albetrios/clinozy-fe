@@ -163,28 +163,20 @@ describe('AccountNotificationsPanel', () => {
     expect(savedChoices()).toEqual(memberChoices('IN_APP', false));
   });
 
-  it('keeps what was saved before, SMS and a browser without permission included', async () => {
+  it('keeps a Desktop choice made in another browser when this one saves', async () => {
     permissionRef.current = 'default';
-    const saved = preferencesWith(
-      { is_enabled: true, is_saved: true },
-      (row) =>
-        row.notification_type === 'billing.payment_failed' && row.channel === 'SMS',
+    answerWith(
       preferencesWith({ is_enabled: true, is_saved: true }, isMember('WEB_PUSH')),
     );
-    answerWith(saved);
     const user = userEvent.setup();
     render(<AccountNotificationsPanel />);
-    // Desktop was chosen in another browser; this one has not said yes.
+    // This browser has not said yes, so it shows off here — and is not saved off.
     expect(screen.getByTestId('notify-member-desktop')).not.toBeChecked();
     await user.click(screen.getByTestId('notify-member-email'));
-    expect(savedChoices()).toEqual(
-      expect.arrayContaining([
-        ...memberChoices('WEB_PUSH', true),
-        ...memberChoices('EMAIL', false),
-        { notification_type: 'billing.payment_failed', channel: 'SMS', is_enabled: true },
-      ]),
-    );
-    expect(savedChoices()).toHaveLength(5);
+    expect(savedChoices()).toEqual([
+      ...memberChoices('WEB_PUSH', true),
+      ...memberChoices('EMAIL', false),
+    ]);
   });
 
   it('holds what is always sent on, and says why', async () => {

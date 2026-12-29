@@ -99,6 +99,20 @@ describe('choicesAfter', () => {
     ]);
   });
 
+  it('never sends the state of a locked row as the person’s choice', () => {
+    // Muted by the clinic: it reads off, whatever the person saved.
+    const muted = withRow('billing.payment_failed', 'EMAIL', {
+      is_enabled: false,
+      is_saved: true,
+      is_locked: true,
+    });
+    expect(
+      choicesAfter(muted, [{ category: 'security', channel: 'desktop', enabled: true }]),
+    ).toEqual([
+      { notification_type: 'security.alert', channel: 'WEB_PUSH', is_enabled: true },
+    ]);
+  });
+
   it('replaces the saved choice of the switch that moved', () => {
     const saved = withRow('security.alert', 'WEB_PUSH', {
       is_enabled: true,
