@@ -764,7 +764,11 @@
       "summary": "{{type}} · {{files}}",
       "save": "Subir",
       "noName": "Ponle nombre al informe",
+      "saved": "Informe guardado",
       "uploaded": "Informe subido",
+      "missing_one": "{{name}} · falta {{count}} archivo · Reintenta en el cuadro de subidas",
+      "missing_many": "{{name}} · faltan {{count}} archivos · Reintenta en el cuadro de subidas",
+      "missing_other": "{{name}} · faltan {{count}} archivos · Reintenta en el cuadro de subidas",
       "files_one": "{{count}} archivo",
       "files_many": "{{count}} archivos",
       "files_other": "{{count}} archivos"

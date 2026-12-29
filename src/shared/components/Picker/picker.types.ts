@@ -127,7 +127,10 @@ interface PickerBaseProps<T> {
   onCreateFull?: (query: string) => void;
   /** Footer label (default "New <label>"). */
   createFullLabel?: string;
-  /** Create on close when the search matches nothing (medicine lines, H:4807). */
+  /**
+   * Create on close when the search matches nothing (medicine lines, H:4807). With `loadOptions`,
+   * the list stays open while the answer is on its way: only then is "nothing" known.
+   */
   autoCreate?: boolean;
   /** Replaces the local search. */
   filter?: PickerFilter<T>;

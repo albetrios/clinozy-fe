@@ -466,4 +466,8 @@ export const TASK_QUEUE_KEYS = {
    * the task drawer's and Today's card's words.
    */
   alreadyClosed: 'toasts.alreadyClosed',
+  /** "<task> · <result>" — a task closed, here by the form its answer opened. */
+  closed: 'toasts.closed',
+  /** The form is saved but its task could not be closed. */
+  stillOpen: 'toasts.stillOpen',
 } as const;

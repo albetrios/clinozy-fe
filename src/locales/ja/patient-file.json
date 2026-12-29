@@ -724,7 +724,9 @@
       "summary": "{{type}} · {{files}}",
       "save": "アップロード",
       "noName": "報告の名前を入力してください",
+      "saved": "検査報告を保存しました",
       "uploaded": "検査報告をアップロードしました",
+      "missing_other": "{{name}} · ファイル{{count}}件が未アップロード · アップロード欄で再試行してください",
       "files_other": "ファイル{{count}}件"
     },
     "view": {

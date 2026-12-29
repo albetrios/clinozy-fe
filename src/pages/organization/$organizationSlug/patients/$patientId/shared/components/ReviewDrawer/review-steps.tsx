@@ -129,9 +129,12 @@ export function ReviewNotesFields({
   form,
   values,
   attached,
+  canAttach,
 }: ReviewStepFieldsProps & {
   /** How many files the saved review has. */
   attached: number;
+  /** The member may add files (`patient_review:update`); without it the zone is left out. */
+  canAttach: boolean;
 }) {
   const { t } = useTranslation(REVIEW_NS);
   const { t: tTray } = useTranslation(UPLOAD_TRAY_NS);
@@ -142,35 +145,37 @@ export function ReviewNotesFields({
   return (
     <DrawerStepBody readOnly={false}>
       <DrawerFieldGrid>
-        <DrawerField
-          label={t(K.files)}
-          htmlFor={files.id}
-          error={files.error}
-          span="full"
-        >
-          <DrawerFilesField
-            id={files.id}
-            files={values.files}
-            onChange={(picked) =>
-              form.setValue(
-                'files',
-                picked.slice(0, Math.max(0, FEEDBACK_LIMITS.files - attached)),
-                { shouldDirty: true },
-              )
-            }
-            accept={REVIEW_FILE_TYPES.join(',')}
-            takes={takesReviewFile}
-            title={t(K.filesDrop)}
-            hint={t(K.filesHint, {
-              limit: formatFileSize(UPLOAD_MAX_BYTES['organization-file'], {
-                t: tTray,
-                formatNumber,
-              }),
-            })}
-            removeLabel={(name) => t(K.removeFile, { name })}
-            testId={`${REVIEW_TEST_ID}-files`}
-          />
-        </DrawerField>
+        {canAttach ? (
+          <DrawerField
+            label={t(K.files)}
+            htmlFor={files.id}
+            error={files.error}
+            span="full"
+          >
+            <DrawerFilesField
+              id={files.id}
+              files={values.files}
+              onChange={(picked) =>
+                form.setValue(
+                  'files',
+                  picked.slice(0, Math.max(0, FEEDBACK_LIMITS.files - attached)),
+                  { shouldDirty: true },
+                )
+              }
+              accept={REVIEW_FILE_TYPES.join(',')}
+              takes={takesReviewFile}
+              title={t(K.filesDrop)}
+              hint={t(K.filesHint, {
+                limit: formatFileSize(UPLOAD_MAX_BYTES['organization-file'], {
+                  t: tTray,
+                  formatNumber,
+                }),
+              })}
+              removeLabel={(name) => t(K.removeFile, { name })}
+              testId={`${REVIEW_TEST_ID}-files`}
+            />
+          </DrawerField>
+        ) : null}
         {attached > 0 ? (
           <DrawerField label={t(K.attached)} span="full">
             <DrawerInfo wrap testId={`${REVIEW_TEST_ID}-attached`}>

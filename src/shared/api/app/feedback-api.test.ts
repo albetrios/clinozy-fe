@@ -387,7 +387,12 @@ describe('the feedback writes', () => {
 
     await Promise.all([
       attachReviewFile({ patientId: PATIENT, reviewId: REVIEW, fileKey: 'k/two.mp4' }),
-      attachReviewFile({ patientId: PATIENT, reviewId: REVIEW, fileKey: 'k/three.png' }),
+      attachReviewFile({
+        patientId: PATIENT,
+        reviewId: REVIEW,
+        fileKey: 'k/three.png',
+        pickedOrder: ['k/three.png', 'k/two.mp4'],
+      }),
       attachReviewFile({
         patientId: PATIENT,
         reviewId: REVIEW,
@@ -395,16 +400,17 @@ describe('the feedback writes', () => {
       }),
     ]);
 
-    expect(keys).toEqual(['organization-files/org/one.png', 'k/two.mp4', 'k/three.png']);
+    expect(keys).toEqual(['organization-files/org/one.png', 'k/three.png', 'k/two.mp4']);
     expect(api.patch).toHaveBeenCalledTimes(2);
     expect(api.patch).toHaveBeenLastCalledWith(
       '/app/patients/{patient_id}/reviews/{patient_review_id}',
       {
         params: { patient_id: PATIENT, patient_review_id: REVIEW },
         body: {
-          file_keys: ['organization-files/org/one.png', 'k/two.mp4', 'k/three.png'],
+          file_keys: ['organization-files/org/one.png', 'k/three.png', 'k/two.mp4'],
           expected_updated_at: 'v1',
         },
+        idempotencyKey: `review-file:${REVIEW}:k/three.png:v1`,
       },
     );
   });

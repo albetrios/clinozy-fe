@@ -724,7 +724,9 @@
       "summary": "{{type}} · {{files}}",
       "save": "上传",
       "noName": "请为报告命名",
+      "saved": "报告已保存",
       "uploaded": "报告已上传",
+      "missing_other": "{{name}} · 缺少 {{count}} 个文件 · 请在上传框中重试",
       "files_other": "{{count}} 个文件"
     },
     "view": {

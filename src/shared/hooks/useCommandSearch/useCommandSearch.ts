@@ -8,6 +8,10 @@ import {
 import type { CommandSearchResult } from '@/shared/api/app/command-search-contracts.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useDebouncedSearch } from '@/shared/hooks/useDebouncedValue/index.ts';
+import {
+  type SearchAnswer,
+  searchAnswerOf,
+} from '@/shared/hooks/useSearchedList/index.ts';
 
 /** ⌘K waits this long after the last keystroke before it searches (KICKOFF §6.0 Timers, `S:1565`). */
 const COMMAND_SEARCH_DEBOUNCE_MS = 250;
@@ -22,6 +26,8 @@ export interface CommandSearch {
   data: CommandSearchResult | undefined;
   /** A search is waiting out the debounce or in flight for the query as typed. */
   isSearching: boolean;
+  /** Where the answer to the query as typed stands — `data` may still be a related one's. */
+  answer: SearchAnswer;
 }
 
 interface Answer {
@@ -63,5 +69,14 @@ export function useCommandSearch(
   return {
     data: live && answer && isRelated(answer.query, typed) ? answer.result : undefined,
     isSearching: live && (isPending || search.isFetching),
+    answer: searchAnswerOf({
+      live,
+      caughtUp: !isPending,
+      query: {
+        hasData: answer !== undefined,
+        isPlaceholderData: search.isPlaceholderData,
+        isError: search.isError,
+      },
+    }),
   };
 }

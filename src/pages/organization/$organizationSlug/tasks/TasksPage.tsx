@@ -1,5 +1,5 @@
 import { Outlet, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { organizationTask, organizationTaskCreate } from '@/lib/routes/tasks-builders.ts';
@@ -222,7 +222,18 @@ function useTaskContactActions(organizationSlug: string) {
  * goes to its record or follow-on screen; a closing outcome opens "What’s
  * next for <first>?" over the list.
  */
-function useTaskDrawer(organizationSlug: string, close: () => void) {
+function useTaskDrawer(
+  organizationSlug: string,
+  close: () => void,
+  openTaskId: string | null,
+) {
+  const openTask = useRef<string | null>(null);
+  useEffect(() => {
+    openTask.current = openTaskId;
+    return () => {
+      openTask.current = null;
+    };
+  }, [openTaskId, organizationSlug]);
   const navigate = useAppNavigate();
   const assignees = useTaskAssignees();
   const [whatsNext, setWhatsNext] = useState<WhatsNextFor | null>(null);
@@ -231,6 +242,7 @@ function useTaskDrawer(organizationSlug: string, close: () => void) {
   const actions = useTaskActions({
     assignees,
     close,
+    isOpen: (taskId) => openTask.current === taskId,
     openTarget,
     openWhatsNext: setWhatsNext,
   });
@@ -267,7 +279,11 @@ export function TasksPage() {
   const view = useTaskListView(search, gates.canView, access.isResolved);
   const rules = useTaskRules(gates.canEditRules);
   const contactActions = useTaskContactActions(organizationSlug);
-  const drawer = useTaskDrawer(organizationSlug, close);
+  const drawer = useTaskDrawer(
+    organizationSlug,
+    close,
+    dialog.kind === 'task' ? dialog.taskId : null,
+  );
   const team = useTeamDirectory();
   const rowTeam = {
     byId: drawer.assignees.byId,

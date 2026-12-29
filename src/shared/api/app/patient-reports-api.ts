@@ -5,6 +5,7 @@ import { pageOf } from '@/core/http/pagination.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 
 import type { DeleteReason } from './app-schema.ts';
+import { attachRecordFile } from './attach-record-file.ts';
 import {
   type PatientReport,
   type PatientReportInput,
@@ -124,50 +125,41 @@ export async function createPatientReport({
   return toPatientReport(patientReportWire.parse(response.data));
 }
 
-/** Each report's attach in flight — a report's files are attached one after another. */
-const attaching = new Map<string, Promise<unknown>>();
-
 /**
- * Attach an uploaded file to a report — the storage key the upload tray confirmed: the report
- * is read and its `file_keys` changed to carry the key too, with the read's `updated_at`. A key
- * already on it is not added twice (the tray's Retry); the server refuses an eleventh file.
- * Attaches to one report run one at a time, so two files landing together never overwrite each
- * other.
+ * Attach an uploaded file to a report — the storage key the upload tray confirmed — at its picked
+ * place in `file_keys` ({@link attachRecordFile}). The server refuses an eleventh file.
  */
 export function attachPatientReportFile({
   patientId,
   reportId,
   fileKey,
+  pickedOrder,
 }: {
   patientId: string;
   reportId: string;
   fileKey: string;
+  /** The keys of the files picked together, in the order they were picked. */
+  pickedOrder?: readonly string[];
 }): Promise<PatientReport> {
-  const attach = async () => {
-    const report = await fetchPatientReport({ patientId, reportId });
-    if (report.fileKeys.includes(fileKey)) return report;
-    const response = await api.patch(
-      '/app/patients/{patient_id}/reports/{patient_report_id}',
-      {
-        params: { patient_id: patientId, patient_report_id: reportId },
-        body: {
-          file_keys: [...report.fileKeys, fileKey],
-          expected_updated_at: report.updatedAt,
+  return attachRecordFile({
+    recordId: reportId,
+    keyPrefix: 'report-file',
+    fileKey,
+    pickedOrder,
+    read: () => fetchPatientReport({ patientId, reportId }),
+    keysOf: (report) => report.fileKeys,
+    write: async ({ record, keys, idempotencyKey }) => {
+      const response = await api.patch(
+        '/app/patients/{patient_id}/reports/{patient_report_id}',
+        {
+          params: { patient_id: patientId, patient_report_id: reportId },
+          body: { file_keys: keys, expected_updated_at: record.updatedAt },
+          idempotencyKey,
         },
-        idempotencyKey: `report-file:${reportId}:${fileKey}`,
-      },
-    );
-    return toPatientReport(patientReportWire.parse(response.data));
-  };
-  const previous = attaching.get(reportId) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(attach);
-  attaching.set(reportId, next);
-  void next
-    .catch(() => undefined)
-    .finally(() => {
-      if (attaching.get(reportId) === next) attaching.delete(reportId);
-    });
-  return next;
+      );
+      return toPatientReport(patientReportWire.parse(response.data));
+    },
+  });
 }
 
 /** Delete a report with the confirm's reason (restorable — "Report deleted" offers Undo). */

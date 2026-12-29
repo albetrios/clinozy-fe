@@ -74,7 +74,8 @@ const IMAGE_TYPES: ReadonlySet<string> = new Set(PATIENT_PHOTO_CONTENT_TYPES);
  * through the shared upload tray (10 MB each, Q-P5); each is filed in the
  * album as it lands (`POST /app/patients/:patient_id/images`, named as its
  * file), under no visit, taken today (the server's default), and the photos
- * refresh. Once the last of a batch is filed: "2 photos uploaded to General".
+ * refresh. Once every photo of a batch is filed: "2 photos uploaded to General" — a
+ * failed one stays in the tray with Retry, and nothing is claimed before it.
  * A drop with no JPG or PNG in it says "Drop image files". The tray outlives
  * the screen, so the filing does not depend on the file staying open.
  */
@@ -93,9 +94,8 @@ export function usePatientPhotoUpload(patientId: string): PatientPhotoUpload {
         notify.info(t(K.notImages));
         return;
       }
-      const batch = { filed: 0, total: 0 };
       const albumLabel = t(K.albums[album]);
-      batch.total = enqueue(images, {
+      enqueue(images, {
         onUploaded: async (key, file) => {
           await attachPatientImage({
             patientId,
@@ -104,12 +104,12 @@ export function usePatientPhotoUpload(patientId: string): PatientPhotoUpload {
             album,
           });
           void queryClient.invalidateQueries({ queryKey: patientImageQueryKeys.all });
-          batch.filed += 1;
-          if (batch.filed === batch.total) {
-            notify.success(t(K.uploaded, { count: batch.total, album: albumLabel }));
-          }
         },
-      }).accepted;
+        onSettled: ({ uploaded, failed, removed }) => {
+          if (failed + removed > 0) return;
+          notify.success(t(K.uploaded, { count: uploaded, album: albumLabel }));
+        },
+      });
     },
     [enqueue, patientId, queryClient, t],
   );

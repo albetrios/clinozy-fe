@@ -268,6 +268,14 @@ export type TaskFollowOnForm =
   | 'patientFile'
   | 'personRecord';
 
+/** The screens that are only read: opening one is all their outcome asks. */
+const TASK_RECORD_SCREENS: readonly TaskFollowOnForm[] = ['patientFile', 'personRecord'];
+
+/** Whether an outcome opens a form: its task closes when the form is saved, not before. */
+export function opensTaskForm(plan: Pick<TaskOutcomePlan, 'opens'>): boolean {
+  return plan.opens !== null && !TASK_RECORD_SCREENS.includes(plan.opens);
+}
+
 /** One outcome button of a type (the first is the dark one) and the plan it runs. */
 export interface TaskOutcomePlan {
   /** Unique within its type; the copy key's segment. */
@@ -275,8 +283,16 @@ export interface TaskOutcomePlan {
   /** The record writes, in order, before the task's own write. */
   readonly steps: readonly TaskOutcomeStep[];
   readonly write: TaskOutcomeWrite;
-  /** The screen it opens next, if any. */
+  /**
+   * The screen it opens next, if any. A form ({@link opensTaskForm}) is opened first and closes the
+   * task once it is saved; a record opens after the task is closed.
+   */
   readonly opens: TaskFollowOnForm | null;
+  /**
+   * The answer says the visit is booked: with one already coming it closes the task at once and
+   * opens no form.
+   */
+  readonly saysBooked: boolean;
   /** "What’s next" opens on top. */
   readonly whatsNext: boolean;
 }
@@ -313,7 +329,17 @@ const closes = <Id extends string>(
   steps,
   write,
   opens,
+  saysBooked: false,
   whatsNext: true,
+});
+
+/** "Booked a visit", "Rebooked": the booking itself moves the lead, so no record write (L11). */
+const saysBooked = <Id extends string>(
+  id: Id,
+  opens: TaskFollowOnForm,
+): TaskOutcomePlan & { readonly id: Id } => ({
+  ...closes(id, DONE, [], opens),
+  saysBooked: true,
 });
 
 /** An outcome that leaves the task in the list for later — no "What’s next". */
@@ -326,6 +352,7 @@ const defers = <Id extends string>(
   steps,
   write,
   opens: null,
+  saysBooked: false,
   whatsNext: false,
 });
 
@@ -343,12 +370,7 @@ export const TASK_TYPES = {
     group: 'leads',
     tone: 'lav',
     outcomes: [
-      closes(
-        'bookedVisit',
-        DONE,
-        [{ type: 'leadStatus', status: 'follow_up' }],
-        'appointmentNew',
-      ),
+      saysBooked('bookedVisit', 'appointmentNew'),
       closes('notInterested', DONE, [{ type: 'leadStatus', status: 'not_interested' }]),
       closes('spamOrWrongNumber', DONE, [{ type: 'leadStatus', status: 'invalid' }]),
     ],
@@ -359,7 +381,7 @@ export const TASK_TYPES = {
     tone: 'butter',
     // The lead drawer's outcomes (D25): Booked · No answer · Not interested · Invalid · Lost.
     outcomes: [
-      closes('bookedVisit', DONE, [], 'appointmentNew'),
+      saysBooked('bookedVisit', 'appointmentNew'),
       defers('noAnswer', NO_ANSWER, [{ type: 'leadNoAnswer' }, LOG_CALL]),
       closes('notInterested', DONE, [{ type: 'leadStatus', status: 'not_interested' }]),
       closes('spamOrWrongNumber', DONE, [{ type: 'leadStatus', status: 'invalid' }]),
@@ -384,6 +406,7 @@ export const TASK_TYPES = {
         steps: [],
         write: { type: 'none' },
         opens: 'personRecord',
+        saysBooked: false,
         whatsNext: false,
       } as const,
     ],
@@ -414,7 +437,7 @@ export const TASK_TYPES = {
     group: 'appointments',
     tone: 'blush',
     outcomes: [
-      closes('rebooked', DONE, [], 'appointmentRebook'),
+      saysBooked('rebooked', 'appointmentRebook'),
       defers('willCallBack', UNTIL_TOMORROW),
       closes('notComingBack', DONE),
     ],
@@ -486,7 +509,7 @@ export const TASK_TYPES = {
     outcomes: [
       closes('done', DONE),
       defers('noAnswer', NO_ANSWER),
-      closes('bookedVisit', DONE, [], 'appointmentNew'),
+      saysBooked('bookedVisit', 'appointmentNew'),
     ],
   },
   payment_due: {
@@ -1009,7 +1032,8 @@ export function toTaskRecord(row: z.output<typeof taskWire>): TaskRecord {
     resultText: row.result_text,
     note: row.note,
     resolvedAt: row.resolved_at,
-    isResolvedAutomatically: row.is_resolved_automatically,
+    isResolvedAutomatically:
+      row.is_resolved_automatically && row.resolved_by_membership_id === null,
     resolvedById: row.resolved_by_membership_id,
     priority: row.priority,
     ownerChanges: row.owner_changes.map((change) => ({

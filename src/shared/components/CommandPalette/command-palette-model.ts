@@ -1,5 +1,3 @@
-import { type KeyboardEvent, useCallback, useState } from 'react';
-
 import type { AppIcon } from '@/shared/icons/index.ts';
 
 /** One row of the command menu. */
@@ -45,52 +43,15 @@ export function matchesCommandQuery(
   );
 }
 
-const MOVE_KEYS: ReadonlySet<string> = new Set([
-  'ArrowDown',
-  'ArrowUp',
-  'Home',
-  'End',
-  'PageDown',
-  'PageUp',
-]);
-/** cmdk's vim bindings: Ctrl N / J next, Ctrl P / K previous. */
-const VIM_MOVE_KEYS: ReadonlySet<string> = new Set(['n', 'j', 'p', 'k']);
+/** Starts the cmdk value of every row the people search answered with. */
+const PERSON_ROW_PREFIX = 'person:';
 
-/** Whether a key press moves the active row. */
-export function isSelectionMove(event: Pick<KeyboardEvent, 'key' | 'ctrlKey'>): boolean {
-  return (
-    MOVE_KEYS.has(event.key) ||
-    (event.ctrlKey && VIM_MOVE_KEYS.has(event.key.toLowerCase()))
-  );
+/** The cmdk value of a person the search found. */
+export function personRowValue(contactId: string): string {
+  return `${PERSON_ROW_PREFIX}${contactId}`;
 }
 
-/** The command menu's active row, as cmdk's controlled value. */
-export interface CommandSelection {
-  value: string;
-  onValueChange: (value: string) => void;
-  /** The user moved the active row (keys or pointer); it stays theirs until the query changes. */
-  markMoved: () => void;
-}
-
-/**
- * The design's active row (H:4538, H:4609): the first row on open and after
- * every keystroke — including when the search's rows arrive a beat later above
- * whatever cmdk picked — until the user moves it with the keys or the pointer.
- *
- * @param firstValue The first row the menu knows synchronously (its clinic
- *   groups lead the list); undefined lets cmdk's own pick stand.
- */
-export function useCommandSelection(
-  query: string,
-  firstValue: string | undefined,
-): CommandSelection {
-  const [movedAt, setMovedAt] = useState<string | null>(null);
-  const [picked, setPicked] = useState('');
-  const pinned = movedAt !== query;
-  const markMoved = useCallback(() => setMovedAt(query), [query]);
-  return {
-    value: pinned && firstValue ? firstValue : picked,
-    onValueChange: setPicked,
-    markMoved,
-  };
+/** Whether a row is a person the search found — any other row is the menu's own. */
+export function isPersonRow(value: string): boolean {
+  return value.startsWith(PERSON_ROW_PREFIX);
 }

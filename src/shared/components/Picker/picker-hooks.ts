@@ -7,18 +7,26 @@ import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts
 import { useCursorList } from '@/shared/hooks/useCursorList/index.ts';
 import { useDebouncedSearch } from '@/shared/hooks/useDebouncedValue/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
+import {
+  type SearchAnswer,
+  searchAnswerOf,
+  type SearchedList,
+  useSearchedList,
+} from '@/shared/hooks/useSearchedList/index.ts';
 
 import {
+  PICKER_CREATE_ROW_VALUE,
   PICKER_LOAD_MORE_EDGE_PX,
   PICKER_PAGE_SIZE,
   PICKER_REMOTE_DEBOUNCE_MS,
+  PICKER_RETRY_ROW_VALUE,
   PICKER_SCROLL_THROTTLE_MS,
   PICKER_SEARCH_THRESHOLD,
 } from './picker.constants.ts';
 import type { PickerLoader, PickerOption, PickerProps } from './picker.types.ts';
 import type { PickerMode } from './picker-model.ts';
 import { plainOption, selectedKeysOf } from './picker-model.ts';
-import { buildPickerRows, type PickerRows } from './picker-rows.ts';
+import { buildPickerRows, type PickerOptionRow, type PickerRows } from './picker-rows.ts';
 
 const EMPTY_PAGE: ListPage<never> = { rows: [], next: null, hasMore: false };
 const NO_OPTIONS: readonly PickerOption<never>[] = [];
@@ -64,7 +72,9 @@ export interface PickerSource<T> {
   firstLoad: boolean;
   /** A new search is loading; the rows on screen answer the old one. */
   refreshing: boolean;
-  /** Anything is in flight (the search-row spinner). */
+  /** Where the answer to the query as typed stands; `idle` for static options. */
+  answer: SearchAnswer;
+  /** An answer is on its way, the debounce included (the search-row spinner). */
   fetching: boolean;
   hasMore: boolean;
   loadingMore: boolean;
@@ -95,7 +105,7 @@ export function usePickerSource<T>(
 ): PickerSource<T> {
   const { loadOptions, loadOptionsKey } = props;
   const remote = loadOptions !== undefined;
-  const { debounced } = useDebouncedSearch(query, PICKER_REMOTE_DEBOUNCE_MS);
+  const { debounced, isPending } = useDebouncedSearch(query, PICKER_REMOTE_DEBOUNCE_MS);
   const pages = useCursorList<PickerOption<T>>({
     queryKey: [...(loadOptionsKey ?? ['picker', fallbackKey]), 'options', debounced],
     queryFn: (after) =>
@@ -113,6 +123,7 @@ export function usePickerSource<T>(
       searchQuery: query,
       firstLoad: false,
       refreshing: false,
+      answer: 'idle',
       fetching: false,
       hasMore: false,
       loadingMore: false,
@@ -120,13 +131,23 @@ export function usePickerSource<T>(
       loadMore: () => {},
     };
   }
+  const answer = searchAnswerOf({
+    live: open,
+    caughtUp: !isPending,
+    query: {
+      hasData: pages.firstPage !== undefined,
+      isPlaceholderData: pages.isRefreshing,
+      isError: pages.isError,
+    },
+  });
   return {
     remote: true,
     options: remoteOptions,
     searchQuery: debounced,
     firstLoad: pages.isPending,
     refreshing: pages.isRefreshing,
-    fetching: pages.isFetching && !pages.isFetchingNextPage,
+    answer,
+    fetching: answer === 'waiting' || (pages.isFetching && !pages.isFetchingNextPage),
     hasMore: pages.hasNextPage,
     loadingMore: pages.isFetchingNextPage,
     failure:
@@ -215,6 +236,45 @@ export function usePickerRows<T>(
       all,
     ],
   );
+}
+
+/**
+ * The keys of a remote picker's list ({@link useSearchedList}): ↵ waits for the answer to the
+ * words as typed. None for static options, which answer at once — cmdk keeps its own highlight.
+ */
+export function usePickerSearchedList<T>({
+  source,
+  query,
+  optionRows,
+  creatable,
+  retriable,
+  onPick,
+}: {
+  source: PickerSource<T>;
+  query: string;
+  /** The rows on screen. */
+  optionRows: readonly PickerOptionRow<T>[];
+  /** The create row is offered after them. */
+  creatable: boolean;
+  /** The "Try again" row is offered: the list could not be read. */
+  retriable: boolean;
+  onPick: (row: PickerOptionRow<T>) => void;
+}): SearchedList | undefined {
+  const pickable = optionRows.filter((row) => row.option.disabled !== true);
+  const values = pickable.map((row) => row.value);
+  if (retriable) values.push(PICKER_RETRY_ROW_VALUE);
+  if (creatable) values.push(PICKER_CREATE_ROW_VALUE);
+  const list = useSearchedList({
+    text: query,
+    answer: source.answer,
+    rows: values,
+    firstAnswer: pickable[0]?.value,
+    onAnswer: (value) => {
+      const row = pickable.find((candidate) => candidate.value === value);
+      if (row) onPick(row);
+    },
+  });
+  return source.remote ? list : undefined;
 }
 
 /** The picked options the trigger draws, and the way to keep one it may not see again. */
