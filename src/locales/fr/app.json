@@ -1,4 +1,5 @@
 {
+  "hiddenForRole": "Masqué pour votre rôle",
   "sections": {
     "today": {
       "label": "Aujourd'hui",
@@ -1047,6 +1048,8 @@
     "whatsAppOff": "Pas sur WhatsApp · cliquez pour activer",
     "removeNumber": "Retirer le numéro",
     "addNumber": "+ Ajouter un numéro",
+    "numberEmptied": "Saisissez le mobile à 10 chiffres ou appuyez sur × pour le retirer",
+    "numbersMax": "{{max}} numéros au maximum · retirez-en un",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@identifiant",
     "handleAria": "Instagram {{n}}",
@@ -1054,13 +1057,29 @@
     "removeHandleTitle": "Retirer cet identifiant",
     "handleRemoved": "{{handle}} retiré",
     "addHandle": "+ Ajouter un identifiant",
+    "handleEmptied": "Saisissez l’identifiant ou appuyez sur × pour le retirer",
+    "handlesMax": "{{max}} identifiants au maximum · retirez-en un",
     "defaultChannel": "Canal par défaut",
     "defaultChannelHint": "· passe au dernier canal utilisé",
     "custom": "+ Personnalisée",
     "customPlaceholder": "Saisissez une préférence",
     "customAria": "Préférence personnalisée",
+    "customCharacters": "Utilisez uniquement des lettres anglaises, des chiffres et des espaces",
+    "customLength": "Utilisez entre {{min}} et {{max}} caractères",
+    "preferencesMax": "{{max}} préférences au maximum · retirez-en une",
     "done": "Terminé",
     "updated": "Contact mis à jour · s’applique partout",
+    "other": {
+      "saved": "Enregistré par quelqu’un d’autre : {{value}}",
+      "savedName": "Le nom enregistré est maintenant : {{value}}",
+      "noLastName": "Quelqu’un d’autre a supprimé le nom de famille",
+      "primary": "Défini comme principal par quelqu’un d’autre : {{value}}"
+    },
+    "conflict": {
+      "changed": "Quelqu’un d’autre a enregistré ce contact entre-temps. Recharger ajoute ses modifications et conserve votre saisie.",
+      "sinceTry": "Ce contact a changé depuis que vous l’avez ouvert, peut-être par votre propre enregistrement précédent. Recharger ajoute les modifications et conserve votre saisie.",
+      "landed": "Votre enregistrement précédent a bien abouti. Ce que vous avez saisi depuis est toujours là : appuyez sur Terminé pour l’enregistrer."
+    },
     "preferences": {
       "noCalls": "Pas d’appels",
       "sundaysOnly": "Le dimanche uniquement",
@@ -1185,6 +1204,7 @@
       "doctor": "Médecin",
       "pickDoctor": "Choisir un médecin",
       "searchDoctors": "Rechercher des médecins et thérapeutes",
+      "doctorInactive": "Ce médecin n’est pas actif · choisissez un autre médecin",
       "length": "Durée",
       "minutes": "{{minutes}} min",
       "minutesHint": "{{minutes}} minutes",

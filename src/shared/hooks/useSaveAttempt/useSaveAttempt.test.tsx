@@ -156,4 +156,43 @@ describe('useSaveAttempt', () => {
     expect(result.current.saveState).toBe('idle');
     expect(dismissMock).toHaveBeenCalledWith('save-failed');
   });
+
+  it('words someone else’s change as the form does, before and after a failed try of its own', () => {
+    const conflictWords = {
+      changed: 'Their changes come in',
+      sinceTry: 'Maybe your own',
+      landed: 'The first went through',
+    };
+    const { result } = render();
+    const failStale = () => {
+      act(() => {
+        result.current.begin();
+      });
+      act(() => {
+        result.current.fail(stale(), { retry: vi.fn(), onStale: vi.fn(), conflictWords });
+      });
+    };
+    failStale();
+    expect(errorMock.mock.lastCall).toEqual([
+      'Their changes come in',
+      expect.objectContaining({
+        id: 'save-failed',
+        action: expect.objectContaining({ label: 'Reload' }),
+      }),
+    ]);
+    failWith(result, lost());
+    failStale();
+    expect(errorMock.mock.lastCall?.[0]).toBe('Maybe your own');
+    act(() => {
+      result.current.begin();
+    });
+    act(() => {
+      const landed = answer(422, { code: 'idempotency_key_reuse' });
+      result.current.fail(landed, { retry: vi.fn(), conflictWords });
+    });
+    expect(errorMock.mock.lastCall?.[0]).toBe('The first went through');
+    // A form without its own words keeps the shared ones.
+    failWith(result, stale(), vi.fn());
+    expect(errorMock.mock.lastCall?.[0]).toMatch(/make your changes again/);
+  });
 });

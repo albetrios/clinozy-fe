@@ -16,6 +16,19 @@ import {
 } from '@/shared/errors/HttpError.ts';
 import { notify } from '@/shared/notify/index.ts';
 
+/**
+ * What a form says instead of the shared words when "Reload" keeps its typing (the contact
+ * editor): the shared ones ask to make the changes again.
+ */
+export interface SaveConflictWords {
+  /** Someone else saved the record first. */
+  changed: string;
+  /** The same after a failed try of this form, which may have been the one saved. */
+  sinceTry: string;
+  /** An earlier try had landed after all, with other values. */
+  landed: string;
+}
+
 /** How a failed save goes on. */
 export interface SaveFailure {
   /** Save again — the toast's "Retry". */
@@ -24,6 +37,8 @@ export interface SaveFailure {
   onStale?: () => void;
   /** The failure in the form's own words, when part of the save did land. */
   message?: string;
+  /** This form's own words for a record that changed meanwhile. */
+  conflictWords?: SaveConflictWords;
 }
 
 /** One form's saves, one at a time: where they stand and the one failure toast they share. */
@@ -100,7 +115,7 @@ export function useSaveAttempt(toastId: string): SaveAttempt {
     maybeSaved.current = false;
   };
 
-  const sayStale = (error: unknown, onStale: (() => void) | undefined) => {
+  const sayStale = (error: unknown, { onStale, conflictWords }: SaveFailure) => {
     const options = {
       id: toastId,
       ...(onStale && {
@@ -109,14 +124,18 @@ export function useSaveAttempt(toastId: string): SaveAttempt {
     };
     toasted.current = true;
     if (failedBefore.current) {
-      notify.error(t(ERRORS_KEYS.api.recordChangedSinceTry, { ns: ERRORS_NS }), options);
+      const shared = t(ERRORS_KEYS.api.recordChangedSinceTry, { ns: ERRORS_NS });
+      notify.error(conflictWords?.sinceTry ?? shared, options);
+    } else if (conflictWords) {
+      notify.error(conflictWords.changed, options);
     } else {
       // Our own words: the server's detail names a user id and a time.
       notifyError(error, options);
     }
   };
 
-  const fail = (error: unknown, { retry, onStale, message }: SaveFailure) => {
+  const fail = (error: unknown, failure: SaveFailure) => {
+    const { retry, message, conflictWords } = failure;
     running.current = false;
     if (!mounted.current) {
       // Its form is gone, so there is nothing to retry from: only how it ended.
@@ -126,7 +145,8 @@ export function useSaveAttempt(toastId: string): SaveAttempt {
     if (isEarlierSaveLanded(error)) {
       setSaveState('landed');
       toasted.current = true;
-      notifyError(error, { id: toastId });
+      if (conflictWords) notify.error(conflictWords.landed, { id: toastId });
+      else notifyError(error, { id: toastId });
       return true;
     }
     // `conflict_in_flight` is no refusal — the first send has not answered yet — nor is a read
@@ -138,7 +158,7 @@ export function useSaveAttempt(toastId: string): SaveAttempt {
         failedBefore.current = true;
         return false;
       }
-      sayStale(error, onStale);
+      sayStale(error, failure);
       return true;
     }
     failedBefore.current = true;

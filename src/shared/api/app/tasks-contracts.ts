@@ -111,6 +111,8 @@ const taskFieldsWire = {
   rule_key: z.enum(TASK_RULE_KEY_VALUES).nullable(),
   title: z.string(),
   why: z.string().nullable(),
+  // Not sent by a server from before it
+  is_why_hidden: z.boolean().optional(),
   owner_membership_id: z.string().nullable(),
   owner_role: z.enum(ROLE_VALUES).nullable(),
   contact: taskContactWire.nullable(),
@@ -883,6 +885,8 @@ export interface TaskRecord {
   /** The server's words for a rule task ("Reply to Anaya"); the member's for one made by hand. */
   title: string;
   why: string | null;
+  /** Its reason is a clinical record's words the member may not read — `why` is null. */
+  isWhyHidden: boolean;
   /** The member it is assigned to (`mem_…`) — or none, while it waits in {@link ownerRole}'s queue. */
   ownerId: string | null;
   /** The role queue an unowned task waits in ("Front desk"). */
@@ -984,6 +988,7 @@ export function toTaskRecord(row: z.output<typeof taskWire>): TaskRecord {
     type: row.rule_key ?? TASK_BY_HAND,
     title: row.title,
     why: row.why,
+    isWhyHidden: row.is_why_hidden ?? false,
     ownerId: row.owner_membership_id,
     ownerRole: row.owner_role,
     contact: row.contact

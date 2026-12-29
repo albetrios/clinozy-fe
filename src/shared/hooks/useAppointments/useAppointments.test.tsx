@@ -23,6 +23,7 @@ import type {
   AppointmentCreateInput,
   AppointmentMoveRoute,
   AppointmentRow,
+  AppointmentStatusRoute,
 } from '@/shared/api/app/appointments-contracts.ts';
 import type * as OfferingsApiModule from '@/shared/api/app/offerings-api.ts';
 import { fetchAllOfferings } from '@/shared/api/app/offerings-api.ts';
@@ -99,19 +100,21 @@ const KABIR = appointmentRow({
   endTime: '11:50',
 });
 
-/** The status each move route lands on. */
-const ROUTE_STATUSES: Readonly<Record<AppointmentMoveRoute, AppointmentStatus>> = {
+/** The status each move route lands on — a check-in's undo, on the one the visit had. */
+const ROUTE_STATUSES: Readonly<
+  Record<Exclude<AppointmentMoveRoute, 'undo-check-in'>, AppointmentStatus>
+> = {
   confirm: 'confirmed',
   'check-in': 'checked_in',
   complete: 'completed',
   'no-show': 'no_show',
   reinstate: 'scheduled',
-  'undo-check-in': 'confirmed',
 };
 
 /** The server the mocked API serves: its bookings, a page size, a write held until let go. */
 const server = {
   rows: [] as AppointmentRow[],
+  statusBeforeCheckIn: 'scheduled' as AppointmentStatus,
   pageSize: 1,
   hold: null as Promise<void> | null,
 };
@@ -247,6 +250,10 @@ beforeEach(() => {
   );
   vi.mocked(moveAppointment).mockImplementation(async ({ appointmentId, route }) => {
     await server.hold;
+    if (route === 'undo-check-in') {
+      return patchStored(appointmentId, { status: server.statusBeforeCheckIn });
+    }
+    if (route === 'check-in') server.statusBeforeCheckIn = stored(appointmentId).status;
     return patchStored(appointmentId, { status: ROUTE_STATUSES[route] });
   });
   vi.mocked(cancelAppointment).mockImplementation(async ({ appointmentId, cancel }) =>
@@ -735,27 +742,30 @@ describe('useMoveAppointment', () => {
     expect(notify.undo).not.toHaveBeenCalled();
   });
 
-  it('offers Undo on a check-in, which takes it back through undo-check-in', async () => {
-    const today = patchStored(RIYA.id, { date: APPOINTMENT_TODAY, status: 'confirmed' });
-    const { result } = renderHook(() => useMoveAppointment(), { wrapper });
+  it.each<AppointmentStatus>(['scheduled', 'confirmed'])(
+    'offers Undo on a check-in, which puts a %s visit back (bug 34)',
+    async (status) => {
+      const today = patchStored(RIYA.id, { date: APPOINTMENT_TODAY, status });
+      const { result } = renderHook(() => useMoveAppointment(), { wrapper });
 
-    await act(() =>
-      result.current.mutateAsync({ appointment: today, route: 'check-in' }),
-    );
+      await act(() =>
+        result.current.mutateAsync({ appointment: today, route: 'check-in' }),
+      );
 
-    const undo = lastUndo();
-    expect(undo.message).toBe('Riya Mehta → Checked in');
-    expect(notify.success).not.toHaveBeenCalled();
+      const undo = lastUndo();
+      expect(undo.message).toBe('Riya Mehta → Checked in');
+      expect(notify.success).not.toHaveBeenCalled();
 
-    act(() => undo.onUndo());
-    await waitFor(() => expect(lastRoute()).toBe('undo-check-in'));
-    expect(vi.mocked(moveAppointment).mock.lastCall?.[0]).toMatchObject({
-      appointmentId: RIYA.id,
-    });
-    await waitFor(() => expect(stored(RIYA.id).status).toBe('confirmed'));
-  });
+      act(() => undo.onUndo());
+      await waitFor(() => expect(lastRoute()).toBe('undo-check-in'));
+      expect(vi.mocked(moveAppointment).mock.lastCall?.[0]).toMatchObject({
+        appointmentId: RIYA.id,
+      });
+      await waitFor(() => expect(stored(RIYA.id).status).toBe(status));
+    },
+  );
 
-  it.each<AppointmentMoveRoute>(['complete', 'no-show', 'reinstate'])(
+  it.each<AppointmentStatusRoute>(['complete', 'no-show', 'reinstate'])(
     'offers no Undo on %s — the API has no way back',
     async (route) => {
       const { result } = renderHook(() => useMoveAppointment(), { wrapper });

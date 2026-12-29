@@ -1,4 +1,5 @@
 {
+  "hiddenForRole": "あなたの役割では表示されません",
   "sections": {
     "today": {
       "label": "今日",
@@ -1019,6 +1020,8 @@
     "whatsAppOff": "WhatsApp なし · クリックでオン",
     "removeNumber": "番号を削除",
     "addNumber": "+ 番号を追加",
+    "numberEmptied": "10 桁の携帯番号を入力するか、× で削除してください",
+    "numbersMax": "番号は{{max}}件までです · 1件削除してください",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@ユーザー名",
     "handleAria": "Instagram {{n}}",
@@ -1026,13 +1029,29 @@
     "removeHandleTitle": "このユーザー名を削除",
     "handleRemoved": "{{handle}} を削除しました",
     "addHandle": "+ ユーザー名を追加",
+    "handleEmptied": "ユーザー名を入力するか、× で削除してください",
+    "handlesMax": "ユーザー名は{{max}}件までです · 1件削除してください",
     "defaultChannel": "既定のチャネル",
     "defaultChannelHint": "· 最後に使ったチャネルに切り替わります",
     "custom": "+ カスタム",
     "customPlaceholder": "希望を入力",
     "customAria": "カスタムの希望",
+    "customCharacters": "英字、数字、スペースのみ使用できます",
+    "customLength": "{{min}}〜{{max}}文字で入力してください",
+    "preferencesMax": "希望は{{max}}件までです · 1件外してください",
     "done": "完了",
     "updated": "連絡先を更新しました · すべてに反映されます",
+    "other": {
+      "saved": "別の人が保存した内容: {{value}}",
+      "savedName": "現在保存されている名前: {{value}}",
+      "noLastName": "別の人が姓を削除しました",
+      "primary": "別の人がメインに設定した番号: {{value}}"
+    },
+    "conflict": {
+      "changed": "この間に別の人がこの連絡先を保存しました。再読み込みすると、その変更が取り込まれ、入力内容はそのまま残ります。",
+      "sinceTry": "開いた後にこの連絡先が変更されました。ご自身の前回の保存による可能性があります。再読み込みすると、変更が取り込まれ、入力内容はそのまま残ります。",
+      "landed": "前回の保存は完了していました。その後の入力内容は残っています。「完了」を押して保存してください。"
+    },
     "preferences": {
       "noCalls": "電話不可",
       "sundaysOnly": "日曜日のみ",
@@ -1151,6 +1170,7 @@
       "doctor": "医師",
       "pickDoctor": "医師を選択",
       "searchDoctors": "医師・セラピストを検索",
+      "doctorInactive": "この医師は現在有効ではありません · 別の医師を選んでください",
       "length": "所要時間",
       "minutes": "{{minutes}} 分",
       "minutesHint": "{{minutes}} 分",

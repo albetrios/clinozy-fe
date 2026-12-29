@@ -143,7 +143,7 @@ vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => {
     complete: 'completed',
     'no-show': 'no_show',
     reinstate: 'scheduled',
-    'undo-check-in': 'confirmed',
+    'undo-check-in': 'scheduled',
   } as const;
   return {
     ...(await importOriginal<object>()),
@@ -1204,6 +1204,41 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
     expect(within(panel).getByTestId(`${EDIT}-save`)).toHaveTextContent(/^Move to /);
   });
 
+  it('names a doctor who is not active and offers no time until another is picked (bug 33)', async () => {
+    const user = setUser();
+    world.team = [DOCTOR_ARJUN];
+    const inactive = 'This doctor is not active · pick another doctor';
+    vi.mocked(fetchAppointmentSlots).mockImplementation(async (params) =>
+      params.doctorId === DOCTOR_ARJUN.id
+        ? slotDay(params.date, ['11:00'])
+        : slotDay(params.date, [], {
+            closedReason: 'doctor_inactive',
+            closedLabel: null,
+          }),
+    );
+    renderBooking(BOOKING, { mode: 'reschedule' });
+    const panel = await form(EDIT);
+    // It opens on the step that holds the doctor, not on a day without times.
+    expect(await within(panel).findByTestId(IDS.doctorInactive)).toHaveTextContent(
+      inactive,
+    );
+    await user.click(within(panel).getByTestId(`${EDIT}-save`));
+    expect(notifyMock.warning).toHaveBeenCalledWith(inactive);
+    expect(updateAppointment).not.toHaveBeenCalled();
+    openSlotStep(panel);
+    expect(await within(panel).findByTestId(IDS.slotHint)).toHaveTextContent(inactive);
+    expect(within(panel).queryAllByTestId(IDS.slotTime)).toHaveLength(0);
+
+    await user.click(within(panel).getByTestId(IDS.detailsToggle));
+    await user.click(within(panel).getByTestId(IDS.doctor));
+    await user.click(
+      await screen.findByTestId(`${IDS.doctor}-option-${DOCTOR_ARJUN.id}`),
+    );
+    expect(within(panel).queryByTestId(IDS.doctorInactive)).toBeNull();
+    openSlotStep(panel);
+    expect(await slotAt(panel, '11:00')).toBeEnabled();
+  });
+
   it('moves a visit to another branch: its free starts, then the save (bug 30)', async () => {
     const user = setUser();
     renderBooking({
@@ -1282,6 +1317,136 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
       idempotencyKey: expect.any(String),
     });
     expect(within(panel).getByTestId(IDS.whoCard)).toHaveTextContent('Riya Patel');
+  });
+
+  it('a new name leaves the numbers as saved — a landline, and one changed meanwhile', async () => {
+    const user = setUser();
+    const phones = [
+      { phone: '+912812345678', isPrimary: true, isOnWhatsapp: false },
+      { phone: '+919099055120', isPrimary: false, isOnWhatsapp: true },
+    ];
+    // The booking still shows the number the person had when it was read.
+    world.contacts = [{ ...RIYA, primaryPhone: '+912812345678', phones }];
+    renderBooking(BOOKING);
+    const panel = await form(EDIT);
+    const card = within(panel).getByTestId(IDS.whoCard);
+    await user.hover(within(card).getAllByRole('button')[0]!);
+    const contact = await screen.findByRole('dialog', { name: 'Contact' });
+    await user.click(within(contact).getByRole('button', { name: 'Edit contact' }));
+    await user.type(within(panel).getByTestId(IDS.whoEditName), ' Patel');
+    await user.click(within(panel).getByTestId(IDS.whoEditSave));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(vi.mocked(updateContact).mock.calls[0]?.[0].fields.phones).toEqual([
+      { phone: '+912812345678', isOnWhatsapp: false },
+      { phone: '+919099055120', isOnWhatsapp: true },
+    ]);
+  });
+
+  describe('the contact’s name, saved from the booking', () => {
+    const typePerson = async (
+      user: ReturnType<typeof setUser>,
+      edit: { name?: string; mobile?: string },
+    ) => {
+      renderBooking(BOOKING);
+      const panel = await form(EDIT);
+      const card = within(panel).getByTestId(IDS.whoCard);
+      await user.hover(within(card).getAllByRole('button')[0]!);
+      const contact = await screen.findByRole('dialog', { name: 'Contact' });
+      await user.click(within(contact).getByRole('button', { name: 'Edit contact' }));
+      const fields = { [IDS.whoEditName]: edit.name, [IDS.whoEditMobile]: edit.mobile };
+      for (const [id, typed] of Object.entries(fields)) {
+        if (!typed) continue;
+        await user.clear(within(panel).getByTestId(id));
+        await user.type(within(panel).getByTestId(id), typed);
+      }
+      return panel;
+    };
+    const editPerson = async (
+      user: ReturnType<typeof setUser>,
+      edit: Parameters<typeof typePerson>[1],
+    ) => {
+      const panel = await typePerson(user, edit);
+      await user.click(within(panel).getByTestId(IDS.whoEditSave));
+      await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+      return vi.mocked(updateContact).mock.calls[0]?.[0].fields;
+    };
+    /** What a colleague saved after the booking was read. */
+    const savedMeanwhile = (firstName: string, lastName: string | null) => {
+      world.contacts = [
+        {
+          ...RIYA,
+          firstName,
+          lastName,
+          name: [firstName, lastName].filter(Boolean).join(' '),
+        },
+      ];
+    };
+
+    it('goes back as just read when only the mobile changes — a colleague’s, whole', async () => {
+      savedMeanwhile('Mary Ann', 'Smith');
+      const fields = await editPerson(setUser(), { mobile: '9876500001' });
+      expect(fields).toMatchObject({
+        firstName: 'Mary Ann',
+        lastName: 'Smith',
+        phones: [{ phone: '+919876500001' }],
+      });
+    });
+
+    it('typed here over a colleague’s newer one, asks first: the next Save goes ahead', async () => {
+      const user = setUser();
+      savedMeanwhile('Ria', 'Mehta');
+      const panel = await typePerson(user, { name: 'Riya Patel' });
+      const name = () => within(panel).getByTestId(IDS.whoEditName);
+      const save = () => user.click(within(panel).getByTestId(IDS.whoEditSave));
+      await save();
+      await waitFor(() =>
+        expect(name()).toHaveAccessibleDescription(
+          `The saved name is now: ${fsi('Ria Mehta')}`,
+        ),
+      );
+      expect(name()).toHaveValue('Riya Patel');
+      expect(name()).toBeValid();
+      expect(updateContact).not.toHaveBeenCalled();
+
+      // They changed it again meanwhile: it is said again.
+      savedMeanwhile('Riah', 'Mehta');
+      await save();
+      await waitFor(() =>
+        expect(name()).toHaveAccessibleDescription(
+          `The saved name is now: ${fsi('Riah Mehta')}`,
+        ),
+      );
+      expect(updateContact).not.toHaveBeenCalled();
+
+      await save();
+      await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+      expect(vi.mocked(updateContact).mock.calls[0]?.[0].fields).toMatchObject({
+        firstName: 'Riya',
+        lastName: 'Patel',
+      });
+      await waitFor(() => expect(within(panel).queryByTestId(IDS.whoEdit)).toBeNull());
+    });
+
+    it('asks nothing when both typed the same name', async () => {
+      savedMeanwhile('Riya', 'Patel');
+      const fields = await editPerson(setUser(), { name: 'Riya Patel' });
+      expect(fields).toMatchObject({ firstName: 'Riya', lastName: 'Patel' });
+    });
+
+    it('keeps a first name of two words when only the last name is corrected', async () => {
+      savedMeanwhile('Mary Ann', 'Smith');
+      const user = setUser();
+      const panel = await typePerson(user, { name: 'Mary Ann Patel' });
+      const save = within(panel).getByTestId(IDS.whoEditSave);
+      await user.click(save);
+      await within(panel).findByText(/The saved name is now/);
+      await user.click(save);
+      await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+      expect(vi.mocked(updateContact).mock.calls[0]?.[0].fields).toMatchObject({
+        firstName: 'Mary Ann',
+        lastName: 'Patel',
+      });
+    });
   });
 
   it('hands Copy to the host', async () => {
