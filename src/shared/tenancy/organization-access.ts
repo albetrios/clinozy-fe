@@ -1,7 +1,7 @@
 import { hashKey } from '@tanstack/react-query';
 
 import { onOrganizationAccessRefused, queryClient } from '@/core/http/queryClient.ts';
-import { toOrganizationPermissions } from '@/shared/api/organization-api.ts';
+import { toOrganizationPermissions } from '@/shared/api/my-permissions-api.ts';
 import { getAccessToken } from '@/shared/auth/token.ts';
 import { isClientRefusal } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
