@@ -57,5 +57,5 @@ The brief's criteria on the running app at 375 and 1440 px, colocated tests per 
 | 1   | Bugs 51, 52, 54: what can be sold, and at which discount    | structural | clinozy-be 1, 2 | fe-http-forms-errors, fe-i18n-constants | A-2 – A-4, A-6               | Claude   | done   |
 | 2   | Bugs 90, 92: the quick lines                                | structural | —               | fe-code-structure, fe-i18n-constants    | A-15, A-16                   | Claude   | done   |
 | 3   | Bugs 86, 64, 7: the sale table, the limits, the locked line | screen     | —               | shadcn, web-design-guidelines           | A-12 – A-14                  | Claude   | done   |
-| 4   | Replay every criterion on the running app                   | verify     | 1, 2, 3         | fe-playwright-e2e                       | all criteria                 | Claude   | open   |
-| 5   | Review agents and the Close gates                           | gate       | 4               | fe-pre-pr-sweep                         | gates green, no open finding | Claude   | open   |
+| 4   | Replay every criterion on the running app                   | verify     | 1, 2, 3         | fe-playwright-e2e                       | all criteria                 | Claude   | done   |
+| 5   | Review agents and the Close gates                           | gate       | 4               | fe-pre-pr-sweep                         | gates green, no open finding | Claude   | done   |
