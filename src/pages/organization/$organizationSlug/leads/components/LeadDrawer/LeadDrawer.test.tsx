@@ -389,6 +389,41 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
     expect(people.contacts[0]?.name).toBe('Anya Desai');
   });
 
+  // The open chat reads the person again; the save must still say which read it started from, so
+  // the server can refuse to lay it over a colleague's change (409 record_changed).
+  it('saves an edit with the read it was opened on, though the person was read again since', async () => {
+    const user = userEvent.setup();
+    const { drawer } = await openAnaya();
+    const trigger = within(drawer)
+      .getAllByRole('button', { name: /Anaya Desai/ })
+      .find((button) => !button.closest('[data-testid="lead-drawer-chat"]'));
+    if (!trigger) throw new Error('no contact strip');
+    await user.hover(trigger);
+    await user.click(await screen.findByTestId('contact-card-edit'));
+    const editor = await screen.findByTestId('contact-editor');
+
+    const reads = vi.mocked(fetchContact).mock.calls.length;
+    people.contacts = [
+      {
+        ...contactRecord(),
+        email: 'new@example.com',
+        updatedAt: '2027-01-01T00:00:00.000Z',
+      },
+    ];
+    act(() => void window.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() =>
+      expect(vi.mocked(fetchContact).mock.calls.length).toBeGreaterThan(reads),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    await user.type(within(editor).getByTestId('contact-editor-first-name'), 'a');
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(vi.mocked(updateContact).mock.calls[0]?.[0].expectedUpdatedAt).toBe(
+      contactRecord().updatedAt,
+    );
+  });
+
   it('resizes the chat with the arrow keys in the reading direction, double-click resets', async () => {
     await openAnaya();
     const handle = screen.getByRole('separator', { name: 'Resize panel' });

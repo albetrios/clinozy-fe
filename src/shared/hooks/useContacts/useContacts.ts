@@ -75,8 +75,9 @@ export function useChatContact(contactId: string | undefined) {
   });
   return {
     contact: read.data,
-    // Asked again after a failed read is as unknown as the first time.
-    isPending: asks && read.data === undefined && (!read.isFetched || read.isFetching),
+    // Until this screen has its own first answer: one that failed before says nothing, and the
+    // reads after it hold nothing again.
+    isPending: asks && read.data === undefined && !read.isFetchedAfterMount,
     isOffWhatsApp:
       read.data !== undefined && !read.data.phones.some((entry) => entry.isOnWhatsapp),
   };

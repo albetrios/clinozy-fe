@@ -55,7 +55,7 @@ New → Contacted → Follow-up ──Book──▶ Booked ──check-in──�
 - **The Next step card** names the lead's own status (its pill, in its tone — never a generic
   "Closed") with a headline, then the same three parts: **Next** (the one main action), **When**
   (the time that matters) and **Outcome** (what happened, named as the status it moves to): New —
-  Send WhatsApp · Log a call (they open the chat's composer); Contacted / Follow-up — Book
+  Send WhatsApp (not to a person known not to be on it) · Log a call (they open the chat's composer); Contacted / Follow-up — Book
   appointment, the follow-up time, No answer · Not interested · More (Invalid, Lost); No response
   — "Next try …", No answer again; Booked — the booking still to happen with
   Reschedule and Cancel appointment; Clinic visited — Open patient file; Not interested · Invalid ·

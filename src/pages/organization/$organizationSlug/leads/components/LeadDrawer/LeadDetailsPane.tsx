@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { copyText } from '@/lib/sensitive-clipboard.ts';
 import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import type { Contact } from '@/shared/api/app/contacts-contracts.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
@@ -168,17 +169,21 @@ function LeadPerson({
   const { t: tEditor } = useTranslation(CONTACT_EDITOR_NS);
   const [editing, setEditing] = useState(false);
   const contact = useContact(lead.contactId).data;
+  // The person as they were when Edit was pressed. The open chat reads them again meanwhile; a
+  // save with the newer `updated_at` would lay these older fields over a colleague's change.
+  const [edited, setEdited] = useState<Contact>();
+  const inEditor = edited ?? contact;
   const save = useUpdateContact({
     successMessage: tEditor(CONTACT_EDITOR_KEYS.updated),
   });
   const done = (value: ContactEditorValue) => {
     const fields = contactFieldsOf(value);
-    if (!(contact && fields.firstName && fields.phones.length > 0)) {
+    if (!(inEditor && fields.firstName && fields.phones.length > 0)) {
       notify.warning(t(LEADS_KEYS.newLead.toasts.missing));
       return;
     }
     setEditing(false);
-    save.mutate({ contact, fields });
+    save.mutate({ contact: inEditor, fields });
   };
   return (
     <>
@@ -192,12 +197,19 @@ function LeadPerson({
         name={lead.name}
         phone={lead.phone}
         {...actions}
-        onEditContact={canEdit && contact ? () => setEditing(true) : undefined}
+        onEditContact={
+          canEdit && contact
+            ? () => {
+                setEdited(contact);
+                setEditing(true);
+              }
+            : undefined
+        }
       />
-      {contact ? (
+      {inEditor ? (
         <ContactEditor
           open={editing}
-          value={contactValueOf(contact)}
+          value={contactValueOf(inEditor)}
           record={{
             kind: lead.patientId ? 'patient' : 'lead',
             displayId: displayId.lead(lead.leadNumber),

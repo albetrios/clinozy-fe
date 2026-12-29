@@ -364,6 +364,22 @@ describe('useChatContact', () => {
     expect(again.result.current.isPending).toBe(false);
   });
 
+  it('22-c: holds nothing again while the minute’s read after a failed one runs', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetchContact).mockRejectedValueOnce(new Error('refused'));
+      const { result } = renderHook(() => useChatContact(ANAYA.id), { wrapper });
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(result.current.isPending).toBe(false);
+      vi.mocked(fetchContact).mockReturnValue(new Promise(() => {}));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(fetchContact).toHaveBeenCalledTimes(2);
+      expect(result.current.isPending).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('22-d: hears within a minute that a colleague took the number off WhatsApp', async () => {
     vi.useFakeTimers();
     try {
