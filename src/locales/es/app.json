@@ -1051,6 +1051,11 @@
     "preferencesMax": "Como máximo {{max}} preferencias · quita una",
     "done": "Listo",
     "updated": "Contacto actualizado · se aplica en todas partes",
+    "conflict": {
+      "changed": "Otra persona guardó este contacto mientras tanto. Al volver a cargar se incorporan sus cambios y se conserva lo que escribiste.",
+      "sinceTry": "Este contacto cambió después de que lo abrieras, quizá por tu propio guardado anterior. Al volver a cargar se incorporan los cambios y se conserva lo que escribiste.",
+      "landed": "Tu guardado anterior sí se completó. Lo que escribiste después sigue aquí: pulsa Listo para guardarlo."
+    },
     "preferences": {
       "noCalls": "Sin llamadas",
       "sundaysOnly": "Solo domingos",

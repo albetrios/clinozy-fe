@@ -1051,6 +1051,11 @@
     "preferencesMax": "No máximo {{max}} preferências · remova uma",
     "done": "Concluído",
     "updated": "Contato atualizado · vale em todo lugar",
+    "conflict": {
+      "changed": "Outra pessoa salvou este contato nesse meio-tempo. Recarregar traz as alterações dela e mantém o que você digitou.",
+      "sinceTry": "Este contato mudou depois que você o abriu, talvez por um salvamento seu anterior. Recarregar traz as alterações e mantém o que você digitou.",
+      "landed": "Seu salvamento anterior foi concluído. O que você digitou depois continua aqui: toque em Concluído para salvar."
+    },
     "preferences": {
       "noCalls": "Sem ligações",
       "sundaysOnly": "Só aos domingos",

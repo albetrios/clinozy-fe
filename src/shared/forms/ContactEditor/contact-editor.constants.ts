@@ -90,6 +90,12 @@ export const CONTACT_EDITOR_KEYS = {
   done: 'contactEditor.done',
   /** "Contact updated · applies everywhere" — a save from a lead or a contact card. */
   updated: 'contactEditor.updated',
+  /** A save met by another one; "Reload" joins the two (`joinContactEdits`). */
+  conflict: {
+    changed: 'contactEditor.conflict.changed',
+    sinceTry: 'contactEditor.conflict.sinceTry',
+    landed: 'contactEditor.conflict.landed',
+  },
   /** The preset preferences' labels, by their tags. */
   preferences: {
     no_calls: 'contactEditor.preferences.noCalls',

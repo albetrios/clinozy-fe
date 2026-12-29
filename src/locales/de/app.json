@@ -1038,6 +1038,11 @@
     "preferencesMax": "Höchstens {{max}} Präferenzen · entfernen Sie eine",
     "done": "Fertig",
     "updated": "Kontakt aktualisiert · gilt überall",
+    "conflict": {
+      "changed": "Jemand anderes hat diesen Kontakt inzwischen gespeichert. Beim Neuladen werden diese Änderungen übernommen und Ihre Eingaben bleiben erhalten.",
+      "sinceTry": "Dieser Kontakt wurde geändert, nachdem Sie ihn geöffnet haben, vielleicht durch Ihr eigenes früheres Speichern. Beim Neuladen werden die Änderungen übernommen und Ihre Eingaben bleiben erhalten.",
+      "landed": "Ihr früheres Speichern war erfolgreich. Ihre späteren Eingaben sind noch da. Drücken Sie „Fertig“, um sie zu speichern."
+    },
     "preferences": {
       "noCalls": "Keine Anrufe",
       "sundaysOnly": "Nur sonntags",

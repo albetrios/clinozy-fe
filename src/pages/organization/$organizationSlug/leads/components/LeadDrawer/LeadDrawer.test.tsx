@@ -596,6 +596,10 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
       expect(field(editor, 'last-name')).toHaveValue('Desaii');
 
+      // Its own words: here the typing is not to be made again.
+      expect(notifyMock.error.mock.lastCall?.[0]).toBe(
+        'Someone else saved this contact meanwhile. Reload brings in their changes and keeps what you typed.',
+      );
       expect(toastAction().label).toBe('Reload');
       act(() => toastAction().onClick());
       await waitFor(() => expect(field(editor, 'first-name')).toHaveValue('Ananya'));
@@ -620,6 +624,23 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       });
     });
 
+    it('blames nobody when an earlier try of its own failed, and still keeps the typing', async () => {
+      vi.mocked(updateContact)
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(stale());
+      const { user, editor } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      await user.click(field(editor, 'done'));
+      await within(editor).findByText('Not sure it was saved');
+      await user.click(field(editor, 'done'));
+      await waitFor(() =>
+        expect(notifyMock.error).toHaveBeenLastCalledWith(
+          'This contact changed after you opened it, maybe by your own earlier save. Reload brings in the changes and keeps what you typed.',
+          expect.anything(),
+        ),
+      );
+    });
+
     it('never takes its own landed save for a colleague’s: the corrected number replaces it', async () => {
       const { user, editor } = await openContactEditor();
       const mobile = field(editor, 'mobile-1');
@@ -640,6 +661,10 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       await user.click(field(editor, 'done'));
       expect(sends()[1]?.idempotencyKey).toBe(sends()[0]?.idempotencyKey);
       expect(await within(editor).findByText('Already saved')).toBeInTheDocument();
+      expect(notifyMock.error).toHaveBeenLastCalledWith(
+        'Your earlier save went through. What you typed since is still here, so press Done to save it.',
+        expect.anything(),
+      );
       // Read again and joined: the colleague's preference shows on the folded step.
       await within(editor).findByText('Mornings');
       expect(within(editor).queryByTestId('contact-editor-mobile-2')).toBeNull();

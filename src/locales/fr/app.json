@@ -1051,6 +1051,11 @@
     "preferencesMax": "{{max}} préférences au maximum · retirez-en une",
     "done": "Terminé",
     "updated": "Contact mis à jour · s’applique partout",
+    "conflict": {
+      "changed": "Quelqu’un d’autre a enregistré ce contact entre-temps. Recharger ajoute ses modifications et conserve votre saisie.",
+      "sinceTry": "Ce contact a changé depuis que vous l’avez ouvert, peut-être par votre propre enregistrement précédent. Recharger ajoute les modifications et conserve votre saisie.",
+      "landed": "Votre enregistrement précédent a bien abouti. Ce que vous avez saisi depuis est toujours là : appuyez sur Terminé pour l’enregistrer."
+    },
     "preferences": {
       "noCalls": "Pas d’appels",
       "sundaysOnly": "Le dimanche uniquement",

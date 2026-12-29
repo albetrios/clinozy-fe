@@ -1038,6 +1038,11 @@
     "preferencesMax": "At most {{max}} preferences · remove one",
     "done": "Done",
     "updated": "Contact updated · applies everywhere",
+    "conflict": {
+      "changed": "Someone else saved this contact meanwhile. Reload brings in their changes and keeps what you typed.",
+      "sinceTry": "This contact changed after you opened it, maybe by your own earlier save. Reload brings in the changes and keeps what you typed.",
+      "landed": "Your earlier save went through. What you typed since is still here, so press Done to save it."
+    },
     "preferences": {
       "noCalls": "No calls",
       "sundaysOnly": "Sundays only",

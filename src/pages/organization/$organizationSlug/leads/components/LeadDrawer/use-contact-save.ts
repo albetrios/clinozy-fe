@@ -113,6 +113,11 @@ export function useContactSave({
       const said = attempt.fail(error, {
         retry: () => doneRef.current?.(),
         onStale: () => void reload(),
+        conflictWords: {
+          changed: t(CONTACT_EDITOR_KEYS.conflict.changed),
+          sinceTry: t(CONTACT_EDITOR_KEYS.conflict.sinceTry),
+          landed: t(CONTACT_EDITOR_KEYS.conflict.landed),
+        },
       });
       if (isEarlierSaveLanded(error)) void reload({ ownSaveLanded: true });
       if (!said) notify.error(refusalWords(error));
