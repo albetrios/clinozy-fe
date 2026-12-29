@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import type { ContactActivityEntry } from '@/shared/api/app/contact-activities-api.ts';
 import { PersonAvatar, shortPersonName } from '@/shared/components/Cells/index.ts';
 import { DrawerTextarea } from '@/shared/components/DrawerField/index.ts';
@@ -23,6 +22,7 @@ import { MessageSquare } from '@/shared/icons/index.ts';
 
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
 import { UnsentNoteStatus } from '../shared/components/UnsentNoteStatus/index.ts';
+import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import { type StaffChip, useStaffLookup } from '../shared/hooks/useStaffLookup/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import { NOTES_KEYS, NOTES_NS, NOTES_TEST_IDS } from './notes.constants.ts';
@@ -123,8 +123,8 @@ function NoteCard({
  * yet" when there are none; the section has no "New …" button.
  */
 export function PatientNotesPage() {
-  const { t } = useTranslation([NOTES_NS, ERRORS_NS]);
-  const { file } = usePatientFileContext();
+  const { t } = useTranslation(NOTES_NS);
+  const { patientId, file } = usePatientFileContext();
   const access = useContactActivityAccess();
   const contactId = file?.patient.contactId;
   const notes = useContactActivities(contactId, CONTACT_NOTES_FILTER, {
@@ -133,6 +133,10 @@ export function PatientNotesPage() {
   });
   const staff = useStaffLookup();
   const list = notes.entries;
+  const failure = useSectionFailure(notes, {
+    hasRows: list.length > 0,
+    listId: `patient-notes:${patientId}`,
+  });
   const composer = useNoteComposer(contactId);
 
   return (
@@ -155,12 +159,7 @@ export function PatientNotesPage() {
             {notes.isPending && list.length === 0 ? (
               <SkeletonRows rows={3} avatar label={t(NOTES_KEYS.title)} />
             ) : null}
-            {notes.isError && list.length === 0 ? (
-              <RetryError
-                message={t(ERRORS_KEYS.frontend.query.loadFailed, { ns: ERRORS_NS })}
-                onRetry={notes.refetch}
-              />
-            ) : null}
+            {failure ? <RetryError {...failure} /> : null}
             {notes.hasNextPage ? (
               <Button
                 type="button"

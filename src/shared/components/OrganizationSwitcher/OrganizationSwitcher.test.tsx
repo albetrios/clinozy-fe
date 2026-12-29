@@ -1,5 +1,5 @@
 import type * as TanstackRouter from '@tanstack/react-router';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -240,7 +240,8 @@ describe('OrganizationSwitcher', () => {
     expect(
       screen.queryByTestId('organization-switcher-option-personal'),
     ).not.toBeInTheDocument();
-    expect(screen.getByTestId('organization-switcher-option-acme')).toBeInTheDocument();
+    const option = screen.getByTestId('organization-switcher-option-acme');
+    expect(within(option).getByText('acme')).toHaveAttribute('dir', 'ltr');
     expect(screen.getByTestId('organization-switcher-create')).toBeInTheDocument();
   });
 

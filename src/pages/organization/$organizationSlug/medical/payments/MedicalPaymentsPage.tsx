@@ -34,9 +34,9 @@ import {
   isRateLimitError,
 } from '@/shared/errors/rate-limit.ts';
 import { canExportRows, useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useLedgerRowActions } from '@/shared/hooks/useLedgerRowActions/index.ts';
 import { ledgerRowTone, useLedgerTable } from '@/shared/hooks/useLedgerTable/index.ts';
-import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useRoomList } from '@/shared/hooks/useRoomList/index.ts';
 import { FileIcon } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -170,16 +170,16 @@ export function MedicalPaymentsPage() {
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const search = validateMedicalPaymentsSearch(useSearch({ strict: false }));
-  const { preferences } = usePreferences();
+  const { branchIds } = useBranchFilter();
   const access = useAppAccess();
   const filters = useRoomFilters(MEDICAL_LEDGER_FILTER_FIELDS);
   const filterCopy = useFilterCopy();
   const [deleting, setDeleting] = useState<PaymentDeleteTarget | null>(null);
   const [reversing, setReversing] = useState<LedgerRow | null>(null);
 
-  const params = ledgerParamsOf(search, preferences.branchFilter);
+  const params = ledgerParamsOf(search, branchIds);
   const list = useStoreLedger(params);
-  const { rows, loading } = useRoomList(
+  const { rows, loading, failure } = useRoomList(
     list,
     TABLE_ID,
     JSON.stringify([search.q, search.kind, search.mode, search.created]),
@@ -218,6 +218,7 @@ export function MedicalPaymentsPage() {
         table={table}
         list={list}
         loading={loading}
+        failure={failure}
         filtered={filters.count > 0}
         onClearFilters={() => filters.apply({})}
         emptyTitle={t(MEDICAL_KEYS.payments.empty)}

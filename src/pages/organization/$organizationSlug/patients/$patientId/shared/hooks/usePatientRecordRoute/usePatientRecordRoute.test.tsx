@@ -24,7 +24,14 @@ const GONE = 'rep_gone00000000000000000';
 
 const RECORDS: Record<string, { name: string }> = { [REPORT]: { name: 'CBC report' } };
 
+/** The reads the next opening loses to a dropped connection. */
+let dropped = 0;
+
 async function fetchRecord(id: string) {
+  if (dropped > 0) {
+    dropped -= 1;
+    throw new Error('connection dropped');
+  }
   const record = RECORDS[id];
   if (!record) {
     throw new HttpError(
@@ -54,6 +61,12 @@ function Probe({ id, canCreate }: { id?: string; canCreate: boolean | undefined 
     <div>
       <p data-testid="mode">{route.mode}</p>
       <p data-testid="record">{route.record?.name ?? ''}</p>
+      <p data-testid="unread">
+        {route.isUnread ? (route.failure?.message ?? 'reading again') : ''}
+      </p>
+      <button type="button" onClick={route.failure?.onRetry}>
+        Again
+      </button>
       <button type="button" onClick={route.close}>
         Close
       </button>
@@ -74,6 +87,7 @@ function renderAt(rest: string, props: { id?: string; canCreate: boolean | undef
 
 beforeEach(() => {
   for (const fn of Object.values(notifyMock)) fn.mockReset();
+  dropped = 0;
 });
 afterEach(() => resetPatientFile());
 
@@ -127,6 +141,22 @@ describe('usePatientRecordRoute', () => {
     await waitFor(() => expect(screen.getByTestId('mode')).toHaveTextContent('view'));
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(reports()));
+  });
+
+  it('answers why a record could not be read — its drawer stays while it is read again', async () => {
+    const user = userEvent.setup();
+    dropped = 1;
+    const { router } = renderAt(`/${REPORT}/edit`, { id: REPORT, canCreate: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('unread')).toHaveTextContent('Could not load data.'),
+    );
+    expect(router.state.location.pathname).toBe(reports(`/${REPORT}/edit`));
+    await user.click(screen.getByRole('button', { name: 'Again' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('record')).toHaveTextContent('CBC report'),
+    );
+    expect(screen.getByTestId('unread')).toBeEmptyDOMElement();
+    expect(notifyMock.info).not.toHaveBeenCalled();
   });
 
   it('goes back with "Report not found" for an id that names nothing', async () => {

@@ -6,7 +6,8 @@ import { AlertTriangle } from '@/shared/icons/index.ts';
 
 interface RetryErrorProps {
   message?: string;
-  onRetry: () => void;
+  /** Read it again; without it there is no button (the member has no access). */
+  onRetry?: () => void;
   isRetrying?: boolean;
 }
 
@@ -35,9 +36,11 @@ export function RetryError({ message, onRetry, isRetrying = false }: RetryErrorP
       <p className="text-muted-foreground text-detail max-w-80 text-pretty">
         {displayMessage}
       </p>
-      <Button onClick={onRetry} isLoading={isRetrying} data-testid="retry-button">
-        {t(ERRORS_KEYS.frontend.query.retry)}
-      </Button>
+      {onRetry ? (
+        <Button onClick={onRetry} isLoading={isRetrying} data-testid="retry-button">
+          {t(ERRORS_KEYS.frontend.query.retry)}
+        </Button>
+      ) : null}
     </div>
   );
 }

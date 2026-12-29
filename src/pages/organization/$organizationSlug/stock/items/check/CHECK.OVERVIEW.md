@@ -8,7 +8,7 @@ in place with "<Record> not found" (`S:115`). Gated like the room — membership
 `stock_item:update`.
 
 On clinozy-be the list is the whole item list (every page of `GET /app/stock-items`, bars while it loads,
-Retry in place when it fails, a line when there is nothing to count); "Save count" sends the differing
+why with "Try again" when it fails, a line when there is nothing to count); "Save count" sends the differing
 counts only (`POST /app/stock-counts`, each an Adjust noted "Stock check") and says the server's
 `changed_item_count`.
 

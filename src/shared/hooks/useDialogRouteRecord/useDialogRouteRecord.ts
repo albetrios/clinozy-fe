@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { isNotFound } from '@/shared/errors/HttpError.ts';
+import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -15,10 +16,11 @@ export interface DialogRouteRecord<T> {
   /** The drawer should be open: the dialog route matched and the record exists (or is loading). */
   isOpen: boolean;
   isPending: boolean;
-  /** The read failed for another reason than a missing record (a dropped connection, a 5xx). */
-  isError: boolean;
-  /** Read the record again — a failure's Retry. */
-  refetch: () => void;
+  /**
+   * The read failed for another reason than a missing record (a dropped connection, a 5xx, no
+   * access) and there is no copy to show: the drawer draws it in place (`RecordDrawerPending`).
+   */
+  failure: LoadFailure | null;
 }
 
 /** clinozy-be's id shape: a cut or mistyped link's id can name no record. */
@@ -61,9 +63,8 @@ export function useDialogRouteRecord<T>({
     queryKey: readId === undefined ? ['dialog-route', 'none'] : queryKey(readId),
     queryFn: () => fetchRecord(readId as string),
     enabled: readId !== undefined,
-    retry: (failures, error) => !isNotFound(error) && failures < 2,
     // The drawer says it in place: a missing record closes with its own notice, another failure
-    // is the hook's `isError`.
+    // is the hook's `failure`.
     notifyOnError: false,
   });
   const missing = malformed || (id !== undefined && isNotFound(query.error));
@@ -80,7 +81,13 @@ export function useDialogRouteRecord<T>({
     record: readId === undefined ? undefined : query.data,
     isOpen: id !== undefined && !missing,
     isPending: readId !== undefined && query.isPending,
-    isError: readId !== undefined && query.isError && !missing,
-    refetch: () => void query.refetch(),
+    failure:
+      readId !== undefined && query.isError && !missing && query.data === undefined
+        ? loadFailureOf({
+            error: query.error,
+            onRetry: () => void query.refetch(),
+            isRetrying: query.isFetching,
+          })
+        : null,
   };
 }

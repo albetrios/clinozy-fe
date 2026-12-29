@@ -7,6 +7,7 @@ import { getRolePermissions } from '@/shared/api/organization-api.ts';
 import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
+import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import {
   useReplaceRolePermissions,
@@ -36,9 +37,8 @@ export interface RoleAccessWrites {
   lock: RoleLock;
   /** The role's codes; undefined while they load. */
   codes: readonly string[] | undefined;
-  /** The role's codes could not be read: the page offers Retry. */
-  codesFailed: boolean;
-  retryCodes: () => void;
+  /** The role's codes could not be read: the page says why, with "Try again". */
+  codesFailure: LoadFailure | null;
   /** Whether the viewer may give a code: they hold it themselves. */
   canGive: (code: string) => boolean;
   toggleBox: (row: MatrixRow, action: AppAction) => void;
@@ -91,8 +91,14 @@ export function useRoleAccessWrites(role: RoleSummary | null): RoleAccessWrites 
   return {
     lock,
     codes,
-    codesFailed: codesQuery.isError && codes === undefined,
-    retryCodes: () => void codesQuery.refetch(),
+    codesFailure:
+      codesQuery.isError && codes === undefined
+        ? loadFailureOf({
+            error: codesQuery.error,
+            onRetry: () => void codesQuery.refetch(),
+            isRetrying: codesQuery.isFetching,
+          })
+        : null,
     canGive,
     toggleBox: (row, action) => {
       if (codes) write(withBoxToggled(codes, row, action));

@@ -9,7 +9,9 @@ import type { TodayLane } from '@/shared/api/app/today-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { EmptyState } from '@/shared/components/EmptyState/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
@@ -42,6 +44,8 @@ export interface LanePanelProps {
   cards: readonly TodayCard[];
   /** The first load: three skeleton cards stand in. */
   loading?: boolean;
+  /** The lane could not be read: the reason and "Try again" stand in the cards' place. */
+  failure?: LoadFailure | null;
   /** The clock flags count minutes against. */
   now: Date;
   /** The clinic day the card times are on. */
@@ -229,7 +233,8 @@ const LANE_CASCADE_CLASS = 'lane-cascade';
  * The selected lane's panel (KICKOFF §6.2; `today.md:20, 52–57`; H:599–614): a
  * card in the lane's fill and line — its name and "<n> people", then the
  * visit cards on an `auto-fill` 210px grid (four across at 1440, two at 1024
- * and 820, one on a phone), or "No one here right now.". From `md` it fills
+ * and 820, one on a phone), or "No one here right now." — or, when the lane
+ * could not be read, why, with "Try again" and no count. From `md` it fills
  * the rest of the column and its cards scroll inside; on a phone it grows with
  * its cards and the page scrolls. The Checkout lane reads today's open bills
  * once for its cards' "₹n to pay" (`useCheckoutDues`). Choosing another lane
@@ -240,6 +245,7 @@ export function LanePanel({
   lane,
   cards,
   loading = false,
+  failure = null,
   now,
   today,
   actionOf,
@@ -280,11 +286,19 @@ export function LanePanel({
         >
           {t(TODAY_KEYS.lanes.names[lane])}
         </h2>
-        <span className="text-muted-foreground-strong text-xs leading-[normal]">
-          {t(TODAY_KEYS.lanes.count, { count: cards.length })}
-        </span>
+        {failure ? null : (
+          <span className="text-muted-foreground-strong text-xs leading-[normal]">
+            {t(TODAY_KEYS.lanes.count, { count: cards.length })}
+          </span>
+        )}
       </div>
-      {!loading && cards.length === 0 ? (
+      {failure && !loading ? (
+        // On the lane's own tint, so a text step stronger than on a card (AA).
+        <div className="[&_p]:text-muted-foreground-strong flex flex-col justify-center md:min-h-0 md:flex-1">
+          <RetryError {...failure} />
+        </div>
+      ) : null}
+      {!(loading || failure) && cards.length === 0 ? (
         // The lane's room look on its own tint, centred in the panel
         // (change-empty-states R1–R7).
         <div className="flex flex-col md:min-h-0 md:flex-1">
@@ -297,7 +311,8 @@ export function LanePanel({
             className="py-6"
           />
         </div>
-      ) : (
+      ) : null}
+      {loading || cards.length > 0 ? (
         <div
           ref={grid}
           className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] content-start gap-2 md:min-h-0 md:flex-1 md:overflow-y-auto"
@@ -316,7 +331,7 @@ export function LanePanel({
                 />
               ))}
         </div>
-      )}
+      ) : null}
     </section>
   );
 }

@@ -23,6 +23,7 @@ import {
   RecordDrawer,
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
@@ -101,7 +102,12 @@ interface MedicineDrawerBaseProps {
 export type MedicineDrawerProps = MedicineDrawerBaseProps &
   (
     | { mode: 'create'; prefill?: { name?: string } }
-    | { mode: 'edit'; medicine: MedicineRow | undefined }
+    | {
+        mode: 'edit';
+        medicine: MedicineRow | undefined;
+        /** Why the record could not be read, shown in the skeleton's place. */
+        failure?: LoadFailure | null;
+      }
   );
 
 /** What the bodies read. */
@@ -675,6 +681,7 @@ export function MedicineDrawer(props: MedicineDrawerProps) {
         sub=""
         recordLabel={t(MEDICAL_DRAWER_KEYS.records.medicine)}
         content={CONTENT_PROFILE}
+        failure={props.failure}
         testId={testId}
       />
     );

@@ -665,7 +665,7 @@
       "cancelOrder": "إلغاء أمر الشراء هذا؟",
       "voidSale": "إلغاء هذا البيع؟",
       "cancelled": "تم إلغاء {{order}}",
-      "voided": "تم إلغاء البيع #{{seq}}"
+      "voided": "تم إلغاء البيع \u2066#{{seq}}\u2069"
     },
     "purchaseOrder": {
       "title": {
@@ -783,7 +783,7 @@
         "paid": "مدفوع",
         "unpaid": "غير مدفوع",
         "returned": "مُرتجع {{amount}}",
-        "invoice": "الفاتورة #{{seq}} · في ملف المريض"
+        "invoice": "الفاتورة \u2066#{{seq}}\u2069 · في ملف المريض"
       },
       "medicines": "الأدوية",
       "medicine": "الدواء",
@@ -868,7 +868,7 @@
       "summary_many": "{{count}} عميلًا مدينون بمبلغ {{amount}}",
       "summary_other": "{{count}} عميل مدينون بمبلغ {{amount}}",
       "hint": "يفتح واتساب والتذكير مكتوب — وترسله أنت من هناك.",
-      "dueOne": "{{amount}} مستحق · البيع #{{seq}}",
+      "dueOne": "{{amount}} مستحق · البيع \u2066#{{seq}}\u2069",
       "dueMany_zero": "{{amount}} مستحق · {{count}} مبيعات",
       "dueMany_one": "{{amount}} مستحق · {{count}} بيع",
       "dueMany_two": "{{amount}} مستحق · {{count}} عمليتا بيع",

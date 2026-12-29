@@ -23,6 +23,9 @@ renders the family's Medical toolbar and its table:
   · Filters · Columns · the tab's view action · the split "+ New <thing>" whose "⌄" Create menu
   holds every other create, grouped Selling · Stock · Buying. A create opens over its own tab
   (a standing deviation, §6.7).
+- **A record that can't be read**: its drawer says why in the skeleton's place, with "Try again" and
+  nothing to save (`RecordDrawerPending`'s `failure`); a list says it in the table's place
+  (`MedicalTable`'s `failure`).
 - **Tables** (`shared/components/MedicalTable/`): the shared table with folds on a tablet and
   rows on a phone, selection and the bulk bar from `md` (Export as CSV), infinite scroll over
   cursor pages, the footer count and the end line, and the blush empty state with the tab's

@@ -3,11 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
+import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import {
   organizationUsers,
   organizationUsersRoles,
 } from '@/lib/routes/users-builders.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
+import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import type { TeamResult } from '@/shared/hooks/useTeam/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { USERS_KEYS, USERS_NS } from '../../users.constants.ts';
@@ -20,7 +23,13 @@ export type UsersDialog =
   /** `/users/create` — New user, an invitation (`S:105`). */
   | { kind: 'create' }
   /** `/users/$userId/edit` — the member drawer, keyed by membership id (`S:106`, AMBER). */
-  | { kind: 'edit'; membershipId: string; member: TeamMember | undefined };
+  | {
+      kind: 'edit';
+      membershipId: string;
+      member: TeamMember | undefined;
+      /** The Team could not be read, so nor could the member: the drawer says why in place. */
+      failure: LoadFailure | null;
+    };
 
 /** The dialog, and how it closes: back to the page behind it with its own params. */
 export interface UsersDialogRouteState {
@@ -41,18 +50,20 @@ interface UsersDialogOptions {
   role?: string;
 }
 
-/** What the hook reads of the Team. */
-interface TeamState {
-  members: readonly TeamMember[];
-  isPending: boolean;
-}
+/** What the hook reads of the Team — the member is found in it, so its failure is theirs. */
+type TeamState = Pick<
+  TeamResult,
+  'members' | 'isPending' | 'isError' | 'error' | 'isFetching' | 'refetch'
+>;
 
 /**
  * Which drawer the URL opens over the Team — the room's dialog routes render
  * nothing, so the page reads them here. A member who may not invite and
  * follows a create link lands back on the list with the permission toast; a
- * member id the Team doesn't have — a stale link, someone removed — leaves the
- * page with "User not found · it may have been deleted" (`S:115`). `close`
+ * member id the Team doesn't have — a stale link, someone removed, an id cut
+ * short — leaves the page with "User not found · it may have been deleted"
+ * (`S:115`), but only a Team that was read can say so: one that failed is the
+ * drawer's `failure`, with "Try again". `close`
  * returns to the Team with its search, filters and sort — or, for a member
  * opened from a role page, to that role (H:5188).
  */
@@ -97,8 +108,10 @@ export function useUsersDialogRoute(
     ? team.members.find((row) => row.membershipId === membershipId)
     : undefined;
   const closingHere = closing === pathname;
+  const malformed = membershipId !== undefined && !PUBLIC_ID.test(membershipId);
+  const teamRead = !(team.isPending || team.isError);
   const missing =
-    membershipId !== undefined && !team.isPending && !member && !closingHere;
+    membershipId !== undefined && (malformed || teamRead) && !member && !closingHere;
 
   const reportedFor = useRef<string | null>(null);
   useEffect(() => {
@@ -124,9 +137,20 @@ export function useUsersDialogRoute(
       membershipId,
       missing,
       member,
+      failure: member ? null : teamFailureOf(team),
     }),
     close,
   };
+}
+
+/** Why the Team could not be read — null for one that was. */
+function teamFailureOf(team: TeamState): LoadFailure | null {
+  if (!team.isError) return null;
+  return loadFailureOf({
+    error: team.error,
+    onRetry: team.refetch,
+    isRetrying: team.isFetching,
+  });
 }
 
 /** The drawer the URL opens — none while the room is closing it, as the route catches up. */
@@ -137,11 +161,17 @@ function usersDialog(route: {
   membershipId: string | undefined;
   missing: boolean;
   member: TeamMember | undefined;
+  failure: LoadFailure | null;
 }): UsersDialog {
   if (route.closingHere) return { kind: 'none' };
   if (route.isCreate && !route.refused) return { kind: 'create' };
   if (route.membershipId && !route.missing) {
-    return { kind: 'edit', membershipId: route.membershipId, member: route.member };
+    return {
+      kind: 'edit',
+      membershipId: route.membershipId,
+      member: route.member,
+      failure: route.failure,
+    };
   }
   return { kind: 'none' };
 }

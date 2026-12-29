@@ -135,6 +135,8 @@ describe('SaleReturnDrawer (medical.md:283–295)', () => {
       `${fsi('Priya Shah')} · returned packs go back into their batch; damaged or reaction packs are written off`,
     );
     expect(within(drawer).getAllByTestId(`${D}-lines-row`)).toHaveLength(2);
+    // A batch number always reads left to right.
+    expect(within(drawer).getByText('AD2511')).toHaveAttribute('dir', 'ltr');
 
     // Nothing back yet: the save says what is missing.
     await user.click(within(drawer).getByTestId(`${D}-save`));

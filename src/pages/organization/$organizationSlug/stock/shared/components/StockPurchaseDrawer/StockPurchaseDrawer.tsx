@@ -16,6 +16,7 @@ import {
 } from '@/shared/components/RecordDrawer/index.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import type { HttpError } from '@/shared/errors/HttpError.ts';
+import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import {
   type DrawerSaveProblem,
@@ -103,7 +104,12 @@ interface StockPurchaseDrawerBaseProps {
 export type StockPurchaseDrawerProps = StockPurchaseDrawerBaseProps &
   (
     | { mode: 'create'; prefill?: { reorder?: 'low' } }
-    | { mode: 'edit'; purchase: StockPurchaseRow | undefined }
+    | {
+        mode: 'edit';
+        purchase: StockPurchaseRow | undefined;
+        /** Why the record could not be read, shown in the skeleton's place. */
+        failure?: LoadFailure | null;
+      }
   );
 
 /** The Payment step's fields. */
@@ -558,6 +564,13 @@ export function StockPurchaseDrawer(props: StockPurchaseDrawerProps) {
   const reorder = props.mode === 'create' && props.prefill?.reorder === 'low';
   // "Reorder low items" from the URL waits for the items it orders.
   if ((props.mode === 'edit' && !props.purchase) || (reorder && !catalogue.data)) {
+    const itemsFailure = catalogue.isError
+      ? loadFailureOf({
+          error: catalogue.error,
+          onRetry: () => void catalogue.refetch(),
+          isRetrying: catalogue.isFetching,
+        })
+      : null;
     return (
       <RecordDrawerPending
         open={props.open}
@@ -566,6 +579,7 @@ export function StockPurchaseDrawer(props: StockPurchaseDrawerProps) {
         sub={t(K.sub)}
         recordLabel={t(STOCK_DRAWER_KEYS.records.purchase)}
         content={CONTENT_PROFILE}
+        failure={props.mode === 'edit' ? props.failure : itemsFailure}
         testId={testId}
       />
     );

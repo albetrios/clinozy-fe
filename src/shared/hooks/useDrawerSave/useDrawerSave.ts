@@ -38,6 +38,8 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
   write: (another: boolean) => Promise<TOutcome>;
   /** The write went through; `another` when it was "Save & add another". */
   onDone: (outcome: TOutcome, another: boolean) => void;
+  /** The drawer stays open on this outcome (a part of the save was refused): it can save again. */
+  staysOpen?: (outcome: TOutcome) => boolean;
   /** The failed save's toast id — one per drawer, so a second failure replaces it. */
   toastId: string;
 }
@@ -54,7 +56,7 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
  * "Not sure it was saved"; both offer "Retry save" and a toast whose "Retry" saves
  * the form as it is now ({@link useSaveAttempt}: one save at a time, and no old
  * Retry outlives a newer save or the drawer). On success the state stays "saving":
- * the drawer closes on the outcome, and nothing may leave first.
+ * the drawer closes on the outcome, and nothing may leave first — unless `staysOpen` says it does not.
  */
 export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   form,
@@ -66,6 +68,7 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   onField,
   write,
   onDone,
+  staysOpen,
   toastId,
 }: UseDrawerSaveOptions<TValues, TOutcome>) {
   const { saveState, begin, done, fail } = useSaveAttempt(toastId);
@@ -109,7 +112,7 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
     form.clearErrors();
     try {
       const outcome = await write(another);
-      done();
+      done({ staysOpen: staysOpen?.(outcome) ?? false });
       onDone(outcome, another);
     } catch (error) {
       const said = fail(error, {

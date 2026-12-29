@@ -15,6 +15,7 @@ import { deletePayment } from '@/shared/api/app/payments-api.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 import { paidSaleRow, saleRow } from '@/tests/utils/medical-doubles.ts';
 import { ledgerRow } from '@/tests/utils/payments-doubles.ts';
 
@@ -81,11 +82,14 @@ describe('SaleDrawer (medical.md:333–338)', () => {
     expect(drawer).toHaveTextContent('Priya Shah');
     const badges = within(drawer).getByTestId(`${D}-badges`);
     expect(badges).toHaveTextContent('Unpaid');
-    expect(badges).toHaveTextContent('Invoice #INV-25-0042 · in patient file');
+    expect(badges).toHaveTextContent(`Invoice #${lri('INV-25-0042')} · in patient file`);
     expect(badges).toHaveTextContent('₹1,300');
     const [line] = within(drawer).getAllByTestId(`${D}-lines-row`);
     expect(line).toHaveTextContent('Azelaic gel 15g');
-    expect(line).toHaveTextContent('026-312');
+    expect(within(line as HTMLElement).getByText('026-312')).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
     expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent(
       '1 medicine · ₹1,300',
     );

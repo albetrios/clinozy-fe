@@ -568,7 +568,7 @@
     },
     "tileValues": {
       "visit": "{{day}} · {{time}} · {{minutes}} دقيقة",
-      "session": "#{{number}}"
+      "session": "\u2066#{{number}}\u2069"
     },
     "outcomeNote": {
       "label": "ملاحظة النتيجة",

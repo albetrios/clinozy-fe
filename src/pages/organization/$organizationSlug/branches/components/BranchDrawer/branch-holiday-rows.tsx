@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useState } from 'react';
-import { Controller, useForm, useFormState } from 'react-hook-form';
+import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { appToday } from '@/shared/api/app/app-time.ts';
@@ -29,6 +29,7 @@ import {
   PLACE_ROW_CLASS,
   type PlaceDraftReport,
   reportRowWriteFailure,
+  rowDraftOf,
   useHolidayDay,
   useReportDraft,
 } from './branch-places-form.ts';
@@ -58,14 +59,14 @@ function HolidayAddRow({
     resolver: zodResolver(holidaySchema),
     defaultValues: EMPTY_HOLIDAY,
   });
-  const { errors, isDirty, isSubmitting } = useFormState({ control: form.control });
-  useReportDraft('holiday-add', isDirty, onDraft);
+  const { errors, isSubmitting } = useFormState({ control: form.control });
   const message = errors.date?.message ?? errors.label?.message;
   const error = message ? t(message, { defaultValue: message }) : undefined;
 
-  const submit = form.handleSubmit(async ({ date, label }) => {
+  /** The row's own save; `false` when it was refused. */
+  const write = async ({ date, label }: { date: string | null; label: string }) => {
     // The schema refuses a row without a date.
-    if (!date) return;
+    if (!date) return false;
     try {
       await writes.add.mutateAsync({ date, label });
     } catch (failure) {
@@ -82,10 +83,20 @@ function HolidayAddRow({
             message: text,
           }),
       });
-      return;
+      return false;
     }
     resetFormInPlace(form, EMPTY_HOLIDAY);
+    return true;
+  };
+  const submit = form.handleSubmit(async (values) => {
+    await write(values);
   });
+  const [typedDate, typedLabel] = useWatch({
+    control: form.control,
+    name: ['date', 'label'],
+  });
+  const holdsText = Boolean(typedDate) || typedLabel.trim() !== '';
+  useReportDraft('holiday-add', holdsText ? rowDraftOf(form, write) : null, onDraft);
 
   return (
     <form

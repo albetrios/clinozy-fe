@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { paiseOfRupees } from '@/lib/number-text.ts';
 import type { MedicineRow } from '@/shared/api/app/medicines-contracts.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
+import { queryFailure } from '@/shared/errors/load-failure.ts';
 import {
   type ItemsCellBinding,
   ItemsPickerCell,
 } from '@/shared/forms/ItemsField/index.ts';
+import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
 
 import type { OpenMedicalChild } from '../../../shared/hooks/useMedicalStack/index.ts';
 import {
@@ -56,6 +58,8 @@ export function OrderMedicineCell<TForm extends FieldValues>({
   onMedicine,
 }: OrderMedicineCellProps<TForm>) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  // The read behind `options`, for why it answered none.
+  const catalogue = useMedicineCatalogue();
   const value: unknown = useWatch({ control: binding.control, name: binding.name });
   const typed = typeof value === 'string' ? typedMedicineName(value) : null;
   // The line's typed medicine is an option of its own, so the cell names it.
@@ -83,6 +87,7 @@ export function OrderMedicineCell<TForm extends FieldValues>({
     <ItemsPickerCell<TForm, MedicineRow>
       {...binding}
       options={lineOptions}
+      failure={queryFailure(catalogue)}
       placeholder={t(K.selectMedicine)}
       searchPlaceholder={t(K.searchMedicine)}
       searchable

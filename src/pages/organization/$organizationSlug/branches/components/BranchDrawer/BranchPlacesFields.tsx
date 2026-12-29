@@ -23,8 +23,8 @@ export interface BranchPlacesFieldsProps {
 
 /**
  * "Places & days"'s body — the branch drawer's fourth step, on an existing branch only (KICKOFF
- * §6.6, D3, D23; BRIEF.md:123–133): Rooms, Machines and Holidays, each row saved on its own and
- * never by the drawer's Save. A skeleton while the lists load; one retry when a read failed.
+ * §6.6, D3, D23; BRIEF.md:123–133): Rooms, Machines and Holidays, each row saved on its own; the
+ * drawer's Save takes along one that is typed and not added. A skeleton while the lists load; one retry when a read failed.
  */
 export function BranchPlacesFields({
   branchId,

@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
-import type { BranchOption } from '@/shared/api/app/branches-api.ts';
+import { type BranchOption, fetchActiveBranches } from '@/shared/api/app/branches-api.ts';
 import {
   acceptOpeningCash,
   closeDay,
@@ -61,6 +61,10 @@ vi.mock('@/shared/api/app/day-close-api.ts', async (importOriginal) => ({
   acceptOpeningCash: vi.fn(),
   closeDay: vi.fn(),
   reopenDay: vi.fn(),
+}));
+vi.mock('@/shared/api/app/branches-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchActiveBranches: vi.fn(),
 }));
 vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -250,7 +254,9 @@ beforeEach(async () => {
   vi.mocked(acceptOpeningCash).mockReset();
   vi.mocked(closeDay).mockReset();
   vi.mocked(reopenDay).mockReset();
-  [branch] = (await fixtureActiveBranches()) as [BranchOption];
+  const branches = await fixtureActiveBranches();
+  [branch] = branches as [BranchOption];
+  vi.mocked(fetchActiveBranches).mockReset().mockResolvedValue(branches);
   vi.mocked(fetchTeamDirectory).mockResolvedValue([
     { ...NISHA, userId: 'usr_test', roleIds: [], branchIds: [] },
   ]);
@@ -812,7 +818,49 @@ describe('Day close — loading, failure and closing', () => {
     renderWithProviders(
       <DayCloseDrawer open search={{}} onDayChange={vi.fn()} onClose={vi.fn()} />,
     );
-    await user.click(await screen.findByTestId('retry-button'));
+    const failure = await screen.findByTestId('retry-error');
+    expect(failure).toHaveTextContent('Could not load data.');
+    // Said in place alone, not in a toast too.
+    expect(notifyMock.error).not.toHaveBeenCalled();
+    await user.click(within(failure).getByTestId('retry-button'));
+    expect(await screen.findByTestId(`${D}-gate`)).toBeInTheDocument();
+  });
+
+  it('says a refused day is not open to the member’s role, with no button', async () => {
+    vi.mocked(fetchDayClose).mockRejectedValue(
+      new HttpError('Forbidden', 403, '/app/day-closes', 'GET', {}),
+    );
+    useOrganizationStore.getState().setPermissions([...OWNER]);
+    renderWithProviders(
+      <DayCloseDrawer open search={{}} onDayChange={vi.fn()} onClose={vi.fn()} />,
+    );
+    const failure = await screen.findByTestId('retry-error');
+    expect(failure).toHaveTextContent('This page isn’t open to your role');
+    expect(within(failure).queryByRole('button')).toBeNull();
+  });
+
+  it('keeps the day on screen when it can’t be read again, under a toast with Retry', async () => {
+    useOrganizationStore.getState().setPermissions([...OWNER]);
+    const { queryClient } = renderWithProviders(
+      <DayCloseDrawer open search={{}} onDayChange={vi.fn()} onClose={vi.fn()} />,
+    );
+    await screen.findByTestId(`${D}-gate`);
+    vi.mocked(fetchDayClose).mockRejectedValueOnce(new Error('offline'));
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalledOnce());
+    expect(screen.getByTestId(`${D}-gate`)).toBeInTheDocument();
+    expect(screen.queryByTestId('retry-error')).toBeNull();
+  });
+
+  it('says so when the branches can’t be read — no day can be — and "Try again" reads them', async () => {
+    const user = setUser();
+    vi.mocked(fetchActiveBranches).mockRejectedValueOnce(new Error('offline'));
+    useOrganizationStore.getState().setPermissions([...OWNER]);
+    renderWithProviders(
+      <DayCloseDrawer open search={{}} onDayChange={vi.fn()} onClose={vi.fn()} />,
+    );
+    const failure = await screen.findByTestId('retry-error');
+    await user.click(within(failure).getByTestId('retry-button'));
     expect(await screen.findByTestId(`${D}-gate`)).toBeInTheDocument();
   });
 

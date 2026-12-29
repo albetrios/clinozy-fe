@@ -1,6 +1,8 @@
-import { renderHook } from '@testing-library/react';
+import { render, renderHook, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { lri } from '@/tests/utils/bidi-marks.ts';
 import { paidSaleRow, saleRow } from '@/tests/utils/medical-doubles.ts';
 
 import { useSaleColumns } from './useSaleColumns.tsx';
@@ -32,6 +34,16 @@ describe('useSaleColumns', () => {
     expect(fold('margin')).toBe('₹460');
     expect(fold('status')).toMatchObject({ value: 'Unpaid' });
     expect(fold('when')).toMatch(/\d/);
+  });
+
+  it('keeps each batch number whole after its label (right to left)', () => {
+    const { result } = renderHook(() => useSaleColumns());
+    const cell = result.current.find((column) => column.id === 'medicines')?.cell;
+    const original = saleRow();
+    render(<>{(cell as (context: unknown) => ReactNode)({ row: { original } })}</>);
+    const batchNo = original.lines[0]?.batchNo ?? '';
+    expect(batchNo).not.toBe('');
+    expect(screen.getByText(/^Batches: /)).toHaveTextContent(lri(batchNo));
   });
 
   it('reads Returned before Paid once something came back', () => {

@@ -8,7 +8,7 @@ Gated by the file layout (membership, the `app-patients` module, the org status)
 read (`GET /app/patients/:patient_id/images/:patient_image_id`, standing in with a cached page's
 copy while it runs) answers 404 for a deleted or unknown photo and for one in the Private album
 without `patient:private_album:read` — "Photo not found · it may have been deleted" — and the
-viewer goes back to Photos (any other failure: its own message). Registered in `src/app/routes/routeTree.tsx` under the Photos
+viewer goes back to Photos; any other failure says why in a drawer's shell, with "Try again". Registered in `src/app/routes/routeTree.tsx` under the Photos
 route, through the file's one lazy module (`../../patient-id.sections.ts`).
 
 ## The viewer (L-44)

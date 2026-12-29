@@ -7,7 +7,6 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationTreatmentEdit } from '@/lib/routes/patient-file-builders.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
@@ -17,7 +16,7 @@ import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { type AppAccess, useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBookableTreatments } from '@/shared/hooks/useAppointments/index.ts';
 import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
@@ -35,6 +34,7 @@ import {
 } from '../shared/components/PatientSectionTable/index.ts';
 import { useDefaultStaff } from '../shared/components/PatientStaffPicker/index.ts';
 import { usePatientRecordRoute } from '../shared/hooks/usePatientRecordRoute/index.ts';
+import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import {
   useVisitFlowReturn,
   type VisitFlowReturn,
@@ -173,13 +173,19 @@ function TreatmentCheckIn({
   );
 }
 
-/** New or Edit treatment while what it starts from is read: the drawer's shell and skeleton. */
+/**
+ * New or Edit treatment while what it starts from is read: the drawer's shell and skeleton — or
+ * why the treatment could not be read, with "Try again".
+ */
 function TreatmentDrawerPending({
   editing,
   onClose,
+  failure = null,
 }: {
   editing: boolean;
   onClose: () => void;
+  /** The treatment an edit opens could not be read. */
+  failure?: LoadFailure | null;
 }) {
   const { t } = useTranslation(TREATMENT_NS);
   return (
@@ -189,6 +195,7 @@ function TreatmentDrawerPending({
       title={t(TREATMENT_KEYS.title[editing ? 'edit' : 'create'])}
       sub={t(TREATMENT_KEYS.sub)}
       recordLabel={t(TREATMENT_KEYS.record)}
+      failure={failure}
       testId={TREATMENT_TEST_ID}
     />
   );
@@ -253,16 +260,19 @@ function TreatmentDrawerHost({
  * the patient's sessions newest first (`GET …/treatments`, every page) with
  * their latest check-in, a row opening Edit treatment (read-only without the
  * gate, or once reversed), its actions, and "Reverse this treatment?"; a
- * failed read says so in place, with Retry.
+ * failed read says why in the table, with "Try again".
  */
 function TreatmentsTable(access: TreatmentRowAccess) {
-  const { t } = useTranslation([PATIENT_TABLE_NS, ERRORS_NS]);
+  const { t } = useTranslation(PATIENT_TABLE_NS);
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId } = usePatientFileContext();
-  // The section shows its own failure (RetryError) below.
   const treatments = usePatientTreatments(patientId, { notifyOnError: false });
   const rows = treatments.data ?? [];
+  const failure = useSectionFailure(treatments, {
+    hasRows: rows.length > 0,
+    listId: `patient-treatments:${patientId}`,
+  });
   const table = useTreatmentsTable(rows);
   const [reversing, setReversing] = useState<TreatmentRecord | null>(null);
   const rowActions = useTreatmentRowActions({
@@ -282,29 +292,22 @@ function TreatmentsTable(access: TreatmentRowAccess) {
       }
       className="flex flex-col"
     >
-      {treatments.isError && !treatments.data ? (
-        <RetryError
-          message={t(ERRORS_KEYS.frontend.query.loadFailed, { ns: ERRORS_NS })}
-          onRetry={() => void treatments.refetch()}
-          isRetrying={treatments.isFetching}
-        />
-      ) : (
-        <PatientSectionTable
-          section="treatments"
-          table={table}
-          loading={treatments.isPending}
-          countLabel={
-            rows.length > 0
-              ? t(PATIENT_TABLE_KEYS.treatments.count, { count: rows.length })
-              : undefined
-          }
-          minWidth={1260}
-          onRowClick={(row) =>
-            void navigate(organizationTreatmentEdit(organizationSlug, patientId, row.id))
-          }
-          rowActions={rowActions}
-        />
-      )}
+      <PatientSectionTable
+        section="treatments"
+        table={table}
+        loading={treatments.isPending}
+        failure={failure}
+        countLabel={
+          rows.length > 0
+            ? t(PATIENT_TABLE_KEYS.treatments.count, { count: rows.length })
+            : undefined
+        }
+        minWidth={1260}
+        onRowClick={(row) =>
+          void navigate(organizationTreatmentEdit(organizationSlug, patientId, row.id))
+        }
+        rowActions={rowActions}
+      />
       {reversing ? (
         <TreatmentReverseConfirm
           treatment={reversing}
@@ -347,6 +350,9 @@ export function PatientTreatmentsPage() {
   return (
     <>
       <TreatmentsTable {...access} />
+      {route.isUnread ? (
+        <TreatmentDrawerPending editing onClose={route.close} failure={route.failure} />
+      ) : null}
       {appAccess.isResolved && (route.mode === 'create' || editing) ? (
         <TreatmentDrawerHost
           key={editing?.id ?? 'new'}

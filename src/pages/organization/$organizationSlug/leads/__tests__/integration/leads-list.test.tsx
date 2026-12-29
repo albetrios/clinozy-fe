@@ -9,6 +9,7 @@ import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
 import type * as LeadsApiModule from '@/shared/api/app/leads-api.ts';
 import { claimLead, leadListQuery, listLeads } from '@/shared/api/app/leads-api.ts';
 import type { LeadListParams } from '@/shared/api/app/leads-contracts.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import type * as MyMembershipModule from '@/shared/tenancy/my-membership.ts';
@@ -206,6 +207,38 @@ describe('the Leads list (KICKOFF §6.3)', () => {
       'Enquiries from calls, WhatsApp and walk-ins land here.',
     );
     expect(within(empty).queryByRole('button')).toBeNull();
+  });
+
+  it('says inside the table that a first read failed, never "No leads yet", and tries again', async () => {
+    // Every read, the one that follows the viewer's membership too.
+    const served = vi.mocked(listLeads).getMockImplementation();
+    if (!served) throw new Error('the list is served by the double');
+    vi.mocked(listLeads).mockRejectedValue(new Error('connection dropped'));
+    renderLeadsRoutes(`${LEADS}?view=all`, LeadsPage);
+    await waitFor(() => expect(lastListParams().viewerId).toBe(world.viewerId));
+    const alert = await within(await screen.findByTestId('leads-table')).findByRole(
+      'alert',
+    );
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('leads-empty')).toBeNull();
+    expect(notify.error).not.toHaveBeenCalled();
+    vi.mocked(listLeads).mockImplementation(served);
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Anaya Desai')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says a refused read is not open to the role, with nothing to try again', async () => {
+    vi.mocked(listLeads).mockRejectedValue(
+      new HttpError('HTTP 403', 403, '/api/v1/app/leads', 'GET', {}),
+    );
+    renderLeadsRoutes(`${LEADS}?view=all`, LeadsPage);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This page isn’t open to your role');
+    expect(within(alert).queryByRole('button')).toBeNull();
+    expect(notify.error).not.toHaveBeenCalled();
   });
 
   it('claims an open lead from its row — "You now own …", no Undo', async () => {

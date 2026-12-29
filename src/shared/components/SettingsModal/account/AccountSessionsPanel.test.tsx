@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n/i18n.ts';
 import { ensureLocale } from '@/lib/i18n/load-namespace.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 
 const { useSessionsMock, revokeMutateAsync } = vi.hoisted(() => ({
   useSessionsMock: vi.fn(),
@@ -94,6 +95,18 @@ describe('AccountSessionsPanel', () => {
     // current session has no revoke control; the other one does
     expect(screen.queryByTestId('session-revoke-ses_current')).not.toBeInTheDocument();
     expect(screen.getByTestId('session-revoke-ses_other')).toBeInTheDocument();
+  });
+
+  it('keeps a session’s browser and IP address whole inside the line', () => {
+    useSessionsMock.mockReturnValue({
+      data: [{ ...OTHER, ipAddress: '2001:db8::1' }],
+      isLoading: false,
+      isError: false,
+    });
+    render(<AccountSessionsPanel />);
+    expect(screen.getByTestId('sessions-list')).toHaveTextContent(
+      `${fsi('Safari')} · ${fsi('2001:db8::1')}`,
+    );
   });
 
   it('confirms and revokes another session', async () => {

@@ -6,8 +6,11 @@ import { useTranslation } from 'react-i18next';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
-import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
-import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
+import {
+  RecordDrawer,
+  RecordDrawerPending,
+} from '@/shared/components/RecordDrawer/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { type HoursFormat, useHoursFormat } from '@/shared/hooks/useHoursFormat/index.ts';
@@ -79,6 +82,8 @@ interface BranchDrawerBaseProps {
   members: readonly TeamMember[];
   /** The rows and the Team have loaded. */
   ready: boolean;
+  /** They could not be read: the reason and "Try again" stand in the form's place. */
+  failure?: LoadFailure | null;
 }
 
 /** New branch (`branches/create/`). */
@@ -133,10 +138,15 @@ function missingKey(values: BranchFormValues): string {
   return missingPlaceFields(values).length > 0 ? K.addressMissing : K.contactMissing;
 }
 
-/** What follows a save: its toast, then the caller's hand-off. */
-function useSaveOutcome(props: BranchDrawerProps) {
+/** What follows a save: its toast, then the caller's hand-off — or the row that was refused. */
+function useSaveOutcome(props: BranchDrawerProps, onRowsLeft: () => void) {
   const { t } = useTranslation(BRANCHES_NS);
   return (outcome: BranchSaveOutcome) => {
+    if (outcome.kind === 'saved' && outcome.rowsLeft) {
+      onRowsLeft();
+      notify.warning(t(K.places.notAdded, { name: outcome.name }));
+      return;
+    }
     notify.success(
       outcome.kind === 'added'
         ? t(K.added, { name: outcome.name })
@@ -219,20 +229,20 @@ function branchDrawerSteps({
 }
 
 /**
- * "Places & days" — the fourth step, on an existing branch only (KICKOFF §6.6, D23): its rows
- * save on their own, so it has nothing missing and nothing for the footer's Save.
+ * "Places & days" — the fourth step, on an existing branch only (KICKOFF §6.6, D23): each row
+ * saves on its own, and the footer's Save takes along what is typed and not added yet.
  */
 function placesSteps({
   branchId,
   view,
   access,
-  onDraft,
+  drafts,
   t,
 }: {
   branchId: string | null;
   view: BranchPlacesView;
   access: BranchPlacesAccess;
-  onDraft: PlaceDraftReport;
+  drafts: { dirty: boolean; report: PlaceDraftReport };
   t: TFunction;
 }): DrawerStep[] {
   if (branchId === null) return [];
@@ -242,12 +252,14 @@ function placesSteps({
       title: t(K.steps.places),
       summary: view.summary,
       peek: view.peek,
+      // Opening another step must not lose what is typed here.
+      keepMounted: drafts.dirty,
       content: (
         <BranchPlacesFields
           branchId={branchId}
           view={view}
           access={access}
-          onDraft={onDraft}
+          onDraft={drafts.report}
           testId={BRANCH_DRAWER_TEST_ID}
         />
       ),
@@ -256,11 +268,9 @@ function placesSteps({
 }
 
 /** The drawer's words and mode-only parts (`users.md:228–236`). */
-function drawerChrome(props: BranchDrawerProps, row: BranchRow | null, t: TFunction) {
+function drawerChrome(props: BranchDrawerProps, t: TFunction) {
   const create = props.mode === 'create';
   return {
-    /** The list, the Team or the access unknown, or an edit still loading: the skeleton. */
-    loading: !(props.ready && props.access.resolved && (create || row !== null)),
     title: create ? t(K.title.create) : t(K.title.edit),
     saveLabel: create ? t(K.save.create) : t(K.save.edit),
     readOnly: !props.access.canWrite,
@@ -271,8 +281,8 @@ function drawerChrome(props: BranchDrawerProps, row: BranchRow | null, t: TFunct
 function BranchDrawerSession(props: BranchDrawerProps) {
   const { t } = useTranslation(BRANCHES_NS);
   const row = editedRow(props);
-  const chrome = drawerChrome(props, row, t);
-  const { loading, readOnly } = chrome;
+  const chrome = drawerChrome(props, t);
+  const { readOnly } = chrome;
   const idPrefix = `branch-${useId().replace(/:/g, '')}`;
   const format = useHoursFormat();
   const directory = useRoleDirectory();
@@ -285,7 +295,7 @@ function BranchDrawerSession(props: BranchDrawerProps) {
     (props.mode === 'edit' && props.startStep) || 'place',
   );
   const readouts = useBranchDrawerView({ values, members: props.members, format });
-  // The fourth step's rows save on their own; text typed there and not yet saved still asks.
+  // The fourth step's rows save on their own; text typed there and not added yet goes with Save.
   const drafts = usePlaceDrafts();
   const placesId = row?.branch.id ?? null;
   const placesView = useBranchPlacesView(placesId);
@@ -296,8 +306,18 @@ function BranchDrawerSession(props: BranchDrawerProps) {
     members: props.members,
     presetOf: directory.preset,
     onStep: setOpenStep,
-    onDone: useSaveOutcome(props),
+    onDone: useSaveOutcome(props, () => setOpenStep('places')),
+    rows: drafts,
   });
+  /** A row left half filled holds the whole save back, shown where it is. */
+  const saveAll = async () => {
+    if (drafts.dirty && !(await drafts.check())) {
+      setOpenStep('places');
+      notify.warning(t(K.places.unfinished));
+      return;
+    }
+    await save();
+  };
 
   return (
     <RecordDrawer
@@ -306,40 +326,36 @@ function BranchDrawerSession(props: BranchDrawerProps) {
       title={chrome.title}
       tag={row ? row.branch.name : undefined}
       sub={t(K.sub)}
-      badges={loading ? [] : readouts.badges}
+      badges={readouts.badges}
       content={CONTENT_PROFILE}
       tone={BRANCHES_TONE}
-      steps={
-        loading
-          ? []
-          : [
-              ...branchDrawerSteps({
-                form,
-                values,
-                view: readouts,
-                format,
-                directory,
-                people,
-                readOnly,
-                idPrefix,
-                t,
-              }),
-              ...placesSteps({
-                branchId: placesId,
-                view: placesView,
-                access: props.access.places ?? READ_ONLY_PLACES,
-                onDraft: drafts.report,
-                t,
-              }),
-            ]
-      }
+      steps={[
+        ...branchDrawerSteps({
+          form,
+          values,
+          view: readouts,
+          format,
+          directory,
+          people,
+          readOnly,
+          idPrefix,
+          t,
+        }),
+        ...placesSteps({
+          branchId: placesId,
+          view: placesView,
+          access: props.access.places ?? READ_ONLY_PLACES,
+          drafts,
+          t,
+        }),
+      ]}
       openStep={openStep}
       onOpenStepChange={(step) => setOpenStep(step as BranchDrawerStepId)}
       onMissing={() => notify.warning(t(missingKey(values)))}
-      summary={loading ? undefined : readouts.summary}
-      readOnly={!loading && readOnly}
+      summary={readouts.summary}
+      readOnly={readOnly}
       saveLabel={chrome.saveLabel}
-      onSave={() => void save()}
+      onSave={() => void saveAll()}
       saveState={saveState}
       dirty={isDirty || drafts.dirty}
       onEscapeKeyDown={(event) => {
@@ -347,11 +363,7 @@ function BranchDrawerSession(props: BranchDrawerProps) {
         if (isInlineEditEscape(event)) event.preventDefault();
       }}
       testId={BRANCH_DRAWER_TEST_ID}
-    >
-      {loading ? (
-        <SkeletonRows rows={6} label={chrome.title} rowClassName="h-12" />
-      ) : null}
-    </RecordDrawer>
+    />
   );
 }
 
@@ -360,7 +372,7 @@ function BranchDrawerSession(props: BranchDrawerProps) {
  * on the shared record drawer: New branch and Edit branch, three steps —
  * "Branch & address", "Contact & opening hours", "People" — for every role
  * and viewport, and on an existing branch a fourth, "Places & days" (KICKOFF
- * §6.6, D23): its rooms, machines and holidays, each row saved on its own. New starts not main, Open, Mon–Sat 10:00–19:00 in the next
+ * §6.6, D23): its rooms, machines and holidays, each row saved on its own, or with Save when typed and not added. New starts not main, Open, Mon–Sat 10:00–19:00 in the next
  * tone, City and State from the main branch, you on its team. Save never
  * disables: an empty required field — Name, the address, Area, City, PIN code,
  * Phone, Email — opens its step. A branch is closed, never deleted: Status
@@ -368,10 +380,26 @@ function BranchDrawerSession(props: BranchDrawerProps) {
  * and the Team are known.
  */
 export function BranchDrawer(props: BranchDrawerProps) {
+  const { t } = useTranslation(BRANCHES_NS);
   const { session } = useDrawerSession(props.open);
+  const row = editedRow(props);
   // The form starts from what is known: a fresh one once the list, the Team
   // and the access (a new branch's defaults) or the branch (an edit) arrive.
-  const ready = props.ready && props.access.resolved;
-  const startsFrom = `${String(ready)}:${props.mode === 'edit' ? (props.row?.branch.id ?? '') : ''}`;
-  return <BranchDrawerSession key={`${session}-${startsFrom}`} {...props} />;
+  const ready =
+    props.ready && props.access.resolved && (props.mode === 'create' || row !== null);
+  if (!ready || props.failure) {
+    return (
+      <RecordDrawerPending
+        open={props.open}
+        onClose={props.onClose}
+        title={drawerChrome(props, t).title}
+        sub={t(K.sub)}
+        recordLabel={t(BRANCHES_KEYS.record)}
+        content={CONTENT_PROFILE}
+        failure={props.failure}
+        testId={BRANCH_DRAWER_TEST_ID}
+      />
+    );
+  }
+  return <BranchDrawerSession key={`${session}-${row?.branch.id ?? ''}`} {...props} />;
 }

@@ -59,4 +59,5 @@ previewed from Users › Roles & access lands on Leads), skipping a room whose
 module is off. The same rule places "Exit preview": it stays on a room the
 member's own access views, else moves on. Non-room paths (the home,
 `suspended`) and an unresolved access never move, and the Settings hash rides
-along.
+along. Someone who came by a link is told why ("This page isn’t open to your
+role"); a preview, or its Exit, moves them without a word.

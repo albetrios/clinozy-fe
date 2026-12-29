@@ -180,7 +180,11 @@ export function MedicinesPage() {
   });
 
   const list = useMedicineList(params);
-  const { rows, loading } = useRoomList(list, TABLE_ID, medicineFilterKey(params));
+  const { rows, loading, failure } = useRoomList(
+    list,
+    TABLE_ID,
+    medicineFilterKey(params),
+  );
   const table = useRoomTable({
     tableId: TABLE_ID,
     columns: useMedicineColumns(),
@@ -280,6 +284,7 @@ export function MedicinesPage() {
         table={table}
         list={list}
         loading={loading}
+        failure={failure}
         filtered={filters.count > 0}
         onClearFilters={() => filters.apply({})}
         emptyTitle={t(MEDICAL_KEYS.medicines.empty)}
@@ -292,7 +297,11 @@ export function MedicinesPage() {
       />
       <MedicineDrawer
         {...(dialog.kind === 'record'
-          ? { mode: 'edit' as const, medicine: dialog.record }
+          ? {
+              mode: 'edit' as const,
+              medicine: dialog.record,
+              failure: dialog.failure,
+            }
           : {
               mode: 'create' as const,
               prefill:

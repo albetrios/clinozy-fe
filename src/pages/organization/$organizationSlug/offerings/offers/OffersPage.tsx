@@ -17,6 +17,7 @@ import {
   type RoomFilterFields,
   useRoomFilters,
 } from '@/shared/components/RoomToolbar/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   type AppAccess,
   canExportRows,
@@ -62,25 +63,23 @@ const EXPORT_FILE_NAME = 'offers.csv';
 const MIN_ROW_WIDTH = 1300;
 
 /**
- * What the table shows with no rows (KICKOFF §6.11 States): Retry in place
- * when the read failed with nothing to show, the filtered state, else the
+ * What the table shows with no rows (KICKOFF §6.11 States): why, with "Try
+ * again", when the read failed with nothing to show, the filtered state, else the
  * design's empty line. While it loads the table draws its own placeholder rows
  * (its `loading`).
  */
 function TableEmpty({
-  failed,
-  onRetry,
+  failure,
   filtered,
   onClearFilters,
 }: {
   /** The read failed and there is no copy to show. */
-  failed: boolean;
-  onRetry: () => void;
+  failure: LoadFailure | null;
   filtered: boolean;
   onClearFilters: () => void;
 }) {
   const { t } = useTranslation(OFFERS_NS);
-  if (failed) return <RetryError onRetry={onRetry} />;
+  if (failure) return <RetryError {...failure} />;
   if (filtered) return <EmptyState tone="sky" onClearFilters={onClearFilters} />;
   return (
     <EmptyState
@@ -237,10 +236,9 @@ export function OffersPage() {
   const rights = offerRights(useAppAccess());
   const catalogue = useOfferingsCatalogue();
   const loading = catalogue.isPending && catalogue.offers.length === 0;
-  const failed = catalogue.isError && catalogue.offers.length === 0;
-  // A failure with rows on screen keeps them and toasts; with none, Retry stands in place.
-  useListLoadError(
-    { isError: catalogue.isError && !failed, refetch: catalogue.refetch },
+  // The one list is its own last copy (it stays cached under a failed read).
+  const { failure } = useListLoadError(
+    { ...catalogue, rows: catalogue.offers },
     OFFERS_TABLE_ID,
   );
   const { fields, filters, rows } = useOfferRows(catalogue);
@@ -313,8 +311,7 @@ export function OffersPage() {
         loading={loading}
         empty={
           <TableEmpty
-            failed={failed}
-            onRetry={catalogue.refetch}
+            failure={failure}
             filtered={filters.count > 0}
             onClearFilters={() => filters.apply({})}
           />
@@ -330,7 +327,7 @@ export function OffersPage() {
               offer:
                 dialog.offer ??
                 catalogue.offers.find((offer) => offer.id === dialog.offerId),
-              onRetry: dialog.failed ? dialog.retry : undefined,
+              failure: dialog.failure,
             }
           : { mode: 'create' as const })}
         open={dialog.kind !== 'none'}

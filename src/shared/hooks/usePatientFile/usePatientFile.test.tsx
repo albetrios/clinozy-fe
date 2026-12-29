@@ -7,6 +7,7 @@ vi.mock('@/shared/api/app/patient-file-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchPatientFile: vi.fn(),
 }));
+import { queryClient } from '@/core/http/queryClient.ts';
 import { fetchPatientFile } from '@/shared/api/app/patient-file-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -49,7 +50,8 @@ describe('usePatientFile', () => {
     vi.mocked(fetchPatientFile).mockRejectedValue(
       new HttpError('Not found', 404, '/api/v1/app/patients/pat', 'GET'),
     );
-    client = new QueryClient();
+    // The app's own policy: an answered read is not asked again.
+    client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
     const { result } = renderHook(() => usePatientFile(TEST_PATIENT_ID), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(fetchPatientFile).toHaveBeenCalledTimes(1);

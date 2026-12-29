@@ -8,6 +8,7 @@ import {
 } from '@/shared/api/app/offerings-contracts.ts';
 import { APP_KEYS } from '@/shared/app/app.constants.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
 import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
 import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
@@ -38,6 +39,8 @@ export interface InvoiceCatalog {
   /** The row picker's options. */
   options: PickerOption<InvoiceCatalogItem>[];
   isLoading: boolean;
+  /** Why the items could not be read. */
+  failure: LoadFailure | null;
 }
 
 /**
@@ -104,5 +107,6 @@ export function useInvoiceCatalog(
       data: item,
     })),
     isLoading: medical ? medicines.isPending : offerings.isPending,
+    failure: queryFailure(medical ? medicines : offerings),
   };
 }

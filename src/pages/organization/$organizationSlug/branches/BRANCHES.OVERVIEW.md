@@ -19,16 +19,22 @@ Gated on `branch:read` and the `app-branches` module, after `requireOrgStatus`; 
 `branch:create`, editing `branch:update`, and Export only `branch:read`. A branch is never deleted
 — clinozy-be has no delete — it is closed from its drawer (Status "Closed"), so Edit is the row's
 one action. Main is read-only: one per clinic, set when it opened. A branch write refreshes every
-branch read and the Team, so the header picker and one-open-branch mode follow at once: with one
-open branch the clinic shows no branch UI, while this room still lists the closed ones.
+branch read, the Team and the member's preferences, so the header picker, the branch choice every
+room filters by (`useBranchFilter`: open branches only) and one-open-branch mode follow at once:
+with one open branch the clinic shows no branch UI, while this room still lists the closed ones.
+The list needs both reads: without the branches or the Team it shows why, with "Try again" — a
+branch is never drawn as if nobody worked there.
 
 **Places & days** (clinic-setup KICKOFF §6.6, D3, D23) is the drawer's fourth step, on an
 existing branch only: its rooms and machines (add, rename, switch on / off, remove) and its
 holidays from today on (date + label; add, remove), read from clinozy-be's
 `/app/branches/{branch_id}/rooms`, `…/machines` and `…/holidays`
-(`shared/api/app/branch-places-api.ts`). Each row saves on its own — never through the drawer's
-Save — as an inline row (RHF + Zod per row, Enter adds, Esc cancels a rename without closing the
-drawer); the switch changes in place at once and rolls back on a refusal; Remove goes through the
+(`shared/api/app/branch-places-api.ts`). Each row saves on its own, as an inline row (RHF + Zod
+per row, Enter adds, Esc cancels a rename without closing the drawer). Text typed and not added
+yet is part of the drawer's Save (`usePlaceDrafts`): a half-filled row holds the whole save back,
+shown where it is; the rows go once the branch is saved, so a refused branch adds nothing; a row
+refused then keeps the drawer open on the saved branch, with its text. The step stays mounted
+while it holds text, so opening another step loses nothing. In a row, the switch changes in place at once and rolls back on a refusal; Remove goes through the
 reason confirm and offers Undo (`…/restore`). Every member reads the lists; adding needs
 `branch:create`, renaming and the switch `branch:update` (the switch stays, disabled, without
 it), removing `branch:delete` — a control the codes do not allow is not offered. A name (or day)
@@ -49,7 +55,7 @@ list ("Rooms · 2 added"); while the lists load it shows a skeleton, and one ret
 | `components/BranchCells/`       | The cells — the chip with "Main", two-line Address / Contact / Default people, hours, the Team's avatars, Open / Closed.                                                                                                                     |
 | `components/BranchDrawer/`      | The branch drawer: form, read-outs, the three steps' fields and the save; on an edit, "Places & days" (`BranchPlacesFields`, `branch-place-rows`, `branch-holiday-rows`, `branch-places-parts`, `branch-places-form`, `branch-places-view`). |
 | `hooks/useBranchRows/`          | The list ⨝ the Team: each branch's people and default people.                                                                                                                                                                                |
-| `hooks/useBranchWrites/`        | Save a branch (`saveBranch` — create, or its team then its fields), refreshing every branch read and the Team.                                                                                                                               |
+| `hooks/useBranchWrites/`        | Save a branch with its team (`saveBranch`), refreshing every branch read, the Team and the member's saved branch choice.                                                                                                                     |
 | `hooks/useBranchPlaces/`        | "Places & days" reads (rooms, machines, holidays from today) and each row's writes — add, rename / switch, remove, restore.                                                                                                                  |
 | `hooks/useBranchesTable/`       | The columns and table instance (Address is the primary cell; the Branch chip the phone row's key).                                                                                                                                           |
 | `hooks/useBranchesDialogRoute/` | Which drawer the URL opens; refusal and "Branch not found" back to the list.                                                                                                                                                                 |

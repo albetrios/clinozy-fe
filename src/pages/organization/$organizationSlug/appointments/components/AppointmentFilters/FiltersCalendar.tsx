@@ -71,10 +71,12 @@ export function FiltersCalendar({ value, onChange, branchIds }: FiltersCalendarP
     },
     { notifyOnError: false },
   );
-  const booked = bookedByDay(counts.data ?? []);
+  // The month's own counts: while they load, or could not be read, a day claims no number.
+  const booked =
+    counts.data && !counts.isPlaceholderData ? bookedByDay(counts.data) : null;
   const keys = APPOINTMENTS_KEYS.filters;
   const dots = (date: string): CalendarDayDots | undefined => {
-    const level = loadDots(booked.get(date) ?? 0);
+    const level = loadDots(booked?.get(date) ?? 0);
     return level === 0 ? undefined : { count: level, className: DOT_COLOURS[level] };
   };
 
@@ -99,7 +101,9 @@ export function FiltersCalendar({ value, onChange, branchIds }: FiltersCalendarP
         labels={{
           labelDayButton: (date) => {
             const day = civilDateOf(date);
-            return t(keys.dayBooked, { date: day, count: booked.get(day) ?? 0 });
+            return booked
+              ? t(keys.dayBooked, { date: day, count: booked.get(day) ?? 0 })
+              : day;
           },
           labelPrevious: () => t(keys.previousMonth),
           labelNext: () => t(keys.nextMonth),

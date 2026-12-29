@@ -21,11 +21,13 @@ import type { DataTableBulkAction } from '@/shared/components/DataTableBulkBar/i
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { EmptyState } from '@/shared/components/EmptyState/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import {
   type RoomFilterCopy,
   type RoomFilterFields,
   useRoomFilters,
 } from '@/shared/components/RoomToolbar/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useDataTableUrlState } from '@/shared/hooks/useDataTableUrlState/index.ts';
@@ -34,7 +36,7 @@ import {
   type RoleDirectory,
   useRoleDirectory,
 } from '@/shared/hooks/useRoleDirectory/index.ts';
-import { useTeam } from '@/shared/hooks/useTeam/index.ts';
+import { type TeamResult, useTeam } from '@/shared/hooks/useTeam/index.ts';
 import { FileIcon, LogOut, PenLine, Trash, UserCog } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -121,13 +123,20 @@ function useTeamFilterCopy(
   };
 }
 
-/** The Team as the URL asks for it: searched, filtered, then sorted in place. */
+/**
+ * The Team as the URL asks for it: searched, filtered, then sorted in place — or why it could
+ * not be read, with nothing of it to show.
+ */
 function useTeamRows(
-  members: readonly TeamMember[],
+  team: TeamResult,
   search: UsersSearch,
   roles: RoleDirectory,
-): TeamMember[] {
-  return useMemo(() => {
+): { rows: TeamMember[]; failure: LoadFailure | null } {
+  const { rows: members, failure } = useListLoadError(
+    { ...team, rows: team.members },
+    TEAM_TABLE_ID,
+  );
+  const rows = useMemo(() => {
     const today = appToday();
     const filtered = members.filter(
       (member) =>
@@ -147,6 +156,7 @@ function useTeamRows(
     const [column, order] = search.sort.split(':') as [TeamSortColumn, 'asc' | 'desc'];
     return [...filtered].sort(compareTeamMembers(SORT_KEY[column], order, roles.label));
   }, [members, search, roles.label]);
+  return { rows, failure };
 }
 
 /**
@@ -156,13 +166,17 @@ function useTeamRows(
  * (its `loading`).
  */
 function TeamEmpty({
+  failure,
   filtered,
   onClearFilters,
 }: {
+  /** The Team could not be read. */
+  failure: LoadFailure | null;
   filtered: boolean;
   onClearFilters: () => void;
 }) {
   const { t } = useTranslation(USERS_NS);
+  if (failure) return <RetryError {...failure} />;
   if (filtered) return <EmptyState tone="lav" onClearFilters={onClearFilters} />;
   return (
     <EmptyState
@@ -215,7 +229,9 @@ function useTeamAccess() {
  * Roles pills as the key column on a phone. Its dialog routes render nothing:
  * this page reads the URL and opens the user drawer — New user (an
  * invitation) or the member's; a member opened from a role page
- * (`?from=roles`) keeps Roles & access behind the drawer instead (H:5188).
+ * (`?from=roles`) keeps Roles & access behind the drawer instead (H:5188). A
+ * Team that cannot be read says why inside the table — and inside a member's
+ * drawer — with "Try again".
  */
 export function UsersPage() {
   const { t } = useTranslation(USERS_NS);
@@ -227,13 +243,12 @@ export function UsersPage() {
   const { patchSearch } = useDataTableUrlState(true);
   const access = useTeamAccess();
   const team = useTeam();
-  useListLoadError(team, TEAM_TABLE_ID);
   const { openBranches, isMultiBranch } = useBranches();
   const roles = useRoleDirectory();
   const filterFields = teamFilterFields(roles, openBranches, isMultiBranch);
   const filters = useRoomFilters(filterFields);
   const filterCopy = useTeamFilterCopy(roles, openBranches);
-  const rows = useTeamRows(team.members, search, roles);
+  const { rows, failure } = useTeamRows(team, search, roles);
   const [deleting, setDeleting] = useState<UserDeleteTarget | null>(null);
   const [leaving, setLeaving] = useState<TeamMember | null>(null);
   const { dialog, close } = useUsersDialogRoute(team, {
@@ -242,6 +257,7 @@ export function UsersPage() {
     from,
     role: search.role,
   });
+  const editing = dialog.kind === 'edit' ? dialog : undefined;
   const loading = team.isPending && team.members.length === 0;
 
   const openEdit = (member: TeamMember) =>
@@ -360,6 +376,7 @@ export function UsersPage() {
             loading={loading}
             empty={
               <TeamEmpty
+                failure={failure}
                 filtered={filters.count > 0}
                 onClearFilters={() => filters.apply({})}
               />
@@ -401,18 +418,13 @@ export function UsersPage() {
       <UserDrawer
         mode="edit"
         open={dialog.kind === 'edit'}
-        member={dialog.kind === 'edit' ? dialog.member : undefined}
+        member={editing?.member}
+        failure={editing?.failure}
         access={{
           resolved: access.isResolved,
           canWrite: access.canEdit,
-          canDelete:
-            dialog.kind === 'edit' &&
-            dialog.member !== undefined &&
-            access.canDeleteMember(dialog.member),
-          canLeave:
-            dialog.kind === 'edit' &&
-            dialog.member !== undefined &&
-            access.canLeave(dialog.member),
+          canDelete: Boolean(editing?.member && access.canDeleteMember(editing.member)),
+          canLeave: Boolean(editing?.member && access.canLeave(editing.member)),
           canResend: access.canResend,
         }}
         onClose={close}

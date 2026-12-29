@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { recentPicksFor, withRecentPick } from '@/shared/api/app/preferences-api.ts';
 import type { ListPage } from '@/shared/api/fetch-list-page.ts';
+import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
 import { useCursorList } from '@/shared/hooks/useCursorList/index.ts';
 import { useDebouncedSearch } from '@/shared/hooks/useDebouncedValue/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
@@ -67,6 +68,8 @@ export interface PickerSource<T> {
   fetching: boolean;
   hasMore: boolean;
   loadingMore: boolean;
+  /** The options could not be read, and there are none to show. */
+  failure: LoadFailure | null;
   loadMore: () => void;
 }
 
@@ -111,6 +114,7 @@ export function usePickerSource<T>(
       fetching: false,
       hasMore: false,
       loadingMore: false,
+      failure: props.options?.length ? null : (props.failure ?? null),
       loadMore: () => {},
     };
   }
@@ -123,6 +127,14 @@ export function usePickerSource<T>(
     fetching: pages.isFetching && !pages.isFetchingNextPage,
     hasMore: pages.hasNextPage,
     loadingMore: pages.isFetchingNextPage,
+    failure:
+      pages.isError && remoteOptions.length === 0
+        ? loadFailureOf({
+            error: pages.error,
+            onRetry: pages.refetch,
+            isRetrying: pages.isFetching,
+          })
+        : null,
     loadMore: pages.fetchNextPage,
   };
 }

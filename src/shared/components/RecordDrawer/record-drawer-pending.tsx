@@ -1,4 +1,6 @@
 import { PanelSkeleton } from '@/shared/components/PanelSkeleton/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 
 import type { DrawerContentProfile } from './record-drawer-width.ts';
 import { RecordDrawer } from './RecordDrawer.tsx';
@@ -15,6 +17,8 @@ export interface RecordDrawerPendingProps {
   recordLabel: string;
   /** The loaded drawer's shape, so the width does not jump when it arrives. */
   content?: DrawerContentProfile;
+  /** The record could not be read: the reason and "Try again" stand in the skeleton's place. */
+  failure?: LoadFailure | null;
   /** The drawer's own root test id; the skeleton is `<testId>-skeleton`. */
   testId: string;
 }
@@ -26,7 +30,8 @@ const DEFAULT_PROFILE: DrawerContentProfile = { fieldCount: 12, hasHeavyField: t
  * An edit drawer while its deep-linked record loads (KICKOFF §6.0 States —
  * real latency only, D15): the drawer's shell — its title and sub line — over
  * the shared skeleton, with nothing to save. Opened from a list the record is
- * usually cached already and this never shows.
+ * usually cached already and this never shows. A record that cannot be read
+ * says why in the skeleton's place, with "Try again" where that can help.
  */
 export function RecordDrawerPending({
   open,
@@ -35,6 +40,7 @@ export function RecordDrawerPending({
   sub,
   recordLabel,
   content = DEFAULT_PROFILE,
+  failure = null,
   testId,
 }: RecordDrawerPendingProps) {
   return (
@@ -46,7 +52,11 @@ export function RecordDrawerPending({
       content={content}
       testId={testId}
     >
-      <PanelSkeleton name={recordLabel} testId={`${testId}-skeleton`} />
+      {failure ? (
+        <RetryError {...failure} />
+      ) : (
+        <PanelSkeleton name={recordLabel} testId={`${testId}-skeleton`} />
+      )}
     </RecordDrawer>
   );
 }

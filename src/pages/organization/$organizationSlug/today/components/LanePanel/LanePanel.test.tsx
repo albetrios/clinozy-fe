@@ -225,6 +225,22 @@ describe('LanePanel (KICKOFF §6.2 Selected lane panel, Visit cards)', () => {
     expect(screen.queryByTestId('today-card-action')).not.toBeInTheDocument();
   });
 
+  it('says why the lane could not be read — no count, no "No one here" — and tries again', async () => {
+    const onRetry = vi.fn();
+    const failure = { message: 'Could not load data.', onRetry };
+    renderPanel({ lane: 'treatment', cards: [], failure });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('today-empty')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Treatment' })).not.toHaveTextContent(
+      'people',
+    );
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
   it('says so when no one is in the lane, and shows bars while the floor loads', async () => {
     const { unmount } = renderPanel({ lane: 'treatment', cards: [] });
     const empty = await screen.findByTestId('today-empty');

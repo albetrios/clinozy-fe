@@ -20,6 +20,7 @@ import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 import { appBranch } from '@/tests/utils/branch-doubles.ts';
 import { member, PLATFORM_ROLES, SELF } from '@/tests/utils/team-doubles.ts';
 
@@ -57,7 +58,6 @@ const api = vi.hoisted(() => ({
   listRoles: vi.fn(),
   fetchBranches: vi.fn(),
   saveBranch: vi.fn(),
-  replaceBranchMembers: vi.fn(),
   fetchActiveBranches: vi.fn(),
 }));
 vi.mock('@/shared/api/organization-api.ts', async (importOriginal) => ({
@@ -69,7 +69,6 @@ vi.mock('@/shared/api/app/branches-manage-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof BranchesManageApiModule>()),
   fetchBranches: api.fetchBranches,
   saveBranch: api.saveBranch,
-  replaceBranchMembers: api.replaceBranchMembers,
 }));
 vi.mock('@/shared/api/app/branches-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof BranchesApiModule>()),
@@ -110,8 +109,8 @@ const VARACHHA = appBranch({
   createdAt: '2026-09-03T05:00:00.000Z',
 });
 
-/** What clinozy-be holds for the run: the three branches and the roster. */
-const server = { branches: [] as AppBranch[], roster: [] as Member[] };
+/** What clinozy-be holds for the run: the three branches, the roster and Vesu’s visits to come. */
+const server = { branches: [] as AppBranch[], roster: [] as Member[], comingVisits: 0 };
 
 const RIYA = member('riya', SELF.email, PLATFORM_ROLES.admin, {
   userId: SELF.userId,
@@ -128,6 +127,14 @@ function serverSave({ save }: { save: BranchSave }): AppBranch {
     (row) => row.name.toLowerCase() === name && row.id !== save.branch?.id,
   );
   if (taken) throw new HttpError('Conflict', 409, '/app/branches', 'POST', {});
+  if (!save.input.active && server.comingVisits > 0) {
+    throw new HttpError('Conflict', 409, '/app/branches', 'PATCH', {
+      error: {
+        reason: 'branch_has_coming_visits',
+        detail: `Vesu has ${server.comingVisits} coming visits. Move or cancel them first.`,
+      },
+    });
+  }
   const before = server.branches.find((row) => row.id === save.branch?.id);
   const saved: AppBranch = {
     ...(before ?? appBranch({ id: `brn_${name.padEnd(21, '0')}`, isMain: false })),
@@ -137,7 +144,8 @@ function serverSave({ save }: { save: BranchSave }): AppBranch {
   server.branches = before
     ? server.branches.map((row) => (row.id === saved.id ? saved : row))
     : [...server.branches, saved];
-  serverTeam(saved.id, save.memberIds ?? []);
+  // An edit that names no team keeps the one it has.
+  if (save.memberIds || !before) serverTeam(saved.id, save.memberIds ?? []);
   return saved;
 }
 
@@ -310,6 +318,7 @@ beforeEach(() => {
   viewport.tier = 'desktop';
   server.branches = [ADAJAN, VESU, VARACHHA];
   server.roster = [RIYA, REENAL];
+  server.comingVisits = 0;
   for (const fn of [...Object.values(notifyMock), ...Object.values(api)]) fn.mockReset();
   api.listMembers.mockImplementation(async () => ({
     rows: server.roster,
@@ -323,9 +332,6 @@ beforeEach(() => {
   });
   api.fetchBranches.mockImplementation(async () => [...server.branches]);
   api.fetchActiveBranches.mockImplementation(async () => openBranches());
-  api.replaceBranchMembers.mockImplementation(async (id: string, memberIds: string[]) =>
-    serverTeam(id, memberIds),
-  );
   api.saveBranch.mockImplementation(async (input: { save: BranchSave }) =>
     serverSave(input),
   );
@@ -364,7 +370,11 @@ describe('the branch drawer — New branch (users.md:176–198)', () => {
       'aria-checked',
       'true',
     );
-    expect(within(panel).getByText('New branch · Surat · 1 person')).toBeInTheDocument();
+    expect(
+      within(panel).getByText(
+        [fsi('New branch'), fsi('Surat'), fsi('1 person')].join(' · '),
+      ),
+    ).toBeInTheDocument();
     expect(await axeForDialog(panel)).toHaveNoViolations();
   });
 
@@ -602,15 +612,67 @@ describe('the branch drawer — Edit branch', () => {
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith('Varachha saved'),
     );
-    expect(api.replaceBranchMembers).toHaveBeenCalledExactlyOnceWith(VARACHHA.id, [
-      REENAL.id,
-    ]);
-    // The team is in place: the branch's own save does not send it again.
-    const save = sentSave();
-    expect(save.memberIdsBefore).toEqual(save.memberIds);
+    // With the branch, in the one save.
+    expect(sentSave().memberIds).toEqual([REENAL.id]);
     expect(server.roster.find((person) => person.id === REENAL.id)?.branchIds).toContain(
       VARACHHA.id,
     );
+  });
+
+  it('a refused name changes nothing: the team stays as it was (bug 35)', async () => {
+    const user = userEvent.setup();
+    renderBranches(`/organization/acme/branches/${VESU.id}/edit`);
+    const panel = await drawer();
+    const name = within(panel).getByTestId('branch-drawer-name');
+    await user.clear(name);
+    await user.type(name, 'Adajan');
+    await user.click(within(panel).getByTestId('branch-drawer-step-people-trigger'));
+    await user.click(await within(panel).findByTestId('branch-drawer-team'));
+    await user.click(await screen.findByTestId(`branch-drawer-team-option-${REENAL.id}`));
+    await user.keyboard('{Escape}');
+    await user.click(within(panel).getByTestId('branch-drawer-save'));
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledWith(
+        'A branch called Adajan already exists',
+      ),
+    );
+    expect(server.roster.find((person) => person.id === REENAL.id)?.branchIds).toContain(
+      VESU.id,
+    );
+  });
+
+  it('says at Status how many visits are to come, and keeps the draft (bug 30)', async () => {
+    const user = userEvent.setup();
+    server.comingVisits = 2;
+    renderBranches(`/organization/acme/branches/${VESU.id}/edit`);
+    const panel = await drawer();
+    const status = within(panel).getByTestId('branch-drawer-status');
+    await user.click(status);
+    await user.click(within(panel).getByTestId('branch-drawer-save'));
+    const words = 'Vesu has 2 coming visits. Move or cancel them first.';
+    await waitFor(() => expect(status).toHaveAccessibleDescription(words));
+    expect(status).toHaveAttribute('aria-invalid', 'true');
+    expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(words);
+    expect(status).not.toBeChecked();
+    expect(server.branches.find((row) => row.id === VESU.id)?.active).toBe(true);
+
+    await user.click(status);
+    expect(within(panel).queryByText(words)).toBeNull();
+  });
+
+  it('says why when the branches cannot be read, and opens once they can (bug 83)', async () => {
+    const user = userEvent.setup();
+    api.fetchBranches.mockRejectedValue(new Error('down'));
+    renderBranches(`/organization/acme/branches/${VESU.id}/edit`);
+    const panel = await screen.findByTestId('branch-drawer');
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Could not load data.',
+    );
+    expect(notifyMock.info).not.toHaveBeenCalled();
+    api.fetchBranches.mockImplementation(async () => [...server.branches]);
+    await user.click(within(panel).getByTestId('retry-button'));
+    expect(await drawer()).toBeInTheDocument();
+    expect(screen.getByTestId('branch-drawer-name')).toHaveValue('Vesu');
   });
 
   it('never offers Delete — a branch is closed, not deleted', async () => {
@@ -1030,6 +1092,103 @@ describe('the branch drawer — Places & days (KICKOFF §6.6, D23)', () => {
     expect(
       within(panel).queryByTestId('branch-drawer-rooms-row-action-remove'),
     ).toBeNull();
+  });
+
+  it('Save branch adds what is typed: a holiday, a room and a machine (bug 89)', async () => {
+    const user = userEvent.setup();
+    const today = appToday();
+    const panel = await openPlaces(user);
+    await user.type(within(panel).getByTestId('branch-drawer-rooms-add-name'), 'Room 3');
+    await user.type(
+      within(panel).getByTestId('branch-drawer-machines-add-name'),
+      'Laser',
+    );
+    await user.type(
+      within(panel).getByTestId('branch-drawer-holidays-add-label'),
+      'New year eve',
+    );
+    await user.click(within(panel).getByTestId('branch-drawer-holidays-add-date'));
+    await user.click(
+      await screen.findByTestId(`branch-drawer-holidays-add-date-option-${today}`),
+    );
+    // Another step first: nothing typed is lost with it out of sight.
+    await user.click(within(panel).getByTestId('branch-drawer-step-place-trigger'));
+    await user.click(within(panel).getByTestId('branch-drawer-save'));
+
+    await waitFor(() => expect(notifyMock.success).toHaveBeenCalledWith('Vesu saved'));
+    expect(placesServer.room.map((row) => row.name)).toContain('Room 3');
+    expect(placesServer.machine.map((row) => row.name)).toEqual(['Laser']);
+    expect(placesServer.holiday).toMatchObject([{ date: today, label: 'New year eve' }]);
+    expect(api.saveBranch).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByTestId('branch-drawer')).toBeNull());
+  });
+
+  it('a half-filled holiday holds Save back, shown where it is', async () => {
+    const user = userEvent.setup();
+    const panel = await openPlaces(user);
+    await user.type(
+      within(panel).getByTestId('branch-drawer-holidays-add-label'),
+      'Diwali',
+    );
+    await user.click(within(panel).getByTestId('branch-drawer-step-place-trigger'));
+    await user.click(within(panel).getByTestId('branch-drawer-save'));
+
+    expect(
+      await within(panel).findByTestId('branch-drawer-holidays-add-error'),
+    ).toHaveTextContent('Pick the date');
+    expect(within(panel).getByTestId('branch-drawer-holidays-add-label')).toHaveValue(
+      'Diwali',
+    );
+    expect(notifyMock.warning).toHaveBeenCalledWith(
+      'Finish or clear what you typed under Places & days',
+    );
+    expect(api.saveBranch).not.toHaveBeenCalled();
+  });
+
+  it('a refused branch adds no row; a refused row keeps the drawer open on the saved branch', async () => {
+    const user = userEvent.setup();
+    const panel = await openPlaces(user);
+    await user.type(within(panel).getByTestId('branch-drawer-rooms-add-name'), 'Room 1');
+    await user.click(within(panel).getByTestId('branch-drawer-step-place-trigger'));
+    const name = await within(panel).findByTestId('branch-drawer-name');
+    await user.clear(name);
+    await user.type(name, 'Adajan');
+    await user.click(within(panel).getByTestId('branch-drawer-save'));
+    await waitFor(() => expect(notifyMock.warning).toHaveBeenCalledTimes(1));
+    expect(placesApi.addBranchPlace).not.toHaveBeenCalled();
+
+    await user.clear(name);
+    await user.type(name, 'Vesu West');
+    await user.click(within(panel).getByTestId('branch-drawer-save'));
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenLastCalledWith(
+        'Vesu West saved · what you typed under Places & days was not added',
+      ),
+    );
+    const row = within(panel).getByTestId('branch-drawer-rooms-add-name');
+    expect(row).toHaveValue('Room 1');
+    expect(within(panel).getByTestId('branch-drawer-rooms-add-error')).toHaveTextContent(
+      'A room called Room 1 already exists',
+    );
+
+    // Put right, the next save adds the row alone.
+    await user.clear(row);
+    await user.type(row, 'Room 9');
+    await user.click(within(panel).getByTestId('branch-drawer-save'));
+    await waitFor(() =>
+      expect(notifyMock.success).toHaveBeenCalledWith('Vesu West saved'),
+    );
+    expect(placesServer.room.map((added) => added.name)).toContain('Room 9');
+    expect(api.saveBranch).toHaveBeenCalledTimes(2);
+  });
+
+  it('a row holding only spaces holds nothing', async () => {
+    const user = userEvent.setup();
+    const panel = await openPlaces(user);
+    await user.type(within(panel).getByTestId('branch-drawer-rooms-add-name'), '   ');
+    await user.click(within(panel).getByTestId('branch-drawer-save'));
+    await waitFor(() => expect(notifyMock.success).toHaveBeenCalledWith('Vesu saved'));
+    expect(placesApi.addBranchPlace).not.toHaveBeenCalled();
   });
 
   it('asks before closing over a name typed and not added', async () => {

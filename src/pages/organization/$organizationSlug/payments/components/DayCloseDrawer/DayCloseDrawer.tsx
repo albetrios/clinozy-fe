@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { appToday } from '@/shared/api/app/app-time.ts';
+import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import { dayCloseQueryKeys } from '@/shared/api/app/day-close-api.ts';
 import type {
   CloseDayInput,
@@ -21,7 +22,12 @@ import { PaymentReverseConfirm } from '@/shared/components/PaymentReverseConfirm
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
-import { apiErrorReason, mapWriteError } from '@/shared/errors/errorHandler.ts';
+import {
+  apiErrorReason,
+  mapWriteError,
+  notifyQueryError,
+} from '@/shared/errors/errorHandler.ts';
+import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
 import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
@@ -33,6 +39,7 @@ import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { useTeamDirectory } from '@/shared/hooks/useTeamDirectory/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
+import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 import {
   useAcceptOpeningCash,
@@ -410,20 +417,46 @@ function useCloseDayAction({
   };
 }
 
-/** The day while it is not here: bars while it loads, Retry in place when it can't. */
+/**
+ * Why the clinic's branches could not be read — with none, no day can be — and "Try again" on
+ * them; null once they are.
+ */
+function useBranchesFailure(): LoadFailure | null {
+  const queryClient = useQueryClient();
+  const organizationId = useOrganizationId();
+  // `useBranches` watches this read, so its failure renders the drawer again.
+  const { isPending, openBranches } = useBranches();
+  if (isPending || openBranches.length > 0) return null;
+  const queryKey = branchQueryKeys.active(organizationId);
+  const error = queryClient.getQueryState(queryKey)?.error;
+  if (!error) return null;
+  return loadFailureOf({
+    error,
+    onRetry: () => void queryClient.refetchQueries({ queryKey, exact: true }),
+  });
+}
+
+/**
+ * The day while it is not here: bars while it loads, why it could not be read in place with "Try
+ * again". A day on screen that could not be read again stays, under a toast with Retry.
+ */
 function DayLoadState({ query }: { query: ReturnType<typeof useDayClose> }) {
   const { t } = useTranslation(PAYMENTS_NS);
-  if (query.data) return null;
-  if (query.isError) {
-    return (
-      <RetryError
-        onRetry={() => {
-          query.refetch().catch(() => undefined);
-        }}
-        isRetrying={query.isFetching}
-      />
-    );
-  }
+  const branchesFailure = useBranchesFailure();
+  const { data, error, isError, isFetching, refetch } = query;
+  const isStale = isError && data !== undefined;
+  useEffect(() => {
+    if (!isStale) return;
+    notifyQueryError(error, {
+      id: `${DAY_CLOSE_TEST_ID}-stale`,
+      onRetry: () => void refetch(),
+    });
+  }, [isStale, error, refetch]);
+  if (data) return null;
+  const failure = isError
+    ? loadFailureOf({ error, onRetry: () => void refetch(), isRetrying: isFetching })
+    : branchesFailure;
+  if (failure) return <RetryError {...failure} />;
   return <PanelSkeleton name={t(K.title)} testId={`${DAY_CLOSE_TEST_ID}-loading`} />;
 }
 

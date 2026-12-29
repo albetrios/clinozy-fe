@@ -17,6 +17,7 @@ export interface TeamResult {
   /** The roster failed to load — the Team shows its list error (§6.0). */
   isError: boolean;
   error: Error | null;
+  isFetching: boolean;
   /** Read the roster again (the list error's Retry). */
   refetch: () => void;
 }
@@ -49,6 +50,7 @@ export function useTeam(): TeamResult {
     isPending: canReadMembers && members.isPending,
     isError: members.isError,
     error: members.error,
+    isFetching: members.isFetching,
     refetch,
   };
 }

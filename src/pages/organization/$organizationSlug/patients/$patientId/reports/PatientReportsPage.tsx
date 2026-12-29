@@ -17,7 +17,7 @@ import type { PatientReport } from '@/shared/api/app/patient-reports-contracts.t
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
+import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { usePatientReports } from '@/shared/hooks/usePatientReports/index.ts';
 import { FileIcon, Trash } from '@/shared/icons/index.ts';
@@ -31,12 +31,13 @@ import {
   PatientSectionTable,
 } from '../shared/components/PatientSectionTable/index.ts';
 import { usePatientRecordRoute } from '../shared/hooks/usePatientRecordRoute/index.ts';
+import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import { ReportDeleteConfirm } from './components/ReportDeleteConfirm/index.ts';
 import { ReportDrawer } from './components/ReportDrawer/index.ts';
 import { ReportView } from './components/ReportView/index.ts';
 import { useReportsTable } from './hooks/useReportsTable/index.ts';
-import { REPORT_KEYS, REPORT_NS } from './reports.constants.ts';
+import { REPORT_KEYS, REPORT_NS, REPORT_TEST_IDS } from './reports.constants.ts';
 import { manifest } from './reports.manifest.ts';
 
 /** No reports yet — one array, so the table keeps its row model while it loads. */
@@ -57,6 +58,10 @@ function ReportsTable({ canDelete }: { canDelete: boolean }) {
   const reports = usePatientReports(patientId);
   const rows = reports.data?.reports ?? NO_REPORTS;
   const total = reports.data?.total ?? 0;
+  const failure = useSectionFailure(reports, {
+    hasRows: rows.length > 0,
+    listId: `patient-reports:${patientId}`,
+  });
   const table = useReportsTable(rows);
   const [deleting, setDeleting] = useState<PatientReport | null>(null);
   const rowActions = (report: PatientReport): DataTableRowAction[] => [
@@ -92,22 +97,18 @@ function ReportsTable({ canDelete }: { canDelete: boolean }) {
       }
       className="flex flex-col"
     >
-      {reports.isError && !reports.data ? (
-        // A failed first read is not an empty list: say so, with Retry.
-        <RetryError onRetry={() => void reports.refetch()} />
-      ) : (
-        <PatientSectionTable
-          section="reports"
-          table={table}
-          loading={reports.isPending}
-          countLabel={
-            total > 0 ? t(PATIENT_TABLE_KEYS.reports.count, { count: total }) : undefined
-          }
-          // The design's 760 less its "Uploaded by" (G4).
-          minWidth={580}
-          rowActions={rowActions}
-        />
-      )}
+      <PatientSectionTable
+        section="reports"
+        table={table}
+        loading={reports.isPending}
+        failure={failure}
+        countLabel={
+          total > 0 ? t(PATIENT_TABLE_KEYS.reports.count, { count: total }) : undefined
+        }
+        // The design's 760 less its "Uploaded by" (G4).
+        minWidth={580}
+        rowActions={rowActions}
+      />
       {deleting ? (
         <ReportDeleteConfirm
           report={deleting}
@@ -156,6 +157,17 @@ export function PatientReportsPage() {
           patientName={name}
           today={today}
           onClose={route.close}
+        />
+      ) : null}
+      {route.isUnread ? (
+        <RecordDrawerPending
+          open
+          onClose={route.close}
+          title={t(REPORT_KEYS.record)}
+          recordLabel={t(REPORT_KEYS.record)}
+          content={{ fieldCount: 5 }}
+          failure={route.failure}
+          testId={REPORT_TEST_IDS.view}
         />
       ) : null}
       {route.mode === 'view' && route.record && file ? (

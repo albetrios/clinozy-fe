@@ -118,7 +118,7 @@
       "mainOn": "Main · head office",
       "mainOff": "Not the main branch",
       "openOn": "Open · shown in pickers",
-      "openOff": "Closed · hidden everywhere"
+      "openOff": "Closed · not in pickers"
     },
     "nobody": "Nobody",
     "you": "{{name}} (you)",
@@ -206,7 +206,9 @@
       "switchedOn": "{{name}} switched on",
       "switchedOff": "{{name}} switched off",
       "removed": "{{name}} removed",
-      "loadFailed": "Couldn't load the rooms, machines and holidays"
+      "loadFailed": "Couldn't load the rooms, machines and holidays",
+      "unfinished": "Finish or clear what you typed under Places & days",
+      "notAdded": "{{name}} saved · what you typed under Places & days was not added"
     }
   }
 }

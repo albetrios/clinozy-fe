@@ -15,9 +15,10 @@ import {
   reversePayment,
 } from '@/shared/api/app/payments-api.ts';
 import type { LedgerListParams } from '@/shared/api/app/payments-contracts.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
-import { fsi } from '@/tests/utils/bidi-marks.ts';
+import { fsi, lri } from '@/tests/utils/bidi-marks.ts';
 import { ledgerRow, TEST_PAYMENT_ID } from '@/tests/utils/payments-doubles.ts';
 
 import {
@@ -168,7 +169,7 @@ describe('the Payments ledger on clinozy-be (KICKOFF §6.9)', () => {
     expect(kavya).toHaveTextContent('Edited 1× · last ₹100 Cash → ₹150 Cash + UPI');
     expect(kavya).toHaveTextContent('+ ₹150');
     expect(kavya).toHaveTextContent('Nisha Shah');
-    expect(rowOf('PAY-15')).toHaveTextContent('Stock PO #2 · bill ZZ-INV-2');
+    expect(rowOf('PAY-15')).toHaveTextContent(`Stock PO #2 · bill ${lri('ZZ-INV-2')}`);
     expect(rowOf('PAY-6')).toHaveTextContent('Invoice #5 · From CR-1');
   });
 
@@ -298,9 +299,21 @@ describe('the Payments ledger on clinozy-be (KICKOFF §6.9)', () => {
     const user = userEvent.setup();
     vi.mocked(listLedger).mockRejectedValueOnce(new Error('offline'));
     open();
-    const retry = await screen.findByTestId('retry-button');
-    await user.click(retry);
+    const failure = await screen.findByTestId('retry-error');
+    expect(failure).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('empty-state')).toBeNull();
+    await user.click(within(failure).getByTestId('retry-button'));
     await waitFor(() => expect(rows()).toHaveLength(6));
+  });
+
+  it('says a refused ledger is not open to the member’s role, with no button', async () => {
+    vi.mocked(listLedger).mockRejectedValueOnce(
+      new HttpError('Forbidden', 403, '/app/payments', 'GET', {}),
+    );
+    open();
+    const failure = await screen.findByTestId('retry-error');
+    expect(failure).toHaveTextContent('This page isn’t open to your role');
+    expect(within(failure).queryByRole('button')).toBeNull();
   });
 
   it('opens Receive, Pay and Day close by their routes', async () => {

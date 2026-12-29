@@ -445,7 +445,10 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
     );
     renderPatientFile(at('/visits'));
     const section = await screen.findByTestId('patient-section-visits');
-    expect(await within(section).findByTestId('retry-error')).toBeInTheDocument();
+    const alert = await within(section).findByRole('alert');
+    expect(alert).toHaveTextContent('This page isn’t open to your role');
+    expect(within(alert).queryByRole('button')).toBeNull();
+    expect(notifyMock.error).not.toHaveBeenCalled();
     expect(within(section).queryByText('No appointments yet')).not.toBeInTheDocument();
   });
 
@@ -494,23 +497,37 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
     expect(router.state.location.pathname).toBe(LIST);
   });
 
-  it('keeps the file where it is and offers Retry when the read fails otherwise', async () => {
-    vi.mocked(fetchPatientFile).mockRejectedValue(new TypeError('Failed to fetch'));
+  it('says in the file’s place that it could not be read, and "Try again" opens it', async () => {
+    vi.mocked(fetchPatientFile).mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const { router } = renderPatientFile(at('/visits'));
-    await waitFor(
-      () =>
-        expect(notifyMock.error).toHaveBeenCalledWith(
-          expect.any(String),
-          expect.objectContaining({
-            id: `list-error:patient-file:${TEST_PATIENT_ID}`,
-            action: expect.objectContaining({ label: 'Retry' }),
-          }),
-        ),
-      { timeout: 8000 },
-    );
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
     expect(router.state.location.pathname).toBe(at('/visits'));
     expect(notifyMock.info).not.toHaveBeenCalled();
-  }, 12_000);
+    expect(notifyMock.error).not.toHaveBeenCalled();
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('patient-section-visits')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps an open file when a later read of it fails, and toasts it with Retry', async () => {
+    const { queryClient } = renderPatientFile(at('/visits'));
+    await screen.findByTestId('patient-section-visits');
+    vi.mocked(fetchPatientFile).mockRejectedValue(new TypeError('Failed to fetch'));
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() =>
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          id: `list-error:patient-file:${TEST_PATIENT_ID}`,
+          action: expect.objectContaining({ label: 'Retry' }),
+        }),
+      ),
+    );
+    expect(screen.getByTestId('patient-section-visits')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 
   it('opens Edit patient over the section it came from, and closes back to it', async () => {
     const user = userEvent.setup();

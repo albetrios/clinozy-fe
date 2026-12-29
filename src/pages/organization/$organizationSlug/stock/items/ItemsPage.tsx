@@ -271,7 +271,7 @@ export function ItemsPage() {
   });
 
   const list = useStockItemList(params);
-  const { rows, loading } = useRoomList(list, TABLE_ID, itemFilterKey(params));
+  const { rows, loading, failure } = useRoomList(list, TABLE_ID, itemFilterKey(params));
   const { rowActions, surfaces } = useItemActions(rows);
   const table = useRoomTable({
     tableId: TABLE_ID,
@@ -289,6 +289,7 @@ export function ItemsPage() {
         table={table}
         list={list}
         loading={loading}
+        failure={failure}
         filtered={filters.count > 0}
         onClearFilters={() => filters.apply({})}
         emptyTitle={t(STOCK_KEYS.items.empty)}
@@ -301,7 +302,11 @@ export function ItemsPage() {
       />
       <StockItemDrawer
         {...(dialog.kind === 'record'
-          ? { mode: 'edit' as const, item: dialog.record }
+          ? {
+              mode: 'edit' as const,
+              item: dialog.record,
+              failure: dialog.failure,
+            }
           : {
               mode: 'create' as const,
               prefill:

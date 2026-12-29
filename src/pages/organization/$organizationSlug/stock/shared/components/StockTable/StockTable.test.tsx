@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useRoomTable } from '@/shared/hooks/useRoomTable/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { holdPreset } from '@/tests/utils/app-preset-codes.ts';
@@ -34,7 +35,7 @@ interface Row {
 
 const LIST = { hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn() };
 
-function Table({ rows }: { rows: Row[] }) {
+function Table({ rows, failure = null }: { rows: Row[]; failure?: LoadFailure | null }) {
   const table = useRoomTable<Row>({
     tableId: 'stock-items',
     columns: [{ id: 'name', accessorKey: 'name', header: 'Item' }],
@@ -48,6 +49,7 @@ function Table({ rows }: { rows: Row[] }) {
       table={table}
       list={LIST}
       loading={false}
+      failure={failure}
       filtered={false}
       onClearFilters={vi.fn()}
       emptyTitle="No item matches"
@@ -68,6 +70,16 @@ afterEach(() => {
 });
 
 describe('StockTable', () => {
+  it('shows why the list could not be read in the table’s place, never as empty', async () => {
+    renderWithProviders(
+      <Table rows={[]} failure={{ message: 'This page isn’t open to your role' }} />,
+    );
+    const failure = await screen.findByRole('alert');
+    expect(failure).toHaveTextContent('This page isn’t open to your role');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByTestId('empty-state')).toBeNull();
+  });
+
   it('shows the room’s mint empty state and hint', async () => {
     const { container } = renderWithProviders(<Table rows={[]} />);
     expect(await screen.findByText('No item matches')).toBeVisible();

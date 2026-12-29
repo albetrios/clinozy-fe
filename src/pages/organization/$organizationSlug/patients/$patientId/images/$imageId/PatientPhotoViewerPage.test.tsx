@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as AppointmentsApiModule from '@/shared/api/app/appointments-api.ts';
 import type * as ImagesApiModule from '@/shared/api/app/patient-images-api.ts';
+import {
+  fetchPatientPhoto,
+  listPatientPhotos,
+} from '@/shared/api/app/patient-images-api.ts';
 import type { PatientPhoto } from '@/shared/api/app/patient-images-contracts.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
@@ -193,6 +197,22 @@ describe('the photo viewer (KICKOFF §6.6; S:40)', () => {
     await screen.findByTestId('patient-photo-viewer');
     expect(screen.queryByTestId('patient-photo-viewer-edit')).not.toBeInTheDocument();
     expect(screen.queryByTestId('patient-photo-viewer-delete')).not.toBeInTheDocument();
+  });
+
+  it('says in place that a photo could not be read, and "Try again" opens it', async () => {
+    vi.mocked(fetchPatientPhoto).mockRejectedValueOnce(new Error('connection dropped'));
+    vi.mocked(listPatientPhotos).mockRejectedValueOnce(new Error('connection dropped'));
+    const { router } = renderPhotos(viewerUrl(first));
+    const pending = await screen.findByTestId('patient-photo-viewer');
+    const alert = await within(pending).findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('patient-photo-viewer')).toHaveTextContent('IMG_6000'),
+    );
+    expect(router.state.location.pathname).toBe(viewerUrl(first));
+    expect(notifyMock.info).not.toHaveBeenCalled();
+    expect(notifyMock.error).not.toHaveBeenCalled();
   });
 
   it('says "Photo not found" for a photo the API does not answer, and goes back', async () => {

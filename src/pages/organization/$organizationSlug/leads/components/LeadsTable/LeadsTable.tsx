@@ -38,7 +38,7 @@ export interface LeadsTableProps {
   onOpen: (lead: LeadRecord) => void;
   /** The first page is loading: the table's placeholder rows. */
   loading: boolean;
-  /** No rows, loaded: the empty line. */
+  /** No rows: the empty line, or why the list could not be read. */
   empty: ReactNode;
 }
 

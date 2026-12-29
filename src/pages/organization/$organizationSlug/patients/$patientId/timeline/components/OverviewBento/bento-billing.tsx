@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
@@ -11,6 +12,7 @@ import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { Eye, EyeOff, Receipt } from '@/shared/icons/index.ts';
 
 import { useTableDay } from '../../../shared/components/PatientSectionTable/index.ts';
+import { useSectionFailure } from '../../../shared/hooks/useSectionFailure/index.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 import {
   TIMELINE_KEYS,
@@ -99,25 +101,36 @@ export interface BillingBentoCardProps {
 /**
  * The card's reads — the server's totals over every invoice of hers and her newest invoices — as
  * one state: loading while either is out, failed when either failed with nothing to show, and
- * Retry reading both again.
+ * "Try again" reading both.
  */
 function useBillingReads(patientId: string) {
   const totals = useInvoiceTotals({ patientId });
   const invoices = useInvoiceList({ patientId });
-  const failed =
-    (totals.isError && !totals.data) || (invoices.isError && invoices.rows.length === 0);
-  const read: BentoRead = {
-    isPending: totals.isPending || invoices.isPending,
-    isError: failed,
-    isSuccess: totals.isSuccess && !invoices.isPending && !invoices.isError,
-    retry: () => {
-      void totals.refetch();
-      invoices.refetch();
+  const isPending = totals.isPending || invoices.isPending;
+  const failure = useSectionFailure(
+    {
+      isError: totals.isError || invoices.isError,
+      error: totals.error ?? invoices.error,
+      isPending,
+      isFetching: totals.isFetching || invoices.isFetching,
+      refetch: () => {
+        void totals.refetch();
+        invoices.refetch();
+      },
     },
+    {
+      hasRows: totals.data !== undefined && invoices.rows.length > 0,
+      listId: `patient-billing:${patientId}`,
+    },
+  );
+  const read: BentoRead = {
+    isPending,
+    isSuccess: totals.isSuccess && invoices.isSuccess,
+    failure,
   };
   return {
     read,
-    ready: !(read.isPending || failed),
+    ready: !(isPending || failure),
     totals: totals.data ?? null,
     rows: invoices.rows.slice(0, LISTED),
   };
@@ -144,7 +157,7 @@ function BillingRows({
           key={invoice.id}
           title={t(K.invoice, {
             type: t(APP_KEYS.invoiceTypes[invoice.type], { ns: APP_NS }),
-            number: displayId.invoiceNumber(invoice.seq),
+            number: isolateText(displayId.invoiceNumber(invoice.seq), 'ltr'),
           })}
           sub={t(K.sub, { date: day(invoice.date, true), amount: money(invoice.total) })}
           tag={{
@@ -165,8 +178,8 @@ function BillingRows({
  * `meta.paid_total`; never summed here); her newest three invoices (`GET
  * /app/invoices?patient_id=`, the Invoices section's first page) — "Clinic invoice #1042",
  * "24 Sep · ₹ ••••", the server's status — each opening the invoice; "Collect payment" while
- * she owes; the server's count beside the title. Its reads load in place with bars, fail in
- * place with Retry, and say "No invoices yet".
+ * she owes; the server's count beside the title. Its reads load in place with bars, say in
+ * place why they failed, and say "No invoices yet".
  */
 export function BillingBentoCard({
   onOpen,

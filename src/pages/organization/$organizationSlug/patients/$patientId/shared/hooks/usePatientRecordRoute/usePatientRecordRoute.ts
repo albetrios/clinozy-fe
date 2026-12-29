@@ -5,8 +5,10 @@ import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
-import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { notify } from '@/shared/notify/index.ts';
+
+import { usePatientFileRecord } from '../usePatientFileRecord/index.ts';
 
 /** The sections whose records open as URL-driven dialogs over them (`S:35–43`). */
 export type PatientRecordSection = 'prescriptions' | 'treatments' | 'reports';
@@ -19,6 +21,10 @@ export interface PatientRecordRoute<T> {
   mode: PatientRecordMode;
   /** The record of a view or an edit, once loaded. */
   record: T | undefined;
+  /** The record's read has failed: the section opens the drawer to say so (`usePatientFileRecord`). */
+  isUnread: boolean;
+  /** Why, and "Try again"; null while it is read again. */
+  failure: LoadFailure | null;
   /** Back to the section, in place of the dialog's URL. */
   close: () => void;
 }
@@ -42,7 +48,8 @@ export interface PatientRecordRouteOptions<T> {
  * here: `<section>/create`, `<section>/$id` (a viewer), `<section>/$id/edit`.
  * A member without create who follows a create link lands back on the
  * section with the permission toast; an id that names no record goes back
- * with "<Record> not found · it may have been deleted". `close` returns to
+ * with "<Record> not found · it may have been deleted"; one that cannot be
+ * read is the section's drawer to say (`isUnread`, `failure`). `close` returns to
  * the section, replacing the dialog's URL and keeping the hash.
  */
 export function usePatientRecordRoute<T>({
@@ -66,7 +73,7 @@ export function usePatientRecordRoute<T>({
     });
   }, [navigate, organizationSlug, patientId, section]);
 
-  const record = useDialogRouteRecord({
+  const record = usePatientFileRecord({
     id,
     queryKey,
     fetchRecord,
@@ -92,6 +99,8 @@ export function usePatientRecordRoute<T>({
   return {
     mode: refused ? 'none' : mode,
     record: record.record,
+    isUnread: record.isUnread,
+    failure: record.failure,
     close,
   };
 }

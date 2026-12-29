@@ -118,7 +118,7 @@
       "mainOn": "Haupt · Zentrale",
       "mainOff": "Nicht die Hauptfiliale",
       "openOn": "Geöffnet · in Auswahllisten",
-      "openOff": "Geschlossen · überall ausgeblendet"
+      "openOff": "Geschlossen · nicht in Auswahllisten"
     },
     "nobody": "Niemand",
     "you": "{{name}} (Sie)",
@@ -206,7 +206,9 @@
       "switchedOn": "{{name}} eingeschaltet",
       "switchedOff": "{{name}} ausgeschaltet",
       "removed": "{{name}} entfernt",
-      "loadFailed": "Räume, Geräte und Schließtage konnten nicht geladen werden"
+      "loadFailed": "Räume, Geräte und Schließtage konnten nicht geladen werden",
+      "unfinished": "Vervollständigen oder löschen Sie Ihre Eingaben unter „Räume & Tage“",
+      "notAdded": "{{name}} gespeichert · Ihre Eingaben unter „Räume & Tage“ wurden nicht hinzugefügt"
     }
   }
 }

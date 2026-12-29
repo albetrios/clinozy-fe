@@ -68,6 +68,8 @@ export interface BranchRowsResult {
   members: TeamMember[];
   isPending: boolean;
   isError: boolean;
+  error: Error | null;
+  isFetching: boolean;
   refetch: () => void;
 }
 
@@ -75,7 +77,8 @@ export interface BranchRowsResult {
  * The Branches room's data (KICKOFF §6.12 Data): every branch, open and closed —
  * the main branch first, then as opened (`GET /app/branches`, `branch:read`) —
  * joined with the Team: who works at each (each membership's `branch_ids`) and
- * its default people. The list sits under the branches key prefix, so a branch write
+ * its default people. Without the Team there are no rows: a branch would show nobody working
+ * there, and an edit would save it so. The list sits under the branches key prefix, so a branch write
  * refreshes the header picker as well.
  */
 export function useBranchRows(): BranchRowsResult {
@@ -86,9 +89,13 @@ export function useBranchRows(): BranchRowsResult {
     notifyOnError: false,
   });
   const team = useTeam();
+  const teamMissing = team.isError && team.members.length === 0;
   const rows = useMemo(
-    () => (list.data ?? []).map((branch) => branchRowOf(branch, team.members)),
-    [list.data, team.members],
+    () =>
+      teamMissing
+        ? []
+        : (list.data ?? []).map((branch) => branchRowOf(branch, team.members)),
+    [list.data, team.members, teamMissing],
   );
   const { refetch: refetchList } = list;
   const { refetch: refetchTeam } = team;
@@ -101,6 +108,8 @@ export function useBranchRows(): BranchRowsResult {
     members: team.members,
     isPending: list.isPending || (team.isPending && team.members.length === 0),
     isError: list.isError || team.isError,
+    error: list.error ?? team.error,
+    isFetching: list.isFetching || team.isFetching,
     refetch,
   };
 }

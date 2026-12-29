@@ -6,6 +6,7 @@ import { axe } from 'vitest-axe';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 import { TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
 import { shownLocation } from '@/tests/utils/shown-location.ts';
 
@@ -240,7 +241,9 @@ describe('PatientPrescriptionsPage', () => {
     const user = userEvent.setup();
     const { router, baseElement } = renderPrescriptions(url(`/${APPROVED.id}`));
     const preview = await screen.findByTestId('rx-print-preview');
-    expect(within(preview).getByText('Print preview · Prescription #499')).toBeVisible();
+    expect(
+      within(preview).getByText(`Print preview · Prescription ${lri('#499')}`),
+    ).toBeVisible();
     const sheet = await within(preview).findByTestId('prescription-print');
     expect(sheet).toHaveTextContent('Sunscreen SPF 50');
     expect(sheet).toHaveTextContent('Priya Shah');
@@ -250,6 +253,41 @@ describe('PatientPrescriptionsPage', () => {
     expect(printMock).toHaveBeenCalledTimes(1);
     await user.click(within(preview).getByTestId('rx-print-preview-close'));
     await waitFor(() => expect(router.state.location.pathname).toBe(url('')));
+  });
+
+  it.each([
+    ['its print preview', `/${APPROVED.id}`, 'rx-print-preview'],
+    ['Edit prescription', `/${APPROVED.id}/edit`, 'rx-drawer'],
+  ])(
+    'says in place that a prescription could not be read, and "Try again" opens %s',
+    async (_drawer, rest, testId) => {
+      const user = userEvent.setup();
+      rxServerApi.fetchPrescription.mockRejectedValueOnce(
+        new Error('connection dropped'),
+      );
+      const { router } = renderPrescriptions(url(rest));
+      const alert = await within(await screen.findByTestId(testId)).findByRole('alert');
+      expect(alert).toHaveTextContent('Could not load data.');
+      await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+      await waitFor(() =>
+        expect(screen.getByTestId(testId)).toHaveTextContent('Sunscreen SPF 50'),
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(router.state.location.pathname).toBe(url(rest));
+    },
+  );
+
+  it('says in New prescription that the earlier ones could not be read, and tries again', async () => {
+    const user = userEvent.setup();
+    rxServerApi.listPatientPrescriptions.mockRejectedValueOnce(
+      new Error('connection dropped'),
+    );
+    renderPrescriptions(url('/create'));
+    const pending = await screen.findByTestId('rx-drawer');
+    const alert = await within(pending).findByRole('alert');
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(await screen.findByTestId('rx-drawer')).toHaveTextContent('New prescription');
   });
 
   it('goes back to the section when the prescription is gone', async () => {

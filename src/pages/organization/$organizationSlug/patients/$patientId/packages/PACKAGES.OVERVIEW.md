@@ -11,7 +11,7 @@ offering's tone (the offerings catalogue, `usePlanOfferings`, shared with the pl
 over "1 of 7 used", the bar, "Valid till …" (or "No expiry") with "Used up" / "Expired" — every
 figure and the status the server's (`sessions_left`, `sessions_used`, `status`; §7); then "Book
 next" (Appointments create — the appointment form for this person, `who=` their contact) and
-"Edit" (`payment:update`). Loading shows two card outlines, a failed read Retry, none "No
+"Edit" (`payment:update`). Loading shows two card outlines, a failed read why, with "Try again", none "No
 packages yet".
 
 Edit opens **Edit package** as component state — no route (D24): "Valid till" (a date, or none)

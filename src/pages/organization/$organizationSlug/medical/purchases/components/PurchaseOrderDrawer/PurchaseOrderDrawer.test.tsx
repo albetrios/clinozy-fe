@@ -524,6 +524,36 @@ describe('PurchaseOrderDrawer (medical.md:254–267)', () => {
     );
   });
 
+  it('a new order whose suppliers cannot be read says why; "Try again" opens it', async () => {
+    const user = setup();
+    vi.mocked(fetchAllSuppliers).mockRejectedValueOnce(new Error('offline'));
+    renderMedicalDrawer(<PurchaseOrderDrawer mode="create" open onClose={vi.fn()} />);
+    const failure = await screen.findByTestId('retry-error');
+    expect(failure).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId(`${D}-save`)).not.toBeInTheDocument();
+    await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId(`${D}-save`)).toBeInTheDocument();
+  });
+
+  it('"Reorder low stock" says why when the medicines’ rates cannot be read; "Try again" fills it', async () => {
+    const user = setup();
+    vi.mocked(fetchAllMedicines).mockRejectedValueOnce(new Error('offline'));
+    renderMedicalDrawer(
+      <PurchaseOrderDrawer
+        mode="create"
+        prefill={{ reorder: 'low' }}
+        open
+        onClose={vi.fn()}
+      />,
+    );
+    const failure = await screen.findByTestId('retry-error');
+    await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId(`${D}-step-items`)).toHaveAttribute(
+      'data-state',
+      'open',
+    );
+  });
+
   it('a Pharmacist edits but cannot cancel; the drawer shimmers until the order is read', async () => {
     const view = renderMedicalDrawer(
       <PurchaseOrderDrawer mode="edit" order={ORDERED} open onClose={vi.fn()} />,

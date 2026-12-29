@@ -130,7 +130,11 @@ const TEXT_INK = {
   muted: 'text-muted-foreground',
 } as const;
 
-/** A text cell (Email, Working hours, Commission, Updated); "—" with no value. */
+/**
+ * A text cell (Email, Working hours, Commission, Updated); "—" with no value.
+ * The text takes its own direction (an email that starts with digits stays
+ * whole on a right-to-left page), aligned as the cell is.
+ */
 export function TeamTextCell({
   value,
   ink = 'soft',
@@ -148,7 +152,9 @@ export function TeamTextCell({
         align === 'end' && 'text-end font-medium',
       )}
     >
-      {value || '—' /* NOSONAR(S6606): a blank value shows the dash too */}
+      <span dir="auto">
+        {value || '—' /* NOSONAR(S6606): a blank value shows the dash too */}
+      </span>
     </span>
   );
 }

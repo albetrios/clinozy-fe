@@ -1,10 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as AppointmentsApiModule from '@/shared/api/app/appointments-api.ts';
 import { fetchAppointmentRange } from '@/shared/api/app/appointments-api.ts';
 import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
-import { saveMyPreferences } from '@/shared/api/app/preferences-api.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import {
@@ -16,6 +15,7 @@ import {
 
 import {
   type AppointmentsWorld,
+  pickTestBranch,
   seededAppointmentsWorld,
 } from '../../__tests__/integration/appointments-test-data.ts';
 import {
@@ -47,17 +47,24 @@ vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => {
   };
 });
 
-/** The read's range and the dates and doctors it returned. */
+/** The read's range, the dates and doctors it returned, and why it failed. */
 function Probe({ doctors }: { doctors: 'picked' | 'every' }) {
   const read = useCalendarRange('week', doctors);
   return (
-    <output data-testid="read" data-pending={read.pending}>
-      {JSON.stringify({
-        range: read.range,
-        dates: [...new Set(read.rows.map((row) => row.date))],
-        doctors: [...new Set(read.rows.map((row) => row.doctorId))],
-      })}
-    </output>
+    <>
+      <output data-testid="read" data-pending={read.pending}>
+        {JSON.stringify({
+          range: read.range,
+          dates: [...new Set(read.rows.map((row) => row.date))],
+          doctors: [...new Set(read.rows.map((row) => row.doctorId))],
+        })}
+      </output>
+      {read.failure ? (
+        <button type="button" onClick={read.failure.onRetry}>
+          {read.failure.message}
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -120,23 +127,68 @@ describe('useCalendarRange', () => {
   });
 
   it('reads within the header’s branches', async () => {
-    await saveMyPreferences({ branchFilter: [TEST_BRANCH_ID] });
+    await pickTestBranch();
     await readOf('picked', `${APPOINTMENTS_PAGE}?view=week`);
     await waitFor(() => expect(lastRead()?.branchIds).toEqual([TEST_BRANCH_ID]));
   });
 
-  it('toasts a failed read with Retry, once', async () => {
+  it('answers why a range could not be read, and reads it again', async () => {
     vi.mocked(fetchAppointmentRange).mockRejectedValueOnce(
       new Error('connection dropped'),
     );
     renderAppointmentsRoutes(`${APPOINTMENTS_PAGE}?view=week`, () => (
       <Probe doctors="picked" />
     ));
+    fireEvent.click(await screen.findByRole('button', { name: 'Could not load data.' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('read')).toHaveTextContent('2026-10-03'),
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(notify.error).not.toHaveBeenCalled();
+  });
+
+  it('never lets another range’s bookings stand in for one that failed', async () => {
+    const { router } = renderAppointmentsRoutes(`${APPOINTMENTS_PAGE}?view=week`, () => (
+      <Probe doctors="picked" />
+    ));
+    await waitFor(() =>
+      expect(screen.getByTestId('read')).toHaveTextContent('"dates":["2026-10-03"]'),
+    );
+    vi.mocked(fetchAppointmentRange).mockRejectedValueOnce(
+      new Error('connection dropped'),
+    );
+    await act(() =>
+      router.navigate({
+        to: APPOINTMENTS_PAGE,
+        search: { view: 'week', date: '2026-10-07' },
+      } as never),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Could not load data.' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('read')).toHaveTextContent('"dates":[]');
+    expect(notify.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps the range’s bookings when a later read of it fails, and toasts it once with Retry', async () => {
+    const { queryClient } = renderAppointmentsRoutes(
+      `${APPOINTMENTS_PAGE}?view=week`,
+      () => <Probe doctors="picked" />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('read')).toHaveTextContent('2026-10-03'),
+    );
+    vi.mocked(fetchAppointmentRange).mockRejectedValueOnce(
+      new Error('connection dropped'),
+    );
+    await act(() => queryClient.invalidateQueries());
     await waitFor(() =>
       expect(notify.error).toHaveBeenCalledExactlyOnceWith(
         'Couldn’t load this list · connection dropped. Showing the last copy.',
         expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
       ),
     );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByTestId('read')).toHaveTextContent('"dates":["2026-10-03"]');
   });
 });

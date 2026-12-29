@@ -13,6 +13,7 @@ import { DataTable } from '@/shared/components/DataTable/index.ts';
 import type { DataTableBulkAction } from '@/shared/components/DataTableBulkBar/index.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { EmptyState } from '@/shared/components/EmptyState/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import {
   type RoomFilterFields,
   RoomToolbar,
@@ -106,21 +107,24 @@ export function BranchesPage() {
   const startStep = readBranchDrawerStep(search.step);
   const access = useBranchAccess();
   const list = useBranchRows();
-  useListLoadError(list, BRANCHES_TABLE_ID);
+  const { rows: listRows, failure } = useListLoadError(list, BRANCHES_TABLE_ID);
   const filters = useRoomFilters(BRANCH_FILTER_FIELDS);
-  const { dialog, close } = useBranchesDialogRoute(list, {
-    canCreate: access.canCreate,
-    accessResolved: access.isResolved,
-  });
-  const loading = list.isPending && list.rows.length === 0;
+  const { dialog, close } = useBranchesDialogRoute(
+    { rows: listRows, isPending: list.isPending, isError: failure !== null },
+    {
+      canCreate: access.canCreate,
+      accessResolved: access.isResolved,
+    },
+  );
+  const loading = list.isPending && listRows.length === 0;
   const { created } = search;
   const rows = useMemo(() => {
-    if (!created) return list.rows;
+    if (!created) return listRows;
     const today = appToday();
-    return list.rows.filter((row) =>
+    return listRows.filter((row) =>
       createdFilterMatches(row.branch.createdAt, created, today),
     );
-  }, [list.rows, created]);
+  }, [listRows, created]);
   const table = useBranchesTable(loading ? [] : rows);
 
   const openEdit = (row: BranchRow) =>
@@ -206,10 +210,14 @@ export function BranchesPage() {
         bulkActions={bulkActions}
         loading={loading}
         empty={
-          <BranchesEmpty
-            filtered={filters.count > 0}
-            onClearFilters={() => filters.apply({})}
-          />
+          failure ? (
+            <RetryError {...failure} />
+          ) : (
+            <BranchesEmpty
+              filtered={filters.count > 0}
+              onClearFilters={() => filters.apply({})}
+            />
+          )
         }
         className="m-(--room-card-margin) flex-1"
       />
@@ -217,9 +225,10 @@ export function BranchesPage() {
         mode="create"
         open={dialog.kind === 'create'}
         access={{ resolved: access.isResolved, canWrite: access.canCreate }}
-        rows={list.rows}
+        rows={listRows}
         members={list.members}
         ready={!list.isPending}
+        failure={failure}
         onClose={close}
         onCreated={close}
       />
@@ -237,9 +246,10 @@ export function BranchesPage() {
             canRemove: access.canDelete,
           },
         }}
-        rows={list.rows}
+        rows={listRows}
         members={list.members}
         ready={!list.isPending}
+        failure={failure}
         onClose={close}
         onSaved={close}
       />

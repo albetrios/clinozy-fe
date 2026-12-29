@@ -32,6 +32,7 @@ import {
   rescheduleDraftOf,
   rescheduleNote,
   savedDraftOf,
+  savedSlotOf,
   saveLabelKind,
   slotColumns,
   slotDone,
@@ -99,6 +100,7 @@ describe('starting a draft', () => {
       type: 'consultation',
       serviceLabel: 'Consultation',
       offeringId: null,
+      branchId: null,
       doctorId: null,
       durationMin: 20,
       reason: '',
@@ -324,7 +326,7 @@ describe('each control’s change (updA, H:5976)', () => {
   });
 
   it('a move in Edit returns a Confirmed booking to Scheduled; the saved slot restores it', () => {
-    const saved = { date: peel.date, time: '11:00', status: 'confirmed' as const };
+    const saved = savedSlotOf(peel);
     const start = draftOf(peel);
     const moved = applyAppointmentChange(start, { kind: 'time', time: '12:00', saved });
     expect(moved).toMatchObject({ time: '12:00', status: 'scheduled' });
@@ -345,7 +347,12 @@ describe('each control’s change (updA, H:5976)', () => {
 });
 
 describe('what the form derives', () => {
-  const saved = { date: TODAY, time: '11:00', status: 'confirmed' as const };
+  const saved = {
+    date: TODAY,
+    time: '11:00',
+    branchId: null,
+    status: 'confirmed' as const,
+  };
 
   it('notes a move, and asks to confirm again when it was Confirmed (H:4142)', () => {
     expect(slotMoved(booked(), saved)).toBe(false);
@@ -522,6 +529,36 @@ describe('what a save sends', () => {
     expect(copiesAsIs({ ...copy, notes: 'Bring the report' }, peel, TEST_BRANCH_ID)).toBe(
       false,
     );
+  });
+
+  it('moves a booking to another branch: its time is picked again, its room stays behind (bug 30)', () => {
+    const OTHER = 'brn_vesu00000000000000000';
+    const held = { ...peel, roomId: 'brm_room', machineId: 'bmc_laser' };
+    const start = draftOf(held);
+    expect(
+      applyAppointmentChange(start, { kind: 'branch', branchId: TEST_BRANCH_ID }),
+    ).toBe(start);
+
+    const moving = applyAppointmentChange(start, { kind: 'branch', branchId: OTHER });
+    expect(moving).toMatchObject({ branchId: OTHER, time: null });
+    // The same day and hour, somewhere else: the patient has to confirm again.
+    const moved = applyAppointmentChange(moving, {
+      kind: 'time',
+      time: '11:00',
+      saved: savedSlotOf(held),
+    });
+    expect(moved.status).toBe('scheduled');
+    expect(slotMoved(moved, savedSlotOf(held))).toBe(true);
+    expect(isDraftDirty(moved, start)).toBe(true);
+    expect(patchOf(moved, held)).toEqual({
+      branchId: OTHER,
+      roomId: null,
+      machineId: null,
+    });
+    // Holding neither, it names neither.
+    expect(patchOf({ ...draftOf(peel), branchId: OTHER }, peel)).toEqual({
+      branchId: OTHER,
+    });
   });
 
   it('sends only what changed in Edit — the doctor, the day and the start among them', () => {

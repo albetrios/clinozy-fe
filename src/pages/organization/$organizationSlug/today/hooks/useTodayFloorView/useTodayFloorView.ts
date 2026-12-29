@@ -1,19 +1,27 @@
 import { useCallback, useMemo } from 'react';
 
-import type { TodayEnquiry } from '@/shared/api/app/today-contracts.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
-import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useTodayEnquiries, useTodayFloor } from '@/shared/hooks/useTodayFloor/index.ts';
 
-import { groupTodayLanes, type TodayLanes, todayPulse } from '../../today.lanes.ts';
+import {
+  groupTodayLanes,
+  type TodayFloorFailures,
+  type TodayLanes,
+  todayPulse,
+} from '../../today.lanes.ts';
 
-const NO_ENQUIRIES: readonly TodayEnquiry[] = [];
+/** Both reads share one toast: a floor that fails over its last copy says so once. */
+const LIST_ID = 'today-floor';
 
 /** What the room shows of the floor. */
 export interface TodayFloorView {
   lanes: TodayLanes;
-  pulse: ReturnType<typeof todayPulse>;
+  /** The pulse's counts; null while the day's bookings could not be read. */
+  pulse: ReturnType<typeof todayPulse> | null;
+  /** The reads that failed with nothing to show: their lanes say why, and claim no count. */
+  failures: TodayFloorFailures;
   /** The first load: the page wears its skeleton (later visits read the cache at once). */
   loading: boolean;
 }
@@ -23,17 +31,18 @@ export interface TodayFloorView {
  * day's bookings — for a member who reads appointments — and the open enquiries — for a member
  * who reads leads — in
  * the header's branches (the D32 preference, read once it has loaded), polled
- * every 60s; their lanes and the pulse. A failed read toasts "Couldn’t load this list · connection dropped.
- * Showing the last copy." with Retry, once, and the last copy stays.
+ * every 60s; their lanes and the pulse. A read that fails with nothing to show is its lanes'
+ * `failures` — never an empty clinic; one that fails over its last copy keeps it and toasts
+ * "Couldn’t load this list · connection dropped. Showing the last copy." with Retry, once.
  */
 export function useTodayFloorView(): TodayFloorView {
-  const { preferences, isPending: preferencesPending } = usePreferences();
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
   const access = useAppAccess();
   // Each lane is read only with its code: the floor `appointment:read`, the enquiries `lead:read`.
   const readsFloor = access.isResolved && access.can('appointments', 'view');
   const readsEnquiries = access.can('leads', 'view');
-  const params = { branchIds: preferences.branchFilter };
-  const options = { enabled: !preferencesPending, notifyOnError: false };
+  const params = { branchIds };
+  const options = { enabled: !branchesPending, notifyOnError: false };
   const floor = useTodayFloor(params, options);
   const enquiries = useTodayEnquiries(params, {
     ...options,
@@ -47,20 +56,36 @@ export function useTodayFloorView(): TodayFloorView {
     void refetchFloor();
     void refetchEnquiries();
   }, [refetchFloor, refetchEnquiries]);
-  const rows = useListLoadError(
+  const bookings = useListLoadError(
     {
-      isError: (readsFloor && floor.isError) || (readsEnquiries && enquiries.isError),
+      isError: readsFloor && floor.isError,
+      error: floor.error,
       refetch: retry,
       rows: floor.data,
       isPending: floorPending,
+      isFetching: floor.isFetching,
     },
-    'today-floor',
+    LIST_ID,
   );
-  const asked = enquiries.data ?? NO_ENQUIRIES;
-  const lanes = useMemo(() => groupTodayLanes(rows, asked), [rows, asked]);
+  const asked = useListLoadError(
+    {
+      isError: readsEnquiries && enquiries.isError,
+      error: enquiries.error,
+      refetch: retry,
+      rows: enquiries.data,
+      isPending: enquiriesPending,
+      isFetching: enquiries.isFetching,
+    },
+    LIST_ID,
+  );
+  const lanes = useMemo(
+    () => groupTodayLanes(bookings.rows, asked.rows),
+    [bookings.rows, asked.rows],
+  );
   return {
     lanes,
-    pulse: todayPulse(lanes),
+    pulse: bookings.failure ? null : todayPulse(lanes),
+    failures: { floor: bookings.failure, enquiries: asked.failure },
     loading: floorPending || enquiriesPending,
   };
 }

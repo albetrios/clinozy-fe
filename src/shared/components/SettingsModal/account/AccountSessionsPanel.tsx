@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { isolateJoin } from '@/lib/bidi-isolate.ts';
 import type { Session } from '@/shared/api/session-contracts.ts';
 import { TonePill } from '@/shared/components/Cells/TonePill/index.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
@@ -33,10 +34,8 @@ import { SETTINGS_KEYS, SETTINGS_NS } from '../settings.constants.ts';
  * empty string, which would render as a bare "· active 5 minutes ago".
  */
 function sessionDetails(session: Session, unknownLabel: string): string {
-  const parts = [session.browser, session.ipAddress].filter((part): part is string =>
-    Boolean(part),
-  );
-  return parts.length > 0 ? parts.join(' · ') : unknownLabel;
+  // Each part isolated: an IP address stays whole in a right-to-left sentence.
+  return isolateJoin([session.browser, session.ipAddress]) || unknownLabel;
 }
 
 /**

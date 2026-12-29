@@ -42,7 +42,7 @@ import {
   slotDay,
 } from '@/tests/utils/appointment-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
-import { fsi } from '@/tests/utils/bidi-marks.ts';
+import { fsi, lri } from '@/tests/utils/bidi-marks.ts';
 import { EMPTY_CONTACT_PROFILE } from '@/tests/utils/contact-doubles.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
@@ -916,7 +916,7 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
     renderBooking(BOOKING);
     const panel = await form(EDIT);
     expect(within(panel).getByTestId(`${EDIT}-title`)).toHaveTextContent(
-      'Appointment #2861',
+      `Appointment ${lri('#2861')}`,
     );
     expect(within(panel).getByTestId(IDS.statusTile('scheduled'))).toHaveAttribute(
       'data-step',
@@ -945,7 +945,7 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
     renderBooking(BOOKING);
     const panel = await form(EDIT);
     expect(within(panel).getByTestId(`${EDIT}-title`)).toHaveTextContent(
-      'Appointment #2861',
+      `Appointment ${lri('#2861')}`,
     );
     expect(within(panel).queryByTestId(IDS.chat)).not.toBeInTheDocument();
   });
@@ -1198,7 +1198,7 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
     renderBooking(BOOKING, { mode: 'reschedule' });
     const panel = await form(EDIT);
     expect(within(panel).getByTestId(`${EDIT}-title`)).toHaveTextContent(
-      'Reschedule #2861',
+      `Reschedule ${lri('#2861')}`,
     );
     await user.click(await slotAt(panel, '11:00'));
     expect(within(panel).getByTestId(`${EDIT}-save`)).toHaveTextContent(/^Move to /);

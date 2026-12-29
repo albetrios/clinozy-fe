@@ -17,13 +17,14 @@ import type { CrudMutationOptions } from '@/shared/hooks/useCreate/index.ts';
 import { MONEY_WRITE_KEYS } from '@/shared/hooks/usePayments/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
-/** One branch-day as Day close draws it; idle until the branch is known. */
+/** One branch-day as Day close draws it; idle until the branch is known. The drawer says a failed read itself. */
 export function useDayClose(branchId: string | null, date: string) {
   const organizationId = useOrganizationId();
   return useAppQuery({
     queryKey: dayCloseQueryKeys.day(organizationId, branchId ?? '', date),
     queryFn: () => fetchDayClose(branchId ?? '', date),
     enabled: branchId !== null && organizationId !== null,
+    notifyOnError: false,
   });
 }
 

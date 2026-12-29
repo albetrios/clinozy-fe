@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import * as branchesApi from '@/shared/api/app/branches-api.ts';
 import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
 import { saveMyPreferences } from '@/shared/api/app/preferences-api.ts';
 import type * as TasksApiModule from '@/shared/api/app/tasks-api.ts';
@@ -12,8 +13,10 @@ import {
   saveTaskRuleSettings,
 } from '@/shared/api/app/tasks-api.ts';
 import type { TaskListQueryInput } from '@/shared/api/app/tasks-contracts.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import type * as MyMembershipModule from '@/shared/tenancy/my-membership.ts';
+import { fixtureActiveBranches } from '@/tests/utils/app-shell-doubles.ts';
 import { TEST_TASK_ID } from '@/tests/utils/task-doubles.ts';
 
 import { TasksPage } from '../../TasksPage.tsx';
@@ -234,6 +237,12 @@ describe('the Tasks room on clinozy-be (KICKOFF §6.10)', () => {
 
   it('reads the header’s branches (D32) — the tasks under none kept', async () => {
     // The preferences are the suite's in-memory double (`app-shell-doubles.ts`).
+    const [main, other] = await fixtureActiveBranches();
+    if (!(main && other)) throw new Error('the fixture world has two open branches');
+    vi.spyOn(branchesApi, 'fetchActiveBranches').mockResolvedValue([
+      main,
+      { ...other, id: ADAJAN },
+    ]);
     await saveMyPreferences({ branchFilter: [ADAJAN] });
     renderTasksRoutes(TASKS, TasksPage);
     await waitFor(() => expect(titles()).toContain('Confirm Priti’s visit'));
@@ -350,10 +359,22 @@ describe('the Tasks room on clinozy-be (KICKOFF §6.10)', () => {
     const user = userEvent.setup();
     world.failList = true;
     renderTasksRoutes(TASKS, TasksPage);
-    expect(await screen.findByTestId('retry-error')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('tasks-empty')).toBeNull();
+    expect(notifyMock.error).not.toHaveBeenCalled();
     world.failList = false;
     await user.click(screen.getByTestId('retry-button'));
     await waitFor(() => expect(titles()).toContain('Confirm Priti’s visit'));
+  });
+
+  it('says a refused read is not open to the role, with nothing to try again', async () => {
+    vi.mocked(listTasks).mockRejectedValueOnce(
+      new HttpError('HTTP 403', 403, '/api/v1/app/tasks', 'GET', {}),
+    );
+    renderTasksRoutes(TASKS, TasksPage);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This page isn’t open to your role');
+    expect(within(alert).queryByRole('button')).toBeNull();
   });
 
   it('keeps the rows and toasts a failed load with Retry (§6.0 List error)', async () => {

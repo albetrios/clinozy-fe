@@ -18,12 +18,13 @@ import {
   type PatientFileSectionSlug,
   viewablePatientFileSections,
 } from '@/shared/app/patient-file-sections.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonBar, SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
 import { isNotFound } from '@/shared/errors/HttpError.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useContactActivityAccess } from '@/shared/hooks/useContactActivities/index.ts';
-import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import { usePatientFile } from '@/shared/hooks/usePatientFile/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
@@ -43,6 +44,7 @@ import {
 import type { PatientFileActivity } from './patient-id.search.ts';
 import { usePatientFileActions } from './shared/hooks/usePatientFileActions/index.ts';
 import { usePatientPhotoUpload } from './shared/hooks/usePatientPhotoUpload/index.ts';
+import { useSectionFailure } from './shared/hooks/useSectionFailure/index.ts';
 import {
   PatientFileContext,
   type PatientFileContextValue,
@@ -69,18 +71,25 @@ interface FileSearch {
 /**
  * The file's read failing: an unknown or deleted patient — or an id no patient can have, a cut
  * or mistyped link's — goes back to the list with "Patient not found · it may have been
- * deleted" (S:115); anything else keeps what is on screen and raises the list-error toast with Retry.
+ * deleted" (S:115). Anything else is the file's `failure`, drawn in its place — or, over a file
+ * already on screen, the list-error toast with Retry.
  */
 function useFileLoadFailure(
   query: ReturnType<typeof usePatientFile>,
   { patientId, malformed }: { patientId: string; malformed: boolean },
   onMissing: () => void,
-): boolean {
+): { missing: boolean; failure: LoadFailure | null } {
   const { t } = useTranslation([PATIENT_FILE_LAYOUT_NS, ERRORS_NS]);
   const missing = malformed || isNotFound(query.error);
-  useListLoadError(
-    { isError: query.isError && !missing, refetch: () => void query.refetch() },
-    `patient-file:${patientId}`,
+  const failure = useSectionFailure(
+    {
+      isError: query.isError && !missing,
+      error: query.error,
+      isPending: query.isPending,
+      isFetching: query.isFetching,
+      refetch: query.refetch,
+    },
+    { hasRows: query.data !== undefined, listId: `patient-file:${patientId}` },
   );
   const reportedFor = useRef<string | null>(null);
   useEffect(() => {
@@ -94,7 +103,7 @@ function useFileLoadFailure(
     );
     onMissing();
   }, [missing, patientId, onMissing, t]);
-  return missing;
+  return { missing, failure };
 }
 
 /** The sections the member may open (Q-F1), and whether access has answered. */
@@ -169,6 +178,18 @@ function FileSkeleton() {
         />
       </div>
     </>
+  );
+}
+
+/** The file could not be read: why, with "Try again", in the main card's place. */
+function FileFailure({ failure }: { failure: LoadFailure }) {
+  return (
+    <div
+      data-slot="card"
+      className="bg-card m-(--room-card-margin) flex min-h-0 flex-1 flex-col rounded-xl border max-md:rounded-none max-md:border-x-0"
+    >
+      <RetryError {...failure} />
+    </div>
   );
 }
 
@@ -289,7 +310,11 @@ export function PatientFileLayout() {
     }),
     [navigate, organizationSlug, patientId],
   );
-  const missing = useFileLoadFailure(query, { patientId, malformed }, go.list);
+  const { missing, failure } = useFileLoadFailure(
+    query,
+    { patientId, malformed },
+    go.list,
+  );
   // A file that is not there has no section to choose: the way to the list must stand.
   useSectionGuard(missing ? null : section, sections, go);
   useEscapeBack(() => void navigate(organizationPatients(organizationSlug)));
@@ -333,11 +358,9 @@ export function PatientFileLayout() {
           className="group/file bg-canvas flex min-h-0 flex-1 flex-col"
           style={{ '--lead-chat-w': `${leadChatWidth}px` } as CSSProperties}
         >
-          {query.data ? (
-            <PatientFileBody file={query.data} activity={activity} />
-          ) : (
-            <FileSkeleton />
-          )}
+          {query.data ? <PatientFileBody file={query.data} activity={activity} /> : null}
+          {failure ? <FileFailure failure={failure} /> : null}
+          {query.data || failure ? null : <FileSkeleton />}
           <input {...photoUpload.inputProps} />
           <input {...photoUpload.cameraInputProps} />
         </div>

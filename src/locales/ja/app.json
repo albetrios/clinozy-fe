@@ -623,6 +623,7 @@
   },
   "lists": {
     "loadError": "このリストを読み込めませんでした · 接続が切れました。最後のコピーを表示しています。",
+    "loadErrorServer": "このリストを読み込めませんでした。最後のコピーを表示しています。",
     "retry": "再試行"
   },
   "clock": {
@@ -1131,6 +1132,10 @@
       "searchTreatments": "施術を検索",
       "common": "よく使う",
       "fromOfferings": "提供サービスから",
+      "branch": "院",
+      "pickBranch": "院を選択",
+      "branchClosed": "閉鎖した院",
+      "branchClosedHint": "この院は閉鎖されています · 予約を移すには別の院を選んでください",
       "doctor": "医師",
       "pickDoctor": "医師を選択",
       "searchDoctors": "医師・セラピストを検索",

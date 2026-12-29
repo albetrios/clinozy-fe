@@ -36,7 +36,7 @@ const EDIT_PATH = /\/branches\/([^/]+)\/edit\/?$/;
  * Branches with its filter.
  */
 export function useBranchesDialogRoute(
-  list: { rows: readonly BranchRow[]; isPending: boolean },
+  list: { rows: readonly BranchRow[]; isPending: boolean; isError: boolean },
   options: { canCreate: boolean; accessResolved: boolean },
 ): BranchesDialogRouteState {
   const { organizationSlug = '' } = useParams({ strict: false });
@@ -70,7 +70,9 @@ export function useBranchesDialogRoute(
     ? list.rows.find((candidate) => candidate.branch.id === branchId)
     : undefined;
   const closingHere = closing === pathname;
-  const missing = branchId !== undefined && !list.isPending && !row && !closingHere;
+  // A list that could not be read says nothing about the branch: the drawer shows the failure.
+  const missing =
+    branchId !== undefined && !(list.isPending || list.isError) && !row && !closingHere;
 
   const reportedFor = useRef<string | null>(null);
   useEffect(() => {

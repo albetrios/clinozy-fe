@@ -1,3 +1,4 @@
+import type { UseQueryResult } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useId, useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
@@ -10,6 +11,7 @@ import {
   RecordDrawer,
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
+import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
@@ -91,7 +93,12 @@ interface PurchaseOrderDrawerBaseProps {
 export type PurchaseOrderDrawerProps = PurchaseOrderDrawerBaseProps &
   (
     | { mode: 'create'; prefill?: PurchaseOrderPrefill }
-    | { mode: 'edit'; order: PurchaseOrderRow | undefined }
+    | {
+        mode: 'edit';
+        order: PurchaseOrderRow | undefined;
+        /** Why the record could not be read, shown in the skeleton's place. */
+        failure?: LoadFailure | null;
+      }
   );
 
 /** The step that holds a field the save stopped on. */
@@ -263,6 +270,25 @@ function useInitialForm(
   return newOrderForm(prefill?.supplierId ?? suppliers[0]?.id ?? null);
 }
 
+/** Why the lists a new order starts from could not be read; "Try again" reads each that failed. */
+function firstLoadFailure(
+  reads: readonly Pick<
+    UseQueryResult<unknown>,
+    'data' | 'isError' | 'error' | 'isFetching' | 'refetch'
+  >[],
+): LoadFailure | null {
+  const failed = reads.filter((read) => read.isError && read.data === undefined);
+  const [first] = failed;
+  if (!first) return null;
+  return loadFailureOf({
+    error: first.error,
+    onRetry: () => {
+      for (const read of failed) void read.refetch();
+    },
+    isRetrying: failed.some((read) => read.isFetching),
+  });
+}
+
 /** One opening of the drawer: the form, its steps and its save. */
 function OrderSession({
   open,
@@ -388,9 +414,8 @@ export function PurchaseOrderDrawer(props: PurchaseOrderDrawerProps) {
   const testId = props.testId ?? MEDICAL_DRAWER_TEST_IDS.purchaseOrder;
   const prefill = props.mode === 'create' ? props.prefill : undefined;
   // A new order's supplier and "Reorder low stock" wait for the lists they read.
-  const waiting =
-    props.mode === 'create' &&
-    (!suppliers.data || (prefill?.reorder === 'low' && !catalogue.data));
+  const reads = prefill?.reorder === 'low' ? [suppliers, catalogue] : [suppliers];
+  const waiting = props.mode === 'create' && reads.some((read) => !read.data);
   if ((props.mode === 'edit' && !props.order) || waiting) {
     return (
       <RecordDrawerPending
@@ -400,6 +425,7 @@ export function PurchaseOrderDrawer(props: PurchaseOrderDrawerProps) {
         sub={t(K.sub)}
         recordLabel={t(MEDICAL_DRAWER_KEYS.records.purchaseOrder)}
         content={CONTENT_PROFILE}
+        failure={props.mode === 'edit' ? props.failure : firstLoadFailure(reads)}
         testId={testId}
       />
     );

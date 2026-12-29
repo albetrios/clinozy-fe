@@ -25,7 +25,7 @@ import {
   roomToolbarTestIds,
 } from '@/shared/components/RoomToolbar/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
-import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 
 import {
   APPOINTMENTS_KEYS,
@@ -107,7 +107,7 @@ export interface AppointmentFiltersProps {
 export function AppointmentFilters({ view, className }: AppointmentFiltersProps) {
   const { t } = useTranslation([APPOINTMENTS_NS, ROOM_TOOLBAR_NS, APP_NS]);
   const navigation = useAppointmentsNavigation();
-  const { preferences } = usePreferences();
+  const { branchIds } = useBranchFilter();
   const ids = roomToolbarTestIds('appointments');
   const applied = appliedFilters(navigation.search);
   const count = countFilters(applied, view);
@@ -178,7 +178,7 @@ export function AppointmentFilters({ view, className }: AppointmentFiltersProps)
           <FiltersCalendar
             value={pending.date}
             onChange={(date) => setPending((current) => ({ ...current, date }))}
-            branchIds={preferences.branchFilter}
+            branchIds={branchIds}
           />
           <div className="flex min-w-0 flex-col gap-3.5">
             <Section label={t(keys.appointedTo)}>

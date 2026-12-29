@@ -1,59 +1,122 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpError } from '@/shared/errors/HttpError.ts';
+
 import { useListLoadError } from './useListLoadError.ts';
 
-const { notifyMock } = vi.hoisted(() => ({ notifyMock: { error: vi.fn() } }));
+const { notifyMock } = vi.hoisted(() => ({
+  notifyMock: { error: vi.fn(), info: vi.fn() },
+}));
 vi.mock('@/shared/notify/index.ts', () => ({
   notify: notifyMock,
   TOAST_DURATION_MS: { default: 5_200, error: 9_000 },
 }));
 
-beforeEach(() => notifyMock.error.mockReset());
+beforeEach(() => {
+  notifyMock.error.mockReset();
+  notifyMock.info.mockReset();
+});
+
+const refetch = vi.fn();
+const answered = (status: number) =>
+  new HttpError(`HTTP ${status}`, status, '/api/v1/app/tasks', 'GET', {});
+const DROPPED = answered(0);
+
+/** A list read as the query hands it over, idle with `rows` unless said otherwise. */
+const read = (
+  rows: readonly string[] | undefined,
+  state: Partial<{ error: Error; isPending: boolean; isFetching: boolean }> = {},
+) => ({
+  rows,
+  refetch,
+  isError: state.error !== undefined,
+  error: state.error ?? null,
+  isPending: state.isPending ?? false,
+  isFetching: state.isFetching ?? false,
+});
+
+const render = (initialProps: ReturnType<typeof read>) =>
+  renderHook((list: ReturnType<typeof read>) => useListLoadError(list, 'tasks'), {
+    initialProps,
+  });
+
+const ROWS = ['Rebook Vikram', 'Recall Tanvi'];
 
 describe('useListLoadError (KICKOFF §6.0 List error)', () => {
-  it('toasts once per failure, for 9s, with a Retry that loads the list again', () => {
-    const refetch = vi.fn();
-    const { rerender } = renderHook(
-      ({ isError }) => useListLoadError({ isError, refetch }, 'appointments'),
-      { initialProps: { isError: false } },
-    );
+  it('answers the failure when nothing can be shown, and does not toast it too (bug 75)', () => {
+    const { result, rerender } = render(read(undefined, { isPending: true }));
+    expect(result.current).toEqual({ rows: [], failure: null });
+
+    rerender(read(undefined, { error: answered(500) }));
+    expect(result.current).toEqual({
+      rows: [],
+      failure: { message: 'Could not load data.', onRetry: refetch, isRetrying: false },
+    });
+    rerender(read(undefined, { error: answered(500), isFetching: true }));
+    expect(result.current.failure?.isRetrying).toBe(true);
     expect(notifyMock.error).not.toHaveBeenCalled();
 
-    rerender({ isError: true });
-    rerender({ isError: true });
+    rerender(read(ROWS));
+    expect(result.current).toEqual({ rows: ROWS, failure: null });
+  });
+
+  it('an empty answer is an empty list, never a failure', () => {
+    expect(render(read([])).result.current).toEqual({ rows: [], failure: null });
+  });
+
+  it('keeps rows on screen under one toast per failure, for 9s, with Retry', () => {
+    const { result, rerender } = render(read(ROWS));
+    rerender(read(ROWS, { error: DROPPED }));
+    rerender(read(ROWS, { error: DROPPED }));
+    expect(result.current).toEqual({ rows: ROWS, failure: null });
     expect(notifyMock.error).toHaveBeenCalledExactlyOnceWith(
       'Couldn’t load this list · connection dropped. Showing the last copy.',
       expect.objectContaining({
-        id: 'list-error:appointments',
+        id: 'list-error:tasks',
         duration: 9_000,
-        action: expect.objectContaining({ label: 'Retry' }),
+        action: { label: 'Retry', onClick: refetch },
       }),
     );
-    notifyMock.error.mock.calls[0]?.[1].action.onClick();
-    expect(refetch).toHaveBeenCalledTimes(1);
 
     // Recovered, then failed again: a new toast.
-    rerender({ isError: false });
-    rerender({ isError: true });
+    rerender(read(ROWS));
+    rerender(read(ROWS, { error: DROPPED }));
     expect(notifyMock.error).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps showing the last copy when a read fails with nothing to show', () => {
-    const refetch = vi.fn();
-    const first = ['Rebook Vikram', 'Recall Tanvi'];
-    const { result, rerender } = renderHook(
-      (state: { rows: readonly string[]; isError: boolean; isPending: boolean }) =>
-        useListLoadError({ ...state, refetch }, 'tasks'),
-      { initialProps: { rows: first, isError: false, isPending: false } },
+  it('blames the connection only when no answer came (bug 97)', () => {
+    const { rerender } = render(read(ROWS));
+    rerender(read(ROWS, { error: answered(500) }));
+    expect(notifyMock.error).toHaveBeenLastCalledWith(
+      'Couldn’t load this list. Showing the last copy.',
+      expect.anything(),
     );
-    expect(result.current).toBe(first);
-    // A new view loads, then its first page fails: the last rows stay.
-    rerender({ rows: [], isError: false, isPending: true });
-    rerender({ rows: [], isError: true, isPending: false });
-    expect(result.current).toBe(first);
+  });
+
+  it('says a refused list is not open to the role, with no Retry (bug 97)', () => {
+    const { result, rerender } = render(read(undefined, { isPending: true }));
+    rerender(read(undefined, { error: answered(403) }));
+    expect(result.current.failure).toEqual({
+      message: 'This page isn’t open to your role',
+    });
+
+    rerender(read(ROWS));
+    rerender(read(ROWS, { error: answered(403) }));
+    expect(notifyMock.info).toHaveBeenCalledExactlyOnceWith(
+      'This page isn’t open to your role',
+      { id: 'list-error:tasks' },
+    );
+    expect(notifyMock.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps the last copy when a new view’s first page fails', () => {
+    const { result, rerender } = render(read(ROWS));
+    rerender(read([], { isPending: true }));
+    rerender(read([], { error: DROPPED }));
+    expect(result.current).toEqual({ rows: ROWS, failure: null });
     // A read that answers, even empty, is what shows.
-    rerender({ rows: [], isError: false, isPending: false });
-    expect(result.current).toEqual([]);
+    rerender(read([]));
+    expect(result.current.rows).toEqual([]);
   });
 });

@@ -15,6 +15,7 @@ import {
   RecordDrawer,
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   ITEMS_QTY_MAX,
   type ItemsColumn,
@@ -78,6 +79,8 @@ export interface ReceiveGoodsDrawerProps {
   onClose: () => void;
   /** The Ordered order once read; the drawer shimmers until then. */
   order: PurchaseOrderRow | undefined;
+  /** Why it could not be read, shown in the skeleton's place. */
+  failure?: LoadFailure | null;
   /** An unexpected line's "New medicine · “q”" opens it on top (`medical.md:319`). */
   openChild?: OpenMedicalChild;
   testId?: string;
@@ -485,6 +488,7 @@ export function ReceiveGoodsDrawer({ testId: id, ...props }: ReceiveGoodsDrawerP
         title={t(K.title)}
         recordLabel={t(MEDICAL_DRAWER_KEYS.records.purchaseOrder)}
         content={CONTENT_PROFILE}
+        failure={props.failure}
         testId={testId}
       />
     );
