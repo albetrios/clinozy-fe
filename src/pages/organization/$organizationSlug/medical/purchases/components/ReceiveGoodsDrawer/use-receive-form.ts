@@ -116,7 +116,7 @@ export function useReceiveForm(opened: PurchaseOrderRow, toastId: string) {
       filled.current = fresh;
       setOrder(next);
       // What the order filled is the start; what was typed over it stays "changed".
-      form.reset(fresh, { keepFieldsRef: true });
+      resetFormInPlace(form, structuredClone(fresh));
       resetFormInPlace(form, values, { keepDefaultValues: true });
     } catch (error) {
       // Cancelled meanwhile: the page says it is not found.

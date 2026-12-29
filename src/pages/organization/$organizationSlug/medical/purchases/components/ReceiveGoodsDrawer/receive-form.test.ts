@@ -329,6 +329,16 @@ describe('reloadedForm — the order read again under what was typed (MS9)', () 
     expect(lines.slice(1).map((line) => line.rate)).toEqual([23_600, 19_000]);
   });
 
+  it('an extra takes the new percent of its own ordered line, unless another was picked', () => {
+    const order = (gstPercent: 5 | 18) =>
+      receiveFormOf(orderOf([{ medicineId: GLYCOLAC_ID, gstPercent }]));
+    const filled = order(18);
+    const extra = (gst: '12' | '18') => extraOf({ medicineId: GLYCOLAC_ID, gst });
+    const current = { ...filled, lines: [...filled.lines, extra('18'), extra('12')] };
+    const { lines } = reloadedForm(current, filled, order(5));
+    expect(lines.slice(1).map((line) => line.gst)).toEqual(['5', '12']);
+  });
+
   it('an extra whose own ordered line moved its GST follows that line, not the order', () => {
     const order = (gstInclusive: boolean) =>
       receiveFormOf(

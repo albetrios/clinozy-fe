@@ -371,8 +371,9 @@ function earlierPlaces(
  * The open form over the order read again ("Reload"), keeping what was typed: the batch and expiry
  * of every line still on the order; its counts (never above the new ordered ones), MRP and tick
  * only where the user changed them; the unexpected lines; the note once changed. The rest is the
- * new order's. An unexpected line's GST is inside or on top as the new order has it: when that moved,
- * a rate filled in and not touched is re-fitted, as the order's own lines are.
+ * new order's. An unexpected line's GST is inside or on top as the new order has it, and its
+ * percent the new ordered line's unless another was picked: when that moved, a rate filled in and
+ * not touched is re-fitted, as the order's own lines are.
  *
  * @param current The form as it stands.
  * @param filled The form as the earlier order filled it — what tells a changed cell.
@@ -406,10 +407,13 @@ export function reloadedForm(
   const unexpected = current.lines
     .filter((line) => line.unexpected)
     .map((line) => {
-      const gstInclusive =
-        orderedLineOf(fresh.lines, line.medicineId)?.gstInclusive ?? fresh.gstInclusive;
-      if (gstInclusive === line.gstInclusive) return line;
-      return { ...lineAtGst(line, line.gst, gstInclusive), gstInclusive };
+      const was = orderedLineOf(filled.lines, line.medicineId);
+      const is = orderedLineOf(fresh.lines, line.medicineId);
+      const gstInclusive = is?.gstInclusive ?? fresh.gstInclusive;
+      // The percent only while it still is its ordered line's: another one was picked here.
+      const gst = is && was?.gst === line.gst ? is.gst : line.gst;
+      if (gstInclusive === line.gstInclusive && gst === line.gst) return line;
+      return { ...lineAtGst(line, gst, gstInclusive), gstInclusive };
     });
   return {
     lines: [...ordered, ...unexpected],
