@@ -29,7 +29,8 @@ Started 2026-12-29.
 ## Summary
 
 - **Planned, not built** (deferred, user OK): —
-- **Built, not planned:** the contact read again before Edit contact opens on an old copy; Edit contact's own words for a colleague's save; Edit contact kept when the device is turned
+- **Built, not planned:** the contact read again before Edit contact opens on an old copy; Edit contact's own words for a colleague's save; Edit contact kept when the device is turned; the booking form sends an untouched name back as read (D13); a saved Instagram handle's emptied row asks first (D14); one drawer per lead
+- **Closing run**, on the code joined with main and the merged server: 1,407 test files, 12,851 passed, 0 failed; static gates, build and size limits pass
 - **Accepted limits** (the user): a name over 60 and a handle over 30 characters are cut on paste, as in the app's other forms (D11); two lost saves and a colleague's change of the same number may show one extra number before Done (D12)
 - **Follow-ups for the next iteration:** —
 
