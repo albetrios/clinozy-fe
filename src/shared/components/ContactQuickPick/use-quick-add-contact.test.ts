@@ -12,7 +12,7 @@ describe('contactValueOfDraft — a quick add as the contact editor holds it', (
     expect(value.firstName).toBe('Meera');
     expect(value.lastName).toBe('Iyer');
     expect(value.phones).toEqual([{ digits: '9825011241', whatsapp: true }]);
-    expect(value.instagram).toEqual(['@meera.iyer']);
+    expect(value.instagram).toEqual([{ handle: '@meera.iyer' }]);
   });
 
   it('keeps part of a number for "More details" to finish, and no handle when none was typed', () => {

@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils.ts';
 import type { AppointmentStatus, Tone } from '@/shared/api/app/app-schema.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
-import { appPhoneDigits, appPhoneProblem } from '@/shared/app/app-phone-field.ts';
+import { appPhoneProblem, phoneDigitsOf } from '@/shared/app/app-phone-field.ts';
 import { LEAD_STATUS_TONES, TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { appointmentContactCard } from '@/shared/app/appointment-display.ts';
 import { PersonAvatar, personInitials } from '@/shared/components/Cells/index.ts';
@@ -23,6 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/shared/components/ui/tooltip.tsx';
+import { CONTACT_EDITOR_KEYS } from '@/shared/forms/ContactEditor/index.ts';
 import { useLead } from '@/shared/hooks/useLeads/index.ts';
 import { useTeamDirectory } from '@/shared/hooks/useTeamDirectory/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -61,6 +62,13 @@ export interface WhoEdit {
   name: string;
   /** Ten digits, or empty to keep none. */
   phone: string;
+  /** The person's name as this edit knows it: the one it opened on, or the newer one it was shown. */
+  knownName: string;
+}
+
+/** The name someone else saved meanwhile: nothing was sent, the editor shows it and stays. */
+export interface WhoNameChanged {
+  savedName: string;
 }
 
 /** Props for {@link WhoSection}. */
@@ -72,8 +80,8 @@ export interface WhoSectionProps {
   disabled: boolean;
   /** "Connected lead" chip — the lead drawer, closing the form (H:4139). */
   onOpenLead: (leadId: string) => void;
-  /** The inline editor's Save — the person's contact; resolves when saved. */
-  onSaveContact: (who: WhoDraft, edit: WhoEdit) => Promise<void>;
+  /** The inline editor's Save — the person's contact; resolves when saved, or with a newer name. */
+  onSaveContact: (who: WhoDraft, edit: WhoEdit) => Promise<WhoNameChanged | undefined>;
   /** A new person is half typed in the search's quick add. */
   onTypingPerson?: (typing: boolean) => void;
 }
@@ -136,7 +144,10 @@ function WhoSearch({
   );
 }
 
-/** The inline Name · Mobile editor (H:2748, "Edit" on the contact card). */
+/**
+ * The inline Name · Mobile editor (H:2748, "Edit" on the contact card). A name saved
+ * meanwhile is shown under a name typed here before it is replaced: the next Save is.
+ */
 function WhoEditor({
   who,
   onCancel,
@@ -144,26 +155,35 @@ function WhoEditor({
 }: {
   who: WhoDraft;
   onCancel: () => void;
-  onSave: (edit: WhoEdit) => Promise<void>;
+  onSave: (edit: WhoEdit) => Promise<WhoNameChanged | undefined>;
 }) {
   const { t } = useTranslation(APPOINTMENT_FORM_NS);
   const id = useId();
   const [name, setName] = useState(who.name);
-  const [phone, setPhone] = useState(who.phone ? appPhoneDigits(who.phone) : '');
+  const [newerName, setNewerName] = useState<string>();
+  const other = newerName === name.trim() ? undefined : newerName;
+  const saved = phoneDigitsOf(who.phone);
+  const [phone, setPhone] = useState(saved);
+  // The number as saved — a landline too — is no mistake; once edited it must be a full mobile.
+  const problem = phone === saved ? null : appPhoneProblem(phone);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     if (!name.trim()) {
       notify.warning(t(K.addName));
       return;
     }
-    const problem = phone ? appPhoneProblem(phone) : null;
     if (problem) {
       notify.warning(t(problem === 'start' ? K.mobileStart : K.mobileDigits));
       return;
     }
     setSaving(true);
     try {
-      await onSave({ name: name.trim(), phone });
+      const changed = await onSave({
+        name: name.trim(),
+        phone,
+        knownName: newerName ?? who.name.trim(),
+      });
+      if (changed) setNewerName(changed.savedName);
     } catch {
       // The save said why; the fields stay for another try.
     } finally {
@@ -188,6 +208,7 @@ function WhoEditor({
           maxLength={APPOINTMENT_FORM_LIMITS.name}
           onChange={(event) => setName(event.currentTarget.value)}
           onKeyDown={onKeyDown}
+          aria-describedby={other ? `${id}-other` : undefined}
           data-testid={IDS.whoEditName}
         />
       </DrawerField>
@@ -197,7 +218,7 @@ function WhoEditor({
           value={phone}
           onChange={setPhone}
           onKeyDown={onKeyDown}
-          aria-invalid={appPhoneProblem(phone) === 'start' || undefined}
+          aria-invalid={problem === 'start' || undefined}
           data-testid={IDS.whoEditMobile}
         />
       </DrawerField>
@@ -209,6 +230,16 @@ function WhoEditor({
       >
         {t(K.save)}
       </Button>
+      <output className="contents">
+        {other ? (
+          <span
+            id={`${id}-other`}
+            className="text-muted-foreground col-span-full text-xs"
+          >
+            {t(CONTACT_EDITOR_KEYS.other.savedName, { value: isolateText(other) })}
+          </span>
+        ) : null}
+      </output>
     </div>
   );
 }
@@ -376,8 +407,9 @@ export function WhoSection({
               who={who}
               onCancel={() => setEditing(false)}
               onSave={async (edit) => {
-                await onSaveContact(who, edit);
-                setEditing(false);
+                const changed = await onSaveContact(who, edit);
+                if (!changed) setEditing(false);
+                return changed;
               }}
             />
           ) : null}

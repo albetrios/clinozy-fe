@@ -228,6 +228,11 @@ function QueueCard({
         {row.title}
       </p>
       {row.why ? <p className={cn('text-xs leading-[1.4]', ink.why)}>{row.why}</p> : null}
+      {row.isWhyHidden ? (
+        <p className={cn('text-xs leading-[1.4] italic', ink.meta)}>
+          {tTasks(APP_KEYS.hiddenForRole, { ns: APP_NS })}
+        </p>
+      ) : null}
       {owner ? (
         <p className={cn('text-caption leading-[normal]', ink.meta)}>
           {t(TODAY_KEYS.queue.owner, { name: owner })}
