@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { MedicineRow } from '@/shared/api/app/medicines-contracts.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
 import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
+import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 
 import {
@@ -32,6 +33,7 @@ export function useMedicineOptions(
 ): PickerOption<MedicineRow>[] {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const formatPaise = usePaiseFormat();
+  const units = useMedicineUnits();
   const medicines = useMedicineCatalogue().data ?? [];
   const fromSupplier = supplierName
     ? t(K.fields.fromSupplier, { supplier: supplierName })
@@ -42,10 +44,14 @@ export function useMedicineOptions(
     return {
       key: row.id,
       label: row.name,
-      sub:
+      sub: [
         row.stockParts.sellable > 0
           ? t(K.fields.inStock, { count: row.stockParts.sellable, maker })
           : t(K.fields.outOfStock, { maker }),
+        units.expired(row.stockParts.expired, row.unitsPerPack),
+      ]
+        .filter(Boolean)
+        .join(' · '),
       meta: rate > 0 ? formatPaise(rate) : undefined,
       group,
       keywords: [row.composition ?? '', maker],

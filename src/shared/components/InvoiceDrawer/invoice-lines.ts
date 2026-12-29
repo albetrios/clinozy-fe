@@ -132,12 +132,11 @@ export function medicineCatalogItem(medicine: MedicineRow): InvoiceCatalogItem {
 }
 
 /**
- * The discount `qty` units start with after `drawn` were taken: the near-expiry one while every
- * unit is near expiry — a sale draws those first — else none, for a fresh pack is never sold cheap.
+ * The discount `qty` units start with: the near-expiry one while every unit is near expiry — a sale
+ * draws those first — else none, for a fresh pack is never sold cheap.
  */
-function startingDiscount(item: InvoiceCatalogItem, qty: number, drawn = 0): number {
-  const { nearExpiry } = item;
-  return nearExpiry && drawn + qty <= nearExpiry.units ? nearExpiry.pct : 0;
+function startingDiscount({ nearExpiry }: InvoiceCatalogItem, qty: number): number {
+  return nearExpiry && qty <= nearExpiry.units ? nearExpiry.pct : 0;
 }
 
 /** A row filled from a catalogue entry, with the quick line's quantity, rate and discount. */
@@ -146,18 +145,17 @@ export function lineFromCatalog(
   values: { qty?: number; rate?: number; discountPct?: number } = {},
 ): InvoiceLineForm {
   const qty = values.qty ?? 1;
-  const autoDiscountPct =
-    item.kind === 'medicine' && values.discountPct === undefined
-      ? startingDiscount(item, qty)
-      : null;
+  const autoDiscount = item.kind === 'medicine' && values.discountPct === undefined;
   return {
     ...item.line,
     id: null,
     packSize: null,
     qty,
     rate: values.rate ?? item.line.rate,
-    discountPct: values.discountPct ?? autoDiscountPct ?? item.line.discountPct,
-    autoDiscountPct,
+    discountPct:
+      values.discountPct ??
+      (autoDiscount ? startingDiscount(item, qty) : item.line.discountPct),
+    autoDiscount,
     description: '',
     batchNo: null,
     suggestionId: null,
@@ -186,23 +184,22 @@ export interface DiscountChange {
 }
 
 /**
- * The rows whose filled discount follows their quantity: each medicine row still at the discount
- * it was filled with, at another one now — its units counted after those of the rows of the same
- * medicine above it. A row someone typed a discount on is left alone.
+ * The rows whose filled discount follows their quantity: each medicine row nobody typed a discount
+ * on, at another one now. The rows of one medicine are one line to the server, so they share one
+ * answer, from all their units together — the bill saved is then the bill shown.
  */
 export function nearExpiryDiscountChanges(
   rows: readonly InvoiceLineForm[],
   byKey: ReadonlyMap<string, InvoiceCatalogItem>,
 ): DiscountChange[] {
-  const drawn = new Map<string, number>();
+  const units = new Map<string, number>();
+  for (const { medicineId, qty } of rows) {
+    if (medicineId) units.set(medicineId, (units.get(medicineId) ?? 0) + qty);
+  }
   return rows.flatMap((row, index) => {
     const item = row.medicineId ? byKey.get(row.medicineId) : undefined;
-    if (!item) return [];
-    const before = drawn.get(item.key) ?? 0;
-    drawn.set(item.key, before + row.qty);
-    if (row.autoDiscountPct === null || row.discountPct !== row.autoDiscountPct)
-      return [];
-    const discountPct = startingDiscount(item, row.qty, before);
+    if (!item || !row.autoDiscount) return [];
+    const discountPct = startingDiscount(item, units.get(item.key) ?? row.qty);
     return discountPct === row.discountPct ? [] : [{ index, discountPct }];
   });
 }

@@ -1651,7 +1651,7 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "단위당 {{price}}",
     "inStock": "재고 {{stock}}",
-    "expired": "{{stock}} 기한 만료",
+    "expired_other": "{{stock}} 기한 만료",
     "packEquivalent": "= {{packs}}"
   }
 }

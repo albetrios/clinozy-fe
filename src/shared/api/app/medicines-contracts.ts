@@ -7,8 +7,11 @@ import { paiseOfRupees } from '@/lib/number-text.ts';
 import type { CreatedFilter } from './app-list-filters.ts';
 import type { Tone } from './app-schema.ts';
 import { appToday } from './app-time.ts';
-import { type MedicineStockParts, medicineStockParts } from './medicine-stock.ts';
-import { expiryDaysLeft } from './medicine-stock.ts';
+import {
+  expiryDaysLeft,
+  type MedicineStockParts,
+  medicineStockParts,
+} from './medicine-stock.ts';
 
 /*
  * The Medical store's medicines on clinozy-be (`/app/medicines`, api-integration §5.5): the wire

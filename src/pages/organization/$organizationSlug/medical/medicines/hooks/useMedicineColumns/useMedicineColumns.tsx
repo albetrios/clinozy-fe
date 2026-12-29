@@ -49,9 +49,8 @@ function useMedicineWords() {
       return {
         level: row.stockLevel,
         tone: MEDICINE_STOCK_TONES[row.stockLevel],
-        label: [line, units.expired(expired, row.unitsPerPack)]
-          .filter(Boolean)
-          .join(' · '),
+        label: line,
+        note: units.expired(expired, row.unitsPerPack),
       };
     },
     /** The name's muted line: its composition, then its pack and HSN code ("1*10 · HSN 3004"). */
@@ -149,6 +148,7 @@ export function useMedicineColumns(): ColumnDef<DataTableFeatures, MedicineRow>[
         return (
           <StockBarCell
             label={stock.label}
+            note={stock.note}
             percent={stockFillPercent(
               row.original.stockParts.sellable,
               row.original.maxStock,
@@ -160,7 +160,10 @@ export function useMedicineColumns(): ColumnDef<DataTableFeatures, MedicineRow>[
       meta: {
         track: '150px',
         // A bar cell folds as plain words — the design dots badge cells only (H:4116).
-        foldValue: (original) => words.stock(rowOf(original)).label,
+        foldValue: (original) => {
+          const { label, note } = words.stock(rowOf(original));
+          return [label, note].filter(Boolean).join(' · ');
+        },
       },
     },
     {

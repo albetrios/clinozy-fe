@@ -43,18 +43,24 @@ export function useQuickLineState<TItem, TValues>(
   if (typed) rows.push({ kind: 'typed', name: typed });
   const current = Math.min(active, Math.max(0, rows.length - 1));
 
-  const add = (row: QuickLineRow<TItem> | undefined) => {
+  const add = (row: QuickLineRow<TItem> | undefined, listOpen = true) => {
     if (!row) return;
     if (row.kind === 'typed') onCreate?.(row.name, parsed.values);
     else onPick(row.item.data, parsed.values);
     setText('');
     setActive(0);
-    setOpen(true);
+    setOpen(listOpen);
   };
 
+  // The person has not seen the list: only a match that is plainly theirs is added for them, and a
+  // list they have left stays closed.
   const settle = useEffectEvent(() => {
     setWaiting(false);
-    if (rows[0]?.kind === 'item') add(rows[0]);
+    const [first] = rows;
+    const word = parsed.words[0] ?? '';
+    if (first?.kind !== 'item') return;
+    if (found.length > 1 && !first.item.label.toLowerCase().startsWith(word)) return;
+    add(first, open);
   });
   useEffect(() => {
     if (!waiting || loading) return undefined;

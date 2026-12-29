@@ -5,6 +5,8 @@
  * Pure; the grammar that pulls numbers out of a line is the host's.
  */
 
+import { digitsOf } from './quick-line-terms.ts';
+
 /** What the search reads of an entry: its label and the extra words it answers to. */
 export interface QuickLineSearchable {
   label: string;
@@ -19,14 +21,15 @@ export const QUICK_LINE_MATCH_LIMIT = 8;
 const WORD_BREAKS = /[\s\-·/,()]+/;
 
 /**
- * The numbers the catalogue's names carry ("Flubolt 400", "SPF 50"): a bare
- * one of those in a line is part of a name, not a quantity (H:3861 `nums`).
+ * The numbers the catalogue's names carry ("Flubolt 400", "Vitamin D3 60,000"),
+ * commas dropped: a bare one of those in a line is part of a name, not a
+ * quantity (H:3861 `nums`).
  */
 export function nameNumbers(labels: readonly string[]): Set<string> {
   return new Set(
     labels
-      .flatMap((label) => label.toLowerCase().split(/[\s\-·/]+/))
-      .filter((word) => /^\d+$/.test(word)),
+      .flatMap((label) => label.toLowerCase().split(/[\s\-·/()]+/))
+      .flatMap((word) => digitsOf(word) ?? []),
   );
 }
 
@@ -53,7 +56,8 @@ export function quickLineWordScore(
   const text = `${label} ${(entry.keywords ?? '').toLowerCase()}`;
   if (label.startsWith(word)) return 0;
   if (text.split(WORD_BREAKS).some((part) => part.startsWith(word))) return 1;
-  if (text.includes(word)) return 2;
+  // "60000" finds "60,000", and the other way round
+  if (text.replaceAll(',', '').includes(word.replaceAll(',', ''))) return 2;
   if (word.length >= 3 && inOrder(word, label.replace(/\s+/g, ''))) return 4;
   return null;
 }
@@ -87,6 +91,9 @@ export function quickLineMatches<T extends QuickLineSearchable>(
   return scored.slice(0, limit).map((match) => match.entry);
 }
 
+/** Whether a typed name holds a price ("Peel @1,25") — never part of a name. */
+export const holdsPrice = (name: string): boolean => /(?:^|\s)@/.test(name);
+
 /**
  * The name a line adds "as typed" when the catalogue lacks it (H:3793): each
  * word capitalised — `null` with no words, when an entry has that name, or with
@@ -97,7 +104,7 @@ export function quickLineTypedName(
   words: readonly string[],
 ): string | null {
   const term = words.join(' ');
-  if (!term || words.some((word) => word.startsWith('@'))) return null;
+  if (!term || holdsPrice(term)) return null;
   if (catalog.some((entry) => entry.label.toLowerCase() === term)) return null;
   return term.replace(/(^|\s)\S/g, (start) => start.toUpperCase());
 }

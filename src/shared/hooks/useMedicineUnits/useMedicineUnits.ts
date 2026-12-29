@@ -64,7 +64,9 @@ export function useMedicineUnits(): MedicineUnitsFormat {
         return stock === null ? null : t(K.inStock, { stock });
       },
       expired: (units, unitsPerPack) =>
-        units > 0 ? t(K.expired, { stock: packs(units, unitsPerPack) ?? units }) : null,
+        units > 0
+          ? t(K.expired, { count: units, stock: packs(units, unitsPerPack) ?? units })
+          : null,
       packEquivalent: (units, unitsPerPack) => {
         const equal = packs(units, unitsPerPack);
         return equal === null ? null : t(K.packEquivalent, { packs: equal });

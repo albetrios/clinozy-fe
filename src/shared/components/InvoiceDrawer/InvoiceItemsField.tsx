@@ -323,6 +323,7 @@ function useItemColumns({
       cell: (row) => (
         <ItemsNumberCell
           {...row.bind('discountPct')}
+          onTyped={() => form.setValue(`items.${row.index}.autoDiscount`, false)}
           decimals={2}
           max={100}
           maxLength={6}

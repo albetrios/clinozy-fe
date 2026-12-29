@@ -1651,7 +1651,7 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "1単位 {{price}}",
     "inStock": "在庫 {{stock}}",
-    "expired": "{{stock}} 期限切れ",
+    "expired_other": "{{stock}} 期限切れ",
     "packEquivalent": "= {{packs}}"
   }
 }

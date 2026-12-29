@@ -345,6 +345,7 @@ describe('the drawer’s reads', () => {
         name: 'Flubolt 400',
         composition: 'Fluconazole',
         stock: 8,
+        expired: 5,
       },
     ]);
     expect(api.get).toHaveBeenCalledWith('/app/medicines', {

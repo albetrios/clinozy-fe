@@ -50,10 +50,10 @@ export interface InvoiceLineForm {
   /** The line's own discount, two places. */
   discountPct: number;
   /**
-   * The near-expiry discount the row was filled with (0 for none): while `discountPct` still is it,
-   * it follows the quantity. Null when the discount was typed, or on an invoice.
+   * A sale's: the discount was filled in, not typed — it follows the quantity until someone types
+   * one (`nearExpiryDiscountChanges`).
    */
-  autoDiscountPct: number | null;
+  autoDiscount: boolean;
   /** A sale's GST; an invoice's is the server's (0 here). */
   gstPct: number;
   batchNo: string | null;
@@ -113,7 +113,7 @@ export function blankLine(): InvoiceLineForm {
     qty: 1,
     rate: 0,
     discountPct: 0,
-    autoDiscountPct: null,
+    autoDiscount: false,
     gstPct: 0,
     batchNo: null,
     suggestionId: null,

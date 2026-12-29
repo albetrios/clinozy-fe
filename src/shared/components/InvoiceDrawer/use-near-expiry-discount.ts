@@ -16,8 +16,8 @@ export function useNearExpiryDiscount(
 ): void {
   useEffect(() => {
     for (const { index, discountPct } of nearExpiryDiscountChanges(rows, byKey)) {
-      form.setValue(`items.${index}.autoDiscountPct`, discountPct);
-      form.setValue(`items.${index}.discountPct`, discountPct, { shouldDirty: true });
+      // Not a change of the person's: what they did change has marked the form already
+      form.setValue(`items.${index}.discountPct`, discountPct);
     }
   }, [form, rows, byKey]);
 }

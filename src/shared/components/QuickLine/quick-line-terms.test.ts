@@ -132,3 +132,20 @@ describe('figures with commas', () => {
     },
   );
 });
+
+describe('a strength with commas in a listed name', () => {
+  const numbers = nameNumbers(['Uprise D3 60,000 IU', 'Flubolt 400', 'Zinc (50)']);
+
+  it.each(['60,000', '60000', '400', '50'])('keeps %s in the name', (figure) => {
+    expect(parseQuickLineTerms(`uprise ${figure}`, { numbers })).toEqual({
+      words: ['uprise', figure],
+      values: {},
+    });
+  });
+
+  it('still reads it as the quantity when it says so', () => {
+    expect(parseQuickLineTerms('uprise x60,000', { numbers, max: 999 }).values).toEqual({
+      qty: 999,
+    });
+  });
+});

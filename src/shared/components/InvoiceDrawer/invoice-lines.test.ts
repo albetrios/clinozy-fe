@@ -182,15 +182,17 @@ describe('the near-expiry discount of a sale line', () => {
     expect(nearExpiryDiscountChanges([line(2), blankLine()], byKey)).toEqual([]);
   });
 
-  it('counts the units of the same medicine’s lines above', () => {
+  it('gives every line of one medicine one answer, from all their units: the server bills them as one', () => {
     expect(nearExpiryDiscountChanges([line(2), line(1)], byKey)).toEqual([
+      { index: 0, discountPct: 0 },
       { index: 1, discountPct: 0 },
     ]);
+    expect(nearExpiryDiscountChanges([line(1), line(1)], byKey)).toEqual([]);
   });
 
   it('leaves a typed discount alone — one typed over it, and one from the quick line', () => {
-    const typedOver = { ...line(2), qty: 3, discountPct: 5 };
-    const cleared = { ...line(2), qty: 1, discountPct: 0 };
+    const typedOver = { ...line(2), qty: 3, discountPct: 5, autoDiscount: false };
+    const cleared = { ...line(2), qty: 1, discountPct: 0, autoDiscount: false };
     const quick = { ...lineFromCatalog(entry, { qty: 2, discountPct: 10 }), qty: 3 };
     expect(nearExpiryDiscountChanges([typedOver], byKey)).toEqual([]);
     expect(nearExpiryDiscountChanges([cleared], byKey)).toEqual([]);

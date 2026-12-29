@@ -185,6 +185,7 @@ export function useDrawerFigures({
       rowFigures: saleRow,
       onFinal: (index, final) => {
         const row = form.getValues(`items.${index}`);
+        form.setValue(`items.${index}.autoDiscount`, false);
         setDiscount(index, discountForFinal(row, final));
       },
       sessionLines: [],

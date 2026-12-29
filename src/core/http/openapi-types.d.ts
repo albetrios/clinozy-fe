@@ -15172,7 +15172,7 @@ export interface operations {
                 manufacturer_id?: string;
                 order?: "asc" | "desc";
                 q?: string;
-                sort?: "name" | "medicine_number" | "quantity" | "mrp" | "nearest_expiry" | "manufacturer_name" | "margin_percent" | "created_at";
+                sort?: "name" | "medicine_number" | "quantity" | "sellable_quantity" | "mrp" | "nearest_expiry" | "manufacturer_name" | "margin_percent" | "created_at";
                 stock_level?: string;
                 supplier_id?: string;
             };
@@ -15739,7 +15739,7 @@ export interface operations {
                 manufacturer_id?: string;
                 order?: "asc" | "desc";
                 q?: string;
-                sort?: "name" | "medicine_number" | "quantity" | "mrp" | "nearest_expiry" | "manufacturer_name" | "margin_percent" | "created_at";
+                sort?: "name" | "medicine_number" | "quantity" | "sellable_quantity" | "mrp" | "nearest_expiry" | "manufacturer_name" | "margin_percent" | "created_at";
                 stock_level?: string;
                 supplier_id?: string;
             };

@@ -70,3 +70,11 @@ describe('a price is never part of a new name', () => {
     expect(quickLineTypedName([], ['peel'])).toBe('Peel');
   });
 });
+
+describe('commas in a strength', () => {
+  const list = [{ label: 'Uprise D3 60,000 IU' }];
+
+  it.each(['60,000', '60000'])('finds it by %s', (word) => {
+    expect(quickLineMatches(list, ['uprise', word])).toEqual(list);
+  });
+});

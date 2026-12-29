@@ -1697,7 +1697,9 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} por unidad",
     "inStock": "{{stock}} en stock",
-    "expired": "{{stock}} caducados",
+    "expired_one": "{{stock}} caducado",
+    "expired_many": "{{stock}} caducados",
+    "expired_other": "{{stock}} caducados",
     "packEquivalent": "= {{packs}}"
   }
 }

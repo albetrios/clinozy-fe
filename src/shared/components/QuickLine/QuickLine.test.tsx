@@ -330,6 +330,34 @@ describe('QuickLine — before the list is read', () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  it('leaves a doubtful match to the person: several, none of them starting as typed', async () => {
+    const { user, onPick, settle } = renderLine({ status: 'loading' });
+    await user.type(screen.getByRole('combobox'), '0{Enter}');
+    settle('ready');
+    expect(await screen.findAllByRole('option')).toHaveLength(4);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('keeps the list closed for a line the person has left', async () => {
+    const { user, onPick, settle } = renderLine({ status: 'loading' });
+    await user.type(screen.getByRole('combobox'), 'tran{Enter}');
+    act(() => screen.getByRole('combobox').blur());
+    settle('ready');
+    await waitFor(() => expect(onPick).toHaveBeenCalled());
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('takes no price as a new name in Browse', async () => {
+    const { user, onCreate } = renderLine();
+    await user.click(screen.getByTestId('rx-line-browse'));
+    const field = await screen.findByTestId('rx-line-browse-new');
+    await user.type(field, 'Peel @1,250{Enter}');
+    expect(onCreate).not.toHaveBeenCalled();
+    await user.clear(field);
+    await user.type(field, 'Peel{Enter}');
+    expect(onCreate).toHaveBeenCalledWith('Peel', {});
+  });
+
   it('forgets a waiting Enter when the line is typed on', async () => {
     const { user, onPick, settle } = renderLine({ status: 'loading' });
     await user.type(screen.getByRole('combobox'), 'tran{Enter}e');

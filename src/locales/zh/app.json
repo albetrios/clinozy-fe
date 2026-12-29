@@ -1651,7 +1651,7 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "每单位 {{price}}",
     "inStock": "库存 {{stock}}",
-    "expired": "{{stock}} 已过期",
+    "expired_other": "{{stock}} 已过期",
     "packEquivalent": "= {{packs}}"
   }
 }

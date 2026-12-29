@@ -37,10 +37,25 @@ describe('useNearExpiryDiscount', () => {
     expect(result.current.discount).toBe(20);
   });
 
-  it('never touches a discount someone typed', () => {
+  it('never touches a discount someone typed, whatever it was filled with before', () => {
     const { result } = renderSale();
-    act(() => result.current.form.setValue('items.0.discountPct', 5));
+    const { form } = result.current;
+    act(() => form.setValue('items.0.qty', 3));
+    // Typed: the very figure a line of two would be filled with, on a line of three
+    act(() => {
+      form.setValue('items.0.autoDiscount', false);
+      form.setValue('items.0.discountPct', 20);
+    });
+    expect(result.current.discount).toBe(20);
+    act(() => form.setValue('items.0.discountPct', 0));
+    act(() => form.setValue('items.0.qty', 2));
+    expect(result.current.discount).toBe(0);
+  });
+
+  it('leaves an untouched sale untouched', () => {
+    const { result } = renderSale();
     act(() => result.current.form.setValue('items.0.qty', 3));
-    expect(result.current.discount).toBe(5);
+    expect(result.current.discount).toBe(0);
+    expect(result.current.form.getFieldState('items.0.discountPct').isDirty).toBe(false);
   });
 });

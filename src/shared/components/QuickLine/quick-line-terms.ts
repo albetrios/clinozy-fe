@@ -49,7 +49,7 @@ const DIGITS = /^\d+$/;
  * A whole number as typed, its commas dropped ("1,250" → "1250") — grouped the Indian way
  * ("1,00,000") or in threes ("100,000") — or null.
  */
-function digitsOf(text: string): string | null {
+export function digitsOf(text: string): string | null {
   const [first = '', ...groups] = text.split(',');
   if (![first, ...groups].every((group) => DIGITS.test(group))) return null;
   const last = groups.pop();
@@ -109,7 +109,7 @@ function readQty(
 ): boolean {
   const explicit = part.startsWith('x');
   const digits = digitsOf(explicit ? part.slice(1) : part);
-  if (!named || digits === null || (numbers.has(part) && !explicit)) return false;
+  if (!named || digits === null || (numbers.has(digits) && !explicit)) return false;
   const qty = Number(digits);
   if (qty < 1) return false;
   values.qty = Math.min(max, qty);

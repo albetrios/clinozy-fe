@@ -1674,7 +1674,8 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} प्रति यूनिट",
     "inStock": "स्टॉक में {{stock}}",
-    "expired": "{{stock}} एक्सपायर्ड",
+    "expired_one": "{{stock}} एक्सपायर्ड",
+    "expired_other": "{{stock}} एक्सपायर्ड",
     "packEquivalent": "= {{packs}}"
   }
 }

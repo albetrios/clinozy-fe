@@ -69,8 +69,6 @@ const F = MEDICAL_DRAWER_KEYS.purchaseOrder.fields;
 /** Item rows: 840px (`medical.md:334`). */
 const CONTENT_PROFILE = { fieldCount: 1, hasItems: true } as const;
 
-/** A batch number's longest text (the medicine drawer's). */
-
 /** Props of {@link ReceiveGoodsDrawer}. */
 export interface ReceiveGoodsDrawerProps {
   open: boolean;

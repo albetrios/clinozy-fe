@@ -366,6 +366,23 @@ describe('MedicineDrawer — Edit medicine', () => {
     );
   });
 
+  it('takes no more than the server does: 160 for the composition, 20 for a batch number', async () => {
+    const user = setup();
+    renderMedicalDrawer(
+      <MedicineDrawer mode="edit" medicine={GLYCOLAC} open onClose={vi.fn()} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    expect(within(drawer).getByTestId(`${D}-composition`)).toHaveAttribute(
+      'maxlength',
+      '160',
+    );
+    await user.click(within(drawer).getByTestId(`${D}-step-batches-trigger`));
+    expect(await within(drawer).findByDisplayValue('026-312')).toHaveAttribute(
+      'maxlength',
+      '20',
+    );
+  });
+
   it('opens view only for a role without Edit, and without Delete for one without Delete', async () => {
     const medicine = GLYCOLAC;
     const viewer = renderMedicalDrawer(

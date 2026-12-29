@@ -1766,7 +1766,12 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "{{price}} للوحدة",
     "inStock": "متوفر {{stock}}",
-    "expired": "{{stock}} منتهية الصلاحية",
+    "expired_zero": "{{stock}} منتهية الصلاحية",
+    "expired_one": "{{stock}} منتهي الصلاحية",
+    "expired_two": "{{stock}} منتهية الصلاحية",
+    "expired_few": "{{stock}} منتهية الصلاحية",
+    "expired_many": "{{stock}} منتهية الصلاحية",
+    "expired_other": "{{stock}} منتهية الصلاحية",
     "packEquivalent": "= {{packs}}"
   }
 }
