@@ -239,7 +239,7 @@ export function primaryPhoneOf(value: ContactEditorValue): string | null {
  * What is wrong with a number's row: no main number, a saved number's row emptied, or digits that
  * are no full mobile.
  */
-export type ContactPhoneProblem = 'needed' | 'emptied' | AppPhoneProblem;
+type ContactPhoneProblem = 'needed' | 'emptied' | AppPhoneProblem;
 
 /** What a contact cannot be saved with — every rule the editor checks at once. */
 export interface ContactProblems {
