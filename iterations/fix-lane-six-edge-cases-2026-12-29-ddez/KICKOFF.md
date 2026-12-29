@@ -62,8 +62,8 @@ reaches; the bugs' own steps in the browser at 375px and 1440px against the runn
 
 | #   | Work item                                          | Kind       | Depends on | Skill/driver                                 | Acceptance      | Assignee | Status |
 | --- | -------------------------------------------------- | ---------- | ---------- | -------------------------------------------- | --------------- | -------- | ------ |
-| L-1 | The task's note is asked about before it goes (80) | structural | —          | fe-http-forms-errors, fe-test-generation     | A-8             | Claude   | todo   |
-| L-2 | A hidden reason says so (12)                       | structural | —          | fe-i18n-constants                            | A-1             | Claude   | todo   |
-| L-3 | An inactive doctor in the appointment form (33)    | structural | —          | fe-http-forms-errors, fe-i18n-constants      | A-4             | Claude   | todo   |
-| L-4 | The undo's status and the link's date (34, 38)     | structural | —          | fe-test-generation                           | A-5, A-7        | Claude   | todo   |
-| L-5 | Live replay, reviews, docs, gates, close           | gate       | L-1 – L-4  | fe-before-commit-guard, fe-kickoff-iteration | every criterion | Claude   | todo   |
+| L-1 | The task's note is asked about before it goes (80) | structural | —          | fe-http-forms-errors, fe-test-generation     | A-8             | Claude   | done   |
+| L-2 | A hidden reason says so (12)                       | structural | —          | fe-i18n-constants                            | A-1             | Claude   | done   |
+| L-3 | An inactive doctor in the appointment form (33)    | structural | —          | fe-http-forms-errors, fe-i18n-constants      | A-4             | Claude   | done   |
+| L-4 | The undo's status and the link's date (34, 38)     | structural | —          | fe-test-generation                           | A-5, A-7        | Claude   | done   |
+| L-5 | Live replay, reviews, docs, gates, close           | gate       | L-1 – L-4  | fe-before-commit-guard, fe-kickoff-iteration | every criterion | Claude   | done   |
