@@ -8,8 +8,10 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 
 import {
   NOTIFICATION_PREFERENCES_TOAST_ID,
+  useLatestNotifications,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
+  useNotificationPreferences,
   useNotifications,
   useUnreadCount,
   useUpdateNotificationPreferences,
@@ -23,12 +25,16 @@ const { listMock, countMock, markReadMock, markAllMock } = vi.hoisted(() => ({
 }));
 vi.mock('@/shared/api/notifications-api.ts', () => ({
   listNotifications: listMock,
+  listLatestNotifications: latestMock,
+  getNotificationPreferences: prefsMock,
   getUnreadCount: countMock,
   markNotificationRead: markReadMock,
   markAllNotificationsRead: markAllMock,
   updateNotificationPreferences: updatePrefsMock,
 }));
-const { updatePrefsMock, successMock } = vi.hoisted(() => ({
+const { updatePrefsMock, successMock, latestMock, prefsMock } = vi.hoisted(() => ({
+  latestMock: vi.fn(),
+  prefsMock: vi.fn(),
   updatePrefsMock: vi.fn(),
   successMock: vi.fn(),
 }));
@@ -143,6 +149,51 @@ describe('useNotifications', () => {
     for (const call of successMock.mock.calls) {
       expect(call[1]).toEqual({ id: NOTIFICATION_PREFERENCES_TOAST_ID });
     }
+  });
+});
+
+describe('what a desktop message is made from (bug 42)', () => {
+  it('keeps reading the newest notices while the tab is in the background', async () => {
+    vi.useFakeTimers();
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    try {
+      latestMock.mockResolvedValue([]);
+      renderHook(() => useLatestNotifications({ enabled: true }), { wrapper });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(latestMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(latestMock).toHaveBeenCalledTimes(3);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks for nothing until it is wanted', async () => {
+    renderHook(() => useLatestNotifications({ enabled: false }), { wrapper });
+    renderHook(() => useNotificationPreferences({ enabled: false }), { wrapper });
+    await Promise.resolve();
+    expect(latestMock).not.toHaveBeenCalled();
+    expect(prefsMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('saved preferences', () => {
+  it('are at once what this clinic shows, and asked again for another', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const saved = [{ notification_type: 'security.alert' }];
+    updatePrefsMock.mockResolvedValue(saved);
+    const other = notificationQueryKeys.preferences('org_other');
+    client.setQueryData(other, []);
+    const { result } = renderHook(() => useUpdateNotificationPreferences(), { wrapper });
+    await result.current.mutateAsync([]);
+    expect(client.getQueryData(notificationQueryKeys.preferences(ORG_ID))).toEqual(saved);
+    await waitFor(() => expect(client.getQueryState(other)?.isInvalidated).toBe(true));
   });
 });
 

@@ -4,7 +4,7 @@ import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import type {
   Notification,
-  NotificationPreference,
+  NotificationChoice,
 } from '@/shared/api/notification-contracts.ts';
 import { notificationQueryKeys } from '@/shared/api/notification-query-keys.ts';
 import * as api from '@/shared/api/notifications-api.ts';
@@ -58,6 +58,26 @@ export function useNotifications({ isInboxOpen }: { isInboxOpen: boolean }) {
     // a full inbox every 30s that nothing displayed. The badge is the part that
     // has to stay live, and it has its own query below.
     enabled: Boolean(orgId) && isInboxOpen,
+  });
+}
+
+/**
+ * The newest notices of the active org, polled **in the background too** — the one poll that must
+ * keep running while nobody looks, since it is what a desktop message is made from. Only while
+ * `enabled`: a person who wants no desktop message pays for no poll.
+ */
+export function useLatestNotifications({ enabled }: { enabled: boolean }) {
+  const orgId = useOrganizationStore((s) => s.organizationId);
+  return useAppQuery({
+    queryKey: notificationQueryKeys.latest(orgId),
+    queryFn: api.listLatestNotifications,
+    refetchInterval: POLL_INTERVAL_MS,
+    refetchIntervalInBackground: true,
+    // Read at once when it starts: that first answer is what "new" is measured from.
+    staleTime: 0,
+    // Nothing on screen waits for it, and the next poll asks again.
+    notifyOnError: false,
+    enabled: Boolean(orgId) && enabled,
   });
 }
 
@@ -121,13 +141,17 @@ export function useMarkAllNotificationsRead() {
   });
 }
 
-/** Category × channel delivery preferences (FE-30). */
-export function useNotificationPreferences() {
+/** Every notification preference as it stands in the active org (FE-30). */
+export function useNotificationPreferences({
+  enabled = true,
+}: { enabled?: boolean } = {}) {
+  const orgId = useOrganizationStore((s) => s.organizationId);
   return useAppQuery({
-    queryKey: notificationQueryKeys.preferences(),
+    queryKey: notificationQueryKeys.preferences(orgId),
     queryFn: api.getNotificationPreferences,
     // The notifications panel renders its own failure state for this query.
     notifyOnError: false,
+    enabled,
   });
 }
 
@@ -141,9 +165,10 @@ export const NOTIFICATION_PREFERENCES_TOAST_ID = 'notification-preferences-saved
 /** Full-replace the preference set, seeding the cache with the saved result. */
 export function useUpdateNotificationPreferences() {
   const queryClient = useQueryClient();
+  const orgId = useOrganizationStore((s) => s.organizationId);
   return useAppMutation({
-    mutationFn: (prefs: NotificationPreference[]) =>
-      api.updateNotificationPreferences(prefs),
+    mutationFn: (choices: NotificationChoice[]) =>
+      api.updateNotificationPreferences(choices),
     successMessage: i18n.t(
       ERRORS_KEYS.frontend.hooks.notifications.savePreferencesSuccess,
       {
@@ -152,7 +177,13 @@ export function useUpdateNotificationPreferences() {
     ),
     toastId: NOTIFICATION_PREFERENCES_TOAST_ID,
     onSuccess: async (saved) => {
-      queryClient.setQueryData(notificationQueryKeys.preferences(), saved);
+      queryClient.setQueryData(notificationQueryKeys.preferences(orgId), saved);
+      // The choices are the person's in every org; what they come to there is asked again.
+      await queryClient.invalidateQueries({
+        queryKey: notificationQueryKeys.all,
+        predicate: ({ queryKey }) =>
+          queryKey.at(-1) === 'preferences' && queryKey[1] !== orgId,
+      });
     },
   });
 }

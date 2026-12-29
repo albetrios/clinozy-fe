@@ -1,16 +1,48 @@
-import {
-  type Notification,
-  notificationCategorySchema,
-  type NotificationPreference,
+import type {
+  Notification,
+  NotificationPreferenceRow,
 } from '@/shared/api/notification-contracts.ts';
 
-/** Test-only notification preference defaults for component tests. */
-export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreference[] =
-  notificationCategorySchema.options.flatMap((category) => [
-    { category, channel: 'email', enabled: true },
-    { category, channel: 'inApp', enabled: true },
-    { category, channel: 'desktop', enabled: false },
-  ]);
+/** clinozy-be's `NOTIFICATION_TYPES`, in its order. */
+const TYPES = [
+  'system.welcome',
+  'system.maintenance',
+  'security.alert',
+  'billing.usage_threshold',
+  'billing.payment_succeeded',
+  'billing.payment_failed',
+  'membership.invite_accepted',
+  'membership.invite_declined',
+  'subscription.updated',
+  'webhook.delivery_failed',
+];
+
+/**
+ * What clinozy-be answers for a person who never chose anything: email and in-app are sent, SMS and
+ * desktop are not, and the account's own messages cannot be turned off.
+ */
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferenceRow[] =
+  TYPES.flatMap((type) =>
+    (['EMAIL', 'SMS', 'WEB_PUSH', 'IN_APP'] as const).map((channel) => {
+      const isSent = channel === 'EMAIL' || channel === 'IN_APP';
+      return {
+        notification_type: type,
+        channel,
+        is_enabled: isSent,
+        is_saved: false,
+        is_locked: isSent && (type === 'security.alert' || type.startsWith('system.')),
+      };
+    }),
+  );
+
+/** The defaults with some rows changed: every row the test matches takes the change. */
+export function preferencesWith(
+  change: Partial<NotificationPreferenceRow>,
+  matches: (row: NotificationPreferenceRow) => boolean,
+  rows: readonly NotificationPreferenceRow[] = DEFAULT_NOTIFICATION_PREFERENCES,
+): NotificationPreferenceRow[] {
+  return rows.map((row) => (matches(row) ? { ...row, ...change } : row));
+}
 
 /** Optional sample inbox rows for notification UI tests. */
 export const SAMPLE_NOTIFICATIONS: Notification[] = [

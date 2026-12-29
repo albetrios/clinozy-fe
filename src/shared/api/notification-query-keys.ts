@@ -5,7 +5,8 @@
  * `(user, organization)` pair, so the same endpoint returns different rows per
  * active org. The inbox + unread count therefore carry the active organization
  * id so switching orgs cannot surface the previous tenant's notifications.
- * `preferences` is genuinely user-scoped (`/users/me/...`) and stays org-free.
+ * So do the `preferences`: the choices are the person's, but the answer is what
+ * happens in the active org, whose own rules count.
  * The bare `all` prefix still invalidates the whole domain.
  */
 export const notificationQueryKeys = {
@@ -14,5 +15,8 @@ export const notificationQueryKeys = {
     [...notificationQueryKeys.all, organizationId, 'list'] as const,
   unreadCount: (organizationId: string | null) =>
     [...notificationQueryKeys.all, organizationId, 'unread-count'] as const,
-  preferences: () => [...notificationQueryKeys.all, 'preferences'] as const,
+  latest: (organizationId: string | null) =>
+    [...notificationQueryKeys.all, organizationId, 'latest'] as const,
+  preferences: (organizationId: string | null) =>
+    [...notificationQueryKeys.all, organizationId, 'preferences'] as const,
 };

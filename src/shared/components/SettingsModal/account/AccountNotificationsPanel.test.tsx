@@ -1,8 +1,12 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 
-import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/tests/fixtures/notification-fixtures.ts';
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  preferencesWith,
+} from '@/tests/fixtures/notification-fixtures.ts';
 
 const { usePrefsMock, updateMutate, updateStateRef, requestPermissionMock } = vi.hoisted(
   () => ({
@@ -32,6 +36,33 @@ function callbacksOf(call = 0): MutateCallbacks {
 vi.mock('@/shared/notifications/desktop.ts', () => ({
   requestDesktopPermission: requestPermissionMock,
 }));
+const { permissionRef } = vi.hoisted(() => ({
+  /** What this browser allows; the real one follows the prompt's answer. */
+  permissionRef: { current: 'granted' },
+}));
+vi.mock('@/shared/hooks/useDesktopPermission/index.ts', () => ({
+  useDesktopPermission: () => permissionRef.current,
+}));
+
+/** The two messages of "Team activity" on one channel, as one switch saves them. */
+function memberChoices(channel: string, is_enabled: boolean) {
+  return ['membership.invite_accepted', 'membership.invite_declined'].map(
+    (notification_type) => ({ notification_type, channel, is_enabled }),
+  );
+}
+
+/** Whether a row is one of "Team activity" on this channel. */
+const isMember =
+  (channel: string) => (row: { notification_type: string; channel: string }) =>
+    row.notification_type.startsWith('membership.') && row.channel === channel;
+
+/** The choices the Nth save sent. */
+const savedChoices = (call = 0) => updateMutate.mock.calls[call]?.[0] as unknown[];
+
+/** Shows the panel with these rows in place of the defaults. */
+function answerWith(rows: unknown[]) {
+  usePrefsMock.mockReturnValue({ data: rows, isLoading: false, isError: false });
+}
 
 /**
  * Leave the OS permission prompt open and hand back its answer button. The
@@ -59,13 +90,14 @@ beforeEach(() => {
   });
   requestPermissionMock.mockResolvedValue('granted');
   updateStateRef.isPending = false;
+  permissionRef.current = 'granted';
 });
 
 describe('AccountNotificationsPanel', () => {
   it('renders the category × channel matrix', () => {
     render(<AccountNotificationsPanel />);
     expect(screen.getByTestId('settings-section-notifications')).toBeInTheDocument();
-    expect(screen.getByTestId('notify-system-email')).toBeInTheDocument();
+    expect(screen.getByTestId('notify-member-email')).toBeInTheDocument();
     expect(screen.getByTestId('notify-billing-desktop')).toBeInTheDocument();
   });
 
@@ -86,6 +118,7 @@ describe('AccountNotificationsPanel', () => {
 
   it('says why a denied desktop switch stays off, in the locale bundle’s words', async () => {
     const user = userEvent.setup();
+    permissionRef.current = 'denied';
     requestPermissionMock.mockResolvedValue('denied');
     render(<AccountNotificationsPanel />);
     await user.click(screen.getByTestId('notify-billing-desktop'));
@@ -99,49 +132,197 @@ describe('AccountNotificationsPanel', () => {
     usePrefsMock.mockReturnValue({ data: undefined, isLoading: true, isError: false });
     render(<AccountNotificationsPanel />);
     expect(screen.getByTestId('notifications-prefs-loading')).toBeInTheDocument();
-    expect(screen.queryByTestId('notify-system-email')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('notify-member-email')).not.toBeInTheDocument();
   });
 
-  it('saves on toggle (full-replace) with the changed preference', async () => {
+  // ── Bug 41: a switch shows what really happens ───────────────────────────
+
+  it('shows a person who never chose what is sent: email and in-app on, desktop off', () => {
+    render(<AccountNotificationsPanel />);
+    for (const kind of ['system', 'member', 'billing', 'security']) {
+      expect(screen.getByTestId(`notify-${kind}-email`)).toBeChecked();
+      expect(screen.getByTestId(`notify-${kind}-inApp`)).toBeChecked();
+      expect(screen.getByTestId(`notify-${kind}-desktop`)).not.toBeChecked();
+    }
+  });
+
+  it('reads the same from a server that answers saved choices only (none)', async () => {
+    answerWith([]);
     const user = userEvent.setup();
     render(<AccountNotificationsPanel />);
-    // system/email defaults on → toggling turns it off
-    await user.click(screen.getByTestId('notify-system-email'));
+    expect(screen.getByTestId('notify-member-email')).toBeChecked();
+    await user.click(screen.getByTestId('notify-member-email'));
+    expect(savedChoices()).toEqual(memberChoices('EMAIL', false));
+  });
+
+  it('turns one kind off with one press, and saves nothing nobody chose', async () => {
+    const user = userEvent.setup();
+    render(<AccountNotificationsPanel />);
+    await user.click(screen.getByTestId('notify-member-inApp'));
     await waitFor(() => expect(updateMutate).toHaveBeenCalledTimes(1));
-    const saved = updateMutate.mock.calls[0][0] as Array<{
-      category: string;
-      channel: string;
-      enabled: boolean;
-    }>;
-    expect(saved).toContainEqual({
-      category: 'system',
-      channel: 'email',
-      enabled: false,
-    });
+    expect(savedChoices()).toEqual(memberChoices('IN_APP', false));
+  });
+
+  it('keeps what was saved before, SMS and a browser without permission included', async () => {
+    permissionRef.current = 'default';
+    const saved = preferencesWith(
+      { is_enabled: true, is_saved: true },
+      (row) =>
+        row.notification_type === 'billing.payment_failed' && row.channel === 'SMS',
+      preferencesWith({ is_enabled: true, is_saved: true }, isMember('WEB_PUSH')),
+    );
+    answerWith(saved);
+    const user = userEvent.setup();
+    render(<AccountNotificationsPanel />);
+    // Desktop was chosen in another browser; this one has not said yes.
+    expect(screen.getByTestId('notify-member-desktop')).not.toBeChecked();
+    await user.click(screen.getByTestId('notify-member-email'));
+    expect(savedChoices()).toEqual(
+      expect.arrayContaining([
+        ...memberChoices('WEB_PUSH', true),
+        ...memberChoices('EMAIL', false),
+        { notification_type: 'billing.payment_failed', channel: 'SMS', is_enabled: true },
+      ]),
+    );
+    expect(savedChoices()).toHaveLength(5);
+  });
+
+  it('holds what is always sent on, and says why', async () => {
+    const user = userEvent.setup();
+    render(<AccountNotificationsPanel />);
+    const security = screen.getByTestId('notify-security-email');
+    expect(security).toBeChecked();
+    expect(security).toBeDisabled();
+    expect(security).toHaveAccessibleDescription(
+      'Always sent, so it can’t be turned off: Product & system · Security.',
+    );
+    await user.click(security);
+    expect(updateMutate).not.toHaveBeenCalled();
+    // A desktop message of the same kind is the person's to choose.
+    expect(screen.getByTestId('notify-security-desktop')).toBeEnabled();
+  });
+
+  it('shows what the clinic muted or forced as it is, and who decided', () => {
+    answerWith(
+      preferencesWith(
+        { is_enabled: false, is_locked: true },
+        isMember('EMAIL'),
+        preferencesWith(
+          { is_locked: true },
+          (row) =>
+            row.notification_type === 'billing.payment_failed' &&
+            row.channel === 'IN_APP',
+        ),
+      ),
+    );
+    render(<AccountNotificationsPanel />);
+    const muted = screen.getByTestId('notify-member-email');
+    expect(muted).not.toBeChecked();
+    expect(muted).toBeDisabled();
+    const forced = screen.getByTestId('notify-billing-inApp');
+    expect(forced).toBeChecked();
+    expect(forced).toBeDisabled();
+    expect(forced).toHaveAccessibleDescription(
+      'Set by your clinic: Team activity (Email) · Billing (In-app).',
+    );
+  });
+
+  it('leaves a kind to the person while one of its messages is only muted', async () => {
+    answerWith(
+      preferencesWith(
+        { is_enabled: false, is_locked: true },
+        (row) =>
+          row.notification_type === 'membership.invite_declined' &&
+          row.channel === 'EMAIL',
+      ),
+    );
+    const user = userEvent.setup();
+    render(<AccountNotificationsPanel />);
+    await user.click(screen.getByTestId('notify-member-email'));
+    // The muted one is the clinic's: no choice is saved for it.
+    expect(savedChoices()).toEqual([
+      {
+        notification_type: 'membership.invite_accepted',
+        channel: 'EMAIL',
+        is_enabled: false,
+      },
+    ]);
+  });
+
+  // ── Bug 42: Desktop in this browser ──────────────────────────────────────
+
+  it('shows Desktop on only where this browser may show it', () => {
+    answerWith(
+      preferencesWith({ is_enabled: true, is_saved: true }, isMember('WEB_PUSH')),
+    );
+    const { rerender } = render(<AccountNotificationsPanel />);
+    expect(screen.getByTestId('notify-member-desktop')).toBeChecked();
+    permissionRef.current = 'default';
+    rerender(<AccountNotificationsPanel />);
+    expect(screen.getByTestId('notify-member-desktop')).not.toBeChecked();
+    expect(screen.getByTestId('notify-member-desktop')).toBeEnabled();
+  });
+
+  it('cannot have Desktop on while In-app is off, and says so', async () => {
+    answerWith(
+      preferencesWith(
+        { is_enabled: false, is_saved: true },
+        isMember('IN_APP'),
+        preferencesWith({ is_enabled: true, is_saved: true }, isMember('WEB_PUSH')),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<AccountNotificationsPanel />);
+    const desktop = screen.getByTestId('notify-member-desktop');
+    expect(desktop).not.toBeChecked();
+    expect(desktop).toBeDisabled();
+    expect(desktop).toHaveAccessibleDescription(
+      'Desktop works only while In-app is on: Team activity.',
+    );
+    // In-app on again: the desktop choice made before counts again, at once.
+    await user.click(screen.getByTestId('notify-member-inApp'));
+    expect(desktop).toBeChecked();
+  });
+
+  it('says where Desktop can work when this browser never can', () => {
+    permissionRef.current = 'unsupported';
+    render(<AccountNotificationsPanel />);
+    const desktop = screen.getByTestId('notify-member-desktop');
+    expect(desktop).toBeDisabled();
+    expect(desktop).toHaveAccessibleDescription(/can’t show desktop notifications/);
+    expect(screen.queryByText(/while the app is open in a tab/)).not.toBeInTheDocument();
+  });
+
+  it('has no accessibility violations with every kind of note on screen', async () => {
+    answerWith(
+      preferencesWith({ is_enabled: false, is_locked: true }, isMember('IN_APP')),
+    );
+    const { container } = render(<AccountNotificationsPanel />);
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it('asks for OS permission before enabling desktop, then saves when granted', async () => {
+    permissionRef.current = 'default';
     requestPermissionMock.mockResolvedValue('granted');
     const user = userEvent.setup();
     render(<AccountNotificationsPanel />);
-    await user.click(screen.getByTestId('notify-system-desktop'));
+    await user.click(screen.getByTestId('notify-member-desktop'));
     expect(requestPermissionMock).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       // Second arg = the per-call onSuccess/onError the panel now attaches.
       expect(updateMutate).toHaveBeenCalledWith(
-        expect.arrayContaining([
-          { category: 'system', channel: 'desktop', enabled: true },
-        ]),
+        memberChoices('WEB_PUSH', true),
         expect.any(Object),
       ),
     );
   });
 
   it('does not enable desktop (or save) when permission is denied', async () => {
+    permissionRef.current = 'denied';
     requestPermissionMock.mockResolvedValue('denied');
     const user = userEvent.setup();
     render(<AccountNotificationsPanel />);
-    await user.click(screen.getByTestId('notify-system-desktop'));
+    await user.click(screen.getByTestId('notify-member-desktop'));
     expect(requestPermissionMock).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.getByRole('status')).toBeInTheDocument());
     expect(updateMutate).not.toHaveBeenCalled();
@@ -156,7 +337,7 @@ describe('AccountNotificationsPanel', () => {
     // rest of the session.
     const user = userEvent.setup();
     render(<AccountNotificationsPanel />);
-    const toggle = screen.getByTestId('notify-system-email');
+    const toggle = screen.getByTestId('notify-member-email');
     expect(toggle).toBeChecked(); // server says on
 
     await user.click(toggle);
@@ -173,12 +354,13 @@ describe('AccountNotificationsPanel', () => {
     // After a successful save the query cache holds the saved matrix, so the
     // override has to go. Left behind it paints over every later refetch for the
     // rest of the session — the switch stops following the server entirely.
-    const offMatrix = DEFAULT_NOTIFICATION_PREFERENCES.map((p) =>
-      p.category === 'system' && p.channel === 'email' ? { ...p, enabled: false } : p,
+    const offMatrix = preferencesWith(
+      { is_enabled: false, is_saved: true },
+      isMember('EMAIL'),
     );
     const user = userEvent.setup();
     const { rerender } = render(<AccountNotificationsPanel />);
-    const toggle = screen.getByTestId('notify-system-email');
+    const toggle = screen.getByTestId('notify-member-email');
 
     await user.click(toggle);
     await waitFor(() => expect(updateMutate).toHaveBeenCalledTimes(1));
@@ -203,7 +385,7 @@ describe('AccountNotificationsPanel', () => {
   it('disables the grid while a save is in flight', async () => {
     updateStateRef.isPending = true;
     render(<AccountNotificationsPanel />);
-    expect(screen.getByTestId('notify-system-email')).toBeDisabled();
+    expect(screen.getByTestId('notify-member-email')).toBeDisabled();
     expect(screen.getByTestId('notify-billing-desktop')).toBeDisabled();
   });
 
@@ -214,8 +396,8 @@ describe('AccountNotificationsPanel', () => {
     // useAppMutation joins the in-flight request instead of sending the new
     // matrix.
     render(<AccountNotificationsPanel />);
-    const first = screen.getByTestId('notify-system-email');
-    const second = screen.getByTestId('notify-system-inApp');
+    const first = screen.getByTestId('notify-member-email');
+    const second = screen.getByTestId('notify-member-inApp');
 
     await act(async () => {
       first.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -242,8 +424,8 @@ describe('AccountNotificationsPanel', () => {
     const grantPermission = openPermissionPrompt();
     const user = userEvent.setup();
     render(<AccountNotificationsPanel />);
-    const desktop = screen.getByTestId('notify-system-desktop');
-    const email = screen.getByTestId('notify-system-email');
+    const desktop = screen.getByTestId('notify-member-desktop');
+    const email = screen.getByTestId('notify-member-email');
 
     // The prompt is open and this toggle is parked on it.
     await user.click(desktop);
@@ -262,23 +444,8 @@ describe('AccountNotificationsPanel', () => {
     // Exactly one save — the desktop one — and it carries the edit the user
     // actually made rather than being swallowed by the latch.
     expect(updateMutate).toHaveBeenCalledTimes(1);
-    const saved = updateMutate.mock.calls[0][0] as Array<{
-      category: string;
-      channel: string;
-      enabled: boolean;
-    }>;
-    expect(saved).toContainEqual({
-      category: 'system',
-      channel: 'desktop',
-      enabled: true,
-    });
-    // The email preference is carried through as the server still holds it —
-    // not rewritten by a matrix assembled before the prompt opened.
-    expect(saved).toContainEqual({
-      category: 'system',
-      channel: 'email',
-      enabled: true,
-    });
+    // The email preference nobody touched stays the default it was.
+    expect(savedChoices()).toEqual(memberChoices('WEB_PUSH', true));
     expect(email).toBeChecked();
   });
 
@@ -290,13 +457,14 @@ describe('AccountNotificationsPanel', () => {
     // and the email switch that was just turned off flips back on when the
     // seeded cache comes through.
     const grantPermission = openPermissionPrompt();
-    const emailOff = DEFAULT_NOTIFICATION_PREFERENCES.map((p) =>
-      p.category === 'system' && p.channel === 'email' ? { ...p, enabled: false } : p,
+    const emailOff = preferencesWith(
+      { is_enabled: false, is_saved: true },
+      isMember('EMAIL'),
     );
     const user = userEvent.setup();
     const { rerender } = render(<AccountNotificationsPanel />);
 
-    await user.click(screen.getByTestId('notify-system-desktop'));
+    await user.click(screen.getByTestId('notify-member-desktop'));
     expect(requestPermissionMock).toHaveBeenCalledTimes(1);
 
     // Server truth moves while the prompt is still open.
@@ -308,23 +476,12 @@ describe('AccountNotificationsPanel', () => {
     });
 
     expect(updateMutate).toHaveBeenCalledTimes(1);
-    const saved = updateMutate.mock.calls[0][0] as Array<{
-      category: string;
-      channel: string;
-      enabled: boolean;
-    }>;
-    expect(saved).toContainEqual({
-      category: 'system',
-      channel: 'desktop',
-      enabled: true,
-    });
-    // Carried through as the server now holds it — not reverted to the value it
-    // had when the prompt opened.
-    expect(saved).toContainEqual({
-      category: 'system',
-      channel: 'email',
-      enabled: false,
-    });
+    // Email is carried through as the server now holds it — not reverted to the value it had
+    // when the prompt opened.
+    expect(savedChoices()).toEqual([
+      ...memberChoices('EMAIL', false),
+      ...memberChoices('WEB_PUSH', true),
+    ]);
   });
 
   it('releases the save latch when the permission prompt is refused', async () => {
@@ -332,15 +489,16 @@ describe('AccountNotificationsPanel', () => {
     // has to drop it. One that only unwinds on the paths that happen to be
     // exercised leaves the whole grid dead — every later flick returns at the
     // guard and the panel silently stops saving until it remounts.
+    permissionRef.current = 'denied';
     requestPermissionMock.mockResolvedValue('denied');
     const user = userEvent.setup();
     render(<AccountNotificationsPanel />);
 
-    await user.click(screen.getByTestId('notify-system-desktop'));
+    await user.click(screen.getByTestId('notify-member-desktop'));
     await waitFor(() => expect(screen.getByRole('status')).toBeInTheDocument());
     expect(updateMutate).not.toHaveBeenCalled();
 
-    await user.click(screen.getByTestId('notify-system-email'));
+    await user.click(screen.getByTestId('notify-member-email'));
     expect(updateMutate).toHaveBeenCalledTimes(1);
   });
 
@@ -352,11 +510,11 @@ describe('AccountNotificationsPanel', () => {
     const user = userEvent.setup();
     render(<AccountNotificationsPanel />);
 
-    await user.click(screen.getByTestId('notify-system-desktop'));
+    await user.click(screen.getByTestId('notify-member-desktop'));
     await waitFor(() => expect(requestPermissionMock).toHaveBeenCalledTimes(1));
     expect(updateMutate).not.toHaveBeenCalled();
 
-    await user.click(screen.getByTestId('notify-system-email'));
+    await user.click(screen.getByTestId('notify-member-email'));
     expect(updateMutate).toHaveBeenCalledTimes(1);
   });
 
