@@ -275,4 +275,56 @@ describe('MedicinesPage', () => {
       ),
     );
   });
+
+  it('two fast presses are one discount; taking it off while it still goes on is sent (bug 95)', async () => {
+    const user = setup();
+    const answers: (() => void)[] = [];
+    vi.mocked(setNearExpiryDiscount).mockImplementation(
+      () => new Promise((resolve) => answers.push(() => resolve([GLYCOLAC]))),
+    );
+    const { queryClient } = renderMedicines();
+    const discount = () => screen.findByTestId('medical-medicines-row-action-discount');
+    await user.dblClick(await discount());
+    await waitFor(() => expect(setNearExpiryDiscount).toHaveBeenCalledTimes(1));
+
+    // The list already shows it on, the first answer has not come.
+    vi.mocked(listMedicines).mockResolvedValue(
+      medicalPage([{ ...GLYCOLAC, nearExpiryDiscountPct: 20 }]),
+    );
+    await queryClient.invalidateQueries();
+    await waitFor(async () =>
+      expect(await discount()).toHaveAccessibleName('Remove near-expiry discount'),
+    );
+    await user.click(await discount());
+    await waitFor(() => expect(setNearExpiryDiscount).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(setNearExpiryDiscount).mock.calls.map(([, pct]) => pct)).toEqual([
+      20, 0,
+    ]);
+    for (const answer of answers) answer();
+    await waitFor(() => expect(notifyMock.undo).toHaveBeenCalledTimes(2));
+  });
+
+  it('takes the window’s discount off while it still goes on (bug 95)', async () => {
+    const user = setup();
+    vi.mocked(setNearExpiryDiscountWithin).mockReturnValue(new Promise(() => {}));
+    vi.mocked(listMedicines).mockResolvedValue(medicalPage([GLYCOLAC]));
+    const { queryClient } = renderMedicines(`${ROOM}?expiry=30`);
+    const action = () => screen.findByTestId('medical-medicines-view-action-discount');
+    await user.dblClick(await action());
+    expect(setNearExpiryDiscountWithin).toHaveBeenCalledTimes(1);
+    vi.mocked(listMedicines).mockResolvedValue(
+      medicalPage([{ ...GLYCOLAC, nearExpiryDiscountPct: 20 }]),
+    );
+    await queryClient.invalidateQueries();
+    await waitFor(async () =>
+      expect(await action()).toHaveAccessibleName('Remove near-expiry discount'),
+    );
+    await user.click(await action());
+    await waitFor(() => expect(setNearExpiryDiscountWithin).toHaveBeenCalledTimes(2));
+    expect(setNearExpiryDiscountWithin).toHaveBeenLastCalledWith(
+      30,
+      0,
+      expect.any(String),
+    );
+  });
 });

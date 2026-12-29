@@ -23,6 +23,7 @@ vi.mock('../shared/medical-records-api.ts', async (importOriginal) => ({
 import { fetchAllMedicines } from '@/shared/api/app/medicines-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
+import { discardThrough } from '@/tests/utils/discard-prompt.ts';
 import {
   manufacturerRow,
   medicalPage,
@@ -323,7 +324,8 @@ describe('PurchasesPage — a receive refused (MS9)', () => {
           }),
       ),
     );
-    await user.click(screen.getByTestId(`${DRAWER}-close`));
+    // Something is typed: the way out asks first.
+    await discardThrough(user, () => user.click(screen.getByTestId(`${DRAWER}-close`)));
     await waitFor(() => expect(router.state.location.pathname).toBe(ROOM));
     await user.click(await screen.findByTestId('medical-purchases-row-action-receive'));
     expect(await screen.findByTestId(`${DRAWER}-skeleton`)).toBeInTheDocument();

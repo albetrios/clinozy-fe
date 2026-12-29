@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { BATCH_PACKS_MAX } from '@/shared/api/app/medicines-contracts.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import { DrawerStepBody } from '@/shared/components/DrawerField/index.ts';
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
@@ -43,9 +44,10 @@ import {
   MEDICAL_DRAWER_TEST_IDS,
   MEDICAL_DRAWERS_NS,
 } from '../../../shared/medical-drawers.constants.ts';
-import { rateMessage } from './order-medicine.ts';
+import { packsMessage, rateMessage } from './order-medicine.ts';
 import {
   linesMissingRate,
+  linesOverPacks,
   newOrderForm,
   ORDER_LINES_MAX,
   orderFormOf,
@@ -102,6 +104,7 @@ const stepOfField = (field: string) =>
 function linesProblemMessage(problem: OrderLinesProblem, t: TFunction): string {
   if (problem === 'empty') return t(K.fields.addLine);
   if (problem === 'tooMany') return t(K.fields.tooManyLines, { max: ORDER_LINES_MAX });
+  if (problem === 'packs') return t(K.fields.tooManyPacks, { max: BATCH_PACKS_MAX });
   return t(K.fields.enterRate);
 }
 
@@ -173,7 +176,8 @@ const readPurchaseOrder = (
 /**
  * The order's save — past the Order step's "Pick a supplier", which the drawer
  * asks first: {@link orderLinesProblem}, the rule the Items step's head reads
- * too — one medicine at least, at most 50, and every picked line's rate, each
+ * too — one medicine at least, at most 50, at most 9999 packs of each (free ones
+ * included), and every picked line's rate, each
  * cell red with "Enter the purchase rate" and the toast naming the medicine
  * (validated before submit, §7.3); "Purchase order saved". A save over someone else's offers
  * "Reload": `record` is the order it saves against, read again.
@@ -217,17 +221,20 @@ function useOrderSave({
       const problem = orderLinesProblem(current.lines);
       if (problem === null) return null;
       setOpenStep('items');
-      if (problem !== 'rate') {
+      if (problem === 'empty' || problem === 'tooMany') {
         return { fields: ['lines'], message: linesProblemMessage(problem, t) };
       }
-      const missing = linesMissingRate(current.lines);
-      for (const index of missing) {
-        form.setError(`lines.${index}.rate`, {
+      const [indexes, cell] =
+        problem === 'packs'
+          ? ([linesOverPacks(current.lines), 'qty'] as const)
+          : ([linesMissingRate(current.lines), 'rate'] as const);
+      for (const index of indexes) {
+        form.setError(`lines.${index}.${cell}`, {
           type: 'client',
-          message: t(K.fields.enterRate),
+          message: linesProblemMessage(problem, t),
         });
       }
-      const names = missing.map((index) => {
+      const names = indexes.map((index) => {
         const medicineId = current.lines[index]?.medicineId ?? null;
         return (
           medicines.find((row) => row.id === medicineId)?.name ??
@@ -235,7 +242,8 @@ function useOrderSave({
           undefined
         );
       });
-      return { fields: [], message: rateMessage(names, t) };
+      const say = problem === 'packs' ? packsMessage : rateMessage;
+      return { fields: [], message: say(names, t) };
     },
     onField: (field) => setOpenStep(stepOfField(field)),
     write: () => {

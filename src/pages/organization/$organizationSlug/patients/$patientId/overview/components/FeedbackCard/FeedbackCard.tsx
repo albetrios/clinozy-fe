@@ -21,6 +21,7 @@ import {
   usePatientFeedback,
   useRestoreFeedback,
 } from '@/shared/hooks/useFeedback/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import {
   ChevronDown,
   ChevronLeft,
@@ -432,13 +433,16 @@ export function FeedbackCard({ patientId, access, onLog, onEdit }: FeedbackCardP
     if (!open) revealInScroller(sectionRef.current);
   };
 
+  const once = useSingleFlight();
   const onLogAction = (item: FeedbackItem, action: FeedbackActionKind) => {
-    logAction.mutate(
-      { patientId, kind: item.kind, id: item.id, action },
-      {
-        onSuccess: () =>
-          notify.success(t(K.actionLogged, { action: t(K.actionKinds[action]) })),
-      },
+    void once(`${item.id}:${action}`, () =>
+      logAction.mutateAsync(
+        { patientId, kind: item.kind, id: item.id, action },
+        {
+          onSuccess: () =>
+            notify.success(t(K.actionLogged, { action: t(K.actionKinds[action]) })),
+        },
+      ),
     );
   };
 

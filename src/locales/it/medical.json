@@ -576,6 +576,7 @@
         "total": "{{count}} in magazzino",
         "expiryInvalid": "Inserisci la scadenza come MM/AA",
         "batchMissing": "Inserisci il lotto",
+        "tooMany": "Un lotto contiene fino a {{max}} confezioni",
         "mrp": "Prezzo max.",
         "qtyUnits": "Unità"
       },
@@ -640,6 +641,7 @@
         "enterRate": "Inserisci il prezzo d’acquisto",
         "addLine": "Aggiungi almeno un articolo",
         "tooManyLines": "Un acquisto accetta fino a {{max}} articoli",
+        "tooManyPacks": "Fino a {{max}} confezioni di un medicinale, omaggi compresi",
         "peek_one": "{{count}} farmaco · {{amount}}",
         "peek_many": "{{count}} farmaci · {{amount}}",
         "peek_other": "{{count}} farmaci · {{amount}}",
@@ -661,6 +663,7 @@
         "reorder": "Riordina le scorte basse"
       },
       "rateFor": "Inserisci il prezzo per {{name}}",
+      "tooManyPacksFor": "{{name}}: fino a {{max}} confezioni, omaggi compresi",
       "rateForCount_one": "Inserisci il prezzo per {{count}} farmaco",
       "rateForCount_many": "Inserisci il prezzo per {{count}} farmaci",
       "rateForCount_other": "Inserisci il prezzo per {{count}} farmaci",
@@ -683,6 +686,7 @@
       "expiryPlaceholder": "MM/AA",
       "enterExpiry": "Inserisci la scadenza",
       "tickArrived": "Spunta ciò che è arrivato",
+      "enterCame": "Inserisci quante confezioni sono arrivate",
       "addUnexpected": "Aggiungi articolo imprevisto",
       "enterQuantity": "Inserisci una quantità",
       "save": "Segna come ricevuto",
@@ -692,6 +696,13 @@
       "overOrdered": "Più di quanto ordinato — aggiungi l’eccedenza come articolo imprevisto",
       "ordered": "Ordinati {{qty}}",
       "orderedWithFree": "Ordinati {{qty}} + {{free}} omaggio"
+    },
+    "pastExpiry": {
+      "title": "È corretto?",
+      "body": "Questo mese di scadenza è già passato. Controlla la data sulla confezione prima di salvare.",
+      "line": "{{name}} · scade {{expiry}}",
+      "confirm": "Sì, salva",
+      "change": "Modifica"
     },
     "orderView": {
       "title": "Ordine d’acquisto",
@@ -764,6 +775,10 @@
       "saveCredit": "Tieni {{amount}} come credito in negozio",
       "credited": "{{amount}} tenuti come credito in negozio · scorte reintegrate",
       "creditedWrittenOff": "{{amount}} tenuti come credito in negozio · scorte eliminate",
+      "nothingToRefund": "Niente da rimborsare",
+      "saveFree": "Riprendi · niente da rimborsare",
+      "returnedFree": "Scorte reintegrate · niente da rimborsare",
+      "returnedFreeWrittenOff": "Scorte eliminate · niente da rimborsare",
       "notPaid": "Incassa prima l’intero conto · solo una vendita pagata per intero accetta un reso"
     },
     "expiring": {

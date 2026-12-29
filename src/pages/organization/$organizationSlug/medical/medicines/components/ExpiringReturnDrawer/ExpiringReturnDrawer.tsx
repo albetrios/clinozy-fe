@@ -281,6 +281,11 @@ function ExpiringSession({
   const suppliers = returnSuppliers(medicine, catalogue.data ?? []);
   const supplier = chosenSupplier(suppliers, batch, values.supplierId);
   const quote = returnQuote(source.returning, supplier, values);
+  const suggested = chosenSupplier(suppliers, batch, null);
+  const dirty =
+    values.qty !== batch.qty ||
+    values.packPrice !== '' ||
+    (values.supplierId !== null && values.supplierId !== suggested?.id);
   const { saveState, save } = useExpiringReturnSave({
     form,
     source,
@@ -322,6 +327,7 @@ function ExpiringSession({
       saveLabel={t(K.save)}
       onSave={() => void save()}
       saveState={saveState}
+      dirty={dirty}
       testId={testId}
     >
       <ExpiringFields

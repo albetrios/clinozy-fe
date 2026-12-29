@@ -241,6 +241,8 @@ export const MEDICAL_DRAWER_KEYS = {
       enterRate: 'drawers.purchaseOrder.fields.enterRate',
       addLine: 'drawers.purchaseOrder.fields.addLine',
       tooManyLines: 'drawers.purchaseOrder.fields.tooManyLines',
+      /** "Up to 9999 packs of a medicine, free ones included". */
+      tooManyPacks: 'drawers.purchaseOrder.fields.tooManyPacks',
       /** "2 medicines · ₹4,236" — the Items step's peek (plural). */
       peek: 'drawers.purchaseOrder.fields.peek',
       /** The quick line's placeholder and its hint (`medical.md:261`). */
@@ -262,6 +264,8 @@ export const MEDICAL_DRAWER_KEYS = {
     quickFill: { reorder: 'drawers.purchaseOrder.quickFill.reorder' },
     /** "Enter the rate for Epriva Tab". */
     rateFor: 'drawers.purchaseOrder.rateFor',
+    /** "Vitamin D3: up to 9999 packs, free ones included". */
+    tooManyPacksFor: 'drawers.purchaseOrder.tooManyPacksFor',
     /** "Enter the rate for 2 medicines" (plural). */
     rateForCount: 'drawers.purchaseOrder.rateForCount',
     pickSupplier: 'drawers.purchaseOrder.pickSupplier',
@@ -291,6 +295,8 @@ export const MEDICAL_DRAWER_KEYS = {
     expiryPlaceholder: 'drawers.receive.expiryPlaceholder',
     enterExpiry: 'drawers.receive.enterExpiry',
     tickArrived: 'drawers.receive.tickArrived',
+    /** Ticked, with no pack and no free pack on any line. */
+    enterCame: 'drawers.receive.enterCame',
     /** The table's footer button, after its plus sign (H:5388). */
     addUnexpected: 'drawers.receive.addUnexpected',
     /** An unexpected line's count left at 0. */
@@ -422,8 +428,24 @@ export const MEDICAL_DRAWER_KEYS = {
     /** "₹550 kept as store credit · stock added back". */
     credited: 'drawers.saleReturn.credited',
     creditedWrittenOff: 'drawers.saleReturn.creditedWrittenOff',
+    /** Only free packs come back (bug 65): in place of the refund choice and the amount. */
+    nothingToRefund: 'drawers.saleReturn.nothingToRefund',
+    /** "Take back · nothing to refund". */
+    saveFree: 'drawers.saleReturn.saveFree',
+    /** "Stock added back · nothing to refund". */
+    returnedFree: 'drawers.saleReturn.returnedFree',
+    returnedFreeWrittenOff: 'drawers.saleReturn.returnedFreeWrittenOff',
     /** A sale still owing takes no return (`409 sale_not_paid`, MD24): collect first. */
     notPaid: 'drawers.saleReturn.notPaid',
+  },
+  /** "Is this right?" — an expiry month already past, before Receive goods or a medicine saves (bug 87). */
+  pastExpiry: {
+    title: 'drawers.pastExpiry.title',
+    body: 'drawers.pastExpiry.body',
+    /** "Epriva Tab · expires 06/20". */
+    line: 'drawers.pastExpiry.line',
+    confirm: 'drawers.pastExpiry.confirm',
+    change: 'drawers.pastExpiry.change',
   },
   /** Return expiring stock (`medical.md:297–309`). */
   expiring: {
@@ -588,6 +610,8 @@ export const MEDICAL_DRAWER_KEYS = {
       /** "Enter the expiry as MM/YY". */
       expiryInvalid: 'drawers.medicine.batches.expiryInvalid',
       batchMissing: 'drawers.medicine.batches.batchMissing',
+      /** "A batch holds up to 9999 packs". */
+      tooMany: 'drawers.medicine.batches.tooMany',
     },
     rates: {
       title: 'drawers.medicine.rates.title',

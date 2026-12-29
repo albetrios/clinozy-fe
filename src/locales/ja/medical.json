@@ -536,6 +536,7 @@
         "total": "在庫 {{count}}",
         "expiryInvalid": "有効期限を MM/YY で入力してください",
         "batchMissing": "ロット番号を入力してください",
+        "tooMany": "1ロットは最大 {{max}} パックまでです",
         "mrp": "希望小売価格",
         "qtyUnits": "単位数"
       },
@@ -600,6 +601,7 @@
         "enterRate": "仕入単価を入力してください",
         "addLine": "品目を1つ以上追加してください",
         "tooManyLines": "1件の仕入れは最大 {{max}} 品目までです",
+        "tooManyPacks": "1つの薬につき、無償分を含めて最大 {{max}} パックまでです",
         "peek_other": "{{count}} 品目 · {{amount}}",
         "quickLine": "医薬品・数量・無償・単価を入力 · 例: azel 20 +2 @180",
         "quickHint": "20 = 数量 · +2 = 無償 · @180 = 単価",
@@ -619,6 +621,7 @@
         "reorder": "在庫少を再発注"
       },
       "rateFor": "{{name}} の単価を入力してください",
+      "tooManyPacksFor": "{{name}}：無償分を含めて最大 {{max}} パックまでです",
       "rateForCount_other": "{{count}} 品目の単価を入力してください",
       "pickSupplier": "仕入先を選択してください",
       "save": "発注を作成",
@@ -639,6 +642,7 @@
       "expiryPlaceholder": "MM/YY",
       "enterExpiry": "有効期限を入力してください",
       "tickArrived": "届いたものにチェックしてください",
+      "enterCame": "届いたパック数を入力してください",
       "addUnexpected": "予定外の品目を追加",
       "enterQuantity": "数量を入力してください",
       "save": "入荷済みにする",
@@ -648,6 +652,13 @@
       "overOrdered": "注文数を超えています — 超過分は予定外の品目として追加してください",
       "ordered": "注文 {{qty}}",
       "orderedWithFree": "注文 {{qty}} + 無償 {{free}}"
+    },
+    "pastExpiry": {
+      "title": "これで正しいですか？",
+      "body": "この有効期限の月はすでに過ぎています。保存する前にパックの日付を確認してください。",
+      "line": "{{name}} · 期限 {{expiry}}",
+      "confirm": "はい、保存します",
+      "change": "変更する"
     },
     "orderView": {
       "title": "発注",
@@ -718,6 +729,10 @@
       "saveCredit": "{{amount}} をストアクレジットとして保持",
       "credited": "{{amount}} をストアクレジットとして保持しました · 在庫に戻しました",
       "creditedWrittenOff": "{{amount}} をストアクレジットとして保持しました · 在庫は廃棄",
+      "nothingToRefund": "返金はありません",
+      "saveFree": "返品を受け取る · 返金なし",
+      "returnedFree": "在庫に戻しました · 返金なし",
+      "returnedFreeWrittenOff": "在庫は廃棄 · 返金なし",
       "notPaid": "先に全額を回収してください · 全額支払い済みの販売のみ返品できます"
     },
     "expiring": {

@@ -636,6 +636,7 @@
         "total": "{{count}} في المخزون",
         "expiryInvalid": "أدخل تاريخ الانتهاء بصيغة MM/YY",
         "batchMissing": "أدخل رقم التشغيلة",
+        "tooMany": "تتسع التشغيلة لما يصل إلى {{max}} عبوة",
         "mrp": "السعر الأقصى",
         "qtyUnits": "الوحدات"
       },
@@ -700,6 +701,7 @@
         "enterRate": "أدخل سعر الشراء",
         "addLine": "أضف صنفًا واحدًا على الأقل",
         "tooManyLines": "تقبل عملية الشراء {{max}} صنفًا كحد أقصى",
+        "tooManyPacks": "حتى {{max}} عبوة من الدواء الواحد، بما فيها المجانية",
         "peek_zero": "{{count}} أدوية · {{amount}}",
         "peek_one": "{{count}} دواء · {{amount}}",
         "peek_two": "{{count}} دواءان · {{amount}}",
@@ -724,6 +726,7 @@
         "reorder": "إعادة طلب المخزون المنخفض"
       },
       "rateFor": "أدخل سعر {{name}}",
+      "tooManyPacksFor": "{{name}}: حتى {{max}} عبوة، بما فيها المجانية",
       "rateForCount_zero": "أدخل سعر {{count}} أدوية",
       "rateForCount_one": "أدخل سعر {{count}} دواء",
       "rateForCount_two": "أدخل سعر {{count}} دواءين",
@@ -749,6 +752,7 @@
       "expiryPlaceholder": "MM/YY",
       "enterExpiry": "أدخل تاريخ الانتهاء",
       "tickArrived": "ضع علامة على ما وصل",
+      "enterCame": "أدخل عدد العبوات التي وصلت",
       "addUnexpected": "إضافة صنف غير متوقع",
       "enterQuantity": "أدخل كمية",
       "save": "تعليم كمستلم",
@@ -758,6 +762,13 @@
       "overOrdered": "أكثر من المطلوب — أضف الزيادة كعنصر غير متوقع",
       "ordered": "المطلوب {{qty}}",
       "orderedWithFree": "المطلوب {{qty}} + {{free}} مجانًا"
+    },
+    "pastExpiry": {
+      "title": "هل هذا صحيح؟",
+      "body": "شهر الانتهاء هذا قد مضى. تحقق من التاريخ على العبوة قبل الحفظ.",
+      "line": "{{name}} · ينتهي {{expiry}}",
+      "confirm": "نعم، احفظ",
+      "change": "تغييره"
     },
     "orderView": {
       "title": "أمر الشراء",
@@ -833,6 +844,10 @@
       "saveCredit": "احتفظ بـ {{amount}} كرصيد في المتجر",
       "credited": "احتُفظ بـ {{amount}} كرصيد في المتجر · أُعيد المخزون",
       "creditedWrittenOff": "احتُفظ بـ {{amount}} كرصيد في المتجر · شُطب المخزون",
+      "nothingToRefund": "لا شيء للاسترداد",
+      "saveFree": "استعادة الأصناف · لا شيء للاسترداد",
+      "returnedFree": "أُعيد المخزون · لا شيء للاسترداد",
+      "returnedFreeWrittenOff": "شُطب المخزون · لا شيء للاسترداد",
       "notPaid": "حصّل الفاتورة كاملة أولاً · لا يُقبل الإرجاع إلا على بيع مدفوع بالكامل"
     },
     "expiring": {

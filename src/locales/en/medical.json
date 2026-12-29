@@ -556,6 +556,7 @@
         "total": "{{count}} in stock",
         "expiryInvalid": "Enter the expiry as MM/YY",
         "batchMissing": "Enter the batch",
+        "tooMany": "A batch holds up to {{max}} packs",
         "mrp": "MRP",
         "qtyUnits": "Units"
       },
@@ -620,6 +621,7 @@
         "enterRate": "Enter the purchase rate",
         "addLine": "Add at least one item",
         "tooManyLines": "A purchase takes up to {{max}} items",
+        "tooManyPacks": "Up to {{max}} packs of a medicine, free ones included",
         "peek_one": "{{count}} medicine · {{amount}}",
         "peek_other": "{{count}} medicines · {{amount}}",
         "quickLine": "Type medicine, qty, free, rate · e.g. azel 20 +2 @180",
@@ -640,6 +642,7 @@
         "reorder": "Reorder low stock"
       },
       "rateFor": "Enter the rate for {{name}}",
+      "tooManyPacksFor": "{{name}}: up to {{max}} packs, free ones included",
       "rateForCount_one": "Enter the rate for {{count}} medicine",
       "rateForCount_other": "Enter the rate for {{count}} medicines",
       "pickSupplier": "Pick a supplier",
@@ -661,6 +664,7 @@
       "expiryPlaceholder": "MM/YY",
       "enterExpiry": "Enter the expiry",
       "tickArrived": "Tick what arrived",
+      "enterCame": "Enter how many packs came",
       "addUnexpected": "Add unexpected item",
       "enterQuantity": "Enter a quantity",
       "save": "Mark received",
@@ -670,6 +674,13 @@
       "overOrdered": "More than ordered — add the extra as an unexpected item",
       "ordered": "Ordered {{qty}}",
       "orderedWithFree": "Ordered {{qty}} + {{free}} free"
+    },
+    "pastExpiry": {
+      "title": "Is this right?",
+      "body": "This expiry month has already passed. Check the date on the pack before you save.",
+      "line": "{{name}} · expires {{expiry}}",
+      "confirm": "Yes, save it",
+      "change": "Change it"
     },
     "orderView": {
       "title": "Purchase order",
@@ -741,6 +752,10 @@
       "saveCredit": "Keep {{amount}} as store credit",
       "credited": "{{amount}} kept as store credit · stock added back",
       "creditedWrittenOff": "{{amount}} kept as store credit · stock written off",
+      "nothingToRefund": "Nothing to refund",
+      "saveFree": "Take back · nothing to refund",
+      "returnedFree": "Stock added back · nothing to refund",
+      "returnedFreeWrittenOff": "Stock written off · nothing to refund",
       "notPaid": "Collect the full bill first · only a sale paid in full takes a return"
     },
     "expiring": {

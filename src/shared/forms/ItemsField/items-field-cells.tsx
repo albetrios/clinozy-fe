@@ -276,6 +276,8 @@ export interface ItemsTextCellProps<
   maxLength?: number;
   /** Text starts at the inline start by default. */
   align?: 'start' | 'end';
+  /** The typed text in its own form once the cell is left ("06/2028" → "06/28"). */
+  tidy?: (text: string) => string;
   /** A message of the screen's own, over the field's validation. */
   error?: string;
   readOnly?: boolean;
@@ -290,6 +292,7 @@ export function ItemsTextCell<TForm extends FieldValues>({
   placeholder,
   maxLength,
   align = 'start',
+  tidy,
   error,
   readOnly,
 }: ItemsTextCellProps<TForm>) {
@@ -320,7 +323,11 @@ export function ItemsTextCell<TForm extends FieldValues>({
             stored.edit();
             onChange(event.target.value);
           }}
-          onBlur={onBlur}
+          onBlur={() => {
+            const tidied = tidy?.(String(value ?? ''));
+            if (tidied !== undefined && tidied !== value) onChange(tidied);
+            onBlur();
+          }}
           className={cn(CELL_INPUT_CLASS, align === 'end' && 'text-end')}
         />
       </CellMessage>

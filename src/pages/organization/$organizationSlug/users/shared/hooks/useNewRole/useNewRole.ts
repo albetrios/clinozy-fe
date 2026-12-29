@@ -4,6 +4,7 @@ import { nextCustomRoleName, nextCustomRoleTone } from '@/shared/api/app/access-
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useRoleDirectory } from '@/shared/hooks/useRoleDirectory/index.ts';
 import { useCreateRole } from '@/shared/hooks/useRoles/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { USERS_KEYS, USERS_NS } from '../../../users.constants.ts';
@@ -21,8 +22,9 @@ export function useNewRole(onCreated: (roleId: string) => void) {
   const access = useAppAccess();
   const directory = useRoleDirectory();
   const create = useCreateRole({ suppressSuccessToast: true });
+  const once = useSingleFlight();
 
-  return async () => {
+  const add = async () => {
     if (!(access.isResolved && access.canCode('role:create'))) {
       notify.info(t(USERS_KEYS.roles.locked.noAdd));
       return;
@@ -47,4 +49,6 @@ export function useNewRole(onCreated: (roleId: string) => void) {
       // The write raised its own error toast; nothing was selected.
     }
   };
+
+  return () => once('role', add);
 }

@@ -576,6 +576,7 @@
         "total": "{{count}} en existencia",
         "expiryInvalid": "Introduce la caducidad como MM/AA",
         "batchMissing": "Introduce el lote",
+        "tooMany": "Un lote admite hasta {{max}} envases",
         "mrp": "PVP",
         "qtyUnits": "Unid."
       },
@@ -640,6 +641,7 @@
         "enterRate": "Introduce la tarifa de compra",
         "addLine": "Añade al menos un artículo",
         "tooManyLines": "Una compra admite hasta {{max}} artículos",
+        "tooManyPacks": "Hasta {{max}} envases de un medicamento, incluidos los bonificados",
         "peek_one": "{{count}} medicamento · {{amount}}",
         "peek_many": "{{count}} medicamentos · {{amount}}",
         "peek_other": "{{count}} medicamentos · {{amount}}",
@@ -661,6 +663,7 @@
         "reorder": "Reponer existencias bajas"
       },
       "rateFor": "Introduce la tarifa de {{name}}",
+      "tooManyPacksFor": "{{name}}: hasta {{max}} envases, incluidos los bonificados",
       "rateForCount_one": "Introduce la tarifa de {{count}} medicamento",
       "rateForCount_many": "Introduce la tarifa de {{count}} medicamentos",
       "rateForCount_other": "Introduce la tarifa de {{count}} medicamentos",
@@ -683,6 +686,7 @@
       "expiryPlaceholder": "MM/AA",
       "enterExpiry": "Introduce la caducidad",
       "tickArrived": "Marca lo que llegó",
+      "enterCame": "Introduce cuántos envases llegaron",
       "addUnexpected": "Añadir artículo no previsto",
       "enterQuantity": "Introduce una cantidad",
       "save": "Marcar como recibido",
@@ -692,6 +696,13 @@
       "overOrdered": "Más de lo pedido: añade el exceso como artículo no esperado",
       "ordered": "Pedido {{qty}}",
       "orderedWithFree": "Pedido {{qty}} + {{free}} gratis"
+    },
+    "pastExpiry": {
+      "title": "¿Es correcto?",
+      "body": "Este mes de caducidad ya ha pasado. Comprueba la fecha del envase antes de guardar.",
+      "line": "{{name}} · caduca {{expiry}}",
+      "confirm": "Sí, guardar",
+      "change": "Cambiarla"
     },
     "orderView": {
       "title": "Orden de compra",
@@ -764,6 +775,10 @@
       "saveCredit": "Guardar {{amount}} como crédito en tienda",
       "credited": "{{amount}} guardado como crédito en tienda · existencias repuestas",
       "creditedWrittenOff": "{{amount}} guardado como crédito en tienda · existencias dadas de baja",
+      "nothingToRefund": "Nada que reembolsar",
+      "saveFree": "Recibir de vuelta · nada que reembolsar",
+      "returnedFree": "Existencias repuestas · nada que reembolsar",
+      "returnedFreeWrittenOff": "Existencias dadas de baja · nada que reembolsar",
       "notPaid": "Cobra primero la factura completa · solo una venta pagada por completo admite devolución"
     },
     "expiring": {

@@ -67,6 +67,11 @@ The fetch client already attaches an `X-Idempotency-Key` per logical write, so t
 can collapse a retry — that is defence in depth for the network layer, **not** a substitute
 for this guard, which stops the second request being made at all.
 
+**A joined duplicate still runs its own `onSuccess`.** `useAppMutation` sends one request, but
+both calls then say "Saved" — two toasts, two Undos. A flow that writes and then toasts or moves on
+takes a lock first: `useSingleFlight` (`once(row.id, () => write.mutateAsync(…))`), or
+`useSaveAttempt` / `useDrawerSave` for a form.
+
 **Testing a double submit properly.** `fireEvent.click` flushes React between calls, so the
 disable lands and the test passes even with no guard. Dispatch both clicks inside one `act()`
 batch to reproduce the real window:

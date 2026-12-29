@@ -1,9 +1,15 @@
 import type { ReactNode } from 'react';
-import { useController, type UseFormReturn, useWatch } from 'react-hook-form';
+import {
+  useController,
+  type UseFormReturn,
+  useFormState,
+  useWatch,
+} from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
+import { BATCH_PACKS_MAX } from '@/shared/api/app/medicines-contracts.ts';
 import { GST_PERCENT_VALUES } from '@/shared/api/app/offerings-contracts.ts';
 import { SECTION_TONES, TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
@@ -33,8 +39,10 @@ import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { Check, X } from '@/shared/icons/index.ts';
 
 import { MEDICAL_KEYS } from '../../../medical.constants.ts';
+import { ExpiryCell } from '../../../shared/components/ExpiryCell/index.ts';
 import { useReceivePurchaseOrder } from '../../../shared/hooks/useMedicalFlows/index.ts';
 import type { OpenMedicalChild } from '../../../shared/hooks/useMedicalStack/index.ts';
+import { usePastExpiryQuestion } from '../../../shared/hooks/usePastExpiryQuestion/index.ts';
 import type { PurchaseOrderRow } from '../../../shared/medical-contracts.ts';
 import { useMedicalDrawerAccess } from '../../../shared/medical-drawer-form.ts';
 import {
@@ -43,17 +51,20 @@ import {
   MEDICAL_DRAWERS_NS,
 } from '../../../shared/medical-drawers.constants.ts';
 import {
+  packsMessage,
   rateMessage,
   useMedicineOptions,
 } from '../PurchaseOrderDrawer/order-medicine.ts';
 import { OrderMedicineCell } from '../PurchaseOrderDrawer/OrderMedicineCell.tsx';
 import { lineAtGst, ORDER_NOTE_MAX } from '../PurchaseOrderDrawer/purchase-order-form.ts';
 import {
-  anyArrived,
+  emptyLines,
   emptyUnexpectedLine,
   expiryProblems,
+  nothingArrived,
   orderGstInclusive,
   overOrderedLines,
+  pastExpiryLines,
   pickedMedicineOf,
   type ReceiveFormValues,
   receiveInputOf,
@@ -389,10 +400,9 @@ function useColumns({
       header: t(K.expiry),
       track: tracks.expiry,
       cell: (row) => (
-        <ItemsTextCell
+        <ExpiryCell
           {...row.bind('expiry')}
           placeholder={t(K.expiryPlaceholder)}
-          maxLength={5}
           readOnly={locked(row)}
         />
       ),
@@ -401,30 +411,35 @@ function useColumns({
 }
 
 /**
- * Mark received — each arrived line's expiry first: an empty one is red with
- * "Enter the expiry", one not "MM/YY" with "Enter the expiry as MM/YY"
+ * Mark received — something must have come: nothing ticked says "Tick what
+ * arrived", ticks with no pack at all "Enter how many packs came". Then each
+ * arrived line's expiry: an empty one is red with "Enter the expiry", one that
+ * is no month with "Enter the expiry as MM/YY"
  * (AMBER: the prototype invents "12/27"); then an unexpected line's count
- * ("Enter a quantity") and rate ("Enter the rate for Epriva Tab", as the
- * purchase order asks); nothing ticked says "Tick what arrived". An order
- * changed since it was read is refused, and the toast offers "Reload".
+ * ("Enter a quantity"; at most 9999 packs, free ones included) and rate ("Enter
+ * the rate for Epriva Tab", as the purchase order asks). An expiry month already
+ * past asks "Is this right?" before anything is sent. An order changed since it was
+ * read is refused, and the toast offers "Reload".
  */
 function useReceiveSave(
   { form, order, reload, noteRefusal }: ReturnType<typeof useReceiveForm>,
   onClose: () => void,
 ) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  const { ask, question } = usePastExpiryQuestion();
   const receive = useReceivePurchaseOrder({
     oneRecord: true,
     notifyOnError: false,
     successMessage: t(K.saved),
   });
-  return useDrawerSave<ReceiveFormValues, PurchaseOrderRow>({
+  const drawerSave = useDrawerSave<ReceiveFormValues, PurchaseOrderRow>({
     form,
     fieldOrder: ['lines'],
     toastId: TOAST_ID,
     check: (current) => {
       form.clearErrors('lines');
-      if (!anyArrived(current.lines)) return { fields: [], message: t(K.tickArrived) };
+      const nothing = nothingArrived(current.lines);
+      if (nothing === 'unticked') return { fields: [], message: t(K.tickArrived) };
       const expiry = expiryProblems(current.lines);
       const unexpected = unexpectedProblems(current.lines);
       const expiryMessage = (problem: string) =>
@@ -436,25 +451,37 @@ function useReceiveSave(
         index: number,
         message: string,
       ) => form.setError(`lines.${index}.${field}`, { type: 'client', message });
+      if (nothing === 'noPacks') {
+        const message = t(K.enterCame);
+        for (const index of emptyLines(current.lines)) flag('received', index, message);
+        return { fields: [], message };
+      }
       const over = overOrderedLines(current.lines);
       for (const index of over) flag('received', index, t(K.overOrdered));
       if (over.length) return { fields: [], message: t(K.overOrdered) };
       for (const { index, problem } of expiry)
         flag('expiry', index, expiryMessage(problem));
       for (const index of unexpected.qty) flag('qty', index, t(K.enterQuantity));
+      for (const index of unexpected.packs)
+        flag('qty', index, t(F.tooManyPacks, { max: BATCH_PACKS_MAX }));
       for (const index of unexpected.rate) flag('rate', index, t(F.enterRate));
-      const [first] = expiry;
-      if (first) return { fields: [], message: expiryMessage(first.problem) };
-      if (unexpected.qty.length) return { fields: [], message: t(K.enterQuantity) };
-      if (unexpected.rate.length) {
-        const names = unexpected.rate.map((index) => {
+      const namesOf = (indexes: readonly number[]) =>
+        indexes.map((index) => {
           const line = current.lines[index];
           return line ? receiveLineName(line) : undefined;
         });
-        return { fields: [], message: rateMessage(names, t) };
+      const [first] = expiry;
+      if (first) return { fields: [], message: expiryMessage(first.problem) };
+      if (unexpected.qty.length) return { fields: [], message: t(K.enterQuantity) };
+      if (unexpected.packs.length) {
+        return { fields: [], message: packsMessage(namesOf(unexpected.packs), t) };
+      }
+      if (unexpected.rate.length) {
+        return { fields: [], message: rateMessage(namesOf(unexpected.rate), t) };
       }
       return null;
     },
+    ask: (current, go) => ask(pastExpiryLines(current.lines), go),
     // One section: every field is in view.
     onField: () => undefined,
     onStale: reload,
@@ -471,6 +498,7 @@ function useReceiveSave(
     },
     onDone: () => onClose(),
   });
+  return { ...drawerSave, question };
 }
 
 /** One opening of the drawer on an Ordered order: it keeps the order it opened on until "Reload". */
@@ -490,7 +518,8 @@ function ReceiveSession({
   const session = useReceiveForm(opened, TOAST_ID);
   const { form, order } = session;
   const lines = useWatch({ control: form.control, name: 'lines' });
-  const { saveState, save } = useReceiveSave(session, onClose);
+  const { isDirty } = useFormState({ control: form.control });
+  const { saveState, save, question } = useReceiveSave(session, onClose);
   const columns = useColumns({
     form,
     readOnly,
@@ -509,49 +538,53 @@ function ReceiveSession({
     { id: 'total', label: total },
   ];
   return (
-    <RecordDrawer
-      open={open}
-      onClose={onClose}
-      title={t(K.title)}
-      tag={`#${order.seq}`}
-      sub={t(K.sub, { supplier: isolateText(order.supplier.name) })}
-      badges={badges}
-      content={CONTENT_PROFILE}
-      tone={SECTION_TONES.medical}
-      summary={total}
-      readOnly={readOnly}
-      saveLabel={t(K.save)}
-      onSave={() => void save()}
-      saveState={saveState}
-      testId={testId}
-    >
-      {/* One section, under its heading "Tick what arrived" (H:5388). */}
-      <DrawerFieldGrid title={t(K.section)}>
-        <ItemsField
-          control={form.control}
-          name="lines"
-          label={t(K.section)}
-          columns={columns}
-          newRow={() => emptyUnexpectedLine(orderGstInclusive(order))}
-          addLabel={t(K.addUnexpected)}
-          readOnly={readOnly}
-          removable={(line) => line.unexpected}
-          testId={`${testId}-lines`}
-        />
-        <DrawerField span="full" label={t(K.note)} htmlFor={`${testId}-note-input`}>
-          <DrawerTextarea
-            id={`${testId}-note-input`}
-            {...form.register('note')}
-            rows={2}
-            maxLength={ORDER_NOTE_MAX}
-            placeholder={t(F.notePlaceholder)}
-            autoComplete="off"
+    <>
+      <RecordDrawer
+        open={open}
+        onClose={onClose}
+        title={t(K.title)}
+        tag={`#${order.seq}`}
+        sub={t(K.sub, { supplier: isolateText(order.supplier.name) })}
+        badges={badges}
+        content={CONTENT_PROFILE}
+        tone={SECTION_TONES.medical}
+        summary={total}
+        readOnly={readOnly}
+        saveLabel={t(K.save)}
+        onSave={() => void save()}
+        saveState={saveState}
+        dirty={isDirty}
+        testId={testId}
+      >
+        {/* One section, under its heading "Tick what arrived" (H:5388). */}
+        <DrawerFieldGrid title={t(K.section)}>
+          <ItemsField
+            control={form.control}
+            name="lines"
+            label={t(K.section)}
+            columns={columns}
+            newRow={() => emptyUnexpectedLine(orderGstInclusive(order))}
+            addLabel={t(K.addUnexpected)}
             readOnly={readOnly}
-            data-testid={`${testId}-note`}
+            removable={(line) => line.unexpected}
+            testId={`${testId}-lines`}
           />
-        </DrawerField>
-      </DrawerFieldGrid>
-    </RecordDrawer>
+          <DrawerField span="full" label={t(K.note)} htmlFor={`${testId}-note-input`}>
+            <DrawerTextarea
+              id={`${testId}-note-input`}
+              {...form.register('note')}
+              rows={2}
+              maxLength={ORDER_NOTE_MAX}
+              placeholder={t(F.notePlaceholder)}
+              autoComplete="off"
+              readOnly={readOnly}
+              data-testid={`${testId}-note`}
+            />
+          </DrawerField>
+        </DrawerFieldGrid>
+      </RecordDrawer>
+      {question}
+    </>
   );
 }
 

@@ -1,7 +1,10 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-import type { MedicineRow } from '@/shared/api/app/medicines-contracts.ts';
+import {
+  BATCH_PACKS_MAX,
+  type MedicineRow,
+} from '@/shared/api/app/medicines-contracts.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
 import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
 import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
@@ -96,4 +99,19 @@ export function rateMessage(
   const [name] = names;
   if (names.length === 1 && name) return t(K.rateFor, { name });
   return t(K.rateForCount, { count: names.length });
+}
+
+/**
+ * "Vitamin D3: up to 9999 packs, free ones included" — or, for several medicines, the same with no
+ * name (bug 58).
+ */
+export function packsMessage(
+  names: readonly (string | undefined)[],
+  t: TFunction,
+): string {
+  const [name, ...others] = new Set(names);
+  if (name && others.length === 0) {
+    return t(K.tooManyPacksFor, { name, max: BATCH_PACKS_MAX });
+  }
+  return t(K.fields.tooManyPacks, { max: BATCH_PACKS_MAX });
 }

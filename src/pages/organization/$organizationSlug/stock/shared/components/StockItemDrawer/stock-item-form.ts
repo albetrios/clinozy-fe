@@ -7,7 +7,7 @@ import type {
 
 import type { StockItemRow } from '../../stock-contracts.ts';
 import type { StockItemInput } from '../../stock-records-contracts.ts';
-import { MILLI } from '../../stock-units.ts';
+import { balanceText, countedMilliOf, MILLI } from '../../stock-units.ts';
 
 /** The item form's values: text for the decimals, numbers for the steppers. */
 export interface StockItemFormValues {
@@ -92,7 +92,8 @@ export function itemFormOf(item: StockItemRow): StockItemFormValues {
     unit: item.unit,
     contents: item.sizePerUnit ? textFromNumber(item.sizePerUnit, MILLI) : '',
     measure: item.measureUnit ?? 'ml',
-    inStock: textFromNumber(item.qtyMilli, MILLI),
+    // A balance used up in its measure shows the three decimals the box takes.
+    inStock: item.qtyMilli === 0 ? '' : balanceText(item),
     usage: textFromNumber(item.usagePerWeekMilli, MILLI),
     minQty: item.minQty,
     maxQty: item.maxQty,
@@ -113,6 +114,6 @@ export function itemInputOf(values: StockItemFormValues): StockItemInput {
     maxQty: values.maxQty,
     usagePerWeekMilli: numberFromText(values.usage, MILLI),
     vendorId: values.vendorId,
-    qtyMilli: numberFromText(values.inStock, MILLI),
+    qtyMilli: countedMilliOf(values.inStock),
   };
 }

@@ -13,6 +13,7 @@ import {
   lineAtGst,
   lineMoney,
   linesMissingRate,
+  linesOverPacks,
   newOrderForm,
   ORDER_LINES_MAX,
   orderFormOf,
@@ -163,6 +164,26 @@ describe('the purchase order’s form (medical.md:254–267)', () => {
     expect(orderLinesProblem(many)).toBe('tooMany');
     expect(orderLinesProblem(many.slice(0, ORDER_LINES_MAX))).toBeNull();
     expect(orderLinesProblem([{ ...emptyOrderLine(), medicineId: 'a' }])).toBe('rate');
+  });
+
+  it('takes at most 9999 packs of a medicine, free ones and all its lines included (bug 58)', () => {
+    const packs = (medicineId: string, qty: number, free = 0) => ({
+      ...emptyOrderLine(),
+      medicineId,
+      qty,
+      free,
+      rate: 100,
+    });
+    expect(orderLinesProblem([packs('a', 9999)])).toBeNull();
+    expect(orderLinesProblem([packs('a', 9999, 1)])).toBe('packs');
+    expect(
+      linesOverPacks([packs('a', 5000), packs('b', 9999), packs('a', 4999)]),
+    ).toEqual([]);
+    expect(
+      linesOverPacks([packs('a', 5000), packs('b', 9999), packs('a', 5000)]),
+    ).toEqual([0, 2]);
+    const typed = (name: string) => packs(typedMedicineKey(name), 5000);
+    expect(linesOverPacks([typed('Zincovit'), typed('zincovit ')])).toEqual([0, 1]);
   });
 
   it('prices a medicine at the order’s supplier, else its best rate, else nothing — the API’s rupees as paise', () => {

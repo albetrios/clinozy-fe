@@ -21,6 +21,7 @@ import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { fsi, withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
+import { expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import {
   medicineRow,
   supplierCreditRow,
@@ -219,6 +220,41 @@ describe('ExpiringReturnDrawer (medical.md:297–309)', () => {
     expect(within(drawer).getByTestId(`${D}-credit`)).toHaveTextContent('₹1,320');
   });
 
+  it('sends back a whole batch of 10,000 tablets (bug 58)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    const vitamin = medicineRow({
+      ...UNCAP,
+      unitsPerPack: 100,
+      stock: 10_000,
+      batches: [{ ...UNCAP.batches[0]!, qty: 10_000 }],
+    });
+    renderMedicalDrawer(<ExpiringReturnDrawer medicine={vitamin} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    expect(within(drawer).getByTestId(`${D}-qty`)).toHaveValue('10000');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(vi.mocked(createSupplierCredit).mock.calls[0]?.[0].input.qty).toBe(10_000);
+  });
+
+  it('asks before a changed quantity is lost; as it opened, it closes at once (bug 61)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(<ExpiringReturnDrawer medicine={UNCAP} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const qty = within(drawer).getByTestId(`${D}-qty`);
+    const cancel = () => user.click(within(drawer).getByTestId(`${D}-dismiss`));
+    await user.clear(qty);
+    await user.type(qty, '2');
+    await expectAsksAndKeeps(user, cancel);
+    expect(qty).toHaveValue('2');
+    expect(onClose).not.toHaveBeenCalled();
+    await user.clear(qty);
+    await user.type(qty, '8');
+    await cancel();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
   it('prices a loose-selling medicine by its share of the pack, as the server does (MS18)', async () => {
     const user = setup();
     // A strip of 10 at ₹125.55: 60 units in stock, six of them ₹75.33.
@@ -400,6 +436,14 @@ describe('the credit is priced as the server prices it (fix-medicine-stock-retur
 });
 
 describe('stock with no price on file', () => {
+  it('asks before a typed price is lost', async () => {
+    const { user, part, onClose } = await openDrawer(fivePacks({ batchRate: 0 }));
+    await user.type(part('pack-price'), '200');
+    await expectAsksAndKeeps(user, () => user.click(part('dismiss')));
+    expect(part('pack-price')).toHaveValue('200');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('asks for a pack’s price, refuses without one, and credits what is typed', async () => {
     const { user, drawer, part, save, onClose } = await openDrawer(
       fivePacks({ batchRate: 0, prices: [AKSHAR_AT(0)], batchSupplierId: ANKUR_ID }),

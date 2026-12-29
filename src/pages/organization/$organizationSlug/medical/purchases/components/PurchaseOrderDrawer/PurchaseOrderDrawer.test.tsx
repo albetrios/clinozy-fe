@@ -260,6 +260,27 @@ describe('PurchaseOrderDrawer (medical.md:254–267)', () => {
   });
 
   // QA-04's pattern: an order with no medicine read "Complete" — and was sent for the API to refuse.
+  it('refuses a line of more than 9999 packs, free ones included, by name (bug 58)', async () => {
+    const user = setup();
+    renderMedicalDrawer(
+      <PurchaseOrderDrawer mode="edit" order={ORDERED} open onClose={vi.fn()} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    await user.click(within(drawer).getByTestId(`${D}-step-items-trigger`));
+    const qty = await within(drawer).findByTestId(`${D}-lines-qty`);
+    await user.clear(qty);
+    await user.type(qty, '9999');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    expect(notifyMock.warning).toHaveBeenLastCalledWith(
+      'Epriva Tab: up to 9999 packs, free ones included',
+    );
+    expect(updatePurchaseOrder).not.toHaveBeenCalled();
+    await user.clear(qty);
+    await user.type(qty, '9998');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(updatePurchaseOrder).toHaveBeenCalled());
+  });
+
   it('keeps Items flagged while no medicine is added — "Add at least one item", never done, never sent', async () => {
     const user = setup();
     renderMedicalDrawer(<PurchaseOrderDrawer mode="create" open onClose={vi.fn()} />);

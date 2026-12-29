@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { discardThrough, expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { CreateRoleDialog } from './CreateRoleDialog.tsx';
@@ -174,6 +175,20 @@ describe('CreateRoleDialog', () => {
         }),
       ),
     );
+  });
+
+  it('asks before a typed role is lost, and starts empty the next time (bug 61)', async () => {
+    const { user } = await open();
+    await user.type(screen.getByTestId('role-create-name'), 'Night desk');
+    const back = () => user.click(screen.getByTestId('role-create-dialog-dismiss'));
+    await expectAsksAndKeeps(user, back);
+    expect(screen.getByTestId('role-create-name')).toHaveValue('Night desk');
+    await discardThrough(user, back);
+    await waitFor(() =>
+      expect(screen.queryByTestId('role-create-dialog')).not.toBeInTheDocument(),
+    );
+    await user.click(screen.getByTestId('role-create-open'));
+    expect(await screen.findByTestId('role-create-name')).toHaveValue('');
   });
 
   // ── SET-10: pre-fill once, on the success transition ──────────────────────

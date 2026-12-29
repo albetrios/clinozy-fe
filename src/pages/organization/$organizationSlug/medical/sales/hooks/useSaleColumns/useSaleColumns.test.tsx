@@ -1,9 +1,46 @@
-import { renderHook } from '@testing-library/react';
+import { flexRender } from '@tanstack/react-table';
+import { render, renderHook, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { paidSaleRow, saleRow } from '@/tests/utils/medical-doubles.ts';
 
+import type { SaleRow } from '../../../shared/medical-contracts.ts';
 import { useSaleColumns } from './useSaleColumns.tsx';
+
+/** A paid sale a pack of which came back for `amount` rupees. */
+const returnedSale = (amount: number) =>
+  paidSaleRow({
+    status: 'returned',
+    returned: amount,
+    returns: [
+      {
+        id: 'msrt_back00000000000000000',
+        reason: 'unused',
+        refundMode: 'cash',
+        note: null,
+        amount,
+        creditNoteId: amount > 0 ? 'icn_back00000000000000000' : null,
+        pendingCreditId: null,
+        items: [
+          {
+            invoiceItemId: 'iitm_line00000000000000000',
+            qty: 1,
+            amount,
+            restocked: true,
+          },
+        ],
+        returnedById: null,
+        at: '2026-10-11T05:30:00.000Z',
+      },
+    ],
+  });
+
+/** The Status cell of one sale. */
+function StatusCell({ sale }: { sale: SaleRow }) {
+  const cell = useSaleColumns().find((column) => column.id === 'status')?.cell;
+  return <>{flexRender(cell, { row: { original: sale } } as never)}</>;
+}
 
 describe('useSaleColumns', () => {
   it('lays out the Sales columns with Margin hidden', () => {
@@ -36,34 +73,22 @@ describe('useSaleColumns', () => {
 
   it('reads Returned before Paid once something came back', () => {
     const { result } = renderHook(() => useSaleColumns());
-    const returned = paidSaleRow({
-      status: 'returned',
-      returned: 650,
-      returns: [
-        {
-          id: 'msrt_back00000000000000000',
-          reason: 'unused',
-          refundMode: 'cash',
-          note: null,
-          amount: 650,
-          creditNoteId: 'icn_back00000000000000000',
-          pendingCreditId: null,
-          items: [
-            {
-              invoiceItemId: 'iitm_line00000000000000000',
-              qty: 1,
-              amount: 650,
-              restocked: true,
-            },
-          ],
-          returnedById: null,
-          at: '2026-10-11T05:30:00.000Z',
-        },
-      ],
-    });
+    const returned = returnedSale(650);
     const status = result.current.find((column) => column.id === 'status');
     expect(status?.meta?.foldValue?.(returned)).toMatchObject({
       value: 'Returned, Paid',
     });
   });
+
+  it.each([
+    [650, '₹650 refunded'],
+    [0, 'Nothing to refund'],
+  ])(
+    'says what a return of ₹%i gave back on its Returned pill',
+    async (amount, words) => {
+      render(<StatusCell sale={returnedSale(amount)} />);
+      await userEvent.setup().hover(screen.getByText('Returned'));
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(words);
+    },
+  );
 });
