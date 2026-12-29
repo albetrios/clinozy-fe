@@ -5,10 +5,10 @@ import {
   ChatColumn,
   chatContactOfContact,
   type ChatHistoryTarget,
-  useChatContact,
 } from '@/shared/components/ChatColumn/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useContactActivityAccess } from '@/shared/hooks/useContactActivities/index.ts';
+import { useChatContact } from '@/shared/hooks/useContacts/index.ts';
 import { useLead } from '@/shared/hooks/useLeads/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 

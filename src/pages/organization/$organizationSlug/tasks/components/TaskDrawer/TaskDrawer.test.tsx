@@ -9,7 +9,7 @@ import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { deleteTask, restoreTask } from '@/shared/api/app/tasks-api.ts';
 import type { TaskDetail, TaskRow } from '@/shared/api/app/tasks-contracts.ts';
 import type { AppAccess } from '@/shared/hooks/useAppAccess/index.ts';
-import { useContact } from '@/shared/hooks/useContacts/index.ts';
+import { useChatContact } from '@/shared/hooks/useContacts/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import type * as NotifyModule from '@/shared/notify/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
@@ -75,7 +75,7 @@ vi.mock('@/shared/hooks/useTasks/index.ts', async (importOriginal) => ({
 }));
 vi.mock('@/shared/hooks/useContacts/index.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useContact: vi.fn(() => ({ data: undefined })),
+  useChatContact: vi.fn(),
 }));
 /** The chat column's own suites cover it: here, the person it is bound to and its send. */
 vi.mock('@/shared/components/ChatColumn/index.ts', async (importOriginal) => {
@@ -294,10 +294,12 @@ beforeEach(() => {
   viewport.tier = 'desktop';
   for (const mock of Object.values(notifyMock)) mock.mockReset();
   refreshAfterRules.mockReset();
-  vi.mocked(useContact).mockClear();
-  vi.mocked(useContact).mockReturnValue({ data: undefined } as ReturnType<
-    typeof useContact
-  >);
+  vi.mocked(useChatContact).mockClear();
+  vi.mocked(useChatContact).mockReturnValue({
+    contact: undefined,
+    isPending: false,
+    isOffWhatsApp: false,
+  });
   vi.mocked(deleteTask).mockReset();
   vi.mocked(restoreTask).mockReset();
   signInTestMember();
@@ -343,7 +345,7 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
     expect(chat).toHaveAttribute('data-can-send', 'true');
     // A rule's task is never deleted by hand.
     expect(screen.queryByTestId('task-drawer-delete')).toBeNull();
-    expect(useContact).toHaveBeenLastCalledWith(TEST_TASK_CONTACT_ID);
+    expect(useChatContact).toHaveBeenLastCalledWith(TEST_TASK_CONTACT_ID);
     expect(await axeForDialog(drawer)).toHaveNoViolations();
   });
 
@@ -547,30 +549,25 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
     expect(screen.queryByTestId('chat-column-stub')).toBeNull();
   });
 
-  // QA-07's pattern: a member who reads the stream but may not write it had a composer the server
-  // refused.
-  it('tells the chat the person’s details are on their way, read, or not readable (bug 22)', async () => {
-    const answer = (isFetched: boolean) =>
-      vi
-        .mocked(useContact)
-        .mockReturnValue({ data: undefined, isFetched } as ReturnType<typeof useContact>);
+  it('tells the chat while the person’s details are on their way (bug 22)', async () => {
+    const answer = (isPending: boolean) =>
+      vi.mocked(useChatContact).mockReturnValue({
+        contact: undefined,
+        isPending,
+        isOffWhatsApp: false,
+      });
     const pending = () =>
       screen.getByTestId('chat-column-stub').getAttribute('data-contact-pending');
-    answer(false);
+    answer(true);
     const { rerender } = await openDrawer(replyDetail());
     expect(pending()).toBe('true');
-    // The read failed.
-    answer(true);
-    rerender(replyDetail());
-    expect(pending()).toBe('false');
-    // A role without contact:read: nothing is asked, so nothing is on its way.
     answer(false);
-    member.codes = OWNER_CODES.filter((code) => code !== 'contact:read');
     rerender(replyDetail());
     expect(pending()).toBe('false');
-    expect(useContact).toHaveBeenLastCalledWith(undefined);
   });
 
+  // QA-07's pattern: a member who reads the stream but may not write it had a composer the server
+  // refused.
   it('reads the chat without a composer for a member who may not write it', async () => {
     member.codes = OWNER_CODES.filter((code) => code !== 'contact_activity:create');
     await openDrawer(replyDetail());

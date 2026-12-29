@@ -12,13 +12,13 @@ import {
   ChatColumn,
   chatContactOfContact,
   type ChatHistoryTarget,
-  useChatContact,
 } from '@/shared/components/ChatColumn/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
 import { useAppointmentSlotLabel } from '@/shared/hooks/useAppointments/index.ts';
 import { useContactActivityAccess } from '@/shared/hooks/useContactActivities/index.ts';
+import { useChatContact } from '@/shared/hooks/useContacts/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useViewportWidth } from '@/shared/hooks/useViewportWidth/index.ts';

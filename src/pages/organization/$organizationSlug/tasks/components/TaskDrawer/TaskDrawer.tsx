@@ -106,7 +106,6 @@ interface TaskDrawerGates {
   canDelete: boolean;
   /** The chat column reads the person's stream (`contact_activity:read`). */
   canChat: boolean;
-  canReadContact: boolean;
   canBook: boolean;
 }
 
@@ -120,7 +119,6 @@ function useTaskDrawerGates(row: TaskRow | undefined): TaskDrawerGates {
     canReassign: row ? taskReassignCodes(row).every(canCode) : false,
     canDelete: row !== undefined && row.kind !== 'rule' && canCode('task:delete'),
     canChat: canCode('contact_activity:read'),
-    canReadContact: canCode('contact:read'),
     canBook: canCode('appointment:create'),
   };
 }
@@ -164,7 +162,6 @@ function taskChatAside(
         <TaskDrawerChat
           person={person}
           lead={detail.source?.kind === 'lead' ? detail.source.lead : null}
-          canReadContact={gates.canReadContact}
           viewportWidth={viewportWidth}
           chatWidth={chatWidth}
           contactActions={contactActions}

@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   branches: [] as { id: string; reviewLink: string | null }[],
   mutate: vi.fn(),
   queue: { isPending: false, isError: false },
+  person: { isPending: false, isOffWhatsApp: false },
 }));
 
 vi.mock('lottie-web/build/player/lottie_light', () => ({
@@ -33,6 +34,9 @@ vi.mock('@/shared/hooks/useFeedback/index.ts', () => ({
 }));
 vi.mock('@/shared/hooks/useBranches/index.ts', () => ({
   useBranches: () => ({ openBranches: state.branches }),
+}));
+vi.mock('@/shared/hooks/useContacts/index.ts', () => ({
+  useChatContact: () => state.person,
 }));
 vi.mock('@/shared/hooks/useThread/index.ts', () => ({
   useQueueContactMessage: () => ({ mutate: state.mutate, ...state.queue }),
@@ -96,6 +100,7 @@ describe('PaymentReceived', () => {
     state.feedback = { isPending: false, isError: false, data: [] };
     state.branches = [{ id: BRANCH, reviewLink: LINK }];
     state.mutate.mockReset();
+    state.person = { isPending: false, isOffWhatsApp: false };
     state.queue = { isPending: false, isError: false };
     useOrganizationStore.setState({ organizationSlug: 'ojas' });
   });
@@ -153,6 +158,17 @@ describe('PaymentReceived', () => {
       'href',
       expect.stringContaining('/patients/pat_bhooshan000000000000/reviews/create'),
     );
+  });
+
+  it('offers no WhatsApp to a patient known not to be on it, and holds it until known (bug 22)', async () => {
+    state.person = { isPending: true, isOffWhatsApp: false };
+    const waiting = show();
+    expect(await screen.findByTestId('payment-received-send')).toBeDisabled();
+    waiting.unmount();
+    state.person = { isPending: false, isOffWhatsApp: true };
+    show();
+    expect(await screen.findByTestId('payment-received-log')).toBeInTheDocument();
+    expect(screen.queryByTestId('payment-received-send')).not.toBeInTheDocument();
   });
 
   it('reads "Queued in …’s chat" once the message is in the outbox', async () => {
