@@ -344,6 +344,20 @@ describe('auth/service', () => {
       expect(told).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      ['in another tab', () => handleCrossTabLogout()],
+      ['here', () => forceLogout({ reason: 'logout' })],
+    ])(
+      'keeps Google from signing back in when a sign-out %s follows a dead session',
+      (_where, signOut) => {
+        sessionStorage.clear();
+        forceLogout();
+        expect(shouldAttemptAutoGoogleSignIn()).toBe(true);
+        signOut();
+        expect(shouldAttemptAutoGoogleSignIn()).toBe(false);
+      },
+    );
+
     it('signs nobody in again: the page being left refreshes no token', async () => {
       forceLogout();
       fetchMock.mockClear();

@@ -276,27 +276,27 @@ export type SessionEndReason =
  * dialog, the absolute session cap — must go through {@link logout}.
  */
 export function forceLogout(opts: { reason?: SessionEndReason } = {}): void {
-  if (isLeavingForLogin) return;
   const reason = opts.reason ?? 'force_logout';
-  captureAnalyticsEvent(ANALYTICS_EVENTS.sessionEnded, { reason });
   // A deliberate end must not be undone by the login screen: with auto-Google
   // on, `/login` would start OAuth by itself and a live Google session signs
   // the user back in without a single click. A dead session (`force_logout`)
   // keeps the convenience — nobody asked to leave.
   if (reason !== 'force_logout') skipAutoGoogleSignIn();
+  if (isLeavingForLogin) return;
+  captureAnalyticsEvent(ANALYTICS_EVENTS.sessionEnded, { reason });
   endSessionOffScreen();
   broadcastLogout();
   leaveForLogin(reason);
 }
 
 export function handleCrossTabLogout(): void {
-  const isOnLogin = window.location.pathname === AUTH_ROUTES.LOGIN;
-  if (isLeavingForLogin && !isOnLogin) return;
-  captureAnalyticsEvent(ANALYTICS_EVENTS.sessionEnded, { reason: 'cross_tab' });
   // The broadcast does not say WHY the other tab ended the session, so assume
   // the case that must not be undone: a sibling that auto-started Google here
   // would sign the user back in behind the tab they just signed out of.
   skipAutoGoogleSignIn();
+  const isOnLogin = window.location.pathname === AUTH_ROUTES.LOGIN;
+  if (isLeavingForLogin && !isOnLogin) return;
+  captureAnalyticsEvent(ANALYTICS_EVENTS.sessionEnded, { reason: 'cross_tab' });
   if (isOnLogin) {
     // Already on the login screen: nothing on it shows the session, and no page load follows.
     clearLocalAuthState();
