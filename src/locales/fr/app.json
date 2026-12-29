@@ -1676,6 +1676,7 @@
       "checking": "Vérification de votre paiement…",
       "unavailable": "Impossible d’ouvrir l’étape de paiement.",
       "gone": "Ce paiement ne peut plus être finalisé. Choisissez de nouveau une offre.",
+      "drop": "Abandonner cette offre",
       "payRefused": "{{card}} a été refusée.",
       "alreadyPaid": "Cette offre est déjà payée."
     },
@@ -1699,6 +1700,7 @@
       "seatWarning": "{{used}} sièges sont occupés, invitations en attente comprises, et {{name}} en comprend {{seats}}. Jusqu’à {{excess}} des membres arrivés le plus récemment, jamais les propriétaires, seront suspendus jusqu’à ce que des sièges se libèrent.",
       "notPaidYet": "Pas encore payée",
       "whenUnpaid": "Tout de suite. L’offre {{name}} n’a jamais été payée, elle est donc abandonnée. Vous confirmez ensuite le paiement du nouveau choix.",
+      "whenUnpaidNoPayment": "Tout de suite. L’offre {{name}} n’a jamais été payée, elle est donc abandonnée.",
       "whenUnpaidFree": "Tout de suite. L’offre {{name}} n’a jamais été payée : rien n’est débité et l’espace de travail reste sur Free."
     },
     "payment": {

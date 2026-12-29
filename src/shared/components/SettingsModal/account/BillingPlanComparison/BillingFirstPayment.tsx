@@ -66,16 +66,22 @@ export interface BillingFirstPaymentProps {
   planName: string;
   /** "Try again", when the payment step could not be opened. */
   onRetry: () => void;
+  /** Drops the plan, for a reader who may; the payment form carries its own Cancel. */
+  onDrop?: () => void;
+  dropping?: boolean;
 }
 
 /**
  * How the first payment of a chosen plan stands, in the notice's place: being checked, still to be
- * paid, received or processed (the plan then turns on by itself), or why it cannot be paid here.
+ * paid, received or processed (the plan then turns on by itself), or why it cannot be paid here —
+ * and then the plan can be dropped from this line, as there is no form to cancel.
  */
 export function BillingFirstPayment({
   state,
   planName,
   onRetry,
+  onDrop,
+  dropping = false,
 }: BillingFirstPaymentProps) {
   const { t } = useTranslation(BILLING_PLAN_NS);
   const { t: tErrors } = useTranslation(ERRORS_NS);
@@ -90,12 +96,13 @@ export function BillingFirstPayment({
     form: NOTICE_KEYS.incomplete,
     none: NOTICE_KEYS.incomplete,
   }[state];
+  const canDrop = onDrop && !checking && state !== 'form';
   const Icon = checking ? Clock : TriangleAlert;
   return (
     <div
       role={checking ? 'status' : undefined}
       className={cn(
-        'flex min-h-12 items-center gap-3 rounded-xl border px-4 py-2.5',
+        'flex min-h-12 flex-wrap items-center gap-3 rounded-xl border px-4 py-2.5',
         checking ? 'bg-muted/30' : TONE_CLASSES.butter.surface,
       )}
       data-testid="billing-notice"
@@ -103,7 +110,7 @@ export function BillingFirstPayment({
       data-state={state}
     >
       <Icon aria-hidden className="size-4 shrink-0 opacity-70" />
-      <p className="text-detail min-w-0 flex-1 text-pretty">{t(line)}</p>
+      <p className="text-detail min-w-40 flex-1 text-pretty">{t(line)}</p>
       {state === 'unavailable' ? (
         <Button
           variant="outline"
@@ -113,6 +120,18 @@ export function BillingFirstPayment({
           data-testid="billing-payment-retry"
         >
           {tErrors(ERRORS_KEYS.frontend.query.retry)}
+        </Button>
+      ) : null}
+      {canDrop ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          isLoading={dropping}
+          onClick={onDrop}
+          data-testid="billing-drop-plan"
+        >
+          {t(NOTICE_KEYS.drop)}
         </Button>
       ) : null}
     </div>

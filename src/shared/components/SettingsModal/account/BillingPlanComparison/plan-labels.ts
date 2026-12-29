@@ -107,7 +107,8 @@ export function subscriptionStatusTone(status: BillingSubscription['status']): P
 }
 
 /**
- * The confirm's title, which its button repeats: "Choose <plan>" with no plan at all, "Upgrade
+ * The confirm's title, which its button repeats: "Choose <plan>" with no plan at all (or the same
+ * one again), "Upgrade
  * to <plan>" for a dearer one (Free included as the start), "Switch to yearly" for the same plan
  * on the other cycle, else "Switch to <plan>".
  */
@@ -115,6 +116,7 @@ export function planChangeTitle({
   target,
   current,
   upgrade,
+  again,
   billingCycle,
   tPlan,
   tSettings,
@@ -122,11 +124,13 @@ export function planChangeTitle({
   target: BillingPlan;
   current: BillingPlan | null;
   upgrade: boolean;
+  /** The plan and the cycle already chosen, started afresh. */
+  again: boolean;
   billingCycle: BillingCycle;
   tPlan: TFunction;
   tSettings: TFunction;
 }): string {
-  if (!current) return tSettings(BILLING_KEYS.choose, { name: target.name });
+  if (!current || again) return tSettings(BILLING_KEYS.choose, { name: target.name });
   if (target.id === current.id) return cycleMoveLabel(billingCycle, tPlan);
   if (upgrade) return tPlan(BILLING_PLAN_KEYS.upgradeTo, { name: target.name });
   return tSettings(BILLING_KEYS.switchTo, { name: target.name });
@@ -154,7 +158,12 @@ export function planChangeWhen({
   t: TFunction;
 }): string {
   if (kind === 'dropUnpaid') return t(CONFIRM_KEYS.whenUnpaidFree, { name: currentName });
-  if (kind === 'replaceUnpaid') return t(CONFIRM_KEYS.whenUnpaid, { name: currentName });
+  if (kind === 'replaceUnpaid') {
+    const key = paymentsEnabled
+      ? CONFIRM_KEYS.whenUnpaid
+      : CONFIRM_KEYS.whenUnpaidNoPayment;
+    return t(key, { name: currentName });
+  }
   if (kind === 'toFree')
     return t(CONFIRM_KEYS.whenFree, { name: currentName, date: endDate });
   if (kind === 'first') {

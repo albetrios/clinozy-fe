@@ -206,6 +206,14 @@ describe('billing-api', () => {
     });
   });
 
+  it('still opens the payment on a server that does not say payment_received yet', async () => {
+    getMock.mockResolvedValue({ data: { client_secret: 'pi_secret' } });
+    await expect(getSubscriptionPaymentSetup(SUB_ID)).resolves.toEqual({
+      clientSecret: 'pi_secret',
+      paymentReceived: false,
+    });
+  });
+
   it('reads payment setup client_secret', async () => {
     getMock.mockResolvedValue({
       data: { client_secret: 'pi_secret', payment_received: false },

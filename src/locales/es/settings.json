@@ -495,6 +495,7 @@
         "cardEnding": "{{brand}} terminada en {{last4}}",
         "newCard": "La nueva tarjeta",
         "paysPlan": "{{card}} está guardada y pagará tu plan. Pulsa «Pagar ahora» para pagar enseguida.",
+        "saved": "Tu tarjeta está guardada.",
         "savedNotDefault": "{{card}} está guardada, pero no pudimos asignarla para pagar tu plan.",
         "savedPickDefault": "Tu tarjeta está guardada. Pulsa «Hacer predeterminada» a su lado para pagar tu plan con ella."
       },

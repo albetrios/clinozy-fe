@@ -1654,6 +1654,7 @@
       "checking": "Ihre Zahlung wird geprüft…",
       "unavailable": "Der Zahlungsschritt konnte nicht geöffnet werden.",
       "gone": "Diese Zahlung kann nicht mehr abgeschlossen werden. Wählen Sie erneut einen Tarif.",
+      "drop": "Diesen Tarif verwerfen",
       "payRefused": "{{card}} wurde abgelehnt.",
       "alreadyPaid": "Dieser Tarif ist bereits bezahlt."
     },
@@ -1677,6 +1678,7 @@
       "seatWarning": "{{used}} Plätze sind belegt, offene Einladungen eingerechnet, und {{name}} enthält {{seats}}. Bis zu {{excess}} der zuletzt beigetretenen Mitglieder, nie Inhaber, werden gesperrt, bis Plätze frei werden.",
       "notPaidYet": "Noch nicht bezahlt",
       "whenUnpaid": "Sofort. Der Tarif {{name}} wurde nie bezahlt und wird daher verworfen. Als Nächstes bestätigen Sie die Zahlung für die neue Auswahl.",
+      "whenUnpaidNoPayment": "Sofort. Der Tarif {{name}} wurde nie bezahlt und wird daher verworfen.",
       "whenUnpaidFree": "Sofort. Der Tarif {{name}} wurde nie bezahlt, daher wird nichts abgebucht und der Arbeitsbereich bleibt auf Free."
     },
     "payment": {

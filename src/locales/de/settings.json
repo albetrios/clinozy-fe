@@ -490,6 +490,7 @@
         "cardEnding": "{{brand}} mit Endziffern {{last4}}",
         "newCard": "Die neue Karte",
         "paysPlan": "{{card}} ist gespeichert und wird für Ihren Tarif verwendet. Klicken Sie auf „Jetzt bezahlen“, um sofort zu zahlen.",
+        "saved": "Ihre Karte ist gespeichert.",
         "savedNotDefault": "{{card}} ist gespeichert, konnte aber nicht für Ihren Tarif festgelegt werden.",
         "savedPickDefault": "Ihre Karte ist gespeichert. Klicken Sie daneben auf „Als Standard festlegen“, um Ihren Tarif damit zu bezahlen."
       },

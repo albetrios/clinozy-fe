@@ -495,6 +495,7 @@
         "cardEnding": "{{brand}} com final {{last4}}",
         "newCard": "O novo cartão",
         "paysPlan": "{{card}} está salvo e pagará seu plano. Toque em “Pagar agora” para pagar já.",
+        "saved": "Seu cartão está salvo.",
         "savedNotDefault": "{{card}} está salvo, mas não foi possível defini-lo para pagar seu plano.",
         "savedPickDefault": "Seu cartão está salvo. Toque em “Tornar padrão” ao lado dele para pagar seu plano com ele."
       },

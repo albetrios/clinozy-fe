@@ -25,6 +25,7 @@ vi.mock('@/shared/components/StripePaymentForm/index.ts', () => ({
 
 vi.mock('@/shared/api/billing-api.ts', () => ({
   createPaymentMethodSetup: createPaymentMethodSetupMock,
+  listBillingPaymentMethods: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

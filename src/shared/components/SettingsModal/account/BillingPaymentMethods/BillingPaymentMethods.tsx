@@ -201,7 +201,8 @@ export function BillingPaymentMethods({
    * Reads the cards again after one was added, and puts it in charge of the plan where the plan has
    * nothing good to charge: with no default (Stripe never makes an added card the default by
    * itself), or while a payment is overdue — the card on file was refused, and a new one is what the
-   * page asked for. A plan in good order keeps its card. Nothing is charged here.
+   * page asked for. A plan in good order keeps its card — also when the list cannot be read, as
+   * nobody then knows that it has none. Nothing is charged here.
    *
    * @param cardId - The added card at Stripe; `null` when Stripe could not say which it was.
    */
@@ -209,16 +210,24 @@ export function BillingPaymentMethods({
     const queryKey = billingQueryKeys.paymentMethods(orgId);
     onPayingCardChange?.(true);
     try {
-      await queryClient.invalidateQueries({ queryKey });
-      // The card list on this page is read again by the line above, so the cache holds the answer.
-      const cards = queryClient.getQueryData<BillingPaymentMethod[]>(queryKey) ?? [];
-      const needsCard = overdue || !cards.some((card) => card.isDefault);
-      if (!needsCard) return;
+      // A read already out may have been answered before the card was saved: start over, never join it.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      const cards = await queryClient
+        .fetchQuery({
+          queryKey,
+          queryFn: billingApi.listBillingPaymentMethods,
+          staleTime: 0,
+        })
+        .catch(() => null);
+      if (!overdue) {
+        if (!cards) notify.success(t(METHOD_KEYS.saved), { id: ADD_METHOD_TOAST });
+        if (!cards || cards.some((card) => card.isDefault)) return;
+      }
       if (cardId === null) {
         notify.info(t(METHOD_KEYS.savedPickDefault), { id: ADD_METHOD_TOAST });
         return;
       }
-      const added = cards.find((card) => card.id === cardId);
+      const added = cards?.find((card) => card.id === cardId);
       const name = added ? cardEnding(added, t) : t(METHOD_KEYS.newCard);
       try {
         if (!added?.isDefault) await makeAddedDefault(cardId);

@@ -17,35 +17,40 @@ import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
  * The first payment and the unpaid plan through the real hooks and the real form: clinozy-be and
  * Stripe are the two mocks, each with a state the test moves.
  */
-const { api, stripe, toast, navigateMock, elementsSecrets } = vi.hoisted(() => ({
-  api: {
-    getActiveSubscription: vi.fn(),
-    listBillingPlans: vi.fn(),
-    listBillingInvoices: vi.fn(),
-    listBillingPaymentMethods: vi.fn(),
-    getSubscriptionPaymentSetup: vi.fn(),
-    changeSubscriptionPlan: vi.fn(),
-    createSubscription: vi.fn(),
-    cancelSubscription: vi.fn(),
-    retryOverduePayment: vi.fn(),
-    makeDefaultPaymentMethod: vi.fn(),
-    createPaymentMethodSetup: vi.fn(),
-  },
-  stripe: {
-    confirmPayment: vi.fn(),
-    confirmSetup: vi.fn(),
-    retrievePaymentIntent: vi.fn(),
-    retrieveSetupIntent: vi.fn(),
-  },
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
-  navigateMock: vi.fn(),
-  /** The client secrets a form was mounted with, in order. */
-  elementsSecrets: [] as string[],
-}));
+const { api, stripe, toast, navigateMock, elementsSecrets, paymentsOn } = vi.hoisted(
+  () => ({
+    api: {
+      getActiveSubscription: vi.fn(),
+      listBillingPlans: vi.fn(),
+      listBillingInvoices: vi.fn(),
+      listBillingPaymentMethods: vi.fn(),
+      getSubscriptionPaymentSetup: vi.fn(),
+      changeSubscriptionPlan: vi.fn(),
+      createSubscription: vi.fn(),
+      cancelSubscription: vi.fn(),
+      retryOverduePayment: vi.fn(),
+      makeDefaultPaymentMethod: vi.fn(),
+      createPaymentMethodSetup: vi.fn(),
+    },
+    stripe: {
+      confirmPayment: vi.fn(),
+      confirmSetup: vi.fn(),
+      retrievePaymentIntent: vi.fn(),
+      retrieveSetupIntent: vi.fn(),
+    },
+    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+    navigateMock: vi.fn(),
+    /** The client secrets a form was mounted with, in order. */
+    elementsSecrets: [] as string[],
+    paymentsOn: { current: true },
+  }),
+);
 
 vi.mock('@/shared/api/billing-api.ts', () => api);
 vi.mock('@/shared/notify/index.ts', () => ({ notify: toast }));
-vi.mock('@/shared/billing/stripe-config.ts', () => ({ isStripeEnabled: () => true }));
+vi.mock('@/shared/billing/stripe-config.ts', () => ({
+  isStripeEnabled: () => paymentsOn.current,
+}));
 vi.mock('@/shared/billing/load-stripe.ts', () => ({
   getStripePromise: async () => stripe,
 }));
@@ -134,6 +139,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers();
   elementsSecrets.length = 0;
+  paymentsOn.current = true;
   window.history.replaceState({}, '', '/');
   server = {
     sub: unpaid(),
@@ -510,7 +516,9 @@ describe('Billing — a plan that is not paid yet (bug 40)', () => {
     await press('plan-change-confirm-accept');
     expect(toast.error).toHaveBeenCalledOnce();
     expect(form()).not.toBeInTheDocument();
-    await press('plan-change-confirm-keep');
+    // The confirm was read for the plan that is gone: chosen again, it is read again.
+    expect(screen.queryByTestId('plan-change-confirm')).not.toBeInTheDocument();
+    await press('billing-adjust-plan');
     expect(screen.getByTestId('plan-current')).toBeInTheDocument();
     expect(screen.getByTestId('plan-pln_pro')).toBeEnabled();
   });
@@ -582,5 +590,180 @@ describe('Billing — a paid plan', () => {
     await press('plan-pln_free');
     await press('plan-change-confirm-accept');
     expect(api.cancelSubscription).toHaveBeenCalledExactlyOnceWith('sub_old');
+  });
+});
+
+/** The tab is looked at again. */
+async function focusTab() {
+  await act(async () => {
+    window.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(100);
+  });
+}
+
+describe('Billing — when the plan moves under the reader', () => {
+  async function openConfirm() {
+    await openPanel();
+    await press('billing-adjust-plan');
+    await press('plan-pln_pro');
+    expect(screen.getByTestId('plan-change-confirm')).toBeInTheDocument();
+  }
+  const closed = () => {
+    expect(screen.queryByTestId('plan-change-confirm')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('billing-plan-picker')).not.toBeInTheDocument();
+  };
+
+  it('a confirm for an unpaid plan closes with the payment, and never returns for the paid one', async () => {
+    await openConfirm();
+    server.setup = { clientSecret: null, paymentReceived: true };
+    await focusTab();
+    expect(status()).toBeInTheDocument();
+    closed();
+
+    server.sub = unpaid({ status: 'active' });
+    await pass(3_100);
+    expect(status()).not.toBeInTheDocument();
+    closed();
+  });
+
+  it('it closes as well when the plan is simply found paid', async () => {
+    await openConfirm();
+    server.sub = unpaid({ status: 'active' });
+    void client.invalidateQueries({ queryKey: billingQueryKeys.all });
+    await pass(100);
+    closed();
+    expect(api.changeSubscriptionPlan).not.toHaveBeenCalled();
+  });
+
+  it('a first plan is not sent as a change once somebody else has a plan paid', async () => {
+    server.sub = null;
+    await openConfirm();
+    server.sub = unpaid({ status: 'active' });
+    await press('plan-change-confirm-accept');
+    expect(api.changeSubscriptionPlan).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledOnce();
+    closed();
+  });
+
+  it.each([
+    ['processing', { clientSecret: 'pi_old', paymentReceived: false }],
+    ['received', { clientSecret: null, paymentReceived: true }],
+  ])(
+    'a payment known to be %s stays so while Stripe cannot say',
+    async (state, setup) => {
+      server.setup = setup;
+      server.intent = { status: 'processing' };
+      await openPanel();
+      expect(status()).toHaveAttribute('data-state', state);
+
+      // The bill reads as open again, and Stripe.js does not answer.
+      server.setup = { clientSecret: 'pi_old', paymentReceived: false };
+      stripe.retrievePaymentIntent.mockResolvedValue({
+        error: { type: 'api_connection_error' },
+      });
+      await focusTab();
+      await pass(3_200);
+      expect(status()).toHaveAttribute('data-state', state);
+      expect(form()).not.toBeInTheDocument();
+      const before = reads();
+      await pass(30_000);
+      expect(reads() - before).toBeGreaterThanOrEqual(9);
+    },
+  );
+
+  it('opens the form without Stripe’s word on a first read', async () => {
+    stripe.retrievePaymentIntent.mockRejectedValue(new Error('blocked'));
+    await openPanel();
+    expect(form()).toBeInTheDocument();
+  });
+
+  it('does not check for ever when an older read lands in between', async () => {
+    window.history.replaceState({}, '', '/x?redirect_status=succeeded');
+    server.setup = { clientSecret: null, paymentReceived: false };
+    let read = 0;
+    api.getActiveSubscription.mockImplementation(async () => {
+      read += 1;
+      const answer = unpaid(read > 2 ? { status: 'active' } : {});
+      if (read > 1) await new Promise((r) => setTimeout(r, read === 2 ? 300 : 500));
+      return answer;
+    });
+    await openPanel();
+    await pass(3_000);
+    expect(screen.getByTestId('billing-notice')).toHaveTextContent('Your plan renews on');
+  });
+});
+
+describe('Billing — an unpaid plan that cannot be paid as it stands', () => {
+  const deadEnds: [string, () => void][] = [
+    ['its bill is closed', () => (server.intent = { status: 'canceled' })],
+    [
+      'the payment step does not open',
+      () => api.getSubscriptionPaymentSetup.mockRejectedValue(new Error('down')),
+    ],
+    ['payments are off', () => (paymentsOn.current = false)],
+  ];
+
+  it.each(deadEnds)('can be dropped when %s', async (_label, arrange) => {
+    arrange();
+    api.cancelSubscription.mockImplementation(async () => {
+      server.sub = null;
+      return unpaid({ status: 'canceled' });
+    });
+    await openPanel();
+    await press('billing-drop-plan');
+    expect(api.cancelSubscription).toHaveBeenCalledExactlyOnceWith('sub_old', {
+      onlyIfUnpaid: true,
+    });
+    expect(screen.getByRole('heading', { name: 'Free plan' })).toBeInTheDocument();
+  });
+
+  it.each(deadEnds)('can be chosen again when %s', async (_label, arrange) => {
+    arrange();
+    api.changeSubscriptionPlan.mockImplementation(async () => server.sub);
+    await openPanel();
+    await press('billing-adjust-plan');
+    expect(screen.getByTestId('plan-pln_growth')).toHaveTextContent('Choose Growth');
+    await press('plan-pln_growth');
+    await press('plan-change-confirm-accept');
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledExactlyOnceWith({
+      subscriptionId: 'sub_old',
+      planId: 'pln_growth',
+      billingCycle: 'monthly',
+      onlyIfUnpaid: true,
+    });
+  });
+
+  it('offers a reader who may not manage billing neither', async () => {
+    server.intent = { status: 'canceled' };
+    useOrganizationStore.setState({ permissions: ['subscription:read'] });
+    await openPanel();
+    expect(screen.queryByTestId('billing-drop-plan')).not.toBeInTheDocument();
+  });
+
+  it('offers no second way out beside the payment form', async () => {
+    await openPanel();
+    expect(form()).toBeInTheDocument();
+    expect(screen.queryByTestId('billing-drop-plan')).not.toBeInTheDocument();
+  });
+});
+
+describe('Billing — switching clinic while a plan is being replaced', () => {
+  it('the answer lands in the clinic it was sent for', async () => {
+    const other = `org_${'b'.repeat(21)}`;
+    let answer: ((subscription: BillingSubscription) => void) | undefined;
+    api.changeSubscriptionPlan.mockReturnValue(new Promise((r) => (answer = r)));
+    await openPanel();
+    await press('billing-adjust-plan');
+    await press('plan-pln_pro');
+    await press('plan-change-confirm-accept');
+
+    const theirs = unpaid({ id: 'sub_theirs', status: 'active' });
+    server.sub = theirs;
+    client.setQueryData(billingQueryKeys.activeSubscription(other), theirs);
+    api.getActiveSubscription.mockReturnValue(new Promise(() => {}));
+    act(() => useOrganizationStore.setState({ organizationId: other }));
+    answer?.(unpaid({ id: 'sub_new', planId: 'pln_pro' }));
+    await pass(100);
+    expect(client.getQueryData(billingQueryKeys.activeSubscription(other))).toBe(theirs);
   });
 });

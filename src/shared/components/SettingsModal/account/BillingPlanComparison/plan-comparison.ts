@@ -371,12 +371,33 @@ function isStepUp(plan: BillingPlan, current: BillingPlan | null): boolean {
   return current !== null && plan.priceMonthly > current.priceMonthly;
 }
 
+/** The button of the plan that awaits its first payment; see {@link planCardAction}. */
+function chosenPlanAction({
+  plan,
+  subscription,
+  canManage,
+  billingCycle,
+  canChooseAgain,
+}: {
+  plan: BillingPlan;
+  subscription: BillingSubscription;
+  canManage: boolean;
+  billingCycle: BillingCycle;
+  canChooseAgain: boolean;
+}): PlanCardAction {
+  if (!canManage) return { kind: 'chosen' };
+  const cycle = cycleOf(plan, billingCycle);
+  if (cycle !== subscription.billingCycle) return { kind: 'cycle', cycle };
+  return canChooseAgain ? { kind: 'choose' } : { kind: 'chosen' };
+}
+
 /**
  * What `plan`'s button does for this workspace: the current plan is marked; a member who may not
  * manage billing gets nothing else; with no subscription a dearer plan than Free is an upgrade and
  * any other a choice; subscribed, Free is a switch (an end at period end — or "Free from" once
  * that is set), a dearer plan an upgrade, a cheaper one a switch. The plan that awaits its first
- * payment is marked as chosen on its own cycle, and can be moved to the other one.
+ * payment is marked as chosen on its own cycle, and can be moved to the other one; when it cannot
+ * be paid as it stands, it can be chosen again.
  */
 export function planCardAction({
   plan,
@@ -384,6 +405,7 @@ export function planCardAction({
   subscription,
   canManage,
   billingCycle,
+  canChooseAgain = false,
 }: {
   plan: BillingPlan;
   current: BillingPlan | null;
@@ -391,14 +413,14 @@ export function planCardAction({
   canManage: boolean;
   /** The cycle the cards are priced on. */
   billingCycle: BillingCycle;
+  /** The unpaid plan cannot be paid as it stands: choosing it again starts it afresh. */
+  canChooseAgain?: boolean;
 }): PlanCardAction {
   const unpaid = isUnpaidPlan(subscription);
   if (current?.id === plan.id) {
-    if (!unpaid) return { kind: 'current' };
-    const cycle = cycleOf(plan, billingCycle);
-    return canManage && cycle !== subscription?.billingCycle
-      ? { kind: 'cycle', cycle }
-      : { kind: 'chosen' };
+    return unpaid && subscription
+      ? chosenPlanAction({ plan, subscription, canManage, billingCycle, canChooseAgain })
+      : { kind: 'current' };
   }
   if (!canManage) return { kind: 'none' };
   if (subscription && isFreePlan(plan)) {

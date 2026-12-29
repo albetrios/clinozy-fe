@@ -1632,6 +1632,7 @@
       "checking": "正在确认您的付款…",
       "unavailable": "无法打开付款步骤。",
       "gone": "此付款已无法完成。请重新选择套餐。",
+      "drop": "取消此套餐",
       "payRefused": "{{card}} 被拒绝。",
       "alreadyPaid": "此套餐已付款。"
     },
@@ -1655,6 +1656,7 @@
       "seatWarning": "已占用 {{used}} 个席位（含待接受的邀请），{{name}} 包含 {{seats}} 个席位。最近加入的成员中最多 {{excess}} 名（不含所有者）将被暂停，直到有空余席位。",
       "notPaidYet": "尚未付款",
       "whenUnpaid": "立即生效。{{name}} 套餐从未付款，因此将被取消。下一步请为新的选择确认付款。",
+      "whenUnpaidNoPayment": "立即生效。{{name}} 套餐从未付款，因此将被取消。",
       "whenUnpaidFree": "立即生效。{{name}} 套餐从未付款，因此不会扣款，工作区将继续使用 Free。"
     },
     "payment": {

@@ -487,6 +487,7 @@
         "cardEnding": "尾号 {{last4}} 的 {{brand}}",
         "newCard": "新银行卡",
         "paysPlan": "{{card}} 已保存，将用于支付您的套餐。点击“立即付款”可马上付款。",
+        "saved": "您的银行卡已保存。",
         "savedNotDefault": "{{card}} 已保存，但无法设为您套餐的付款卡。",
         "savedPickDefault": "您的银行卡已保存。点击旁边的“设为默认”，即可用它支付套餐。"
       },

@@ -495,6 +495,7 @@
         "cardEnding": "{{brand}} che termina con {{last4}}",
         "newCard": "La nuova carta",
         "paysPlan": "{{card}} è salvata e pagherà il tuo piano. Premi “Paga ora” per pagare subito.",
+        "saved": "La tua carta è salvata.",
         "savedNotDefault": "{{card}} è salvata, ma non è stato possibile impostarla per pagare il tuo piano.",
         "savedPickDefault": "La tua carta è salvata. Premi “Imposta come predefinita” accanto alla carta per pagare il piano con questa."
       },

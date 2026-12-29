@@ -47,6 +47,7 @@ import { notifyWriteError } from '@/shared/errors/errorHandler.ts';
 import { useBillingPaymentMethods } from '@/shared/hooks/useBillingPaymentMethods/index.ts';
 import { useCan } from '@/shared/hooks/useCan/index.ts';
 import {
+  type FirstPayment,
   isPaymentReceivedRefusal,
   useBillingPlans,
   useCancelSubscription,
@@ -68,6 +69,24 @@ const PLAN_ACTIVE_TOAST = 'billing-plan-active';
 function isOverdue(sub: BillingSubscription | null): boolean {
   return sub?.status === 'past_due' || sub?.status === 'unpaid';
 }
+
+/**
+ * What the reader was choosing on: the subscription, whether it was paid, and whether its payment
+ * was under way. The words of the picker and its confirm hold for exactly this, so both close when
+ * it changes, and a move is sent for what was read — never for what the plan became meanwhile.
+ */
+interface ChoiceBasis {
+  subscriptionId: string | null;
+  unpaid: boolean;
+  paymentUnderWay: boolean;
+}
+
+/** The payment cannot be made as it stands, so the same plan can be chosen again. */
+const DEAD_END_STATES: ReadonlySet<FirstPayment['state']> = new Set([
+  'gone',
+  'unavailable',
+  'none',
+]);
 
 /** The segmented track's classes (the room tabs', H:1086): a 36px `muted` track of 28px segments. */
 const CYCLE_TRACK =
@@ -181,7 +200,10 @@ function usePlanMoves({
    * out to be paid. It runs from the confirm's button, where a rejection is an unhandled promise
    * and nothing else — no toast, no rollback, no clue.
    */
-  async function handlePlanSelect(plan: BillingPlan): Promise<boolean> {
+  async function handlePlanSelect(
+    plan: BillingPlan,
+    basis: ChoiceBasis,
+  ): Promise<boolean> {
     // A second plan cannot be chosen while the first switch is still running;
     // the ref-based guard in `useAppMutation` would silently join it to the
     // first, charging for a plan the user did not press.
@@ -192,7 +214,7 @@ function usePlanMoves({
         planId: plan.id,
         planName: plan.name,
         billingCycle: canPickCycle ? cycleOf(plan, billingCycle) : billingCycle,
-        ...(unpaid && { replacesUnpaid: true }),
+        ...((basis.unpaid || basis.subscriptionId === null) && { nothingPaid: true }),
       });
       setChosenCycle(null);
       return true;
@@ -224,9 +246,12 @@ function usePlanMoves({
     }
   }
 
-  function moveTo(target: BillingPlan): Promise<boolean> {
-    if (!(sub && isFreePlan(target))) return handlePlanSelect(target);
-    return unpaid ? dropUnpaidPlan(sub.id) : endPaidPlan(sub.id);
+  function moveTo(target: BillingPlan, basis: ChoiceBasis): Promise<boolean> {
+    const { subscriptionId } = basis;
+    if (subscriptionId === null || !isFreePlan(target)) {
+      return handlePlanSelect(target, basis);
+    }
+    return basis.unpaid ? dropUnpaidPlan(subscriptionId) : endPaidPlan(subscriptionId);
   }
 
   return {
@@ -239,6 +264,24 @@ function usePlanMoves({
     moveTo,
     dropUnpaidPlan,
   };
+}
+
+/** The plan picker over Settings (null: closed), and the plan whose confirm is open in it. */
+interface PlanChoiceOpen {
+  basis: ChoiceBasis;
+  confirmPlanId: string | null;
+}
+
+/** The picker and its confirm, open for as long as what they were opened on stands. */
+function usePlanChoice(now: ChoiceBasis) {
+  const [choice, setChoice] = useState<PlanChoiceOpen | null>(null);
+  const stands =
+    choice?.basis.subscriptionId === now.subscriptionId &&
+    choice.basis.unpaid === now.unpaid &&
+    choice.basis.paymentUnderWay === now.paymentUnderWay;
+  // Closed for good, not hidden: a confirm read for an unpaid plan must not come back for a paid one.
+  if (choice && !stands) setChoice(null);
+  return { choice: stands ? choice : null, setChoice };
 }
 
 interface BillingContentProps {
@@ -256,9 +299,6 @@ function BillingContent({ sub, plans }: BillingContentProps) {
     teamOrganizationOnly: true,
   });
   const unpaid = isUnpaidPlan(sub);
-  /** The plan picker over Settings, and the plan whose confirm is open (null: none). */
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [confirmPlanId, setConfirmPlanId] = useState<string | null>(null);
   /** The card the plan is charged to is being changed: "Pay now" would still try the old one. */
   const [cardChanging, setCardChanging] = useState(false);
 
@@ -291,9 +331,12 @@ function BillingContent({ sub, plans }: BillingContentProps) {
   const paymentUnderWay = payment.state === 'received' || payment.state === 'processing';
   const plan = usePlanMoves({ sub, planName, refreshPlan, settle });
   const canChangePlan = canManage && !paymentUnderWay;
-  const confirmTarget = paymentUnderWay
-    ? null
-    : (sorted.find((candidate) => candidate.id === confirmPlanId) ?? null);
+  const basis: ChoiceBasis = { subscriptionId: sub?.id ?? null, unpaid, paymentUnderWay };
+  const { choice, setChoice } = usePlanChoice(basis);
+  const confirmTarget =
+    sorted.find((candidate) => candidate.id === choice?.confirmPlanId) ?? null;
+  const setConfirmPlanId = (confirmPlanId: string | null) =>
+    setChoice((open) => open && { ...open, confirmPlanId });
 
   /**
    * Clear Stripe's return params through the router (not a raw `replaceState`), so
@@ -325,10 +368,8 @@ function BillingContent({ sub, plans }: BillingContentProps) {
 
   /** The confirm's button: the move, then — when it went through — back to Billing. */
   async function confirmPlanChange() {
-    if (!confirmTarget) return;
-    if (!(await plan.moveTo(confirmTarget))) return;
-    setConfirmPlanId(null);
-    setPickerOpen(false);
+    if (!(choice && confirmTarget)) return;
+    if (await plan.moveTo(confirmTarget, choice.basis)) setChoice(null);
   }
 
   return (
@@ -339,10 +380,16 @@ function BillingContent({ sub, plans }: BillingContentProps) {
         subscription={sub}
         canManage={canChangePlan}
         paymentUnderWay={paymentUnderWay || payment.state === 'checking'}
-        onOpenPlans={() => setPickerOpen(true)}
+        onOpenPlans={() => setChoice({ basis, confirmPlanId: null })}
       />
       {unpaid ? (
-        <BillingFirstPayment state={payment.state} planName={planName} onRetry={retry} />
+        <BillingFirstPayment
+          state={payment.state}
+          planName={planName}
+          onRetry={retry}
+          onDrop={canManage && sub ? () => void plan.dropUnpaidPlan(sub.id) : undefined}
+          dropping={plan.dropping}
+        />
       ) : (
         <BillingSubscriptionNotice
           subscription={sub}
@@ -399,12 +446,13 @@ function BillingContent({ sub, plans }: BillingContentProps) {
       ) : null}
 
       <BillingPlanPicker
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
+        open={choice !== null}
+        onClose={() => setChoice(null)}
         plans={plans}
         subscription={sub}
         canManage={canChangePlan}
         billingCycle={plan.billingCycle}
+        canChooseAgain={unpaid && DEAD_END_STATES.has(payment.state)}
         // The cycle is chosen only before a subscription is paid (change-plan keeps it then).
         cycleSwitch={
           canChangePlan && plan.canPickCycle ? (

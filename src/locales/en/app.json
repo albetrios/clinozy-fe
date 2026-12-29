@@ -1654,6 +1654,7 @@
       "checking": "Checking your payment…",
       "unavailable": "We couldn't open the payment step.",
       "gone": "This payment can no longer be completed. Choose a plan again.",
+      "drop": "Drop this plan",
       "payRefused": "{{card}} was declined.",
       "alreadyPaid": "This plan is already paid."
     },
@@ -1677,6 +1678,7 @@
       "seatWarning": "{{used}} seats are taken, pending invitations included, and {{name}} includes {{seats}}. Up to {{excess}} of the most recently joined members, never owners, will be suspended until seats free up.",
       "notPaidYet": "Not paid yet",
       "whenUnpaid": "Right away. The {{name}} plan was never paid, so it is dropped. You confirm the payment for the new choice next.",
+      "whenUnpaidNoPayment": "Right away. The {{name}} plan was never paid, so it is dropped.",
       "whenUnpaidFree": "Right away. The {{name}} plan was never paid, so nothing is charged and the workspace stays on Free."
     },
     "payment": {

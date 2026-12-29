@@ -49,7 +49,15 @@ async function readPaymentIntent(clientSecret: string) {
   }
 }
 
-/** Reads the subscription as it is now into the cache the Billing screen shows. */
+/** How often a read of the subscription starts over because another one landed meanwhile. */
+const SUBSCRIPTION_READ_TRIES = 3;
+
+/**
+ * Reads the subscription as it is now into the cache the Billing screen shows, and answers what that
+ * cache then holds — so nobody acts on a plan the screen does not show. An answer that landed in the
+ * meantime may be newer (a plan changed or dropped) or older (a read that started earlier), so the
+ * read starts over.
+ */
 async function readSubscriptionNow({
   queryClient,
   organizationId,
@@ -58,20 +66,43 @@ async function readSubscriptionNow({
   organizationId: string | null;
 }): Promise<BillingSubscription | null> {
   const queryKey = billingQueryKeys.activeSubscription(organizationId);
-  const before = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
-  const subscription = await billingApi.getActiveSubscription();
-  // A plan changed or dropped while this read was under way is newer than its answer.
-  if (queryClient.getQueryState(queryKey)?.dataUpdatedAt === before) {
-    queryClient.setQueryData(queryKey, subscription);
+  const landed = () => queryClient.getQueryState(queryKey)?.dataUpdateCount;
+  for (let left = SUBSCRIPTION_READ_TRIES; left > 0; left -= 1) {
+    const before = landed();
+    const subscription = await billingApi.getActiveSubscription();
+    if (landed() === before) {
+      queryClient.setQueryData(queryKey, subscription);
+      return subscription;
+    }
   }
-  return subscription;
+  return queryClient.getQueryData<BillingSubscription | null>(queryKey) ?? null;
+}
+
+/**
+ * What stays true when Stripe.js cannot say where the payment with this secret stands. Silence is
+ * not "still to be paid": a payment known to be in, on its way or closed stays so, and the form
+ * opens without Stripe's word only on a first read.
+ */
+function standingWithoutStripe(
+  known: FirstPaymentStanding | undefined,
+  clientSecret: string,
+): FirstPaymentStanding {
+  const kept =
+    known?.state === 'received' ||
+    known?.state === 'processing' ||
+    known?.state === 'gone' ||
+    (known?.state === 'form' && known.clientSecret === clientSecret);
+  return kept ? known : { state: 'form', clientSecret, refusal: null };
 }
 
 async function readFirstPayment({
   subscriptionId,
+  known,
   ...cache
 }: {
   subscriptionId: string;
+  /** The standing read last. */
+  known: FirstPaymentStanding | undefined;
   queryClient: QueryClient;
   organizationId: string | null;
 }): Promise<FirstPaymentStanding> {
@@ -80,9 +111,10 @@ async function readFirstPayment({
   if (paymentReceived) return { state: 'received' };
   if (clientSecret) {
     const intent = await readPaymentIntent(clientSecret);
+    if (!intent) return standingWithoutStripe(known, clientSecret);
     const outcome = paymentOutcomeOf(intent);
     if (!outcome) {
-      const refusal = intent?.last_payment_error?.message ?? null;
+      const refusal = intent.last_payment_error?.message ?? null;
       return { state: 'form', clientSecret, refusal };
     }
     if (outcome !== 'gone') return { state: outcome };
@@ -124,6 +156,7 @@ export function useFirstPayment({
     queryFn: () =>
       readFirstPayment({
         subscriptionId: awaitedId ?? '',
+        known: queryClient.getQueryData<FirstPaymentStanding>(queryKey),
         queryClient,
         organizationId,
       }),
@@ -195,8 +228,7 @@ export function useFirstPayment({
   const settle = async (outcome: PaymentOutcome) => {
     // An answer still under way was asked before this one was known.
     await queryClient.cancelQueries({ queryKey, exact: true });
-    const known: FirstPaymentStanding =
-      outcome === 'gone' ? { state: 'moved' } : { state: outcome };
+    const known: FirstPaymentStanding = { state: outcome };
     queryClient.setQueryData(queryKey, known);
     if (outcome === 'gone')
       await queryClient.invalidateQueries({ queryKey, exact: true });

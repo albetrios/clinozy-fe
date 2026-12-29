@@ -1676,6 +1676,7 @@
       "checking": "Verifica del pagamento in corso…",
       "unavailable": "Non è stato possibile aprire il passaggio di pagamento.",
       "gone": "Questo pagamento non può più essere completato. Scegli di nuovo un piano.",
+      "drop": "Annulla questo piano",
       "payRefused": "{{card}} è stata rifiutata.",
       "alreadyPaid": "Questo piano è già pagato."
     },
@@ -1699,6 +1700,7 @@
       "seatWarning": "Sono occupate {{used}} postazioni, inviti in attesa compresi, e {{name}} ne include {{seats}}. Fino a {{excess}} dei membri entrati più di recente, mai i proprietari, saranno sospesi finché non si liberano postazioni.",
       "notPaidYet": "Non ancora pagato",
       "whenUnpaid": "Subito. Il piano {{name}} non è mai stato pagato, quindi viene annullato. Poi confermi il pagamento per la nuova scelta.",
+      "whenUnpaidNoPayment": "Subito. Il piano {{name}} non è mai stato pagato, quindi viene annullato.",
       "whenUnpaidFree": "Subito. Il piano {{name}} non è mai stato pagato, quindi non viene addebitato nulla e lo spazio di lavoro resta su Free."
     },
     "payment": {

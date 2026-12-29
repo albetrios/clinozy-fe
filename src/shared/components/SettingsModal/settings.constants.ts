@@ -498,6 +498,7 @@ export const SETTINGS_KEYS = {
         cardEnding: 'panels.billing.paymentMethods.cardEnding',
         newCard: 'panels.billing.paymentMethods.newCard',
         paysPlan: 'panels.billing.paymentMethods.paysPlan',
+        saved: 'panels.billing.paymentMethods.saved',
         savedNotDefault: 'panels.billing.paymentMethods.savedNotDefault',
         savedPickDefault: 'panels.billing.paymentMethods.savedPickDefault',
       },

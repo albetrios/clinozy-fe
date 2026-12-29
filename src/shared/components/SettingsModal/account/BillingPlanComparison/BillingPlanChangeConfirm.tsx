@@ -368,6 +368,9 @@ export function BillingPlanChangeConfirm({
 
   const kind = planChangeKind({ target, subscription });
   const unpaid = kind === 'replaceUnpaid' || kind === 'dropUnpaid';
+  // The unpaid plan chosen once more: the same choice, only its payment starts afresh.
+  const again =
+    unpaid && target.id === current?.id && billingCycle === subscription?.billingCycle;
   // A plan never paid gave nothing: what the move changes is counted from the plan in force.
   const inForce = planInForce({ sorted, current, subscription });
   const upgrade = planDifference({ from: current, to: target }).direction === 'upgrade';
@@ -375,12 +378,13 @@ export function BillingPlanChangeConfirm({
     target,
     current,
     upgrade,
+    again,
     billingCycle,
     tPlan: t,
     tSettings,
   });
   const when = planChangeWhen({
-    kind,
+    kind: again ? 'first' : kind,
     currentName: current?.name ?? '',
     endDate: subscription ? formatDate(subscription.currentPeriodEnd, PLAN_DATE) : '',
     billedThroughProvider: Boolean(subscription?.provider),
@@ -407,9 +411,10 @@ export function BillingPlanChangeConfirm({
       footer={(layout) =>
         planChangeFooter(layout, {
           keepRef,
-          keepLabel: current
-            ? t(CONFIRM_KEYS.keep, { name: current.name })
-            : t(CONFIRM_KEYS.notNow),
+          keepLabel:
+            current && !again
+              ? t(CONFIRM_KEYS.keep, { name: current.name })
+              : t(CONFIRM_KEYS.notNow),
           acceptLabel: title,
           busy,
           onConfirm,

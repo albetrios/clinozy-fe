@@ -42,6 +42,8 @@ export interface BillingPlanComparisonProps {
   canManage: boolean;
   /** The cycle every card is priced on. */
   billingCycle: BillingCycle;
+  /** The unpaid plan cannot be paid as it stands, so it can be chosen again. */
+  canChooseAgain?: boolean;
   /** The plan whose move is in flight, if any — at most one at a time. */
   pendingPlanId: string | null;
   /** A card's button: opens the confirm for that plan. */
@@ -59,6 +61,7 @@ export function BillingPlanComparison({
   subscription,
   canManage,
   billingCycle,
+  canChooseAgain,
   pendingPlanId,
   onChoose,
 }: BillingPlanComparisonProps) {
@@ -91,6 +94,7 @@ export function BillingPlanComparison({
               subscription,
               canManage,
               billingCycle,
+              canChooseAgain,
             })}
             nextStepUp={next?.id === tier.plan.id}
             busy={pendingPlanId === tier.plan.id}

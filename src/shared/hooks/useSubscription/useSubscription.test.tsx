@@ -156,7 +156,7 @@ describe('useSelectBillingPlan', () => {
     getActiveSubscription.mockResolvedValue({ id: 'sub_1', status: 'incomplete' });
     changeSubscriptionPlan.mockResolvedValue({ id: 'sub_2', status: 'incomplete' });
     const { result } = renderHook(() => useSelectBillingPlan(), { wrapper });
-    result.current.mutate({ ...CHOICE, replacesUnpaid: true });
+    result.current.mutate({ ...CHOICE, nothingPaid: true });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(changeSubscriptionPlan).toHaveBeenCalledWith({
@@ -173,7 +173,7 @@ describe('useSelectBillingPlan', () => {
   it('sends nothing when the plan seen as unpaid turns out to be paid', async () => {
     getActiveSubscription.mockResolvedValue({ id: 'sub_1', status: 'active' });
     const { result } = renderHook(() => useSelectBillingPlan(), { wrapper });
-    const refused = result.current.mutateAsync({ ...CHOICE, replacesUnpaid: true });
+    const refused = result.current.mutateAsync({ ...CHOICE, nothingPaid: true });
 
     await expect(refused).rejects.toSatisfy(isPaymentReceivedRefusal);
     expect(changeSubscriptionPlan).not.toHaveBeenCalled();

@@ -124,6 +124,28 @@ describe('BillingPaymentMethods — changing the cards', () => {
     );
   });
 
+  it('shows the added card also when an older read of the list was still out', async () => {
+    const late: ((cards: BillingPaymentMethod[]) => void)[] = [];
+    const before = onFile;
+    api.listBillingPaymentMethods.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          late.push(resolve);
+        }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<BillingPaymentMethods canManage />);
+    await user.click(await screen.findByTestId('billing-add-payment-method'));
+    onFile = [...before, card('pm_new', '5555')];
+    await user.click(await screen.findByTestId('stripe-save'));
+    late[0]?.(before);
+
+    expect(
+      await screen.findByTestId('billing-payment-method-pm_new'),
+    ).toBeInTheDocument();
+    expect(api.makeDefaultPaymentMethod).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['takes the only card', [card('pm_1', '4242')], 1],
     [
@@ -154,6 +176,25 @@ describe('BillingPaymentMethods — changing the cards', () => {
     if (calls > 0) expect(api.makeDefaultPaymentMethod).toHaveBeenCalledWith('pm_1');
     window.history.replaceState({}, '', '/');
   });
+
+  it.each([
+    ['once it was read', false],
+    ['never read', true],
+  ])(
+    'keeps the default when the cards cannot be read again (%s)',
+    async (_label, never) => {
+      const user = userEvent.setup();
+      if (never) api.listBillingPaymentMethods.mockRejectedValue(new Error('down'));
+      renderWithProviders(<BillingPaymentMethods canManage />);
+      await user.click(await screen.findByTestId('billing-add-payment-method'));
+      api.listBillingPaymentMethods.mockRejectedValue(new Error('down'));
+      await user.click(await screen.findByTestId('stripe-save'));
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(toast.success.mock.calls[0]?.[0]).toBe('Your card is saved.');
+      expect(api.makeDefaultPaymentMethod).not.toHaveBeenCalled();
+    },
+  );
 
   describe('while a payment is overdue', () => {
     async function addCard(onPayingCardChange = vi.fn()) {

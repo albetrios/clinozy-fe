@@ -107,9 +107,10 @@ export const billingPaymentSetupWireSchema = z.object({
 /**
  * Validates the first payment of a subscription that awaits it: the secret to pay with, or — once
  * its bill is paid at Stripe while the status has not moved yet — `payment_received` and no secret.
+ * A server from before that field leaves it out: the payment can then still be made.
  */
 export const billingSubscriptionPaymentSetupWireSchema =
-  billingPaymentSetupWireSchema.extend({ payment_received: z.boolean() });
+  billingPaymentSetupWireSchema.extend({ payment_received: z.boolean().default(false) });
 
 /** A card by what its holder reads on it. */
 export type BillingCardName = Pick<BillingPaymentMethod, 'brand' | 'last4'>;

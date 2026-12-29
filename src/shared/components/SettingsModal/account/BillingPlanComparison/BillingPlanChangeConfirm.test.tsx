@@ -236,6 +236,30 @@ describe('BillingPlanChangeConfirm', () => {
       expect(screen.queryByTestId('plan-change-losses')).not.toBeInTheDocument();
     });
 
+    it('promises no payment step where payments are off', () => {
+      renderConfirm({
+        current: byId('pln_pro'),
+        subscription: unpaid,
+        paymentsEnabled: false,
+      });
+      expect(screen.getByTestId('plan-change-when').textContent).toBe(
+        'Right away. The Pro plan was never paid, so it is dropped.',
+      );
+    });
+
+    it('reads the same plan and cycle again as choosing it', () => {
+      renderConfirm({
+        target: byId('pln_pro'),
+        current: byId('pln_pro'),
+        subscription: unpaid,
+      });
+      expect(within(dialog()).getByRole('heading', { name: 'Choose Pro' })).toBeVisible();
+      expect(screen.getByTestId('plan-change-when')).toHaveTextContent(
+        'Right away — you confirm your payment method next.',
+      );
+      expect(screen.getByTestId('plan-change-confirm-keep')).toHaveTextContent('Not now');
+    });
+
     it('names the other cycle of the same plan', () => {
       renderConfirm({
         target: byId('pln_pro'),

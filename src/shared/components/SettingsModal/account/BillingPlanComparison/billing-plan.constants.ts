@@ -65,6 +65,7 @@ export const BILLING_PLAN_KEYS = {
     checking: 'billingPlans.notice.checking',
     unavailable: 'billingPlans.notice.unavailable',
     gone: 'billingPlans.notice.gone',
+    drop: 'billingPlans.notice.drop',
     payRefused: 'billingPlans.notice.payRefused',
     alreadyPaid: 'billingPlans.notice.alreadyPaid',
   },
@@ -99,6 +100,7 @@ export const BILLING_PLAN_KEYS = {
     seatWarning: 'billingPlans.confirm.seatWarning',
     notPaidYet: 'billingPlans.confirm.notPaidYet',
     whenUnpaid: 'billingPlans.confirm.whenUnpaid',
+    whenUnpaidNoPayment: 'billingPlans.confirm.whenUnpaidNoPayment',
     whenUnpaidFree: 'billingPlans.confirm.whenUnpaidFree',
   },
   compare: {

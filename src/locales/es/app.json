@@ -1676,6 +1676,7 @@
       "checking": "Comprobando tu pago…",
       "unavailable": "No pudimos abrir el paso de pago.",
       "gone": "Este pago ya no se puede completar. Elige un plan de nuevo.",
+      "drop": "Descartar este plan",
       "payRefused": "{{card}} fue rechazada.",
       "alreadyPaid": "Este plan ya está pagado."
     },
@@ -1699,6 +1700,7 @@
       "seatWarning": "Hay {{used}} asientos ocupados, contando las invitaciones pendientes, y {{name}} incluye {{seats}}. Hasta {{excess}} de los miembros que se unieron más recientemente, nunca los propietarios, quedarán suspendidos hasta que haya asientos libres.",
       "notPaidYet": "Aún sin pagar",
       "whenUnpaid": "De inmediato. El plan {{name}} nunca se pagó, así que se descarta. A continuación confirmas el pago de la nueva elección.",
+      "whenUnpaidNoPayment": "De inmediato. El plan {{name}} nunca se pagó, así que se descarta.",
       "whenUnpaidFree": "De inmediato. El plan {{name}} nunca se pagó, así que no se cobra nada y el espacio de trabajo sigue en Free."
     },
     "payment": {

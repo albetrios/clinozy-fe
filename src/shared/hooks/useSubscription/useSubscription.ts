@@ -97,6 +97,20 @@ export function useBillingPlans() {
   });
 }
 
+/**
+ * Puts a write's answer on the Billing screen at once, not with the next read: a replaced or dropped
+ * plan's payment form must not stay up. Called inside the write, whose clinic is the one it was sent
+ * for — a callback of the hook would already name the clinic switched to.
+ */
+function useShowSubscription() {
+  const orgId = useOrganizationStore((s) => s.organizationId);
+  const queryClient = useQueryClient();
+  return <T extends BillingSubscription | null>(subscription: T): T => {
+    queryClient.setQueryData(billingQueryKeys.activeSubscription(orgId), subscription);
+    return subscription;
+  };
+}
+
 /** A plan picked in the picker. */
 export interface PlanChoice {
   planId: string;
@@ -104,10 +118,10 @@ export interface PlanChoice {
   planName: string;
   billingCycle: BillingCycle;
   /**
-   * The confirm was read for a plan not paid yet. Once that one turns out to be paid, the same
-   * request would be a prorated change nobody agreed to, so it is not sent.
+   * The confirm was read with no paid plan: none at all, or one not paid yet. Once there is a paid
+   * one, the same request would be a prorated change nobody agreed to, so it is not sent.
    */
-  replacesUnpaid?: boolean;
+  nothingPaid?: boolean;
 }
 
 /**
@@ -117,20 +131,24 @@ export interface PlanChoice {
  */
 export function useSelectBillingPlan() {
   const orgId = useOrganizationStore((s) => s.organizationId);
-  const queryClient = useQueryClient();
+  const show = useShowSubscription();
   return useAppMutation({
-    mutationFn: async ({ planId, billingCycle, replacesUnpaid }: PlanChoice) => {
+    mutationFn: async ({ planId, billingCycle, nothingPaid }: PlanChoice) => {
       const existing = await billingApi.getActiveSubscription();
-      if (!existing) return billingApi.createSubscription({ planId, billingCycle });
+      if (!existing) {
+        return show(await billingApi.createSubscription({ planId, billingCycle }));
+      }
       const unpaid = existing.status === 'incomplete';
-      if (replacesUnpaid && !unpaid) {
+      if (nothingPaid && !unpaid) {
         throw new AppError('The plan is paid', 409, PAYMENT_RECEIVED_REASON);
       }
-      return billingApi.changeSubscriptionPlan({
-        subscriptionId: existing.id,
-        planId,
-        ...(unpaid && { billingCycle, onlyIfUnpaid: true }),
-      });
+      return show(
+        await billingApi.changeSubscriptionPlan({
+          subscriptionId: existing.id,
+          planId,
+          ...(unpaid && { billingCycle, onlyIfUnpaid: true }),
+        }),
+      );
     },
     invalidateKeys: planDecides(orgId),
     notifyOnError: false,
@@ -144,10 +162,6 @@ export function useSelectBillingPlan() {
             ns: ERRORS_NS,
             plan: planName,
           }),
-    // At once, not with the next read: the replaced plan's payment form must not stay up.
-    onSuccess: (subscription) => {
-      queryClient.setQueryData(billingQueryKeys.activeSubscription(orgId), subscription);
-    },
   });
 }
 
@@ -158,7 +172,7 @@ export function useSelectBillingPlan() {
  */
 export function useDropUnpaidPlan() {
   const orgId = useOrganizationStore((s) => s.organizationId);
-  const queryClient = useQueryClient();
+  const show = useShowSubscription();
   return useAppMutation({
     mutationFn: async ({
       subscriptionId,
@@ -168,14 +182,14 @@ export function useDropUnpaidPlan() {
     }) => {
       const existing = await billingApi.getActiveSubscription();
       // Somebody else dropped it already: what was asked for is done.
-      if (!existing) return null;
+      if (!existing) return show(null);
       if (existing.id === subscriptionId && existing.status !== 'incomplete') {
         throw new AppError('The plan is paid', 409, PAYMENT_RECEIVED_REASON);
       }
       const ended = await billingApi.cancelSubscription(subscriptionId, {
         onlyIfUnpaid: true,
       });
-      return ended.status === 'canceled' ? null : ended;
+      return show(ended.status === 'canceled' ? null : ended);
     },
     invalidateKeys: planDecides(orgId),
     notifyOnError: false,
@@ -187,9 +201,6 @@ export function useDropUnpaidPlan() {
             ns: BILLING_PLAN_NS,
             name: planName,
           }),
-    onSuccess: (left) => {
-      queryClient.setQueryData(billingQueryKeys.activeSubscription(orgId), left);
-    },
   });
 }
 
