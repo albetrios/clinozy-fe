@@ -435,7 +435,7 @@ describe('OnboardingPage', () => {
     expect(switchToOrganization).toHaveBeenCalledWith('org_other-tab');
   });
 
-  it('decides whether to create under a lock the other tabs share', async () => {
+  it('finishes under a lock the other tabs share, the list read inside it', async () => {
     const order: string[] = [];
     const request = vi.fn(async (name: string, work: () => Promise<unknown>) => {
       order.push(`lock ${name}`);
@@ -447,6 +447,10 @@ describe('OnboardingPage', () => {
       'navigator',
       Object.create(navigator, { locks: { value: { request } } }) as Navigator,
     );
+    fetchSummaries.mockImplementationOnce(async () => {
+      order.push('list');
+      return [];
+    });
     createOrganization.mockImplementation(async () => {
       order.push('create');
       return { ...teamOrg('acme'), id: 'org_new' };
@@ -461,7 +465,8 @@ describe('OnboardingPage', () => {
       vi.unstubAllGlobals();
     }
     expect(order).toEqual([
-      expect.stringMatching(/^lock .+-onboarding:create$/),
+      expect.stringMatching(/^lock .+-onboarding:finish$/),
+      'list',
       'create',
       'release',
     ]);

@@ -25,6 +25,7 @@ import {
   hasTurnstileFailed,
   peekTurnstileToken,
   requestTurnstileReset,
+  setTurnstileFailed,
   setTurnstileToken,
 } from './turnstile-token-store.ts';
 
@@ -50,6 +51,7 @@ describe('InvisibleTurnstile', () => {
   afterEach(() => {
     cleanup();
     envRef.captchaDisabled = false;
+    setTurnstileFailed(false);
     setTurnstileToken(undefined);
     setCaptchaSlot(null);
     delete window.turnstile;

@@ -2,7 +2,8 @@ import { API_BASE_PATH, API_ENDPOINTS, HTTP } from '@/core/config/constants.ts';
 import { platformConfig } from '@/core/config/env.ts';
 import { requestLanguage } from '@/lib/i18n/request-language.ts';
 import { authCaptchaHeaders } from '@/shared/auth/captcha/auth-captcha-headers.ts';
-import { settlePendingRevoke } from '@/shared/auth/service.ts';
+import { refreshAccessToken, settlePendingRevoke } from '@/shared/auth/service.ts';
+import { getAccessToken } from '@/shared/auth/token.ts';
 import type { AuthTokenResponse, AuthUser } from '@/shared/auth/types.ts';
 import { authUserSchema } from '@/shared/auth/types.ts';
 import { AppError } from '@/shared/errors/AppError.ts';
@@ -80,6 +81,36 @@ async function authFetch(
     throw new HttpError((error as Error).message, 0, path, rest.method ?? 'GET');
   } finally {
     clearTimeout(timeoutId);
+  }
+}
+
+/** How often a request may go out again because its token was replaced while it was on its way. */
+const MAX_TOKEN_REPLAYS = 2;
+
+/**
+ * {@link authFetch} as the signed-in person. clinozy-be keeps one live access token per session, so
+ * another tab's refresh retires the one this tab holds: a `401` renews it (the one shared refresh)
+ * and sends the request again, as `apiClient` does. A session that cannot be renewed answers with
+ * the `401` itself.
+ */
+async function authFetchSignedIn(
+  url: string,
+  init: RequestInit,
+  accessToken: string,
+): Promise<AuthAnswer> {
+  let token = accessToken;
+  for (let replay = 0; ; replay += 1) {
+    const answer = await authFetch(url, {
+      ...init,
+      headers: {
+        ...(init.headers as Record<string, string>),
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (answer.response.status !== 401 || replay === MAX_TOKEN_REPLAYS) return answer;
+    const renewed = await refreshAccessToken().then(getAccessToken, () => null);
+    if (renewed === null || renewed === token) return answer;
+    token = renewed;
   }
 }
 
@@ -257,11 +288,11 @@ export const authApi = {
     if (input.jobTitle !== undefined) {
       body.job_title = input.jobTitle;
     }
-    const { response, json } = await authFetch(`${authBase()}${API_ENDPOINTS.AUTH.ME}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const { response, json } = await authFetchSignedIn(
+      `${authBase()}${API_ENDPOINTS.AUTH.ME}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+      token,
+    );
     if (!response.ok) {
       throwOnNotOk(response, json, `Profile update failed (${response.status})`, 'PATCH');
     }
@@ -273,10 +304,11 @@ export const authApi = {
    * (`forceLogout`) — the refresh cookie/session is invalidated server-side.
    */
   deleteAccount: async (token: string): Promise<void> => {
-    const { response, json } = await authFetch(`${authBase()}${API_ENDPOINTS.AUTH.ME}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const { response, json } = await authFetchSignedIn(
+      `${authBase()}${API_ENDPOINTS.AUTH.ME}`,
+      { method: 'DELETE' },
+      token,
+    );
     if (!response.ok) {
       throwOnNotOk(
         response,
@@ -293,9 +325,10 @@ export const authApi = {
    * post-login resolver routes to the workspace instead of back into onboarding.
    */
   completeOnboarding: async (token: string): Promise<void> => {
-    const { response, json } = await authFetch(
+    const { response, json } = await authFetchSignedIn(
       `${authBase()}${API_ENDPOINTS.AUTH.ONBOARDING_COMPLETE}`,
-      { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
+      { method: 'POST' },
+      token,
     );
     if (!response.ok) {
       throwOnNotOk(response, json, `Could not complete onboarding (${response.status})`);

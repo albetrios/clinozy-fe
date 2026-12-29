@@ -11,10 +11,13 @@ const platformConfig = vi.hoisted(() => ({
 vi.mock('@/core/config/env.ts', () => ({ platformConfig }));
 
 // The sign-out a login screen's boot may still be finishing (see `settlePendingRevoke`).
-const { settlePendingRevoke } = vi.hoisted(() => ({
+const { settlePendingRevoke, refreshAccessToken, getAccessToken } = vi.hoisted(() => ({
   settlePendingRevoke: vi.fn(async () => undefined),
+  refreshAccessToken: vi.fn(async () => undefined),
+  getAccessToken: vi.fn<() => string | null>(() => null),
 }));
-vi.mock('@/shared/auth/service.ts', () => ({ settlePendingRevoke }));
+vi.mock('@/shared/auth/service.ts', () => ({ settlePendingRevoke, refreshAccessToken }));
+vi.mock('@/shared/auth/token.ts', () => ({ getAccessToken }));
 
 import i18n from '@/lib/i18n/i18n.ts';
 import {
@@ -640,5 +643,52 @@ describe('authApi — an answer that is not one', () => {
     await authApi.emailLogin({ email: 'a@b.co', code: 'ABC123' });
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(init.headers).toMatchObject({ 'Accept-Language': 'es' });
+  });
+});
+
+describe('authApi — a token another tab retired', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    refreshAccessToken.mockReset().mockResolvedValue(undefined);
+    getAccessToken.mockReset();
+  });
+
+  /** Answers 401 to every token but `live`. */
+  function serverKnowing(live: string) {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const sent = (init.headers as Record<string, string>).Authorization;
+      return new Response(null, { status: sent === `Bearer ${live}` ? 204 : 401 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  // clinozy-be keeps one live access token per session (bug 48, both tabs at once).
+  it('renews it and sends the request again', async () => {
+    const fetchMock = serverKnowing('new');
+    getAccessToken.mockReturnValue('new');
+    await expect(authApi.completeOnboarding('old')).resolves.toBeUndefined();
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers with the 401 when the session cannot be renewed', async () => {
+    const fetchMock = serverKnowing('new');
+    refreshAccessToken.mockRejectedValueOnce(new Error('refused'));
+    await expect(authApi.updateProfile({ name: 'A B' }, 'old')).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('never loops on a token that keeps being retired', async () => {
+    const fetchMock = serverKnowing('never');
+    let count = 0;
+    getAccessToken.mockImplementation(() => {
+      count += 1;
+      return `token-${count}`;
+    });
+    await expect(authApi.deleteAccount('old')).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

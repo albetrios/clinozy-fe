@@ -29,7 +29,6 @@ import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOnboardingStore } from '@/shared/store/useOnboardingStore/index.ts';
 import { useWorkspaceSwitchStore } from '@/shared/store/useWorkspaceSwitchStore/index.ts';
-import type { DeploymentFlags } from '@/shared/tenancy/deployment-mode.ts';
 import {
   type MeContext,
   meContextQueryKey,
@@ -42,8 +41,6 @@ import {
 } from '@/shared/tenancy/my-organization-summaries.ts';
 import {
   createOrganization,
-  type CreateOrganizationInput,
-  type Organization,
   updateOrganization,
 } from '@/shared/tenancy/my-organizations.ts';
 import {
@@ -175,28 +172,16 @@ async function persistOnboardingResult(input: {
   captureAnalyticsEvent(ANALYTICS_EVENTS.onboardingCompleted);
 }
 
-/** One tab at a time decides whether the person's first organization is still to be made. */
-const CREATE_ORGANIZATION_LOCK = `${PRODUCT_NAMESPACE}-onboarding:create`;
-
 /**
- * Create the organization the wizard names — unless the person has one by now, when it answers
- * `null`. The wizard open in two tabs, or on two devices, made one each: a tab decides from the
- * list it loaded on arrival, and the other's organization is not on it. So the list is read again
- * right before the create, and tabs of one browser take turns.
+ * One tab at a time finishes the wizard. Each decides from the organizations the person has by
+ * then, so the wizard finished in two tabs makes one; and clinozy-be keeps one live access token
+ * per session, so two finishes side by side refused each other's requests half way.
  */
-function createFirstOrganization(
-  input: CreateOrganizationInput,
-  flags: DeploymentFlags,
-): Promise<Organization | null> {
-  return runInTabLock(CREATE_ORGANIZATION_LOCK, async () => {
-    const organizations = await readMyOrganizations(0);
-    if (!shouldCreateOrganizationOnFinish(flags, organizations)) return null;
-    return createOrganization(input);
-  });
-}
+const FINISH_LOCK = `${PRODUCT_NAMESPACE}-onboarding:finish`;
 
 async function resolveOrganizationForFinish(input: {
-  flags: DeploymentFlags;
+  /** The person's organizations as the server lists them now. */
+  organizations: readonly OrganizationSummary[];
   needsCreate: boolean;
   createdOrganizationId: string | null;
   organizationName: string;
@@ -209,8 +194,7 @@ async function resolveOrganizationForFinish(input: {
   let renameTo: string | null = null;
 
   if (organizationId) {
-    const organizations = await readMyOrganizations();
-    const existing = organizations.find((o) => o.id === organizationId);
+    const existing = input.organizations.find((o) => o.id === organizationId);
     if (!existing) {
       organizationId = null;
       input.setCreatedOrganizationId(null);
@@ -222,17 +206,12 @@ async function resolveOrganizationForFinish(input: {
   }
 
   if (input.needsCreate && !organizationId) {
-    const org = await createFirstOrganization(
-      {
-        name:
-          input.organizationName.trim() ||
-          i18n.t(ONBOARDING_KEYS.defaults.organizationName, { ns: ONBOARDING_NS }),
-        slug: input.organizationSlugField.trim() || undefined,
-      },
-      input.flags,
-    );
-    // Another tab made it: activation below opens that one.
-    if (org === null) return { organizationId, renameTo };
+    const org = await createOrganization({
+      name:
+        input.organizationName.trim() ||
+        i18n.t(ONBOARDING_KEYS.defaults.organizationName, { ns: ONBOARDING_NS }),
+      slug: input.organizationSlugField.trim() || undefined,
+    });
     organizationId = org.id;
     input.setCreatedOrganizationId(org.id);
     input.setCreatedOrganizationSlug(org.slug);
@@ -930,13 +909,19 @@ export function OnboardingPage() {
     // Non-reactive read: a submit wants the latest values, and subscribing to
     // the whole `data` object here is exactly what ONB-13 removed above.
     const data = useOnboardingStore.getState().data;
-    try {
+    const finishInOrder = async () => {
+      // Read again, not this tab's list: another tab or device may have made the organization
+      // since this one loaded, and then it is opened below instead of a second one (bug 48).
+      // An organization this wizard made itself is only looked up, so that read may be shared.
+      const organizations = await readMyOrganizations(
+        createdOrganizationId === null ? 0 : ORGANIZATIONS_STALE_MS,
+      );
       const needsCreate = shouldCreateOrganizationOnFinish(
         deploymentFlags,
-        organizationsQuery.data ?? [],
+        organizations,
       );
       const { organizationId, renameTo } = await resolveOrganizationForFinish({
-        flags: deploymentFlags,
+        organizations,
         needsCreate,
         createdOrganizationId,
         organizationName: data.organizationName,
@@ -985,13 +970,17 @@ export function OnboardingPage() {
         organizations: await fetchMyOrganizationSummaries(),
       });
       if (renameTo !== null) await renameCreatedOrganization(renameTo);
+      return activatedContext ?? refreshedContext;
+    };
+    try {
+      const context = await runInTabLock(FINISH_LOCK, finishInOrder);
 
       complete();
       notify.success(i18n.t(ONBOARDING_KEYS.toast.finishSuccess, { ns: ONBOARDING_NS }));
       // Armed BEFORE control passes to the router: every write above has
       // landed, so from this point a repeat click must navigate, not re-submit.
-      finishedContextRef.current = activatedContext ?? refreshedContext;
-      await handOffToWorkspace(finishedContextRef.current);
+      finishedContextRef.current = context;
+      await handOffToWorkspace(context);
     } catch (error) {
       /*
        * The error object used to be discarded entirely: a generic toast that

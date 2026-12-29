@@ -51,9 +51,10 @@ name typed since is saved to it once it is active. A joined clinic that requires
 switch (`mfa_required`): the wizard still finishes and lands on its URL, whose route offers the
 set-up.
 **One organization, however many tabs.** The step list comes from the organizations this tab loaded
-on arrival, so right before it creates one, `createFirstOrganization` reads the list again, holding a
-Web Lock the browser's other tabs wait for (`runInTabLock`). An organization made meanwhile — in
-another tab, on another device — is opened instead of a second one.
+on arrival, so `finish()` reads the list again before it creates one, and an organization made
+meanwhile — in another tab, on another device — is opened instead of a second one. The whole finish
+holds a Web Lock the browser's other tabs wait for (`runInTabLock`): clinozy-be keeps one live access
+token per session, so two finishes side by side refused each other's requests half way.
 
 The profile (first + last name) is persisted **best-effort** (`authApi.updateProfile`, a
 warning toast naming Settings when it fails) and a PostHog `onboarding_completed` event fires

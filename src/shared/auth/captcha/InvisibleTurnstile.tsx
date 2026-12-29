@@ -124,7 +124,6 @@ export function InvisibleTurnstile(): ReactElement | null {
     if (!(isInvisibleTurnstileActive() && TURNSTILE_SITE_KEY)) return;
     let cancelled = false;
 
-    setTurnstileFailed(false);
     setTurnstileResetHandler(() => {
       setTurnstileToken(undefined);
       setChallengeSolved(false);
