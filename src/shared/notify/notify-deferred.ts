@@ -1,5 +1,6 @@
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
+import { holdUnfinishedWork } from '@/lib/unfinished-work.ts';
 
 import { notify } from './notify.ts';
 
@@ -67,6 +68,8 @@ export function notifyDeferredCommit({
   toastId?: string | number;
 }): DeferredCommit {
   let state: 'pending' | 'committing' | 'cancelled' = 'pending';
+  // Confirmed but not sent yet: an automatic update in between would drop it unsaid.
+  const release = holdUnfinishedWork();
 
   const flush = () => {
     if (state !== 'pending') return;
@@ -83,7 +86,8 @@ export function notifyDeferredCommit({
         // optimistic change and get the pending toast off the screen.
         notify.dismiss(toastId);
         onCommitError?.(error);
-      });
+      })
+      .finally(release);
   };
 
   const cancel = () => {
@@ -93,6 +97,7 @@ export function notifyDeferredCommit({
     if (state !== 'pending') return false;
     state = 'cancelled';
     clearTimeout(timer);
+    release();
     onCancel?.();
     return true;
   };

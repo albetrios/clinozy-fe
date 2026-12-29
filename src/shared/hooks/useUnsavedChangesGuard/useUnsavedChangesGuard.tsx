@@ -8,6 +8,7 @@ import {
   type ConfirmTestIds,
   isConfirmedWriteRunning,
 } from '@/shared/components/ConfirmDialog/index.ts';
+import { useHoldUnfinishedWork } from '@/shared/hooks/useHoldUnfinishedWork/index.ts';
 
 import { UNSAVED_CHANGES_KEYS, UNSAVED_CHANGES_NS } from './unsaved-changes.constants.ts';
 
@@ -65,6 +66,8 @@ export interface UseUnsavedChangesGuardOptions {
  * is signed in, the rule `guardUnsentWork` has too. After a sign-out, here or in another tab,
  * nothing can be saved any more and nothing may keep the patient's page up. Whether to ask is
  * read when the browser asks, never kept from a render: the session ends without one.
+ *
+ * An automatic app update waits for as long as `when` or `hold` is true.
  */
 export function useUnsavedChangesGuard({
   when,
@@ -77,6 +80,7 @@ export function useUnsavedChangesGuard({
   testIds,
 }: UseUnsavedChangesGuardOptions) {
   const { t } = useTranslation(UNSAVED_CHANGES_NS);
+  useHoldUnfinishedWork(when || hold);
   const whenRef = useRef(when);
   const holdRef = useRef(hold);
   const discardedRef = useRef(false);

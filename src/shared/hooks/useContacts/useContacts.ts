@@ -16,6 +16,7 @@ import type {
   ContactHit,
 } from '@/shared/api/app/contacts-contracts.ts';
 import { leadQueryKeys } from '@/shared/api/app/leads-api.ts';
+import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import type { CrudMutationOptions } from '@/shared/hooks/useCreate/index.ts';
@@ -28,14 +29,58 @@ import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts'
  * save.
  */
 
-/** One contact with every number; idle without an id. */
-export function useContact(contactId: string | undefined) {
+/**
+ * One contact with every number; idle without an id. `notifyOnError: false` for a host that does
+ * without it when the read fails.
+ */
+export function useContact(
+  contactId: string | undefined,
+  {
+    notifyOnError = true,
+    refetchInterval,
+  }: { notifyOnError?: boolean; refetchInterval?: number } = {},
+) {
   const organizationId = useOrganizationId();
   return useAppQuery({
     queryKey: contactQueryKeys.one(organizationId, contactId ?? ''),
     queryFn: () => fetchContact(contactId ?? ''),
     enabled: Boolean(contactId),
+    notifyOnError,
+    ...(refetchInterval === undefined
+      ? {}
+      : {
+          refetchInterval,
+          refetchOnMount: 'always' as const,
+          refetchOnWindowFocus: 'always' as const,
+        }),
   });
+}
+
+/** How often an open chat reads its person again: a colleague may take a number off WhatsApp. */
+const CHAT_CONTACT_REFETCH_MS = 60_000;
+
+/**
+ * The person's contact record for a host that reads it only to write to them (a chat, a review
+ * request): asked only with `contact:read`, and quiet on failure — WhatsApp is then offered as it
+ * is to a role without the code. Read again as it opens, on return to the tab and every minute.
+ *
+ * @returns The contact once read, whether it is still unknown and being read, and whether the
+ *   person is known not to be on WhatsApp.
+ */
+export function useChatContact(contactId: string | undefined) {
+  const asks = useAppAccess().canCode('contact:read') && Boolean(contactId);
+  const read = useContact(asks ? contactId : undefined, {
+    notifyOnError: false,
+    refetchInterval: CHAT_CONTACT_REFETCH_MS,
+  });
+  return {
+    contact: read.data,
+    // Until this screen has its own first answer: one that failed before says nothing, and the
+    // reads after it hold nothing again.
+    isPending: asks && read.data === undefined && !read.isFetchedAfterMount,
+    isOffWhatsApp:
+      read.data !== undefined && !read.data.phones.some((entry) => entry.isOnWhatsapp),
+  };
 }
 
 /** The person search waits this long after the last keystroke (as ⌘K's, KICKOFF §6.0 Timers). */

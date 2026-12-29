@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LOCALE_KEYS, LOCALE_NS } from '@/lib/i18n/locale.constants.ts';
 import { cn } from '@/lib/utils.ts';
+import { LOW_WINDOW_SCROLL_CLASS } from '@/shared/components/RecordDrawer/record-drawer-chrome.tsx';
 import {
   AlertDialog,
   AlertDialogDescription,
@@ -181,7 +182,7 @@ function ConfirmEndPanel({
             Title={AlertDialogTitle}
             Description={AlertDialogDescription}
           />
-          {children}
+          <div className={LOW_WINDOW_SCROLL_CLASS}>{children}</div>
           <ConfirmFooter layout="panel">{footer('panel')}</ConfirmFooter>
           {/* Floats outside the panel's inline-start edge; last in the DOM so
               Tab reaches the body and the footer first. */}
@@ -245,7 +246,7 @@ function ConfirmSheet({
           Title={DrawerTitle}
           Description={DrawerDescription}
         />
-        {children}
+        <div className={LOW_WINDOW_SCROLL_CLASS}>{children}</div>
         <ConfirmFooter layout="sheet">{footer('sheet')}</ConfirmFooter>
         {onDismiss ? (
           <button

@@ -33,6 +33,7 @@ export function AppointmentsPage() {
         <section
           data-testid="appointments-page"
           data-view={view}
+          data-month={view === 'month' ? 'room' : undefined}
           className="bg-canvas flex min-h-0 flex-1 flex-col"
         >
           <AppointmentsToolbar view={view} panelId={panelId} />
@@ -40,6 +41,7 @@ export function AppointmentsPage() {
             id={panelId}
             role="tabpanel"
             aria-label={t(APPOINTMENTS_KEYS.toolbar.views[view])}
+            data-month={view === 'month' ? 'panel' : undefined}
             className="m-(--room-card-margin) flex min-h-0 flex-1 flex-col"
           >
             {view === 'agenda' ? <AppointmentsAgenda /> : null}

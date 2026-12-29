@@ -1,3 +1,5 @@
+import './chat-column.css';
+
 import { type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utils.ts';
@@ -36,14 +38,13 @@ import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { CHAT_COLUMN_KEYS, CHAT_COLUMN_TEST_IDS } from './chat-column.constants.ts';
 import {
   bookingReason,
+  canUseMode,
   type ChatContact,
   type ComposerModeOption,
-  composerModes,
   composerSuggestions,
   composerTemplates,
   emptyLine,
   firstNameOf,
-  initialComposerMode,
   lastInbound,
   preferenceWarning,
   replyHint,
@@ -56,6 +57,7 @@ import { useChatFormat, useMessageContext } from './chat-format.ts';
 import { type ChatHistoryTarget, threadDivider, threadEntries } from './chat-history.ts';
 import { ChatComposer } from './ChatComposer/index.ts';
 import { ChatThread } from './ChatThread/index.ts';
+import { useComposerChannel } from './use-composer-channel.ts';
 
 const keys = CHAT_COLUMN_KEYS;
 const ids = CHAT_COLUMN_TEST_IDS;
@@ -73,6 +75,11 @@ export interface ChatColumnProps {
   person: ChatPerson;
   /** The person as the host's record has them: name, phone, reach and preferences. */
   contact: ChatContact;
+  /**
+   * The host is still reading the person's details: the channel is chosen again once they arrive,
+   * and WhatsApp is not sent on before. False with details that are read or cannot be (default).
+   */
+  isContactPending?: boolean;
   /**
    * The lead the host shows the person's chat for — a contact's stream has no thread record, so
    * its divider reads the lead's "Lead created · <time> · via <source>" from here.
@@ -190,6 +197,7 @@ function messagingFlags(status: MessagingStatus | undefined) {
 function ChatLoaded({
   person,
   contact,
+  isContactPending,
   lead,
   hasLead,
   read,
@@ -216,12 +224,20 @@ function ChatLoaded({
   const { send, retry, discard } = useSendMessage(person, { onSent });
   const resend = useResendMessage(person);
 
-  const options = composerModes(contact);
-  const [mode, setMode] = useState(() => initialComposerMode(read.messages, contact));
+  const channel = useComposerChannel({
+    messages: read.messages,
+    contact,
+    isContactPending,
+  });
+  const { mode, options } = channel;
   // The draft this person was left with comes back (KICKOFF §3.5 Drafts).
   const [text, changeText] = useKeptDraft(personKey);
+  const writeText = (next: string) => {
+    channel.settle();
+    changeText(next);
+  };
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  useComposeAsk({ compose, options, setMode, textareaRef });
+  useComposeAsk({ compose, options, setMode: channel.pick, textareaRef });
 
   const entries = useMemo(
     () => threadEntries(read.messages, outbox, NO_CONTACT_HISTORY, format),
@@ -241,8 +257,8 @@ function ChatLoaded({
   const set = starterSet(visits, clock);
   const pickStarter = (starter: Starter) => {
     // A starter is a WhatsApp (H:5797).
-    if (options.some((option) => option.mode === 'whatsapp')) setMode('whatsapp');
-    changeText(starter.text);
+    if (canUseMode(options, 'whatsapp')) channel.pick('whatsapp');
+    writeText(starter.text);
     textareaRef.current?.focus();
   };
 
@@ -270,6 +286,7 @@ function ChatLoaded({
         onResend={(messageId) => resend.mutate(messageId)}
         resendingId={resend.isPending ? (resend.variables ?? null) : null}
         onRetry={retry}
+        canRetry={channel.canRetry}
         onDiscard={discard}
         onOpenHistory={onOpenHistory}
         selfName={ctx.me.short || null}
@@ -277,19 +294,20 @@ function ChatLoaded({
       {readOnly ? null : (
         <ChatComposer
           mode={mode}
-          onModeChange={setMode}
+          onModeChange={channel.pick}
           modes={options}
           showLabels={showModeLabels && tier !== 'phone'}
           text={text}
-          onTextChange={changeText}
+          onTextChange={writeText}
           onSend={() => {
-            if (!text.trim()) return;
+            if (channel.isSendHeld || !text.trim()) return;
             send(mode, text);
-            changeText('');
+            writeText('');
           }}
+          sendHeld={channel.isSendHeld}
           textareaRef={textareaRef}
           first={first}
-          hint={replyHint(lastFrom, mode)}
+          hint={channel.offered(replyHint(lastFrom, mode))}
           outage={whatsappDown}
           notConnected={!isMessagingConnected}
           warning={preferenceWarning(mode, contact.preferences)}
@@ -326,9 +344,7 @@ function useComposeAsk({
   const [askedAt, setAskedAt] = useState<number | null>(null);
   if (compose && compose.at !== askedAt) {
     setAskedAt(compose.at);
-    if (options.some((option) => option.mode === compose.mode && !option.disabled)) {
-      setMode(compose.mode);
-    }
+    if (canUseMode(options, compose.mode)) setMode(compose.mode);
   }
   useEffect(() => {
     if (compose) textareaRef.current?.focus();

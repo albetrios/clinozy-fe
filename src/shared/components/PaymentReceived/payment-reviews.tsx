@@ -17,6 +17,7 @@ import { Button } from '@/shared/components/ui/button.tsx';
 import { Skeleton } from '@/shared/components/ui/skeleton.tsx';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
+import { useChatContact } from '@/shared/hooks/useContacts/index.ts';
 import { usePatientFeedback } from '@/shared/hooks/useFeedback/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { useMessageTranslator } from '@/shared/hooks/useMessageTranslator/index.ts';
@@ -145,12 +146,15 @@ function SendButton({
   const { t } = useTranslation(PAYMENT_RECEIVED_NS);
   const tm = useMessageTranslator(PAYMENT_RECEIVED_NS);
   const queue = useQueueContactMessage(contactId);
+  const person = useChatContact(contactId);
   const [queued, setQueued] = useState(false);
   const send = () =>
     queue.mutate(
       { channel: 'whatsapp', body: reviewRequestText(tm, first, link ?? '') },
       { onSuccess: () => setQueued(true) },
     );
+  // No number of theirs is on WhatsApp: it would wait in the queue for nobody.
+  if (person.isOffWhatsApp && !queued) return null;
   let label = t(K.send);
   if (queued) label = t(K.queued, { first: isolateText(first) });
   else if (queue.isPending) label = t(K.sending);
@@ -159,7 +163,7 @@ function SendButton({
       <Button
         type="button"
         variant={queued ? 'outline' : 'default'}
-        disabled={!link || queued || queue.isPending}
+        disabled={!link || person.isPending || queued || queue.isPending}
         onClick={send}
         data-testid={ids.send}
       >
