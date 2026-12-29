@@ -1,15 +1,14 @@
 import { zonedClockParts } from '@/lib/i18n/format.ts';
 
 import type { Weekday } from './app-schema.ts';
+import { APP_TIME_ZONE } from './app-time-zone.ts';
 import { WEEK } from './app-week.ts';
 
 /**
  * The clinic clock. Calendar dates (`YYYY-MM-DD`) and clock times (`HH:mm`) in
  * the contract are clinic-local (`schema-routes.md` conventions); instants are
- * ISO UTC. The org's timezone is `Asia/Kolkata` by default — the real clock,
- * never the prototype's simulated one (D15).
+ * ISO UTC, read in {@link APP_TIME_ZONE}.
  */
-export const APP_TIME_ZONE = 'Asia/Kolkata';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 

@@ -18,6 +18,7 @@ import { useAppNav } from '@/shared/hooks/useAppNav/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useDeploymentFlags } from '@/shared/hooks/useDeploymentFlags/index.ts';
 import { useMeContext } from '@/shared/hooks/useMeContext/index.ts';
+import { useSearchedList } from '@/shared/hooks/useSearchedList/index.ts';
 import { Pill, Search, X } from '@/shared/icons/index.ts';
 import { LAYOUT_KEYS, LAYOUT_NS } from '@/shared/layouts/layout.constants.ts';
 import { useUIStore } from '@/shared/store/useUIStore/index.ts';
@@ -36,7 +37,7 @@ import {
   COMMAND_SEARCH_ROW_CLASS,
   useCommandPaletteSearch,
 } from './command-palette-context.ts';
-import { isSelectionMove, useCommandSelection } from './command-palette-model.ts';
+import { isPersonRow } from './command-palette-model.ts';
 import { CommandPaletteFooter } from './CommandPaletteFooter.tsx';
 import { CommandPaletteGroup } from './CommandPaletteGroup.tsx';
 import { CommandPaletteKbd } from './CommandPaletteKbd.tsx';
@@ -190,11 +191,19 @@ function CommandMenu({
   const { runCommand } = usePaletteCommands();
   const inOrganization = organizationSlug !== '';
   const platform = usePlatformCommandGroups({ query, runCommand });
-  // The finder is a new list: its first row leads, whatever was hovered before it opened.
-  const selection = useCommandSelection(
-    appCommands.prescribe ? `prescribe:${query}` : query,
-    appCommands.groups[0]?.rows[0]?.value,
-  );
+  const rows = appCommands.groups.flatMap((group) => group.rows);
+  // The design's active row (H:4538, H:4609): the first one, on open and after every keystroke,
+  // until the user moves it. The menu's own rows run at once on ↵; a person waits for the answer.
+  const list = useSearchedList({
+    // The finder is a new list: its first row leads, whatever was hovered before it opened.
+    text: appCommands.prescribe ? `prescribe:${query}` : query,
+    answer: appCommands.answer,
+    rows: rows.map((row) => row.value),
+    firstAnswer: rows.find((row) => isPersonRow(row.value))?.value,
+    isLocal: (value) => !isPersonRow(value),
+    keepsHover: true,
+    onAnswer: (value) => rows.find((row) => row.value === value)?.onSelect(),
+  });
   const closePalette = useCallback(() => {
     setOpen(false);
   }, [setOpen]);
@@ -211,12 +220,11 @@ function CommandMenu({
       label={t(LAYOUT_KEYS.app.search)}
       shouldFilter={false}
       loop
-      value={selection.value}
-      onValueChange={selection.onValueChange}
+      value={list.highlighted}
+      onValueChange={list.onValueChange}
       // Esc belongs to the shell's dialog — the top-most layer takes it.
-      onKeyDown={(event) => {
-        if (isSelectionMove(event)) selection.markMoved();
-      }}
+      onKeyDown={list.onKeyDown}
+      {...list.boxProps}
       className="flex min-h-0 flex-1 flex-col rounded-none bg-transparent"
     >
       <CommandPaletteInput
@@ -228,7 +236,6 @@ function CommandMenu({
 
       <CommandList
         label={inOrganization ? tMenu(COMMAND_MENU_KEYS.results) : undefined}
-        onPointerMove={selection.markMoved}
         className="max-h-none min-h-0 flex-1 scroll-py-1.5 p-1.5"
       >
         {empty ? (

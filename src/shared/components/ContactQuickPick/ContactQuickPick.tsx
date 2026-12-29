@@ -453,7 +453,7 @@ function AddRow({
 }: {
   draft: QuickAddDraft;
   scope: ContactScope;
-  /** The ↵ hint: highlighted, and not while ↵ waits for the first answer. */
+  /** The ↵ hint: highlighted, and not while ↵ waits for the answer. */
   keyHint: boolean;
   onSelect: () => void;
   testId: string;
@@ -577,7 +577,7 @@ function PeopleGroup({
 }: {
   people: readonly ContactHit[];
   typed: string;
-  /** The highlighted row's value. */
+  /** The value of the row ↵ picks (its ↵ hint). */
   highlighted: string;
   describe: ContactQuickPickProps['describe'];
   onPick: (hit: ContactHit) => void;
@@ -608,6 +608,7 @@ function PickList({
   draft,
   scope,
   highlighted,
+  picksAtOnce,
   label,
   describe,
   onPick,
@@ -620,6 +621,8 @@ function PickList({
   draft: QuickAddDraft;
   scope: ContactScope;
   highlighted: string;
+  /** ↵ picks the highlighted row now, rather than wait for the answer. */
+  picksAtOnce: boolean;
   label: string;
   describe: ContactQuickPickProps['describe'];
   onPick: (hit: ContactHit) => void;
@@ -628,7 +631,14 @@ function PickList({
   testIds: ContactQuickPickTestIds;
 }) {
   const { t } = useTranslation(CONTACT_QUICK_PICK_NS);
-  const rows = { typed: view.typed, highlighted, describe, onPick, testIds };
+  // No ↵ hint on a row of the search before: ↵ waits for the answer instead.
+  const rows = {
+    typed: view.typed,
+    highlighted: picksAtOnce ? highlighted : '',
+    describe,
+    onPick,
+    testIds,
+  };
   const { attach: attachList, end: moreBelow } = useScrollEdges<HTMLDivElement>('y');
   return (
     <CommandList
@@ -687,7 +697,7 @@ function PickList({
       <AddRow
         draft={draft}
         scope={scope}
-        keyHint={highlighted === QUICK_PICK_ADD_VALUE && !view.waiting}
+        keyHint={highlighted === QUICK_PICK_ADD_VALUE && picksAtOnce}
         onSelect={onAdd}
         testId={testIds.add}
       />
@@ -729,7 +739,8 @@ function railStep(
  *   one line of chips — avatar and short name — that scrolls sideways; ← → move along it.
  * - **The rows**: the host's line and action, the typed words marked in the name, in a window of
  *   about three and a half rows with a fade while there is more below; ↑ ↓ move a highlight that
- *   starts on the first row (or chip), ↵ or a press picks.
+ *   starts on the first row (or chip), ↵ or a press picks. ↵ before the answer to the words as
+ *   typed is in is kept and picks its first person (`useSearchedList`).
  * - **The add row** (36px): "New contact", or what the search would start them with — ↵ on it (or
  *   on an empty answer) opens {@link ContactQuickAdd}, prefilled from the search.
  * - **The status line** speaks "Searching…", then the count or "No existing match".
@@ -755,23 +766,21 @@ export function ContactQuickPick({
   testIds,
   className,
 }: ContactQuickPickProps) {
-  const pickState = useContactQuickPick({ limit, disabled, scope });
+  const pickState = useContactQuickPick({ limit, disabled, scope, onPick });
   const { view, setQuery, setAdding } = pickState;
   const draft = takesInstagram ? view.draft : { ...view.draft, instagram: '' };
   const done = () => {
     setAdding(null);
     setQuery('');
   };
-  const pick = (hit: ContactHit) => {
-    onPick(hit);
-    setQuery('');
-  };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const chip =
-      pickState.query === '' ? railStep(event, view.recent, pickState.highlighted) : null;
+      pickState.query === ''
+        ? railStep(event, view.recent, pickState.list.highlighted)
+        : null;
     if (chip !== null) {
       event.preventDefault();
-      pickState.setActive(chip);
+      pickState.list.onValueChange(chip);
       // cmdk scrolls only for its own ↑ ↓: bring the chip into view once it is highlighted.
       const root = event.currentTarget;
       requestAnimationFrame(() =>
@@ -781,17 +790,16 @@ export function ContactQuickPick({
       );
       return;
     }
-    if (event.key !== 'Enter') return;
     // ↵ on a button of the toolbar is that button's: cmdk would pick the highlighted row
     // instead, so it is kept out (`preventDefault`) and the button pressed as ↵ would.
-    if (event.target instanceof HTMLButtonElement) {
+    if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
       event.preventDefault();
       event.target.click();
       return;
     }
-    // ↵ while the first answer is on its way waits for it: it never opens the quick add
-    // instead of the first hit the desk was about to get.
-    if (view.waiting) event.preventDefault();
+    // ↵ while the answer is on its way waits for it: it never picks a person of the search
+    // before, nor opens the quick add instead of the person the desk is about to get.
+    pickState.list.onKeyDown(event);
   };
 
   return (
@@ -823,10 +831,11 @@ export function ContactQuickPick({
         <Command
           shouldFilter={false}
           loop
-          value={pickState.highlighted}
-          onValueChange={pickState.setActive}
+          value={pickState.list.highlighted}
+          onValueChange={pickState.list.onValueChange}
           label={searchLabel}
           onKeyDown={onKeyDown}
+          {...pickState.list.boxProps}
           className="h-auto rounded-none bg-transparent"
         >
           <SearchField
@@ -846,10 +855,11 @@ export function ContactQuickPick({
               view={view}
               draft={draft}
               scope={scope}
-              highlighted={pickState.highlighted}
+              highlighted={pickState.list.highlighted}
+              picksAtOnce={pickState.list.picksAtOnce}
               label={searchLabel}
               describe={describe}
-              onPick={pick}
+              onPick={pickState.pick}
               onAdd={() => setAdding(draft)}
               testId={testId}
               testIds={testIds}

@@ -8,6 +8,7 @@ import { revealItem } from '@/shared/components/Picker/picker-dom.ts';
 import { PickerSheet } from '@/shared/components/Picker/PickerSheet/index.ts';
 import { PickerTrigger } from '@/shared/components/Picker/PickerTrigger/index.ts';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group.tsx';
+import { useTypedTime } from '@/shared/hooks/useTypedTime/index.ts';
 import { Clock } from '@/shared/icons/index.ts';
 
 import { timeSlots } from './time-slots.ts';
@@ -44,7 +45,8 @@ export interface TimePickerProps {
  * 23:30 every 30 minutes — at least 220px wide and 220px tall (the picker
  * sheet on a phone). Tiles are a single-select `toggle-group`: arrow keys move
  * between them and picking one closes the grid. Times are the contract's
- * clinic-local `HH:mm`, shown as written.
+ * clinic-local `HH:mm`, shown as written, or on the 12-hour clock when the
+ * member picked it.
  */
 export function TimePicker({
   value,
@@ -64,6 +66,7 @@ export function TimePicker({
   className,
 }: TimePickerProps) {
   const { t } = useTranslation(PICKER_NS);
+  const typedTime = useTypedTime();
   const [open, setOpen] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
   const slots = useMemo(() => timeSlots(from, to, step), [from, to, step]);
@@ -72,7 +75,7 @@ export function TimePicker({
   // The name holds the words the trigger shows: the time, or the placeholder (WCAG 2.5.3).
   const triggerLabel = t(PICKER_KEYS.triggerLabel, {
     label: name,
-    value: value === null || value === '' ? shownPlaceholder : value,
+    value: value === null || value === '' ? shownPlaceholder : typedTime(value),
   });
 
   const focusTile = () => {
@@ -108,7 +111,7 @@ export function TimePicker({
             icon={<Clock className="size-3.5" />}
           >
             {value ? (
-              <span className="truncate tabular-nums">{value}</span>
+              <span className="truncate tabular-nums">{typedTime(value)}</span>
             ) : (
               <span className="text-muted-foreground truncate">{shownPlaceholder}</span>
             )}
@@ -138,7 +141,7 @@ export function TimePicker({
                 data-testid={`${testId}-option-${slot}`}
                 className="bg-background hover:bg-muted hover:text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground h-7 w-full min-w-0 rounded-md border px-0 text-xs font-normal tabular-nums"
               >
-                {slot}
+                {typedTime(slot)}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>

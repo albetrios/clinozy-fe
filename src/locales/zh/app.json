@@ -354,7 +354,7 @@
     "openFile": "打开档案",
     "saved": "已保存 {{name}}",
     "registered": "已将 {{name}} 登记为患者 {{id}}",
-    "registeredPhotos_other": "已将 {{name}} 登记为患者 {{id}} · 已归档 {{count}} 张照片",
+    "registeredPhotos_other": "已将 {{name}} 登记为患者 {{id}} · 正在上传 {{count}} 张照片",
     "duplicate": "与 {{name}} 的手机号相同 · {{id}}",
     "useExisting": "使用已有患者",
     "summaryEmpty": "新建患者",

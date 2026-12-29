@@ -155,6 +155,18 @@ describe('PrescriptionPrint', () => {
     expect(second?.slice(1, 4)).toEqual(['', '10 days', 'Under eyes']);
   });
 
+  it('lets SOS go under the doses, which stay on one line: the column holds one of the two', () => {
+    render(
+      <PrescriptionPrint
+        {...propsFor(500, { items: [line({ doseNight: 1, sos: true })] })}
+      />,
+    );
+    const daily = screen.getByText('0 - 0 - 1');
+    expect(daily).toHaveClass('whitespace-nowrap');
+    expect(daily.closest('td')).toHaveTextContent('0 - 0 - 1 · SOS');
+    expect(daily.closest('td')).not.toHaveClass('whitespace-nowrap');
+  });
+
   it('prints the notes, greyed where there are none (H:478–489)', () => {
     render(<PrescriptionPrint {...propsFor(497)} />);
     expect(screen.getByText('No lab reports')).toHaveClass('text-muted-foreground');

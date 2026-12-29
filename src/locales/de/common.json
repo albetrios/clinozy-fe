@@ -27,7 +27,7 @@
   "timeZone": {
     "heading": "Zeitzone",
     "preview": "Zeitzone: {{value}}",
-    "device": "Gerätezeitzone"
+    "clinic": "Zeitzone der Klinik"
   },
   "dateFormat": {
     "heading": "Datums- und Zeitformat",

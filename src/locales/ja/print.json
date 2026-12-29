@@ -37,6 +37,7 @@
     "amount": "金額",
     "discount": "割引",
     "gst": "GST",
+    "gstIncluded": "{{percent}} 税込",
     "netAmount": "正味金額",
     "notes": "備考",
     "noNotes": "追加の備考はありません",

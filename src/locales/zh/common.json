@@ -27,7 +27,7 @@
   "timeZone": {
     "heading": "时区",
     "preview": "时区：{{value}}",
-    "device": "设备时区"
+    "clinic": "诊所时区"
   },
   "dateFormat": {
     "heading": "日期与时间格式",

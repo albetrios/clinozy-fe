@@ -14,6 +14,7 @@ import { useEditingRecord } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
+import { useReviewAccess } from '../../hooks/useReviewAccess/index.ts';
 import { ratingTone } from '../../patient-feedback.ts';
 import { REVIEW_KEYS, REVIEW_NS, REVIEW_TEST_ID } from './review.constants.ts';
 import {
@@ -44,6 +45,8 @@ export interface ReviewDrawerProps {
   appointmentId: string | null;
   /** Today's civil date — a new review's day. */
   today: string;
+  /** It was saved, before it closes. */
+  onSaved?: () => void;
   onClose: () => void;
 }
 
@@ -70,6 +73,7 @@ export function ReviewDrawer({
   source,
   appointmentId,
   today,
+  onSaved,
   onClose,
 }: ReviewDrawerProps) {
   const { t } = useTranslation([REVIEW_NS, APP_NS]);
@@ -85,6 +89,8 @@ export function ReviewDrawer({
   const values = useFormValues(form);
   const { isDirty } = useFormState({ control: form.control });
   const [step, setStep] = useState<string>('review');
+  // A file is filed by a change of the saved review, a new one's too.
+  const canAttach = useReviewAccess().edit;
   const sourceLabel = (value: ReviewSource) =>
     t(APP_KEYS.reviewSources[value], { ns: APP_NS });
 
@@ -106,6 +112,7 @@ export function ReviewDrawer({
           }) + (saved.needsAction ? t(K.callBack) : ''),
         );
       }
+      onSaved?.();
       onClose();
     },
   });
@@ -157,6 +164,7 @@ export function ReviewDrawer({
           form={form}
           values={values}
           attached={record?.fileKeys.length ?? 0}
+          canAttach={canAttach}
         />
       ),
     },

@@ -37,6 +37,7 @@
     "amount": "المبلغ",
     "discount": "الخصم",
     "gst": "GST",
+    "gstIncluded": "{{percent}} شامل",
     "netAmount": "المبلغ الصافي",
     "notes": "ملاحظات",
     "noNotes": "لا توجد ملاحظات إضافية",

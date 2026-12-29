@@ -69,6 +69,7 @@ export const PRINT_TEMPLATE_KEYS = {
     amount: 'invoice.amount',
     discount: 'invoice.discount',
     gst: 'invoice.gst',
+    gstIncluded: 'invoice.gstIncluded',
     netAmount: 'invoice.netAmount',
     notes: 'invoice.notes',
     noNotes: 'invoice.noNotes',

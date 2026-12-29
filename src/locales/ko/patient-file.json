@@ -725,7 +725,9 @@
       "summary": "{{type}} · {{files}}",
       "save": "업로드",
       "noName": "검사 결과의 이름을 입력하세요",
+      "saved": "검사 결과를 저장했습니다",
       "uploaded": "검사 결과를 업로드했습니다",
+      "missing_other": "{{name}} · 파일 {{count}}개 누락 · 업로드 창에서 다시 시도하세요",
       "files_other": "파일 {{count}}개"
     },
     "view": {

@@ -37,6 +37,7 @@
     "amount": "Valor",
     "discount": "Desconto",
     "gst": "GST",
+    "gstIncluded": "{{percent}} incl.",
     "netAmount": "Valor líquido",
     "notes": "Observações",
     "noNotes": "Nenhuma observação adicional",

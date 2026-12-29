@@ -56,7 +56,7 @@ export function DateTimePrefsCard() {
   const setTimeZone = useLocaleStore((s) => s.setTimeZone);
   const timeZoneOptions = TIME_ZONE_LIST.map((entry) => ({
     key: entry.id,
-    label: entry.id === 'auto' ? t(LOCALE_KEYS.timeZoneDevice) : entry.label,
+    label: entry.id === 'auto' ? t(LOCALE_KEYS.timeZoneClinic) : entry.label,
   }));
 
   const prefs = localeFormatPrefs({
@@ -94,7 +94,7 @@ export function DateTimePrefsCard() {
     ),
     zoneLabel:
       timeZone === 'auto'
-        ? t(LOCALE_KEYS.timeZoneDevice)
+        ? t(LOCALE_KEYS.timeZoneClinic)
         : (TIME_ZONE_LIST.find((entry) => entry.id === timeZone)?.label ?? timeZone),
   };
 

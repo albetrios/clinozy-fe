@@ -1,5 +1,6 @@
 import { isolateText } from '@/lib/bidi-isolate.ts';
 import {
+  clockTimeOptions,
   type CurrencyCode,
   type CurrencyDisplayPreference,
   currencyFormatOptions,
@@ -202,6 +203,15 @@ export function formatDateValue(
       return '—';
     }
   }
+}
+
+/** Whether the member's clock writes am and pm: the one picked in Appearance, else the locale's own. */
+export function writesDayPeriod(prefs: LocaleFormatInput): boolean {
+  const format = new Intl.DateTimeFormat(
+    intlLocaleFor(prefs.formatLocale),
+    clockTimeOptions(prefs.hourCycle),
+  );
+  return format.resolvedOptions().hour12 === true;
 }
 
 /** An instant's wall-clock fields in an IANA zone — numbers, ready for arithmetic. */

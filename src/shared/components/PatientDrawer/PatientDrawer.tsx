@@ -172,7 +172,11 @@ function drawerChrome(props: PatientDrawerProps, t: TFunction) {
   };
 }
 
-/** View-only without the mode's write; Delete with the delete ability on an edit. */
+/**
+ * View-only without the mode's write; Delete with the delete ability on an edit. First photos on a
+ * new patient only, for a member who may file one (`POST …/images`: `patient:update` and
+ * `patient:clinical_record:read`).
+ */
 function useDrawerAccess(editing: boolean) {
   const access = useAppAccess();
   const readOnly =
@@ -180,6 +184,10 @@ function useDrawerAccess(editing: boolean) {
   return {
     readOnly,
     canDelete: editing && !readOnly && access.can('patients', 'delete'),
+    canFilePhotos:
+      !editing &&
+      access.can('patients', 'edit') &&
+      access.canCode('patient:clinical_record:read'),
   };
 }
 
@@ -234,8 +242,8 @@ function useSaveOutcome(props: PatientDrawerProps, onAnother: () => void) {
     if (props.mode === 'quick') {
       let message = t(K.registered, { name, id });
       if (props.createdMessage) message = props.createdMessage(outcome.patient);
-      else if (outcome.filed > 0) {
-        message = t(K.registeredPhotos, { name, id, count: outcome.filed });
+      else if (outcome.uploading > 0) {
+        message = t(K.registeredPhotos, { name, id, count: outcome.uploading });
       }
       notify.success(message);
       props.onPick(outcome.patient);
@@ -364,7 +372,7 @@ function PatientDrawerSession(props: SessionProps) {
   const editing = props.mode === 'edit' ? props.patient : null;
   const prefill = sessionPrefill(props, fresh);
   const chrome = drawerChrome(props, t);
-  const { readOnly, canDelete } = useDrawerAccess(editing !== null);
+  const { readOnly, canDelete, canFilePhotos } = useDrawerAccess(editing !== null);
 
   const form = useForm<PatientFormValues>({
     defaultValues: editing ? patientFormOf(editing) : emptyPatientForm(prefill),
@@ -466,6 +474,7 @@ function PatientDrawerSession(props: SessionProps) {
           today={today}
           photos={photos}
           onPhotosChange={setPhotos}
+          canFilePhotos={canFilePhotos}
         />
       ),
     },

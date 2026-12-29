@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { writesDayPeriod } from '@/lib/i18n/format.ts';
 import { cn } from '@/lib/utils.ts';
 import {
   addCivilDays,
@@ -238,7 +239,11 @@ function HourRow({
 }) {
   const { t } = useTranslation(APPOINTMENT_FORM_NS);
   const slotLabel = useAppointmentSlotLabel();
+  const { prefs } = useLocaleFormat();
   const { number, period } = hourLabel(row.hour);
+  const wholeHour = `${String(row.hour).padStart(2, '0')}:00`;
+  // "4 pm", or "16" on a 24-hour clock: the rows read like the times they lead to.
+  const hasPeriod = writesDayPeriod(prefs);
   const tone = TONE_CLASSES[period === 'am' ? 'butter' : 'sky'];
   const chosen =
     draft.time !== null && row.slots.some((slot) => slot.time === draft.time);
@@ -254,19 +259,27 @@ function HourRow({
           chosen && tone.fill,
         )}
       >
-        <span className="text-body min-w-4 text-end font-semibold">{number}</span>
-        <span
-          className={cn(
-            'rounded-md px-1.25 py-px text-[length:calc(var(--text-xs)*19/24)] font-semibold',
-            chosen ? 'bg-background/22 text-background' : tone.surface,
-          )}
-        >
-          {periodText}
+        <span className="text-body min-w-4 text-end font-semibold">
+          {hasPeriod ? number : wholeHour.slice(0, 2)}
         </span>
+        {hasPeriod ? (
+          <span
+            className={cn(
+              'rounded-md px-1.25 py-px text-[length:calc(var(--text-xs)*19/24)] font-semibold',
+              chosen ? 'bg-background/22 text-background' : tone.surface,
+            )}
+          >
+            {periodText}
+          </span>
+        ) : null}
       </span>
       <div
         role="radiogroup"
-        aria-label={t(K.hour, { hour: number, period: periodText })}
+        aria-label={
+          hasPeriod
+            ? t(K.hour, { hour: number, period: periodText })
+            : slotLabel(date, wholeHour).time
+        }
         className={cn('grid gap-0.75', SLOT_COLUMNS[step])}
       >
         {row.slots.map((slot) => {

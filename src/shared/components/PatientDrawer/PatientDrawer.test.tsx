@@ -921,6 +921,7 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
 
   it('takes photos dropped on the zone, and lets a pick be removed', async () => {
     const user = setUser();
+    asRole('admin');
     renderCreate();
     await drawer();
     await user.click(screen.getByTestId('patient-drawer-step-contact-next'));
@@ -937,6 +938,7 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
 
   it('files the first photos on the new patient through the upload tray', async () => {
     const user = setUser();
+    asRole('admin');
     const { onCreated } = renderCreate();
     await fillRequired(user);
     await user.click(screen.getByTestId('patient-drawer-step-contact-next'));
@@ -964,6 +966,23 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
       fileKey: 'org/patients/before.jpg',
       fileName: 'before.jpg',
     });
+  });
+});
+
+describe('PatientDrawer — First photos need patient:update and the clinical record', () => {
+  const CREATE = ['organization:read', 'patient:read', 'patient:create'] as const;
+  it.each([
+    ['both', ['patient:update', 'patient:clinical_record:read'], true],
+    ['no clinical record (Front desk)', ['patient:update'], false],
+    ['no patient:update', ['patient:clinical_record:read'], false],
+  ] as const)('%s', async (_case, codes, offered) => {
+    const user = setUser();
+    useOrganizationStore.getState().setPermissions([...CREATE, ...codes]);
+    renderCreate();
+    await drawer();
+    await user.click(screen.getByTestId('patient-drawer-step-contact-next'));
+    expect(screen.getByTestId('patient-drawer-notes')).toBeInTheDocument();
+    expect(screen.queryByTestId('patient-drawer-photos') !== null).toBe(offered);
   });
 });
 
@@ -1188,8 +1207,9 @@ describe('PatientDrawer — quick-add (Q-P2)', () => {
     expect(within(panel).queryByText('primary · WhatsApp')).not.toBeInTheDocument();
   });
 
-  it('registers the patient, counts the photos it filed, and hands it to the parent', async () => {
+  it('registers the patient, counts the photos on their way, and hands it to the parent', async () => {
     const user = setUser();
+    asRole('admin');
     const onPick = renderQuick();
     const panel = await drawer('patient-quick-add');
     await user.type(within(panel).getByTestId('patient-quick-add-mobile'), '9876500003');
@@ -1202,7 +1222,7 @@ describe('PatientDrawer — quick-add (Q-P2)', () => {
     await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
     expect(onPick.mock.calls[0]?.[0]).toMatchObject({ id: NEW_PATIENT_ID, seq: 3509 });
     expect(notifyMock.success).toHaveBeenCalledWith(
-      'Priya Shah registered as patient #3509 · 2 photos filed',
+      'Priya Shah registered as patient #3509 · 2 photos uploading',
     );
   });
 

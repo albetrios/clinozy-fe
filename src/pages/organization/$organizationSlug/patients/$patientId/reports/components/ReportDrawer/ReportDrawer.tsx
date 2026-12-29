@@ -9,7 +9,6 @@ import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 
 import { useRightLostNotice } from '../../../shared/hooks/useRightLostNotice/index.ts';
 import {
@@ -45,8 +44,9 @@ export interface ReportDrawerProps {
  * `patient-file.md:143–157, 374–381`): 560px, "Upload report" over the
  * patient's name; steps "Report" (Type, Name) → "Details" (Date) → "Notes"
  * (File, Note), each peeking its values; the summary "Lab · 0 files";
- * "Upload". A blank name → "Name the report"; else "Report uploaded", the row
- * appears in Reports, and the picked files follow through the upload tray.
+ * "Upload". A blank name → "Name the report"; else "Report saved", the row
+ * appears in Reports, and the picked files follow through the upload tray —
+ * "Report uploaded" once all are in.
  */
 export function ReportDrawer({
   patientId,
@@ -68,10 +68,7 @@ export function ReportDrawer({
     form,
     patientId,
     onStep: setStep,
-    onDone: () => {
-      notify.success(t(K.upload.uploaded));
-      onClose();
-    },
+    onDone: () => onClose(),
   });
 
   const type = t(K.types[values.type]);

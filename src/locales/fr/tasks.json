@@ -24,7 +24,7 @@
       "outcomes": {
         "bookedVisit": {
           "label": "Visite réservée",
-          "effect": "Le formulaire de rendez-vous s’ouvre · le prospect passe en Relance"
+          "effect": "Le formulaire de rendez-vous s’ouvre"
         },
         "notInterested": {
           "label": "Pas intéressé",
@@ -576,6 +576,7 @@
     "moved": "{{title}} → {{name}}",
     "removed": "{{title}} supprimée",
     "alreadyClosed": "Cette tâche est déjà clôturée",
+    "stillOpen": "Enregistré, mais la tâche est encore ouverte. Fermez-la dans Tâches.",
     "claimNeedsLeads": "Prendre un prospect nécessite le droit de modifier les prospects — demandez à un propriétaire ou un administrateur",
     "reassignNeedsLeads": "Déplacer la tâche d’un prospect nécessite le droit de modifier les prospects — demandez à un propriétaire ou un administrateur"
   },

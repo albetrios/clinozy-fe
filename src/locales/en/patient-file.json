@@ -745,7 +745,10 @@
       "summary": "{{type}} · {{files}}",
       "save": "Upload",
       "noName": "Name the report",
+      "saved": "Report saved",
       "uploaded": "Report uploaded",
+      "missing_one": "{{name}} · {{count}} file missing · Retry in the upload box",
+      "missing_other": "{{name}} · {{count}} files missing · Retry in the upload box",
       "files_one": "{{count}} file",
       "files_other": "{{count}} files"
     },

@@ -37,6 +37,7 @@
     "amount": "Importo",
     "discount": "Sconto",
     "gst": "GST",
+    "gstIncluded": "{{percent}} incl.",
     "netAmount": "Importo netto",
     "notes": "Note",
     "noNotes": "Nessuna nota aggiuntiva",

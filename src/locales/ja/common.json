@@ -27,7 +27,7 @@
   "timeZone": {
     "heading": "タイムゾーン",
     "preview": "タイムゾーン：{{value}}",
-    "device": "デバイスのタイムゾーン"
+    "clinic": "クリニックのタイムゾーン"
   },
   "dateFormat": {
     "heading": "日付と時刻の形式",

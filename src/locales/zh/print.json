@@ -37,6 +37,7 @@
     "amount": "金额",
     "discount": "折扣",
     "gst": "GST",
+    "gstIncluded": "{{percent}} 含税",
     "netAmount": "净额",
     "notes": "备注",
     "noNotes": "无其他备注",

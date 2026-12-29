@@ -168,14 +168,17 @@ describe('useReviewSave — Log a review’s write', () => {
     });
     const [, target] = uploads.enqueue.mock.lastCall as [
       File[],
-      { onUploaded: (key: string) => Promise<void> },
+      {
+        onUploaded: (key: string, file: File, order: string[]) => Promise<void>;
+      },
     ];
     invalidate.mockClear();
-    await target.onUploaded('org/reviews/clip.mp4');
+    await target.onUploaded('org/reviews/clip.mp4', clip, ['org/reviews/clip.mp4']);
     expect(feedbackApi.attachReviewFile).toHaveBeenCalledWith({
       patientId: TEST_PATIENT_ID,
       reviewId: written.id,
       fileKey: 'org/reviews/clip.mp4',
+      pickedOrder: ['org/reviews/clip.mp4'],
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: feedbackQueryKeys.all });
   });

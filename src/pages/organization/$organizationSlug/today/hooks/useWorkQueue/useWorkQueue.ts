@@ -1,21 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
-import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
 import {
   findTaskOutcome,
+  opensTaskForm,
   type TaskOutcomePlan,
   type TaskRecord,
   type TaskRow,
 } from '@/shared/api/app/tasks-contracts.ts';
-import {
-  TASK_QUEUE_KEYS,
-  TASK_RULE_KEYS,
-  TASK_RULES_NS,
-} from '@/shared/app/task-rules.constants.ts';
+import { TASK_QUEUE_KEYS, TASK_RULES_NS } from '@/shared/app/task-rules.constants.ts';
 import { taskFollowOnTarget, type TaskTarget } from '@/shared/app/task-targets.ts';
+import { taskOutcomeWords } from '@/shared/app/task-words.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import { type LoadFailure, unansweredFailures } from '@/shared/errors/load-failure.ts';
 import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
@@ -23,6 +20,7 @@ import { useBranchHours } from '@/shared/hooks/useBranchHours/index.ts';
 import type { CursorListResult } from '@/shared/hooks/useCursorList/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
+import { useTaskFormStart } from '@/shared/hooks/useTaskFollowOn/index.ts';
 import {
   useOpenTaskCount,
   useTaskList,
@@ -122,18 +120,6 @@ function queueEntries(
 }
 
 /**
- * An outcome's words in the member's language — its button's label, which is the result, the call
- * note and the snooze label it sends.
- */
-function outcomeWordsOf(row: TaskRow, plan: TaskOutcomePlan, tRules: TFunction): string {
-  const copy = TASK_RULE_KEYS.rules[row.type].outcomes as Readonly<
-    Record<string, { label: string } | undefined>
-  >;
-  const label = copy[plan.id]?.label;
-  return label ? tRules(label) : plan.id;
-}
-
-/**
  * Today's reads of the queue (KICKOFF §6.2): To do and today's Done in the scope and the header's
  * branches (D32, read once the preferences have loaded), every page, and "<n> open" — read only
  * with `enabled` (the member reads tasks). A failed read with no open task to show is the queue's
@@ -185,7 +171,8 @@ function useQueueReads(scope: WorkQueueScope, enabled: boolean) {
  * (`enabled`). An outcome is the Tasks room's write (`useTaskOutcome`: its record writes, then the
  * task's resolve or snooze): the card closes in place with "✓ <result>" (a snooze: "Snoozed ·
  * <label>"), the toast says "<name>: <result>" — no Undo, the API has no way back (Q7) — and an
- * outcome whose follow-on is a screen opens it (`onFollowOn`); "What’s next" chains only in the
+ * outcome whose follow-on is a record opens it (`onFollowOn`). One that opens a form opens it first:
+ * the card stays open until the form is saved (`useTaskFormStart`); "What’s next" chains only in the
  * Tasks room (`tasks.md:140`). A task someone — or the rules — closed first reads the room's words
  * and the queue again; any other refusal toasts the server's.
  */
@@ -204,6 +191,7 @@ export function useWorkQueue({
   const queryClient = useQueryClient();
   const reads = useQueueReads(scope, enabled);
   const outcomeWrite = useTaskOutcome({ notifyOnError: false });
+  const startForm = useTaskFormStart();
   const hoursOf = useBranchHours();
   const once = useSingleFlight();
   const [closing, setClosing] = useState<ReadonlyMap<string, Closing>>(new Map());
@@ -233,7 +221,7 @@ export function useWorkQueue({
 
   /** The outcome's write: the card waits, then shows its result and toasts — or opens again. */
   const write = async (row: TaskRow, plan: TaskOutcomePlan): Promise<boolean> => {
-    const words = outcomeWordsOf(row, plan, tRules);
+    const words = taskOutcomeWords(tRules, row.type, plan.id);
     settle(row.id, { row, scope, result: null });
     let task: TaskRecord | null;
     try {
@@ -266,6 +254,25 @@ export function useWorkQueue({
 
   const record = async (row: TaskRow, plan: TaskOutcomePlan) => {
     if (closing.get(row.id)?.result === null) return;
+    if (opensTaskForm(plan)) {
+      // The card waits while the bookings are read, then is as it was: its form closes it.
+      settle(row.id, { row, scope, result: null });
+      let form: TaskTarget | null;
+      try {
+        form = await startForm(row, plan);
+      } catch (error) {
+        settle(row.id, null);
+        refused(error);
+        return;
+      }
+      if (form) {
+        settle(row.id, null);
+        onFollowOn(form);
+        return;
+      }
+      await write(row, plan);
+      return;
+    }
     // "Fix the number" writes nothing: it only opens the person's record.
     const writes = plan.write.type !== 'none' || plan.steps.length > 0;
     if (writes && !(await write(row, plan))) return;

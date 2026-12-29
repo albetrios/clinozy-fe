@@ -84,7 +84,13 @@ anybody out.
   back into the app. It is right only when the server session is **already
   gone**: a dead session in the fetch client, a deleted account, or the tail of
   `logout()` itself.
-- **The screen stays as it is until the login screen replaces it.** `forceLogout()`
+- **Nobody can read the page once the session has ended.** An end nobody clicked in this
+  tab (`idle_timeout`, `session_expired`, `cross_tab`, `force_logout`) hides `<body>` at
+  once, so a slow `/login` leaves no patient on an unattended screen; a clicked sign-out
+  (`logout`) keeps the screen for one second at the longest, so the login screen normally
+  replaces it directly. The browser's own "Leave site?" cannot hold the page either:
+  `useUnsavedChangesGuard` and `guardUnsentWork` ask only while this tab holds a token.
+- **The screen is hidden, never cleared, until the page goes.** `forceLogout()`
   ends at once only what the screen does not show (`endSessionOffScreen()`: the
   work in flight, the token and its refresh timer, the session hint, the
   stashed OAuth return-to path and invitation token (`invite-token-stash.ts`:
