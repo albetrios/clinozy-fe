@@ -160,6 +160,52 @@ describe('AppointmentsToolbar (KICKOFF §6.4 Toolbar)', () => {
     expect(screen.queryByTestId('appointments-new-appointment')).toBeNull();
   });
 
+  it.each(['agenda', 'day'] as const)(
+    'floats the button in %s on a phone',
+    async (view) => {
+      viewport.tier = 'phone';
+      renderToolbar(view, `${APPOINTMENTS_PAGE}?view=${view}`);
+      const button = await screen.findByTestId('appointments-new-appointment');
+      expect(button.closest('[data-slot="fab"]')).not.toBeNull();
+    },
+  );
+
+  it('puts the button beside the tabs in Month on a phone, off the last days (24-a)', async () => {
+    viewport.tier = 'phone';
+    const user = userEvent.setup();
+    const { router } = renderToolbar('month', `${APPOINTMENTS_PAGE}?view=month`);
+    const button = await screen.findByRole('button', { name: 'New appointment' });
+    expect(button).toBe(screen.getByTestId('appointments-new-appointment'));
+    expect(screen.getByTestId('appointments-toolbar')).toContainElement(button);
+    expect(document.querySelector('[data-slot="fab"]')).toBeNull();
+    await user.click(button);
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`${APPOINTMENTS_PAGE}/create`),
+    );
+  });
+
+  it('gives the tabs the whole row in Month without Create (24-c)', async () => {
+    viewport.tier = 'phone';
+    grantAppAccess('none');
+    renderToolbar('month', `${APPOINTMENTS_PAGE}?view=month`);
+    const tabs = await screen.findByRole('tablist', { name: 'View' });
+    expect(screen.queryByTestId('appointments-new-appointment')).toBeNull();
+    expect(tabs.closest('[data-slot="room-toolbar-tabs"]')).toHaveClass(
+      'max-md:basis-full',
+    );
+  });
+
+  it('has a short word inside the full words in every language (24-c)', () => {
+    const files = import.meta.glob<{
+      toolbar: { newAppointment: string; newAppointmentShort: string };
+    }>('/src/locales/*/appointments.json', { eager: true, import: 'default' });
+    expect(Object.keys(files)).toHaveLength(11);
+    for (const [file, { toolbar }] of Object.entries(files)) {
+      expect(toolbar.newAppointmentShort, file).toBeTruthy();
+      expect(toolbar.newAppointment, file).toContain(toolbar.newAppointmentShort);
+    }
+  });
+
   it('has no axe violations', async () => {
     const { container } = renderToolbar('day', `${APPOINTMENTS_PAGE}?view=day`);
     await screen.findByTestId('appointments-period-label');

@@ -36,7 +36,8 @@
     },
     "search": "Patient, phone or #ID",
     "searchLabel": "Search appointments",
-    "newAppointment": "New appointment"
+    "newAppointment": "New appointment",
+    "newAppointmentShort": "New"
   },
   "filters": {
     "label": "Appointment filters",

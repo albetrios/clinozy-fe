@@ -414,6 +414,7 @@ function ComposerActions({
   onToggleSuggest,
   onBook,
   onSend,
+  sendHeld,
   t,
 }: {
   mode: ComposerMode;
@@ -421,6 +422,7 @@ function ComposerActions({
   onToggleSuggest: () => void;
   onBook: (() => void) | undefined;
   onSend: () => void;
+  sendHeld: boolean;
   t: Translate;
 }) {
   const messaging = mode === 'whatsapp' || mode === 'instagram';
@@ -475,6 +477,8 @@ function ComposerActions({
         size="xs"
         data-testid={ids.send}
         onClick={onSend}
+        disabled={sendHeld}
+        aria-busy={sendHeld || undefined}
         className={cn(
           'text-background text-detail h-7.5 gap-1.5 ps-2.5 pe-3 duration-200',
           MODE_PAINT[mode].fill,
@@ -499,6 +503,8 @@ export interface ChatComposerProps {
   onTextChange: (text: string) => void;
   /** Send what the box holds (the caller ignores blank text). */
   onSend: () => void;
+  /** Send waits — the person's details are still being read (the caller ignores Enter too). */
+  sendHeld?: boolean;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   /** Their first name ('' without one). */
   first: string;
@@ -533,6 +539,7 @@ export function ChatComposer({
   text,
   onTextChange,
   onSend,
+  sendHeld = false,
   textareaRef,
   first,
   hint,
@@ -629,6 +636,7 @@ export function ChatComposer({
               onToggleSuggest={() => (open ? close() : setSuggestOpen(true))}
               onBook={onBook}
               onSend={onSend}
+              sendHeld={sendHeld}
               t={t}
             />
           </div>

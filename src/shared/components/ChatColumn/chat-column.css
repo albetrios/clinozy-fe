@@ -1,0 +1,22 @@
+/* The chat on a low window — a phone on its side, a page at 200% (`low:`, index.css; bug 25): the
+   column stands at its full height and its host scrolls it, so the composer and Send are reached.
+   The thread keeps a part of it and hands its scroll on at its ends.
+
+   Shipped with the chunks that show a chat, never the first paint (the initial stylesheet is a
+   ratchet, `pnpm size`). Plain CSS outside a layer: it outranks the parts' utilities. */
+@media (max-height: 30rem) {
+  [data-slot='chat-column'] {
+    flex-shrink: 0;
+    height: auto;
+    overflow: visible;
+  }
+  [data-slot='chat-column'] [role='log'] {
+    flex: none;
+    max-height: 12rem;
+    overscroll-behavior: auto;
+  }
+  /* The patient file's card is its chat's host, at every width. */
+  [data-testid='patient-file-activity-column'] {
+    overflow-y: auto;
+  }
+}

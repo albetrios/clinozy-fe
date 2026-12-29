@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { onceAsync } from '@/lib/lazy-module.ts';
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
+import { AppearanceDialogPending } from '@/shared/components/AppearanceDialog/appearance-dialog-pending.tsx';
+import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { SectionErrorBoundary } from '@/shared/components/WidgetErrorBoundary/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
@@ -88,6 +91,50 @@ describe('LazyOverlay', () => {
     // It never reached the surface above it — that escalation is what replaced
     // the whole page with "Something went wrong".
     expect(screen.queryByTestId('outer-boundary')).not.toBeInTheDocument();
+  });
+
+  it('21-c: an overlay still loading holds no work, with either placeholder', async () => {
+    const { unmount } = renderWithProviders(
+      <LazyOverlay
+        load={stalledLoad}
+        pending={<AppearanceDialogPending onClose={() => {}} />}
+        title="Appearance"
+        onDismiss={() => {}}
+      />,
+    );
+    await screen.findByTestId('appearance-dialog-pending');
+    expect(hasUnfinishedWork()).toBe(false);
+    unmount();
+
+    renderWithProviders(
+      <LazyOverlay
+        load={stalledLoad}
+        pending={<LazyOverlaySkeleton />}
+        title="Settings"
+      />,
+    );
+    await screen.findByTestId('lazy-overlay-pending');
+    expect(hasUnfinishedWork()).toBe(false);
+  });
+
+  it('21-c: the failure card holds no work, the open form under it does', async () => {
+    const { unmount } = renderWithProviders(
+      <LazyOverlay load={failedLoad} pending={<div />} title="Settings" />,
+    );
+    await screen.findByTestId('lazy-overlay-error');
+    expect(hasUnfinishedWork()).toBe(false);
+    unmount();
+
+    renderWithProviders(
+      <>
+        <RecordDrawer open title="New appointment" onClose={() => {}}>
+          <input aria-label="Patient" />
+        </RecordDrawer>
+        <LazyOverlay load={failedLoad} pending={<div />} title="Settings" />
+      </>,
+    );
+    await screen.findByTestId('lazy-overlay-error');
+    expect(hasUnfinishedWork()).toBe(true);
   });
 
   it('Retry actually refetches and recovers — React.lazy caches the rejection', async () => {

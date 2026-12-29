@@ -1,3 +1,5 @@
+import './record-drawer-low-window.css';
+
 import { useTranslation } from 'react-i18next';
 
 import { LOCALE_KEYS, LOCALE_NS } from '@/lib/i18n/locale.constants.ts';
@@ -21,6 +23,12 @@ export const RECORD_DRAWER_OVERLAY_CLASS =
  */
 export const RECORD_DRAWER_PANEL_CLASS =
   'w-full gap-0 border-s-0 outline-none max-md:shadow-none sm:max-w-none data-[state=open]:animate-drawer-in data-[state=closed]:animate-none';
+
+/**
+ * All a drawer (or a confirm) shows between its title and its buttons: no box of its own on a
+ * window of a usual height, the one scrolling region on a low one (`record-drawer-low-window.css`).
+ */
+export const LOW_WINDOW_SCROLL_CLASS = 'contents low-window-scroll';
 
 /**
  * Where the floating × sits and how it is drawn, per `closeStyle`: the record

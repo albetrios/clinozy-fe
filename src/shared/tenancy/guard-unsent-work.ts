@@ -1,3 +1,4 @@
+import { holdUnfinishedWork } from '@/lib/unfinished-work.ts';
 import { getAccessToken } from '@/shared/auth/token.ts';
 
 import { unsentWork } from './unsent-work.ts';
@@ -17,8 +18,8 @@ function askBeforeLeaving(event: BeforeUnloadEvent): void {
 }
 
 /**
- * Keeps `sending` in mind until it settles: closing or reloading the tab asks first meanwhile, and
- * a clinic switch waits for it.
+ * Keeps `sending` in mind until it settles: closing or reloading the tab asks first meanwhile, an
+ * automatic app update waits, and a clinic switch waits for it.
  *
  * @param options - `holdsSwitch: false` for work a switch must not wait for: a photo can take
  *   longer than any wait worth having, and the upload tray says what a switch stopped.
@@ -30,7 +31,9 @@ export function guardUnsentWork(
   if (unsent.size === 0) window.addEventListener('beforeunload', askBeforeLeaving);
   unsent.add(sending);
   if (holdsSwitch) awaitedBySwitch.add(sending);
+  const release = holdUnfinishedWork();
   const forget = () => {
+    release();
     unsent.delete(sending);
     awaitedBySwitch.delete(sending);
     if (unsent.size === 0) window.removeEventListener('beforeunload', askBeforeLeaving);

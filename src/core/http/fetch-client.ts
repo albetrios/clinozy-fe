@@ -2,6 +2,7 @@ import { API_ENDPOINTS, HTTP } from '@/core/config/constants.ts';
 import { platformConfig } from '@/core/config/env.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { scrubSensitiveUrl } from '@/lib/telemetry-scrub.ts';
+import { holdUnfinishedWork } from '@/lib/unfinished-work.ts';
 import {
   endRefusedSession,
   forceLogout,
@@ -642,7 +643,9 @@ async function request<T>(
     return parseJsonBody<T>(response, url, method);
   };
 
-  return run();
+  if (!WRITE_METHODS.has(method)) return run();
+  // An automatic app update waits until the write is answered, its form closed or not.
+  return run().finally(holdUnfinishedWork());
 }
 
 // ------------------------------------------------------------------

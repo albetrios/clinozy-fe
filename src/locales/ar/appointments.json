@@ -36,7 +36,8 @@
     },
     "search": "مريض أو هاتف أو #ID",
     "searchLabel": "البحث في المواعيد",
-    "newAppointment": "موعد جديد"
+    "newAppointment": "موعد جديد",
+    "newAppointmentShort": "جديد"
   },
   "filters": {
     "label": "عوامل تصفية المواعيد",

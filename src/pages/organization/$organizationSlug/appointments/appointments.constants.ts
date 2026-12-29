@@ -40,6 +40,8 @@ export const APPOINTMENTS_KEYS = {
     search: 'toolbar.search',
     searchLabel: 'toolbar.searchLabel',
     newAppointment: 'toolbar.newAppointment',
+    /** Its short word on a narrow phone — always a part of `newAppointment`. */
+    newAppointmentShort: 'toolbar.newAppointmentShort',
   },
   filters: {
     label: 'filters.label',

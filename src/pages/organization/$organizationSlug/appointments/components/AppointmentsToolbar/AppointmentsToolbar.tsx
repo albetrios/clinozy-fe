@@ -136,7 +136,8 @@ export interface AppointmentsToolbarProps {
  * `appointments.md:17`) on the shared room toolbar: the h1, the view tabs
  * "Agenda" · "Day" · "Week" · "Month" (Week not on a phone, H:5941), on a
  * calendar the period controls, the search "Patient, phone or #ID", the
- * Filters and "New appointment" — floating as the 52px pill on a phone, hidden
+ * Filters and "New appointment" — floating as the 52px pill on a phone, but
+ * beside the tabs in Month, whose last week the pill would cover; hidden
  * without Create. The Agenda has no period control (A-A1).
  */
 export function AppointmentsToolbar({ view, panelId }: AppointmentsToolbarProps) {
@@ -162,6 +163,7 @@ export function AppointmentsToolbar({ view, panelId }: AppointmentsToolbarProps)
           testIdPrefix={TABLE_ID}
         />
       }
+      layout={view === 'month' ? 'primary' : 'default'}
       period={view === 'agenda' ? undefined : <PeriodControls view={view} />}
       search={{ placeholder: t(keys.search), label: t(keys.searchLabel) }}
       filtersSlot={<AppointmentFilters view={view} />}
@@ -171,6 +173,7 @@ export function AppointmentsToolbar({ view, panelId }: AppointmentsToolbarProps)
               action: {
                 id: 'new-appointment',
                 label: t(keys.newAppointment),
+                shortLabel: t(keys.newAppointmentShort),
                 onSelect: () => navigation.openCreate(),
               },
             }
