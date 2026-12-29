@@ -265,7 +265,11 @@
   "patientDelete": {
     "title": "Supprimer ce patient ?",
     "titleRecord": "Supprimer cet enregistrement ?",
-    "removed": "{{name}} supprimé"
+    "removed": "{{name}} supprimé",
+    "sessionsLeft_one": "{{count}} séance achetée n’est pas encore utilisée. Elle reste à la personne : un nouveau dossier la reprend.",
+    "sessionsLeft_many": "{{count}} séances achetées ne sont pas encore utilisées. Elles restent à la personne : un nouveau dossier les reprend.",
+    "sessionsLeft_other": "{{count}} séances achetées ne sont pas encore utilisées. Elles restent à la personne : un nouveau dossier les reprend.",
+    "sessionsUnread": "Impossible de vérifier s’il reste des séances non utilisées."
   },
   "patientDrawer": {
     "title": {

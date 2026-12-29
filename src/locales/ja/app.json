@@ -265,7 +265,9 @@
   "patientDelete": {
     "title": "この患者を削除しますか？",
     "titleRecord": "このレコードを削除しますか？",
-    "removed": "{{name}} を削除しました"
+    "removed": "{{name}} を削除しました",
+    "sessionsLeft_other": "購入済みの未使用セッションが {{count}} 回分あります。セッションは本人に残り、新しいカルテにも引き継がれます。",
+    "sessionsUnread": "未使用のセッションを確認できませんでした。"
   },
   "patientDrawer": {
     "title": {

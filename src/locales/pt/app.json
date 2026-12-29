@@ -265,7 +265,11 @@
   "patientDelete": {
     "title": "Excluir este paciente?",
     "titleRecord": "Excluir este registro?",
-    "removed": "{{name}} removido"
+    "removed": "{{name}} removido",
+    "sessionsLeft_one": "{{count}} sessão comprada ainda não foi usada. Ela continua sendo da pessoa: uma nova ficha a mantém.",
+    "sessionsLeft_many": "{{count}} sessões compradas ainda não foram usadas. Elas continuam sendo da pessoa: uma nova ficha as mantém.",
+    "sessionsLeft_other": "{{count}} sessões compradas ainda não foram usadas. Elas continuam sendo da pessoa: uma nova ficha as mantém.",
+    "sessionsUnread": "Não foi possível verificar se há sessões não usadas."
   },
   "patientDrawer": {
     "title": {

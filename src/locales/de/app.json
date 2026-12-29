@@ -265,7 +265,10 @@
   "patientDelete": {
     "title": "Diesen Patienten löschen?",
     "titleRecord": "Diesen Datensatz löschen?",
-    "removed": "{{name}} entfernt"
+    "removed": "{{name}} entfernt",
+    "sessionsLeft_one": "{{count}} gekaufte Sitzung ist noch nicht genutzt. Sie bleibt bei der Person: Eine neue Akte enthält sie wieder.",
+    "sessionsLeft_other": "{{count}} gekaufte Sitzungen sind noch nicht genutzt. Sie bleiben bei der Person: Eine neue Akte enthält sie wieder.",
+    "sessionsUnread": "Offene Sitzungen konnten nicht geprüft werden."
   },
   "patientDrawer": {
     "title": {

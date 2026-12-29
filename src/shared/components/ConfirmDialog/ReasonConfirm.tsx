@@ -12,12 +12,13 @@ import type { UseFormSetError } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
-import { PICKED_HALO } from '@/shared/app/app-tones.ts';
+import { PICKED_HALO, TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { RadioGroup } from '@/shared/components/ui/radio-group.tsx';
 import { Textarea } from '@/shared/components/ui/textarea.tsx';
 import { useVoiceField, VoiceField } from '@/shared/components/VoiceField/index.ts';
 import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
+import { TriangleAlert } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import {
@@ -48,6 +49,8 @@ export interface ConfirmReasonConfig {
   kind?: ConfirmReasonKind;
   /** The record as a grey pill under the title ("Rhea Shah · #2363") — the title never names it. */
   record?: string;
+  /** What the person should know first ("4 sessions … are not used yet"), under the effect line. */
+  warning?: ReactNode;
   /** Caller-supplied reasons (appointment cancel, photo delete, lead remove); the kind's otherwise. */
   options?: readonly ConfirmReasonOption[];
   /**
@@ -240,8 +243,13 @@ type ReasonDraft = ReturnType<typeof useReasonDraft>;
 function ReasonDescription({
   record,
   effect,
+  warning,
   ...slot
-}: { record?: string; effect: ReactNode } & ComponentProps<'div'>) {
+}: {
+  record?: string;
+  effect: ReactNode;
+  warning?: ReactNode;
+} & ComponentProps<'div'>) {
   return (
     <div {...slot} className={cn('flex flex-col gap-1.5', slot.className)}>
       {record ? (
@@ -254,6 +262,21 @@ function ReasonDescription({
         </span>
       ) : null}
       <span className="text-body text-muted-foreground-strong text-pretty">{effect}</span>
+      {/* Always there, so words that arrive late are read out. */}
+      <output
+        data-testid={CONFIRM_TEST_IDS.warning}
+        className={cn(
+          'flex items-start gap-1.5 rounded-lg px-2.5 py-2 text-xs text-pretty empty:hidden',
+          TONE_CLASSES.butter.surface,
+        )}
+      >
+        {warning ? (
+          <>
+            <TriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+            <span className="min-w-0">{warning}</span>
+          </>
+        ) : null}
+      </output>
     </div>
   );
 }
@@ -498,6 +521,7 @@ export function ReasonConfirm({
         <ReasonDescription
           record={reason.record}
           effect={description ?? t(draft.kind.effectKey)}
+          warning={reason.warning}
         />
       }
       initialFocusRef={keepRef}

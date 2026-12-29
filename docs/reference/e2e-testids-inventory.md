@@ -262,6 +262,7 @@ Settings' discard prompt `settings-discard-dialog` / `-stay` / `-leave`, delete 
 | `confirm-accept`         | The action — `aria-disabled` until a reason (and an "Other" note) is in       | ConfirmDialog, `ReasonConfirm.tsx`          |
 | `confirm-close`          | × — outside the panel's start edge from `md`, inside the sheet below          | `confirm-panel.tsx`                         |
 | `confirm-record`         | The record pill under the title                                               | `ReasonConfirm.tsx`                         |
+| `confirm-warning`        | What to know first, under the effect line                                     | `ReasonConfirm.tsx`                         |
 | `confirm-reason-<value>` | One reason chip (radio), value kebab-cased (`confirm-reason-not-needed`)      | `ReasonConfirm.tsx` (`confirmReasonTestId`) |
 | `confirm-note`           | The note textarea                                                             | `ReasonConfirm.tsx`                         |
 | `confirm-note-error`     | The server's note message (422)                                               | `ReasonConfirm.tsx`                         |

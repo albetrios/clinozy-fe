@@ -265,7 +265,11 @@
   "patientDelete": {
     "title": "Eliminare questo paziente?",
     "titleRecord": "Eliminare questo record?",
-    "removed": "{{name}} rimosso"
+    "removed": "{{name}} rimosso",
+    "sessionsLeft_one": "{{count}} seduta acquistata non è ancora stata usata. Resta alla persona: una nuova scheda la conserva.",
+    "sessionsLeft_many": "{{count}} sedute acquistate non sono ancora state usate. Restano alla persona: una nuova scheda le conserva.",
+    "sessionsLeft_other": "{{count}} sedute acquistate non sono ancora state usate. Restano alla persona: una nuova scheda le conserva.",
+    "sessionsUnread": "Impossibile verificare se restano sedute non usate."
   },
   "patientDrawer": {
     "title": {

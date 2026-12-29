@@ -265,7 +265,10 @@
   "patientDelete": {
     "title": "Delete this patient?",
     "titleRecord": "Delete this record?",
-    "removed": "{{name}} removed"
+    "removed": "{{name}} removed",
+    "sessionsLeft_one": "{{count}} session they bought is not used yet. It stays with the person: a new file for them has it.",
+    "sessionsLeft_other": "{{count}} sessions they bought are not used yet. They stay with the person: a new file for them has the sessions.",
+    "sessionsUnread": "Couldn’t check for unused sessions."
   },
   "patientDrawer": {
     "title": {
