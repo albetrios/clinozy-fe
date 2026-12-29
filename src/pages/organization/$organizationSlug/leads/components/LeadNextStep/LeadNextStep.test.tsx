@@ -62,6 +62,16 @@ describe('LeadNextStep (D25)', () => {
     );
   });
 
+  it.each(['new', 'no_response'] as const)(
+    'offers no WhatsApp on %s to a person who is not on WhatsApp (bug 22)',
+    (status) => {
+      const { card } = renderCard({ status }, { isOffWhatsApp: true });
+      expect(within(card).queryByRole('button', { name: 'Send WhatsApp' })).toBeNull();
+      if (status === 'new')
+        expect(within(card).getByRole('button', { name: 'Log a call' })).toBeEnabled();
+    },
+  );
+
   it('Follow-up: books, opens the time, and No answer tries again tomorrow at the same clock', async () => {
     const user = userEvent.setup();
     const followUpAt = appInstant('2026-10-03', '18:00');

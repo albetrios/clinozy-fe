@@ -7,6 +7,7 @@ import {
   type ConfirmTestIds,
   isConfirmedWriteRunning,
 } from '@/shared/components/ConfirmDialog/index.ts';
+import { useHoldUnfinishedWork } from '@/shared/hooks/useHoldUnfinishedWork/index.ts';
 
 import { UNSAVED_CHANGES_KEYS, UNSAVED_CHANGES_NS } from './unsaved-changes.constants.ts';
 
@@ -59,6 +60,7 @@ export interface UseUnsavedChangesGuardOptions {
  * while a save was still in flight (× during "Saving…"), the prompt warned
  * about changes that have since landed: once `when` turns false the parked exit
  * goes ahead on its own; a failed save keeps the surface dirty — and the prompt up.
+ * An automatic app update waits for as long as `when` or `hold` is true.
  */
 export function useUnsavedChangesGuard({
   when,
@@ -71,6 +73,7 @@ export function useUnsavedChangesGuard({
   testIds,
 }: UseUnsavedChangesGuardOptions) {
   const { t } = useTranslation(UNSAVED_CHANGES_NS);
+  useHoldUnfinishedWork(when || hold);
   const whenRef = useRef(when);
   const holdRef = useRef(hold);
   const discardedRef = useRef(false);

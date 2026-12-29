@@ -64,6 +64,22 @@ describe('ConfirmPanel', () => {
   });
 
   it.each(['desktop', 'phone'] as const)(
+    'on a low window scrolls its body, the title and the buttons staying put (%s)',
+    (tier) => {
+      viewport.tier = tier;
+      render(
+        <Frame>
+          <p>why</p>
+        </Frame>,
+      );
+      const region = screen.getByText('why').parentElement;
+      expect(region).toHaveClass('contents', 'low-window-scroll');
+      expect(region).not.toContainElement(screen.getByText('Session expiring'));
+      expect(region).not.toContainElement(screen.getByRole('button', { name: 'Stay' }));
+    },
+  );
+
+  it.each(['desktop', 'phone'] as const)(
     'focuses what the caller names, not the first button (%s)',
     async (tier) => {
       viewport.tier = tier;

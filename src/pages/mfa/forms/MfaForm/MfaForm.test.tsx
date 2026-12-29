@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 import { readMfaHandoff, stashMfaHandoff } from '@/shared/auth/mfa-handoff.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 
@@ -100,6 +101,19 @@ describe('MfaForm', () => {
     await screen.findByTestId('mfa-form');
     const results = await axe(container);
     expect(results).toHaveNoViolations();
+  });
+
+  it('21-b: a half-typed code holds an update', async () => {
+    mockUseLocation.mockReturnValue({ state: { mfaToken: 'temp-token' } });
+    const user = userEvent.setup();
+    renderWithRouter();
+    const field = await screen.findByTestId('mfa-code');
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(hasUnfinishedWork()).toBe(false);
+
+    await user.type(field, '123');
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(hasUnfinishedWork()).toBe(true);
   });
 
   it('submits a 6-digit code as a TOTP factor and establishes the session', async () => {

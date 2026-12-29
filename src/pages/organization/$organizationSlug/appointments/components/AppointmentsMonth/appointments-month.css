@@ -1,0 +1,110 @@
+/* The Month's own geometry on a phone and on a low window (bugs 24 and 25). Its parts are named by
+   `data-month`; the room and its panel are the page's.
+
+   Shipped with the Appointments chunk, never the first paint (the initial stylesheet is a ratchet,
+   `pnpm size`). Plain CSS outside a layer: it outranks the parts' utilities.
+
+   On a phone the Month fills the screen and is never squashed under its rows' least height — 34px,
+   six weeks on a 320 × 568 phone; past that the room outgrows `<main>`, which scrolls it whole. It
+   ends above a showing notice and, once it scrolls, above the tab bar: `<main>`'s own bottom
+   padding is behind an outgrown room, so the room's `::after` strip repeats it (never more than
+   it, or a month that fits would scroll), with the cookie card's height below `sm`. */
+@media (max-width: 47.9375rem) {
+  [data-month='room'] {
+    --month-end: calc(
+      var(--floating-bottom-offset, 0rem) + env(safe-area-inset-bottom, 0rem) +
+        var(--floating-notice-height, 0rem)
+    );
+    position: relative;
+    margin-bottom: var(--floating-notice-height);
+  }
+  [data-month='room']::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    width: 1px;
+    height: var(--month-end);
+    pointer-events: none;
+  }
+  :is(
+    [data-month='room'],
+    [data-month='panel'],
+    [data-month='board'],
+    [data-month='days']
+  ) {
+    min-height: auto;
+  }
+  [data-slot='card']:has(> [data-month='board']) {
+    min-height: auto;
+    overflow: clip;
+  }
+  [data-month='board'] {
+    overflow: clip;
+  }
+  [data-month='days'] {
+    grid-auto-rows: minmax(2.125rem, 1fr);
+  }
+}
+@media (max-width: 39.9375rem) {
+  /* A chip's cell holds the initials alone; the name is for screen readers. */
+  [data-month-chip='name'] {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
+  [data-month='room']::after {
+    height: calc(var(--month-end) + 0.6875rem + var(--consent-card-height, 0px));
+  }
+}
+/* A low window (`low:`, index.css): rows one can read, and a scroll — the page's on a phone, the
+   board's own from `md`. */
+@media (max-height: 30rem) {
+  [data-month='days'] {
+    grid-auto-rows: minmax(4rem, 1fr);
+  }
+}
+@media (max-height: 30rem) and (max-width: 47.9375rem) {
+  [data-month='room']::after {
+    height: calc(var(--month-end) + 0.75rem + var(--consent-card-height, 0px));
+  }
+}
+@media (max-height: 30rem) and (min-width: 48rem) {
+  [data-month='board'] {
+    overflow-y: auto;
+  }
+  [data-month='days'] {
+    min-height: auto;
+  }
+}
+
+/* The narrowest phones: the period's name gives its room to the row. */
+@media (max-width: 22.5rem) {
+  [data-testid='appointments-period-label'] {
+    min-width: 0;
+    padding-inline: 0.25rem;
+  }
+}
+
+/* A day's content never sets its row's height: what it shows follows from it. */
+[data-month='day'] {
+  container-type: size;
+}
+/* A phone's cell too low for its date and a full "+<n>": what their 34px leave, in thirds. */
+[data-month-cell='tight'] {
+  justify-content: space-between;
+  gap: 0;
+  padding: clamp(1px, (100cqh - 34px) / 3, 6px) 0.25rem;
+}
+/* "+<n>" is drawn small on a phone and tapped at 24px (WCAG 2.5.8): the day's own button lies
+   around it. */
+[data-month-more]::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+/* A tight cell cuts what leaves it: the area grows up, over the date, which takes no taps. */
+[data-month-more='tight']::after {
+  inset-block: -8px -1px;
+}

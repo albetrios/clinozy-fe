@@ -102,7 +102,7 @@ const COMPOSER_CHANNEL_OF: Readonly<Record<Contact['defaultChannel'], Channel>> 
  * the host's alone.
  */
 export function chatContactOfContact(
-  person: Pick<ChatContact, 'name' | 'phone' | 'isPatient' | 'interests'>,
+  person: Pick<ChatContact, 'name' | 'phone' | 'isPatient' | 'interests' | 'instagram'>,
   contact:
     | Pick<Contact, 'phones' | 'instagramHandles' | 'defaultChannel' | 'preferenceTags'>
     | undefined,
@@ -138,6 +138,14 @@ export function composerModes(contact: ChatContact): ComposerModeOption[] {
     { mode: 'call', disabled: false },
     { mode: 'note', disabled: false },
   ];
+}
+
+/** Whether a "Send via" tab is there and can be picked. */
+export function canUseMode(
+  options: readonly ComposerModeOption[],
+  mode: ComposerMode,
+): boolean {
+  return options.some((option) => option.mode === mode && !option.disabled);
 }
 
 const MESSAGE_MODES: ReadonlySet<Channel> = new Set(['whatsapp', 'instagram']);
@@ -189,10 +197,8 @@ export function initialComposerMode(
     lastWhere(words, (message) => message.direction === 'sent');
   const wanted = modeOf(last?.channel) ?? modeOf(contact.defaultChannel) ?? 'whatsapp';
   const options = composerModes(contact);
-  const usable = (mode: ComposerMode) =>
-    options.some((option) => option.mode === mode && !option.disabled);
-  if (usable(wanted)) return wanted;
-  return usable('whatsapp') ? 'whatsapp' : 'call';
+  if (canUseMode(options, wanted)) return wanted;
+  return canUseMode(options, 'whatsapp') ? 'whatsapp' : 'call';
 }
 
 /**

@@ -14,7 +14,7 @@ import { RoomPrimary, type RoomPrimaryProps } from './RoomPrimary/index.ts';
 import { RoomSearch, type RoomSearchProps } from './RoomSearch/index.ts';
 
 /** The phone rows (H:83–93; `_patterns.md:96`). */
-type RoomToolbarLayout = 'default' | 'leads' | 'actions' | 'tasks';
+type RoomToolbarLayout = 'default' | 'leads' | 'actions' | 'primary' | 'tasks';
 
 /**
  * The search alone on row 1; row 2 the tabs, the Filters place pushed to the
@@ -26,6 +26,22 @@ const SEARCH_ROW_FIRST = {
   tabs: 'max-md:order-2 max-md:min-w-0 max-md:flex-1',
 } as const;
 
+/**
+ * Search + Filters on row 1, a line break, then the tabs with a button at the
+ * inline end; what follows starts a row of its own. The rows' 10px comes from
+ * the later rows' top margin, so the break's empty line adds no gap.
+ */
+const TABS_ROW_SHARED = {
+  search: 'max-md:order-1 max-md:flex-[1_1_180px]',
+  filters: 'max-md:order-2',
+  tabs: 'max-md:order-4 max-md:mt-2.5 max-md:min-w-0 max-md:flex-1',
+  period: 'max-md:order-5 max-md:mt-2.5 max-md:basis-full',
+  savedViews: 'max-md:order-5 max-md:mt-2.5',
+} as const;
+
+/** The period and the saved views on rows after the tabs. */
+const LATER_ROWS = { period: 'max-md:order-4', savedViews: 'max-md:order-4' } as const;
+
 /** Where each slot sits on a phone, per layout — row by row, through `order`. */
 const PHONE_PLACEMENT = {
   // Row 1: search (grows, min 180px) + Filters 40px; row 2: the tabs' track across
@@ -35,23 +51,28 @@ const PHONE_PLACEMENT = {
     filters: 'max-md:order-2',
     tabs: 'max-md:order-3 max-md:basis-full max-md:[&_[data-room-tabs-track]]:w-full',
     actions: 'max-md:order-5',
+    ...LATER_ROWS,
   },
   // Row 1: the search alone; row 2: the tabs at their width + a 36px Filters at
   // the inline end (H:83–88).
-  leads: { ...SEARCH_ROW_FIRST, actions: 'max-md:order-5' },
-  // Row 1 as the default; a line break; row 2: the tabs, then the room's
-  // actions at the inline end ("Day close", `payments.md:17`); saved views
-  // after. The rows' 10px comes from the later rows' top margin, so the break's
-  // empty line adds no gap.
-  actions: {
-    search: 'max-md:order-1 max-md:flex-[1_1_180px]',
-    filters: 'max-md:order-2',
-    tabs: 'max-md:order-4 max-md:mt-2.5 max-md:min-w-0 max-md:flex-1',
-    actions: 'max-md:order-4 max-md:mt-2.5',
+  leads: { ...SEARCH_ROW_FIRST, ...LATER_ROWS, actions: 'max-md:order-5' },
+  // Row 2: the tabs, then the room's actions ("Day close", `payments.md:17`).
+  actions: { ...TABS_ROW_SHARED, actions: 'max-md:order-4 max-md:mt-2.5' },
+  // Row 2: the tabs, their track up to the primary itself (Appointments' Month).
+  // The search gives way sooner, so a long "Filters" stays beside it at 320px.
+  primary: {
+    ...TABS_ROW_SHARED,
+    search: 'max-md:order-1 max-md:flex-[1_1_140px]',
+    tabs: `${TABS_ROW_SHARED.tabs} max-md:[&_[data-room-tabs-track]]:w-full`,
+    actions: 'max-md:order-5 max-md:mt-2.5',
   },
   // Tasks (H:45–49, `tasks.md:17`): the search alone; the views + "All types"
   // at the inline end; then the actions (Mine · Everyone, Rules) on row 3.
-  tasks: { ...SEARCH_ROW_FIRST, actions: 'max-md:order-5 max-md:basis-full' },
+  tasks: {
+    ...SEARCH_ROW_FIRST,
+    ...LATER_ROWS,
+    actions: 'max-md:order-5 max-md:basis-full',
+  },
 } as const satisfies Record<RoomToolbarLayout, Record<string, string>>;
 
 const NO_FILTERS: RoomFilterFields = {};
@@ -97,14 +118,20 @@ export interface RoomToolbarProps {
   columns?: ReactNode;
   /** Room-specific buttons before the primary ("Day close"). */
   actions?: ReactNode;
-  /** The primary create action(s): in the toolbar from `md`, the floating "New" below. */
-  primary?: Omit<RoomPrimaryProps, 'testIdPrefix'>;
+  /**
+   * The primary create action(s): in the toolbar from `md`, the floating "New"
+   * below — or beside the tabs there, with the `primary` layout.
+   */
+  primary?: Omit<RoomPrimaryProps, 'testIdPrefix' | 'phone' | 'className'>;
   /**
    * The phone rows: `default` — search + Filters, then the tabs; `leads` —
    * the search alone, then the tabs + a 36px Filters (its h1 keeps 20px on a
    * tablet, `leads.md:17`); `actions` — search + Filters, then the tabs with
-   * the room's `actions` beside them (Payments' "Day close"); `tasks` — the leads rows with the room's own
-   * filter in the Filters place and the actions on a third row (`tasks.md:17`).
+   * the room's `actions` beside them (Payments' "Day close"); `primary` — the
+   * same rows with the primary beside the tabs instead of floating (a month
+   * board, whose last week a floating pill would cover), the `default` rows
+   * without one; `tasks` — the leads rows with the room's own filter in the
+   * Filters place and the actions on a third row (`tasks.md:17`).
    */
   layout?: RoomToolbarLayout;
   className?: string;
@@ -141,10 +168,12 @@ function ToolbarViews({
   tabs,
   period,
   tabsClassName,
+  periodClassName,
 }: {
   tabs: ReactNode;
   period: ReactNode;
   tabsClassName: string;
+  periodClassName: string;
 }) {
   return (
     <>
@@ -165,7 +194,7 @@ function ToolbarViews({
       {period ? (
         <div
           data-slot="room-toolbar-period"
-          className="flex flex-none items-center gap-1.5 max-md:order-4"
+          className={cn('flex flex-none items-center gap-1.5', periodClassName)}
         >
           {period}
         </div>
@@ -204,6 +233,37 @@ function ToolbarFilters({
   );
 }
 
+/** The primary where the layout puts it on a phone: floating, or at the end of the tabs' row. */
+function ToolbarPrimary({
+  primary,
+  tableId,
+  layout,
+}: {
+  primary: RoomToolbarProps['primary'];
+  tableId: string;
+  layout: RoomToolbarLayout;
+}) {
+  if (!primary) return null;
+  const beside = layout === 'primary';
+  return (
+    <RoomPrimary
+      {...primary}
+      phone={beside ? 'toolbar' : 'floating'}
+      testIdPrefix={tableId}
+      className={beside ? 'max-md:order-4 max-md:mt-2.5' : undefined}
+    />
+  );
+}
+
+/** The rows drawn: the `primary` layout has none to share without a primary. */
+function drawnLayout(
+  asked: RoomToolbarLayout,
+  primary: RoomToolbarProps['primary'],
+): { layout: RoomToolbarLayout; tabsRowShared: boolean } {
+  const layout = asked === 'primary' && !primary ? 'default' : asked;
+  return { layout, tabsRowShared: layout === 'actions' || layout === 'primary' };
+}
+
 /**
  * A room list's toolbar (KICKOFF §3.5 List toolbar; H:1085–1090,
  * `_patterns.md:92–104`). From `md` one wrapping row, gap 10px 8px: h1 ·
@@ -225,9 +285,10 @@ export function RoomToolbar({
   columns,
   actions,
   primary,
-  layout = 'default',
+  layout: askedLayout = 'default',
   className,
 }: RoomToolbarProps) {
+  const { layout, tabsRowShared } = drawnLayout(askedLayout, primary);
   const ids = roomToolbarTestIds(tableId);
   const placement = PHONE_PLACEMENT[layout];
   const { applied, apply } = useRoomFilters(filters?.fields ?? NO_FILTERS);
@@ -240,14 +301,19 @@ export function RoomToolbar({
       data-testid={ids.toolbar}
       className={cn(
         'flex flex-none flex-wrap items-center gap-x-2 gap-y-2.5 p-(--room-toolbar-pad)',
-        layout === 'actions' && 'max-md:gap-y-0',
+        tabsRowShared && 'max-md:gap-y-0',
         className,
       )}
     >
       <h1 className={toolbarTitleClassName({ layout, divided: Boolean(tabs ?? period) })}>
         {title}
       </h1>
-      <ToolbarViews tabs={tabs} period={period} tabsClassName={placement.tabs} />
+      <ToolbarViews
+        tabs={tabs}
+        period={period}
+        tabsClassName={placement.tabs}
+        periodClassName={placement.period}
+      />
       {search ? (
         <RoomSearch {...search} testIdPrefix={tableId} className={placement.search} />
       ) : null}
@@ -256,9 +322,7 @@ export function RoomToolbar({
           tableId={tableId}
           activeFilters={applied}
           onApply={(view) => apply(view.filters)}
-          className={
-            layout === 'actions' ? 'max-md:order-5 max-md:mt-2.5' : 'max-md:order-4'
-          }
+          className={placement.savedViews}
         />
       ) : null}
       {filtersSlot ? (
@@ -278,8 +342,8 @@ export function RoomToolbar({
         />
       )}
       {columns}
-      {layout === 'actions' ? (
-        // Ends the phone's search row, so the tabs and the actions share the next.
+      {tabsRowShared ? (
+        // Ends the phone's search row, so the tabs and their button share the next.
         <span
           aria-hidden="true"
           className="hidden max-md:order-3 max-md:block max-md:basis-full"
@@ -293,7 +357,7 @@ export function RoomToolbar({
           {actions}
         </div>
       ) : null}
-      {primary ? <RoomPrimary {...primary} testIdPrefix={tableId} /> : null}
+      <ToolbarPrimary primary={primary} tableId={tableId} layout={layout} />
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 
 import {
   applyDocumentDirection,
@@ -41,11 +40,18 @@ import {
 } from '@/lib/i18n/intl-config.ts';
 import { cancelLocaleTransition, preloadLocaleIdle } from '@/lib/i18n/load-namespace.ts';
 import { DEFAULT_LOCALE, type I18nLocale, isI18nLocale } from '@/lib/i18n/locales.ts';
+import { persistAcrossTabs } from '@/shared/store/persistAcrossTabs/index.ts';
 
 interface LocaleStore {
   isLocaleReady: boolean;
   recoverInitialLocale: () => Promise<void>;
+  /** The language on the screen. */
   locale: I18nLocale;
+  /**
+   * The device's saved language while it is not the one on the screen: another tab picked it
+   * and its copy is still loading, or startup fell back to English. Storage keeps this one.
+   */
+  savedLocale: I18nLocale | null;
   formatLocale: FormatLocaleTag;
   dateFormat: DateFormatPreference;
   hourCycle: HourCyclePreference;
@@ -135,10 +141,41 @@ async function applyInitialLocale(
   }
 }
 
+/** Put the saved language on the screen, unless a newer choice wins meanwhile. */
+async function applySavedLocale() {
+  const { savedLocale, locale, textDirection } = useLocaleStore.getState();
+  const target = savedLocale ?? locale;
+  const isStale = beginLocaleApply();
+  try {
+    await applyDocumentLocale(target, textDirection, isStale);
+    if (isStale()) return;
+    // Checked in the updater: this very change may first take a still newer language.
+    useLocaleStore.setState((state) =>
+      (state.savedLocale ?? state.locale) === target
+        ? { locale: target, savedLocale: null, isLocaleReady: true }
+        : {},
+    );
+    applyStoredDirection();
+  } catch {
+    // Its copy did not load: the screen keeps its language, storage the saved one.
+    if (!isStale()) await useLocaleStore.getState().recoverInitialLocale();
+  }
+}
+
+function applyStoredDirection() {
+  const { textDirection, locale } = useLocaleStore.getState();
+  applyDocumentDirection(resolvedTextDirection(textDirection, locale));
+}
+
+/**
+ * The device's language and regional formats. Tabs share one entry and never undo each
+ * other's choices (`persistAcrossTabs`); a language picked in another tab is switched to here.
+ */
 export const useLocaleStore = create<LocaleStore>()(
-  persist(
+  persistAcrossTabs(
     (set, get) => ({
       ...initialLocaleState(),
+      savedLocale: null,
       isLocaleReady: false,
       recoverInitialLocale: async () => {
         if (get().isLocaleReady) return;
@@ -151,7 +188,14 @@ export const useLocaleStore = create<LocaleStore>()(
         applyDocumentDirection(
           resolvedTextDirection(get().textDirection, I18N_BUILD_UI_LOCALE),
         );
-        set({ locale: I18N_BUILD_UI_LOCALE, isLocaleReady: true });
+        // The saved language stays saved: a slow start here must not switch every tab.
+        set((state) => ({
+          locale: I18N_BUILD_UI_LOCALE,
+          savedLocale:
+            state.savedLocale ??
+            (state.locale === I18N_BUILD_UI_LOCALE ? null : state.locale),
+          isLocaleReady: true,
+        }));
       },
       setLocale: async (locale) => {
         const isStale = beginLocaleApply();
@@ -163,6 +207,7 @@ export const useLocaleStore = create<LocaleStore>()(
         const formatLocale = defaultFormatLocaleForUi(locale);
         set({
           locale,
+          savedLocale: null,
           isLocaleReady: true,
           formatLocale,
           currencyCode: defaultCurrencyForFormatLocale(formatLocale),
@@ -226,7 +271,7 @@ export const useLocaleStore = create<LocaleStore>()(
         };
       },
       partialize: (state) => ({
-        locale: state.locale,
+        locale: state.savedLocale ?? state.locale,
         formatLocale: state.formatLocale,
         dateFormat: state.dateFormat,
         hourCycle: state.hourCycle,
@@ -245,6 +290,28 @@ export const useLocaleStore = create<LocaleStore>()(
           });
         };
       },
+    },
+    {
+      // The other tab's formats at once; its language once its copy is here. A build with
+      // one fixed language has no other to take.
+      take: (stored, current) => ({
+        ...current,
+        ...stored,
+        locale: current.locale,
+        savedLocale:
+          getBuildLocaleProfile() || stored.locale === current.locale
+            ? null
+            : (stored.locale ?? null),
+      }),
+      onTaken: (previous) => {
+        // After the change that took the copy, which may itself be a language choice.
+        queueMicrotask(() => {
+          if (useLocaleStore.getState().savedLocale === previous.savedLocale)
+            applyStoredDirection();
+          else void applySavedLocale();
+        });
+      },
+      hot: import.meta.hot,
     },
   ),
 );

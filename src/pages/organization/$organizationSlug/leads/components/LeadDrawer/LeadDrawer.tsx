@@ -25,7 +25,7 @@ import {
 } from '@/shared/components/ui/tooltip.tsx';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useContactActivityAccess } from '@/shared/hooks/useContactActivities/index.ts';
-import { useContact } from '@/shared/hooks/useContacts/index.ts';
+import { useChatContact, useContact } from '@/shared/hooks/useContacts/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useViewportWidth } from '@/shared/hooks/useViewportWidth/index.ts';
 import { Users, WhatsAppMark } from '@/shared/icons/index.ts';
@@ -164,7 +164,7 @@ function useLeadChatAside({
   const viewport = useViewportWidth();
   const widths = leadDrawerWidths(viewport, chatWidth);
   const stream = useContactActivityAccess();
-  const contact = useContact(lead.contactId).data;
+  const { contact, isPending } = useChatContact(lead.contactId);
   if (!stream.reads) {
     return { panelWidth: widths.details, aside: undefined, canCompose: false };
   }
@@ -186,6 +186,7 @@ function useLeadChatAside({
           },
           contact,
         )}
+        isContactPending={isPending}
         lead={{
           leadId: lead.id,
           kind: lead.kind,

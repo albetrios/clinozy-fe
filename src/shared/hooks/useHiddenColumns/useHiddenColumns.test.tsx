@@ -93,3 +93,28 @@ describe('useHiddenColumns', () => {
     expect(result.current.columnVisibility).toBe(first);
   });
 });
+
+describe('useHiddenColumns in several tabs', () => {
+  it('keeps a column another tab hid when this one hides the next', () => {
+    const { result } = renderHook(() => useHiddenColumns('patients', COLUMNS));
+    act(() => result.current.onColumnVisibilityChange({ gender: false }));
+
+    // Another tab hides the email; this tab is never told.
+    const { name } = useDevicePrefsStore.persist.getOptions();
+    const entry = JSON.parse(localStorage.getItem(name ?? '') ?? '{}');
+    entry.state.hiddenColumns.patients = ['gender', 'contact_email'];
+    localStorage.setItem(name ?? '', JSON.stringify(entry));
+
+    act(() =>
+      result.current.onColumnVisibilityChange((previous) => ({
+        ...previous,
+        name: false,
+      })),
+    );
+    expect(useDevicePrefsStore.getState().hiddenColumns.patients).toEqual([
+      'gender',
+      'contact_email',
+      'name',
+    ]);
+  });
+});

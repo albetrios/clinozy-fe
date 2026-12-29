@@ -46,7 +46,8 @@ function beginLocaleApply(): () => boolean {
 await applyDocumentLocale(locale, textDirection, beginLocaleApply());
 ```
 
-There are **three** apply paths — `setLocale`, `onRehydrateStorage` (boot), and
+There are **four** apply paths — `setLocale`, `onRehydrateStorage` (boot),
+`applySavedLocale` (a language picked in another tab), and
 `applyBuildUiLocaleLock` (single-locale builds). Two of them were missed on the
 first pass. After touching any of them:
 

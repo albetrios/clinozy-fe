@@ -36,7 +36,8 @@
     },
     "search": "Patient, téléphone ou #ID",
     "searchLabel": "Rechercher des rendez-vous",
-    "newAppointment": "Nouveau rendez-vous"
+    "newAppointment": "Nouveau rendez-vous",
+    "newAppointmentShort": "Nouveau"
   },
   "filters": {
     "label": "Filtres des rendez-vous",

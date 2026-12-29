@@ -6,6 +6,7 @@ import { axe } from 'vitest-axe';
 import type * as AppointmentsApiModule from '@/shared/api/app/appointments-api.ts';
 import { fetchAppointmentRange } from '@/shared/api/app/appointments-api.ts';
 import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
+import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import {
   APPOINTMENT_NOW,
@@ -26,6 +27,11 @@ import {
   renderInAppointments,
 } from '../../__tests__/integration/appointments-test-router.tsx';
 import { AppointmentsMonth } from './AppointmentsMonth.tsx';
+
+const viewport = vi.hoisted(() => ({ tier: 'desktop' as ViewportTier }));
+vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
+  useViewportTier: () => viewport.tier,
+}));
 
 vi.mock('@/shared/notify/index.ts', () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn(), undo: vi.fn() },
@@ -83,6 +89,7 @@ const cellOf = (date: string) =>
 const TODAY_COUNT = 4;
 
 beforeEach(() => {
+  viewport.tier = 'desktop';
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(APPOINTMENT_NOW);
   vi.resetAllMocks();
@@ -149,6 +156,14 @@ describe('AppointmentsMonth (KICKOFF §6.4 Month)', () => {
     expect(
       within(cellOf('2026-10-04')).queryByTestId('appointments-month-more'),
     ).toBeNull();
+  });
+
+  it('says "+<n>" whole on a phone, named by the full words (24-a)', async () => {
+    viewport.tier = 'phone';
+    renderInAppointments(<AppointmentsMonth />, URL);
+    const more = await screen.findByTestId('appointments-month-more');
+    expect(more.textContent).toBe(`+${TODAY_COUNT - 2}`);
+    expect(more).toHaveAccessibleName(`+${TODAY_COUNT - 2} more`);
   });
 
   it('lists the whole day in its popover, which opens the day', async () => {

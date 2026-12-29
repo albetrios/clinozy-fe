@@ -49,6 +49,8 @@ export interface LeadNextStepProps {
   onAsk: (status: LeadStatus | null) => void;
   /** Opens the chat's composer — absent for a member who may not write to the person. */
   onCompose?: (mode: LeadComposeMode) => void;
+  /** The person is known not to be on WhatsApp: a call is offered alone. */
+  isOffWhatsApp?: boolean;
   /** Opens the patient file a check-in made — absent without one. */
   onOpenPatient?: () => void;
 }
@@ -184,23 +186,25 @@ function FollowUpWhen({
 
 /** New: say hello — the chat's WhatsApp or a call to log; no "No answer" before a first try. */
 function newParts(props: LeadNextStepProps, words: Words): NextStepParts {
-  const { lead, onCompose } = props;
+  const { lead, onCompose, isOffWhatsApp = false } = props;
   return {
     since: words.t(K.since.created, { when: words.moment(lead.createdAt) }),
     next: onCompose ? (
       <>
+        {isOffWhatsApp ? null : (
+          <Button
+            type="button"
+            size="sm"
+            data-testid={`${IDS.drawerNextStep}-whatsapp`}
+            onClick={() => onCompose('whatsapp')}
+          >
+            {words.t(K.actions.whatsapp)}
+          </Button>
+        )}
         <Button
           type="button"
           size="sm"
-          data-testid={`${IDS.drawerNextStep}-whatsapp`}
-          onClick={() => onCompose('whatsapp')}
-        >
-          {words.t(K.actions.whatsapp)}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
+          variant={isOffWhatsApp ? 'default' : 'secondary'}
           data-testid={`${IDS.drawerNextStep}-call`}
           onClick={() => onCompose('call')}
         >
@@ -278,7 +282,7 @@ function followParts(props: LeadNextStepProps, words: Words): NextStepParts {
     next: (
       <>
         <BookButton onBook={props.onBook} words={words} />
-        {noResponse && props.onCompose ? (
+        {noResponse && props.onCompose && !props.isOffWhatsApp ? (
           <Button
             type="button"
             size="sm"
@@ -471,6 +475,7 @@ export function LeadNextStep({
   asking,
   onAsk,
   onCompose,
+  isOffWhatsApp,
   onOpenPatient,
 }: LeadNextStepProps) {
   const { t } = useTranslation(LEADS_NS);
@@ -483,7 +488,18 @@ export function LeadNextStep({
     date: (date) => clock.date(date),
   };
   const parts = partsOf(
-    { lead, visit, canEdit, onBook, onMove, asking, onAsk, onCompose, onOpenPatient },
+    {
+      lead,
+      visit,
+      canEdit,
+      onBook,
+      onMove,
+      asking,
+      onAsk,
+      onCompose,
+      isOffWhatsApp,
+      onOpenPatient,
+    },
     words,
   );
   const ink = TONE_CLASSES[tone].ink;

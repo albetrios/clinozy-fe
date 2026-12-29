@@ -32,6 +32,7 @@ import {
 import { Textarea } from '@/shared/components/ui/textarea.tsx';
 import { useVoiceField, VoiceField } from '@/shared/components/VoiceField/index.ts';
 import { useAppointmentSlotLabel } from '@/shared/hooks/useAppointments/index.ts';
+import { useHoldUnfinishedWork } from '@/shared/hooks/useHoldUnfinishedWork/index.ts';
 import { ChevronLeft } from '@/shared/icons/index.ts';
 
 import {
@@ -147,6 +148,7 @@ function CancelView({
   const hintId = useId();
   const noting = note !== null;
   const ready = noting && note.trim() !== '';
+  useHoldUnfinishedWork(ready);
 
   // Picking "Other" takes the user straight to its note.
   useEffect(() => {
