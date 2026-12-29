@@ -176,16 +176,16 @@ export function supplierCostOf(
   return paiseOfRupees(own?.rate ?? medicine.bestRate?.rate ?? 0);
 }
 
+/** The GST percent that comes on top of a line's rate: none while its rate includes it. */
+export const percentOnTop = (gstPercent: number, gstInclusive: boolean): number =>
+  gstInclusive ? 0 : gstPercent;
+
 /**
- * A pack's cost as the rate an order takes: the cost itself while rates include GST, else without
- * the GST that comes on top — so either way the order comes to that cost.
+ * A pack's cost as the rate an order takes: without the GST that comes on top ({@link
+ * percentOnTop}), so either way the order comes to that cost.
  */
-export function rateOfCost(
-  cost: number,
-  gstPercent: number,
-  gstInclusive: boolean,
-): number {
-  return gstInclusive ? cost : Math.round((cost * 100) / (100 + gstPercent));
+export function rateOfCost(cost: number, onTop: number): number {
+  return Math.round((cost * 100) / (100 + onTop));
 }
 
 /** The rate a medicine starts at on an order: its cost from this supplier by the order's GST switch. */
@@ -195,7 +195,7 @@ export function suggestedRateOf(
   gstInclusive: boolean,
 ): SuggestedRate {
   const cost = supplierCostOf(medicine, supplierId);
-  return { cost, rate: rateOfCost(cost, medicine.gstPct, gstInclusive) };
+  return { cost, rate: rateOfCost(cost, percentOnTop(medicine.gstPct, gstInclusive)) };
 }
 
 /** What a filled-in rate follows: the line's rate, its GST percent and what was filled in. */
@@ -209,7 +209,7 @@ function refilledLine<T extends FilledInLine>(line: T, gstInclusive: boolean): T
   if (line.suggested === null) return line;
   if (line.rate !== line.suggested.rate) return { ...line, suggested: null };
   const { cost } = line.suggested;
-  const rate = rateOfCost(cost, gstPercentOf(line.gst) ?? 0, gstInclusive);
+  const rate = rateOfCost(cost, percentOnTop(gstPercentOf(line.gst) ?? 0, gstInclusive));
   return { ...line, rate, suggested: { cost, rate } };
 }
 

@@ -9,6 +9,7 @@ import {
   lineMoney,
   orderFormOf,
   orderLineInputOf,
+  percentOnTop,
   rateOfCost,
   type SuggestedRate,
   typedMedicineName,
@@ -173,7 +174,9 @@ export function pickedMedicineOf(
   const gst = ordered?.gst ?? String(medicine.gstPercent);
   const cost = medicine.suggested?.cost;
   const rate =
-    cost === undefined ? medicine.rate : rateOfCost(cost, Number(gst), isInclusive);
+    cost === undefined
+      ? medicine.rate
+      : rateOfCost(cost, percentOnTop(Number(gst), isInclusive));
   return {
     medicineId: medicine.id,
     name: medicine.name,

@@ -21,6 +21,7 @@ import {
   orderLinesProblem,
   orderMoney,
   orderServerFields,
+  percentOnTop,
   pickedLines,
   rateOfCost,
   reorderLines,
@@ -302,8 +303,10 @@ describe('a filled-in rate and the order’s GST switch', () => {
     for (const gst of GST_PERCENT_VALUES) {
       for (let rate = 1; rate <= 100_000; rate += 1) {
         const cost = Math.round((rate * (100 + gst)) / 100);
-        if (rateOfCost(cost, gst, false) !== rate) wrong.push(`${rate} at ${gst}%`);
-        if (rateOfCost(cost, gst, true) !== cost) wrong.push(`${cost} with ${gst}%`);
+        if (rateOfCost(cost, percentOnTop(gst, false)) !== rate)
+          wrong.push(`${rate} at ${gst}%`);
+        if (rateOfCost(cost, percentOnTop(gst, true)) !== cost)
+          wrong.push(`${cost} with ${gst}%`);
       }
     }
     expect(GST_PERCENT_VALUES).toEqual([0, 5, 12, 18, 28]);

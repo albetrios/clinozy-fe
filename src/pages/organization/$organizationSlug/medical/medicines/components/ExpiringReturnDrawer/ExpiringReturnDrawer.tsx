@@ -79,6 +79,13 @@ function useSupplierOptions(suppliers: readonly ReturnSupplier[]): PickerOption[
 /** The clinic's supplier list as read: what the picker says while it loads or when it fails. */
 type SupplierCatalogue = ReturnType<typeof useSupplierCatalogue>;
 
+/** The picker's footer while more suppliers load under the priced ones. */
+const moreLoadingFooter = (testId: string) => () => (
+  <div className="flex justify-center border-t py-2">
+    <Spinner data-testid={`${testId}-more-loading`} />
+  </div>
+);
+
 /**
  * The supplier picker. The medicine's priced suppliers are there at once; while the clinic's list
  * loads the picker shows its loading rows, or a spinner under the priced ones, and a list that
@@ -122,15 +129,7 @@ function SupplierPicker({
         }}
         placeholder={t(MEDICAL_DRAWER_KEYS.pickers.searchSupplier)}
         emptyText={catalogue.isSuccess ? t(MEDICAL_KEYS.suppliers.empty) : undefined}
-        footer={
-          loading && options.length > 0
-            ? () => (
-                <div className="flex justify-center border-t py-2">
-                  <Spinner data-testid={`${testId}-more-loading`} />
-                </div>
-              )
-            : undefined
-        }
+        footer={loading && options.length > 0 ? moreLoadingFooter(testId) : undefined}
         size="md"
         testId={testId}
       />
