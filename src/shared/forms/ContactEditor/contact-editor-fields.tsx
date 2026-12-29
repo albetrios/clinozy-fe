@@ -141,13 +141,13 @@ function OtherLine({
   children: string | undefined;
 }) {
   return (
-    <div role="status" className="contents">
+    <output className="contents">
       {children ? (
-        <p id={id} className={cn('text-muted-foreground text-xs', className)}>
+        <span id={id} className={cn('text-muted-foreground text-xs', className)}>
           {children}
-        </p>
+        </span>
       ) : null}
-    </div>
+    </output>
   );
 }
 

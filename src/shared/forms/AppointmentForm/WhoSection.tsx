@@ -228,13 +228,16 @@ function WhoEditor({
       >
         {t(K.save)}
       </Button>
-      <div role="status" className="contents">
+      <output className="contents">
         {other ? (
-          <p id={`${id}-other`} className="text-muted-foreground col-span-full text-xs">
+          <span
+            id={`${id}-other`}
+            className="text-muted-foreground col-span-full text-xs"
+          >
             {t(CONTACT_EDITOR_KEYS.other.saved, { value: isolateText(other) })}
-          </p>
+          </span>
         ) : null}
-      </div>
+      </output>
     </div>
   );
 }

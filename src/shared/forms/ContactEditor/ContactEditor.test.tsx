@@ -645,7 +645,7 @@ describe('ContactEditor', () => {
       expect(field('channel')).toHaveAccessibleDescription(
         `Someone else saved: ${fsi('Instagram')}`,
       );
-      expect(screen.getByText(/Meera/).closest('[role="status"]')).not.toBeNull();
+      expect(screen.getByText(/Meera/).closest('output')).not.toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
 
       await user.click(field('done'));
