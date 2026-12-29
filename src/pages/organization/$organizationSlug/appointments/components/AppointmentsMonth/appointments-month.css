@@ -46,6 +46,14 @@
   }
 }
 @media (max-width: 39.9375rem) {
+  /* A chip's cell holds the initials alone; the name is for screen readers. */
+  [data-month-chip='name'] {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
   [data-month='room']::after {
     height: calc(var(--month-end) + 0.6875rem + var(--consent-card-height, 0px));
   }
@@ -68,6 +76,14 @@
   }
   [data-month='days'] {
     min-height: auto;
+  }
+}
+
+/* The narrowest phones: the period's name gives its room to the row. */
+@media (max-width: 22.5rem) {
+  [data-testid='appointments-period-label'] {
+    min-width: 0;
+    padding-inline: 0.25rem;
   }
 }
 

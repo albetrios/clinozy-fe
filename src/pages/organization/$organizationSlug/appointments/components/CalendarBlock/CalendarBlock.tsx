@@ -83,8 +83,8 @@ export type CalendarBlockVariant = 'grid' | 'chip' | 'list';
 
 /** What a Month chip leaves to screen readers, or hides, where its cell is narrow. */
 const NARROW = {
-  chip: { name: 'max-sm:sr-only', doctor: 'max-md:hidden', time: 'max-md:sr-only' },
-  whole: { name: '', doctor: '', time: '' },
+  chip: { doctor: 'max-md:hidden', time: 'max-md:sr-only' },
+  whole: { doctor: '', time: '' },
 } as const;
 
 /** Props for {@link CalendarBlock}. */
@@ -170,10 +170,9 @@ export function CalendarBlock({
           />
           <span
             dir="auto"
-            className={cn(
-              'text-caption min-w-0 flex-[1_1_60px] truncate [text-align:match-parent] leading-[1.25] font-semibold',
-              narrow.name,
-            )}
+            // A Month chip below `sm`: read out, not shown (`appointments-month.css`).
+            data-month-chip={variant === 'chip' ? 'name' : undefined}
+            className="text-caption min-w-0 flex-[1_1_60px] truncate [text-align:match-parent] leading-[1.25] font-semibold"
           >
             {person.name}
           </span>

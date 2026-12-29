@@ -104,7 +104,7 @@ function PeriodControls({ view }: { view: AppointmentCalendarView }) {
         <span
           aria-live="polite"
           data-testid={APPOINTMENTS_TEST_IDS.periodLabel}
-          className="text-field min-w-37.5 px-3 text-center font-semibold whitespace-nowrap tabular-nums max-[22.5rem]:min-w-0 max-[22.5rem]:px-1"
+          className="text-field min-w-37.5 px-3 text-center font-semibold whitespace-nowrap tabular-nums"
         >
           {label}
         </span>

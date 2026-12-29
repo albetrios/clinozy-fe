@@ -20,7 +20,7 @@ export interface RoomAction {
   label: string;
   /**
    * One word out of the label ("New" of "New appointment"), shown instead of it
-   * on a phone narrower than 30rem when the primary sits in the toolbar there;
+   * on a phone narrower than `sm` when the primary sits in the toolbar there;
    * the label stays the accessible name.
    */
   shortLabel?: string;
@@ -66,13 +66,13 @@ export interface RoomPrimaryProps {
   className?: string;
 }
 
-/** The primary's words: on a phone's toolbar the short one, the whole label from 30rem. */
+/** The primary's words: on a phone's toolbar the short one, the whole label from `sm`. */
 function PrimaryLabel({ label, short }: { label: string; short: string | undefined }) {
   if (!short) return label;
   return (
     <>
-      <span className="min-[30rem]:hidden">{short}</span>
-      <span className="max-[30rem]:hidden">{label}</span>
+      <span className="sm:hidden">{short}</span>
+      <span className="max-sm:hidden">{label}</span>
     </>
   );
 }

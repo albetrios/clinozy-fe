@@ -244,10 +244,10 @@ describe('RoomPrimary — in a phone’s tabs row', () => {
     expect(container).toContainElement(primary);
     expect(fab()).toBeNull();
     expect(primary.className).toContain('h-9');
-    // The short word below 30rem, the full words from there.
-    expect(within(primary).getByText('New')).toHaveClass('min-[30rem]:hidden');
+    // The short word below `sm`, the full words from there.
+    expect(within(primary).getByText('New')).toHaveClass('sm:hidden');
     const full = within(primary).getByText('New appointment');
-    expect(full).toHaveClass('max-[30rem]:hidden');
+    expect(full).toHaveClass('max-sm:hidden');
     // jsdom loads no stylesheet: hide the full words as a narrow phone does.
     full.style.display = 'none';
     expect(await axe(container)).toHaveNoViolations();
