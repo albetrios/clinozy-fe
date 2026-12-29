@@ -419,6 +419,8 @@ function OutcomesSection({
             onNote(event.currentTarget.value.slice(0, OUTCOME_NOTE_MAX))
           }
           maxLength={OUTCOME_NOTE_MAX}
+          // What is typed while the write runs would be neither sent nor kept.
+          readOnly={disabled}
           rows={2}
           aria-label={t(K.outcomeNote.label)}
           placeholder={t(K.outcomeNote.placeholder)}

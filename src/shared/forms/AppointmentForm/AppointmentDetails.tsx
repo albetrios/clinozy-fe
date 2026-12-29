@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
@@ -206,6 +207,7 @@ function DoctorField({
   }));
   const picked = staff.find((person) => person.id === draft.doctorId);
   const name = picked ? picked.name : t(K.pickDoctor);
+  const errorId = useId();
   return (
     <StepField label={t(K.doctor)} align="picker">
       <Picker
@@ -230,6 +232,7 @@ function DoctorField({
             type="button"
             disabled={disabled}
             data-testid={IDS.doctor}
+            aria-describedby={doctorInactive ? errorId : undefined}
             className={cn(
               'border-border bg-card hover:bg-canvas flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-lg border ps-1.75 pe-3 text-start shadow-xs transition-colors disabled:opacity-50',
               open && 'border-disabled',
@@ -256,6 +259,7 @@ function DoctorField({
       />
       {doctorInactive ? (
         <p
+          id={errorId}
           role="alert"
           data-testid={IDS.doctorInactive}
           className="text-caption text-destructive mt-1.5"

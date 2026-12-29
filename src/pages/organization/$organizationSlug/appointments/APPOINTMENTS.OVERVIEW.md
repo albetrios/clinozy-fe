@@ -23,7 +23,8 @@ cross-room host renders `components/AppointmentDialog/` there.
 
 The URL (`appointments.search.ts`, D27): `view` — Agenda (default) · Day · Week · Month, Week
 rendering Day on a phone with the URL replaced (`useAppointmentsView`); `date` (the Agenda's one
-day, the calendars' anchor); `doctor` (one membership id — the API takes one); `status` (Active by
+day, the calendars' anchor; a day no month has, or a year outside 1901–2198, is dropped — the
+server refuses it, `calendarDateOf`); `doctor` (one membership id — the API takes one); `status` (Active by
 default); `q`; `created`. There is no follow-up filter and no column sort: the API has no
 follow-up on bookings and sorts by date and start (api-integration §5.3, G3). The dialog routes'
 `who` is a contact id and `copyOf` a booking id (public ids). The page, `create/` and

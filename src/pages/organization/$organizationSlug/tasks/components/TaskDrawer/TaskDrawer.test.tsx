@@ -400,6 +400,28 @@ describe('TaskDrawer (KICKOFF §6.10 Task drawer) on clinozy-be', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('asks before an outcome that only snoozes drops the note', async () => {
+    const detail = replyDetail({ type: 'rebook', ruleKey: 'rebook' });
+    const { user, actions } = await openDrawer(detail);
+    const outcome = screen.getByTestId('task-drawer-outcome-willCallBack');
+    await user.type(screen.getByTestId('task-drawer-note'), 'She will call Friday');
+    await user.click(outcome);
+    const ask = await screen.findByRole('alertdialog');
+    expect(ask).toHaveTextContent('Discard changes?');
+    expect(actions.recordOutcome).not.toHaveBeenCalled();
+    await user.click(within(ask).getByRole('button', { name: 'Discard' }));
+    expect(actions.recordOutcome).toHaveBeenCalledOnce();
+    // The write may fail: whatever is typed next is guarded afresh.
+    expect(screen.getByTestId('task-drawer-note')).toHaveValue('');
+    await user.click(outcome);
+    expect(actions.recordOutcome).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds the note while a write is in flight', async () => {
+    await openDrawer(replyDetail(), { actions: spyActions(true) });
+    expect(screen.getByTestId('task-drawer-note')).toHaveAttribute('readonly');
+  });
+
   it('closes at once without a note, and after an outcome saved it', async () => {
     const actions = spyActions();
     vi.mocked(actions.recordOutcome).mockImplementation((_detail, choice) =>

@@ -109,8 +109,9 @@ describe('saveProblem — the checks before the request (appointments.md:249)', 
   });
 
   it('asks for another doctor before a new time — never for a change that moves nothing (bug 33)', () => {
-    expect(saveProblem('create', draft(), null, now, true)).toBe('doctorInactive');
-    expect(saveProblem('create', draft({ time: null }), null, now, true)).toBe(
+    const inactive = { savedDurationMin: draft().durationMin };
+    expect(saveProblem('create', draft(), null, now, inactive)).toBe('doctorInactive');
+    expect(saveProblem('create', draft({ time: null }), null, now, inactive)).toBe(
       'doctorInactive',
     );
     const booked = draft();
@@ -119,13 +120,19 @@ describe('saveProblem — the checks before the request (appointments.md:249)', 
       time: booked.time ?? '',
       status: 'scheduled' as const,
     };
-    expect(saveProblem('reschedule', booked, saved, now, true)).toBe('doctorInactive');
-    expect(saveProblem('edit', booked, saved, now, true)).toBeNull();
-    expect(saveProblem('edit', { ...booked, time: '17:45' }, saved, now, true)).toBe(
+    expect(saveProblem('reschedule', booked, saved, now, inactive)).toBe(
       'doctorInactive',
     );
+    expect(saveProblem('edit', booked, saved, now, inactive)).toBeNull();
+    expect(saveProblem('edit', { ...booked, time: '17:45' }, saved, now, inactive)).toBe(
+      'doctorInactive',
+    );
+    // A longer visit is a new span of the doctor's time.
+    expect(
+      saveProblem('edit', { ...booked, durationMin: 60 }, saved, now, inactive),
+    ).toBe('doctorInactive');
     // A new day picked, no time yet: the doctor comes first, or the times stay empty.
-    expect(saveProblem('edit', { ...booked, time: null }, saved, now, true)).toBe(
+    expect(saveProblem('edit', { ...booked, time: null }, saved, now, inactive)).toBe(
       'doctorInactive',
     );
   });

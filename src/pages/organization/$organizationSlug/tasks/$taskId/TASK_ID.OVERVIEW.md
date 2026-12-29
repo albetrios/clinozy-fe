@@ -24,7 +24,9 @@ button ("Open lead", "Open appointment", "Open treatment", "Open check-in", "Ope
 "Open invoice", else "Open patient" — each under its read code), "1 · What" (the why line,
 the quoted message, a closed task's result), the record's context tiles (a lead's, a visit's,
 a treatment's; staff names from the team directory), "2 · How", the outcomes the member's codes
-can run (`taskOutcomeCodes`, `taskOutcomeFitsPerson`) and their note, and a footer with
+can run (`taskOutcomeCodes`, `taskOutcomeFitsPerson`) and their note — saved with an outcome that closes the
+task; anything else that would drop a typed one (an exit, a link out, Snooze, an outcome that only
+snoozes) asks "Discard changes?" first — and a footer with
 Snooze (`task:update`), Assigned (the team who can work tasks, then the role queues;
 `taskReassignCodes` — a lead's task needs `lead:update`), "Was A → B", Delete for a task made
 by hand (`task:delete`: the reason confirm, then "<task> removed" with Undo = restore) and

@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import {
+  findTaskOutcome,
   type TaskDetail,
   type TaskPerson,
   taskReassignCodes,
@@ -197,6 +198,10 @@ function taskDrawerHeader(
 const isNoteUnsaved = (note: string, row: TaskRow | undefined) =>
   note.trim() !== '' && row?.status !== 'done';
 
+/** Whether an outcome only snoozes the task ("Will call back") — the API keeps no note with that. */
+const snoozesOnly = (row: TaskRow, outcomeId: string) =>
+  findTaskOutcome(row.type, outcomeId)?.write.type === 'snooze';
+
 /** The body while the task is not there: its error with Retry, else bars. */
 function PendingBody({ failed, onRetry }: { failed: boolean; onRetry?: () => void }) {
   if (failed && onRetry) {
@@ -221,7 +226,8 @@ function PendingBody({ failed, onRetry }: { failed: boolean; onRetry?: () => voi
  * record's tiles, How, the outcomes the member's codes can run and their
  * note. The footer: Snooze and Assigned at its start, Delete for a task made
  * by hand, then "Close". A typed note is asked about before anything drops it
- * — an exit, a link out of the drawer, a snooze; an outcome saves it. Focus starts on the title; while the task loads the
+ * — an exit, a link out of the drawer, a snooze (an outcome that snoozes too);
+ * any other outcome saves it. Focus starts on the title; while the task loads the
  * frame shows bars, and a failed read its error with Retry. A task about
  * nobody, or a member who may not read the person's stream, has no chat
  * column.
@@ -246,6 +252,12 @@ export function TaskDrawer({
   const [note, setNote] = useState('');
   const leaveRef = useRef<((exit: () => void) => void) | null>(null);
   const [deleting, setDeleting] = useState(false);
+  /** Runs what keeps no note — a snooze — once the member agrees to lose a typed one. */
+  const withoutNote = (act: () => void) =>
+    leaveRef.current?.(() => {
+      flushSync(() => setNote(''));
+      act();
+    });
   const refreshAfterRules = useRefreshTasksAfterRules();
   const sub = useTaskDrawerSub(detail);
   useClosesWhenResolved(detail, actions.busy, onClose);
@@ -286,10 +298,7 @@ export function TaskDrawer({
               canSnooze={gates.canSnooze}
               canReassign={gates.canReassign}
               now={now}
-              // A snooze keeps no note: a typed one is asked about first.
-              onSnooze={(option) =>
-                leaveRef.current?.(() => actions.snooze(row, option, now))
-              }
+              onSnooze={(option) => withoutNote(() => actions.snooze(row, option, now))}
               onReassign={(assignee) => actions.reassign(row, assignee)}
             />
           ) : undefined
@@ -311,16 +320,19 @@ export function TaskDrawer({
             assignees={assignees}
             note={note}
             onNote={setNote}
-            onOutcome={(outcomeId) =>
-              actions.recordOutcome(detail, {
-                outcomeId,
-                note,
-                now,
-                // The note is saved with the outcome: spent before the drawer goes, so it is not
-                // asked about on the way out.
-                onRecorded: () => flushSync(() => setNote('')),
-              })
-            }
+            onOutcome={(outcomeId) => {
+              const record = () =>
+                actions.recordOutcome(detail, {
+                  outcomeId,
+                  note,
+                  now,
+                  // The note is saved with the outcome: spent before the drawer goes, so it is
+                  // not asked about on the way out.
+                  onRecorded: () => flushSync(() => setNote('')),
+                });
+              if (snoozesOnly(detail.task, outcomeId)) withoutNote(record);
+              else record();
+            }}
             onOpenTarget={onOpenTarget}
             contactActions={contactActions}
           />

@@ -81,14 +81,22 @@ export function saveProblem(
   draft: AppointmentDraft,
   saved: SavedSlot | null,
   now: Date,
-  /** The draft's doctor cannot be booked — only a change that moves nothing still saves. */
-  doctorInactive = false,
+  /**
+   * The draft's doctor cannot be booked: the saved length — only a change that keeps the visit's day,
+   * start and length still saves (none for a new booking); false for a doctor who can.
+   */
+  inactiveDoctor: { savedDurationMin: number | null } | false = false,
 ): AppointmentSaveProblem {
   const who = whoProblem(draft);
   if (who) return who;
   const checksSlot = mode !== 'edit' || slotMoved(draft, saved);
-  const hasSlot = Boolean(draft.date && draft.time);
-  if (doctorInactive && (checksSlot || !hasSlot)) return 'doctorInactive';
+  if (inactiveDoctor) {
+    const keepsTime =
+      !checksSlot &&
+      Boolean(draft.date && draft.time) &&
+      draft.durationMin === inactiveDoctor.savedDurationMin;
+    if (!keepsTime) return 'doctorInactive';
+  }
   if (!(draft.date && draft.time)) return 'slot';
   if (!draft.doctorId) return 'doctor';
   if (checksSlot && Date.parse(appInstant(draft.date, draft.time)) <= now.getTime()) {
@@ -305,8 +313,13 @@ export function useAppointmentSave({
       : null;
     const creating = mode === 'create' || !row;
     const problem =
-      saveProblem(mode, draft, saved, new Date(), doctorInactive) ??
-      (creating && !branchId ? 'branch' : null);
+      saveProblem(
+        mode,
+        draft,
+        saved,
+        new Date(),
+        doctorInactive && { savedDurationMin: row?.durationMin ?? null },
+      ) ?? (creating && !branchId ? 'branch' : null);
     if (problem) {
       onProblem(problem);
       const message = {
