@@ -10,8 +10,12 @@
  * (a member's display name or email) could run `=HYPERLINK(...)` to exfiltrate
  * other cells, a DDE command, or a phishing link. Prefixing with an apostrophe
  * makes the spreadsheet read the cell as literal text.
+ *
+ * A plain negative figure (`-75`, `-75.50`) is a number, not a formula: it runs nothing, and with
+ * an apostrophe it is text a sheet leaves out of its sums.
  */
 function neutralizeFormula(str: string): string {
+  if (/^-\d[\d.]*$/.test(str) && Number.isFinite(Number(str))) return str;
   return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
 }
 

@@ -53,9 +53,6 @@ import { usePurchaseQuickLine } from './use-purchase-quick-line.ts';
 
 const K = STOCK_DRAWER_KEYS.purchase.fields;
 
-/** A money field's longest text (₹ 9,99,99,999). */
-const MONEY_MAX_LENGTH = 9;
-
 /**
  * What a new purchase's "Paid" offers a member who may pay (`payment:create`):
  * the branches they work in and the one it starts on.
@@ -309,7 +306,6 @@ function usePaidNowFields({
               onBlur={control.onBlur}
               prefix={tDrawer(RECORD_DRAWER_KEYS.currency)}
               placeholder="0"
-              maxLength={MONEY_MAX_LENGTH}
               data-testid={`${testId}-paid`}
             />
           )}
@@ -407,7 +403,6 @@ export function PaymentFields(props: PurchaseFieldsProps) {
               onBlur={control.onBlur}
               prefix={tDrawer(RECORD_DRAWER_KEYS.currency)}
               placeholder={textFromNumber(linesTotal(lines), MONEY_SCALE) || '0'}
-              maxLength={MONEY_MAX_LENGTH}
               data-testid={`${testId}-bill`}
             />
           )}

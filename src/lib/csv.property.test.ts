@@ -26,6 +26,7 @@ const CELL_CHARS = [
   "'",
   'x',
   '1',
+  '.',
   'ü',
 ];
 const cellArb = fc
@@ -35,9 +36,13 @@ const cellArb = fc
 const startsWithTrigger = (str: string): boolean =>
   str.length > 0 && TRIGGERS.includes(str[0] ?? '');
 
+// A plain negative figure is a number, not a formula: a sheet has to add it up (bug 88).
+const isNegativeFigure = (str: string): boolean => /^-\d+(\.\d*)?$/.test(str);
+
 // The oracle: a defused cell is the input with a leading apostrophe iff it began
-// with a formula trigger.
-const defuse = (str: string): string => (startsWithTrigger(str) ? `'${str}` : str);
+// with a formula trigger and is no plain negative figure.
+const defuse = (str: string): string =>
+  startsWithTrigger(str) && !isNegativeFigure(str) ? `'${str}` : str;
 
 // A single-column CSV's data line IS escapeField(cell) — slice off the known
 // "h\n" header prefix to recover the escaped field without a full CSV parser.
@@ -59,11 +64,20 @@ describe('toCsv — property based', () => {
     );
   });
 
-  it('formula injection is always neutralized (no cell begins with a raw trigger)', () => {
+  it('writes every negative figure as the number it is', () => {
+    fc.assert(
+      fc.property(fc.integer({ max: -1, min: -1_000_000_000 }), (paise) => {
+        const amount = (paise / 100).toFixed(2);
+        expect(escapedCell(amount)).toBe(amount);
+      }),
+    );
+  });
+
+  it('formula injection is always neutralized (only a plain negative figure keeps its sign)', () => {
     fc.assert(
       fc.property(cellArb, (cell) => {
         const inner = unquoteField(escapedCell(cell));
-        expect(TRIGGERS.includes(inner[0] ?? '')).toBe(false);
+        expect(startsWithTrigger(inner) && !isNegativeFigure(inner)).toBe(false);
       }),
     );
   });

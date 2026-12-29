@@ -45,7 +45,6 @@ export interface OfferFormValues {
 export const OFFER_FORM_LIMITS = {
   name: 60,
   code: 12,
-  money: 7,
   percent: 100,
   extraSessions: 99,
   note: 280,

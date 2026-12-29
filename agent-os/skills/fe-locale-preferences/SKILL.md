@@ -24,7 +24,7 @@ Related: `fe-locale-formatting` (consuming prefs) · `fe-i18n-constants` (copy) 
 2. Field on the store, a `set*` action, and an entry in `partialize`.
 3. **Bump `version`** and handle the field in `migrate` — unknown persisted values
    must normalize, never crash hydration.
-4. Label key paths in `locale.constants.ts` + values in **all 11** locale packs.
+4. Label key paths in `locale-labels.constants.ts` + values in **all 11** locale packs.
 5. UI in the matching Appearance card (`LanguagePrefsCard`, `DateTimePrefsCard`,
    `MoneyPrefsCard`) using the app's toggle chips (`DrawerChips`, untoned) under a `FieldLabel`.
 

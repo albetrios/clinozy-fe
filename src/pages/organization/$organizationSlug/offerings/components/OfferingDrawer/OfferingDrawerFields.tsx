@@ -262,7 +262,6 @@ export function OfferingPriceFields({
               onBlur={control.onBlur}
               prefix={currency}
               placeholder="0"
-              maxLength={OFFERING_FORM_LIMITS.money}
               data-testid={`${testId}-price`}
             />
           )}
@@ -286,7 +285,6 @@ export function OfferingPriceFields({
               onBlur={control.onBlur}
               prefix={currency}
               placeholder={values.price || '0'}
-              maxLength={OFFERING_FORM_LIMITS.money}
               data-testid={`${testId}-offer-price`}
             />
           )}
@@ -375,7 +373,6 @@ export function OfferingPriceFields({
                 onBlur={control.onBlur}
                 prefix={currency}
                 placeholder={values.offerPrice || values.price || '0'}
-                maxLength={OFFERING_FORM_LIMITS.money}
                 data-testid={`${testId}-floor`}
               />
             )}

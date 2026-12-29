@@ -629,6 +629,20 @@ describe('the prescription composer (feat-prescription-composer)', () => {
     await user.type(chip('days-other'), '12');
     expect(chip('days-other')).toHaveValue('12');
     expect(chip('qty')).toHaveValue('24');
+    // A part of a day is refused as typed: 1.5 is never 15 days (bug 91).
+    await user.tab();
+    await user.clear(chip('days-other'));
+    await user.type(chip('days-other'), '1.5');
+    expect(chip('days-other')).toHaveValue('1.5');
+    expect(chip('days-other')).toBeInvalid();
+    await user.clear(chip('days-other'));
+    await user.type(chip('days-other'), '1,5');
+    expect(chip('days-other')).toHaveValue('1,5');
+    await user.tab();
+    expect(chip('qty')).toHaveValue('24');
+    await user.clear(chip('days-other'));
+    await user.type(chip('days-other'), '12');
+    expect(chip('days-other')).toBeValid();
 
     // Meal is on the line (D3): Before · After, then More — no second row of options.
     expect(chip('directions').closest('[data-column]')).toHaveAttribute(

@@ -248,7 +248,9 @@ export function SuggestionRow({
   if (line.belowLowest) {
     floorMessage = canSeeLowestPrice ? t(KEYS.belowFloor) : t(KEYS.tooMuchDiscount);
   }
-  const savePrice = () => {
+  const savePrice = (refused: boolean) => {
+    // Still in the box, with why: there is no price to save.
+    if (refused) return;
     if (typedPrice !== null && typedPrice !== lineFinalPrice(line)) {
       onChange({ price: typedPrice });
     }
@@ -306,7 +308,6 @@ export function SuggestionRow({
               onBlur={savePrice}
               label={t(KEYS.finalPrice)}
               placeholder="0"
-              maxLength={8}
               readOnly={readOnly || done}
               error={floorMessage}
               className="h-7.5 rounded-lg ps-5 font-semibold"

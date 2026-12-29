@@ -13,6 +13,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { branchListKey } from '@/shared/api/app/branches-manage-api.ts';
+import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
+import { messageQueryKeys } from '@/shared/api/app/messages-api.ts';
 import { billingQueryKeys } from '@/shared/api/billing-query-keys.ts';
 import { notificationQueryKeys } from '@/shared/api/notification-query-keys.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
@@ -35,6 +38,14 @@ const ORG_SCOPED: ReadonlyArray<
   ['notificationQueryKeys.list', notificationQueryKeys.list],
   ['notificationQueryKeys.unreadCount', notificationQueryKeys.unreadCount],
   ['webhooksQueryKey', webhooksQueryKey],
+  ['branchListKey', branchListKey],
+  ['commandSearchQueryKeys.search', (id) => commandSearchQueryKeys.search(id, 'asha')],
+  ['messageQueryKeys.thread', (id) => messageQueryKeys.thread(id, 'contact:con_a')],
+  [
+    'messageQueryKeys.templateValues',
+    (id) => messageQueryKeys.templateValues(id, 'contact:con_a'),
+  ],
+  ['messageQueryKeys.liveStatus', messageQueryKeys.liveStatus],
 ];
 
 /**

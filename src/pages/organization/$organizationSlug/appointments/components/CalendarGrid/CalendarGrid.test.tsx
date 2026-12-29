@@ -16,6 +16,7 @@ import {
   grantAppAccess,
   renderInAppointments,
 } from '../../__tests__/integration/appointments-test-router.tsx';
+import { BASE_RAIL } from '../../appointments.calendar.ts';
 import { CalendarCard, DayColumn, HourRail } from './CalendarGrid.tsx';
 
 const { notifyMock } = vi.hoisted(() => ({
@@ -48,7 +49,7 @@ afterEach(() => vi.useRealTimers());
 
 describe('HourRail (H:2060)', () => {
   it('labels 9 AM to 9 PM, one per 88px', async () => {
-    const { container } = renderInAppointments(<HourRail />);
+    const { container } = renderInAppointments(<HourRail rail={BASE_RAIL} />);
     await screen.findByText('9 AM');
     const labels = [...container.querySelectorAll('[aria-hidden="true"] > span')];
     expect(labels).toHaveLength(13);
@@ -59,7 +60,7 @@ describe('HourRail (H:2060)', () => {
   it('labels 09:00 to 21:00 on a 24-hour clock', async () => {
     useLocaleStore.setState({ hourCycle: 'h23' });
     try {
-      const { container } = renderInAppointments(<HourRail />);
+      const { container } = renderInAppointments(<HourRail rail={BASE_RAIL} />);
       expect(await screen.findByText('09:00')).toBeInTheDocument();
       const labels = [...container.querySelectorAll('[aria-hidden="true"] > span')];
       expect(labels[4]).toHaveTextContent('13:00');
@@ -77,7 +78,9 @@ describe('DayColumn (H:2061–2064)', () => {
       booking({ startTime: '11:00', durationMin: 45 }),
       booking({ startTime: '11:30', durationMin: 30 }),
     ];
-    renderInAppointments(<DayColumn date={TODAY} rows={rows} clock={CLOCK} sayClash />);
+    renderInAppointments(
+      <DayColumn date={TODAY} rows={rows} clock={CLOCK} rail={BASE_RAIL} sayClash />,
+    );
     const blocks = await screen.findAllByTestId('appointments-block');
     expect(blocks.map((block) => block.style.getPropertyValue('--block-width'))).toEqual([
       'calc((100% - 6px) / 2 - 2px)',
@@ -93,7 +96,7 @@ describe('DayColumn (H:2061–2064)', () => {
 
   it('veils today down to the now line and draws the line; a past day is veiled whole', async () => {
     const { container, unmount } = renderInAppointments(
-      <DayColumn date={TODAY} rows={[]} clock={CLOCK} />,
+      <DayColumn date={TODAY} rows={[]} clock={CLOCK} rail={BASE_RAIL} />,
     );
     const now = await screen.findByTestId('appointments-now-line');
     expect(now.style.getPropertyValue('--now')).toBe('88px');
@@ -101,7 +104,7 @@ describe('DayColumn (H:2061–2064)', () => {
     expect(veil?.style.getPropertyValue('--veil')).toBe('88px');
     unmount();
     const past = renderInAppointments(
-      <DayColumn date="2026-10-02" rows={[]} clock={CLOCK} />,
+      <DayColumn date="2026-10-02" rows={[]} clock={CLOCK} rail={BASE_RAIL} />,
     );
     await within(past.container).findByTestId('appointments-day-column');
     expect(
@@ -115,7 +118,13 @@ describe('DayColumn (H:2061–2064)', () => {
   it('books the empty slot under the pointer, rounded to 15 minutes', async () => {
     const onSlot = vi.fn();
     renderInAppointments(
-      <DayColumn date="2026-10-05" rows={[]} clock={CLOCK} onSlot={onSlot} />,
+      <DayColumn
+        date="2026-10-05"
+        rows={[]}
+        clock={CLOCK}
+        rail={BASE_RAIL}
+        onSlot={onSlot}
+      />,
     );
     const column = await screen.findByTestId('appointments-day-column');
     const slot = column.querySelector<HTMLButtonElement>(
@@ -133,7 +142,9 @@ describe('DayColumn (H:2061–2064)', () => {
   });
 
   it('offers no slot without a booking handler (the Week, or no Create)', async () => {
-    renderInAppointments(<DayColumn date="2026-10-05" rows={[]} clock={CLOCK} />);
+    renderInAppointments(
+      <DayColumn date="2026-10-05" rows={[]} clock={CLOCK} rail={BASE_RAIL} />,
+    );
     const column = await screen.findByTestId('appointments-day-column');
     expect(column.querySelector('[data-testid="appointments-day-slots"]')).toBeNull();
   });
@@ -142,11 +153,12 @@ describe('DayColumn (H:2061–2064)', () => {
     const { container } = renderInAppointments(
       <CalendarCard view="day">
         <div className="grid grid-cols-[52px_1fr]">
-          <HourRail />
+          <HourRail rail={BASE_RAIL} />
           <DayColumn
             date={TODAY}
             rows={[booking({ startTime: '11:00', durationMin: 45 })]}
             clock={CLOCK}
+            rail={BASE_RAIL}
             onSlot={vi.fn()}
           />
         </div>

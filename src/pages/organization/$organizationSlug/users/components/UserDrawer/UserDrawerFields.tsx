@@ -382,6 +382,7 @@ export function UserHoursFields({
                 onValueChange={control.onChange}
                 onBlur={control.onBlur}
                 max={100}
+                decimals={2}
                 suffix={t(K.commissionSuffix)}
                 quick={COMMISSION_QUICK.map((quick) => ({
                   label: t(K.commissionQuick, { value: quick }),

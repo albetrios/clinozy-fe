@@ -557,7 +557,8 @@
     "qtyWhole": "Enter a whole number",
     "qtyPlaces": "Use up to {{places}} decimal places",
     "qtyAtLeast": "Enter at least {{min}}",
-    "qtyNumber": "Enter a number"
+    "qtyNumber": "Enter a number",
+    "numberLong": "Too long · up to {{digits}} digits before the point"
   },
   "roomToolbar": {
     "more": "More",

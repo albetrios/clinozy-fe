@@ -267,7 +267,6 @@ function useColumns({
         <ItemsNumberCell
           {...row.bind(row.row.unexpected ? key : came)}
           max={row.row.unexpected ? ITEMS_QTY_MAX : row.row[key]}
-          maxLength={4}
           readOnly={locked(row)}
           className="max-md:w-14"
         />

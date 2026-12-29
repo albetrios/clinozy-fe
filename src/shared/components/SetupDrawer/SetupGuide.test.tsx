@@ -366,12 +366,12 @@ describe('SetupGuide — the starter list', () => {
     const row = await screen.findByTestId(rowId('skin', 'consultation'));
     const price = within(row).getByLabelText('Price');
     await user.clear(price);
-    await user.type(price, '650');
+    await user.type(price, '650.50');
     await user.click(screen.getByTestId('setup-starter-add'));
 
     await waitFor(() =>
       expect(state.createMutateAsync).toHaveBeenCalledWith({
-        fields: expect.objectContaining({ name: 'Consultation', price: 650 }),
+        fields: expect.objectContaining({ name: 'Consultation', price: 650.5 }),
         specialty: 'skin',
       }),
     );

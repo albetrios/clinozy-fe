@@ -16,8 +16,12 @@ import type { AppBranch, BranchInput, BranchSave } from './branches-contracts.ts
  * with the room.
  */
 
-/** The Branches tab's list key — under `branchQueryKeys.all`, so a write refreshes the picker too. */
-export const branchListKey = () => [...branchQueryKeys.all, 'list'] as const;
+/**
+ * The Branches tab's list key, carrying the organization — under `branchQueryKeys.all`, so a write
+ * refreshes the picker too.
+ */
+export const branchListKey = (organizationId: string | null) =>
+  [...branchQueryKeys.all, organizationId, 'list'] as const;
 
 type ApiBranch = NonNullable<ApiData<'/app/branches/{branch_id}', 'get'>>;
 

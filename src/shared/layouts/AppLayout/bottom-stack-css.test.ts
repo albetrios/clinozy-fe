@@ -71,6 +71,15 @@ describe('phone bottom stack (index.css)', () => {
     expect(declarations("[data-slot='feedback-trigger']").replace(/\s+/g, ' ')).toContain(
       'calc( 1rem + var(--floating-bottom-offset, 0rem) + env(safe-area-inset-bottom, 0px) )',
     );
+    // Rows ticked: it steps up over the selection bar, whose ✕ is in its corner (bug 96).
+    expect(
+      readFileSync(
+        join(root, 'src/shared/components/DataTableBulkBar/data-table-bulk-bar.css'),
+        'utf8',
+      ),
+    ).toMatch(
+      /:root:has\(\[data-slot='bulk-bar'\]\) \[data-slot='feedback-trigger'\] \{\s+margin-bottom: 4\.5rem;/,
+    );
   });
 
   it('draws the capsule as glass on tokens, with no colour mixed', () => {
