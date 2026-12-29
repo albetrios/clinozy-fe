@@ -179,6 +179,167 @@ describe('startVersionCheck', () => {
       cleanup?.();
     });
 
+    describe('unfinished work', () => {
+      let drawer: HTMLElement | null = null;
+
+      /** A half-filled drawer that nobody has focused, as `SheetContent` draws it. */
+      function openDrawer() {
+        drawer = document.createElement('div');
+        drawer.dataset.slot = 'sheet-content';
+        drawer.innerHTML = '<input value="Rhea Shah" />';
+        document.body.appendChild(drawer);
+      }
+
+      function closeDrawer() {
+        drawer?.remove();
+        drawer = null;
+      }
+
+      afterEach(closeDrawer);
+
+      it('A-1: waits while a drawer is open and untouched, and reloads once it is closed and quiet', async () => {
+        mockVersionResponse('build-NEW');
+        openDrawer();
+        const { startVersionCheck } = await import('./check.ts');
+        const cleanup = startVersionCheck();
+
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(reload).not.toHaveBeenCalled();
+
+        window.dispatchEvent(new Event('pointerdown')); // the press that closes it
+        closeDrawer();
+        await vi.advanceTimersByTimeAsync(50_000);
+        expect(reload).not.toHaveBeenCalled(); // never in the moment of the close
+
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(reload).toHaveBeenCalledTimes(1);
+        cleanup?.();
+      });
+
+      it('21-a: an open form in a hidden tab waits, also when the tab is shown again', async () => {
+        mockVersionResponse('build-NEW');
+        openDrawer();
+        const { startVersionCheck } = await import('./check.ts');
+        const cleanup = startVersionCheck();
+        await vi.advanceTimersByTimeAsync(2_000);
+
+        setVisibility('hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+        await vi.advanceTimersByTimeAsync(5 * 60_000);
+        setVisibility('visible');
+        document.dispatchEvent(new Event('visibilitychange'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(reload).not.toHaveBeenCalled();
+
+        setVisibility('hidden');
+        closeDrawer();
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(reload).toHaveBeenCalledTimes(1);
+        cleanup?.();
+      });
+
+      it('21-a: a critical update in a hidden tab counts down over an open form', async () => {
+        vi.stubEnv('VITE_APP_VERSION', '1.12.0');
+        vi.mocked(globalThis.fetch).mockImplementation(() =>
+          Promise.resolve(
+            new Response(
+              JSON.stringify({
+                buildId: 'build-NEW',
+                version: '1.12.1',
+                minimumVersion: '1.12.1',
+              }),
+              { status: 200 },
+            ),
+          ),
+        );
+        setVisibility('hidden');
+        openDrawer();
+        const onCriticalUpdate = vi.fn();
+        const { startVersionCheck } = await import('./check.ts');
+        const cleanup = startVersionCheck({ onCriticalUpdate });
+
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(onCriticalUpdate).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(59_999);
+        expect(reload).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(reload).toHaveBeenCalledTimes(1); // the deadline stands over the form
+        cleanup?.();
+        vi.unstubAllEnvs();
+      });
+
+      it('21-d: waits for a save on its way after its form closed', async () => {
+        mockVersionResponse('build-NEW');
+        const { startVersionCheck } = await import('./check.ts');
+        const { holdUnfinishedWork } = await import('@/lib/unfinished-work.ts');
+        const release = holdUnfinishedWork();
+        const cleanup = startVersionCheck();
+
+        await vi.advanceTimersByTimeAsync(2 * 60_000);
+        expect(reload).not.toHaveBeenCalled();
+
+        release();
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(reload).toHaveBeenCalledTimes(1);
+        cleanup?.();
+      });
+
+      it('A-5: "Refresh now" reloads at once over an open form', async () => {
+        mockVersionResponse('build-NEW');
+        openDrawer();
+        const onUpdateAvailable = vi.fn();
+        const { startVersionCheck } = await import('./check.ts');
+        const cleanup = startVersionCheck({ onUpdateAvailable });
+
+        await vi.advanceTimersByTimeAsync(2_000);
+        onUpdateAvailable.mock.calls[0]?.[0].reloadNow();
+        expect(reload).toHaveBeenCalledTimes(1);
+        cleanup?.();
+      });
+
+      it('A-4: a list with text in its search box still updates by itself', async () => {
+        mockVersionResponse('build-NEW');
+        const search = document.createElement('input');
+        search.value = 'Rhea';
+        document.body.appendChild(search);
+        const { startVersionCheck } = await import('./check.ts');
+        const cleanup = startVersionCheck();
+
+        await vi.advanceTimersByTimeAsync(62_000);
+        expect(reload).toHaveBeenCalledTimes(1);
+        search.remove();
+        cleanup?.();
+      });
+
+      it('requestVersionCheck offers the update again after "Later"', async () => {
+        mockVersionResponse('build-NEW');
+        const { snoozeVersionUpdate } = await import('./version-update-snooze.ts');
+        snoozeVersionUpdate('build-NEW');
+        const { requestVersionCheck, startVersionCheck } = await import('./check.ts');
+        const onUpdateAvailable = vi.fn();
+        const cleanup = startVersionCheck({ onUpdateAvailable });
+        await vi.advanceTimersByTimeAsync(2_000); // the ordinary check stays quiet
+        expect(onUpdateAvailable).not.toHaveBeenCalled();
+        await requestVersionCheck();
+        expect(onUpdateAvailable).toHaveBeenCalledOnce();
+        cleanup?.();
+      });
+
+      it('requestVersionCheck looks at once, and does nothing before the checker runs', async () => {
+        mockVersionResponse('build-NEW');
+        const { requestVersionCheck, startVersionCheck } = await import('./check.ts');
+        await requestVersionCheck();
+        expect(globalThis.fetch).not.toHaveBeenCalled();
+
+        const onUpdateAvailable = vi.fn();
+        const cleanup = startVersionCheck({ onUpdateAvailable });
+        await requestVersionCheck();
+        expect(onUpdateAvailable).toHaveBeenCalledOnce();
+        cleanup?.();
+      });
+    });
+
     it('does NOT reload again while stuck on the same advertised buildId', async () => {
       sessionStorage.setItem(VERSION_CHECK_RELOADED_FOR_KEY, 'build-NEW');
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

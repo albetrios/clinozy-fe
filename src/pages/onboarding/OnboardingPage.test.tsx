@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { queryClient } from '@/core/http/queryClient.ts';
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { myOrganizationsQueryKey } from '@/shared/tenancy/my-organization-summaries.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
@@ -906,6 +907,7 @@ describe('OnboardingPage', () => {
     await waitFor(() => expect(finishButton).toHaveAttribute('aria-busy', 'true'));
     expect(finishButton).toBeDisabled();
     expect(finishButton.querySelector('svg[data-slot="spinner"]')).toBeInTheDocument();
+    expect(hasUnfinishedWork()).toBe(true); // 21-d: the set-up being saved holds an update
 
     await act(async () => {
       releaseCreate();

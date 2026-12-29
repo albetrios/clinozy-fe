@@ -36,7 +36,8 @@
     },
     "search": "患者、电话或 #ID",
     "searchLabel": "搜索预约",
-    "newAppointment": "新建预约"
+    "newAppointment": "新建预约",
+    "newAppointmentShort": "新建"
   },
   "filters": {
     "label": "预约筛选",

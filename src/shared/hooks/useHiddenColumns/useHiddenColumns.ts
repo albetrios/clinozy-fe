@@ -78,11 +78,14 @@ export function useHiddenColumns<TData extends RowData>(
 
   const onColumnVisibilityChange = useCallback<OnChangeFn<ColumnVisibilityState>>(
     (updater) => {
-      const next = functionalUpdate(updater, columnVisibility);
-      setHiddenColumns(
-        tableId,
-        Object.keys(next).filter((id) => next[id] === false),
-      );
+      // From the newest stored set: another tab may have hidden a column of this table since.
+      setHiddenColumns(tableId, (hidden) => {
+        const next = functionalUpdate(
+          updater,
+          hidden ? Object.fromEntries(hidden.map((id) => [id, false])) : columnVisibility,
+        );
+        return Object.keys(next).filter((id) => next[id] === false);
+      });
     },
     [columnVisibility, setHiddenColumns, tableId],
   );

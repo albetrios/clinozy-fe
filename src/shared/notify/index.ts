@@ -7,4 +7,3 @@ export {
   TOAST_DURATION_MS,
   UNDO_TOAST_DURATION_MS,
 } from './notify.ts';
-export { notifyDeferredCommit } from './notify-deferred.ts';

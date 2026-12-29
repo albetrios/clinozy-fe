@@ -226,3 +226,41 @@ describe('RoomPrimary — the floating "New" (phone)', () => {
     expect(pills[2]?.className).toContain('min-w-11');
   });
 });
+
+describe('RoomPrimary — in a phone’s tabs row', () => {
+  const action = {
+    id: 'new-appointment',
+    label: 'New appointment',
+    shortLabel: 'New',
+    onSelect: vi.fn(),
+  };
+
+  it('stays in the toolbar with its short word, named by the full words', async () => {
+    tier.current = 'phone';
+    const { container } = withClient(
+      <RoomPrimary action={action} phone="toolbar" testIdPrefix="appointments" />,
+    );
+    const primary = screen.getByRole('button', { name: 'New appointment' });
+    expect(container).toContainElement(primary);
+    expect(fab()).toBeNull();
+    expect(primary.className).toContain('h-9');
+    // The short word below `sm`, the full words from there.
+    expect(within(primary).getByText('New')).toHaveClass('sm:hidden');
+    const full = within(primary).getByText('New appointment');
+    expect(full).toHaveClass('max-sm:hidden');
+    // jsdom loads no stylesheet: hide the full words as a narrow phone does.
+    full.style.display = 'none';
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows the full words alone from md, and on the floating pill', () => {
+    const { unmount } = withClient(
+      <RoomPrimary action={action} phone="toolbar" testIdPrefix="appointments" />,
+    );
+    expect(screen.getByRole('button').textContent).toBe('New appointment');
+    unmount();
+    tier.current = 'phone';
+    withClient(<RoomPrimary action={action} testIdPrefix="appointments" />);
+    expect(fab()?.textContent).toBe('New appointment');
+  });
+});

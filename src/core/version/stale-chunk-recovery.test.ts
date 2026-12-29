@@ -4,11 +4,13 @@ import { STALE_CHUNK_RELOADED_FOR_KEY } from './version-check.constants.ts';
 
 const reloadOntoLatestBuild = vi.fn();
 const isNewBuildAdvertised = vi.fn<() => Promise<boolean>>();
+const requestVersionCheck = vi.fn<() => Promise<void>>();
 const readInjectedAppBuildId = vi.fn<() => string | undefined>();
 
 vi.mock('./check.ts', () => ({
   reloadOntoLatestBuild: () => reloadOntoLatestBuild(),
   isNewBuildAdvertised: () => isNewBuildAdvertised(),
+  requestVersionCheck: () => requestVersionCheck(),
 }));
 
 vi.mock('@/lib/i18n/build-env.ts', () => ({
@@ -41,7 +43,10 @@ describe('startStaleChunkRecovery', () => {
   beforeEach(() => {
     vi.resetModules();
     reloadOntoLatestBuild.mockClear();
+    isNewBuildAdvertised.mockClear();
     isNewBuildAdvertised.mockResolvedValue(true);
+    requestVersionCheck.mockClear();
+    requestVersionCheck.mockResolvedValue(undefined);
     readInjectedAppBuildId.mockReturnValue('build-1');
     sessionStorage.clear();
     document.body.innerHTML = '';
@@ -134,6 +139,37 @@ describe('startStaleChunkRecovery', () => {
     await settle();
 
     expect(reloadOntoLatestBuild).not.toHaveBeenCalled();
+  });
+
+  it('21-c: a missing chunk over an open form leaves the form, and the version check offers the update', async () => {
+    teardown = await start();
+    document.body.innerHTML =
+      '<div data-slot="sheet-content"><textarea>Half a note</textarea></div>';
+
+    firePreloadError();
+    await settle();
+
+    expect(reloadOntoLatestBuild).not.toHaveBeenCalled();
+    expect(requestVersionCheck).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(STALE_CHUNK_RELOADED_FOR_KEY)).toBeNull();
+
+    // The form is closed: the next try recovers by the one reload.
+    document.body.innerHTML = '';
+    firePreloadError();
+    await settle();
+    expect(reloadOntoLatestBuild).toHaveBeenCalledTimes(1);
+  });
+
+  it('21-c: a drawer still on its placeholder holds nothing, so the reload runs', async () => {
+    teardown = await start();
+    document.body.innerHTML =
+      '<div data-slot="sheet-overlay"></div>' +
+      '<section data-slot="sheet-content" aria-busy="true"><h2>Appearance</h2></section>';
+
+    firePreloadError();
+    await settle();
+
+    expect(reloadOntoLatestBuild).toHaveBeenCalledTimes(1);
   });
 
   it('is not installed without an injected build id', async () => {

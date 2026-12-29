@@ -85,7 +85,13 @@ function resizeTo(tier: ViewportTier) {
  * Whether the member may book (`appointment:create`) and read tasks (`task:read`) — every other
  * ability is granted.
  */
-const access = vi.hoisted(() => ({ book: true, tasks: true, read: true, write: true }));
+const access = vi.hoisted(() => ({
+  book: true,
+  tasks: true,
+  read: true,
+  write: true,
+  contact: true,
+}));
 vi.mock('@/shared/hooks/useAppAccess/index.ts', () => ({
   useAppAccess: () => ({
     previewRole: null,
@@ -94,7 +100,8 @@ vi.mock('@/shared/hooks/useAppAccess/index.ts', () => ({
       (section !== 'tasks' || access.tasks),
     canCode: (code: string) =>
       (code !== 'contact_activity:create' || access.write) &&
-      (code !== 'contact_activity:read' || access.read),
+      (code !== 'contact_activity:read' || access.read) &&
+      (code !== 'contact:read' || access.contact),
     viewableSections: [],
     isResolved: true,
   }),
@@ -173,6 +180,7 @@ beforeEach(() => {
   access.tasks = true;
   access.read = true;
   access.write = true;
+  access.contact = true;
   signInTestMember();
 });
 afterEach(() => {
@@ -416,6 +424,41 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       idempotencyKey: expect.any(String),
     });
     expect(people.contacts[0]?.name).toBe('Anya Desai');
+  });
+
+  // The open chat reads the person again; the save must still say which read it started from, so
+  // the server can refuse to lay it over a colleague's change (409 record_changed).
+  it('saves an edit with the read it was opened on, though the person was read again since', async () => {
+    const user = userEvent.setup();
+    const { drawer } = await openAnaya();
+    const trigger = within(drawer)
+      .getAllByRole('button', { name: /Anaya Desai/ })
+      .find((button) => !button.closest('[data-testid="lead-drawer-chat"]'));
+    if (!trigger) throw new Error('no contact strip');
+    await user.hover(trigger);
+    await user.click(await screen.findByTestId('contact-card-edit'));
+    const editor = await screen.findByTestId('contact-editor');
+
+    const reads = vi.mocked(fetchContact).mock.calls.length;
+    people.contacts = [
+      {
+        ...contactRecord(),
+        email: 'new@example.com',
+        updatedAt: '2027-01-01T00:00:00.000Z',
+      },
+    ];
+    act(() => void window.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() =>
+      expect(vi.mocked(fetchContact).mock.calls.length).toBeGreaterThan(reads),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    await user.type(within(editor).getByTestId('contact-editor-first-name'), 'a');
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(vi.mocked(updateContact).mock.calls[0]?.[0].expectedUpdatedAt).toBe(
+      contactRecord().updatedAt,
+    );
   });
 
   it('never deletes a short main number: Done marks it, and the other stays second', async () => {
@@ -1133,6 +1176,36 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
 
   // QA-07's pattern: a member who reads the stream but may not write it had a composer the server
   // refused.
+  it('holds Send WhatsApp until the details arrive, then opens on Log call the first time (bug 22)', async () => {
+    let answer: () => void = () => {};
+    vi.mocked(fetchContact).mockReturnValue(
+      new Promise((resolve) => {
+        answer = () =>
+          resolve(
+            contactRecord({
+              phones: [{ phone: '+919879521034', isPrimary: true, isOnWhatsapp: false }],
+            }),
+          );
+      }),
+    );
+    const { drawer } = await openAnaya();
+    expect(await within(drawer).findByTestId('chat-send')).toBeDisabled();
+    await act(async () => answer());
+    await waitFor(() =>
+      expect(within(drawer).getByTestId('chat-send')).toHaveTextContent('Log call'),
+    );
+    expect(within(drawer).getByTestId('chat-send')).toBeEnabled();
+  });
+
+  it('limit 22-c: offers WhatsApp at once to a role without contact:read', async () => {
+    access.contact = false;
+    vi.mocked(fetchContact).mockReturnValue(new Promise(() => {}));
+    const { drawer } = await openAnaya();
+    const send = await within(drawer).findByTestId('chat-send');
+    expect(send).toHaveTextContent('Send WhatsApp');
+    expect(send).toBeEnabled();
+  });
+
   it('reads the chat without a composer for a member who may not write it', async () => {
     access.write = false;
     const { drawer } = await openAnaya();

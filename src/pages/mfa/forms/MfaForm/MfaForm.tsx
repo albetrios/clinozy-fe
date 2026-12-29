@@ -27,6 +27,7 @@ import { Input } from '@/shared/components/ui/input.tsx';
 import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useCodeShake } from '@/shared/hooks/useCodeShake/index.ts';
 import { useFocusWhenReady } from '@/shared/hooks/useFocusWhenReady/index.ts';
+import { useHoldUnfinishedWork } from '@/shared/hooks/useHoldUnfinishedWork/index.ts';
 
 import {
   AUTH_KEYS,
@@ -81,7 +82,7 @@ export function MfaForm() {
     register,
     handleSubmit,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<MfaVerifyInput>({
     resolver: zodResolver(mfaVerifySchema),
     defaultValues: { code: '', useRecoveryCode: false },
@@ -91,6 +92,7 @@ export function MfaForm() {
   const useRecovery = useWatch({ control, name: 'useRecoveryCode' }) ?? false;
   /** Verify in flight, or verified and on its way out. Nothing here stays live. */
   const pending = isSubmitting || handedOff;
+  useHoldUnfinishedWork(isDirty || pending);
   const formRef = useRef<HTMLFormElement>(null);
   // On arrival, after switching between the two kinds of code, and after a refusal: the field
   // is disabled while it verifies, which drops focus to the page.

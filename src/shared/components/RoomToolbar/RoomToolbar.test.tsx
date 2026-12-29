@@ -293,6 +293,49 @@ describe('RoomToolbar — phone', () => {
     expect(row.querySelector('.max-md\\:basis-full.max-md\\:order-3')).not.toBeNull();
   });
 
+  it('puts the primary beside the tabs on row 2, nothing floating (Appointments’ Month)', async () => {
+    tier.current = 'phone';
+    renderToolbar({
+      layout: 'primary',
+      actions: undefined,
+      period: <button type="button">This month</button>,
+      primary: {
+        action: {
+          id: 'new-patient',
+          label: 'New patient',
+          shortLabel: 'New',
+          onSelect: onNew,
+        },
+      },
+    });
+    const row = await screen.findByTestId('patients-toolbar');
+    expect(row).toHaveAttribute('data-layout', 'primary');
+    const primary = within(row).getByRole('button', { name: 'New patient' });
+    expect(primary).toBe(screen.getByTestId('patients-new-patient'));
+    expect(primary.className).toContain('h-9');
+    expect(fab()).toBeNull();
+    const slot = primary.closest('[data-slot="room-primary"]');
+    expect(slot).toHaveClass('flex-none', 'max-md:order-4', 'max-md:mt-2.5');
+    // The tabs give way and scroll; their track runs up to the button.
+    const tabs = screen.getByRole('tablist').closest('[data-slot="room-toolbar-tabs"]');
+    expect(tabs).toHaveClass('max-md:order-4', 'max-md:min-w-0', 'max-md:flex-1');
+    expect(tabs?.className).toContain('max-md:[&_[data-room-tabs-track]]:w-full');
+    // The period keeps a row of its own under them, however wide the phone.
+    expect(row.querySelector('[data-slot="room-toolbar-period"]')).toHaveClass(
+      'max-md:order-5',
+      'max-md:basis-full',
+    );
+  });
+
+  it('gives the tabs the whole row when that layout has no primary', async () => {
+    tier.current = 'phone';
+    renderToolbar({ layout: 'primary', primary: undefined });
+    const row = await screen.findByTestId('patients-toolbar');
+    expect(row).toHaveAttribute('data-layout', 'default');
+    const tabs = screen.getByRole('tablist').closest('[data-slot="room-toolbar-tabs"]');
+    expect(tabs).toHaveClass('max-md:basis-full');
+  });
+
   it('puts the search alone, the views + the room’s filter, then the actions on row 3 (Tasks)', async () => {
     tier.current = 'phone';
     renderToolbar({

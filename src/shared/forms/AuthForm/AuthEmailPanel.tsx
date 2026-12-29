@@ -35,6 +35,7 @@ import { FormError } from '@/shared/forms/FormError/index.ts';
 import { useCodeShake } from '@/shared/hooks/useCodeShake/index.ts';
 import { useCooldownClock } from '@/shared/hooks/useCooldownClock/index.ts';
 import { useFocusWhenReady } from '@/shared/hooks/useFocusWhenReady/index.ts';
+import { useHoldUnfinishedWork } from '@/shared/hooks/useHoldUnfinishedWork/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { type MeContext, meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 import { resolveRootTargetWithInvitations } from '@/shared/tenancy/organization-resolver.ts';
@@ -369,11 +370,14 @@ export function AuthEmailPanel({
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<EmailOnlyInput>({
     resolver: zodResolver(emailOnlySchema),
     defaultValues: { email: '' },
   });
+  // A typed address, and the code step: the code is in another tab, and coming back the
+  // boxes for it are still here.
+  useHoldUnfinishedWork(isDirty || step === 'verify');
 
   // `pending` is React state: two clicks in the same frame both read the stale
   // value and both get through. These flip synchronously inside the handler, so a

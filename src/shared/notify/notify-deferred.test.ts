@@ -18,6 +18,7 @@ vi.mock('./notify.ts', () => ({
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 
 import { notifyDeferredCommit } from './notify-deferred.ts';
 
@@ -64,6 +65,24 @@ describe('notifyDeferredCommit', () => {
       (call) => (call[1] as { id?: string } | undefined)?.id,
     );
     expect(new Set(ids)).toEqual(new Set(['remove-1']));
+  });
+
+  it('21-d: a confirmed delete holds an update until it is sent, or undone', async () => {
+    const answer = Promise.withResolvers<void>();
+    const commit = notifyDeferredCommit({
+      pendingMessage: 'Removed',
+      onCommit: () => answer.promise,
+    });
+    expect(hasUnfinishedWork()).toBe(true);
+    commit.flush();
+    expect(hasUnfinishedWork()).toBe(true);
+    answer.resolve();
+    await vi.waitFor(() => expect(hasUnfinishedWork()).toBe(false));
+
+    const undone = notifyDeferredCommit({ pendingMessage: 'Removed', onCommit: vi.fn() });
+    expect(hasUnfinishedWork()).toBe(true);
+    undone.cancel();
+    expect(hasUnfinishedWork()).toBe(false);
   });
 
   it('dismisses the toast when there is no closing message', async () => {

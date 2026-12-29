@@ -8,6 +8,7 @@ vi.mock('../../stock-records-api.ts', async (importOriginal) => ({
   logStockMovement: vi.fn(),
   revertStockMovement: vi.fn(),
 }));
+import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { stockItemRow, TEST_STOCK_ITEM_ID } from '@/tests/utils/stock-doubles.ts';
@@ -195,6 +196,9 @@ describe('StockUsePopover (clinic-stock.md:89–103, 205–217)', () => {
     const quantity = within(popover).getByTestId(`${P}-quantity`);
     await user.click(within(popover).getByTestId(`${P}-more`));
     expect(quantity).toHaveValue('1.5');
+    // Bug 21: an update waits for what was picked, the field focused or not.
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(hasUnfinishedWork()).toBe(true);
     await user.click(within(popover).getByTestId(`${P}-less`));
     await user.click(within(popover).getByTestId(`${P}-less`));
     expect(quantity).toHaveValue('0.5');
