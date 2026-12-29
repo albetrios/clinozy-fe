@@ -67,11 +67,11 @@ steps in the browser against the running server, on a phone and a desktop.
 
 | #   | Work item                                       | Kind       | Depends on | Skill/driver                                 | Acceptance      | Assignee | Status |
 | --- | ----------------------------------------------- | ---------- | ---------- | -------------------------------------------- | --------------- | -------- | ------ |
-| L-1 | Number and money boxes (5, 82, 91)              | structural | —          | fe-http-forms-errors, fe-i18n-constants      | A-1, A-4, A-8   | Claude   | open   |
-| L-2 | The calendar's hours (31)                       | structural | —          | fe-test-generation                           | A-2             | Claude   | open   |
-| L-3 | The clinic's id in the search and the chat (71) | structural | —          | fe-routing-tenancy                           | A-3             | Claude   | open   |
-| L-4 | Day close's branch (84)                         | structural | —          | shadcn, fe-i18n-constants                    | A-5             | Claude   | open   |
-| L-5 | The chosen language is kept (85)                | structural | —          | fe-locale-preferences                        | A-6             | Claude   | open   |
-| L-6 | Numbers in exported files (88)                  | structural | —          | fe-test-generation                           | A-7             | Claude   | open   |
-| L-7 | The bug button and the selection bar (96)       | styling    | —          | web-design-guidelines                        | A-9             | Claude   | open   |
-| L-8 | Live replay, reviews, docs, gates, close        | gate       | L-1 – L-7  | fe-before-commit-guard, fe-kickoff-iteration | every criterion | Claude   | open   |
+| L-1 | Number and money boxes (5, 82, 91)              | structural | —          | fe-http-forms-errors, fe-i18n-constants      | A-1, A-4, A-8   | Claude   | done   |
+| L-2 | The calendar's hours (31)                       | structural | —          | fe-test-generation                           | A-2             | Claude   | done   |
+| L-3 | The clinic's id in the search and the chat (71) | structural | —          | fe-routing-tenancy                           | A-3             | Claude   | done   |
+| L-4 | Day close's branch (84)                         | structural | —          | shadcn, fe-i18n-constants                    | A-5             | Claude   | done   |
+| L-5 | The chosen language is kept (85)                | structural | —          | fe-locale-preferences                        | A-6             | Claude   | done   |
+| L-6 | Numbers in exported files (88)                  | structural | —          | fe-test-generation                           | A-7             | Claude   | done   |
+| L-7 | The bug button and the selection bar (96)       | styling    | —          | web-design-guidelines                        | A-9             | Claude   | done   |
+| L-8 | Live replay, reviews, docs, gates, close        | gate       | L-1 – L-7  | fe-before-commit-guard, fe-kickoff-iteration | every criterion | Claude   | done   |
