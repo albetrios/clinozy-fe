@@ -58,7 +58,7 @@ export function useTaskFormStart(): (
 
   const isBooked = async (contactId: string) => {
     if (!access.canCode('appointment:read')) return false;
-    const visits = await queryClient.fetchQuery({
+    const visits = await queryClient.query({
       queryKey: appointmentQueryKeys.person(organizationId, contactId),
       queryFn: () => fetchPersonAppointments(contactId),
       staleTime: 0,

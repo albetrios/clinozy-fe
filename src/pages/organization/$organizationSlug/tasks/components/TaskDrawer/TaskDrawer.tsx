@@ -212,12 +212,12 @@ function PendingBody({ failure }: { failure: LoadFailure | null }) {
  * It is unsaved while leaving would lose it: a kept one stays kept, a closed task takes none.
  */
 function useOutcomeNote(row: TaskRow | undefined) {
-  const [typed, setNote] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
   const kept = row ? keptTaskNote(row.id) : '';
   const note = typed ?? kept;
   const isUnsaved =
     note.trim() !== '' && note.trim() !== kept.trim() && row?.status !== 'done';
-  return { note, setNote, isUnsaved };
+  return { note, setNote: setTyped, isUnsaved };
 }
 
 /**

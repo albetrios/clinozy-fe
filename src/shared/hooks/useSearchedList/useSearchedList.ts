@@ -59,10 +59,11 @@ function isMoveKey(event: KeyboardEvent): boolean {
   );
 }
 
-/** ↵ that ends an IME composition is part of the typing (Safari reports it as key code 229). */
-function isComposing(event: KeyboardEvent): boolean {
-  return event.nativeEvent.isComposing || event.keyCode === 229;
-}
+/**
+ * How soon after an IME composition ends its own ↵ comes: Safari ends the composition first and
+ * reports the key as one pressed after it.
+ */
+const COMPOSED_ENTER_MS = 50;
 
 /** The value of the row cmdk's own ↵ would pick now. */
 function activeValue(root: HTMLElement): string | null {
@@ -159,6 +160,7 @@ export interface SearchedList {
   /** Spread on `Command`: what drops a kept press, and what moves the highlight. */
   boxProps: {
     onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => void;
+    onCompositionEndCapture: () => void;
     onPointerMoveCapture: () => void;
     onPointerDownCapture: () => void;
     onClickCapture: () => void;
@@ -195,6 +197,7 @@ export function useSearchedList({
   /** Who is moving the highlight in the event being handled. */
   const mover = useRef<Mover>('list');
   const graceFrom = useRef(Number.NEGATIVE_INFINITY);
+  const composedAt = useRef(Number.NEGATIVE_INFINITY);
 
   const rowsKey = rows.join('\n');
   const isListed = (value: string) => rows.includes(value) || isLocal(value);
@@ -239,6 +242,11 @@ export function useSearchedList({
     if (press.text === text && answer === 'answered') pickKept(press.forMovedRow);
   }, [text, answer]);
 
+  /** ↵ that ends an IME composition is part of the typing. */
+  const isComposing = (event: KeyboardEvent) =>
+    event.nativeEvent.isComposing ||
+    performance.now() - composedAt.current < COMPOSED_ENTER_MS;
+
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Enter' || event.defaultPrevented || isComposing(event)) return;
     const value = activeValue(event.currentTarget);
@@ -271,6 +279,9 @@ export function useSearchedList({
         if (event.key === 'Enter') return;
         drop();
         if (isMoveKey(event)) markMover('keys');
+      },
+      onCompositionEndCapture: () => {
+        composedAt.current = performance.now();
       },
       onPointerMoveCapture: () => markMover('pointer'),
       onPointerDownCapture: drop,

@@ -185,9 +185,20 @@ describe('useSearchedList — ↵ while the answer waits', () => {
   it('takes no ↵ of an IME composition for a press', async () => {
     show(WAITING);
     await press('Enter', { isComposing: true });
+    // Safari: the composition ends first, then its ↵ comes as a key of its own.
+    fireEvent.compositionEnd(box());
     await press('Enter', { keyCode: 229 });
     rerender(ANSWERED);
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('takes the ↵ pressed after an IME composition is done', async () => {
+    show(WAITING);
+    fireEvent.compositionEnd(box());
+    vi.advanceTimersByTime(100);
+    await press('Enter');
+    rerender(ANSWERED);
+    expect(onPick).toHaveBeenCalledTimes(1);
   });
 
   it('takes ↵ held down for one press', async () => {
