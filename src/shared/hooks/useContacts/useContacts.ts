@@ -28,13 +28,20 @@ import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts'
  * save.
  */
 
-/** One contact with every number; idle without an id. */
-export function useContact(contactId: string | undefined) {
+/**
+ * One contact with every number; idle without an id. `notifyOnError: false` for a host that does
+ * without it when the read fails.
+ */
+export function useContact(
+  contactId: string | undefined,
+  { notifyOnError = true }: { notifyOnError?: boolean } = {},
+) {
   const organizationId = useOrganizationId();
   return useAppQuery({
     queryKey: contactQueryKeys.one(organizationId, contactId ?? ''),
     queryFn: () => fetchContact(contactId ?? ''),
     enabled: Boolean(contactId),
+    notifyOnError,
   });
 }
 

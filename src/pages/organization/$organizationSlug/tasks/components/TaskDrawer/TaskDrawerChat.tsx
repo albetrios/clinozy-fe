@@ -48,7 +48,7 @@ export function TaskDrawerChat({
   onBookAppointment,
   onSent,
 }: TaskDrawerChatProps) {
-  const contact = useContact(canReadContact ? person.id : undefined).data;
+  const { data: contact, isFetched } = useContact(canReadContact ? person.id : undefined);
   // The composer needs `contact_activity:create` (the codes in force, a View-as preview's too).
   const stream = useContactActivityAccess();
   return (
@@ -63,6 +63,7 @@ export function TaskDrawerChat({
         },
         contact,
       )}
+      isContactPending={canReadContact && !isFetched}
       lead={
         lead
           ? {

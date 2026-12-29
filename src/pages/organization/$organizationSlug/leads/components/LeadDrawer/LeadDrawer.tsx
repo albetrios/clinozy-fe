@@ -27,6 +27,7 @@ import {
   AppointmentForm,
   CancelVisitConfirm,
 } from '@/shared/forms/AppointmentForm/index.ts';
+import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useContactActivityAccess } from '@/shared/hooks/useContactActivities/index.ts';
 import { useContact } from '@/shared/hooks/useContacts/index.ts';
@@ -165,7 +166,11 @@ function useLeadChatAside({
   const viewport = useViewportWidth();
   const widths = leadDrawerWidths(viewport, chatWidth);
   const stream = useContactActivityAccess();
-  const contact = useContact(lead.contactId).data;
+  // Without `contact:read` the chat offers WhatsApp unasked, as when the read fails.
+  const canReadContact = useAppAccess().canCode('contact:read');
+  const { data: contact, isFetched } = useContact(
+    canReadContact ? lead.contactId : undefined,
+  );
   if (!stream.reads) {
     return { panelWidth: widths.details, aside: undefined, canCompose: false };
   }
@@ -187,6 +192,7 @@ function useLeadChatAside({
           },
           contact,
         )}
+        isContactPending={canReadContact && !isFetched}
         lead={{
           leadId: lead.id,
           kind: lead.kind,

@@ -67,14 +67,15 @@ const { notifyMock } = vi.hoisted(() => ({
 vi.mock('@/shared/notify/index.ts', () => ({ notify: notifyMock }));
 
 /** Whether the member may write to the person's stream (`contact_activity:create`). */
-const stream = vi.hoisted(() => ({ reads: true, writes: true }));
+const stream = vi.hoisted(() => ({ reads: true, writes: true, readsContact: true }));
 vi.mock('@/shared/hooks/useAppAccess/index.ts', () => ({
   useAppAccess: () => ({
     previewRole: null,
     can: () => true,
     canCode: (code: string) =>
       (code !== 'contact_activity:create' || stream.writes) &&
-      (code !== 'contact_activity:read' || stream.reads),
+      (code !== 'contact_activity:read' || stream.reads) &&
+      (code !== 'contact:read' || stream.readsContact),
     viewableSections: [],
     isResolved: true,
   }),
@@ -475,6 +476,7 @@ beforeEach(async () => {
   vi.resetAllMocks();
   stream.reads = true;
   stream.writes = true;
+  stream.readsContact = true;
   world.appointments = [];
   world.slots = new Map();
   world.contacts = [structuredClone(RIYA)];
@@ -948,6 +950,41 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
       'Appointment #2861',
     );
     expect(within(panel).queryByTestId(IDS.chat)).not.toBeInTheDocument();
+  });
+
+  it('holds Send WhatsApp in the chat until the details are read, then logs a call for a person not on WhatsApp (bug 22)', async () => {
+    let answer: (contact: Contact) => void = () => {};
+    vi.mocked(fetchContact).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    renderBooking(BOOKING);
+    const panel = await form(EDIT);
+    expect(await within(panel).findByTestId('chat-send')).toBeDisabled();
+    await act(async () =>
+      answer({
+        ...RIYA,
+        phones: [{ phone: '+919825011241', isPrimary: true, isOnWhatsapp: false }],
+      }),
+    );
+    await waitFor(() =>
+      expect(within(panel).getByTestId('chat-send')).toHaveTextContent('Log call'),
+    );
+    expect(within(panel).getByTestId('chat-send')).toBeEnabled();
+  });
+
+  it('limit 22-c: offers WhatsApp in the chat, without a toast, when the details cannot be read', async () => {
+    vi.mocked(fetchContact).mockRejectedValue(
+      new HttpError('Not found', 404, `/app/contacts/${RIYA.id}`, 'GET'),
+    );
+    renderBooking(BOOKING);
+    const panel = await form(EDIT);
+    const send = await within(panel).findByTestId('chat-send');
+    await waitFor(() => expect(fetchContact).toHaveBeenCalled());
+    await waitFor(() => expect(send).toBeEnabled());
+    expect(send).toHaveTextContent('Send WhatsApp');
+    expect(notifyMock.error).not.toHaveBeenCalled();
   });
 
   it('shows the chat without a composer to a member who may not write to the person', async () => {

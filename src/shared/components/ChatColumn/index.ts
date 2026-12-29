@@ -10,3 +10,4 @@ export {
 } from './chat-composer.ts';
 export type { ChatHistoryTarget } from './chat-history.ts';
 export { ChatColumn, type ChatColumnProps } from './ChatColumn.tsx';
+export { useChatContact } from './use-chat-contact.ts';

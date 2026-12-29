@@ -62,7 +62,13 @@ vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
  * Whether the member may book (`appointment:create`) and read tasks (`task:read`) — every other
  * ability is granted.
  */
-const access = vi.hoisted(() => ({ book: true, tasks: true, read: true, write: true }));
+const access = vi.hoisted(() => ({
+  book: true,
+  tasks: true,
+  read: true,
+  write: true,
+  contact: true,
+}));
 vi.mock('@/shared/hooks/useAppAccess/index.ts', () => ({
   useAppAccess: () => ({
     previewRole: null,
@@ -71,7 +77,8 @@ vi.mock('@/shared/hooks/useAppAccess/index.ts', () => ({
       (section !== 'tasks' || access.tasks),
     canCode: (code: string) =>
       (code !== 'contact_activity:create' || access.write) &&
-      (code !== 'contact_activity:read' || access.read),
+      (code !== 'contact_activity:read' || access.read) &&
+      (code !== 'contact:read' || access.contact),
     viewableSections: [],
     isResolved: true,
   }),
@@ -150,6 +157,7 @@ beforeEach(() => {
   access.tasks = true;
   access.read = true;
   access.write = true;
+  access.contact = true;
   signInTestMember();
 });
 afterEach(() => {
@@ -529,6 +537,36 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
 
   // QA-07's pattern: a member who reads the stream but may not write it had a composer the server
   // refused.
+  it('holds Send WhatsApp until the details arrive, then opens on Log call the first time (bug 22)', async () => {
+    let answer: () => void = () => {};
+    vi.mocked(fetchContact).mockReturnValue(
+      new Promise((resolve) => {
+        answer = () =>
+          resolve(
+            contactRecord({
+              phones: [{ phone: '+919879521034', isPrimary: true, isOnWhatsapp: false }],
+            }),
+          );
+      }),
+    );
+    const { drawer } = await openAnaya();
+    expect(await within(drawer).findByTestId('chat-send')).toBeDisabled();
+    await act(async () => answer());
+    await waitFor(() =>
+      expect(within(drawer).getByTestId('chat-send')).toHaveTextContent('Log call'),
+    );
+    expect(within(drawer).getByTestId('chat-send')).toBeEnabled();
+  });
+
+  it('limit 22-c: offers WhatsApp at once to a role without contact:read', async () => {
+    access.contact = false;
+    vi.mocked(fetchContact).mockReturnValue(new Promise(() => {}));
+    const { drawer } = await openAnaya();
+    const send = await within(drawer).findByTestId('chat-send');
+    expect(send).toHaveTextContent('Send WhatsApp');
+    expect(send).toBeEnabled();
+  });
+
   it('reads the chat without a composer for a member who may not write it', async () => {
     access.write = false;
     const { drawer } = await openAnaya();

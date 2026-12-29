@@ -10,7 +10,9 @@ import { APP_NS } from '@/shared/app/app.constants.ts';
 import { referrerHref } from '@/shared/app/app-referrer.ts';
 import {
   ChatColumn,
+  chatContactOfContact,
   type ChatHistoryTarget,
+  useChatContact,
 } from '@/shared/components/ChatColumn/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
@@ -174,6 +176,7 @@ function useChatAside(
   const person = chatPersonOf(state);
   const who = state.draft.who;
   const show = state.edit && !phone && stream.reads && person !== null && who !== null;
+  const { contact, isPending } = useChatContact(show ? person?.contactId : undefined);
   const widths = appointmentFormWidths(viewportWidth, chatPreference, show);
   const openHistory = (target: ChatHistoryTarget) => {
     if (target.kind === 'appointment') props.onOpenAppointment?.(target.appointmentId);
@@ -188,7 +191,11 @@ function useChatAside(
         <div data-testid={IDS.chat} className="flex h-full min-h-0 flex-col">
           <ChatColumn
             person={person}
-            contact={{ name: who.name, phone: who.phone, isPatient: state.isPatient }}
+            contact={chatContactOfContact(
+              { name: who.name, phone: who.phone, isPatient: state.isPatient },
+              contact,
+            )}
+            isContactPending={isPending}
             canSend={stream.writes}
             onOpenHistory={openHistory}
           />

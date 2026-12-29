@@ -395,6 +395,8 @@ export interface ChatThreadProps {
   resendingId: string | null;
   /** Send again a message this client could not send. */
   onRetry: (clientId: string) => void;
+  /** The channel can be sent on now; a failed message on another has no Retry (default: all can). */
+  canRetry?: (channel: Channel) => boolean;
   /** Give up a message that was not sent. */
   onDiscard: (clientId: string) => void;
   /** A history chip with a target was clicked (the host opens it). */
@@ -424,6 +426,7 @@ export function ChatThread({
   onResend,
   resendingId,
   onRetry,
+  canRetry = () => true,
   onDiscard,
   onOpenHistory,
   selfName = null,
@@ -451,6 +454,9 @@ export function ChatThread({
   /** Their first name on their messages — isolated like a team member's. */
   const contactLabel = contactFirst ? isolateText(contactFirst) : null;
 
+  const retryOn = (channel: Channel, again: () => void) =>
+    canRetry(channel) ? again : undefined;
+
   const bubbleOf = (
     entry: Extract<ThreadEntry, { kind: 'message' | 'outbox' }>,
   ): BubbleData => {
@@ -466,7 +472,7 @@ export function ChatThread({
           <Sender label={teamLabel(kind, selfName)} author={undefined} format={format} />
         ) : null,
         delivery: message.state === 'failed' ? { kind: 'failed' } : { kind: 'sending' },
-        onRetry: () => onRetry(message.clientId),
+        onRetry: retryOn(message.channel, () => onRetry(message.clientId)),
         onDiscard: () => onDiscard(message.clientId),
       };
     }
@@ -493,7 +499,7 @@ export function ChatThread({
         resendingId === message.id
           ? { kind: 'sending' }
           : deliveryView(message, whatsappDown, isMessagingConnected),
-      onRetry: () => onResend(message.id),
+      onRetry: retryOn(message.channel, () => onResend(message.id)),
     };
   };
 
@@ -503,7 +509,7 @@ export function ChatThread({
       role="log"
       aria-label={t(keys.thread)}
       data-testid={ids.thread}
-      className="bg-canvas flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-(--table-pad-x) py-3.5"
+      className="bg-canvas low:max-h-48 low:flex-none low:overscroll-auto flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-(--table-pad-x) py-3.5"
     >
       {empty ? (
         <EmptyState
