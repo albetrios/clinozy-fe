@@ -22,6 +22,7 @@ vi.mock('@/shared/api/app/patients-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchPatient: vi.fn(),
   createPatient: vi.fn(),
+  restorePatient: vi.fn(),
 }));
 import {
   fetchRecentContacts,
@@ -29,10 +30,15 @@ import {
   searchContacts,
 } from '@/shared/api/app/contacts-api.ts';
 import type { ContactHit } from '@/shared/api/app/contacts-contracts.ts';
-import { createPatient, fetchPatient } from '@/shared/api/app/patients-api.ts';
+import {
+  createPatient,
+  fetchPatient,
+  restorePatient,
+} from '@/shared/api/app/patients-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { holdPreset } from '@/tests/utils/app-preset-codes.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { fsi } from '@/tests/utils/bidi-marks.ts';
 import { patientRecord } from '@/tests/utils/patient-doubles.ts';
@@ -228,6 +234,100 @@ describe('PatientPicker — the shared contact picker over the patients (D23)', 
         expect.objectContaining({ person: { contactId: KIRAN.id } }),
       ),
     );
+  });
+
+  describe('someone whose file was deleted (bug 20)', () => {
+    const OLD = patientRecord({
+      id: 'pat_old000000000000000000',
+      seq: 2,
+      contactId: KIRAN.id,
+      name: 'Kiran Desai',
+      phone: KIRAN.primaryPhone,
+    });
+    const OLD_PICK: PatientPick = { ...KIRAN_PICK, id: OLD.id };
+    const add = async () => {
+      const user = setup();
+      const onPick = vi.fn();
+      renderWithProviders(<Field onPick={onPick} />);
+      await quickAdd(user, 'Kiran 9879122840');
+      await user.click(screen.getByTestId('patient-picker-quick-add-submit'));
+      const question = screen.getByTestId('patient-picker-quick-add-question');
+      await waitFor(() =>
+        expect(question).toHaveTextContent(
+          `${fsi('Kiran Desai')} had patient file ${fsi('#2')}, which was deleted`,
+        ),
+      );
+      return { user, onPick, question };
+    };
+    beforeEach(() => {
+      holdPreset('owner');
+      vi.mocked(findContactByPhone).mockResolvedValue({
+        ...KIRAN,
+        patientId: null,
+        patientNumber: null,
+        removedPatientId: OLD.id,
+        removedPatientNumber: 2,
+      } as never);
+      vi.mocked(restorePatient).mockResolvedValue(OLD);
+      vi.mocked(createPatient).mockResolvedValue(
+        patientRecord({ id: 'pat_new00000000000000000', contactId: KIRAN.id }),
+      );
+    });
+
+    it('asks before anything is made, and hands the reopened file to the field', async () => {
+      const { user, onPick } = await add();
+      expect(createPatient).not.toHaveBeenCalled();
+      expect(onPick).not.toHaveBeenCalled();
+      await user.click(screen.getByTestId('patient-picker-quick-add-reopen'));
+      await waitFor(() => expect(onPick).toHaveBeenCalledWith(OLD_PICK));
+      expect(restorePatient).toHaveBeenCalledWith(OLD.id, expect.any(String));
+      expect(createPatient).not.toHaveBeenCalled();
+      expect(notifyMock.success).toHaveBeenCalledWith(`Patient ${fsi('#2')} reopened`);
+      await waitFor(() =>
+        expect(screen.queryByTestId('patient-picker-panel')).toBeNull(),
+      );
+    });
+
+    it('makes a new file on the same person when that is the answer', async () => {
+      const { user, onPick } = await add();
+      await user.click(screen.getByTestId('patient-picker-quick-add-new-file'));
+      await waitFor(() =>
+        expect(createPatient).toHaveBeenCalledWith(
+          expect.objectContaining({ person: { contactId: KIRAN.id } }),
+        ),
+      );
+      await waitFor(() =>
+        expect(onPick).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 'pat_new00000000000000000' }),
+        ),
+      );
+      expect(restorePatient).not.toHaveBeenCalled();
+    });
+
+    it('says who can reopen it to a member who may not', async () => {
+      holdPreset('front_desk');
+      const { question } = await add();
+      expect(question).toHaveTextContent('an Owner or Admin can reopen it');
+      expect(screen.queryByTestId('patient-picker-quick-add-reopen')).toBeNull();
+      expect(screen.getByTestId('patient-picker-quick-add-new-file')).toBeEnabled();
+    });
+
+    it('drops the question once another mobile is typed, and after a refused reopen', async () => {
+      const { user, onPick, question } = await add();
+      const mobile = screen.getByTestId('patient-picker-quick-add-mobile');
+      await user.type(mobile, '{Backspace}');
+      expect(question).toBeEmptyDOMElement();
+      await user.type(mobile, '0');
+      expect(question).not.toBeEmptyDOMElement();
+      vi.mocked(restorePatient).mockRejectedValue(
+        new HttpError('Already a patient', 409, '/restore', 'POST'),
+      );
+      await user.click(screen.getByTestId('patient-picker-quick-add-reopen'));
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+      await waitFor(() => expect(question).toBeEmptyDOMElement());
+      expect(screen.getByTestId('patient-picker-quick-add-name')).toHaveValue('Kiran');
+      expect(onPick).not.toHaveBeenCalled();
+    });
   });
 
   it('says why and keeps the quick add when the mobile cannot be looked up', async () => {

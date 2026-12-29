@@ -73,6 +73,9 @@ export const CONTACT_QUICK_PICK_TEST_IDS = {
   /** One value on the add row (`name`, `phone`, `instagram`), from the add row's own id. */
   addValue: (addRow: string, kind: string) => `${addRow}-${kind}`,
   quickAddSubmit: (root: string) => `${root}-quick-add-submit`,
+  /** What the host asks before it adds, and one of its answers. */
+  quickAddQuestion: (root: string) => `${root}-quick-add-question`,
+  quickAddAnswer: (root: string, answer: string) => `${root}-quick-add-${answer}`,
   quickAddMore: (root: string) => `${root}-quick-add-more`,
   quickAddBack: (root: string) => `${root}-quick-add-back`,
 } as const;

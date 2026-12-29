@@ -26,6 +26,9 @@ import {
   CONTACT_QUICK_PICK_TEST_IDS,
 } from './contact-quick-pick.constants.ts';
 import { QUICK_ADD_NAME_MAX, type QuickAddDraft } from './contact-quick-pick-query.ts';
+import type { QuickAddOutcome } from './quick-add-question.ts';
+import { QuickAddAsk } from './QuickAddAsk.tsx';
+import { useQuickAddRun } from './use-quick-add-run.ts';
 
 const K = CONTACT_QUICK_PICK_KEYS.quickAdd;
 const IDS = CONTACT_QUICK_PICK_TEST_IDS;
@@ -38,8 +41,8 @@ export interface ContactQuickAddProps {
   scope?: ContactScope;
   /** "Add contact" also needs a 10-digit mobile (New lead: the lead cannot be made without one). */
   requirePhone: boolean;
-  /** The checked values; a promise holds the button busy until it settles. */
-  onAdd: (draft: QuickAddDraft) => void | Promise<void>;
+  /** The checked values; a promise holds the button busy until it settles, or asks first. */
+  onAdd: (draft: QuickAddDraft) => QuickAddOutcome | Promise<QuickAddOutcome>;
   /** "More details": the full contact editor, from these values. */
   onMoreDetails?: (draft: QuickAddDraft) => void;
   /** Whether anything is typed here and not added yet — `false` again once it is gone. */
@@ -57,7 +60,8 @@ export interface ContactQuickAddProps {
  * contact" checks a name ("Add a name") and the mobile — ten digits when one is required ("Add
  * a 10-digit mobile"), or when one is typed ("Mobile needs 10 digits"). While the host's add is
  * on its way (a patient being registered) the button spins and a second press waits; a failed
- * add leaves the fields as they are.
+ * add leaves the fields as they are. A host may ask something first ({@link QuickAddQuestion}):
+ * its answers show under the fields until one is pressed or what is typed changes.
  */
 export function ContactQuickAdd({
   draft,
@@ -78,7 +82,6 @@ export function ContactQuickAdd({
   const [instagram, setInstagram] = useState(draft.instagram);
   // A handle typed in the search opens its own field (change-natural-contact-search D4).
   const withHandle = draft.instagram !== '';
-  const [adding, setAdding] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
 
@@ -114,20 +117,14 @@ export function ContactQuickAdd({
     return true;
   };
 
+  const { adding, question, run } = useQuickAddRun(JSON.stringify(values()));
+
   return (
     <form
       noValidate
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
-        if (adding || !valid()) return;
-        setAdding(true);
-        try {
-          await onAdd(values());
-        } catch {
-          // The host said why; the fields stay for another try.
-        } finally {
-          setAdding(false);
-        }
+        if (!adding && valid()) void run(() => onAdd(values()));
       }}
       aria-labelledby={`${id}-title`}
       data-testid={IDS.quickAdd(testId)}
@@ -237,6 +234,12 @@ export function ContactQuickAdd({
           <span className="@max-[480px]:sr-only">{t(words.submit)}</span>
         </Button>
       </div>
+      <QuickAddAsk
+        question={question}
+        disabled={adding}
+        onAnswer={(answer) => void run(answer.run)}
+        testId={testId}
+      />
     </form>
   );
 }

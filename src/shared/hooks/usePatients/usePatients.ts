@@ -2,9 +2,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
+import { appointmentQueryKeys } from '@/shared/api/app/appointments-api.ts';
 import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
 import { contactQueryKeys, findContactsByPhone } from '@/shared/api/app/contacts-api.ts';
 import { leadQueryKeys } from '@/shared/api/app/leads-api.ts';
+import { MEDICAL_ROOM_QUERY_KEY } from '@/shared/api/app/medicines-api.ts';
 import type { SentPersonChange } from '@/shared/api/app/patient-person.ts';
 import {
   createPatient,
@@ -29,15 +31,20 @@ import { useCursorList } from '@/shared/hooks/useCursorList/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 /**
- * What a patient write refreshes: every patient read, the people (a name or a number is the
- * contact's), their leads (a new file converts the lead) and ⌘K's results.
+ * What shows a patient's file beside their own reads: the people (a name or a number is the
+ * contact's, and which file they have), their leads (a new file converts the lead), their
+ * bookings, the medicine store (its prescriptions to fill) and ⌘K's results.
  */
-const PATIENT_WRITE_KEYS = [
-  patientQueryKeys.all,
+const PATIENT_BESIDE_KEYS = [
   contactQueryKeys.all,
   leadQueryKeys.all,
+  appointmentQueryKeys.all,
+  MEDICAL_ROOM_QUERY_KEY,
   commandSearchQueryKeys.all,
 ];
+
+/** What a patient write refreshes: every patient read, and what shows their file beside it. */
+const PATIENT_WRITE_KEYS = [patientQueryKeys.all, ...PATIENT_BESIDE_KEYS];
 
 // ── Reads ──
 
@@ -180,7 +187,8 @@ export interface PatientDeleteVars {
 
 /**
  * Remove a patient — optimistic: the row leaves every cached list page at once and comes back
- * if the write fails. The lists refresh — not the patient's own read, which would answer 404
+ * if the write fails. The lists, the number checks and what shows the file elsewhere refresh —
+ * not the patient's own read, which would answer 404
  * while their file closes. No toast of its own: the Reason confirm's "removed" with Undo runs
  * {@link useRestorePatient}.
  */
@@ -190,7 +198,11 @@ export function useDeletePatient(
   const organizationId = useOrganizationId();
   return useAppMutation<void, PatientDeleteVars, unknown, PatientRow>({
     mutationFn: ({ id, reason, note }) => deletePatient({ patientId: id, reason, note }),
-    invalidateKeys: [patientQueryKeys.lists(organizationId), commandSearchQueryKeys.all],
+    invalidateKeys: [
+      patientQueryKeys.lists(organizationId),
+      patientQueryKeys.byPhones(organizationId),
+      ...PATIENT_BESIDE_KEYS,
+    ],
     optimisticInfinite: {
       queryKey: patientQueryKeys.lists(organizationId),
       update: (rows, { id }) => rows.filter((patient) => patient.id !== id),

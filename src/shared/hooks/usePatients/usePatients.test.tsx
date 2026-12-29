@@ -19,7 +19,9 @@ vi.mock('@/shared/api/app/contacts-api.ts', async (importOriginal) => ({
 vi.mock('@/shared/notify/index.ts', () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn(), undo: vi.fn() },
 }));
-import { findContactsByPhone } from '@/shared/api/app/contacts-api.ts';
+import { appointmentQueryKeys } from '@/shared/api/app/appointments-api.ts';
+import { contactQueryKeys, findContactsByPhone } from '@/shared/api/app/contacts-api.ts';
+import { MEDICAL_ROOM_QUERY_KEY } from '@/shared/api/app/medicines-api.ts';
 import {
   createPatient,
   deletePatient,
@@ -167,6 +169,29 @@ describe('writes', () => {
     expect(invalidate).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: patientQueryKeys.all }),
     );
+  });
+
+  it('refreshes what shows the file elsewhere on a delete, never the closing file’s own read', async () => {
+    vi.mocked(deletePatient).mockResolvedValue(undefined);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useDeletePatient(), { wrapper });
+
+    await act(() =>
+      result.current.mutateAsync({ id: TEST_PATIENT_ID, reason: 'mistake', note: null }),
+    );
+
+    const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    const { organizationId } = useOrganizationStore.getState();
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        patientQueryKeys.lists(organizationId),
+        patientQueryKeys.byPhones(organizationId),
+        contactQueryKeys.all,
+        appointmentQueryKeys.all,
+        MEDICAL_ROOM_QUERY_KEY,
+      ]),
+    );
+    expect(keys).not.toContainEqual(patientQueryKeys.all);
   });
 
   it('saves the record as read with the drawer fields', async () => {
