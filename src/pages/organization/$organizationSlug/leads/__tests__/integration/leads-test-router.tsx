@@ -10,6 +10,8 @@ import {
 import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
+import { HTTP } from '@/core/config/constants.ts';
+
 import { validateLeadCreateSearch } from '../../leads.dialog-search.ts';
 import { validateLeadsSearch } from '../../leads.search.ts';
 
@@ -42,7 +44,10 @@ export function renderLeadsRoutes(url: string, Page: () => ReactNode) {
     routeTree: root.addChildren([leads.addChildren([create, lead])]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    // A read stays fresh as long as in the app.
+    defaultOptions: { queries: { retry: false, staleTime: HTTP.STALE_TIME } },
+  });
   const view = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

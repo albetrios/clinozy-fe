@@ -30,9 +30,35 @@ interface EditedContact {
   joinFrom?: ContactEditorValue;
 }
 
-/** Two values that write the same contact. */
-const writesSame = (a: ContactEditorValue, b: ContactEditorValue) =>
-  JSON.stringify(contactFieldsOf(a)) === JSON.stringify(contactFieldsOf(b));
+/** How many of a contact's fields two values write the same. */
+function sameFieldCount(a: ContactEditorValue, b: ContactEditorValue): number {
+  const theirs = Object.entries(contactFieldsOf(b));
+  const mine = new Map(Object.entries(contactFieldsOf(a)));
+  return theirs.filter(
+    ([field, value]) => JSON.stringify(mine.get(field)) === JSON.stringify(value),
+  ).length;
+}
+
+/**
+ * Which of this form's unanswered saves the contact as read now came from. When one is known to
+ * have landed it is the closest — a colleague may have changed a field since, and a later try may
+ * have been lost before it was refused; otherwise only one that wrote exactly this contact.
+ */
+function landedSaveOf(
+  unanswered: readonly ContactEditorValue[],
+  saved: ContactEditorValue,
+  known: boolean,
+): ContactEditorValue | undefined {
+  let landed: ContactEditorValue | undefined;
+  let most = known ? 0 : Object.keys(contactFieldsOf(saved)).length;
+  for (const sent of unanswered) {
+    const same = sameFieldCount(sent, saved);
+    if (same < most) continue;
+    most = same;
+    landed = sent;
+  }
+  return landed;
+}
 
 /** The server's words for a refusal: the field's own ("List each number once") before the general. */
 function refusalWords(error: unknown): string {
@@ -88,9 +114,11 @@ export function useContactSave({
         queryFn: () => fetchContact(contact.id),
         staleTime: 0,
       });
-      const saved = contactValueOf(fresh);
-      const own = unanswered.current.find((sent) => writesSame(sent, saved));
-      const joinFrom = own ?? (ownSaveLanded ? unanswered.current.at(-1) : undefined);
+      const joinFrom = landedSaveOf(
+        unanswered.current,
+        contactValueOf(fresh),
+        ownSaveLanded,
+      );
       unanswered.current = [];
       setEdited({ contact: fresh, joinFrom });
     } catch (error) {

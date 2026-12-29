@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { copyText } from '@/lib/sensitive-clipboard.ts';
@@ -10,12 +10,19 @@ import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts';
+import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/shared/components/ui/tooltip.tsx';
-import { ContactEditor, contactValueOf } from '@/shared/forms/ContactEditor/index.ts';
+import {
+  CONTACT_EDITOR_KEYS,
+  CONTACT_EDITOR_NS,
+  CONTACT_EDITOR_TEST_ID,
+  ContactEditor,
+  contactValueOf,
+} from '@/shared/forms/ContactEditor/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useContact } from '@/shared/hooks/useContacts/index.ts';
@@ -42,6 +49,7 @@ import {
   LeadSourceField,
 } from '../LeadFormFields/index.ts';
 import { type LeadComposeMode, LeadNextStep } from '../LeadNextStep/index.ts';
+import { useContactOpening } from './use-contact-opening.ts';
 import { useContactSave } from './use-contact-save.ts';
 
 /** What the lead drawer's body reads and does beyond the draft. */
@@ -172,11 +180,28 @@ function LeadContactEditor({
   );
 }
 
+/** Edit contact while the person is read again: nothing to edit yet, and Back or × leaves. */
+function LeadContactPending({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation(CONTACT_EDITOR_NS);
+  return (
+    <RecordDrawerPending
+      open
+      onClose={onClose}
+      title={t(CONTACT_EDITOR_KEYS.title)}
+      sub={t(CONTACT_EDITOR_KEYS.sub)}
+      recordLabel={t(CONTACT_EDITOR_KEYS.steps.identity)}
+      content={{ fieldCount: 6 }}
+      testId={CONTACT_EDITOR_TEST_ID}
+    />
+  );
+}
+
 /**
  * The person's strip over the cards, and "Edit contact" (its contact card's
  * pencil) opening the contact editor on the person (`GET /app/contacts/:contact_id`):
  * Done saves them with that read's `updated_at` and closes once they are saved —
- * "Contact updated · applies everywhere" ({@link useContactSave}). Their every
+ * "Contact updated · applies everywhere" ({@link useContactSave}). It never opens
+ * on a copy known to be old ({@link useContactOpening}). Their every
  * number and handle shows on the card once the contact is read.
  */
 function LeadPerson({
@@ -191,16 +216,9 @@ function LeadPerson({
   actions: ContactCardActions;
 }) {
   const { t: tApp } = useTranslation(APP_NS);
-  // The last opening stays mounted while its drawer slides out; the next one starts afresh.
-  const [opening, setOpening] = useState<{ number: number; contact: Contact } | null>(
-    null,
-  );
-  const [editing, setEditing] = useState(false);
-  const contact = useContact(lead.contactId).data;
-  const edit = (person: Contact) => {
-    setOpening((last) => ({ number: (last?.number ?? 0) + 1, contact: person }));
-    setEditing(true);
-  };
+  const contactRead = useContact(lead.contactId);
+  const contact = contactRead.data;
+  const { opening, open, edit, close } = useContactOpening(contactRead);
   return (
     <>
       <LeadContactStrip
@@ -213,16 +231,17 @@ function LeadPerson({
         name={lead.name}
         phone={lead.phone}
         {...actions}
-        onEditContact={canEdit && contact ? () => edit(contact) : undefined}
+        onEditContact={canEdit && contact ? () => void edit(contact) : undefined}
       />
-      {opening ? (
+      {opening && !opening.contact ? <LeadContactPending onClose={close} /> : null}
+      {opening?.contact ? (
         <LeadContactEditor
           key={opening.number}
           lead={lead}
           opened={opening.contact}
-          open={editing}
+          open={open}
           actions={actions}
-          onClose={() => setEditing(false)}
+          onClose={close}
         />
       ) : null}
     </>

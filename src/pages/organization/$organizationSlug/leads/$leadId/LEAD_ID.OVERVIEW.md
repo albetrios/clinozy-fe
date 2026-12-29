@@ -13,7 +13,8 @@ membership (`organization:read`) and the `app-leads` module, after
 `requireOrgStatus`. The drawer is `pages/organization/$organizationSlug/leads/components/LeadDrawer/` (L-34b), mounted by the Leads
 page over the list. The person's contact card offers "Edit contact" (`contact:update`): the
 shared `ContactEditor` (L-35) over the drawer on the person read from
-`GET /app/contacts/:contact_id`. Its "Done" saves the person
+`GET /app/contacts/:contact_id`. A copy known to be old is read again first, a skeleton
+meanwhile (`useContactOpening`). Its "Done" saves the person
 (`PATCH /app/contacts/:contact_id` with the `updated_at` of the contact it opened on) and closes
 once that went through — "Contact updated · applies everywhere"; a refused or failed save keeps
 the form open with the typing (`useContactSave`). After `409 record_changed`, "Reload" joins the

@@ -8,7 +8,11 @@ import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts'
 import type * as ContactActivitiesApiModule from '@/shared/api/app/contact-activities-api.ts';
 import { fetchContactThread } from '@/shared/api/app/contact-activities-api.ts';
 import type * as ContactsApiModule from '@/shared/api/app/contacts-api.ts';
-import { fetchContact, updateContact } from '@/shared/api/app/contacts-api.ts';
+import {
+  contactQueryKeys,
+  fetchContact,
+  updateContact,
+} from '@/shared/api/app/contacts-api.ts';
 import type { Contact } from '@/shared/api/app/contacts-contracts.ts';
 import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
 import type * as LeadsApiModule from '@/shared/api/app/leads-api.ts';
@@ -679,6 +683,100 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       });
     });
 
+    it('measures the typing from the lost save that landed, not from a later lost one', async () => {
+      const { user, editor } = await openContactEditor();
+      const mobile = field(editor, 'mobile-1');
+      vi.mocked(updateContact)
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(refusal(422, { code: 'idempotency_key_reuse' }));
+      for (const [at, last] of ['5', '6', '7'].entries()) {
+        await user.type(mobile, `{Backspace}${last}`);
+        await user.click(field(editor, 'done'));
+        await waitFor(() => expect(sends()).toHaveLength(at + 1));
+        // The first one landed, although no answer came for it.
+        colleagueSaves({
+          primaryPhone: '+919879521035',
+          phones: [{ phone: '+919879521035', isPrimary: true, isOnWhatsapp: true }],
+          preferenceTags: ['mornings'],
+        });
+      }
+      // Read again and joined.
+      await within(editor).findByText('Mornings');
+      await user.click(field(editor, 'done'));
+      await closed();
+      expect(sends()[3]?.fields.phones).toEqual([
+        { phone: '+919879521037', isOnWhatsapp: true },
+      ]);
+    });
+
+    it('opens again on what was just saved, before the refetch lands', async () => {
+      const { user, editor, drawer } = await openContactEditor();
+      await user.type(field(editor, 'last-name'), 'i');
+      vi.mocked(fetchContact).mockImplementation(() => new Promise(() => {}));
+      await user.click(field(editor, 'done'));
+      await closed();
+      await pressEditContact(user, drawer);
+      const again = await screen.findByTestId('contact-editor');
+      expect(field(again, 'last-name')).toHaveValue('Desaii');
+    });
+
+    it('never opens on a copy known to be old: it waits for the read, loading', async () => {
+      const { user, editor, drawer } = await openContactEditor();
+      await user.type(field(editor, 'mobile-1'), '{Backspace}5');
+      vi.mocked(updateContact).mockRejectedValueOnce(lost());
+      await user.click(field(editor, 'done'));
+      await within(editor).findByText('Not sure it was saved');
+      let answer = () => {};
+      vi.mocked(fetchContact).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            // The lost save had landed after all.
+            answer = () =>
+              resolve(
+                contactRecord({
+                  updatedAt: '2026-10-05T08:00:00.000Z',
+                  phones: [
+                    { phone: '+919879521035', isPrimary: true, isOnWhatsapp: true },
+                  ],
+                }),
+              );
+          }),
+      );
+      await user.click(field(editor, 'dismiss'));
+      await user.click(await screen.findByTestId('confirm-accept'));
+      await closed();
+
+      await pressEditContact(user, drawer);
+      expect(await screen.findByTestId('contact-editor-skeleton')).toBeInTheDocument();
+      expect(screen.queryByTestId('contact-editor-mobile-1')).toBeNull();
+      await act(async () => answer());
+      expect(await screen.findByTestId('contact-editor-mobile-1')).toHaveValue(
+        '98795 21035',
+      );
+    });
+
+    it('says so when that read fails, and opens nothing', async () => {
+      const { user, editor, drawer, queryClient } = await openContactEditor();
+      await user.click(field(editor, 'dismiss'));
+      await closed();
+      await act(() =>
+        queryClient.invalidateQueries({
+          queryKey: contactQueryKeys.all,
+          refetchType: 'none',
+        }),
+      );
+      vi.mocked(fetchContact).mockRejectedValueOnce(
+        new HttpError('HTTP 503', 503, '/app/contacts', 'GET'),
+      );
+      await pressEditContact(user, drawer);
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalledOnce());
+      await closed();
+      // Asked again, it opens.
+      await pressEditContact(user, drawer);
+      expect(await screen.findByTestId('contact-editor-first-name')).toHaveValue('Anaya');
+    });
+
     it('left after a failed save, takes its toast away and opens on the newest contact', async () => {
       const { user, editor, drawer } = await openContactEditor();
       await user.type(field(editor, 'last-name'), 'i');
@@ -690,7 +788,6 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
       await user.click(await screen.findByTestId('confirm-accept'));
       await closed();
       expect(notifyMock.dismiss).toHaveBeenCalledWith('contact-save-failed');
-      await waitFor(() => expect(fetchContact).toHaveBeenCalledTimes(2));
 
       await pressEditContact(user, drawer);
       const again = await screen.findByTestId('contact-editor');
