@@ -336,6 +336,23 @@ describe('useCreateNextTreatment — Repeat and Copy (bugs 2 and 5)', () => {
     });
   });
 
+  it('numbers it after the patient’s sessions as the server has them now (bug 24)', async () => {
+    vi.mocked(listPatientBoughtOfferings).mockResolvedValue([]);
+    stored = [3, 1, 2].map((sessionNumber) =>
+      treatmentRecord({ offeringId: PEEL.id, sessionNumber }),
+    );
+    expect(await record({ offeringId: PEEL.id, sessionNumber: 1 })).toMatchObject({
+      packageId: null,
+      sessionNumber: 4,
+    });
+  });
+
+  it('records nothing when the sessions cannot be read', async () => {
+    vi.mocked(listPatientTreatments).mockRejectedValue(new TypeError('down'));
+    await record({ offeringId: PEEL.id });
+    expect(createTreatment).not.toHaveBeenCalled();
+  });
+
   it('records nothing when the purchases cannot be read', async () => {
     vi.mocked(listPatientBoughtOfferings).mockRejectedValue(new TypeError('down'));
     await record({ offeringId: PEEL.id });

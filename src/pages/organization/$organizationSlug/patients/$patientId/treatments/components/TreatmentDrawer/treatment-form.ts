@@ -1,7 +1,6 @@
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import {
   APPOINTMENT_TYPE_SERVICES,
-  type AppointmentTreatment,
   comparableName,
   offeringNamed,
 } from '@/shared/api/app/appointments-contracts.ts';
@@ -10,12 +9,17 @@ import {
   purchaseToSpend,
 } from '@/shared/api/app/patient-packages-contracts.ts';
 import {
-  TREATMENT_LIMITS,
-  type TreatmentAftercareCall,
-  type TreatmentBodyPart,
-  type TreatmentFields,
-  type TreatmentRecord,
-  type TreatmentTemplate,
+  isSessionOf,
+  sessionNumberOf,
+  type TreatmentNamed,
+  type TreatmentNames,
+} from '@/shared/api/app/treatment-sessions.ts';
+import type {
+  TreatmentAftercareCall,
+  TreatmentBodyPart,
+  TreatmentFields,
+  TreatmentRecord,
+  TreatmentTemplate,
 } from '@/shared/api/app/treatments-contracts.ts';
 import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
 
@@ -26,9 +30,6 @@ import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
  * ≤ 80 — and the area chips also map onto the API's `body_parts` where the
  * 15-part list has the place (M33).
  */
-
-/** The clinic's bookable treatments, as far as a name and an offering go. */
-type TreatmentNames = readonly Pick<AppointmentTreatment, 'id' | 'name'>[];
 
 /** The drawer's form. */
 export interface TreatmentFormValues {
@@ -199,51 +200,12 @@ export function storedTeeth(teeth: readonly number[]): string {
 
 // ── The form ──
 
-/** The next session's number after `session`, within the API's range. */
-const nextSession = (session: number) =>
-  Math.min(TREATMENT_LIMITS.session.max, session + 1);
-
 /** A blank form for a template: its areas and fields empty, the rest kept. */
 export function withTemplate(
   values: TreatmentFormValues,
   template: TreatmentTemplate,
 ): TreatmentFormValues {
   return { ...values, template, areas: [], parameters: {} };
-}
-
-/** A treatment: its offering, or its name alone when it is on no list. */
-interface TreatmentNamed {
-  offeringId: string | null;
-  name: string;
-}
-
-/** Whether a session was of this treatment. */
-const isSessionOf = (row: TreatmentRecord, { offeringId, name }: TreatmentNamed) =>
-  offeringId ? row.offeringId === offeringId : offeringNamed([row], name) !== null;
-
-/**
- * The patient's done sessions, newest first — a reversed one does not count, and one saved by its
- * name alone goes on as the treatment of that name on the clinic's list.
- */
-export function doneSessionsOf(
-  sessions: readonly TreatmentRecord[],
-  names: TreatmentNames | null,
-): TreatmentRecord[] {
-  return sessions
-    .filter((row) => row.status === 'done')
-    .map((row) => ({
-      ...row,
-      offeringId: row.offeringId ?? offeringNamed(names ?? [], row.name),
-    }));
-}
-
-/** A new session's number: the next after the last done one of that treatment, else 1. */
-export function sessionNumberOf(
-  sessions: readonly TreatmentRecord[],
-  treatment: TreatmentNamed,
-): number {
-  const last = sessions.find((row) => isSessionOf(row, treatment));
-  return last ? nextSession(last.sessionNumber) : 1;
 }
 
 /** The purchase a new session of this treatment spends (`purchaseToSpend`); none off the list. */
@@ -280,6 +242,8 @@ export function offeringToKeep(
 /** What a new treatment starts on, with the last done session of it — the new one is its next. */
 export interface TreatmentStart extends TreatmentNamed {
   last: TreatmentRecord | undefined;
+  /** Its number while it is on no package. */
+  sessionNumber: number;
 }
 
 /** The booking form's own words that name no one treatment. */
@@ -343,7 +307,7 @@ interface TreatmentStartReads {
 function bookedTreatmentOf(
   visit: Pick<VisitRecord, 'appointmentId' | 'booking'>,
   { sessions, names, purchases }: Omit<TreatmentStartReads, 'sold'>,
-): TreatmentStart | null {
+): Omit<TreatmentStart, 'sessionNumber'> | null {
   const { type, serviceLabel } = visit.booking;
   if (type !== 'treatment' && type !== 'package_session') return null;
   const offeringId = visit.booking.offeringId ?? offeringNamed(names ?? [], serviceLabel);
@@ -372,11 +336,13 @@ export function treatmentStartOf(
 ): TreatmentStart | undefined {
   const { sessions, sold, purchases } = reads;
   const [last] = sessions;
-  const start =
+  const followed =
     (visit && bookedTreatmentOf(visit, reads)) ??
     (last && { offeringId: last.offeringId, name: last.name, last });
+  if (!followed) return undefined;
+  const start = { ...followed, sessionNumber: sessionNumberOf(sessions, followed) };
   // Purchases that could not be read may still pay for it: the save asks again.
-  if (!start || !purchases) return start;
+  if (!purchases) return start;
   const purchase = purchaseFor(start, { sessions, purchases });
   return { ...start, offeringId: offeringToKeep(start.offeringId, { sold, purchase }) };
 }
@@ -410,7 +376,7 @@ export function newTreatmentForm(
   // A new treatment continues the last one (H:4811): its name, its areas when
   // the template is the same, and the next session; the template's own fields
   // start empty.
-  const { name, offeringId, last } = start;
+  const { name, offeringId, last, sessionNumber } = start;
   const purchase = purchaseFor(start, { sessions: last ? [last] : [], purchases });
   return {
     ...blank,
@@ -419,7 +385,7 @@ export function newTreatmentForm(
     packageId: purchase?.id ?? null,
     filled: { name, offeringId, packageId: purchase?.id ?? null },
     areas: last?.template === template ? areasOf(last) : [],
-    sessionNumber: last ? nextSession(last.sessionNumber) : 1,
+    sessionNumber,
   };
 }
 
@@ -469,9 +435,15 @@ export function nextSessionForm(
   last: TreatmentRecord,
   current: TreatmentFormValues,
   {
+    sessions,
     purchases,
     sold,
-  }: { purchases: readonly PatientPackageRow[]; sold: ReadonlySet<string> | null },
+  }: {
+    /** The patient's done sessions, newest first — the number counts on from them. */
+    sessions: readonly TreatmentRecord[];
+    purchases: readonly PatientPackageRow[];
+    sold: ReadonlySet<string> | null;
+  },
 ): TreatmentFormValues {
   const form = treatmentFormOf(last);
   const purchase = purchaseToSpend(purchases, {
@@ -487,7 +459,7 @@ export function nextSessionForm(
     packageId: purchase?.id ?? null,
     areas: form.areas,
     parameters: form.parameters,
-    sessionNumber: nextSession(last.sessionNumber),
+    sessionNumber: sessionNumberOf(sessions, last),
     sessionByHand: false,
     filled: { name: form.name, offeringId, packageId: purchase?.id ?? null },
     doctorId: form.doctorId,

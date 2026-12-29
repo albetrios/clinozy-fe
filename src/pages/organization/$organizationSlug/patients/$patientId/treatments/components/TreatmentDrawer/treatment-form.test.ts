@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { doneSessionsOf } from '@/shared/api/app/treatment-sessions.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
 
@@ -8,12 +9,10 @@ import {
   treatmentRecord,
 } from '../../__tests__/integration/treatment-doubles.ts';
 import {
-  doneSessionsOf,
   newTreatmentForm,
   nextSessionForm,
   onPackageForm,
   rememberTemplate,
-  sessionNumberOf,
   startingTemplate,
   storedTeeth,
   teethOf,
@@ -45,6 +44,7 @@ const following = (last: TreatmentRecord) => ({
   offeringId: last.offeringId,
   name: last.name,
   last,
+  sessionNumber: last.sessionNumber + 1,
 });
 
 describe('the treatment form', () => {
@@ -152,7 +152,7 @@ describe('the treatment form', () => {
     const last = { ...LHR, sessionNumber: 2 };
     const open = patientPackage({ id: 'poff_lhr' });
     expect(
-      nextSessionForm(last, current, { purchases: [open], sold: null }),
+      nextSessionForm(last, current, { sessions: [last], purchases: [open], sold: null }),
     ).toMatchObject({
       template: 'skin',
       name: 'LHR Full Face',
@@ -164,8 +164,21 @@ describe('the treatment form', () => {
     });
     const usedUp = patientPackage({ id: 'poff_lhr', status: 'used_up', sessionsLeft: 0 });
     expect(
-      nextSessionForm(last, current, { purchases: [usedUp], sold: null }).packageId,
+      nextSessionForm(last, current, {
+        sessions: [last],
+        purchases: [usedUp],
+        sold: null,
+      }).packageId,
     ).toBeNull();
+  });
+
+  it('counts the next session on from the highest one, when the last holds a freed number', () => {
+    const current = newTreatmentForm('skin', { doctorId: null, therapistId: null });
+    const last = { ...LHR, sessionNumber: 2 };
+    const third = { ...LHR, id: 'trt_third', sessionNumber: 3 };
+    const reads = { sessions: [last, third], purchases: [], sold: null };
+    expect(nextSessionForm(last, current, reads).sessionNumber).toBe(4);
+    expect(treatmentStartOf(null, { ...reads, names: [] })?.sessionNumber).toBe(4);
   });
 
   it('puts a session on a package: its name, offering and id (the server numbers it)', () => {
@@ -184,11 +197,18 @@ describe('the treatment form', () => {
     const renewed = patientPackage({ id: 'poff_new', offeringId: 'off_lhr' });
     const other = patientPackage({ id: 'poff_other', offeringId: 'off_other' });
     expect(
-      nextSessionForm(LHR, current, { purchases: [other, renewed, usedUp], sold: null })
-        .packageId,
+      nextSessionForm(LHR, current, {
+        sessions: [LHR],
+        purchases: [other, renewed, usedUp],
+        sold: null,
+      }).packageId,
     ).toBe('poff_new');
     expect(
-      nextSessionForm(LHR, current, { purchases: [other, usedUp], sold: null }),
+      nextSessionForm(LHR, current, {
+        sessions: [LHR],
+        purchases: [other, usedUp],
+        sold: null,
+      }),
     ).toMatchObject({
       packageId: null,
       offeringId: 'off_lhr',
@@ -206,21 +226,6 @@ describe('the treatment form', () => {
     expect(newTreatmentForm('skin', staff, following(LHR), [single]).packageId).toBe(
       'poff_single',
     );
-  });
-
-  it('numbers a session after the last done one of that same treatment, else 1', () => {
-    const rows = doneSessionsOf(
-      [
-        { ...LHR, sessionNumber: 9, status: 'reversed' },
-        { ...LHR, sessionNumber: 3 },
-        treatmentRecord({ name: 'Glow', offeringId: null, sessionNumber: 5 }),
-      ],
-      [],
-    );
-    expect(sessionNumberOf(rows, { offeringId: 'off_lhr', name: 'x' })).toBe(4);
-    expect(sessionNumberOf(rows, { offeringId: 'off_other', name: 'Glow' })).toBe(1);
-    expect(sessionNumberOf(rows, { offeringId: null, name: 'glow ' })).toBe(6);
-    expect(sessionNumberOf(rows, { offeringId: null, name: 'New one' })).toBe(1);
   });
 
   describe('treatmentStartOf (bug 3)', () => {
@@ -243,7 +248,7 @@ describe('the treatment form', () => {
     const onLast = { offeringId: 'off_lhr', name: 'LHR Full Face', last: LHR };
 
     it('is the booked offering by its own name, else its purchase’s, else the booking’s', () => {
-      expect(treatmentStartOf(visit({}), reads)).toEqual({
+      expect(treatmentStartOf(visit({}), reads)).toMatchObject({
         offeringId: 'off_tight',
         name: 'Skin tightening',
         last: undefined,
@@ -265,7 +270,7 @@ describe('the treatment form', () => {
       const peel = visit({ offeringId: null, serviceLabel: 'Peel' });
       expect(treatmentStartOf(peel, reads)).toMatchObject({ offeringId: 'off_peel' });
       const hydra = visit({ offeringId: null, serviceLabel: 'Hydrafacial' });
-      expect(treatmentStartOf(hydra, reads)).toEqual({
+      expect(treatmentStartOf(hydra, reads)).toMatchObject({
         offeringId: null,
         name: 'Hydrafacial',
         last: undefined,
@@ -275,10 +280,12 @@ describe('the treatment form', () => {
     it('is the last session for generic words, another booking, or none', () => {
       for (const serviceLabel of ['Treatment', 'LHR Treatment', 'Package session', ' ']) {
         const booked = visit({ offeringId: null, serviceLabel });
-        expect(treatmentStartOf(booked, reads)).toEqual(onLast);
+        expect(treatmentStartOf(booked, reads)).toMatchObject(onLast);
       }
-      expect(treatmentStartOf(visit({ type: 'consultation' }), reads)).toEqual(onLast);
-      expect(treatmentStartOf(null, reads)).toEqual(onLast);
+      expect(treatmentStartOf(visit({ type: 'consultation' }), reads)).toMatchObject(
+        onLast,
+      );
+      expect(treatmentStartOf(null, reads)).toMatchObject(onLast);
       expect(treatmentStartOf(null, { ...reads, sessions: [] })).toBeUndefined();
     });
 
@@ -297,7 +304,7 @@ describe('the treatment form', () => {
           names,
         ),
       });
-      expect(treatmentStartOf(visit({}), atVisit({}))).toEqual(onLast);
+      expect(treatmentStartOf(visit({}), atVisit({}))).toMatchObject(onLast);
       expect(treatmentStartOf(visit({}), atVisit({ status: 'reversed' }))).toMatchObject({
         offeringId: 'off_tight',
         last: undefined,
@@ -310,7 +317,7 @@ describe('the treatment form', () => {
       ).toMatchObject({ offeringId: 'off_tight', last: { sessionNumber: 3 } });
       const byName = atVisit({ offeringId: null, name: 'Hydrafacial' });
       const hydra = visit({ offeringId: null, serviceLabel: 'Hydrafacial' });
-      expect(treatmentStartOf(hydra, byName)).toEqual(onLast);
+      expect(treatmentStartOf(hydra, byName)).toMatchObject(onLast);
     });
 
     it('keeps only the name of an offering off the list that no purchase pays for', () => {
@@ -324,10 +331,10 @@ describe('the treatment form', () => {
         name: 'Tightening, face',
       });
       const paid = [patientPackage({ offeringId: 'off_lhr' })];
-      expect(treatmentStartOf(null, { ...off, purchases: paid })).toEqual(onLast);
+      expect(treatmentStartOf(null, { ...off, purchases: paid })).toMatchObject(onLast);
       // Nothing is dropped on a read that failed.
-      expect(treatmentStartOf(null, { ...off, sold: null })).toEqual(onLast);
-      expect(treatmentStartOf(null, { ...off, purchases: null })).toEqual(onLast);
+      expect(treatmentStartOf(null, { ...off, sold: null })).toMatchObject(onLast);
+      expect(treatmentStartOf(null, { ...off, purchases: null })).toMatchObject(onLast);
     });
 
     it('keeps a used-up package the clinic still sells, so its next session can be billed (bug 5)', () => {
@@ -335,7 +342,9 @@ describe('the treatment form', () => {
       const purchases = [
         patientPackage({ offeringId: 'off_package', status: 'used_up', sessionsLeft: 0 }),
       ];
-      expect(treatmentStartOf(null, { ...reads, sessions: [spent], purchases })).toEqual({
+      expect(
+        treatmentStartOf(null, { ...reads, sessions: [spent], purchases }),
+      ).toMatchObject({
         offeringId: 'off_package',
         name: 'Peel package of 4',
         last: spent,

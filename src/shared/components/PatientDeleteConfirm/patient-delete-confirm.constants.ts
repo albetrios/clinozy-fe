@@ -14,4 +14,8 @@ export const PATIENT_DELETE_KEYS = {
   titleRecord: 'patientDelete.titleRecord',
   /** "Priya Shah removed", with Undo. */
   removed: 'patientDelete.removed',
+  /** "4 sessions they bought are not used yet …" (plural). */
+  sessionsLeft: 'patientDelete.sessionsLeft',
+  /** The sessions could not be read: never "none left". */
+  sessionsUnread: 'patientDelete.sessionsUnread',
 } as const;

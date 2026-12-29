@@ -15,6 +15,7 @@ import { PickerValue } from '@/shared/components/Picker/PickerTrigger/index.ts';
 
 import type { QuickAddDraft } from './contact-quick-pick-query.ts';
 import { ContactQuickPick, type ContactQuickPickProps } from './ContactQuickPick.tsx';
+import { whenAdded } from './quick-add-question.ts';
 
 /** The person a {@link ContactQuickPickField} holds, as its trigger draws them. */
 export interface ContactQuickPickFieldValue {
@@ -77,10 +78,8 @@ export function ContactQuickPickField({
     onPick(hit);
   };
   // A quick add closes the panel once it is done — a patient registered — and not if it failed.
-  const quickAdd = async (draft: QuickAddDraft) => {
-    await onQuickAdd(draft);
-    setOpen(false);
-  };
+  const quickAdd = async (draft: QuickAddDraft) =>
+    whenAdded(await onQuickAdd(draft), () => setOpen(false));
   const selected = value
     ? [
         {

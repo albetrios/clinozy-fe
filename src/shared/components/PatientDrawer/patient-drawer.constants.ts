@@ -105,6 +105,18 @@ export const PATIENT_DRAWER_KEYS = {
   useExisting: 'patientDrawer.useExisting',
   /** "Riya Mehta is already in your contacts · the file opens on them". */
   knownPerson: 'patientDrawer.knownPerson',
+  /** The person's deleted file: who may reopen it, what a new one keeps, the action, its toast. */
+  removedFile: {
+    /** "Kavya Trivedi had patient file #2, which was deleted · a new file keeps …". */
+    deleted: 'patientDrawer.removedFile.deleted',
+    /** The same for a member who may not: an Owner or Admin can. */
+    askToReopen: 'patientDrawer.removedFile.askToReopen',
+    reopen: 'patientDrawer.removedFile.reopen',
+    /** The quick add's other answer: a new file after all. */
+    newFile: 'patientDrawer.removedFile.newFile',
+    /** "Patient #2 reopened". */
+    reopened: 'patientDrawer.removedFile.reopened',
+  },
   /** What the mobile check asks about someone the clinic knows. */
   person: {
     /** "Who is this file for?" — another name on a known number. */

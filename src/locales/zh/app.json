@@ -265,7 +265,9 @@
   "patientDelete": {
     "title": "删除此患者？",
     "titleRecord": "删除此记录？",
-    "removed": "已移除 {{name}}"
+    "removed": "已移除 {{name}}",
+    "sessionsLeft_other": "还有 {{count}} 次已购疗程未使用。这些次数归本人所有：为其新建档案后仍可使用。",
+    "sessionsUnread": "无法检查是否有未使用的疗程次数。"
   },
   "patientDrawer": {
     "title": {
@@ -356,6 +358,13 @@
     "useExisting": "使用已有患者",
     "summaryEmpty": "新建患者",
     "knownPerson": "{{name}} 已在您的联系人中 · 将为其建立档案",
+    "removedFile": {
+      "deleted": "{{name}} 的患者档案 {{id}} 已被删除 · 新档案会保留已购次数",
+      "askToReopen": "{{name}} 的患者档案 {{id}} 已被删除 · 所有者或管理员可以重新打开 · 新档案会保留已购次数",
+      "reopen": "重新打开档案",
+      "newFile": "新建档案",
+      "reopened": "已重新打开患者 {{id}} 的档案"
+    },
     "person": {
       "who": "这份档案是给谁的？",
       "someoneElse": "{{name}} · 使用此手机号的另一个人",
