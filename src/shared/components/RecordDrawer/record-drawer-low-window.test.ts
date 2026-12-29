@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { LOW_WINDOW_QUERY, useFocusInViewOnTurn } from './record-drawer-low-window.ts';
+import { LOW_WINDOW_QUERY, useKeepPlaceOnTurn } from './record-drawer-low-window.ts';
 
 let turn: () => void = () => undefined;
 const scrollIntoView = vi.fn();
@@ -27,10 +27,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('useFocusInViewOnTurn', () => {
+describe('useKeepPlaceOnTurn', () => {
   it('brings the focused field back into view once the window turned low, or back', async () => {
     const region = document.getElementById('region');
-    renderHook(() => useFocusInViewOnTurn({ current: region }));
+    renderHook(() => useKeepPlaceOnTurn({ current: region }));
     document.getElementById('in')?.focus();
     turn();
     await nextFrame();
@@ -38,9 +38,36 @@ describe('useFocusInViewOnTurn', () => {
     expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById('in'));
   });
 
+  it('25-a: goes as far down as before when nothing is focused', async () => {
+    const region = document.getElementById('region') as HTMLElement;
+    region.innerHTML = '<div id="body"></div>';
+    const body = document.getElementById('body') as HTMLElement;
+    const size = (element: HTMLElement, scrollHeight: number, clientHeight: number) => {
+      Object.defineProperty(element, 'scrollHeight', {
+        configurable: true,
+        value: scrollHeight,
+      });
+      Object.defineProperty(element, 'clientHeight', {
+        configurable: true,
+        value: clientHeight,
+      });
+    };
+    size(body, 600, 400);
+    size(region, 400, 400);
+    renderHook(() => useKeepPlaceOnTurn({ current: region }));
+    body.scrollTop = 200;
+    body.dispatchEvent(new Event('scroll'));
+    // Low: the region scrolls instead of the body.
+    size(body, 600, 600);
+    size(region, 700, 200);
+    turn();
+    await nextFrame();
+    expect(region.scrollTop).toBe(500);
+  });
+
   it('leaves a focus outside the region alone, and lets go on unmount', async () => {
     const region = document.getElementById('region');
-    const { unmount } = renderHook(() => useFocusInViewOnTurn({ current: region }));
+    const { unmount } = renderHook(() => useKeepPlaceOnTurn({ current: region }));
     document.getElementById('out')?.focus();
     turn();
     await nextFrame();

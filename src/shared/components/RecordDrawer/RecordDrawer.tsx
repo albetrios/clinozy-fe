@@ -42,7 +42,7 @@ import {
 } from './record-drawer-chrome.tsx';
 import { useDrawerTitleFocus } from './record-drawer-focus.ts';
 import { DrawerItemsContext, withMountedItems } from './record-drawer-items.ts';
-import { useFocusInViewOnTurn } from './record-drawer-low-window.ts';
+import { useKeepPlaceOnTurn } from './record-drawer-low-window.ts';
 import { pressDrawerPrimary } from './record-drawer-save-shortcut.ts';
 import {
   DRAWER_WIDTH_CLASS,
@@ -744,7 +744,7 @@ export function RecordDrawer(props: RecordDrawerProps) {
     props.initialFocusRef,
   );
   const regionRef = useRef<HTMLDivElement>(null);
-  useFocusInViewOnTurn(regionRef);
+  useKeepPlaceOnTurn(regionRef);
   const [currentStep, selectStep] = useOpenStep(props);
   const [itemsMounted, markItems] = useMountedItems(props.open);
   const { guardDialog, requestClose, attempted, onSave, onSaveAndAdd } = useDrawerActions(
