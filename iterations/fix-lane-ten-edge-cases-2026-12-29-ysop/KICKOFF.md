@@ -65,8 +65,8 @@ browser at 1280 and 390 wide against the running server.
 
 | #   | Work item                                                          | Kind       | Depends on | Skill/driver                                  | Acceptance      | Assignee | Status |
 | --- | ------------------------------------------------------------------ | ---------- | ---------- | --------------------------------------------- | --------------- | -------- | ------ |
-| L-1 | The API key and webhook forms say what is wrong, in view (16, 100) | structural | —          | fe-http-forms-errors, fe-i18n-constants       | A-6, A-12       | Claude   | open   |
-| L-2 | The plan staff may not read (98)                                   | structural | —          | fe-i18n-constants                             | A-11            | Claude   | open   |
-| L-3 | The switches show what is really sent (41)                         | structural | —          | fe-i18n-constants, fe-resilient-interactions  | A-7, A-8, A-10  | Claude   | open   |
-| L-4 | Desktop messages arrive (42)                                       | structural | L-3        | fe-resilient-interactions, fe-test-generation | A-9, A-10       | Claude   | open   |
-| L-5 | Live replay, reviews, docs, gates, close                           | gate       | L-1 – L-4  | fe-before-commit-guard, fe-kickoff-iteration  | every criterion | Claude   | open   |
+| L-1 | The API key and webhook forms say what is wrong, in view (16, 100) | structural | —          | fe-http-forms-errors, fe-i18n-constants       | A-6, A-12       | Claude   | done   |
+| L-2 | The plan staff may not read (98)                                   | structural | —          | fe-i18n-constants                             | A-11            | Claude   | done   |
+| L-3 | The switches show what is really sent (41)                         | structural | —          | fe-i18n-constants, fe-resilient-interactions  | A-7, A-8, A-10  | Claude   | done   |
+| L-4 | Desktop messages arrive (42)                                       | structural | L-3        | fe-resilient-interactions, fe-test-generation | A-9, A-10       | Claude   | done   |
+| L-5 | Live replay, reviews, docs, gates, close                           | gate       | L-1 – L-4  | fe-before-commit-guard, fe-kickoff-iteration  | every criterion | Claude   | done   |

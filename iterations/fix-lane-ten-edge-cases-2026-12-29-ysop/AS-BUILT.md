@@ -5,8 +5,12 @@ Started 2026-12-29.
 
 ## Rows
 
-| #   | Ledger row | Planned | Actually built | Difference | Why | Decision | Commit | Reviewed |
-| --- | ---------- | ------- | -------------- | ---------- | --- | -------- | ------ | -------- |
+| #   | Ledger row | Planned                                                  | Actually built                                                                                                                                                                                                                             | Difference                                                        | Why                                     | Decision                | Commit               | Reviewed |
+| --- | ---------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------- | ----------------------- | -------------------- | -------- |
+| #1  | L-1        | The API key and webhook forms say what is wrong, in view | `useFormProblem` (the reason beside its field, the focus there on every press), `DrawerFieldError` above a long list, `FormError` brings itself into view for every form that uses it; the name's 255 characters; no toast over the reason | the webhook form's messages are translated; one place per refusal | they moved beside their fields          | LT11, LT12, LT17, LT18  | `07ce676`, `694c089` | —        |
+| #2  | L-2        | The plan staff may not read                              | three readings: the plan, Free in a personal workspace, "Only people with billing access…"; a refused read is thrown on; nothing until the permissions are known                                                                           | a plan change no longer starts from a refused read                | it took a refusal for "no subscription" | LT13, LT16              | `e57ab92`            | —        |
+| #3  | L-3        | The switches show what is really sent                    | the server's answer per clinic, only choices saved, held switches with their reason under the grid, Desktop per browser and only with In-app                                                                                               | a locked row is never sent                                        | its state is not the person's choice    | LT3–LT5, LT8–LT10, LT15 | `80a1cf8`, `694c089` | —        |
+| #4  | L-4        | Desktop messages arrive                                  | `useDesktopNotifications` in the bell: the newest notices every half minute, in the background too; one message per new unread notice; a click opens it; a Web Lock tells the other tabs that one is looked at                             | —                                                                 | —                                       | LT6, LT7                | `3e493e3`            | —        |
 
 ## Revisions to upcoming rows
 
@@ -14,11 +18,21 @@ Started 2026-12-29.
 | --- | ---------- | ----------- | -------- |
 | —   | —          | —           | —        |
 
+## Verification
+
+- **Live replay** (2026-12-29, website :5173 against the server half on :3000, a new clinic per run) at 1280 and 390 wide:
+  all 85 permissions saved in one key; every refused press of the API key and webhook forms leaves its reason on
+  screen; a front desk in a paying clinic reads the billing line and no "Current plan"; a new clinic's owner sees Email
+  and In-app on and Desktop off; one desktop message for a new notice while another window is used, none while looking,
+  none for the older notice, and its click opens Settings › Members; Team activity off adds nothing to the bell.
+- **Two tabs:** no message while either is looked at, one when neither is.
+- **Budgets,** built as CI builds: entry 249.08 kB (`main` 249.11), CSS 36.07 kB (`main` 36.04).
+
 ## Summary
 
 - **Planned, not built** (deferred, user OK): —
 - **Built, not planned:** —
-- **Follow-ups for the next iteration:** —
+- **Follow-ups for the next iteration:** messages while the app is closed need a push service (out of scope)
 
 ## Standing deviations
 
