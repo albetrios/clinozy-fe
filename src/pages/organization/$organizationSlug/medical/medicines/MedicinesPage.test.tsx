@@ -17,6 +17,10 @@ vi.mock('../shared/medical-api.ts', async (importOriginal) => ({
   fetchAllSuppliers: vi.fn(),
   fetchAllMedicalReps: vi.fn(),
 }));
+vi.mock('../shared/medical-records-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  createSupplierCredit: vi.fn(),
+}));
 import {
   fetchAllMedicines,
   fetchMedicine,
@@ -37,10 +41,15 @@ import {
   resetMedicalRoutes,
 } from '../__tests__/integration/medical-test-router.tsx';
 import {
+  pressToastAction,
+  staleRefusal,
+} from '../__tests__/integration/stale-save-doubles.ts';
+import {
   fetchAllManufacturers,
   fetchAllMedicalReps,
   fetchAllSuppliers,
 } from '../shared/medical-api.ts';
+import { createSupplierCredit } from '../shared/medical-records-api.ts';
 import { MedicinesPage } from './MedicinesPage.tsx';
 
 const { notifyMock } = vi.hoisted(() => ({
@@ -164,6 +173,46 @@ describe('MedicinesPage', () => {
     expect(
       within(drawer).getByTestId('expiring-return-drawer-supplier'),
     ).toHaveTextContent('Ankur Pharma');
+  });
+
+  it('is offered with no supplier price on file, and not without stock', async () => {
+    const user = setup();
+    vi.mocked(listMedicines).mockResolvedValue(
+      medicalPage([
+        { ...GLYCOLAC, supplierRates: [] },
+        { ...GLYCOLAC, id: 'med_empty0000000000000000', name: 'Emptied', stock: 0 },
+      ]),
+    );
+    renderMedicines();
+    const actions = await screen.findAllByTestId(
+      'medical-medicines-row-action-return-expiring',
+    );
+    expect(actions).toHaveLength(1);
+    await user.click(actions[0] as HTMLElement);
+    // The supplier the batch came from, out of the clinic's list.
+    const supplier = await screen.findByTestId('expiring-return-drawer-supplier');
+    await waitFor(() => expect(supplier).toHaveTextContent('Ankur Pharma'));
+  });
+
+  it('a stale return reads the list again once the drawer closes', async () => {
+    const user = setup();
+    vi.mocked(createSupplierCredit).mockRejectedValueOnce(staleRefusal());
+    renderMedicines();
+    const [action] = await screen.findAllByTestId(
+      'medical-medicines-row-action-return-expiring',
+    );
+    await user.click(action as HTMLElement);
+    await user.click(await screen.findByTestId('expiring-return-drawer-save'));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    const before = vi.mocked(listMedicines).mock.calls.length;
+    vi.mocked(fetchMedicine).mockResolvedValue({ ...GLYCOLAC, batches: [] });
+    expect(await pressToastAction(notifyMock.error)).toBe('Reload');
+    await waitFor(() =>
+      expect(screen.queryByTestId('expiring-return-drawer')).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(listMedicines).mock.calls.length).toBeGreaterThan(before),
+    );
   });
 
   it('a row’s near-expiry discount goes on with Undo, which puts the old percent back', async () => {
