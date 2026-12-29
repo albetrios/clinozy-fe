@@ -1,5 +1,4 @@
 export {
-  doneSessionsOf,
   startingTemplate,
   teethOf,
   treatmentFieldsOf,

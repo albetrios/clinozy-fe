@@ -63,5 +63,5 @@ None from the brief.
 | --- | ------------------------------------------------------------- | ---------- | ---------- | -------------------------------------------- | --------------- | -------- | ------ |
 | L-1 | The delete says what is not used yet; what a delete refreshes | structural | —          | fe-i18n-constants, fe-test-generation        | A-11            | Claude   | done   |
 | L-2 | New patient offers the deleted file                           | structural | L-1        | fe-http-forms-errors, fe-i18n-constants      | A-14            | Claude   | done   |
-| L-3 | The next session's number                                     | structural | —          | fe-test-generation                           | A-9             | Claude   | open   |
+| L-3 | The next session's number                                     | structural | —          | fe-test-generation                           | A-9             | Claude   | done   |
 | L-4 | Live replay, reviews, docs, gates, close                      | gate       | L-1 – L-3  | fe-before-commit-guard, fe-kickoff-iteration | A-9, A-11, A-14 | Claude   | done   |

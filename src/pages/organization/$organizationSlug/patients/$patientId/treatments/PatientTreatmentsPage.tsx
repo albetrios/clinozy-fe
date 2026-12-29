@@ -12,6 +12,7 @@ import { organizationTreatmentEdit } from '@/lib/routes/patient-file-builders.ts
 import { appToday } from '@/shared/api/app/app-time.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
+import { doneSessionsOf } from '@/shared/api/app/treatment-sessions.ts';
 import { fetchTreatment, treatmentQueryKeys } from '@/shared/api/app/treatments-api.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
@@ -41,7 +42,6 @@ import {
 } from '../shared/hooks/useVisitFlowReturn/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import {
-  doneSessionsOf,
   startingTemplate,
   TreatmentDrawer,
   TreatmentReverseConfirm,
