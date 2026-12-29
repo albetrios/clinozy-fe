@@ -70,7 +70,8 @@ function ordinalsOf(rows: readonly unknown[]): number[] {
 /** What both steps read and write. */
 interface ContactStepProps {
   value: ContactEditorValue;
-  onChange: (next: ContactEditorValue) => void;
+  /** Takes the edit — `false` when it does not (a save runs), and then nothing may say it did. */
+  onChange: (next: ContactEditorValue) => boolean;
   /** What Done refused, live: a corrected field is no longer in it. */
   problems: ContactProblems | null;
   testId: string;
@@ -179,7 +180,7 @@ function PhoneRow({
     onChange({ ...value, phones });
   const makePrimary = () => {
     if (primary) return;
-    setPhones(withPrimaryPhone(value.phones, index));
+    if (!setPhones(withPrimaryPhone(value.phones, index))) return;
     const stored = contactNumberOf(row);
     notify.success(
       t(K.primaryChanged, { number: stored ? formatAppPhone(stored) : row.digits }),
@@ -294,8 +295,8 @@ function HandleRows({ value, onChange, problems, testId }: ContactStepProps) {
   const setHandles = (instagram: string[]) => onChange({ ...value, instagram });
   const remove = (index: number) => {
     const handle = value.instagram[index]?.trim();
-    setHandles(value.instagram.filter((_, at) => at !== index));
-    if (handle) notify.success(t(K.handleRemoved, { handle }));
+    const removed = setHandles(value.instagram.filter((_, at) => at !== index));
+    if (removed && handle) notify.success(t(K.handleRemoved, { handle }));
   };
   return (
     <fieldset aria-labelledby={labelId} className="flex min-w-0 flex-col gap-1.5">
@@ -610,9 +611,11 @@ export function ContactPreferenceFields({
     onChange({ ...value, preferences: next });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // An input method's own Enter and Esc end its composition, nothing else (Safari marks them
+    // with key code 229 alone); the drawer leaves them alone too.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     // ⌘ / Ctrl Enter is the drawer's: it presses Done, which adds the words first.
-    const submits = event.ctrlKey || event.metaKey || event.nativeEvent.isComposing;
-    if (event.key === 'Enter' && !submits) {
+    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
       onCommit();
     } else if (event.key === 'Escape') {

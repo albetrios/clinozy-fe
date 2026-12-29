@@ -254,7 +254,7 @@ function ContactEditorBand({
  */
 function useCustomPreference(
   draft: ContactEditorValue,
-  change: (next: ContactEditorValue) => void,
+  change: (next: ContactEditorValue) => boolean,
 ) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const [box, setBox] = useState<CustomPreferenceBox>({ text: null, problem: null });
@@ -406,8 +406,10 @@ function ContactEditorPanel({
   const { draft, setDraft, dirty } = useContactDraft({ open, value, joinFrom });
   // Typed while the save runs, a change would close with the form, unsaved: the fields hold still.
   const saving = saveState === 'saving';
-  const change = (next: ContactEditorValue) => {
-    if (!saving) setDraft(next);
+  const change = (next: ContactEditorValue): boolean => {
+    if (saving) return false;
+    setDraft(next);
+    return true;
   };
   const leaveRef = useRef<((exit: () => void) => void) | null>(null);
   const [step, setStep] = useState<EditorStep>('identity');

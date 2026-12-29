@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -349,6 +349,23 @@ describe('ContactEditor', () => {
       expect(screen.queryByTestId('contact-editor-preferences-after_6_pm')).toBeNull();
     });
 
+    it('leaves Enter and Esc to an input method still composing', async () => {
+      await typePreference('call later');
+      fireEvent.keyDown(box(), { key: 'Enter', isComposing: true });
+      expect(box()).toHaveValue('call later');
+      fireEvent.keyDown(box(), { key: 'Escape', isComposing: true });
+      fireEvent.keyDown(box(), { key: 'Escape', keyCode: 229 });
+      expect(box()).toHaveValue('call later');
+      expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+      expect(screen.getByTestId('contact-editor')).toBeInTheDocument();
+    });
+
+    it('announces why the words are refused', async () => {
+      const user = await typePreference('10:30');
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('alert')).toHaveTextContent(CHARACTERS);
+    });
+
     it('Esc leaves only the box, words and message gone', async () => {
       const user = await typePreference('10:30');
       await user.keyboard('{Enter}{Escape}');
@@ -530,6 +547,33 @@ describe('ContactEditor', () => {
     await user.click(screen.getByTestId('confirm-accept'));
     await waitFor(() => expect(onNewLead).toHaveBeenCalledOnce());
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('claims no edit while the save runs, whatever is pressed in either step', async () => {
+    const user = userEvent.setup();
+    const onDone = vi.fn();
+    const change = renderLive({ onDone, saveState: 'saving' });
+    await screen.findByTestId('contact-editor');
+    for (const part of [
+      'primary-2',
+      'whatsapp-1',
+      'remove-number-2',
+      'add-number',
+      'channel-call',
+      'add-handle',
+    ]) {
+      await user.click(screen.getByTestId(`contact-editor-${part}`));
+    }
+    await user.click(screen.getByRole('button', { name: 'Remove handle' }));
+    await user.click(screen.getByTestId('contact-editor-step-preferences-trigger'));
+    await user.click(screen.getByTestId('contact-editor-preferences-hindi'));
+    await user.click(screen.getByTestId('contact-editor-custom'));
+    expect(screen.queryByTestId('contact-editor-custom-input')).toBeNull();
+    expect(notifyMock.success).not.toHaveBeenCalled();
+
+    change({ saveState: 'failed' });
+    await user.click(screen.getByTestId('contact-editor-done'));
+    expect(onDone).toHaveBeenCalledExactlyOnceWith(RHEA);
   });
 
   it('joins a newer value into what was typed, and is dirty against it', async () => {
