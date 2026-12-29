@@ -57,10 +57,10 @@ before and passes after; each limit's test; the static gates and the tests the c
 
 | #   | Work item                                  | Kind       | Depends on | Skill/driver                                  | Acceptance  | Assignee | Status |
 | --- | ------------------------------------------ | ---------- | ---------- | --------------------------------------------- | ----------- | -------- | ------ |
-| L-1 | An update waits for unfinished work        | global     | —          | fe-resilient-interactions, fe-test-generation | A-1 – A-7   | Claude   | open   |
-| L-2 | The chat opens on a channel the person has | structural | —          | fe-resilient-interactions, fe-test-generation | A-8 – A-11  | Claude   | open   |
-| L-3 | Tabs share the saved choices               | global     | —          | fe-test-generation                            | A-12, A-13  | Claude   | open   |
-| L-4 | The month's button beside the tabs         | screen     | —          | fe-design-ditto, fe-i18n-constants            | A-14, A-15  | Claude   | open   |
-| L-5 | Low screens: the drawer                    | structural | —          | fe-design-ditto                               | A-16 – A-18 | Claude   | open   |
-| L-6 | Low screens: the chat                      | structural | L-2, L-5   | fe-design-ditto                               | A-17, A-18  | Claude   | open   |
-| L-7 | Limit tests, reviews, docs, gates, close   | verify     | L-1 – L-6  | fe-kickoff-iteration                          | all         | Claude   | open   |
+| L-1 | An update waits for unfinished work        | global     | —          | fe-resilient-interactions, fe-test-generation | A-1 – A-7   | Claude   | done   |
+| L-2 | The chat opens on a channel the person has | structural | —          | fe-resilient-interactions, fe-test-generation | A-8 – A-11  | Claude   | done   |
+| L-3 | Tabs share the saved choices               | global     | —          | fe-test-generation                            | A-12, A-13  | Claude   | done   |
+| L-4 | The month's button beside the tabs         | screen     | —          | fe-design-ditto, fe-i18n-constants            | A-14, A-15  | Claude   | done   |
+| L-5 | Low screens: the drawer                    | structural | —          | fe-design-ditto                               | A-16 – A-18 | Claude   | done   |
+| L-6 | Low screens: the chat                      | structural | L-2, L-5   | fe-design-ditto                               | A-17, A-18  | Claude   | done   |
+| L-7 | Limit tests, reviews, docs, gates, close   | verify     | L-1 – L-6  | fe-kickoff-iteration                          | all         | Claude   | done   |
