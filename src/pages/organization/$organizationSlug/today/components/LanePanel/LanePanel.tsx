@@ -292,7 +292,7 @@ export function LanePanel({
           </span>
         )}
       </div>
-      {failure && !loading ? (
+      {failure ? (
         // On the lane's own tint, so a text step stronger than on a card (AA).
         <div className="[&_p]:text-muted-foreground-strong flex flex-col justify-center md:min-h-0 md:flex-1">
           <RetryError {...failure} />
@@ -312,7 +312,7 @@ export function LanePanel({
           />
         </div>
       ) : null}
-      {loading || cards.length > 0 ? (
+      {(loading && !failure) || cards.length > 0 ? (
         <div
           ref={grid}
           className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] content-start gap-2 md:min-h-0 md:flex-1 md:overflow-y-auto"

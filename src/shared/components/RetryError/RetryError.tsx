@@ -1,7 +1,9 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { Spinner } from '@/shared/components/ui/spinner.tsx';
 import { AlertTriangle } from '@/shared/icons/index.ts';
 
 interface RetryErrorProps {
@@ -12,17 +14,55 @@ interface RetryErrorProps {
 }
 
 /**
- * Shared error fallback with retry button.
- * Used when API calls fail and the user can attempt to reload: the design's
- * 40px empty-state tile in the blush tone of trouble, the 12.5px muted line
- * and the retry — compact, because it stands in for one panel's content.
+ * Leaves the focus where the content was: "Try again" goes when the content comes, and a keyboard
+ * or screen-reader user would start again from the top of the page.
+ */
+function useFocusKept() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    return () => {
+      if (!element?.contains(document.activeElement)) return;
+      const around: HTMLElement[] = [];
+      for (let host = element.parentElement; host; host = host.parentElement)
+        around.push(host);
+      // Once this commit has put the content in: the closest box that is still there.
+      queueMicrotask(() => {
+        const host = around.find((box) => box.isConnected);
+        if (!host || host === document.body || document.activeElement !== document.body)
+          return;
+        if (!host.hasAttribute('tabindex')) host.tabIndex = -1;
+        host.focus({ preventScroll: true });
+      });
+    };
+  }, []);
+  return ref;
+}
+
+/** How many times the read has failed: a second failure is said again, though its words are the same. */
+function useFailureRound(isRetrying: boolean): number {
+  const [state, setState] = useState({ isRetrying, round: 0 });
+  if (state.isRetrying !== isRetrying) {
+    setState({ isRetrying, round: isRetrying ? state.round : state.round + 1 });
+  }
+  return state.round;
+}
+
+/**
+ * What stands in place of a list, a card or a drawer that could not be read — spread a
+ * `LoadFailure` into it: the design's 40px empty-state tile in the blush tone of trouble, the
+ * 12.5px muted line, and "Try again" when reading again can help. The button stays, busy, while
+ * it is read again.
  */
 export function RetryError({ message, onRetry, isRetrying = false }: RetryErrorProps) {
   const { t } = useTranslation(ERRORS_NS);
   const displayMessage = message ?? t(ERRORS_KEYS.route.generic);
+  const ref = useFocusKept();
+  const round = useFailureRound(isRetrying);
 
   return (
     <div
+      ref={ref}
       role="alert"
       data-testid="retry-error"
       className="flex flex-col items-center gap-3 px-4 py-12 text-center"
@@ -33,11 +73,19 @@ export function RetryError({ message, onRetry, isRetrying = false }: RetryErrorP
       >
         <AlertTriangle className="size-4.5" />
       </span>
-      <p className="text-muted-foreground text-detail max-w-80 text-pretty">
+      <p key={round} className="text-muted-foreground text-detail max-w-80 text-pretty">
         {displayMessage}
       </p>
       {onRetry ? (
-        <Button onClick={onRetry} isLoading={isRetrying} data-testid="retry-button">
+        // `aria-disabled`, not `disabled`: a disabled button drops the focus.
+        <Button
+          onClick={isRetrying ? undefined : onRetry}
+          aria-disabled={isRetrying || undefined}
+          aria-busy={isRetrying || undefined}
+          className="aria-disabled:opacity-50"
+          data-testid="retry-button"
+        >
+          {isRetrying ? <Spinner /> : null}
           {t(ERRORS_KEYS.frontend.query.retry)}
         </Button>
       ) : null}

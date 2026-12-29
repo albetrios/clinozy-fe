@@ -7,7 +7,7 @@ import { getRolePermissions } from '@/shared/api/organization-api.ts';
 import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import {
   useReplaceRolePermissions,
@@ -91,14 +91,7 @@ export function useRoleAccessWrites(role: RoleSummary | null): RoleAccessWrites 
   return {
     lock,
     codes,
-    codesFailure:
-      codesQuery.isError && codes === undefined
-        ? loadFailureOf({
-            error: codesQuery.error,
-            onRetry: () => void codesQuery.refetch(),
-            isRetrying: codesQuery.isFetching,
-          })
-        : null,
+    codesFailure: queryFailure(codesQuery),
     canGive,
     toggleBox: (row, action) => {
       if (codes) write(withBoxToggled(codes, row, action));

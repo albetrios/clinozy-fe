@@ -85,7 +85,9 @@ describe('useTodayFloorView (KICKOFF §6.2 Route and data, States)', () => {
 
   it('answers why the enquiries could not be read, the floor kept', async () => {
     vi.mocked(fetchTodayEnquiries).mockRejectedValue(
-      new HttpError('HTTP 403', 403, '/api/v1/app/leads', 'GET', {}),
+      new HttpError('HTTP 403', 403, '/api/v1/app/leads', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     const { result } = renderHook(() => useTodayFloorView(), { wrapper });
     await waitFor(() =>

@@ -35,4 +35,16 @@ describe('the saved branch choice', () => {
     );
     expect(raw).toEqual([]);
   });
+
+  it('is waited for: a room reads nothing before the open branches are known', () => {
+    // Offerings only picks the branch prices are shown for; nothing is read by it.
+    const PRICES_ONLY =
+      'offerings/shared/hooks/useOfferingsCatalogue/useOfferingsCatalogue.ts';
+    const hasty = globSync('src/**/*.{ts,tsx}')
+      .filter((file) => !(file.includes('.test.') || file.endsWith(PRICES_ONLY)))
+      .filter((file) =>
+        /const \{ branchIds \} = useBranchFilter\(\)/.test(readFileSync(file, 'utf8')),
+      );
+    expect(hasty).toEqual([]);
+  });
 });

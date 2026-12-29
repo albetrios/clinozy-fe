@@ -116,7 +116,7 @@ export function BranchesPage() {
       accessResolved: access.isResolved,
     },
   );
-  const loading = list.isPending && listRows.length === 0;
+  const loading = list.isPending && !failure && listRows.length === 0;
   const { created } = search;
   const rows = useMemo(() => {
     if (!created) return listRows;

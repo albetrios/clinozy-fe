@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -559,7 +559,7 @@ describe('the branch drawer — Edit branch', () => {
     const save = sentSave();
     expect(save.branch).toMatchObject({ id: VESU.id, updatedAt: VESU.updatedAt });
     expect(save.input).toMatchObject({ addressLine2: 'Near the park' });
-    expect(save.memberIds).toEqual(save.memberIdsBefore);
+    expect(save).not.toHaveProperty('memberIds');
   });
 
   it('opens on the step a link names, and saves the Google review link from it', async () => {
@@ -1162,7 +1162,7 @@ describe('the branch drawer — Places & days (KICKOFF §6.6, D23)', () => {
     await user.click(within(panel).getByTestId('branch-drawer-save'));
     await waitFor(() =>
       expect(notifyMock.warning).toHaveBeenLastCalledWith(
-        'Vesu West saved · what you typed under Places & days was not added',
+        'Vesu West saved · check what is still typed under Places & days',
       ),
     );
     const row = within(panel).getByTestId('branch-drawer-rooms-add-name');
@@ -1189,6 +1189,32 @@ describe('the branch drawer — Places & days (KICKOFF §6.6, D23)', () => {
     await user.click(within(panel).getByTestId('branch-drawer-save'));
     await waitFor(() => expect(notifyMock.success).toHaveBeenCalledWith('Vesu saved'));
     expect(placesApi.addBranchPlace).not.toHaveBeenCalled();
+  });
+
+  it('holds the toast’s Retry back too: a row half typed after the save failed (bug 89)', async () => {
+    const user = userEvent.setup();
+    const panel = await openPlaces(user);
+    api.saveBranch.mockRejectedValueOnce(
+      new HttpError('Unavailable', 503, `/app/branches/${VESU.id}`, 'PATCH', {}),
+    );
+    // Something for the save to send.
+    await user.click(within(panel).getByTestId('branch-drawer-save'));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    await user.type(
+      within(panel).getByTestId('branch-drawer-holidays-add-label'),
+      'Diwali',
+    );
+    const [, toast] = notifyMock.error.mock.lastCall as unknown as [
+      string,
+      { action: { onClick: () => void } },
+    ];
+    act(() => toast.action.onClick());
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledWith(
+        'Finish or clear what you typed under Places & days',
+      ),
+    );
+    expect(api.saveBranch).toHaveBeenCalledTimes(1);
   });
 
   it('asks before closing over a name typed and not added', async () => {

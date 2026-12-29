@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
@@ -197,6 +198,7 @@ function BranchField({
 }) {
   const { t } = useTranslation(APPOINTMENT_FORM_NS);
   const closed = !branches.some((branch) => branch.id === draft.branchId);
+  const hintId = useId();
   return (
     <StepField label={t(K.branch)} align="picker">
       <Picker
@@ -214,10 +216,14 @@ function BranchField({
           if (key) onChange({ kind: 'branch', branchId: key });
         }}
         testId={IDS.branch}
+        aria-describedby={closed ? hintId : undefined}
         className="max-w-95"
       />
       {closed ? (
-        <span className="text-caption text-tone-butter-foreground mt-1.5 block">
+        <span
+          id={hintId}
+          className="text-caption text-tone-butter-foreground mt-1.5 block"
+        >
           {t(K.branchClosedHint)}
         </span>
       ) : null}
@@ -300,8 +306,9 @@ function DoctorField({
 
 /**
  * Step 1 · Appointment (H:2764–2773; `appointments.md:71–77`): Type — and its
- * Treatment — Branch (a saved booking that can move to another), Doctor, Length (in the service's tone), Reason and Notes. Each
- * row's 88px label stacks above its control in a narrow form.
+ * Treatment — Branch (a saved booking that can move to another), Doctor, Length (in the
+ * service's tone), Reason and Notes. Each row's 88px label stacks above its control in a narrow
+ * form.
  */
 export function AppointmentDetails({
   draft,

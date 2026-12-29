@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { isNotFound } from '@/shared/errors/HttpError.ts';
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -68,6 +68,7 @@ export function useDialogRouteRecord<T>({
     notifyOnError: false,
   });
   const missing = malformed || (id !== undefined && isNotFound(query.error));
+  const failure = readId === undefined || missing ? null : queryFailure(query);
   const reportedFor = useRef<string | null>(null);
 
   useEffect(() => {
@@ -80,14 +81,7 @@ export function useDialogRouteRecord<T>({
   return {
     record: readId === undefined ? undefined : query.data,
     isOpen: id !== undefined && !missing,
-    isPending: readId !== undefined && query.isPending,
-    failure:
-      readId !== undefined && query.isError && !missing && query.data === undefined
-        ? loadFailureOf({
-            error: query.error,
-            onRetry: () => void query.refetch(),
-            isRetrying: query.isFetching,
-          })
-        : null,
+    isPending: readId !== undefined && query.isPending && failure === null,
+    failure,
   };
 }

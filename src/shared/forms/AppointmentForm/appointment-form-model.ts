@@ -562,7 +562,11 @@ export function rebaseDraft(
   if (a.durationMin === b.durationMin) take('durationMin');
   if (a.reason === b.reason) take('reason');
   if (a.notes === b.notes) take('notes');
-  if (a.date === b.date && a.time === b.time) {
+  // A slot is a branch's and a doctor's: picked at another one, the same hour is an edit too.
+  const sameSlot = (['branchId', 'doctorId', 'date', 'time'] as const).every(
+    (key) => a[key] === b[key],
+  );
+  if (sameSlot) {
     take('date');
     take('time');
   }

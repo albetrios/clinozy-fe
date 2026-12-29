@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { HttpError } from './HttpError.ts';
-import { isNotOpenToRole, loadFailureOf, queryFailure } from './load-failure.ts';
+import {
+  isNotOpenToRole,
+  loadFailureOf,
+  queryFailure,
+  unansweredFailures,
+} from './load-failure.ts';
 
 const failed = (status: number, reason?: string, detail?: string) =>
   new HttpError(`HTTP ${status}`, status, '/api/v1/app/medicines', 'GET', {
@@ -21,11 +26,17 @@ describe('loadFailureOf', () => {
   });
 
   it('says a refused read is not open to the role, with nothing to try again (bug 97)', () => {
-    for (const reason of [undefined, 'missing_permission']) {
-      expect(loadFailureOf({ error: failed(403, reason), onRetry: vi.fn() })).toEqual({
-        message: 'This page isn’t open to your role',
-      });
-    }
+    expect(
+      loadFailureOf({ error: failed(403, 'missing_permission'), onRetry: vi.fn() }),
+    ).toEqual({ message: 'This page isn’t open to your role' });
+  });
+
+  it('reads a 403 without a reason as any failure: it is no answer of the role’s', () => {
+    expect(isNotOpenToRole(failed(403))).toBe(false);
+    expect(loadFailureOf({ error: failed(403), onRetry: vi.fn() })).toMatchObject({
+      message: 'Could not load data.',
+      onRetry: expect.any(Function) as unknown,
+    });
   });
 
   it('keeps the server’s words for a 403 that asks for something else', () => {
@@ -60,9 +71,27 @@ describe('queryFailure', () => {
   });
 
   it('stays a failure, retrying, while the read is tried again', () => {
-    const again = { ...read, isError: false, error: null, isFetching: true };
+    const again = {
+      ...read,
+      isError: false,
+      isPending: true,
+      error: null,
+      isFetching: true,
+    };
     expect(queryFailure({ ...again, refetch: vi.fn() })).toMatchObject({
       isRetrying: true,
     });
+  });
+});
+
+describe('unansweredFailures', () => {
+  it('counts the reads that failed and have not answered since', () => {
+    expect(
+      unansweredFailures(
+        { isPending: true, errorUpdateCount: 2 },
+        { isPending: false, errorUpdateCount: 3 },
+        { isPending: true, errorUpdateCount: 0 },
+      ),
+    ).toBe(2);
   });
 });

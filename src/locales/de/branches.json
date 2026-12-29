@@ -208,7 +208,7 @@
       "removed": "{{name}} entfernt",
       "loadFailed": "Räume, Geräte und Schließtage konnten nicht geladen werden",
       "unfinished": "Vervollständigen oder löschen Sie Ihre Eingaben unter „Räume & Tage“",
-      "notAdded": "{{name}} gespeichert · Ihre Eingaben unter „Räume & Tage“ wurden nicht hinzugefügt"
+      "notAdded": "{{name}} gespeichert · prüfen Sie, was unter „Räume & Tage“ noch steht"
     }
   }
 }

@@ -436,7 +436,9 @@ describe('the Patients room (KICKOFF §6.5)', () => {
 
   it('says a refused read is not open to the role, with nothing to try again', async () => {
     vi.mocked(listPatients).mockRejectedValueOnce(
-      new HttpError('HTTP 403', 403, '/api/v1/app/patients', 'GET', {}),
+      new HttpError('HTTP 403', 403, '/api/v1/app/patients', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     renderPatientsRoutes(PATIENTS, PatientsPage);
     const alert = await screen.findByRole('alert');

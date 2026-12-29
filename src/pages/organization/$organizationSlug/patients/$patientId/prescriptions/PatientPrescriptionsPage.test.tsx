@@ -255,6 +255,18 @@ describe('PatientPrescriptionsPage', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(url('')));
   });
 
+  it('says in the preview that the clinic on the sheet could not be read (bug 83)', async () => {
+    const user = userEvent.setup();
+    rxServerApi.fetchRxSheetClinic.mockRejectedValueOnce(new Error('connection dropped'));
+    renderPrescriptions(url(`/${APPROVED.id}`));
+    const alert = await screen.findByRole('alert');
+    expect(screen.getByTestId('rx-print-preview')).toContainElement(alert);
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('prescription-print')).toHaveTextContent(
+      'Priya Shah',
+    );
+  });
+
   it.each([
     ['its print preview', `/${APPROVED.id}`, 'rx-print-preview'],
     ['Edit prescription', `/${APPROVED.id}/edit`, 'rx-drawer'],
@@ -285,7 +297,21 @@ describe('PatientPrescriptionsPage', () => {
     renderPrescriptions(url('/create'));
     const pending = await screen.findByTestId('rx-drawer');
     const alert = await within(pending).findByRole('alert');
-    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    // Held open: the drawer stays, its button busy, for as long as the read takes.
+    const { listPatientPrescriptions } = rxServerApi;
+    const answer = listPatientPrescriptions.getMockImplementation();
+    let release = () => {};
+    listPatientPrescriptions.mockImplementationOnce(async (...args: unknown[]) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return (answer as (...given: unknown[]) => unknown)(...args);
+    });
+    const again = within(alert).getByRole('button', { name: 'Try again' });
+    await user.click(again);
+    await waitFor(() => expect(again).toHaveAttribute('aria-busy', 'true'));
+    expect(screen.getByTestId('rx-drawer')).toBe(pending);
+    release();
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(await screen.findByTestId('rx-drawer')).toHaveTextContent('New prescription');
   });

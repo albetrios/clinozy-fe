@@ -15,7 +15,7 @@ import {
 } from '@/shared/app/app-command-targets.ts';
 import { type TaskTarget, taskTargetNavigation } from '@/shared/app/task-targets.ts';
 import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts';
-import { loadFailureOf } from '@/shared/errors/load-failure.ts';
+import { queryFailure } from '@/shared/errors/load-failure.ts';
 import { type AppAccess, useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
@@ -104,7 +104,7 @@ function useTaskListView(search: TasksSearch, canView: boolean, resolved: boolea
   const { rows, failure } = useListLoadError(list, TASKS_TABLE_ID);
   const lastCopy = list.isError && list.rows.length === 0;
   // A member without the view reads nothing: their To do is empty, not loading.
-  const loading = canView ? list.isPending : !resolved;
+  const loading = canView ? list.isPending && !failure : !resolved;
   const shownView = useShownView(query.tab, !(loading || list.isRefreshing || lastCopy));
   return { query, list, rows, loading, shownView, failure };
 }
@@ -120,14 +120,7 @@ function useTaskRules(canEdit: boolean) {
   const save = useSaveTaskRuleSettings();
   const popover: TaskRulesPopoverProps = {
     settings: settings.data,
-    failure:
-      settings.isError && !settings.data
-        ? loadFailureOf({
-            error: settings.error,
-            onRetry: () => void settings.refetch(),
-            isRetrying: settings.isFetching,
-          })
-        : null,
+    failure: queryFailure(settings),
     canEdit,
     onChange: (change) => save.mutate([change]),
   };

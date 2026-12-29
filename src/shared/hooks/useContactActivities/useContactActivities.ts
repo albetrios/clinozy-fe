@@ -23,6 +23,9 @@ export interface ContactActivityList {
   isPending: boolean;
   isSuccess: boolean;
   isError: boolean;
+  error: Error | null;
+  errorUpdateCount: number;
+  isFetching: boolean;
   /** The entries on screen are another filter's while this one loads. */
   isRefreshing: boolean;
   hasNextPage: boolean;

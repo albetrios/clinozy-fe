@@ -6,23 +6,22 @@ import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { notifyQueryError } from '@/shared/errors/errorHandler.ts';
 import { isHttpError } from '@/shared/errors/HttpError.ts';
 import {
+  hasFailed,
   isNotOpenToRole,
   type LoadFailure,
   loadFailureOf,
+  type ReadProgress,
 } from '@/shared/errors/load-failure.ts';
 import { notify, TOAST_DURATION_MS } from '@/shared/notify/index.ts';
 
 /** What the hook reads of a list query (a `useCursorList` or `useAppQuery` result's own names). */
-interface ListLoadState<T> {
-  isError: boolean;
+interface ListLoadState<T> extends ReadProgress {
   /** Why the read failed — the reason shown follows it. */
   error: unknown;
   /** Load the list again — "Try again", and the toast's "Retry". */
   refetch: () => void;
   /** The rows the read answers now; `undefined` while it has none. */
   rows: readonly T[] | undefined;
-  /** The first load is still in flight. */
-  isPending: boolean;
   /** Any read in flight: "Try again" shows it. */
   isFetching: boolean;
 }
@@ -31,7 +30,10 @@ interface ListLoadState<T> {
 export interface ListLoadView<T> {
   /** The read's rows, or the last copy while a read fails with nothing of its own. */
   rows: readonly T[];
-  /** The read failed and there is nothing to show: draw `RetryError` in the list's place. */
+  /**
+   * The read failed and there is nothing to show: draw `RetryError` in the list's place — still
+   * there while it is tried again, so it goes before any skeleton.
+   */
   failure: LoadFailure | null;
 }
 
@@ -66,13 +68,15 @@ function toastLoadError(error: unknown, listId: string, onRetry: () => void) {
  * error toast does not say it twice. `listId` keeps one toast per list, replaced, never stacked.
  */
 export function useListLoadError<T>(
-  { isError, error, refetch, rows = NO_ROWS, isPending, isFetching }: ListLoadState<T>,
+  read: ListLoadState<T>,
   listId: string,
 ): ListLoadView<T> {
+  const { isError, error, refetch, rows = NO_ROWS, isPending, isFetching } = read;
+  const failed = hasFailed(read);
   const toasted = useRef(false);
   const [lastCopy, setLastCopy] = useState<readonly T[]>(rows);
   if (!(isError || isPending) && rows !== lastCopy) setLastCopy(rows);
-  const shown = isError && rows.length === 0 ? lastCopy : rows;
+  const shown = failed && rows.length === 0 ? lastCopy : rows;
   const overRows = isError && shown.length > 0;
 
   useEffect(() => {
@@ -85,7 +89,7 @@ export function useListLoadError<T>(
   return {
     rows: shown,
     failure:
-      isError && shown.length === 0
+      failed && shown.length === 0
         ? loadFailureOf({ error, onRetry: refetch, isRetrying: isFetching })
         : null,
   };

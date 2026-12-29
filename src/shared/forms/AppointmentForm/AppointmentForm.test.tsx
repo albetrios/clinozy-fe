@@ -1204,6 +1204,47 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
     expect(within(panel).getByTestId(`${EDIT}-save`)).toHaveTextContent(/^Move to /);
   });
 
+  it('moves a visit to another branch: its free starts, then the save (bug 30)', async () => {
+    const user = setUser();
+    renderBooking({
+      ...BOOKING,
+      status: 'confirmed',
+      roomId: 'brm_room',
+      machineId: null,
+    });
+    const panel = await form(EDIT);
+    await user.click(await within(panel).findByTestId(IDS.branch));
+    await user.click(await screen.findByTestId(`${IDS.branch}-option-${mainBranchId}`));
+    // The time went with the old branch.
+    expect(within(panel).getByTestId(`${EDIT}-save`)).toHaveTextContent(/^Pick a time/);
+
+    await user.click(await slotAt(panel, '10:30'));
+    // Asked for the new branch, without the room it leaves behind.
+    expect(vi.mocked(fetchAppointmentSlots).mock.lastCall?.[0]).toMatchObject({
+      branchId: mainBranchId,
+      excludeAppointmentId: BOOKING.id,
+    });
+    expect(vi.mocked(fetchAppointmentSlots).mock.lastCall?.[0]).not.toHaveProperty(
+      'roomId',
+      'brm_room',
+    );
+    await user.click(within(panel).getByTestId(`${EDIT}-save`));
+    await waitFor(() =>
+      expect(updateAppointment).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ fields: { branchId: mainBranchId, roomId: null } }),
+      ),
+    );
+  });
+
+  it('offers no other branch once the visit is checked in', async () => {
+    renderBooking({ ...BOOKING, status: 'checked_in' });
+    const panel = await form(EDIT);
+    await within(panel)
+      .findByTestId(IDS.doctor)
+      .catch(() => null);
+    expect(within(panel).queryByTestId(IDS.branch)).toBeNull();
+  });
+
   it('reads without Edit: no Copy, no Cancel visit, nothing to save', async () => {
     renderBooking(BOOKING, { readOnly: true });
     const panel = await form(EDIT);

@@ -39,6 +39,7 @@ import {
   useOfferingsCatalogue,
 } from '../shared/hooks/useOfferingsCatalogue/index.ts';
 import { useOfferLabels } from '../shared/hooks/useOfferLabels/index.ts';
+import { openApplied } from '../shared/offerings-filters.ts';
 import { OfferDrawer } from './components/OfferDrawer/index.ts';
 import { useOffersDialogRoute } from './hooks/useOffersDialogRoute/index.ts';
 import { useOffersTable } from './hooks/useOffersTable/index.ts';
@@ -133,7 +134,12 @@ function useOfferRows(catalogue: OfferingsCatalogue) {
     [searched, context],
   );
   const filters = useRoomFilters(fields);
-  const rows = filterOfferRows(searched, filters.applied, search.created, today);
+  const rows = filterOfferRows(
+    searched,
+    openApplied(filters.applied, branches),
+    search.created,
+    today,
+  );
   return { fields, filters, rows };
 }
 
@@ -235,12 +241,12 @@ export function OffersPage() {
   const { organizationSlug = '' } = useParams({ strict: false });
   const rights = offerRights(useAppAccess());
   const catalogue = useOfferingsCatalogue();
-  const loading = catalogue.isPending && catalogue.offers.length === 0;
   // The one list is its own last copy (it stays cached under a failed read).
   const { failure } = useListLoadError(
     { ...catalogue, rows: catalogue.offers },
     OFFERS_TABLE_ID,
   );
+  const loading = catalogue.isPending && !failure && catalogue.offers.length === 0;
   const { fields, filters, rows } = useOfferRows(catalogue);
   const copy = useFilterCopy(catalogue);
   const nameOf = useOfferingNames(catalogue);

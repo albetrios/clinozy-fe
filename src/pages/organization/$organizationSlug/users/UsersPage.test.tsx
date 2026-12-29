@@ -151,7 +151,9 @@ describe('UsersPage — the Team', () => {
 
   it('says a refused read is not open to the role, with nothing to try again', async () => {
     api.listMembers.mockRejectedValue(
-      new HttpError('HTTP 403', 403, '/tenancy/organization/memberships', 'GET', {}),
+      new HttpError('HTTP 403', 403, '/tenancy/organization/memberships', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     renderUsersRoutes('/organization/acme/users', UsersPage);
     const alert = await screen.findByRole('alert');

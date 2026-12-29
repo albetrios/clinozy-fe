@@ -17,7 +17,7 @@ import {
 } from '@/shared/app/task-rules.constants.ts';
 import { taskFollowOnTarget, type TaskTarget } from '@/shared/app/task-targets.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
-import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { type LoadFailure, unansweredFailures } from '@/shared/errors/load-failure.ts';
 import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useBranchHours } from '@/shared/hooks/useBranchHours/index.ts';
 import type { CursorListResult } from '@/shared/hooks/useCursorList/index.ts';
@@ -159,9 +159,10 @@ function useQueueReads(scope: WorkQueueScope, enabled: boolean) {
     {
       isError: open.isError || done.isError || count.isError,
       error: open.error ?? done.error ?? count.error,
+      errorUpdateCount: unansweredFailures(open, done, count),
       refetch: retry,
       rows: open.rows,
-      isPending: open.isPending,
+      isPending: open.isPending || done.isPending || count.isPending,
       isFetching: open.isFetching || done.isFetching || count.isFetching,
     },
     'today-queue',
@@ -171,7 +172,7 @@ function useQueueReads(scope: WorkQueueScope, enabled: boolean) {
     doneRows: done.rows,
     failure,
     openCount: count.data ?? null,
-    loading: enabled && (open.isPending || done.isPending || count.isPending),
+    loading: enabled && !failure && (open.isPending || done.isPending || count.isPending),
   };
 }
 

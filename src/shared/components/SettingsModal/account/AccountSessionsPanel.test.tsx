@@ -212,20 +212,23 @@ describe('AccountSessionsPanel', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('disables the retry while the refetch is in flight', () => {
+  it('holds the retry while the refetch is in flight', async () => {
     // The retry is a request like any other — it says so, and cannot be
     // hammered while it runs.
+    const refetch = vi.fn();
     useSessionsMock.mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: true,
       isFetching: true,
-      refetch: vi.fn(),
+      refetch,
     });
     render(<AccountSessionsPanel />);
 
     const retry = screen.getByTestId('retry-button');
-    expect(retry).toBeDisabled();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(retry);
+    expect(refetch).not.toHaveBeenCalled();
     expect(retry.querySelector('[data-slot="spinner"]')).not.toBeNull();
   });
 

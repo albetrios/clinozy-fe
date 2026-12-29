@@ -232,7 +232,9 @@ describe('the Leads list (KICKOFF §6.3)', () => {
 
   it('says a refused read is not open to the role, with nothing to try again', async () => {
     vi.mocked(listLeads).mockRejectedValue(
-      new HttpError('HTTP 403', 403, '/api/v1/app/leads', 'GET', {}),
+      new HttpError('HTTP 403', 403, '/api/v1/app/leads', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     renderLeadsRoutes(`${LEADS}?view=all`, LeadsPage);
     const alert = await screen.findByRole('alert');

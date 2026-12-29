@@ -8,6 +8,7 @@ import {
   printDocument,
 } from '@/shared/components/PrintTemplate/index.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import {
   useLoadRxSheetClinic,
   useRxSheetClinic,
@@ -68,11 +69,25 @@ function useRxSheetParts() {
 }
 
 /** The A4 sheet's parts for one prescription — undefined until the file and the clinic are read. */
-export function useRxSheet(prescription: RxPrintable): RxSheet | undefined {
+export function useRxSheet(prescription: RxPrintable): {
+  /** Undefined until its parts are read. */
+  sheet: RxSheet | undefined;
+  /** Why the clinic on it could not be read. */
+  failure: LoadFailure | null;
+} {
   const { patient, staff, branchId } = useRxSheetParts();
-  const clinic = useRxSheetClinic(branchId);
-  if (!(patient && clinic.data)) return undefined;
-  return { ...clinic.data, patient, doctor: sheetDoctor(staff(prescription.doctorId)) };
+  // The preview says a failure in its place.
+  const clinic = useRxSheetClinic(branchId, { notifyOnError: false });
+  const failure = queryFailure(clinic);
+  if (!(patient && clinic.data)) return { sheet: undefined, failure };
+  return {
+    sheet: {
+      ...clinic.data,
+      patient,
+      doctor: sheetDoctor(staff(prescription.doctorId)),
+    },
+    failure: null,
+  };
 }
 
 /**

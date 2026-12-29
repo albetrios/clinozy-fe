@@ -208,7 +208,7 @@
       "removed": "{{name}} removed",
       "loadFailed": "Couldn't load the rooms, machines and holidays",
       "unfinished": "Finish or clear what you typed under Places & days",
-      "notAdded": "{{name}} saved · what you typed under Places & days was not added"
+      "notAdded": "{{name}} saved · check what is still typed under Places & days"
     }
   }
 }

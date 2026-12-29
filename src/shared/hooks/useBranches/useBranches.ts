@@ -3,6 +3,7 @@ import {
   branchQueryKeys,
   fetchActiveBranches,
 } from '@/shared/api/app/branches-api.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -17,6 +18,8 @@ export interface UseBranchesResult {
    */
   isMultiBranch: boolean;
   isPending: boolean;
+  /** Why they could not be read, for a screen that needs them. */
+  failure: LoadFailure | null;
 }
 
 /**
@@ -37,5 +40,6 @@ export function useBranches(): UseBranchesResult {
     openBranches,
     isMultiBranch: openBranches.length > 1,
     isPending: query.isPending,
+    failure: queryFailure(query),
   };
 }

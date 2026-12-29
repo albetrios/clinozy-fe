@@ -349,8 +349,8 @@ The house answer, in order of preference:
 
 1. `QueryBoundary` — skeleton, retry, data, in one wrapper.
 2. Explicit branches: `isPending` → skeleton **shaped like the thing** (a badge-sized skeleton
-   for a badge), `isError` → `RetryError` with `onRetry={refetch}` and `isRetrying={isFetching}`,
-   then the data.
+   for a badge), a failure → `<RetryError {...failure} />` with `queryFailure(query)` (no "Try
+   again" where the role has no access), then the data.
 3. For a derived summary built from *several* queries (a score, a total, a status line), require
    **all** of them to have landed. Rendering it from partial data invents a number.
 

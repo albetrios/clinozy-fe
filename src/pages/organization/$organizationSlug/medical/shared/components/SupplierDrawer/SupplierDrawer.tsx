@@ -31,7 +31,8 @@ import {
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
@@ -334,6 +335,7 @@ function AccountFields({ supplier, testId }: { supplier: SupplierRow; testId: st
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const words = useAccountWords(supplier);
   const account = useSupplierAccount(supplier.id);
+  const failure = queryFailure(account);
   if (!words) return null;
   return (
     <DrawerFieldGrid>
@@ -344,17 +346,13 @@ function AccountFields({ supplier, testId }: { supplier: SupplierRow; testId: st
         <DrawerInfo testId={`${testId}-orders`}>{words.orders}</DrawerInfo>
       </DrawerField>
       <DrawerField>
-        {account.isError && account.data === undefined ? (
-          <RetryError
-            {...loadFailureOf({
-              error: account.error,
-              onRetry: () => void account.refetch(),
-              isRetrying: account.isFetching,
-            })}
-          />
-        ) : (
-          <SupplierAccountRows rows={account.data ?? []} testId={`${testId}-account`} />
-        )}
+        {failure ? <RetryError {...failure} /> : null}
+        {account.isPending && !failure ? (
+          <SkeletonRows rows={2} label={t(K.fields.orders)} />
+        ) : null}
+        {account.data ? (
+          <SupplierAccountRows rows={account.data} testId={`${testId}-account`} />
+        ) : null}
       </DrawerField>
     </DrawerFieldGrid>
   );

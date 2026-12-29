@@ -129,7 +129,12 @@ export interface UseBranchSaveOptions {
   onStep: (stepId: BranchDrawerStepId) => void;
   onDone: (outcome: BranchSaveOutcome) => void;
   /** The rows typed under "Places & days" and not added: saved with the branch, after it. */
-  rows?: { dirty: boolean; save: () => Promise<boolean> };
+  rows?: {
+    dirty: boolean;
+    /** A row is half filled: it was shown where it is, and nothing is saved. */
+    holdBack: () => boolean | Promise<boolean>;
+    save: () => Promise<boolean>;
+  };
 }
 
 /**
@@ -218,7 +223,7 @@ function useEditSave() {
       now.branch.updatedAt === known.branch.updatedAt &&
       sameSet(now.teamIds, known.teamIds);
     if (untouched) return { now };
-    if (!lost || !holds(now, lost)) throw branchChanged();
+    if (!(lost && holds(now, lost))) throw branchChanged();
     unanswered.current = null;
     base.current = { from, now };
     return { now, landed: holds(now, sent) };
@@ -305,6 +310,7 @@ export function useBranchSave({
     form,
     fieldOrder: FIELD_ORDER,
     serverFields: SERVER_FIELDS,
+    holdBack: rows?.holdBack,
     check: (values) => {
       if (isBranchPinIncomplete(values.pin)) {
         return { fields: ['pin'], message: t(K.pinInvalid) };

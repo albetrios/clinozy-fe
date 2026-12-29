@@ -441,7 +441,9 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
 
   it('says a refused Visits read failed — never "No appointments yet" (QA-06)', async () => {
     vi.mocked(fetchPersonAppointments).mockRejectedValue(
-      new HttpError('Forbidden', 403, '/app/appointments', 'GET'),
+      new HttpError('Forbidden', 403, '/app/appointments', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     renderPatientFile(at('/visits'));
     const section = await screen.findByTestId('patient-section-visits');

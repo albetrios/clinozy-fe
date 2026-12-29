@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { appToday } from '@/shared/api/app/app-time.ts';
-import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import { dayCloseQueryKeys } from '@/shared/api/app/day-close-api.ts';
 import type {
   CloseDayInput,
@@ -27,7 +26,7 @@ import {
   mapWriteError,
   notifyQueryError,
 } from '@/shared/errors/errorHandler.ts';
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import { queryFailure } from '@/shared/errors/load-failure.ts';
 import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
@@ -39,7 +38,6 @@ import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { useTeamDirectory } from '@/shared/hooks/useTeamDirectory/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
-import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 import {
   useAcceptOpeningCash,
@@ -418,32 +416,14 @@ function useCloseDayAction({
 }
 
 /**
- * Why the clinic's branches could not be read — with none, no day can be — and "Try again" on
- * them; null once they are.
- */
-function useBranchesFailure(): LoadFailure | null {
-  const queryClient = useQueryClient();
-  const organizationId = useOrganizationId();
-  // `useBranches` watches this read, so its failure renders the drawer again.
-  const { isPending, openBranches } = useBranches();
-  if (isPending || openBranches.length > 0) return null;
-  const queryKey = branchQueryKeys.active(organizationId);
-  const error = queryClient.getQueryState(queryKey)?.error;
-  if (!error) return null;
-  return loadFailureOf({
-    error,
-    onRetry: () => void queryClient.refetchQueries({ queryKey, exact: true }),
-  });
-}
-
-/**
  * The day while it is not here: bars while it loads, why it could not be read in place with "Try
  * again". A day on screen that could not be read again stays, under a toast with Retry.
  */
 function DayLoadState({ query }: { query: ReturnType<typeof useDayClose> }) {
   const { t } = useTranslation(PAYMENTS_NS);
-  const branchesFailure = useBranchesFailure();
-  const { data, error, isError, isFetching, refetch } = query;
+  // Without the branches there is no day to read.
+  const branches = useBranches();
+  const { data, error, isError, refetch } = query;
   const isStale = isError && data !== undefined;
   useEffect(() => {
     if (!isStale) return;
@@ -453,9 +433,7 @@ function DayLoadState({ query }: { query: ReturnType<typeof useDayClose> }) {
     });
   }, [isStale, error, refetch]);
   if (data) return null;
-  const failure = isError
-    ? loadFailureOf({ error, onRetry: () => void refetch(), isRetrying: isFetching })
-    : branchesFailure;
+  const failure = queryFailure(query) ?? branches.failure;
   if (failure) return <RetryError {...failure} />;
   return <PanelSkeleton name={t(K.title)} testId={`${DAY_CLOSE_TEST_ID}-loading`} />;
 }

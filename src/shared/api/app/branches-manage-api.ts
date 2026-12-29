@@ -11,8 +11,9 @@ import type { AppBranch, BranchInput, BranchSave } from './branches-contracts.ts
 /*
  * The Branches room's reads and writes on clinozy-be (KICKOFF §6.12 Branches, D6): every branch,
  * open and closed (`GET /app/branches?include_inactive=true`), a new one (`POST`) and an edit
- * (`PATCH`, closing one included — there is no delete), each with its team in the same call. Kept apart from `branches-api.ts`, which the shell's branch
- * picker loads on every page: these load with the room.
+ * (`PATCH`, closing one included — there is no delete), each with its team in the same call. Kept
+ * apart from `branches-api.ts`, which the shell's branch picker loads on every page: these load
+ * with the room.
  */
 
 /** The Branches tab's list key — under `branchQueryKeys.all`, so a write refreshes the picker too. */

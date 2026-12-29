@@ -20,6 +20,12 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
   fieldOrder: readonly FieldPath<TValues>[];
   /** The contract's names the form spells differently (`followUpAt` → `followUpDate`). */
   serverFields?: Readonly<Record<string, FieldPath<TValues>>>;
+  /**
+   * What the form itself does not hold (a row typed in a step of its own) and is not ready: `true`
+   * holds the save back, having said why. Asked first, and again by the toast's Retry. With
+   * nothing to ask it answers `false` at once, so "Saving…" holds the exits from the press on.
+   */
+  holdBack?: () => boolean | Promise<boolean>;
   /** The client rules, checked before the write; `null` lets it through. */
   check?: (values: TValues) => DrawerSaveProblem<TValues> | null;
   /**
@@ -62,6 +68,7 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   form,
   fieldOrder,
   serverFields = {},
+  holdBack,
   check,
   onConflict,
   onStale,
@@ -98,6 +105,8 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   };
 
   const save = async (another = false): Promise<void> => {
+    const held = holdBack?.() ?? false;
+    if (held !== false && (await held)) return;
     const problem = check?.(form.getValues());
     if (problem) {
       for (const field of problem.fields) {

@@ -369,7 +369,9 @@ describe('the Tasks room on clinozy-be (KICKOFF §6.10)', () => {
 
   it('says a refused read is not open to the role, with nothing to try again', async () => {
     vi.mocked(listTasks).mockRejectedValueOnce(
-      new HttpError('HTTP 403', 403, '/api/v1/app/tasks', 'GET', {}),
+      new HttpError('HTTP 403', 403, '/api/v1/app/tasks', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     renderTasksRoutes(TASKS, TasksPage);
     const alert = await screen.findByRole('alert');

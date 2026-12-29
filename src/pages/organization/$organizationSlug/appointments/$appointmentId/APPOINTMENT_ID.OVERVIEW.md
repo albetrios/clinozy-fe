@@ -14,7 +14,7 @@ back to it), parsed by `validateAppointmentSearch` in `../appointments.dialog-se
 `/appointments/$appointmentId/edit` is a `@/app/routes/routeTree.tsx` redirect to this URL, search kept
 (`S:29`). The drawer is read-only without Edit (Therapists, Q-A16).
 
-A booking moves to another branch here (Branch, in step 1), when there is another open one: the pick
+A booking moves to another branch here (Branch, in step 1), until it is checked in, when there is another open one: the pick
 clears the time and reads the new branch's free slots, and the room and the machine it held stay
 behind. A booking at a branch that has closed says so there. Branches refuses to close a branch while
 visits are coming to it, so this is how the desk empties one.

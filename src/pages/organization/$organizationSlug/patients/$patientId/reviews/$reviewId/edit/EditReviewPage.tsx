@@ -6,6 +6,7 @@ import { appToday } from '@/shared/api/app/app-time.ts';
 import { feedbackQueryKeys, fetchReview } from '@/shared/api/app/feedback-api.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
+import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { PATIENT_FILE_SECTION_PAGES } from '../../../patient-id.sections.ts';
@@ -16,7 +17,6 @@ import {
   ReviewDrawer,
 } from '../../../shared/components/ReviewDrawer/index.ts';
 import { usePatientFileDialog } from '../../../shared/hooks/usePatientFileDialog/index.ts';
-import { usePatientFileRecord } from '../../../shared/hooks/usePatientFileRecord/index.ts';
 import { useReviewAccess } from '../../../shared/hooks/useReviewAccess/index.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 
@@ -37,7 +37,7 @@ export function EditReviewPage() {
   const canEdit = reviews.resolved ? reviews.edit : undefined;
   const { behind, back } = usePatientFileDialog({ canOpen: canEdit });
   const organizationId = useOrganizationStore((state) => state.organizationId);
-  const { record, isUnread, failure } = usePatientFileRecord({
+  const { record, failure } = useDialogRouteRecord({
     id: reviewId,
     queryKey: (id) => feedbackQueryKeys.review(organizationId, id),
     fetchRecord: (id) => fetchReview(patientId, id),
@@ -50,7 +50,7 @@ export function EditReviewPage() {
   return (
     <>
       <Section />
-      {canEdit && isUnread ? (
+      {canEdit && failure ? (
         <RecordDrawerPending
           open
           onClose={back}

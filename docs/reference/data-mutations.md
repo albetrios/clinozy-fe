@@ -307,11 +307,12 @@ writes answer the same question the same way.
 
 **One failure shape, two places.** A read that failed with nothing to show is a
 `LoadFailure` (`shared/errors/load-failure.ts`): the reason, and "Try again" unless the
-member has no access ("This page isn’t open to your role"). `RetryError` draws it.
+member has no access ("This page isn’t open to your role"). `RetryError` draws it. It stays,
+busy, while the read is tried again (`hasFailed`), so it goes before any skeleton.
 
 - A room's list: `useListLoadError` (or `useRoomList`) answers `{ rows, failure }`. The
   room draws `failure` where its rows would be, never its empty text; rows already on
-  screen stay under one toast with "Retry".
+  screen stay under one toast with "Retry" (none when the member has no access).
 - A drawer a link opens: `useDialogRouteRecord` answers `failure`, and
   `RecordDrawerPending` draws it in the skeleton's place.
 

@@ -216,7 +216,7 @@ export function PaymentsPage() {
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const search = validatePaymentsSearch(useSearch({ strict: false }));
-  const { branchIds } = useBranchFilter();
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
   const access = usePaymentAccess();
   const filters = useRoomFilters(LEDGER_FILTER_FIELDS);
   const filterCopy = useLedgerFilterCopy();
@@ -230,7 +230,7 @@ export function PaymentsPage() {
     branchIds,
     day: reviewDay,
   });
-  const list = useLedgerList(params);
+  const list = useLedgerList(params, !branchesPending);
   const { rows: listed, failure } = useListLoadError(list, LEDGER_TABLE_ID);
   const rows = withReversedParties(listed);
   const count = useLedgerCount(params).data ?? null;

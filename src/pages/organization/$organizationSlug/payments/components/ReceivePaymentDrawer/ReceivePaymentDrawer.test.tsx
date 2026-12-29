@@ -441,7 +441,9 @@ describe('ReceivePaymentDrawer — new (payments.md:95–110)', () => {
 
   it('says invoices are not open to the member’s role with no Retry, and takes an advance', async () => {
     vi.mocked(listOpenInvoices).mockRejectedValue(
-      new HttpError('Forbidden', 403, '/app/invoices', 'GET', {}),
+      new HttpError('Forbidden', 403, '/app/invoices', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     renderWithProviders(
       <ReceivePaymentDrawer

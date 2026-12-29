@@ -61,9 +61,7 @@ function Probe({ id, canCreate }: { id?: string; canCreate: boolean | undefined 
     <div>
       <p data-testid="mode">{route.mode}</p>
       <p data-testid="record">{route.record?.name ?? ''}</p>
-      <p data-testid="unread">
-        {route.isUnread ? (route.failure?.message ?? 'reading again') : ''}
-      </p>
+      <p data-testid="unread">{route.failure?.message ?? ''}</p>
       <button type="button" onClick={route.failure?.onRetry}>
         Again
       </button>

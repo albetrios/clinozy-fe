@@ -299,6 +299,13 @@ function BranchDrawerSession(props: BranchDrawerProps) {
   const drafts = usePlaceDrafts();
   const placesId = row?.branch.id ?? null;
   const placesView = useBranchPlacesView(placesId);
+  /** A row left half filled holds the whole save back, shown where it is. */
+  const holdUnfinished = async () => {
+    if (await drafts.check()) return false;
+    setOpenStep('places');
+    notify.warning(t(K.places.unfinished));
+    return true;
+  };
   const { saveState, save } = useBranchSave({
     form,
     // A new branch has nobody yet: its whole team is sent with it.
@@ -307,18 +314,8 @@ function BranchDrawerSession(props: BranchDrawerProps) {
     presetOf: directory.preset,
     onStep: setOpenStep,
     onDone: useSaveOutcome(props, () => setOpenStep('places')),
-    rows: drafts,
+    rows: { ...drafts, holdBack: () => drafts.dirty && holdUnfinished() },
   });
-  /** A row left half filled holds the whole save back, shown where it is. */
-  const saveAll = async () => {
-    if (drafts.dirty && !(await drafts.check())) {
-      setOpenStep('places');
-      notify.warning(t(K.places.unfinished));
-      return;
-    }
-    await save();
-  };
-
   return (
     <RecordDrawer
       open={props.open}
@@ -355,7 +352,7 @@ function BranchDrawerSession(props: BranchDrawerProps) {
       summary={readouts.summary}
       readOnly={readOnly}
       saveLabel={chrome.saveLabel}
-      onSave={() => void saveAll()}
+      onSave={() => void save()}
       saveState={saveState}
       dirty={isDirty || drafts.dirty}
       onEscapeKeyDown={(event) => {

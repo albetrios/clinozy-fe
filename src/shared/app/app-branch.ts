@@ -15,6 +15,20 @@ export function openBranchFilter(
 }
 
 /**
+ * The branches a room's own Branch filter picks, from an old link or a saved view: only those it
+ * can still offer. One that has closed since would empty the list, with nothing left to clear it;
+ * `undefined`, no filter, when none is left. While the open branches are not known, as picked.
+ */
+export function openBranchPicks(
+  openBranchIds: readonly string[],
+  picked: readonly string[] | undefined,
+): string[] | undefined {
+  if (!picked || openBranchIds.length === 0) return picked && [...picked];
+  const shown = picked.filter((id) => openBranchIds.includes(id));
+  return shown.length > 0 ? shown : undefined;
+}
+
+/**
  * The branch a new record files under — a patient's home branch
  * (`patients.md:49`), a booking's branch (`S:331`): the header's branch when
  * it shows exactly one open branch, else the main branch; `null` while the

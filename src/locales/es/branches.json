@@ -120,7 +120,7 @@
       "mainOn": "Principal · oficina central",
       "mainOff": "No es la sucursal principal",
       "openOn": "Abierta · aparece en las listas",
-      "openOff": "Cerrada · no aparece en las listas"
+      "openOff": "Cerrada · no aparece al elegir sucursal"
     },
     "nobody": "Nadie",
     "you": "{{name}} (tú)",
@@ -213,7 +213,7 @@
       "removed": "Se quitó {{name}}",
       "loadFailed": "No se pudieron cargar las salas, las máquinas y los festivos",
       "unfinished": "Completa o borra lo que escribiste en Lugares y días",
-      "notAdded": "{{name}} guardada · lo que escribiste en Lugares y días no se añadió"
+      "notAdded": "{{name}} guardada · revisa lo que sigue escrito en «Lugares y días»"
     }
   }
 }

@@ -14,6 +14,7 @@ const read = (patch: object) =>
     data: undefined,
     error: null,
     isError: false,
+    isPending: false,
     isFetching: false,
     errorUpdateCount: 0,
     refetch,
@@ -55,11 +56,11 @@ describe('PhotoUnread', () => {
     expect(refetch).toHaveBeenCalledOnce();
   });
 
-  it('stays, its skeleton up, while the photo is read again', async () => {
-    await renderUnread({ errorUpdateCount: 1 });
-    expect(
-      await screen.findByTestId('patient-photo-details-skeleton'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).toBeNull();
+  it('stays, its button busy, while the photo is read again', async () => {
+    await renderUnread({ errorUpdateCount: 1, isPending: true, isFetching: true });
+    expect(await screen.findByRole('button', { name: 'Try again' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
   });
 });

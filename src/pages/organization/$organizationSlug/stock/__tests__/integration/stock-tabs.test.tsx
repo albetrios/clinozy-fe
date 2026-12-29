@@ -314,7 +314,9 @@ describe('a Clinic stock tab whose list cannot be read', () => {
 
   it('a refused list says it is not open to the member’s role, with no button', async () => {
     vi.mocked(listStockItems).mockRejectedValue(
-      new HttpError('Forbidden', 403, '/app/stock-items', 'GET', {}),
+      new HttpError('Forbidden', 403, '/app/stock-items', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     renderStockRoutes(`${ROOM}/items`, PAGES);
     const failure = await screen.findByRole('alert');

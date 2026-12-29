@@ -7,6 +7,7 @@ import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { INVOICE_STATUS_TONES } from '@/shared/app/app-tones.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { unansweredFailures } from '@/shared/errors/load-failure.ts';
 import { useInvoiceList, useInvoiceTotals } from '@/shared/hooks/useInvoices/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { Eye, EyeOff, Receipt } from '@/shared/icons/index.ts';
@@ -110,6 +111,7 @@ function useBillingReads(patientId: string) {
   const failure = useSectionFailure(
     {
       isError: totals.isError || invoices.isError,
+      errorUpdateCount: unansweredFailures(totals, invoices),
       error: totals.error ?? invoices.error,
       isPending,
       isFetching: totals.isFetching || invoices.isFetching,

@@ -14,7 +14,7 @@ import {
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { resetFormInPlace } from '@/shared/hooks/useEditingRecord/index.ts';
@@ -397,11 +397,7 @@ export function UserDrawer(props: UserDrawerProps) {
   // The form starts from what is known: a fresh one once the access, the branches and roles (a
   // new user's defaults) or the member (an edit) arrive.
   const ready = props.access.resolved && !branches.isPending && !roles.isPending;
-  const rolesFailure =
-    roles.isError && roles.roles.length === 0
-      ? loadFailureOf({ error: roles.error, onRetry: roles.refetch })
-      : null;
-  const failure = (props.mode === 'edit' ? props.failure : null) ?? rolesFailure;
+  const failure = (props.mode === 'edit' ? props.failure : null) ?? roles.failure;
   if (failure) {
     return (
       <RecordDrawerPending

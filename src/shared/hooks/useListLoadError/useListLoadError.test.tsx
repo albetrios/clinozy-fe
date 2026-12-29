@@ -20,18 +20,30 @@ beforeEach(() => {
 
 const refetch = vi.fn();
 const answered = (status: number) =>
-  new HttpError(`HTTP ${status}`, status, '/api/v1/app/tasks', 'GET', {});
+  new HttpError(
+    `HTTP ${status}`,
+    status,
+    '/api/v1/app/tasks',
+    'GET',
+    status === 403 ? { error: { reason: 'missing_permission' } } : {},
+  );
 const DROPPED = answered(0);
 
 /** A list read as the query hands it over, idle with `rows` unless said otherwise. */
 const read = (
   rows: readonly string[] | undefined,
-  state: Partial<{ error: Error; isPending: boolean; isFetching: boolean }> = {},
+  state: Partial<{
+    error: Error;
+    errorUpdateCount: number;
+    isPending: boolean;
+    isFetching: boolean;
+  }> = {},
 ) => ({
   rows,
   refetch,
   isError: state.error !== undefined,
   error: state.error ?? null,
+  errorUpdateCount: state.errorUpdateCount ?? (state.error ? 1 : 0),
   isPending: state.isPending ?? false,
   isFetching: state.isFetching ?? false,
 });
@@ -53,8 +65,13 @@ describe('useListLoadError (KICKOFF §6.0 List error)', () => {
       rows: [],
       failure: { message: 'Could not load data.', onRetry: refetch, isRetrying: false },
     });
-    rerender(read(undefined, { error: answered(500), isFetching: true }));
-    expect(result.current.failure?.isRetrying).toBe(true);
+    // Tried again, TanStack clears the error and is `pending`: to the screen it is still failed.
+    const again = { errorUpdateCount: 1, isPending: true, isFetching: true };
+    rerender(read(undefined, again));
+    expect(result.current.failure).toMatchObject({
+      message: 'Could not load data.',
+      isRetrying: true,
+    });
     expect(notifyMock.error).not.toHaveBeenCalled();
 
     rerender(read(ROWS));

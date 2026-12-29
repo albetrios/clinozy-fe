@@ -156,7 +156,7 @@ export function PatientNotesPage() {
             {list.map((note) => (
               <NoteCard key={note.id} note={note} author={staff(note.authorId)} />
             ))}
-            {notes.isPending && list.length === 0 ? (
+            {notes.isPending && !failure && list.length === 0 ? (
               <SkeletonRows rows={3} avatar label={t(NOTES_KEYS.title)} />
             ) : null}
             {failure ? <RetryError {...failure} /> : null}

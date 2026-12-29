@@ -300,7 +300,7 @@ export function LeadsPage() {
     : null;
   // Only once its read has failed: a lead on its way opens straight into its own wide drawer.
   const unreadLead =
-    dialog.kind === 'lead' && !dialog.lead && dialog.hasFailed ? (
+    dialog.kind === 'lead' && !dialog.lead && dialog.failure ? (
       <RecordDrawerPending
         open
         onClose={closeDrawer}

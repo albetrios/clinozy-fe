@@ -90,7 +90,7 @@ export function useLeadsList(): LeadsListState {
     params,
     list,
     loading:
-      list.isPending && (enabled || (membershipId === undefined && !membershipFailure)),
+      failure === null && list.isPending && (enabled || membershipId === undefined),
     viewerId,
     members: directory.members,
     team: directory.byId,

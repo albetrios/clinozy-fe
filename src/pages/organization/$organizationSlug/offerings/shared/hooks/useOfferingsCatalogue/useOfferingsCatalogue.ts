@@ -7,6 +7,7 @@ import type {
   OfferRecord,
 } from '@/shared/api/app/offerings-contracts.ts';
 import { pricingBranch } from '@/shared/api/app/offerings-pricing.ts';
+import { unansweredFailures } from '@/shared/errors/load-failure.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
@@ -35,6 +36,7 @@ export interface OfferingsCatalogue {
   isError: boolean;
   /** Why the first of them failed; null while neither did. */
   error: Error | null;
+  errorUpdateCount: number;
   /** Either list is being read, a retry included. */
   isFetching: boolean;
   /** Read both lists again ("Try again"). */
@@ -71,6 +73,7 @@ export function useOfferingsCatalogue(): OfferingsCatalogue {
     isPending: offerings.isPending || offers.isPending,
     isError: offerings.isError || offers.isError,
     error: offerings.error ?? offers.error,
+    errorUpdateCount: unansweredFailures(offerings, offers),
     isFetching: offerings.isFetching || offers.isFetching,
     refetch,
   };

@@ -332,9 +332,11 @@ export function usePlanCard(host: PlanCardHost): PlanCard {
   const team = useTeamDirectory();
   // No patient yet: nothing to read.
   const patientId = host.patientId || null;
-  const plan = usePlan(patientId);
+  // The card says a failure in its place.
+  const quiet = { notifyOnError: false };
+  const plan = usePlan(patientId, quiet);
   const ideas = usePlanIdeas(patientId);
-  const offerings = usePlanOfferings({ enabled: patientId !== null });
+  const offerings = usePlanOfferings({ enabled: patientId !== null, ...quiet });
   const purchases = usePatientPurchases(patientId);
   const activity = usePlanActivity(host.contactId ?? null, {
     enabled: access.canCode('contact_activity:read'),

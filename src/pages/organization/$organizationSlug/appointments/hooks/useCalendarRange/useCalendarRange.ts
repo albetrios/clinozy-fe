@@ -42,7 +42,7 @@ export function useCalendarRange(
   doctors: 'picked' | 'every' = 'picked',
 ): CalendarRead {
   const navigation = useAppointmentsNavigation();
-  const { branchIds } = useBranchFilter();
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
   const range = appointmentViewRange(view, navigation.anchor);
   const read = useAppointmentRange(
     appointmentRangeParamsOf(navigation.search, {
@@ -50,7 +50,7 @@ export function useCalendarRange(
       branchIds,
       doctors,
     }),
-    { notifyOnError: false },
+    { notifyOnError: false, enabled: !branchesPending },
   );
   const { failure } = useListLoadError(
     {
@@ -59,6 +59,7 @@ export function useCalendarRange(
       refetch: () => void read.refetch(),
       rows: read.isPlaceholderData ? NO_ROWS : read.data,
       isPending: read.isPending,
+      errorUpdateCount: read.errorUpdateCount,
       isFetching: read.isFetching,
     },
     'appointments',
@@ -66,7 +67,7 @@ export function useCalendarRange(
   return {
     range,
     rows: read.data ?? NO_ROWS,
-    pending: read.isPending,
+    pending: read.isPending && failure === null,
     refreshing: read.isPlaceholderData,
     failure,
   };

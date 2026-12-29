@@ -629,6 +629,15 @@ describe('useUpdateAppointment', () => {
     expect(lastSuccess()).toMatch(/^#2861 moved to Tue.* · confirm request queued$/);
   });
 
+  it('says a visit moved when only its branch changed (bug 30)', async () => {
+    const { result } = renderHook(() => useUpdateAppointment(), { wrapper });
+    vi.mocked(updateAppointment).mockResolvedValueOnce({ ...RIYA, branchId: 'brn_vesu' });
+    await act(() =>
+      result.current.mutateAsync({ appointment: RIYA, fields: { branchId: 'brn_vesu' } }),
+    );
+    expect(lastSuccess()).toMatch(/^#2861 moved to /);
+  });
+
   it('says why a stale save was refused', async () => {
     vi.mocked(updateAppointment).mockRejectedValueOnce(new Error('record_changed'));
     const { result } = renderHook(() => useUpdateAppointment(), { wrapper });

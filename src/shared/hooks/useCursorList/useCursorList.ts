@@ -31,6 +31,8 @@ export interface CursorListResult<T, TPage extends ListPage<T> = ListPage<T>> {
   isError: boolean;
   /** Why the last fetch failed; `null` when it did not. */
   error: Error | null;
+  /** The failures of these params' read so far. */
+  errorUpdateCount: number;
   /** Any fetch in flight (initial load, refetch, or next page). */
   isFetching: boolean;
   /**
@@ -218,6 +220,7 @@ export function useCursorList<T, TPage extends ListPage<T> = ListPage<T>>(args: 
     isSuccess: query.isSuccess,
     isError: query.isError,
     error: query.error,
+    errorUpdateCount: query.errorUpdateCount,
     isFetching: query.isFetching,
     isRefreshing: query.isPlaceholderData,
     hasNextPage: query.hasNextPage,

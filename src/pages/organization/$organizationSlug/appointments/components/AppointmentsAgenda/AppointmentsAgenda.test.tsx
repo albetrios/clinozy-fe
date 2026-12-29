@@ -279,7 +279,9 @@ describe('AppointmentsAgenda — the read (KICKOFF §6.4 Agenda)', () => {
 
   it('says a refused read is not open to the role, with nothing to try again', async () => {
     vi.mocked(listAppointments).mockRejectedValue(
-      new HttpError('HTTP 403', 403, '/api/v1/app/appointments', 'GET', {}),
+      new HttpError('HTTP 403', 403, '/api/v1/app/appointments', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     renderAppointmentsRoutes(PAGE, Agenda);
     const alert = await screen.findByRole('alert');

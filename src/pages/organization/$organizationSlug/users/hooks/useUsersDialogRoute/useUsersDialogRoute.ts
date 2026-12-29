@@ -9,7 +9,7 @@ import {
   organizationUsersRoles,
 } from '@/lib/routes/users-builders.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import type { TeamResult } from '@/shared/hooks/useTeam/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -51,10 +51,7 @@ interface UsersDialogOptions {
 }
 
 /** What the hook reads of the Team — the member is found in it, so its failure is theirs. */
-type TeamState = Pick<
-  TeamResult,
-  'members' | 'isPending' | 'isError' | 'error' | 'isFetching' | 'refetch'
->;
+type TeamState = Pick<TeamResult, 'members' | 'isPending' | 'failure'>;
 
 /**
  * Which drawer the URL opens over the Team — the room's dialog routes render
@@ -109,7 +106,7 @@ export function useUsersDialogRoute(
     : undefined;
   const closingHere = closing === pathname;
   const malformed = membershipId !== undefined && !PUBLIC_ID.test(membershipId);
-  const teamRead = !(team.isPending || team.isError);
+  const teamRead = !(team.isPending || team.failure);
   const missing =
     membershipId !== undefined && (malformed || teamRead) && !member && !closingHere;
 
@@ -137,20 +134,10 @@ export function useUsersDialogRoute(
       membershipId,
       missing,
       member,
-      failure: member ? null : teamFailureOf(team),
+      failure: member ? null : team.failure,
     }),
     close,
   };
-}
-
-/** Why the Team could not be read — null for one that was. */
-function teamFailureOf(team: TeamState): LoadFailure | null {
-  if (!team.isError) return null;
-  return loadFailureOf({
-    error: team.error,
-    onRetry: team.refetch,
-    isRetrying: team.isFetching,
-  });
 }
 
 /** The drawer the URL opens — none while the room is closing it, as the route catches up. */

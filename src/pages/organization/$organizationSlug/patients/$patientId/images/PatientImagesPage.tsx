@@ -184,7 +184,7 @@ function PhotosBody({
   const { day: dayLabel } = useAppClock();
   const links = usePhotoLinks();
   const onLinkFailed = useFreshPhotoLinks(usePatientFileContext().patientId);
-  if (read.isPending) return <PhotosSkeleton />;
+  if (read.isPending && !failure) return <PhotosSkeleton />;
   if (read.photos.length === 0) {
     if (failure) return <RetryError {...failure} />;
     if (upload) {

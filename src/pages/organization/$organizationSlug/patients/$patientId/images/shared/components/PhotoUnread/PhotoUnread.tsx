@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { isNotFound } from '@/shared/errors/HttpError.ts';
-import { loadFailureOf } from '@/shared/errors/load-failure.ts';
+import { queryFailure } from '@/shared/errors/load-failure.ts';
 import type { usePatientPhoto } from '@/shared/hooks/usePatientPhotos/index.ts';
 
 import {
@@ -28,7 +28,8 @@ export interface PhotoUnreadProps {
 export function PhotoUnread({ read, title, testId, onClose }: PhotoUnreadProps) {
   const { t } = useTranslation(PATIENT_PHOTOS_NS);
   const record = t(PATIENT_PHOTOS_KEYS.viewer.notFoundRecord);
-  if (read.data || read.errorUpdateCount === 0 || isNotFound(read.error)) return null;
+  const failure = queryFailure(read);
+  if (!failure || isNotFound(read.error)) return null;
   return (
     <RecordDrawerPending
       open
@@ -36,15 +37,7 @@ export function PhotoUnread({ read, title, testId, onClose }: PhotoUnreadProps) 
       title={title ?? record}
       recordLabel={record}
       content={{ fieldCount: 6 }}
-      failure={
-        read.isError
-          ? loadFailureOf({
-              error: read.error,
-              onRetry: () => void read.refetch(),
-              isRetrying: read.isFetching,
-            })
-          : null
-      }
+      failure={failure}
       testId={testId}
     />
   );

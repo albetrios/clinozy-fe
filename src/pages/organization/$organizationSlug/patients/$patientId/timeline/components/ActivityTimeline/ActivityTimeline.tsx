@@ -311,7 +311,9 @@ export function ActivityTimeline() {
           controls={rows.length > 0 ? listId : undefined}
         />
       </div>
-      {stream.isPending && file ? <SkeletonRows rows={3} label={t(K.title)} /> : null}
+      {stream.isPending && !failure && file ? (
+        <SkeletonRows rows={3} label={t(K.title)} />
+      ) : null}
       {failure ? <RetryError {...failure} /> : null}
       {rows.length > 0 ? (
         <div

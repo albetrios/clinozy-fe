@@ -19,16 +19,18 @@ export function FieldFailure({ failure, message, testId }: FieldFailureProps) {
   const { t } = useTranslation(APP_NS);
   return (
     <span role="alert" className="flex flex-wrap items-center gap-2" data-testid={testId}>
-      <span className="text-caption text-destructive">
+      {/* Out while it is read again, so a second failure is announced too. */}
+      <span className="text-caption text-destructive" key={String(failure.isRetrying)}>
         {failure.onRetry ? message : failure.message}
       </span>
       {failure.onRetry ? (
         <button
           type="button"
-          onClick={failure.onRetry}
-          disabled={failure.isRetrying}
+          // `aria-disabled`, not `disabled`: a disabled button drops the focus.
+          onClick={failure.isRetrying ? undefined : failure.onRetry}
+          aria-disabled={failure.isRetrying || undefined}
           data-testid={`${testId}-retry`}
-          className="text-caption text-foreground font-medium underline underline-offset-2 disabled:opacity-50"
+          className="text-caption text-foreground font-medium underline underline-offset-2 aria-disabled:opacity-50"
         >
           {t(APP_KEYS.lists.retry)}
         </button>

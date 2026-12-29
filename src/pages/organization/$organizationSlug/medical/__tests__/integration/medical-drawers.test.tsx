@@ -697,7 +697,11 @@ describe('Medical — a record that cannot be read', () => {
   /** A read that answers `status` until the server is `back` — the hook asks three times. */
   function failing(read: (id: string) => Promise<unknown>, status: number) {
     const answer = vi.mocked(read).getMockImplementation();
-    vi.mocked(read).mockRejectedValue(new HttpError('down', status, '/app', 'GET', {}));
+    vi.mocked(read).mockRejectedValue(
+      new HttpError('down', status, '/app', 'GET', {
+        error: { reason: status === 403 ? 'missing_permission' : undefined },
+      }),
+    );
     return { back: () => vi.mocked(read).mockImplementation(answer ?? vi.fn()) };
   }
 

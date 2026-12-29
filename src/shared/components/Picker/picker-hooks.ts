@@ -101,6 +101,8 @@ export function usePickerSource<T>(
     queryFn: (after) =>
       loadOptions ? loadOptions(debounced, after) : Promise.resolve(EMPTY_PAGE),
     enabled: open && remote,
+    // The open list says it, with "Try again".
+    notifyOnError: false,
   });
   const remoteOptions = useMemo(() => dedupeByKey(pages.rows), [pages.rows]);
 

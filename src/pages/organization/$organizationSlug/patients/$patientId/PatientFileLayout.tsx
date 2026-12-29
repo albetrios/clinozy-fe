@@ -86,6 +86,7 @@ function useFileLoadFailure(
       isError: query.isError && !missing,
       error: query.error,
       isPending: query.isPending,
+      errorUpdateCount: missing ? 0 : query.errorUpdateCount,
       isFetching: query.isFetching,
       refetch: query.refetch,
     },

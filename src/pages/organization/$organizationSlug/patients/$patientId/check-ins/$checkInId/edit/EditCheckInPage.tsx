@@ -7,6 +7,7 @@ import { feedbackQueryKeys, fetchCheckIn } from '@/shared/api/app/feedback-api.t
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { PATIENT_FILE_SECTION_PAGES } from '../../../patient-id.sections.ts';
@@ -17,7 +18,6 @@ import {
   CheckInDrawer,
 } from '../../../shared/components/CheckInDrawer/index.ts';
 import { usePatientFileDialog } from '../../../shared/hooks/usePatientFileDialog/index.ts';
-import { usePatientFileRecord } from '../../../shared/hooks/usePatientFileRecord/index.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 
 /**
@@ -37,7 +37,7 @@ export function EditCheckInPage() {
   const canEdit = access.isResolved ? access.can('patients', 'edit') : undefined;
   const { behind, back } = usePatientFileDialog({ canOpen: canEdit });
   const organizationId = useOrganizationStore((state) => state.organizationId);
-  const { record, isUnread, failure } = usePatientFileRecord({
+  const { record, failure } = useDialogRouteRecord({
     id: checkInId,
     queryKey: (id) => feedbackQueryKeys.checkIn(organizationId, id),
     fetchRecord: (id) => fetchCheckIn(patientId, id),
@@ -50,7 +50,7 @@ export function EditCheckInPage() {
   return (
     <>
       <Section />
-      {canEdit && isUnread ? (
+      {canEdit && failure ? (
         <RecordDrawerPending
           open
           onClose={back}

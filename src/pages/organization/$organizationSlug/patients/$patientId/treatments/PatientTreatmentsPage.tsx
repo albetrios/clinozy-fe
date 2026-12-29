@@ -350,7 +350,7 @@ export function PatientTreatmentsPage() {
   return (
     <>
       <TreatmentsTable {...access} />
-      {route.isUnread ? (
+      {route.failure ? (
         <TreatmentDrawerPending editing onClose={route.close} failure={route.failure} />
       ) : null}
       {appAccess.isResolved && (route.mode === 'create' || editing) ? (

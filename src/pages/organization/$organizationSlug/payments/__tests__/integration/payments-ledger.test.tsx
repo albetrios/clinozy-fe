@@ -308,7 +308,9 @@ describe('the Payments ledger on clinozy-be (KICKOFF §6.9)', () => {
 
   it('says a refused ledger is not open to the member’s role, with no button', async () => {
     vi.mocked(listLedger).mockRejectedValueOnce(
-      new HttpError('Forbidden', 403, '/app/payments', 'GET', {}),
+      new HttpError('Forbidden', 403, '/app/payments', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     open();
     const failure = await screen.findByTestId('retry-error');

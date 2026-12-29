@@ -41,7 +41,9 @@ describe('useSectionFailure', () => {
   });
 
   it('says a refused read is not open to the role, with nothing to try again', () => {
-    const error = new HttpError('HTTP 403', 403, '/api/v1/app/appointments', 'GET', {});
+    const error = new HttpError('HTTP 403', 403, '/api/v1/app/appointments', 'GET', {
+      error: { reason: 'missing_permission' },
+    });
     const { result } = renderHook(() =>
       useSectionFailure({ ...failed, error }, { hasRows: false, listId: LIST }),
     );

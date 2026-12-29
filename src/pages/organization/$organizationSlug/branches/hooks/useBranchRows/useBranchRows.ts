@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import type { AppBranch } from '@/shared/api/app/branches-contracts.ts';
 import { branchListKey, fetchBranches } from '@/shared/api/app/branches-manage-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
+import { unansweredFailures } from '@/shared/errors/load-failure.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useTeam } from '@/shared/hooks/useTeam/index.ts';
 
@@ -69,6 +70,7 @@ export interface BranchRowsResult {
   isPending: boolean;
   isError: boolean;
   error: Error | null;
+  errorUpdateCount: number;
   isFetching: boolean;
   refetch: () => void;
 }
@@ -89,7 +91,7 @@ export function useBranchRows(): BranchRowsResult {
     notifyOnError: false,
   });
   const team = useTeam();
-  const teamMissing = team.isError && team.members.length === 0;
+  const teamMissing = team.failure !== null;
   const rows = useMemo(
     () =>
       teamMissing
@@ -109,6 +111,7 @@ export function useBranchRows(): BranchRowsResult {
     isPending: list.isPending || (team.isPending && team.members.length === 0),
     isError: list.isError || team.isError,
     error: list.error ?? team.error,
+    errorUpdateCount: unansweredFailures(list, team),
     isFetching: list.isFetching || team.isFetching,
     refetch,
   };

@@ -64,6 +64,7 @@ import {
   type OfferingsCatalogue,
   useOfferingsCatalogue,
 } from './shared/hooks/useOfferingsCatalogue/index.ts';
+import { openApplied } from './shared/offerings-filters.ts';
 
 /** The exported file's name. */
 const EXPORT_FILE_NAME = 'offerings.csv';
@@ -177,7 +178,12 @@ function useOfferingRows(catalogue: OfferingsCatalogue) {
   );
   const filters = useRoomFilters(fields);
   const rows = sortOfferingRows(
-    filterOfferingRows(searched, filters.applied, search.created, today),
+    filterOfferingRows(
+      searched,
+      openApplied(filters.applied, branches),
+      search.created,
+      today,
+    ),
     search.sort,
   );
   return { search, fields, filters, rows };
@@ -274,7 +280,7 @@ export function OfferingsPage() {
   const [deleting, setDeleting] = useState<CatalogueDeleteTarget | null>(null);
 
   const canCreate = access.canCode(OFFERING_CODES.create);
-  const loading = catalogue.isPending && catalogue.offerings.length === 0;
+  const loading = catalogue.isPending && !failure && catalogue.offerings.length === 0;
 
   // The drawers open over the list with its search, filters and sort kept.
   const openCreate = () =>

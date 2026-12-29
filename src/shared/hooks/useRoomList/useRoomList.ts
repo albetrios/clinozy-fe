@@ -40,6 +40,8 @@ export function useRoomList<T>(
   if (!(list.isPending || list.isRefreshing) && settledFilterKey !== filterKey) {
     setSettledFilterKey(filterKey);
   }
-  const loading = list.isPending || (list.isRefreshing && settledFilterKey !== filterKey);
+  const loading =
+    failure === null &&
+    (list.isPending || (list.isRefreshing && settledFilterKey !== filterKey));
   return { rows, loading, failure };
 }

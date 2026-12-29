@@ -1,13 +1,16 @@
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import {
+  hasFailed,
+  type LoadFailure,
+  loadFailureOf,
+  type ReadProgress,
+} from '@/shared/errors/load-failure.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 
 /** What the hook reads of a section's or a card's read — a query's or a list's own names. */
-interface SectionRead {
-  isError: boolean;
-  /** Why it failed; a list that does not hand it over reads as any failure. */
-  error?: unknown;
-  isPending: boolean;
-  isFetching?: boolean;
+interface SectionRead extends ReadProgress {
+  /** Why it failed. */
+  error: unknown;
+  isFetching: boolean;
   refetch: () => unknown;
 }
 
@@ -27,7 +30,7 @@ export function useSectionFailure(
   read: SectionRead,
   { hasRows, listId }: { hasRows: boolean; listId: string },
 ): LoadFailure | null {
-  const { isError, error, isPending, isFetching = false } = read;
+  const { isError, error, isPending, isFetching, errorUpdateCount } = read;
   const onRetry = () => void read.refetch();
   useListLoadError(
     {
@@ -36,11 +39,12 @@ export function useSectionFailure(
       refetch: onRetry,
       rows: hasRows ? ON_SCREEN : undefined,
       isPending,
+      errorUpdateCount: hasRows ? errorUpdateCount : 0,
       isFetching,
     },
     listId,
   );
-  return isError && !hasRows
+  return hasFailed(read) && !hasRows
     ? loadFailureOf({ error, onRetry, isRetrying: isFetching })
     : null;
 }

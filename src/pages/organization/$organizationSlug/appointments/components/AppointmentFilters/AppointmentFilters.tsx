@@ -107,7 +107,7 @@ export interface AppointmentFiltersProps {
 export function AppointmentFilters({ view, className }: AppointmentFiltersProps) {
   const { t } = useTranslation([APPOINTMENTS_NS, ROOM_TOOLBAR_NS, APP_NS]);
   const navigation = useAppointmentsNavigation();
-  const { branchIds } = useBranchFilter();
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
   const ids = roomToolbarTestIds('appointments');
   const applied = appliedFilters(navigation.search);
   const count = countFilters(applied, view);
@@ -178,7 +178,7 @@ export function AppointmentFilters({ view, className }: AppointmentFiltersProps)
           <FiltersCalendar
             value={pending.date}
             onChange={(date) => setPending((current) => ({ ...current, date }))}
-            branchIds={branchIds}
+            branchIds={branchesPending ? null : branchIds}
           />
           <div className="flex min-w-0 flex-col gap-3.5">
             <Section label={t(keys.appointedTo)}>

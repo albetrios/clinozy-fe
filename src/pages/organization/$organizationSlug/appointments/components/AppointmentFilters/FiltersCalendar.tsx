@@ -45,8 +45,8 @@ export interface FiltersCalendarProps {
   /** The day picked, pending until "Apply filter"; `undefined` is "Upcoming". */
   value: string | undefined;
   onChange: (date: string | undefined) => void;
-  /** The header branch picker's branches (empty = all). */
-  branchIds: readonly string[];
+  /** The header branch picker's branches (empty = all); null until they are known. */
+  branchIds: readonly string[] | null;
 }
 
 /**
@@ -64,7 +64,7 @@ export function FiltersCalendar({ value, onChange, branchIds }: FiltersCalendarP
   const today = appToday();
   const [month, setMonth] = useState(() => civilMonthStart(value ?? today));
   const counts = useAppointmentDayCounts(
-    {
+    branchIds && {
       from: month,
       to: addCivilDays(shiftAnchor(month, 'month', 1), -1),
       branchIds,

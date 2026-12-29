@@ -329,8 +329,8 @@ export function WorkQueue({
         </fieldset>
       </div>
       <div className="flex flex-col gap-2 px-3 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto">
-        {failure && !loading ? <RetryError {...failure} /> : null}
-        {loading
+        {failure ? <RetryError {...failure} /> : null}
+        {loading && !failure
           ? SKELETON_CARDS.map((key) => <QueueCardSkeleton key={key} />)
           : entries.map((entry) => (
               <QueueCard

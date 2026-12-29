@@ -95,8 +95,9 @@ export const queryClient = new QueryClient({
       staleTime: HTTP.STALE_TIME,
       retry: (failureCount, error) => {
         // The fetch client has the one retry budget (`nextRetryDelay`): an error it answers —
-        // a 5xx or a dropped connection it asked again for, a 401 it refreshed, a refusal
-        // that would only repeat — is final. Asking again here multiplied the two (twelve
+        // a 5xx or a dropped connection it asked again for, a 401 whose refresh was refused or
+        // got no answer, a refusal that would only repeat — is final. A read sent as a POST,
+        // which it never repeats, sets a `retry` of its own (`useInvoicePreview`). Asking again here multiplied the two (twelve
         // requests, ~27 s) while the screen still looked like it was loading (bug 75).
         if (isHttpError(error)) return false;
         return failureCount < 2;

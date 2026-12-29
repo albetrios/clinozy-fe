@@ -15,6 +15,7 @@ import {
   teamMemberMatchesSearch,
 } from '@/shared/api/app/users-api.ts';
 import type { TeamMember, TeamSortKey } from '@/shared/api/app/users-contracts.ts';
+import { openBranchPicks } from '@/shared/app/app-branch.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import { DataTable } from '@/shared/components/DataTable/index.ts';
 import type { DataTableBulkAction } from '@/shared/components/DataTableBulkBar/index.ts';
@@ -131,7 +132,8 @@ function useTeamRows(
   team: TeamResult,
   search: UsersSearch,
   roles: RoleDirectory,
-): { rows: TeamMember[]; failure: LoadFailure | null } {
+  openBranches: readonly BranchOption[],
+): { rows: TeamMember[]; failure: LoadFailure | null; loading: boolean } {
   const { rows: members, failure } = useListLoadError(
     { ...team, rows: team.members },
     TEAM_TABLE_ID,
@@ -145,7 +147,10 @@ function useTeamRows(
           member,
           {
             role: search.role,
-            branch: search.branch,
+            branch: openBranchPicks(
+              openBranches.map((branch) => branch.id),
+              search.branch,
+            ),
             status: search.status,
             created: search.created,
           },
@@ -155,8 +160,9 @@ function useTeamRows(
     if (!search.sort) return filtered;
     const [column, order] = search.sort.split(':') as [TeamSortColumn, 'asc' | 'desc'];
     return [...filtered].sort(compareTeamMembers(SORT_KEY[column], order, roles.label));
-  }, [members, search, roles.label]);
-  return { rows, failure };
+  }, [members, search, roles.label, openBranches]);
+  const loading = team.isPending && !failure && team.members.length === 0;
+  return { rows, failure, loading };
 }
 
 /**
@@ -248,7 +254,7 @@ export function UsersPage() {
   const filterFields = teamFilterFields(roles, openBranches, isMultiBranch);
   const filters = useRoomFilters(filterFields);
   const filterCopy = useTeamFilterCopy(roles, openBranches);
-  const { rows, failure } = useTeamRows(team, search, roles);
+  const { rows, failure, loading } = useTeamRows(team, search, roles, openBranches);
   const [deleting, setDeleting] = useState<UserDeleteTarget | null>(null);
   const [leaving, setLeaving] = useState<TeamMember | null>(null);
   const { dialog, close } = useUsersDialogRoute(team, {
@@ -258,7 +264,6 @@ export function UsersPage() {
     role: search.role,
   });
   const editing = dialog.kind === 'edit' ? dialog : undefined;
-  const loading = team.isPending && team.members.length === 0;
 
   const openEdit = (member: TeamMember) =>
     void navigate({

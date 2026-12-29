@@ -66,6 +66,22 @@ describe('useBranchFilter (bug 29)', () => {
     expect(result.current.branchIds).toEqual([]);
   });
 
+  it('is pending until the open branches answer: the saved choice may name a closed one', async () => {
+    let answer: (branches: branchesApi.BranchOption[]) => void = () => {};
+    open.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    saved.mockResolvedValue({
+      ...preferencesApi.DEFAULT_APP_PREFERENCES,
+      branchFilter: [ADAJAN],
+    });
+    const { result } = renderHook(() => useBranchFilter(), { wrapper });
+    await waitFor(() => expect(result.current.branchIds).toEqual([ADAJAN]));
+    expect(result.current.isPending).toBe(true);
+    act(() => answer([VESU, KATARGAM].map(branch)));
+    await waitFor(() =>
+      expect(result.current).toEqual({ branchIds: [], isPending: false }),
+    );
+  });
+
   it('follows a branch that closes while the room is open', async () => {
     const { result } = await filterOf([VESU, ADAJAN], [ADAJAN]);
     expect(result.current.branchIds).toEqual([ADAJAN]);

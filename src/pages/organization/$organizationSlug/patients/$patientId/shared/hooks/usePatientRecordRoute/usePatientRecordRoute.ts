@@ -6,9 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
-
-import { usePatientFileRecord } from '../usePatientFileRecord/index.ts';
 
 /** The sections whose records open as URL-driven dialogs over them (`S:35–43`). */
 export type PatientRecordSection = 'prescriptions' | 'treatments' | 'reports';
@@ -21,9 +20,7 @@ export interface PatientRecordRoute<T> {
   mode: PatientRecordMode;
   /** The record of a view or an edit, once loaded. */
   record: T | undefined;
-  /** The record's read has failed: the section opens the drawer to say so (`usePatientFileRecord`). */
-  isUnread: boolean;
-  /** Why, and "Try again"; null while it is read again. */
+  /** The record's read has failed: the section opens the drawer to say why, with "Try again". */
   failure: LoadFailure | null;
   /** Back to the section, in place of the dialog's URL. */
   close: () => void;
@@ -73,7 +70,7 @@ export function usePatientRecordRoute<T>({
     });
   }, [navigate, organizationSlug, patientId, section]);
 
-  const record = usePatientFileRecord({
+  const record = useDialogRouteRecord({
     id,
     queryKey,
     fetchRecord,
@@ -99,7 +96,6 @@ export function usePatientRecordRoute<T>({
   return {
     mode: refused ? 'none' : mode,
     record: record.record,
-    isUnread: record.isUnread,
     failure: record.failure,
     close,
   };

@@ -339,7 +339,9 @@ describe('the Offerings tab on clinozy-be (KICKOFF §6.11)', () => {
 
   it('says a refused read is not open to the role, with nothing to try again', async () => {
     vi.mocked(fetchAllOfferings).mockRejectedValueOnce(
-      new HttpError('HTTP 403', 403, '/api/v1/app/offerings', 'GET', {}),
+      new HttpError('HTTP 403', 403, '/api/v1/app/offerings', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     renderOfferingsRoutes(OFFERINGS_URL);
     const alert = await screen.findByRole('alert');

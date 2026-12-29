@@ -1,5 +1,5 @@
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { organizationLeads } from '@/lib/routes/leads-builders.ts';
@@ -28,8 +28,6 @@ export type LeadsDialogRoute =
       isPending: boolean;
       /** The lead could not be read: the drawer shows it in place, with "Try again". */
       failure: LoadFailure | null;
-      /** This lead's read has failed: its drawer is on screen, and stays while it is read again. */
-      hasFailed: boolean;
     };
 
 const CREATE_PATH = /\/leads\/create\/?$/;
@@ -67,9 +65,6 @@ export function useLeadsDialogRoute(): LeadsDialogRoute {
     onMissing: backToList,
   });
 
-  const [failedId, setFailedId] = useState<string | null>(null);
-  if (drawer.failure && leadId !== undefined && failedId !== leadId) setFailedId(leadId);
-
   if (leadId !== undefined) {
     return drawer.isOpen
       ? {
@@ -78,7 +73,6 @@ export function useLeadsDialogRoute(): LeadsDialogRoute {
           lead: drawer.record,
           isPending: drawer.isPending,
           failure: drawer.failure,
-          hasFailed: drawer.failure !== null || failedId === leadId,
         }
       : { kind: 'none' };
   }

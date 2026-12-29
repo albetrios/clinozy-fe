@@ -159,7 +159,7 @@ export function PatientReportsPage() {
           onClose={route.close}
         />
       ) : null}
-      {route.isUnread ? (
+      {route.failure ? (
         <RecordDrawerPending
           open
           onClose={route.close}

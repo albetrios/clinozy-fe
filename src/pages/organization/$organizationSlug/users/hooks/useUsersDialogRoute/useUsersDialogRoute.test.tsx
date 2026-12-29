@@ -93,7 +93,11 @@ describe('useUsersDialogRoute (KICKOFF §4, D24)', () => {
   it('never calls a member missing from a Team that could not be read', async () => {
     const { router } = renderUsersRoutes(
       '/organization/acme/users/mem_reenal000000000000000/edit',
-      probe({ isError: true, error: new Error('connection dropped') }),
+      probe({
+        isError: true,
+        error: new Error('connection dropped'),
+        failure: { message: 'Could not load data.', onRetry: () => {} },
+      }),
     );
     expect(await screen.findByRole('status')).toHaveTextContent(
       'edit:Could not load data.',

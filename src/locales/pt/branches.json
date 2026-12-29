@@ -120,7 +120,7 @@
       "mainOn": "Principal · sede",
       "mainOff": "Não é a unidade principal",
       "openOn": "Aberta · aparece nas listas",
-      "openOff": "Fechada · não aparece nas listas"
+      "openOff": "Fechada · fora das opções de escolha"
     },
     "nobody": "Ninguém",
     "you": "{{name}} (você)",
@@ -213,7 +213,7 @@
       "removed": "Removido: {{name}}",
       "loadFailed": "Não foi possível carregar as salas, as máquinas e os feriados",
       "unfinished": "Conclua ou apague o que digitou em Locais e dias",
-      "notAdded": "{{name}} salva · o que você digitou em Locais e dias não foi adicionado"
+      "notAdded": "{{name}} salva · confira o que ainda está escrito em “Locais e dias”"
     }
   }
 }

@@ -16,7 +16,7 @@ The room reads clinozy-be (L-60, D150): `GET /app/leads` and its writes, the per
 The toolbar (`RoomToolbar`, layout `leads`) over the shared `DataTable`:
 
 - **Views** Mine · Unreplied · All — Mine first and the default (kept out of the URL).
-  Mine is `owner_membership_id=<my membership>` (`useMyMembershipId`), Unreplied adds
+  Mine is `owner_membership_id=<my membership>` (`useMyMembership`), Unreplied adds
   `is_awaiting_reply=true` — the person's last message is newer than ours — with its count
   chip; both wait for the membership, and a caller off the team has none.
 - **Search** a name, a number's digits, `#ID` or `C-12345`; **Filters** Status (one) ·

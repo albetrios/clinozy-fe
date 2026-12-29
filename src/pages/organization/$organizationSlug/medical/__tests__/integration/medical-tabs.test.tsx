@@ -145,7 +145,10 @@ async function openTab(tab: MedicalTestTab, query = '') {
 /** A 503 as clinozy-be answers a read it cannot serve. */
 const unavailable = (path: string) => new HttpError('down', 503, path, 'GET', {});
 /** A 403 as clinozy-be refuses a read the member's role does not open. */
-const refused = (path: string) => new HttpError('Forbidden', 403, path, 'GET', {});
+const refused = (path: string) =>
+  new HttpError('Forbidden', 403, path, 'GET', {
+    error: { reason: 'missing_permission' },
+  });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });

@@ -11,7 +11,7 @@ import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -417,15 +417,7 @@ export function StockCheckDrawer({
       onClose={onClose}
       items={read.data ?? []}
       catalogue={catalogueState(read.data)}
-      failure={
-        read.isError && read.data === undefined
-          ? loadFailureOf({
-              error: read.error,
-              onRetry: () => void read.refetch(),
-              isRetrying: read.isFetching,
-            })
-          : null
-      }
+      failure={queryFailure(read)}
       testId={testId}
     />
   );

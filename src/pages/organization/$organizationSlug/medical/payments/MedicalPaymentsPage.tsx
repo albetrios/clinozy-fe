@@ -170,7 +170,7 @@ export function MedicalPaymentsPage() {
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const search = validateMedicalPaymentsSearch(useSearch({ strict: false }));
-  const { branchIds } = useBranchFilter();
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
   const access = useAppAccess();
   const filters = useRoomFilters(MEDICAL_LEDGER_FILTER_FIELDS);
   const filterCopy = useFilterCopy();
@@ -178,7 +178,7 @@ export function MedicalPaymentsPage() {
   const [reversing, setReversing] = useState<LedgerRow | null>(null);
 
   const params = ledgerParamsOf(search, branchIds);
-  const list = useStoreLedger(params);
+  const list = useStoreLedger(params, !branchesPending);
   const { rows, loading, failure } = useRoomList(
     list,
     TABLE_ID,

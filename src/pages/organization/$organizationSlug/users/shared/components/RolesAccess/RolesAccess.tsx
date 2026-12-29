@@ -8,7 +8,7 @@ import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDeferredRowRemoval } from '@/shared/hooks/useDeferredRowRemoval/index.ts';
 import {
@@ -112,16 +112,7 @@ function useRoleAdmin(role: RoleSummary | null, directory: RoleDirectory) {
 function useRolesFailure(): LoadFailure | null {
   const roles = usePlatformRoles();
   const team = useTeam();
-  if (roles.isError && roles.roles.length === 0) {
-    return loadFailureOf({ error: roles.error, onRetry: roles.refetch });
-  }
-  return team.isError && team.members.length === 0
-    ? loadFailureOf({
-        error: team.error,
-        onRetry: team.refetch,
-        isRetrying: team.isFetching,
-      })
-    : null;
+  return roles.failure ?? team.failure;
 }
 
 /** Everything the Roles page shows for the URL's role. */

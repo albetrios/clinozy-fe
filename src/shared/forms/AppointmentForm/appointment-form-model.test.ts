@@ -396,6 +396,26 @@ describe('what the form derives', () => {
     });
   });
 
+  it('keeps the slot picked at another branch or doctor, whoever moves the visit meanwhile', () => {
+    const before = draftOf(peel);
+    const later = draftOf({ ...peel, startTime: '15:00' });
+    for (const edit of [
+      { branchId: 'brn_vesu00000000000000000' },
+      { doctorId: DOCTOR_ARJUN.id },
+    ]) {
+      // The same hour, picked again there: an edit, not the old slot.
+      expect(rebaseDraft({ ...before, ...edit }, before, later)).toMatchObject({
+        ...edit,
+        time: '11:00',
+      });
+    }
+    expect(rebaseDraft({ ...before, reason: 'Cheeks' }, before, later).time).toBe(
+      '15:00',
+    );
+    const moved = draftOf({ ...peel, branchId: 'brn_vesu00000000000000000' });
+    expect(rebaseDraft(before, before, moved).branchId).toBe('brn_vesu00000000000000000');
+  });
+
   it('keeps Confirmed picked after a move once the move itself is saved (bugs 32, 73)', () => {
     const previous = draftOf(peel);
     const slot = { date: '2026-10-06', time: '16:00' };

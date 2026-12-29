@@ -96,6 +96,7 @@ function AgendaBody({
   failure: LoadFailure | null;
 }) {
   const { t } = useTranslation(APPOINTMENTS_NS);
+  if (failure) return <RetryError {...failure} />;
   if (loading) {
     return (
       <SkeletonRows
@@ -106,7 +107,7 @@ function AgendaBody({
       />
     );
   }
-  return failure ? <RetryError {...failure} /> : <AgendaEmpty />;
+  return <AgendaEmpty />;
 }
 
 /**
@@ -149,12 +150,15 @@ export function AppointmentsAgenda() {
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const slotLabel = useAppointmentSlotLabel();
-  const { branchIds } = useBranchFilter();
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
   const team = useTeamDirectory();
   const [statusTarget, setStatusTarget] = useState<AgendaStatusTarget | null>(null);
 
   const params = appointmentListParamsOf(navigation.search, branchIds);
-  const list = useAppointmentList(params, { notifyOnError: false });
+  const list = useAppointmentList(params, {
+    notifyOnError: false,
+    enabled: !branchesPending,
+  });
   const { rows, failure } = useListLoadError(list, TABLE_ID);
   // Each day header counts the whole day from the server, over the days loaded
   // (or the one day picked) — within the branches and the doctor; the status,
@@ -166,7 +170,7 @@ export function AppointmentsAgenda() {
       doctorId: params.doctorId,
       branchIds: params.branchIds,
     },
-    { notifyOnError: false },
+    { notifyOnError: false, enabled: !branchesPending },
   );
   const countsOf = new Map(
     groupAppointmentsByDay(rows, counts.data).map((group) => [group.date, group.counts]),

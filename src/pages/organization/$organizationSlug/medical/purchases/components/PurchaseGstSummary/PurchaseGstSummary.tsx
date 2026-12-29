@@ -6,10 +6,11 @@ import { appToday } from '@/shared/api/app/app-time.ts';
 import { PickerSheet } from '@/shared/components/Picker/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { RoomViewAction } from '@/shared/components/RoomToolbar/index.ts';
+import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { Input } from '@/shared/components/ui/input.tsx';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
-import { loadFailureOf } from '@/shared/errors/load-failure.ts';
+import { queryFailure } from '@/shared/errors/load-failure.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { Download, Receipt } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -132,15 +133,12 @@ function SummaryBody({ month, canExport }: { month: string; canExport: boolean }
   const read = usePurchaseGstSummary(month);
   const summary = read.data;
   if (!summary) {
-    if (!read.isError) return null;
+    const failure = queryFailure(read);
+    if (failure) return <RetryError {...failure} />;
     return (
-      <RetryError
-        {...loadFailureOf({
-          error: read.error,
-          onRetry: () => void read.refetch(),
-          isRetrying: read.isFetching,
-        })}
-      />
+      <div className="p-3.5">
+        <SkeletonRows rows={4} label={t(K.title)} />
+      </div>
     );
   }
   if (summary.totals.lines === 0) {

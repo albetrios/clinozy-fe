@@ -64,6 +64,8 @@ export function useMedicineCatalogue({ enabled = true }: { enabled?: boolean } =
   return useAppQuery({
     queryKey: medicineQueryKeys.catalogue(organizationId),
     queryFn: () => fetchAllMedicines(),
+    // Its pickers and drawers say it in place.
+    notifyOnError: false,
     enabled: enabled && organizationId !== null,
   });
 }

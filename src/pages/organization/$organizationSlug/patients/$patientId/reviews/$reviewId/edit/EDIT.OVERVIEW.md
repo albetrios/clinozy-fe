@@ -7,7 +7,7 @@ names none, as the schema has it — taken from the file's sections module
 review drawer, prefilled, over it (`../../../shared/components/ReviewDrawer/`) — it keeps the
 record's visit and day. An id that names no review goes back with "Review not found · it may
 have been deleted"; one that cannot be read says why in the drawer, with "Try again"
-(`usePatientFileRecord`).
+(`useDialogRouteRecord`).
 
 Data: clinozy-be — the record is `GET /app/patients/{patient_id}/reviews/{patient_review_id}`
 (`fetchReview`, `@/shared/api/app/feedback-api.ts`; `patient:read`), the save a `PATCH` with

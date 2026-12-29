@@ -176,7 +176,7 @@ describe('useCalendarRange', () => {
       () => <Probe doctors="picked" />,
     );
     await waitFor(() =>
-      expect(screen.getByTestId('read')).toHaveTextContent('2026-10-03'),
+      expect(screen.getByTestId('read')).toHaveTextContent('"dates":["2026-10-03"]'),
     );
     vi.mocked(fetchAppointmentRange).mockRejectedValueOnce(
       new Error('connection dropped'),

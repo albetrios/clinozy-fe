@@ -51,7 +51,7 @@ import { usePrescriptionsTable } from './hooks/usePrescriptionsTable/index.ts';
 import { RX_KEYS, RX_NS, RX_TEST_IDS } from './prescriptions.constants.ts';
 import { manifest } from './prescriptions.manifest.ts';
 
-/** The print preview, once the sheet's patient, doctor, clinic and branch are read. */
+/** The print preview, once the sheet's patient, doctor, clinic and branch are read — or why not. */
 function RxPreview({
   prescription,
   onClose,
@@ -59,7 +59,8 @@ function RxPreview({
   prescription: PrescriptionRecord;
   onClose: () => void;
 }) {
-  const sheet = useRxSheet(prescription);
+  const { sheet, failure } = useRxSheet(prescription);
+  if (failure) return <RxDrawerUnread mode="view" failure={failure} onClose={onClose} />;
   if (!sheet) return null;
   return <RxPrintPreview prescription={prescription} sheet={sheet} onClose={onClose} />;
 }
@@ -271,7 +272,7 @@ export function PatientPrescriptionsPage() {
           onClose={route.close}
         />
       ) : null}
-      {route.isUnread ? (
+      {route.failure ? (
         <RxDrawerUnread
           mode={route.mode === 'edit' ? 'edit' : 'view'}
           failure={route.failure}

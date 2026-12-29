@@ -65,14 +65,14 @@ The brief's acceptance criteria on the running app at 375 and 1440 px, colocated
 
 ## 9. The route — the ordered ledger
 
-| #   | Work item                                    | Kind       | Depends on      | Skill/driver                            | Acceptance                   | Assignee | Status  |
-| --- | -------------------------------------------- | ---------- | --------------- | --------------------------------------- | ---------------------------- | -------- | ------- |
-| 1   | Bug 29: every list reads the open choice     | structural | clinozy-be 4    | fe-code-structure, fe-test-generation   | A-1                          | Claude   | pending |
-| 2   | Bugs 75 and 97: a failed list says so, truly | structural | —               | fe-http-forms-errors, fe-i18n-constants | A-7, A-11                    | Claude   | pending |
-| 3   | Bug 83: a record that cannot be opened       | structural | —               | fe-http-forms-errors                    | A-8                          | Claude   | pending |
-| 4   | Bug 35: one save for a branch and its team   | structural | clinozy-be 1    | fe-http-forms-errors                    | A-6                          | Claude   | pending |
-| 5   | Bug 30: the refusal at Status                | structural | clinozy-be 2, 4 | fe-http-forms-errors, fe-i18n-constants | A-3                          | Claude   | pending |
-| 6   | Bug 89: Save branch keeps typed rows         | structural | 4               | fe-http-forms-errors                    | A-9                          | Claude   | pending |
-| 7   | Bug 93: phones and addresses in Arabic       | structural | —               | fe-rtl-logical-css                      | A-10                         | Claude   | pending |
-| 8   | Replay every criterion on the running app    | verify     | 1–7             | fe-playwright-e2e                       | all criteria                 | Claude   | pending |
-| 9   | Review agents and the Close gates            | gate       | 8               | fe-pre-pr-sweep                         | gates green, no open finding | Claude   | pending |
+| #   | Work item                                    | Kind       | Depends on      | Skill/driver                            | Acceptance                   | Assignee | Status |
+| --- | -------------------------------------------- | ---------- | --------------- | --------------------------------------- | ---------------------------- | -------- | ------ |
+| 1   | Bug 29: every list reads the open choice     | structural | clinozy-be 4    | fe-code-structure, fe-test-generation   | A-1                          | Claude   | done   |
+| 2   | Bugs 75 and 97: a failed list says so, truly | structural | —               | fe-http-forms-errors, fe-i18n-constants | A-7, A-11                    | Claude   | done   |
+| 3   | Bug 83: a record that cannot be opened       | structural | —               | fe-http-forms-errors                    | A-8                          | Claude   | done   |
+| 4   | Bug 35: one save for a branch and its team   | structural | clinozy-be 1    | fe-http-forms-errors                    | A-6                          | Claude   | done   |
+| 5   | Bug 30: the refusal at Status                | structural | clinozy-be 2, 4 | fe-http-forms-errors, fe-i18n-constants | A-3                          | Claude   | done   |
+| 6   | Bug 89: Save branch keeps typed rows         | structural | 4               | fe-http-forms-errors                    | A-9                          | Claude   | done   |
+| 7   | Bug 93: phones and addresses in Arabic       | structural | —               | fe-rtl-logical-css                      | A-10                         | Claude   | done   |
+| 8   | Replay every criterion on the running app    | verify     | 1–7             | fe-playwright-e2e                       | all criteria                 | Claude   | done   |
+| 9   | Review agents and the Close gates            | gate       | 8               | fe-pre-pr-sweep                         | gates green, no open finding | Claude   | done   |

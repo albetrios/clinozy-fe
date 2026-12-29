@@ -11,7 +11,11 @@ import {
   RecordDrawer,
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import {
+  hasFailed,
+  type LoadFailure,
+  loadFailureOf,
+} from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
@@ -274,10 +278,16 @@ function useInitialForm(
 function firstLoadFailure(
   reads: readonly Pick<
     UseQueryResult<unknown>,
-    'data' | 'isError' | 'error' | 'isFetching' | 'refetch'
+    | 'data'
+    | 'isError'
+    | 'isPending'
+    | 'errorUpdateCount'
+    | 'error'
+    | 'isFetching'
+    | 'refetch'
   >[],
 ): LoadFailure | null {
-  const failed = reads.filter((read) => read.isError && read.data === undefined);
+  const failed = reads.filter((read) => read.data === undefined && hasFailed(read));
   const [first] = failed;
   if (!first) return null;
   return loadFailureOf({

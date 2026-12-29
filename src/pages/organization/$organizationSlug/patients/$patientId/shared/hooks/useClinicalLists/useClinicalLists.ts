@@ -160,7 +160,7 @@ export function useClinicalLists(
 
   return {
     readable,
-    isLoading: readable && notes.isPending,
+    isLoading: readable && notes.isPending && failure === null,
     failure,
     items,
     add: (field, text) => {

@@ -24,6 +24,8 @@ import type {
   PatientPhotoListParams,
   PatientPhotoPage,
 } from '@/shared/api/app/patient-images-contracts.ts';
+import { isNotFound } from '@/shared/errors/HttpError.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import type { CrudMutationOptions } from '@/shared/hooks/useCreate/index.ts';
@@ -49,6 +51,9 @@ export interface PatientPhotoList {
   isPending: boolean;
   isSuccess: boolean;
   isError: boolean;
+  error: Error | null;
+  errorUpdateCount: number;
+  isFetching: boolean;
   /** The photos on screen are the previous params' while the new ones load. */
   isRefreshing: boolean;
   hasNextPage: boolean;
@@ -181,18 +186,20 @@ export function usePatientPhoto(patientId: string, imageId: string) {
 
 /** {@link usePatientPhotosByIds}: each photo by its id, in the ids' order. */
 export interface PatientPhotosById {
-  /** The photos read so far (a list page's copy while its own read runs); a missing one is left out. */
+  /** The photos read so far (a list page's copy while its own read runs); a deleted one is left out. */
   photos: PatientPhoto[];
   /** Ids still being read with nothing to stand in. */
   pending: string[];
+  /** The photos that could not be read, each with why and how to read it again. */
+  failed: { id: string; failure: LoadFailure }[];
 }
 
 /**
  * Several photos by id — the comparison's read (change-patient-overview-photos
  * D11): each the viewer's own query (`GET …/images/:patient_image_id`, the same
  * key, so the viewer and the comparison share one cache), a list page's copy
- * standing in while it runs, a photo that cannot be read (deleted) left out,
- * and no toast — the comparison shows what it has.
+ * standing in while it runs, a deleted photo left out, one that could not be read in `failed`,
+ * and no toast — the comparison says it in the photo's place.
  */
 export function usePatientPhotosByIds(
   patientId: string,
@@ -212,11 +219,15 @@ export function usePatientPhotosByIds(
   });
   const photos: PatientPhoto[] = [];
   const pending: string[] = [];
+  const failed: PatientPhotosById['failed'] = [];
   results.forEach((result, index) => {
+    const id = ids[index] ?? '';
+    const failure = isNotFound(result.error) ? null : queryFailure(result);
     if (result.data) photos.push(result.data);
-    else if (result.isPending) pending.push(ids[index] ?? '');
+    else if (failure) failed.push({ id, failure });
+    else if (result.isPending) pending.push(id);
   });
-  return { photos, pending };
+  return { photos, pending, failed };
 }
 
 /** A Photo details save: the photo as read and what changed. */

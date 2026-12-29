@@ -60,6 +60,7 @@ export function useTodayFloorView(): TodayFloorView {
     {
       isError: readsFloor && floor.isError,
       error: floor.error,
+      errorUpdateCount: readsFloor ? floor.errorUpdateCount : 0,
       refetch: retry,
       rows: floor.data,
       isPending: floorPending,
@@ -71,6 +72,7 @@ export function useTodayFloorView(): TodayFloorView {
     {
       isError: readsEnquiries && enquiries.isError,
       error: enquiries.error,
+      errorUpdateCount: readsEnquiries ? enquiries.errorUpdateCount : 0,
       refetch: retry,
       rows: enquiries.data,
       isPending: enquiriesPending,
@@ -86,6 +88,6 @@ export function useTodayFloorView(): TodayFloorView {
     lanes,
     pulse: bookings.failure ? null : todayPulse(lanes),
     failures: { floor: bookings.failure, enquiries: asked.failure },
-    loading: floorPending || enquiriesPending,
+    loading: (floorPending && !bookings.failure) || (enquiriesPending && !asked.failure),
   };
 }

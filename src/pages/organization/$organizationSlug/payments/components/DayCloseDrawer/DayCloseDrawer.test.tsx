@@ -828,7 +828,9 @@ describe('Day close — loading, failure and closing', () => {
 
   it('says a refused day is not open to the member’s role, with no button', async () => {
     vi.mocked(fetchDayClose).mockRejectedValue(
-      new HttpError('Forbidden', 403, '/app/day-closes', 'GET', {}),
+      new HttpError('Forbidden', 403, '/app/day-closes', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
     );
     useOrganizationStore.getState().setPermissions([...OWNER]);
     renderWithProviders(

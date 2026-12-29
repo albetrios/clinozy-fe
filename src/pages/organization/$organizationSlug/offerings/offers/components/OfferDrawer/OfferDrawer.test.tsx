@@ -477,7 +477,6 @@ describe('OfferDrawer — Edit offer (PATCH /app/offers/:offer_id)', () => {
     );
     renderOffersRoutes(`${OFFERS_URL}/${PROBE_OFFER_ID}/edit`);
     await drawer();
-    // The read is tried three times before it fails (`useDialogRouteRecord`).
     const alert = await within(await drawer()).findByRole('alert');
     expect(alert).toHaveTextContent('Could not load data.');
     const retry = within(alert).getByRole('button', { name: 'Try again' });

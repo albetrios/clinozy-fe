@@ -34,7 +34,7 @@ import {
 } from '@/shared/components/RecordDrawer/index.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import type { HttpError } from '@/shared/errors/HttpError.ts';
-import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
@@ -585,18 +585,11 @@ function SendSession({
  * Read and still without them, the reason stays in place while "Retry" reads them again.
  */
 function useSendBills(creating: boolean): SendBills | null {
-  const { data, error, isFetched, isFetching, refetch } = useOpenSupplierBills(creating);
+  const read = useOpenSupplierBills(creating);
   if (!creating) return { bills: null, failure: null };
-  if (!isFetched) return null;
-  if (data) return { bills: data.length > 0 ? data : null, failure: null };
-  return {
-    bills: null,
-    failure: loadFailureOf({
-      error,
-      onRetry: () => void refetch(),
-      isRetrying: isFetching,
-    }),
-  };
+  if (read.data) return { bills: read.data.length > 0 ? read.data : null, failure: null };
+  const failure = queryFailure(read);
+  return failure ? { bills: null, failure } : null;
 }
 
 /**
