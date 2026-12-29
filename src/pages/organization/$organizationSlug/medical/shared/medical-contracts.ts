@@ -370,6 +370,7 @@ export const supplierCreditWire = wireSchema<ApiSupplierCredit>()(
     medicine_batch_id: z.string(),
     batch_number: z.string(),
     quantity: z.number().int(),
+    units_per_pack: z.number().int(),
     rate: z.number(),
     amount: z.number(),
     applied_amount: z.number(),
@@ -987,6 +988,8 @@ export interface SupplierCreditRow {
   batchNo: string;
   /** Units — packs while the medicine sells whole packs. */
   qty: number;
+  /** How many units made a pack when the stock went back. */
+  unitsPerPack: number;
   /** One unit's purchase rate: the pack's over its units per pack (D5). */
   rate: number;
   amount: number;
@@ -1011,6 +1014,7 @@ export function toSupplierCreditRow(
     batchId: wire.medicine_batch_id,
     batchNo: wire.batch_number,
     qty: wire.quantity,
+    unitsPerPack: wire.units_per_pack,
     rate: wire.rate,
     amount: wire.amount,
     applied: wire.applied_amount,

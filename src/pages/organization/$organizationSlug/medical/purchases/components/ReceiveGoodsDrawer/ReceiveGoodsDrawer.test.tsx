@@ -1,5 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => ({
@@ -10,7 +11,12 @@ vi.mock('../../../shared/medical-records-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   receivePurchaseOrder: vi.fn(),
 }));
+vi.mock('../../../shared/medical-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchPurchaseOrder: vi.fn(),
+}));
 import { fetchAllMedicines } from '@/shared/api/app/medicines-api.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
@@ -22,6 +28,8 @@ import {
   renderMedicalDrawer,
   resetMedicalRoutes,
 } from '../../../__tests__/integration/medical-test-router.tsx';
+import { fetchPurchaseOrder } from '../../../shared/medical-api.ts';
+import type { PurchaseOrderRow } from '../../../shared/medical-contracts.ts';
 import { receivePurchaseOrder } from '../../../shared/medical-records-api.ts';
 import { typedMedicineKey } from '../PurchaseOrderDrawer/purchase-order-form.ts';
 import {
@@ -126,6 +134,9 @@ const ORDER = purchaseOrderRow({
   paymentStatus: 'unpaid',
 });
 
+/** When an order was read, as the server stamps it. */
+const READ_AT = '2026-10-09T08:00:00.000Z';
+
 /** The store's medicines: Azelan on K R Medical Agency's price list at ₹190. */
 const CATALOGUE = [
   medicineRow({
@@ -165,9 +176,11 @@ const ORDERED: ReceiveLineValues = {
   free: 2,
   received: 10,
   receivedFree: 2,
-  amount: 212_000,
   rate: 21_200,
   mrp: 0,
+  gst: '12',
+  gstInclusive: true,
+  suggested: null,
   arrived: true,
   batchNo: ' ',
   expiry: '',
@@ -176,11 +189,12 @@ const ORDERED: ReceiveLineValues = {
 
 /** An unexpected line with Azelan picked: 2 at ₹190, batch AZ900. */
 const AZELAN: ReceiveLineValues = {
-  ...emptyUnexpectedLine(),
+  ...emptyUnexpectedLine(true),
   medicineId: AZELAN_ID,
   name: 'Azelan 20% Cream',
   qty: 2,
   rate: 19_000,
+  gst: '12',
   batchNo: 'AZ900',
   expiry: '06/28',
 };
@@ -200,14 +214,19 @@ describe('receive-form (medical.md:269–279)', () => {
       { index: 1, problem: 'invalid' },
     ]);
     expect(
-      receiveInputOf({
-        lines: [
-          { ...line, arrived: true, expiry: '12/27' },
-          { ...line, arrived: false, expiry: '12/27' },
-        ],
-        note: '',
-      }),
+      receiveInputOf(
+        {
+          lines: [
+            { ...line, arrived: true, expiry: '12/27' },
+            { ...line, arrived: false, expiry: '12/27' },
+          ],
+          note: '',
+          gstInclusive: true,
+        },
+        READ_AT,
+      ),
     ).toEqual({
+      expectedUpdatedAt: READ_AT,
       lines: [
         {
           id: EPRIVA_LINE_ID,
@@ -227,13 +246,17 @@ describe('receive-form (medical.md:269–279)', () => {
 
   it('sends no batch or expiry for a ticked line none of which came, whatever was typed', () => {
     const none = { ...ORDERED, received: 0, receivedFree: 0, batchNo: 'B1' };
-    const { lines } = receiveInputOf({
-      lines: [
-        { ...none, expiry: '13/28' },
-        { ...none, expiry: '06/28' },
-      ],
-      note: '',
-    });
+    const { lines } = receiveInputOf(
+      {
+        lines: [
+          { ...none, expiry: '13/28' },
+          { ...none, expiry: '06/28' },
+        ],
+        note: '',
+        gstInclusive: true,
+      },
+      READ_AT,
+    );
     expect(lines).toHaveLength(2);
     for (const line of lines) {
       expect(line).toMatchObject({
@@ -261,7 +284,7 @@ describe('receive-form (medical.md:269–279)', () => {
   });
 
   it('sends an unexpected line once its medicine is picked, without an id, in rupees; a blank one is left out (H:5388, MD26)', () => {
-    const blank = emptyUnexpectedLine();
+    const blank = emptyUnexpectedLine(true);
     expect(blank).toMatchObject({
       lineId: null,
       medicineId: null,
@@ -271,7 +294,10 @@ describe('receive-form (medical.md:269–279)', () => {
     });
     const typed = { ...AZELAN, medicineId: typedMedicineKey('Azel cream'), name: '' };
     const lines = [{ ...ORDERED, expiry: '12/27' }, AZELAN, typed, blank];
-    expect(receiveInputOf({ lines, note: ' 30 DAYS DUE ' })).toEqual({
+    expect(
+      receiveInputOf({ lines, note: ' 30 DAYS DUE ', gstInclusive: true }, READ_AT),
+    ).toEqual({
+      expectedUpdatedAt: READ_AT,
       note: '30 DAYS DUE',
       lines: [
         {
@@ -291,6 +317,8 @@ describe('receive-form (medical.md:269–279)', () => {
           free: 0,
           rate: 190,
           mrp: null,
+          gstPercent: 12,
+          gstInclusive: true,
           batchNo: 'AZ900',
           expiry: '06/28',
         },
@@ -301,6 +329,8 @@ describe('receive-form (medical.md:269–279)', () => {
           free: 0,
           rate: 190,
           mrp: null,
+          gstPercent: 12,
+          gstInclusive: true,
           batchNo: 'AZ900',
           expiry: '06/28',
         },
@@ -312,7 +342,10 @@ describe('receive-form (medical.md:269–279)', () => {
     ]);
     // Ticked ✗, an unexpected line is not sent either.
     expect(
-      receiveInputOf({ lines: [{ ...AZELAN, arrived: false }], note: '' }).extras,
+      receiveInputOf(
+        { lines: [{ ...AZELAN, arrived: false }], note: '', gstInclusive: true },
+        READ_AT,
+      ).extras,
     ).toEqual([]);
   });
 
@@ -321,7 +354,7 @@ describe('receive-form (medical.md:269–279)', () => {
       { ...ORDERED, expiry: '12/27' },
       { ...AZELAN, qty: 0 },
       { ...AZELAN, rate: 0 },
-      emptyUnexpectedLine(),
+      emptyUnexpectedLine(true),
     ];
     expect(unexpectedProblems(lines)).toEqual({ qty: [1], packs: [], rate: [2] });
     // The ordered line's ₹2,120 and 2 × ₹190, in paise; free units cost nothing.
@@ -338,7 +371,9 @@ describe('receive-form (medical.md:269–279)', () => {
     expect(overOrderedLines([ORDERED, { ...ORDERED, received: 11 }, AZELAN])).toEqual([
       1,
     ]);
-    expect(receiveInputOf({ lines: [short], note: '' }).lines[0]).toMatchObject({
+    expect(
+      receiveInputOf({ lines: [short], note: '', gstInclusive: true }, READ_AT).lines[0],
+    ).toMatchObject({
       received: 8,
       receivedFree: 1,
     });
@@ -422,6 +457,8 @@ describe('ReceiveGoodsDrawer (medical.md:269–279)', () => {
           ],
           extras: [],
           note: null,
+          // The order as read: one changed since is refused.
+          expectedUpdatedAt: ORDER.updatedAt,
         },
       }),
     );
@@ -503,6 +540,8 @@ describe('ReceiveGoodsDrawer (medical.md:269–279)', () => {
               free: 0,
               rate: 190,
               mrp: 650,
+              gstPercent: 12,
+              gstInclusive: true,
               batchNo: 'AZ900',
               expiry: '06/28',
             },
@@ -572,6 +611,8 @@ describe('ReceiveGoodsDrawer (medical.md:269–279)', () => {
       expect(row.getByRole('textbox', { name })).toBeInTheDocument();
     }
     expect(row.getByRole('textbox', { name: 'Qty' })).toHaveClass('max-md:w-14');
+    expect(row.getAllByText('GST')[0]).toBeVisible();
+    expect(row.getByRole('button', { name: /^GST/ })).toBeInTheDocument();
     // An ordered line takes the packs that came under the same captions, and says what was ordered.
     const [ordered] = within(drawer).getAllByTestId(`${D}-lines-row`);
     expect(within(ordered as HTMLElement).getByText('Ordered 10 + 2 free')).toBeVisible();
@@ -711,7 +752,7 @@ describe('ReceiveGoodsDrawer (medical.md:269–279)', () => {
 
   it('names an unexpected line of more packs than a batch holds, free ones included (bug 58)', () => {
     const unexpected: ReceiveLineValues = {
-      ...emptyUnexpectedLine(),
+      ...emptyUnexpectedLine(true),
       medicineId: AZELAN_ID,
       rate: 100,
       qty: 9999,
@@ -723,5 +764,450 @@ describe('ReceiveGoodsDrawer (medical.md:269–279)', () => {
   it('shimmers until the order is read', async () => {
     renderMedicalDrawer(<ReceiveGoodsDrawer open order={undefined} onClose={vi.fn()} />);
     expect(await screen.findByTestId(`${D}-skeleton`)).toBeInTheDocument();
+  });
+});
+
+/** One line of an order, as the API reads it: 10 Epriva Tab at ₹200. */
+const lineOf = (
+  patch: Partial<PurchaseOrderRow['lines'][number]> = {},
+): PurchaseOrderRow['lines'][number] => {
+  const [epriva] = ORDER.lines;
+  if (!epriva) throw new Error('expected a line');
+  return { ...epriva, ...patch };
+};
+
+/** PO #430 with GST on top: 10 Epriva Tab at ₹200 + 18% — ₹2,360. */
+const ON_TOP = purchaseOrderRow({
+  ...ORDER,
+  lines: [
+    lineOf({ free: 0, rate: 200, amount: 2360, gstPercent: 18, gstInclusive: false }),
+  ],
+});
+
+describe('an unexpected item follows the order’s GST (MS8)', () => {
+  it('counts and sends an extra of an ordered medicine with 18% on top: ₹2,360 + 5 × ₹200 → ₹3,540', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={ON_TOP} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const table = within(drawer).getByTestId(`${D}-lines-table`);
+    expect(within(table).queryByRole('columnheader', { name: 'GST' })).toBeNull();
+
+    await user.click(within(drawer).getByTestId(`${D}-lines-add`));
+    expect(within(table).getByRole('columnheader', { name: 'GST' })).toBeInTheDocument();
+    expect(within(drawer).getByTestId(`${D}-lines-gst-ordered`)).toHaveTextContent(
+      '18% extra',
+    );
+    await user.click(within(drawer).getByTestId(`${D}-lines-medicine`));
+    await user.click(
+      await screen.findByTestId(`${D}-lines-medicine-option-${EPRIVA_ID}`),
+    );
+    // The ordered line's 18%, not the medicine's own 12%.
+    expect(within(drawer).getByTestId(`${D}-lines-gst`)).toHaveTextContent('18% extra');
+    const last = (part: string) =>
+      within(drawer).getAllByTestId(`${D}-lines-${part}`).at(-1) as HTMLElement;
+    await user.clear(last('qty'));
+    await user.type(last('qty'), '5');
+    await user.clear(last('rate'));
+    await user.type(last('rate'), '200');
+    expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent('₹3,540');
+    expect(await axeForDialog(drawer)).toHaveNoViolations();
+
+    for (const expiry of within(drawer).getAllByTestId(`${D}-lines-expiry`)) {
+      await user.type(expiry, '12/27');
+    }
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(vi.mocked(receivePurchaseOrder).mock.lastCall?.[0].input.extras).toEqual([
+      expect.objectContaining({
+        medicineId: EPRIVA_ID,
+        qty: 5,
+        rate: 200,
+        gstPercent: 18,
+        gstInclusive: false,
+      }),
+    ]);
+  });
+
+  it('starts another medicine at its own rate, and a picked one changes the bill', async () => {
+    const user = setup();
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={ON_TOP} onClose={vi.fn()} />);
+    const drawer = await screen.findByTestId(D);
+    await user.click(within(drawer).getByTestId(`${D}-lines-add`));
+    await user.click(within(drawer).getByTestId(`${D}-lines-medicine`));
+    await user.click(
+      await screen.findByTestId(`${D}-lines-medicine-option-${AZELAN_ID}`),
+    );
+    const gst = within(drawer).getByTestId(`${D}-lines-gst`);
+    expect(gst).toHaveTextContent('12% extra');
+    // ₹190 with GST is ₹169.64 with 12% on top: the pack still comes to ₹190.
+    expect(within(drawer).getByTestId(`${D}-lines-rate`)).toHaveValue('169.64');
+    expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent('₹2,550');
+    // The filled-in rate keeps the pack's ₹190 at 5% on top: ₹180.95.
+    await user.click(gst);
+    await user.click(await screen.findByTestId(`${D}-lines-gst-option-5`));
+    const rate = within(drawer).getByTestId(`${D}-lines-rate`);
+    expect(rate).toHaveValue('180.95');
+    expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent('₹2,550');
+    // Typed again as the same number, it is the user's from then on.
+    await user.clear(rate);
+    await user.type(rate, '180.95');
+    await user.click(gst);
+    await user.click(await screen.findByTestId(`${D}-lines-gst-option-12`));
+    expect(rate).toHaveValue('180.95');
+    // A typed rate stays as typed, and the bill follows the GST.
+    await user.clear(rate);
+    await user.type(rate, '100');
+    await user.click(gst);
+    await user.click(await screen.findByTestId(`${D}-lines-gst-option-28`));
+    expect(rate).toHaveValue('100');
+    expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent('₹2,488');
+  });
+
+  it('on a mixed order an extra has its GST inside or on top as its own ordered line', async () => {
+    const user = setup();
+    const mixed = purchaseOrderRow({
+      ...ON_TOP,
+      lines: [
+        ...ON_TOP.lines,
+        lineOf({ id: GLYCOLAC_LINE_ID, medicineId: GLYCOLAC_ID, qty: 1, free: 0 }),
+      ],
+    });
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={mixed} onClose={vi.fn()} />);
+    const drawer = await screen.findByTestId(D);
+    const pick = async (medicineId: string) => {
+      await user.click(within(drawer).getByTestId(`${D}-lines-medicine`));
+      await user.click(
+        await screen.findByTestId(`${D}-lines-medicine-option-${medicineId}`),
+      );
+    };
+    await user.click(within(drawer).getByTestId(`${D}-lines-add`));
+    expect(
+      within(drawer)
+        .getAllByTestId(`${D}-lines-gst-ordered`)
+        .map((cell) => cell.textContent),
+    ).toEqual(['18% extra', '12%']);
+    await pick(EPRIVA_ID);
+    expect(within(drawer).getByTestId(`${D}-lines-gst`)).toHaveTextContent('18% extra');
+    // Not on the order: the order's choice, inside.
+    await pick(AZELAN_ID);
+    expect(within(drawer).getByTestId(`${D}-lines-gst`)).toHaveTextContent(/^12%$/);
+    expect(within(drawer).getByTestId(`${D}-lines-rate`)).toHaveValue('190');
+  });
+});
+
+const STALE_TOAST =
+  'Someone else saved this meanwhile. Reload to see their changes, then make yours again.';
+
+/** A receive the API refuses. */
+const refusal = (status: number, reason: string) =>
+  new HttpError(reason, status, '/app/medical-purchase-orders', 'POST', {
+    error: { reason, detail: `Refused: ${reason}` },
+  });
+
+/** A promise settled by hand — a slow answer. */
+function slowAnswer<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (error: unknown) => void = () => undefined;
+  const promise = new Promise<T>((onDone, onFail) => {
+    resolve = onDone;
+    reject = onFail;
+  });
+  return { promise, resolve, reject };
+}
+
+/** The order after a colleague's save: 6 Epriva Tab, no Glycolac, 3 Azelan; new ids, a new note. */
+const CHANGED = purchaseOrderRow({
+  ...ORDER,
+  note: 'Changed by Nisha',
+  updatedAt: '2026-10-09T09:00:00.000Z',
+  lines: [
+    lineOf({
+      id: 'mpoi_azelannew00000000000',
+      medicineId: AZELAN_ID,
+      medicineName: 'Azelan 20% Cream',
+      qty: 3,
+      free: 0,
+      rate: 190,
+      amount: 570,
+    }),
+    lineOf({ id: 'mpoi_eprivanew00000000000', qty: 6, free: 0, amount: 1272 }),
+  ],
+});
+
+describe('an order a colleague changed while the form is open (MS9)', () => {
+  /** The latest "Reload" a toast offers. */
+  const pressReload = () => {
+    const call = notifyMock.error.mock.calls
+      .filter(([, options]) => options?.action?.label === 'Reload')
+      .at(-1);
+    if (!call) throw new Error('no Reload was offered');
+    call[1].action.onClick();
+  };
+  const cells = (drawer: HTMLElement, part: string) =>
+    within(drawer).getAllByTestId(`${D}-lines-${part}`);
+
+  /** The drawer with a batch and expiry typed on both lines, and its save refused as stale. */
+  async function openRefused(onClose: () => void = vi.fn()) {
+    const user = setup();
+    vi.mocked(receivePurchaseOrder).mockRejectedValueOnce(refusal(409, 'record_changed'));
+    const view = renderMedicalDrawer(
+      <ReceiveGoodsDrawer open order={ORDER} onClose={onClose} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    const [batch, otherBatch] = cells(drawer, 'batch');
+    const [expiry, otherExpiry] = cells(drawer, 'expiry');
+    if (!(batch && otherBatch && expiry && otherExpiry)) throw new Error('two lines');
+    await user.type(batch, 'EP77');
+    await user.type(expiry, '12/27');
+    await user.type(otherBatch, 'GL88');
+    await user.type(otherExpiry, '01/28');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() =>
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        STALE_TOAST,
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Reload' }) }),
+      ),
+    );
+    return { user, drawer, view };
+  }
+
+  it('Reload shows the new items, keeps what was typed, and saves against the new order', async () => {
+    const onClose = vi.fn();
+    const { user, drawer } = await openRefused(onClose);
+    await user.click(within(drawer).getByTestId(`${D}-lines-add`));
+    await user.click(within(drawer).getByTestId(`${D}-lines-medicine`));
+    await user.click(
+      await screen.findByTestId(`${D}-lines-medicine-option-${AZELAN_ID}`),
+    );
+    vi.mocked(fetchPurchaseOrder).mockResolvedValue(CHANGED);
+    pressReload();
+    await waitFor(() => expect(drawer).toHaveTextContent('Ordered 3'));
+    expect(drawer).not.toHaveTextContent('Glycolac Cream');
+    expect(within(drawer).getAllByTestId(`${D}-lines-row`)).toHaveLength(3);
+    expect(
+      cells(drawer, 'batch').map((cell) => (cell as HTMLInputElement).value),
+    ).toEqual(['', 'EP77', '']);
+    expect(cells(drawer, 'qty').map((cell) => (cell as HTMLInputElement).value)).toEqual([
+      '3',
+      '6',
+      '1',
+    ]);
+    expect(within(drawer).getByTestId(`${D}-note`)).toHaveValue('Changed by Nisha');
+    // ₹570 + ₹1,272 + the extra's ₹190.
+    expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent('₹2,032');
+    // What was typed is still there to lose: leaving asks.
+    await expectAsksAndKeeps(user, () =>
+      user.click(within(drawer).getByTestId(`${D}-dismiss`)),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+
+    // The cells still write to the form after the reload.
+    await user.type(cells(drawer, 'expiry')[0] as HTMLElement, '05/29');
+    await user.type(cells(drawer, 'expiry')[2] as HTMLElement, '06/29');
+    await user.type(within(drawer).getByTestId(`${D}-note`), '!');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(vi.mocked(receivePurchaseOrder).mock.lastCall?.[0].input).toMatchObject({
+      expectedUpdatedAt: CHANGED.updatedAt,
+      note: 'Changed by Nisha!',
+      lines: [
+        { id: 'mpoi_azelannew00000000000', received: 3, batchNo: null, expiry: '05/29' },
+        {
+          id: 'mpoi_eprivanew00000000000',
+          received: 6,
+          batchNo: 'EP77',
+          expiry: '12/27',
+        },
+      ],
+      extras: [{ medicineId: AZELAN_ID, qty: 1, expiry: '06/29' }],
+    });
+  });
+
+  it('free packs that alone came, and are no longer ordered: asked about, never dropped', async () => {
+    const free = purchaseOrderRow({
+      ...ORDER,
+      lines: ORDER.lines.map((line, index) =>
+        index === 0 ? { ...line, free: 2 } : line,
+      ),
+    });
+    const without = purchaseOrderRow({
+      ...free,
+      updatedAt: CHANGED.updatedAt,
+      lines: free.lines.map((line) => ({ ...line, free: 0 })),
+    });
+    const user = setup();
+    vi.mocked(receivePurchaseOrder).mockRejectedValueOnce(refusal(409, 'record_changed'));
+    vi.mocked(fetchPurchaseOrder).mockResolvedValue(without);
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={free} onClose={vi.fn()} />);
+    const drawer = await screen.findByTestId(D);
+    const cell = (name: string, index = 0) => cells(drawer, name)[index] as HTMLElement;
+    await user.clear(cell('qty'));
+    await user.type(cell('expiry'), '12/38');
+    await user.type(cell('expiry', 1), '01/38');
+    // The free count is typed, so it is the user's own.
+    await user.clear(cell('free'));
+    await user.type(cell('free'), '1');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    pressReload();
+    await waitFor(() => expect(cell('free')).toHaveValue('1'));
+    await waitFor(() => expect(fetchPurchaseOrder).toHaveBeenCalled());
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenLastCalledWith(
+        'More than ordered — add the extra as an unexpected item',
+      ),
+    );
+    expect(receivePurchaseOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('nothing typed: after Reload it still closes at once', async () => {
+    const past = '12/20';
+    const user = setup();
+    const onClose = vi.fn();
+    vi.mocked(receivePurchaseOrder).mockRejectedValueOnce(refusal(409, 'record_changed'));
+    vi.mocked(fetchPurchaseOrder).mockResolvedValue(
+      purchaseOrderRow({ ...ORDER, updatedAt: CHANGED.updatedAt }),
+    );
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={ORDER} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    for (const cell of cells(drawer, 'expiry')) await user.type(cell, past);
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await user.click(await screen.findByTestId('past-expiry-save'));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    pressReload();
+    await waitFor(() => expect(fetchPurchaseOrder).toHaveBeenCalled());
+    // Typed expiries cleared again: as the new order filled it, MRPs included.
+    for (const cell of cells(drawer, 'expiry')) await user.clear(cell);
+    await user.click(within(drawer).getByTestId(`${D}-dismiss`));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('changed once more: refused once more, and Reload works again', async () => {
+    const { user, drawer } = await openRefused();
+    const second = purchaseOrderRow({
+      ...ORDER,
+      updatedAt: '2026-10-09T09:00:00.000Z',
+      note: 'Second',
+    });
+    const third = purchaseOrderRow({
+      ...ORDER,
+      updatedAt: '2026-10-09T10:00:00.000Z',
+      note: 'Third',
+    });
+    vi.mocked(fetchPurchaseOrder).mockResolvedValueOnce(second);
+    pressReload();
+    await waitFor(() =>
+      expect(within(drawer).getByTestId(`${D}-note`)).toHaveValue('Second'),
+    );
+    vi.mocked(receivePurchaseOrder).mockRejectedValueOnce(refusal(409, 'record_changed'));
+    notifyMock.error.mockClear();
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    vi.mocked(fetchPurchaseOrder).mockResolvedValueOnce(third);
+    pressReload();
+    await waitFor(() =>
+      expect(within(drawer).getByTestId(`${D}-note`)).toHaveValue('Third'),
+    );
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(receivePurchaseOrder).toHaveBeenCalledTimes(3));
+    expect(
+      vi
+        .mocked(receivePurchaseOrder)
+        .mock.calls.map(([sent]) => sent.input.expectedUpdatedAt),
+    ).toEqual([ORDER.updatedAt, second.updatedAt, third.updatedAt]);
+    expect(cells(drawer, 'batch')[1]).toHaveValue('GL88');
+  });
+
+  it('a Reload that fails says so, keeps everything typed and offers Reload again', async () => {
+    const { drawer } = await openRefused();
+    vi.mocked(fetchPurchaseOrder).mockRejectedValueOnce(
+      new HttpError('Failed to fetch', 0, '/app/medical-purchase-orders', 'GET'),
+    );
+    pressReload();
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalledTimes(2));
+    expect(cells(drawer, 'batch')[0]).toHaveValue('EP77');
+    expect(cells(drawer, 'expiry')[1]).toHaveValue('01/28');
+    vi.mocked(fetchPurchaseOrder).mockResolvedValueOnce(CHANGED);
+    pressReload();
+    await waitFor(() => expect(drawer).toHaveTextContent('Ordered 3'));
+    expect(cells(drawer, 'batch')[1]).toHaveValue('EP77');
+  });
+
+  it('a second Reload click while one runs reads nothing more', async () => {
+    const { drawer } = await openRefused();
+    const answer = slowAnswer<PurchaseOrderRow>();
+    vi.mocked(fetchPurchaseOrder).mockReturnValue(answer.promise);
+    pressReload();
+    pressReload();
+    answer.resolve(CHANGED);
+    await waitFor(() => expect(drawer).toHaveTextContent('Ordered 3'));
+    expect(fetchPurchaseOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('a late answer, good or bad, changes nothing once the drawer is closed', async () => {
+    for (const settle of ['resolve', 'reject'] as const) {
+      notifyMock.error.mockClear();
+      const { view } = await openRefused();
+      const answer = slowAnswer<PurchaseOrderRow>();
+      vi.mocked(fetchPurchaseOrder).mockReturnValueOnce(answer.promise);
+      pressReload();
+      view.unmount();
+      notifyMock.error.mockClear();
+      if (settle === 'resolve') answer.resolve(CHANGED);
+      else answer.reject(refusal(500, 'internal'));
+      await answer.promise.catch(() => undefined);
+      await new Promise((done) => setTimeout(done, 0));
+      expect(notifyMock.error).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a newer order read behind the form does not move under what is typed', async () => {
+    const user = setup();
+    function Host() {
+      const [order, setOrder] = useState(ORDER);
+      return (
+        <>
+          <button type="button" onClick={() => setOrder(CHANGED)}>
+            refetch
+          </button>
+          <ReceiveGoodsDrawer open order={order} onClose={vi.fn()} />
+        </>
+      );
+    }
+    renderMedicalDrawer(<Host />);
+    const drawer = await screen.findByTestId(D);
+    await user.type(cells(drawer, 'batch')[1] as HTMLElement, 'GL88');
+    screen.getByText('refetch').click();
+    await new Promise((done) => setTimeout(done, 0));
+    expect(cells(drawer, 'batch')[1]).toHaveValue('GL88');
+    expect(drawer).toHaveTextContent('Glycolac Cream');
+    for (const expiry of cells(drawer, 'expiry')) await user.type(expiry, '12/27');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(receivePurchaseOrder).toHaveBeenCalled());
+    // Its save is against the order it shows, so the server can refuse it.
+    expect(
+      vi.mocked(receivePurchaseOrder).mock.lastCall?.[0].input.expectedUpdatedAt,
+    ).toBe(ORDER.updatedAt);
+  });
+
+  it('a double click on "Mark received" sends one request', async () => {
+    const user = setup();
+    const answer = slowAnswer<PurchaseOrderRow>();
+    vi.mocked(receivePurchaseOrder).mockReturnValue(answer.promise);
+    const onClose = vi.fn();
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={ORDER} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    for (const expiry of cells(drawer, 'expiry')) await user.type(expiry, '12/27');
+    const save = within(drawer).getByTestId(`${D}-save`);
+    act(() => {
+      save.click();
+      save.click();
+    });
+    await waitFor(() => expect(receivePurchaseOrder).toHaveBeenCalled());
+    answer.resolve(ORDER);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(receivePurchaseOrder).toHaveBeenCalledTimes(1);
   });
 });

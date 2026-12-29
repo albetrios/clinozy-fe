@@ -59,6 +59,19 @@ export interface OrderLineValues {
   mrp: number;
   /** The line's GST rate as the picker keeps it (`'12'`); blank until a medicine is picked. */
   gst: string;
+  /** The rate filled in from the supplier's price; null for one the desk typed or saved. */
+  suggested: SuggestedRate | null;
+}
+
+/**
+ * A rate filled in for a line: what the pack costs, GST included, and the rate it was filled in as.
+ * While the line still holds that rate it follows the order's GST switch ({@link switchedLines}).
+ */
+export interface SuggestedRate {
+  /** Paise, GST included. */
+  cost: number;
+  /** Paise, as the rate cell got it. */
+  rate: number;
 }
 
 /** The drawer's form. */
@@ -95,6 +108,7 @@ export const emptyOrderLine = (): OrderLineValues => ({
   rate: 0,
   mrp: 0,
   gst: '',
+  suggested: null,
 });
 
 /** A line with no medicine yet: the quick line's next add fills it. */
@@ -152,14 +166,77 @@ export const pricedBy = (
   supplierId: string | null,
 ) => medicine.supplierRates.some((rate) => rate.supplierId === supplierId);
 
-/** This supplier's rate for a medicine, else its best rate, else nothing (0) — paise. */
-export function supplierRateOf(
+/**
+ * What a pack costs from this supplier, else at the best price, else nothing (0) — paise, GST
+ * included, as the server keeps every price (fix-medicine-stock-returns MS7).
+ */
+export function supplierCostOf(
   medicine: Pick<MedicineRow, 'supplierRates' | 'bestRate'> | undefined,
   supplierId: string | null,
 ): number {
   if (!medicine) return 0;
   const own = medicine.supplierRates.find((rate) => rate.supplierId === supplierId);
   return paiseOfRupees(own?.rate ?? medicine.bestRate?.rate ?? 0);
+}
+
+/** The GST percent that comes on top of a line's rate: none while its rate includes it. */
+export const percentOnTop = (gstPercent: number, gstInclusive: boolean): number =>
+  gstInclusive ? 0 : gstPercent;
+
+/**
+ * A pack's cost as the rate an order takes: without the GST that comes on top ({@link
+ * percentOnTop}), so either way the order comes to that cost.
+ */
+export function rateOfCost(cost: number, onTop: number): number {
+  return Math.round((cost * 100) / (100 + onTop));
+}
+
+/** The rate a medicine starts at on an order: its cost from this supplier by the order's GST switch. */
+export function suggestedRateOf(
+  medicine: Pick<MedicineRow, 'supplierRates' | 'bestRate' | 'gstPct'>,
+  supplierId: string | null,
+  gstInclusive: boolean,
+): SuggestedRate {
+  const cost = supplierCostOf(medicine, supplierId);
+  return { cost, rate: rateOfCost(cost, percentOnTop(medicine.gstPct, gstInclusive)) };
+}
+
+/** What a filled-in rate follows: the line's rate, its GST percent and what was filled in. */
+type FilledInLine = Pick<OrderLineValues, 'rate' | 'gst' | 'suggested'>;
+
+/**
+ * A line with its filled-in rate worked out again from the cost, by its GST percent and the order's
+ * switch. A typed rate stays as typed, and is no longer a filled-in one, whatever is typed next.
+ */
+function refilledLine<T extends FilledInLine>(line: T, gstInclusive: boolean): T {
+  if (line.suggested === null) return line;
+  if (line.rate !== line.suggested.rate) return { ...line, suggested: null };
+  const { cost } = line.suggested;
+  const rate = rateOfCost(cost, percentOnTop(gstPercentOf(line.gst) ?? 0, gstInclusive));
+  return { ...line, rate, suggested: { cost, rate } };
+}
+
+/**
+ * An order's lines once its GST switch moved: a rate filled in and not touched since keeps its cost
+ * (₹118 with GST is ₹100 with 18 % on top); a typed one stays as typed.
+ */
+export function switchedLines(
+  lines: readonly OrderLineValues[],
+  gstInclusive: boolean,
+): OrderLineValues[] {
+  return lines.map((line) => refilledLine(line, gstInclusive));
+}
+
+/**
+ * A line once its GST percent changed: a rate filled in and not touched since keeps its cost
+ * (₹118 is ₹100 with 18 % on top, ₹112.38 with 5 %); a typed one stays as typed.
+ */
+export function lineAtGst<T extends FilledInLine>(
+  line: T,
+  gst: string,
+  gstInclusive: boolean,
+): T {
+  return refilledLine({ ...line, gst }, gstInclusive);
 }
 
 /**
@@ -174,7 +251,7 @@ export const lowStockMedicines = <T extends Pick<MedicineRow, 'stockLevel'>>(
  * A medicine's line as the quick line, Browse and "Reorder low stock" add it
  * (H:5389 `addP`, H:5436): the typed quantity, else the packs that fill it up
  * to its fill-up level — stock counts units, an order buys packs (D5); the
- * typed free units; the typed rate, else the supplier's; the medicine's MRP as
+ * typed free units; the typed rate, else the supplier's by the order's GST switch; the medicine's MRP as
  * the packs' printed MRP until the desk changes it (D8).
  */
 export function orderLineFor(
@@ -190,8 +267,10 @@ export function orderLineFor(
     | 'gstPct'
   >,
   supplierId: string | null,
+  gstInclusive: boolean,
   values: { qty?: number; free?: number; rate?: number } = {},
 ): OrderLineValues {
+  const suggested = suggestedRateOf(medicine, supplierId, gstInclusive);
   return {
     medicineId: medicine.id,
     qty:
@@ -203,9 +282,10 @@ export function orderLineFor(
         medicine.unitsPerPack,
       ),
     free: values.free ?? 0,
-    rate: values.rate ?? supplierRateOf(medicine, supplierId),
+    rate: values.rate ?? suggested.rate,
     mrp: paiseOfRupees(medicine.mrp),
     gst: String(medicine.gstPct),
+    suggested: values.rate === undefined ? suggested : null,
   };
 }
 
@@ -235,8 +315,11 @@ export function reorderSupplier(medicines: readonly MedicineRow[]): string | nul
 export function reorderLines(
   medicines: readonly MedicineRow[],
   supplierId: string | null,
+  gstInclusive: boolean,
 ): OrderLineValues[] {
-  return lowStockMedicines(medicines).map((row) => orderLineFor(row, supplierId));
+  return lowStockMedicines(medicines).map((row) =>
+    orderLineFor(row, supplierId, gstInclusive),
+  );
 }
 
 /** A new order: the supplier given (or none yet), today, the lines given. */
@@ -268,6 +351,7 @@ export function orderFormOf(order: PurchaseOrderRow): PurchaseOrderFormValues {
       rate: paiseOfRupees(line.rate),
       mrp: paiseOfRupees(line.mrp ?? 0),
       gst: String(line.gstPercent),
+      suggested: null,
     })),
     // One switch for the order: inclusive unless every line was saved exclusive
     gstInclusive:

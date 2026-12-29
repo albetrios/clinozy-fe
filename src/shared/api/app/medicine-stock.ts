@@ -128,11 +128,16 @@ export function reorderPacks(
 }
 
 /**
- * One unit's purchase rate, paise: a pack's rate over its units, to the paisa — what a supplier
- * credit and a sale's cost price read for a loose-selling medicine (D5).
+ * What `units` of a medicine cost, paise: their share of the pack's rate, rounded once — as
+ * clinozy-be credits stock sent back (fix-medicine-stock-returns MS18), so a whole order returned in
+ * tablets comes to what its packs cost.
  */
-export function unitRatePaise(packPaise: number, unitsPerPack: number): number {
-  return Math.round(packPaise / perPack(unitsPerPack));
+export function unitsCostPaise(
+  units: number,
+  packPaise: number,
+  unitsPerPack: number,
+): number {
+  return Math.round((units * packPaise) / perPack(unitsPerPack));
 }
 
 /** The last calendar day of a batch's expiry month (`MM/YY` → `20YY-MM-<last day>`). */

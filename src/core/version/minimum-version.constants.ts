@@ -20,4 +20,4 @@
  * `version.json`; the running app reads the deployed `version.json`, never this.
  * Pinned by `tests/ci/minimum-version.policy.test.ts`.
  */
-export const MINIMUM_SUPPORTED_VERSION: string | null = null;
+export const MINIMUM_SUPPORTED_VERSION: string | null = '1.21.4';

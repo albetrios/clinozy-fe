@@ -21,6 +21,7 @@ import {
 } from '@/shared/components/QuickLine/index.ts';
 import { ITEMS_QTY_MAX } from '@/shared/forms/ItemsField/index.ts';
 import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
+import { useMedicineUnits } from '@/shared/hooks/useMedicineUnits/index.ts';
 
 import { MEDICAL_KEYS } from '../../../medical.constants.ts';
 import {
@@ -79,6 +80,8 @@ export interface OrderQuickLineInput {
   supplierId: string | null;
   /** "From K R Medical Agency" — Browse's group for what the supplier prices. */
   supplierName: string | undefined;
+  /** The order's GST switch: a filled-in rate has its GST, or leaves it to come on top. */
+  gstInclusive: boolean;
   testId: string;
 }
 
@@ -87,10 +90,11 @@ export interface OrderQuickLineInput {
  * @180" — Azelan, twenty and two free at ₹180 — on the shared shorthand; a
  * pick without a quantity orders what fills the medicine up to its fill-up
  * level, at the supplier's rate. "Low stock" chips ("Arganlif Hair Serum 50
- * ml · 2 left") for the low medicines the order lacks; a typed name the list
- * lacks rides its line as typed, and the save adds it as a quick medicine
- * (MD26). Browse: All · Low stock · "From <supplier>"
- * · Other medicines, a tile's [− n +], and "New medicine name".
+ * ml · 2 left", "Azelan · 1 pack + 4 left" for one sold loose) for the low
+ * medicines the order lacks; a typed name the list lacks rides its line as
+ * typed, and the save adds it as a quick medicine (MD26). Browse: All · Low
+ * stock · "From <supplier>" · Other medicines, a tile's [− n +], and "New
+ * medicine name".
  */
 export function useOrderQuickLine({
   form,
@@ -98,9 +102,11 @@ export function useOrderQuickLine({
   lines,
   supplierId,
   supplierName,
+  gstInclusive,
   testId,
 }: OrderQuickLineInput): QuickLineProps<MedicineRow, QuickLineTermValues> {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  const units = useMedicineUnits();
   const entries = entriesOf(options);
   const status = quickLineStatusOf(useMedicineCatalogue());
   const low = lowStockMedicines(entries.map((entry) => entry.data)).map((row) => row.id);
@@ -125,9 +131,14 @@ export function useOrderQuickLine({
       rate: values.rate ?? 0,
       gst: String(TYPED_MEDICINE_GST),
       mrp: 0,
+      suggested: null,
     });
   const countOf = (item: QuickLineItem<MedicineRow>) =>
     quickLineCount(lines, (line) => line.medicineId === item.key);
+
+  // What is left of a low medicine: packs and loose units for one sold loose, none as 0.
+  const leftOf = ({ stockParts: { sellable }, unitsPerPack }: MedicineRow) =>
+    (sellable > 0 ? units.packs(sellable, unitsPerPack) : null) ?? sellable;
 
   // The low medicines the order lacks: the chips, and the first suggestions.
   const lacking = entries
@@ -163,16 +174,14 @@ export function useOrderQuickLine({
     matches: (words) => quickLineMatches(entries, words, lacking),
     status,
     typedName: (words) => quickLineTypedName(entries, words),
-    onPick: (medicine, values) => addLine(orderLineFor(medicine, supplierId, values)),
+    onPick: (medicine, values) =>
+      addLine(orderLineFor(medicine, supplierId, gstInclusive, values)),
     onCreate: create,
     frequent: {
       label: t(MEDICAL_KEYS.filters.lowStock),
       items: lacking.map((entry) => ({
         ...entry,
-        chip: t(K.lowStockChip, {
-          name: entry.label,
-          quantity: entry.data.stockParts.sellable,
-        }),
+        chip: t(K.lowStockChip, { name: entry.label, quantity: leftOf(entry.data) }),
       })),
     },
     browse: {
@@ -188,7 +197,7 @@ export function useOrderQuickLine({
           withSteppedQuickLineRow(form.getValues('lines'), step, {
             isBlank: isBlankOrderLine,
             holds: (line) => line.medicineId === item.key,
-            newRow: () => orderLineFor(item.data, supplierId),
+            newRow: () => orderLineFor(item.data, supplierId, gstInclusive),
             blank: emptyOrderLine,
             max: ITEMS_QTY_MAX,
           }),
