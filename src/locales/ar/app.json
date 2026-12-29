@@ -576,7 +576,8 @@
     "qtyWhole": "أدخل عددًا صحيحًا",
     "qtyPlaces": "استخدم {{places}} منازل عشرية كحد أقصى",
     "qtyAtLeast": "أدخل {{min}} على الأقل",
-    "qtyNumber": "أدخل رقمًا"
+    "qtyNumber": "أدخل رقمًا",
+    "numberLong": "الرقم طويل جدًا · حتى {{digits}} خانات قبل الفاصلة"
   },
   "roomToolbar": {
     "more": "المزيد",

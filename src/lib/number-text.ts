@@ -23,15 +23,34 @@ export function rupeesOfPaise(paise: number): number {
   return Math.round(paise) / MONEY_SCALE;
 }
 
+/** The most digits of rupees a money field takes: clinozy-be's ₹9,999,999,999.99. */
+export const MONEY_DIGITS = 10;
+
+/**
+ * An amount's text without the words money is written with: "₹", "Rs.", "INR", "rupees", "रु." and
+ * a closing "/-". Their points and slashes are no part of the figure (bug 82).
+ */
+export function withoutCurrencyWords(text: string): string {
+  return text
+    .replace(/[₹₨]|रु(?:पये|पए)?\.?/gu, '')
+    .replace(/(^|[^a-z])(?:rs|inr|rupees?)(?![a-z])\.?/gi, '$1')
+    .replace(/\/[-=]\s*$/, '');
+}
+
 /**
  * Keeps what a number cell can hold: digits and, when it takes `decimals`,
  * one point with at most that many digits after it. Anything else typed or
- * pasted ("₹", spaces, a second point) is dropped.
+ * pasted ("₹", spaces, a second point) is dropped, and so is a point that
+ * closes a word ("Amt.500"): it is no decimal point. Without `decimals` the
+ * figure ends at its point — 12.5 is never 125 (bug 91).
  */
 export function sanitizeNumberText(text: string, decimals: number): string {
-  const kept = text.replace(decimals > 0 ? /[^\d.]/g : /\D/g, '');
+  const kept = withoutCurrencyWords(text)
+    .replace(/([\p{L}\p{M}])\./gu, '$1')
+    .replace(/[^\d.]/g, '');
   const point = kept.indexOf('.');
   if (point === -1) return kept;
+  if (decimals === 0) return kept.slice(0, point);
   const fraction = kept
     .slice(point + 1)
     .replace(/\./g, '')
@@ -122,27 +141,53 @@ const SUM_CHARACTERS = /[^\d.+\-*/xX×÷kKlLaAcChHsS ]/g;
 /** The longest sum a field keeps as typed. */
 const SUM_MAX_LENGTH = 40;
 
-/** What a number field holds as typed: a plain figure, or a sum and what it comes to. */
-export type TypedNumber =
-  | { kind: 'figure'; text: string }
-  | { kind: 'sum'; typed: string; result: number | null };
+/**
+ * Why a number field refuses a figure: a part typed where only whole numbers are taken, more
+ * digits before the point than it holds, or something that is no figure at all.
+ */
+export type NumberRefusal = 'whole' | 'long' | 'number';
 
 /**
- * Read what was typed into a number field (feat-write-less, D9): a plain figure is sanitized as
- * before ({@link sanitizeNumberText}); a sum or a shorthand (`1500+300`, `3x500`, `1.5k`, `2L`)
+ * What a number field holds as typed: a plain figure, a sum and what it comes to, or a figure the
+ * field cannot hold — shown as typed and refused in words, never cut to one that fits.
+ */
+export type TypedNumber =
+  | { kind: 'figure'; text: string }
+  | { kind: 'sum'; typed: string; result: number | null }
+  | { kind: 'refused'; typed: string; why: NumberRefusal };
+
+/** The digits a figure's text has before its point, leading zeros aside. */
+const wholeDigits = (text: string) =>
+  (text.split('.')[0] ?? '').replace(/^0+/, '').length;
+
+/**
+ * Read what was typed into a number field (feat-write-less, D9): a plain figure is sanitized
+ * ({@link sanitizeNumberText}); a sum or a shorthand (`1500+300`, `3x500`, `1.5k`, `2L`)
  * is kept as typed and comes to its result rounded to `decimals` — or `null` while it does not
- * work out (`12+`) or comes to less than zero.
+ * work out (`12+`) or comes to less than zero. A figure the field cannot hold is refused.
  *
  * @param typed - The field's raw text.
- * @param decimals - Digits the field keeps after the point.
- * @returns The figure's text, or the sum as typed with its result.
+ * @param decimals - Digits the field keeps after the point; 0 takes whole numbers only.
+ * @param digits - The most digits before the point.
+ * @returns The figure's text, the sum as typed with its result, or why the figure is refused.
  */
-export function readTypedNumber(typed: string, decimals: number): TypedNumber {
-  if (!isAmountExpression(typed)) {
-    return { kind: 'figure', text: sanitizeNumberText(typed, decimals) };
+export function readTypedNumber(
+  typed: string,
+  decimals: number,
+  digits: number = Number.POSITIVE_INFINITY,
+): TypedNumber {
+  const amount = withoutCurrencyWords(typed);
+  if (isAmountExpression(amount)) {
+    const kept = amount.replace(SUM_CHARACTERS, '').slice(0, SUM_MAX_LENGTH);
+    const value = evaluateAmountExpression(kept);
+    const result = value === null || value < 0 ? null : roundTo(value, decimals);
+    if (result !== null && result >= 10 ** digits)
+      return { kind: 'refused', typed: kept, why: 'long' };
+    return { kind: 'sum', typed: kept, result };
   }
-  const kept = typed.replace(SUM_CHARACTERS, '').slice(0, SUM_MAX_LENGTH);
-  const value = evaluateAmountExpression(kept);
-  const result = value === null || value < 0 ? null : roundTo(value, decimals);
-  return { kind: 'sum', typed: kept, result };
+  const full = sanitizeNumberText(amount, SUM_MAX_LENGTH);
+  if (decimals === 0 && full.includes('.'))
+    return { kind: 'refused', typed: full, why: 'whole' };
+  if (wholeDigits(full) > digits) return { kind: 'refused', typed: full, why: 'long' };
+  return { kind: 'figure', text: sanitizeNumberText(amount, decimals) };
 }

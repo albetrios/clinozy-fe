@@ -22,7 +22,6 @@ function Money({ max }: { max?: number }) {
         prefix="₹"
         placeholder="0"
         max={max}
-        maxLength={7}
       />
     </>
   );
@@ -63,7 +62,6 @@ function MoneyWithValue({ max }: { max?: number }) {
         onValueChange={setValue}
         prefix="₹"
         max={max}
-        maxLength={7}
       />
       <output data-testid="amount-value">{value}</output>
     </>
@@ -132,12 +130,51 @@ describe('DrawerNumberInput (H:1592)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('keeps a plain figure within its length', async () => {
+  it('keeps every digit of a big amount (bug 5)', async () => {
     const user = userEvent.setup();
-    render(<Money />);
-    const input = screen.getByLabelText('Price');
-    await user.type(input, '123456789');
-    expect(input).toHaveValue('1234567');
+    render(<MoneyWithValue />);
+    const input = screen.getByLabelText('Amount');
+    for (const amount of ['100000.55', '11016.95', '9999999999.99']) {
+      await user.clear(input);
+      await user.type(input, amount);
+      expect(input).toHaveValue(amount);
+      expect(screen.getByTestId('amount-value')).toHaveTextContent(amount);
+    }
+  });
+
+  it('refuses a figure that is too long in words, and never cuts it', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<MoneyWithValue />);
+    const input = screen.getByLabelText('Amount');
+    await user.type(input, '12345678901');
+    expect(input).toHaveValue('12345678901');
+    expect(input).toHaveAccessibleDescription(
+      'Too long · up to 10 digits before the point',
+    );
+    expect(input).toBeInvalid();
+    expect(screen.getByTestId('amount-value')).toBeEmptyDOMElement();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.tab();
+    expect(input).toHaveValue('12345678901');
+    await user.type(input, '{End}{Backspace}');
+    expect(input).not.toBeInvalid();
+    expect(screen.getByTestId('amount-value')).toHaveTextContent('1234567890');
+  });
+
+  it('reads "Rs. 1,500" pasted, and "Rs.500" typed key by key (bug 82)', async () => {
+    const user = userEvent.setup();
+    render(<MoneyWithValue />);
+    const input = screen.getByLabelText('Amount');
+    await user.click(input);
+    await user.paste('Rs. 1,500');
+    expect(input).toHaveValue('1500');
+    await user.clear(input);
+    await user.type(input, 'Rs.500');
+    expect(input).toHaveValue('500');
+    await user.clear(input);
+    await user.type(input, '.5');
+    expect(input).toHaveValue('.5');
   });
 
   it('caps a figure above its maximum', async () => {
@@ -224,6 +261,69 @@ describe('DrawerStepper (H:1593)', () => {
     await user.clear(input);
     fireEvent.blur(input);
     expect(input).toHaveValue('0');
+  });
+
+  it('refuses a part of a whole in words, never reading 12.5 as 125 (bug 91)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Stepped onChange={onChange} />);
+    const box = screen.getByRole('textbox', { name: 'Sessions' });
+    await user.click(box);
+    await user.keyboard('12.5');
+    expect(box).toHaveValue('12.5');
+    expect(box).toHaveAccessibleDescription('Enter a whole number');
+    expect(onChange).not.toHaveBeenCalledWith(125);
+    // The form holds what it had before the typing, and the box still says so after it is left.
+    expect(onChange).toHaveBeenLastCalledWith(1);
+    await user.tab();
+    expect(box).toHaveValue('12.5');
+
+    await user.click(screen.getByTestId('sessions-quick-1'));
+    expect(box).toHaveValue('1');
+    expect(box).not.toBeInvalid();
+  });
+
+  it('reads no sum: "10-5" is refused, not 105', async () => {
+    const user = userEvent.setup();
+    render(<Stepped />);
+    const box = screen.getByRole('textbox', { name: 'Sessions' });
+    await user.click(box);
+    await user.paste('10-5');
+    expect(box).toHaveAccessibleDescription('Enter a whole number');
+  });
+
+  it('takes a point where the server does: 2.5 and 12.5 percent (bug 91)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    function Percent() {
+      const [value, setValue] = useState(0);
+      return (
+        <DrawerStepper
+          aria-label="Discount"
+          value={value}
+          onValueChange={(next) => {
+            setValue(next);
+            onChange(next);
+          }}
+          max={100}
+          decimals={2}
+        />
+      );
+    }
+    render(<Percent />);
+    const box = screen.getByRole('textbox', { name: 'Discount' });
+    for (const [typed, value] of [
+      ['2.5', 2.5],
+      ['12.5', 12.5],
+      ['12.55', 12.55],
+    ] as const) {
+      await user.clear(box);
+      await user.type(box, typed);
+      expect(box).toHaveValue(typed);
+      expect(onChange).toHaveBeenLastCalledWith(value);
+    }
+    await user.click(screen.getByRole('button', { name: 'Increase' }));
+    expect(onChange).toHaveBeenLastCalledWith(13.55);
   });
 
   it('offers quick picks, the current one pressed', async () => {

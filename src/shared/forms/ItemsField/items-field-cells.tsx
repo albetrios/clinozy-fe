@@ -11,9 +11,9 @@ import {
   numberFromText,
   type QuantityText,
   readQuantityText,
-  readTypedNumber,
   textFromNumber,
 } from '@/lib/number-text.ts';
+import { REFUSED_NUMBER_ATTRIBUTE } from '@/lib/refused-number.ts';
 import { cn } from '@/lib/utils.ts';
 import {
   Picker,
@@ -26,6 +26,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/shared/components/ui/tooltip.tsx';
+import { useTypedNumber } from '@/shared/hooks/useTypedNumber/index.ts';
 import { Minus, Plus } from '@/shared/icons/index.ts';
 
 import {
@@ -113,8 +114,8 @@ export interface ItemsNumberInputProps {
   max?: number;
   /** Shown while empty: "0", or "₹ 0" for money. */
   placeholder?: string;
-  /** 9 characters by default. */
-  maxLength?: number;
+  /** The most digits before the point — a money figure's ten by default; one more is refused. */
+  digits?: number;
   /** Numbers sit at the inline end by default. */
   align?: 'start' | 'end';
   /** The validation message: a red edge, the tooltip and the spoken description. */
@@ -130,42 +131,40 @@ export interface ItemsNumberInputProps {
   className?: string;
 }
 
-/**
- * A number cell that is not a form field of its own (H:3811, `input` with
- * `num`) — the invoice's Final, whose typing back-solves the discount. A
- * field uses {@link ItemsNumberCell}. Only digits (and, with `decimals`, one
- * point) are taken; what is typed stays as typed while focused ("12.",
- * "0.5"), and at rest the cell shows the value — empty for 0, under its
- * placeholder.
- */
-export function ItemsNumberInput({
+/** What an {@link ItemsNumberInput} shows and takes: the figure as typed, a sum, or a refusal. */
+function useNumberCell({
   value,
   onValueChange,
-  label,
-  money = false,
-  decimals,
+  money,
+  places,
   max,
-  placeholder,
-  maxLength = 9,
-  align = 'end',
-  error,
-  readOnly,
-  onBlur,
-  ref,
-  testId,
-  className,
-}: ItemsNumberInputProps) {
-  const { t } = useTranslation(ITEMS_FIELD_NS);
-  const errorId = useId();
+  digits,
+}: Pick<ItemsNumberInputProps, 'value' | 'onValueChange' | 'max' | 'digits'> & {
+  money: boolean;
+  places: number;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   // The value before a sum was opened — what the cell holds while the sum does not work out.
   const [sumBase, setSumBase] = useState<number | null>(null);
   const scale = money ? MONEY_SCALE : 1;
-  const places = decimals ?? (money ? 2 : 0);
   const capped = (next: number) => (max !== undefined && next > max ? max : next);
 
+  // A capped cell takes its maximum in place of a longer figure.
+  const typing = useTypedNumber({
+    value,
+    decimals: places,
+    digits: max === undefined ? digits : Number.POSITIVE_INFINITY,
+  });
+  const shown = typing.refused ?? draft ?? textFromNumber(value, scale, places);
+
   const change = (typed: string) => {
-    const read = readTypedNumber(typed, places);
+    const read = typing.read(typed, shown);
+    if (read.kind === 'refused') {
+      setSumBase(null);
+      setDraft(null);
+      onValueChange(typing.before());
+      return;
+    }
     if (read.kind === 'sum') {
       // A sum (feat-write-less): kept as typed, its result taken at every keystroke.
       const base = sumBase ?? value;
@@ -179,7 +178,7 @@ export function ItemsNumberInput({
       return;
     }
     setSumBase(null);
-    const text = read.text.slice(0, maxLength);
+    const { text } = read;
     const next = numberFromText(text, scale, money ? 0 : places);
     if (max !== undefined && next > max) {
       setDraft(textFromNumber(max, scale, places));
@@ -190,34 +189,84 @@ export function ItemsNumberInput({
     onValueChange(next);
   };
 
+  return {
+    shown,
+    /** Why what was typed is refused, in words. */
+    refusal: typing.message,
+    change,
+    enter: () => typing.enter(value),
+    leave: () => {
+      typing.leave();
+      setDraft(null);
+      setSumBase(null);
+    },
+  };
+}
+
+/**
+ * A number cell that is not a form field of its own (H:3811, `input` with
+ * `num`) — the invoice's Final, whose typing back-solves the discount. A
+ * field uses {@link ItemsNumberCell}. Only digits (and, with `decimals`, one
+ * point) are taken; what is typed stays as typed while focused ("12.",
+ * "0.5"), and at rest the cell shows the value — empty for 0, under its
+ * placeholder. A figure it cannot hold — a part in a whole-number cell, more
+ * digits than `digits` — stays in the cell with why, the value stays as it was,
+ * and the drawer's save stops at the cell (`refused-number.ts`).
+ */
+export function ItemsNumberInput({
+  value,
+  onValueChange,
+  label,
+  money = false,
+  decimals,
+  max,
+  placeholder,
+  digits,
+  align = 'end',
+  error,
+  readOnly,
+  onBlur,
+  ref,
+  testId,
+  className,
+}: ItemsNumberInputProps) {
+  const { t } = useTranslation(ITEMS_FIELD_NS);
+  const errorId = useId();
+  const places = decimals ?? (money ? 2 : 0);
+  const cell = useNumberCell({ value, onValueChange, money, places, max, digits });
+  const message = error ?? cell.refusal;
+
   return (
     <>
-      <CellMessage message={error}>
+      <CellMessage message={message}>
         <Input
           ref={ref}
           type="text"
+          {...(cell.refusal ? { [REFUSED_NUMBER_ATTRIBUTE]: '' } : {})}
           inputMode={places > 0 ? 'decimal' : 'numeric'}
           autoComplete="off"
-          value={draft ?? textFromNumber(value, scale, places)}
+          value={cell.shown}
           placeholder={
             placeholder ?? (money ? t(ITEMS_FIELD_KEYS.moneyPlaceholder) : '0')
           }
           readOnly={readOnly}
           aria-label={label}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
+          aria-invalid={message ? true : undefined}
+          aria-describedby={message ? errorId : undefined}
           data-testid={testId}
-          onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => change(event.target.value)}
+          onFocus={(event) => {
+            event.currentTarget.select();
+            cell.enter();
+          }}
+          onChange={(event) => cell.change(event.target.value)}
           onBlur={() => {
-            setDraft(null);
-            setSumBase(null);
+            cell.leave();
             onBlur?.();
           }}
           className={cn(CELL_INPUT_CLASS, align === 'end' && 'text-end', className)}
         />
       </CellMessage>
-      <CellMessageText id={errorId} message={error} />
+      <CellMessageText id={errorId} message={message} />
     </>
   );
 }

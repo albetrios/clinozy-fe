@@ -15,14 +15,9 @@ import type { OpenStockChild } from '../../hooks/useStockStack/index.ts';
 import { useStockWords } from '../../hooks/useStockWords/index.ts';
 import { STOCK_DRAWER_KEYS, STOCK_DRAWERS_NS } from '../../stock-drawers.constants.ts';
 import { STOCK_NAME_MAX } from '../../stock-records-contracts.ts';
-import { STOCK_CATEGORY_TONES } from '../../stock-units.ts';
+import { STOCK_CATEGORY_TONES, STOCK_QUANTITY_DIGITS } from '../../stock-units.ts';
 import { StockVendorPicker } from '../StockPickers/index.ts';
-import {
-  FIGURE_MAX_LENGTH,
-  LEVEL_MAX,
-  MEASURES,
-  type StockItemFormValues,
-} from './stock-item-form.ts';
+import { LEVEL_MAX, MEASURES, type StockItemFormValues } from './stock-item-form.ts';
 
 const K = STOCK_DRAWER_KEYS.item.fields;
 
@@ -146,7 +141,7 @@ export function ItemContentsField({ form, idPrefix, testId }: ItemFieldProps) {
             onBlur={control.onBlur}
             suffix={words.measure(measure)}
             decimals={2}
-            maxLength={FIGURE_MAX_LENGTH}
+            digits={STOCK_QUANTITY_DIGITS}
             data-testid={`${testId}-contents`}
           />
         )}
@@ -209,7 +204,7 @@ export function ItemQuantityField({
             onBlur={control.onBlur}
             suffix={unit}
             decimals={3}
-            maxLength={FIGURE_MAX_LENGTH}
+            digits={STOCK_QUANTITY_DIGITS}
             data-testid={`${testId}-${name === 'inStock' ? 'in-stock' : 'usage'}`}
           />
         )}

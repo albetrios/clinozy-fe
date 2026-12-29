@@ -561,7 +561,8 @@
     "qtyWhole": "Saisissez un nombre entier",
     "qtyPlaces": "{{places}} décimales au maximum",
     "qtyAtLeast": "Saisissez au moins {{min}}",
-    "qtyNumber": "Saisissez un nombre"
+    "qtyNumber": "Saisissez un nombre",
+    "numberLong": "Trop long · {{digits}} chiffres au plus avant la virgule"
   },
   "roomToolbar": {
     "more": "Plus",

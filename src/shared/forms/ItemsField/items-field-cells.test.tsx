@@ -394,9 +394,31 @@ describe('ItemsNumberInput — a number cell', () => {
     expect(input).toHaveAttribute('inputMode', 'numeric');
 
     await user.clear(input);
-    await user.type(input, '7.5');
-    expect(input).toHaveValue('75');
+    await user.type(input, '75');
     expect(onValue).toHaveBeenLastCalledWith(75);
+  });
+
+  it('refuses a part of a whole in words and keeps its value: 7.5 is never 75 (bug 91)', async () => {
+    const onValue = vi.fn();
+    const { user } = renderCells(<NumberHarness initial={5} onValue={onValue} />);
+    const input = screen.getByRole('textbox', { name: 'Final' });
+    await user.click(input);
+    await user.keyboard('7.5');
+    expect(input).toHaveValue('7.5');
+    expect(input).toHaveAccessibleDescription('Enter a whole number');
+    expect(onValue).toHaveBeenLastCalledWith(5);
+    await user.tab();
+    expect(input).toHaveValue('7.5');
+  });
+
+  it('keeps both paise of a big amount (bug 5)', async () => {
+    const onValue = vi.fn();
+    const { user } = renderCells(<NumberHarness money onValue={onValue} />);
+    const input = screen.getByRole('textbox', { name: 'Final' });
+    await user.click(input);
+    await user.keyboard('1000000.55');
+    expect(input).toHaveValue('1000000.55');
+    expect(onValue).toHaveBeenLastCalledWith(100_000_055);
   });
 
   it('marks its message for the tooltip and the screen reader', () => {

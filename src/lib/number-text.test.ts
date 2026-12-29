@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cellNumber,
   clampNumber,
+  MONEY_DIGITS,
   MONEY_SCALE,
   numberFromText,
   paiseOfRupees,
@@ -14,8 +15,8 @@ import {
 } from './number-text.ts';
 
 describe('sanitizeNumberText — what a number cell takes (H:3811)', () => {
-  it('keeps digits only for a whole number', () => {
-    expect(sanitizeNumberText('1a2.5', 0)).toBe('125');
+  it('ends a whole number at its point — 12.5 is never 125', () => {
+    expect(sanitizeNumberText('1a2.5', 0)).toBe('12');
     expect(sanitizeNumberText('₹ 1,200', 0)).toBe('1200');
   });
 
@@ -24,6 +25,52 @@ describe('sanitizeNumberText — what a number cell takes (H:3811)', () => {
     expect(sanitizeNumberText('1.2.3', 2)).toBe('1.23');
     expect(sanitizeNumberText('12.', 2)).toBe('12.');
     expect(sanitizeNumberText('.5', 2)).toBe('.5');
+  });
+});
+
+describe('readTypedNumber — money as it is written (bug 82)', () => {
+  it.each([
+    ['Rs. 1,500', '1500'],
+    ['Rs.500', '500'],
+    ['rs 1,00,000.55', '100000.55'],
+    ['INR 1,500.50', '1500.50'],
+    ['₹1,500', '1500'],
+    ['1,500/-', '1500'],
+    ['Rs. 1,500/-', '1500'],
+    ['1500 rupees', '1500'],
+    ['रु. 250', '250'],
+    ['Amt.750', '750'],
+    ['.5', '.5'],
+  ])('reads %s as %s', (typed, text) => {
+    expect(readTypedNumber(typed, 2, MONEY_DIGITS)).toEqual({ kind: 'figure', text });
+  });
+
+  it('works out a sum written with them', () => {
+    expect(readTypedNumber('Rs. 1,500 + Rs. 300', 2)).toMatchObject({ result: 1800 });
+    expect(readTypedNumber('Rs. 1.5k', 2)).toMatchObject({ result: 1500 });
+  });
+});
+
+describe('readTypedNumber — a figure the field cannot hold (bugs 5, 91)', () => {
+  it('refuses a part where only whole numbers are taken, as typed', () => {
+    for (const typed of ['12.5', '12.', '2.50'])
+      expect(readTypedNumber(typed, 0)).toEqual({ kind: 'refused', typed, why: 'whole' });
+  });
+
+  it('counts only the digits before the point, and refuses one too many', () => {
+    expect(readTypedNumber('9999999999.99', 2, MONEY_DIGITS)).toEqual({
+      kind: 'figure',
+      text: '9999999999.99',
+    });
+    expect(readTypedNumber('12345678901.5', 2, MONEY_DIGITS)).toEqual({
+      kind: 'refused',
+      typed: '12345678901.5',
+      why: 'long',
+    });
+    expect(readTypedNumber('00000000001', 2, MONEY_DIGITS)).toMatchObject({
+      kind: 'figure',
+    });
+    expect(readTypedNumber('999999L', 2, MONEY_DIGITS)).toMatchObject({ why: 'long' });
   });
 });
 

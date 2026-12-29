@@ -28,7 +28,6 @@ import {
 import {
   bestFormRate,
   GST_RATES,
-  MEDICINE_FORM_LIMITS,
   type MedicineFormValues,
   mrpPaiseOf,
 } from './medicine-form.ts';
@@ -126,7 +125,6 @@ export function MedicinePricePanel({
                 prefix={tDrawer(RECORD_DRAWER_KEYS.currency)}
                 suffix={t(K.inclGst)}
                 placeholder="0"
-                maxLength={MEDICINE_FORM_LIMITS.mrp}
                 data-testid={`${testId}-mrp`}
               />
             )}

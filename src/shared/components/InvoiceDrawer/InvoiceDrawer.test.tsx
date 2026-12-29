@@ -1503,6 +1503,34 @@ describe('InvoiceDrawer — Medical sale (§6.7, §6.9)', () => {
     );
   });
 
+  it('takes 12.5% off the whole sale as typed, never 100% (bug 91)', async () => {
+    const user = setUser();
+    signIn();
+    asRole('pharmacist');
+    saleWrite.create.mockResolvedValue({
+      invoiceId: 'invc_sale97700000000000000',
+      seq: 977,
+    });
+    const { onCreated } = renderCreate({ patientId: TEST_MONEY_PATIENT_ID }, true);
+    await waitFor(() =>
+      expect(screen.getByTestId('invoice-drawer-customer')).toHaveTextContent(
+        'Kavya Mehta',
+      ),
+    );
+    await quickAdd(user, 'glycolac 2');
+    const before = Number(totals('bill').textContent?.replace(/[^\d.]/g, ''));
+    await user.click(screen.getByTestId('invoice-drawer-step-payment-trigger'));
+    const discount = await screen.findByTestId('invoice-drawer-overall-discount');
+    await user.clear(discount);
+    await user.type(discount, '12.5');
+    expect(discount).toHaveValue('12.5');
+    await user.click(screen.getByTestId('invoice-drawer-save'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(saleWrite.create).toHaveBeenCalledWith(
+      expect.objectContaining({ overallDiscount: (before * 12.5) / 100 }),
+    );
+  });
+
   it('saves through the Medical room’s write: the buyer’s contact, each medicine — no rate (MD19)', async () => {
     const user = setUser();
     signIn();

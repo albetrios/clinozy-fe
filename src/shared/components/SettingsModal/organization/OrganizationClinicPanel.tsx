@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { APP_MODULES } from '@/core/config/app-modules.ts';
 import { isModuleEnabled } from '@/core/security/gates/require-module.ts';
+import { focusRefusedNumber } from '@/lib/refused-number.ts';
 import { OFFERING_SPECIALTY_VALUES } from '@/shared/api/app/app-schema.ts';
 import {
   CLINIC_SETTINGS_DEFAULTS,
@@ -365,7 +366,10 @@ function ClinicOperationsCard({
     <SettingsCard title={t(K.operationsTitle)} description={t(K.operationsDescription)}>
       <form
         noValidate
-        onSubmit={(event) => void submit(event)}
+        onSubmit={(event) => {
+          if (focusRefusedNumber(event.currentTarget)) event.preventDefault();
+          else void submit(event);
+        }}
         className="flex flex-col gap-(--form-gap)"
         data-testid={`${ID_PREFIX}-operations-form`}
       >

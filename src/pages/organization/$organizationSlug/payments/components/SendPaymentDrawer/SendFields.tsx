@@ -41,7 +41,7 @@ import { useBillAge, useBillLabel } from './send-wording.ts';
 const K = PAYMENTS_KEYS.send;
 
 /** The form's own limits — the contract's payee (120) and note (280). */
-const LIMITS = { payee: 120, note: 280, money: 9 } as const;
+const LIMITS = { payee: 120, note: 280 } as const;
 
 /** The key "Other spend" holds in the bill picker. */
 const OTHER_SPEND = 'other';
@@ -356,7 +356,6 @@ export function SendPaymentFields({
                 onBlur={control.onBlur}
                 prefix={tApp(RECORD_DRAWER_KEYS.currency)}
                 placeholder="0"
-                maxLength={LIMITS.money}
                 readOnly={readOnly}
                 data-testid={`${testId}-amount`}
               />

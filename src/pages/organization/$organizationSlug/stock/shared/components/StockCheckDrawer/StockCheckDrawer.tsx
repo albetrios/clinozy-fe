@@ -3,11 +3,10 @@ import { useForm, type UseFormReturn, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
-import { sanitizeNumberText } from '@/lib/number-text.ts';
 import { cn } from '@/lib/utils.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import { type PillTone, TonePill } from '@/shared/components/Cells/index.ts';
-import { DrawerChips } from '@/shared/components/DrawerField/index.ts';
+import { DrawerChips, DrawerNumberInput } from '@/shared/components/DrawerField/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
@@ -32,15 +31,13 @@ import {
   isBalance,
   measuredQuantity,
   STOCK_CATEGORY_TONES,
+  STOCK_QUANTITY_DIGITS,
 } from '../../stock-units.ts';
 
 const K = STOCK_DRAWER_KEYS.check;
 
 /** The count grid: 840px (`clinic-stock.md:268`). */
 const CONTENT_PROFILE = { fieldCount: 1, hasItems: true } as const;
-
-/** A count's longest text (8 characters, `clinic-stock.md:164`). */
-const COUNT_MAX_LENGTH = 8;
 
 /*
  * The count table is an ARIA table on grid `div`s: every row is a CSS grid (a
@@ -138,25 +135,19 @@ function CountRow({
         role="cell"
         className="flex min-w-0 flex-col gap-0.5"
       >
-        <div className="flex items-center gap-1.5">
-          <div className="border-input bg-background focus-within:ring-ring flex h-8 min-w-0 flex-1 items-center rounded-lg border px-2 focus-within:ring-2 max-md:h-10">
-            <input
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              maxLength={COUNT_MAX_LENGTH}
-              aria-label={t(K.countedLabel, { name: item.name })}
-              placeholder={words.figure(fromMilli(item.qtyMilli))}
-              value={text}
-              onChange={(event) => setCount(sanitizeNumberText(event.target.value, 3))}
-              onFocus={(event) => event.currentTarget.select()}
-              className="text-body h-full w-full min-w-0 bg-transparent text-end font-medium tabular-nums outline-none"
-              data-testid={`${testId}-count`}
-            />
-            <span className="text-muted-foreground ms-1.5 text-xs">
-              {words.unit(item.unit)}
-            </span>
-          </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <DrawerNumberInput
+            decimals={3}
+            digits={STOCK_QUANTITY_DIGITS}
+            aria-label={t(K.countedLabel, { name: item.name })}
+            placeholder={words.figure(fromMilli(item.qtyMilli))}
+            value={text}
+            onValueChange={setCount}
+            suffix={words.unit(item.unit)}
+            className="h-8 min-w-0 flex-1 max-md:h-10"
+            inputClassName="text-body px-2 text-end font-medium"
+            data-testid={`${testId}-count`}
+          />
           <Button
             type="button"
             variant="outline"

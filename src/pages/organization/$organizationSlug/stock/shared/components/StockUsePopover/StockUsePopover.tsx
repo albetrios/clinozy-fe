@@ -1,6 +1,7 @@
 import { type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { focusRefusedNumber } from '@/lib/refused-number.ts';
 import { cn } from '@/lib/utils.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { DrawerChips, DrawerNumberInput } from '@/shared/components/DrawerField/index.ts';
@@ -33,16 +34,18 @@ import {
   TREATMENTS,
   treatmentTone,
 } from '../../stock-movement.ts';
-import { fromMilli, type QuantityMode, toMilli } from '../../stock-units.ts';
+import {
+  fromMilli,
+  type QuantityMode,
+  STOCK_QUANTITY_DIGITS,
+  toMilli,
+} from '../../stock-units.ts';
 import {
   useMovementRefusal,
   useMovementUndo,
 } from '../StockMovementDrawer/use-movement-outcome.ts';
 
 const K = STOCK_DRAWER_KEYS.use;
-
-/** A quantity's longest text (8 characters, `clinic-stock.md:94`). */
-const QUANTITY_MAX_LENGTH = 8;
 
 /** Props of {@link StockUsePopover}. */
 export interface StockUsePopoverProps {
@@ -162,7 +165,7 @@ function QuantityField({
         <DrawerNumberInput
           ref={inputRef}
           id={inputId}
-          maxLength={QUANTITY_MAX_LENGTH}
+          digits={STOCK_QUANTITY_DIGITS}
           placeholder="0"
           value={quantity}
           onValueChange={setQuantity}
@@ -259,7 +262,8 @@ function UseBody({
   const save = async () => {
     // `disabled` lands a render late: `begin` drops a second press inside that frame, which would
     // join the first one's request and say it again, with a second Undo.
-    if (disabled || !begin()) return;
+    if (disabled || focusRefusedNumber(inputRef.current?.parentElement) || !begin())
+      return;
     let movement: StockMovementRecord;
     try {
       movement = await log.mutateAsync({

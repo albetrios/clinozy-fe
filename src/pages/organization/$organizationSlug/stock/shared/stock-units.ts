@@ -16,6 +16,9 @@ import type { STOCK_MOVEMENT_KINDS, STOCK_PURCHASE_STATUSES } from '../stock.sea
  * is never rounded before it is shown or compared.
  */
 
+/** The most digits before the point a stock amount takes: clinozy-be's 999,999,999.999. */
+export const STOCK_QUANTITY_DIGITS = 9;
+
 /** Stored quantities are thousandths of a unit. */
 export const MILLI = 1000;
 

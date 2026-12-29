@@ -48,9 +48,6 @@ const K = INVOICE_DRAWER_KEYS;
 /** The three presets of "Quick fill" in the Payment step (`payments.md:144`). */
 type PaymentPreset = 'full' | 'split' | 'nothing';
 
-/** The most an overall discount takes as typed — seven digits of rupees. */
-const OVERALL_DISCOUNT_MAX_LENGTH = 10;
-
 /** Cash, UPI, Card — each on its tone's dot. */
 function useModeOptions(): PickerOption[] {
   const { t } = useTranslation(INVOICE_DRAWER_NS);
@@ -138,7 +135,7 @@ function OverallDiscountField({
           control={form.control}
           name="overallDiscountPct"
           render={({ field: control }) => (
-            // "−  0 %  +" (H:5063): a stored fraction reads as it is, a typed figure is whole.
+            // "−  0 %  +" (H:5063): a percent to two places, as clinozy-be keeps a discount.
             <DrawerStepper
               {...field.control}
               ref={control.ref}
@@ -147,6 +144,7 @@ function OverallDiscountField({
               onBlur={control.onBlur}
               suffix="%"
               max={100}
+              decimals={2}
               disabled={readOnly}
               testId={INVOICE_DRAWER_TEST_IDS.overallDiscount}
             />
@@ -165,7 +163,6 @@ function OverallDiscountField({
               onBlur={control.onBlur}
               prefix={tDrawer(RECORD_DRAWER_KEYS.currency)}
               placeholder="0"
-              maxLength={OVERALL_DISCOUNT_MAX_LENGTH}
               readOnly={readOnly}
               data-testid={INVOICE_DRAWER_TEST_IDS.overallDiscount}
             />

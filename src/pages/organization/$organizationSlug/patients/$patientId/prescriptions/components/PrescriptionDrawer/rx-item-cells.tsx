@@ -2,6 +2,7 @@ import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
 import { type FieldValues, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { REFUSED_NUMBER_ATTRIBUTE } from '@/lib/refused-number.ts';
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
@@ -12,6 +13,7 @@ import {
   PopoverTrigger,
 } from '@/shared/components/ui/popover.tsx';
 import type { ItemsCellBinding } from '@/shared/forms/ItemsField/index.ts';
+import { useTypedNumber } from '@/shared/hooks/useTypedNumber/index.ts';
 import { MessageSquare, MoreHorizontal } from '@/shared/icons/index.ts';
 
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
@@ -344,6 +346,7 @@ export function RxDaysTray({
   const { t } = useTranslation(RX_NS);
   const inputId = useId();
   const [draft, setDraft] = useState<string | null>(null);
+  const typing = useTypedNumber({ value: days, decimals: 0, digits: 3 });
   const listed = days !== null && (RX_DAY_CHIPS as readonly number[]).includes(days);
   const other = listed || days === null ? '' : String(days);
   const items: SegmentItem[] = RX_DAY_CHIPS.map((count) => ({
@@ -385,14 +388,31 @@ export function RxDaysTray({
             inputMode="numeric"
             autoComplete="off"
             maxLength={3}
-            value={draft ?? other}
+            value={typing.refused ?? draft ?? other}
             placeholder={t(K.items.otherDaysShort)}
             onChange={(event) => {
-              const text = event.target.value.replace(/\D/g, '');
-              setDraft(text);
-              onDays(text === '' ? null : rxTypedDays(text));
+              const read = typing.read(
+                event.target.value,
+                typing.refused ?? draft ?? other,
+              );
+              if (read.kind !== 'figure') {
+                // Part of a day, or a sum: refused in words, never read as its digits joined.
+                if (read.kind === 'sum') typing.refuse(read.typed, 'whole');
+                setDraft(null);
+                onDays(typing.before());
+                return;
+              }
+              setDraft(read.text);
+              onDays(read.text === '' ? null : rxTypedDays(read.text));
             }}
-            onBlur={() => setDraft(null)}
+            onFocus={() => typing.enter(days)}
+            onBlur={() => {
+              typing.leave();
+              setDraft(null);
+            }}
+            title={typing.message}
+            aria-invalid={typing.message ? true : undefined}
+            {...(typing.message ? { [REFUSED_NUMBER_ATTRIBUTE]: '' } : {})}
             data-testid={`${testId}-other`}
             data-slot="segment"
             className={cn(

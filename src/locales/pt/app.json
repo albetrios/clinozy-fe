@@ -561,7 +561,8 @@
     "qtyWhole": "Insira um número inteiro",
     "qtyPlaces": "Use no máximo {{places}} casas decimais",
     "qtyAtLeast": "Insira pelo menos {{min}}",
-    "qtyNumber": "Insira um número"
+    "qtyNumber": "Insira um número",
+    "numberLong": "Longo demais · até {{digits}} dígitos antes dos decimais"
   },
   "roomToolbar": {
     "more": "Mais",

@@ -1,7 +1,8 @@
-import { type ComponentProps, useState } from 'react';
+import { type ComponentProps, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { clampNumber, readTypedNumber, sanitizeNumberText } from '@/lib/number-text.ts';
+import { clampNumber } from '@/lib/number-text.ts';
+import { REFUSED_NUMBER_ATTRIBUTE } from '@/lib/refused-number.ts';
 import { cn } from '@/lib/utils.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
@@ -9,6 +10,7 @@ import {
   RECORD_DRAWER_NS,
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
+import { useTypedNumber } from '@/shared/hooks/useTypedNumber/index.ts';
 import { Minus, Plus } from '@/shared/icons/index.ts';
 
 /**
@@ -26,7 +28,7 @@ const NUMBER_INPUT_CLASS =
 /** Props of {@link DrawerNumberInput}. */
 export interface DrawerNumberInputProps extends Omit<
   ComponentProps<'input'>,
-  'value' | 'onChange' | 'type' | 'prefix'
+  'value' | 'onChange' | 'type' | 'prefix' | 'maxLength'
 > {
   /** The figure as typed ("1500", "12.5", ""): the form keeps it as text. */
   value: string;
@@ -39,6 +41,8 @@ export interface DrawerNumberInputProps extends Omit<
   decimals?: number;
   /** A larger figure typed is capped to this (H:3811). */
   max?: number;
+  /** The most digits before the point — a money figure's ten by default; one more is refused. */
+  digits?: number;
   /** The input's own classes — its type size, weight and alignment (Day close's ₹ figures). */
   inputClassName?: string;
 }
@@ -49,26 +53,59 @@ function cappedText(figure: number | string, max: number | undefined): string {
   return max !== undefined && Number.parseFloat(text) > max ? String(max) : text;
 }
 
+/** Why a number box refused what was typed, under the box: on its own line in a row of controls. */
+function RefusedNumber({ id, message }: { id: string; message: string | undefined }) {
+  return message ? (
+    <span
+      id={id}
+      role="alert"
+      className="text-destructive order-last w-full text-start text-xs"
+    >
+      {message}
+    </span>
+  ) : null;
+}
+
+/** What marks an input whose figure is refused: for assistive tech, and for whatever saves. */
+const refusedInputProps = (
+  id: string,
+  message: string | undefined,
+  describedBy: string | undefined,
+) =>
+  message
+    ? {
+        [REFUSED_NUMBER_ATTRIBUTE]: '',
+        'aria-invalid': true,
+        'aria-describedby': describedBy ? `${id} ${describedBy}` : id,
+      }
+    : {};
+
 /**
- * The sum open in a number field (feat-write-less, D9): the box keeps what was typed while a sum is
- * open, the form takes its result at every keystroke, and leaving the field (or Enter) closes it,
- * so the box shows the result the form already holds.
+ * What is typed in a number field: the figure, held whole or refused in words
+ * ({@link useTypedNumber}), or a sum (feat-write-less, D9) — the box keeps what was typed while a
+ * sum is open, the form takes its result at every keystroke, and leaving the field (or Enter)
+ * closes it, so the box shows the result the form already holds.
  */
 function useTypedSum({
   value,
   decimals,
   max,
-  maxLength,
+  digits,
   onValueChange,
 }: {
   /** The form's value now — what a sum that stops working out falls back to. */
   value: string;
   decimals: number;
   max: number | undefined;
-  /** The longest plain figure; a sum is not held to it (it is never stored as typed). */
-  maxLength: number | undefined;
+  digits: number | undefined;
   onValueChange: (text: string) => void;
 }) {
+  // A capped field takes its maximum in place of a longer figure.
+  const figure = useTypedNumber({
+    value,
+    decimals,
+    digits: max === undefined ? digits : Number.POSITIVE_INFINITY,
+  });
   const [sum, setSum] = useState<{
     typed: string;
     result: number | null;
@@ -76,11 +113,12 @@ function useTypedSum({
     base: string;
   } | null>(null);
   const type = (raw: string) => {
-    const read = readTypedNumber(raw, decimals);
-    if (read.kind === 'figure') {
+    const read = figure.read(raw, figure.refused ?? sum?.typed ?? value);
+    if (read.kind !== 'sum') {
       setSum(null);
-      const figure = maxLength === undefined ? read.text : read.text.slice(0, maxLength);
-      onValueChange(cappedText(figure, max));
+      onValueChange(
+        read.kind === 'refused' ? figure.before() : cappedText(read.text, max),
+      );
       return;
     }
     const base = sum?.base ?? value;
@@ -89,7 +127,19 @@ function useTypedSum({
   };
   const close = () => setSum(null);
   const result = sum?.result == null ? null : Number(cappedText(sum.result, max));
-  return { typed: sum?.typed ?? null, result, type, close };
+  return {
+    /** The box's own text over the form's value: a refused figure, or the open sum. */
+    typed: figure.refused ?? sum?.typed ?? null,
+    result,
+    message: figure.message,
+    type,
+    close,
+    enter: () => figure.enter(value),
+    leave: () => {
+      figure.leave();
+      close();
+    },
+  };
 }
 
 /**
@@ -102,6 +152,10 @@ function useTypedSum({
  * `2L` — the result shows at the box's end ("= 1,800") while the sum is open, the form holds it
  * already, and leaving the field or Enter writes it into the box. While a sum does not work out
  * (`12+`, below zero) it shows no result and the form holds the value from before the sum.
+ *
+ * A figure it cannot hold — a part where only whole numbers are taken, more digits than `digits` —
+ * stays in the box with why, the form keeps the value from before, and the drawer's save stops at
+ * the box (`refused-number.ts`): no digit is ever cut or merged in silence.
  */
 export function DrawerNumberInput({
   value,
@@ -115,66 +169,71 @@ export function DrawerNumberInput({
   onFocus,
   onBlur,
   onKeyDown,
-  maxLength,
+  digits,
   ...props
 }: DrawerNumberInputProps) {
   const { formatNumber } = useLocaleFormat();
-  // `maxLength` bounds a plain figure here, not on the input, so a longer sum can be typed.
-  const sum = useTypedSum({ value, decimals, max, maxLength, onValueChange });
+  const refusalId = useId();
+  const sum = useTypedSum({ value, decimals, max, digits, onValueChange });
   const testId = (props as { 'data-testid'?: string })['data-testid'];
   return (
-    <div
-      data-slot="number-field"
-      aria-invalid={props['aria-invalid']}
-      className={cn(NUMBER_BOX_CLASS, className)}
-    >
-      {prefix ? (
-        <span
-          aria-hidden="true"
-          className="bg-muted text-muted-foreground-strong text-body flex h-full flex-none items-center border-e px-2.5"
-        >
-          {prefix}
-        </span>
-      ) : null}
-      <input
-        {...props}
-        type="text"
-        inputMode={decimals > 0 ? 'decimal' : 'numeric'}
-        autoComplete="off"
-        value={sum.typed ?? value}
-        onChange={(event) => sum.type(event.target.value)}
-        onFocus={(event) => {
-          event.currentTarget.select();
-          onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          sum.close();
-          onBlur?.(event);
-        }}
-        onKeyDown={(event) => {
-          // Enter writes an open sum's result into the box before anything else reads it.
-          if (event.key === 'Enter' && sum.typed !== null) sum.close();
-          onKeyDown?.(event);
-        }}
-        className={cn(NUMBER_INPUT_CLASS, inputClassName)}
-      />
-      {sum.result !== null ? (
-        <output
-          data-testid={testId ? `${testId}-sum` : undefined}
-          className="text-detail text-muted-foreground flex-none pe-2.5 whitespace-nowrap tabular-nums"
-        >
-          = {formatNumber(sum.result, { maximumFractionDigits: decimals })}
-        </output>
-      ) : null}
-      {suffix ? (
-        <span
-          aria-hidden="true"
-          className="text-detail text-muted-foreground flex-none pe-2.5"
-        >
-          {suffix}
-        </span>
-      ) : null}
-    </div>
+    <>
+      <div
+        data-slot="number-field"
+        aria-invalid={sum.message ? true : props['aria-invalid']}
+        className={cn(NUMBER_BOX_CLASS, className)}
+      >
+        {prefix ? (
+          <span
+            aria-hidden="true"
+            className="bg-muted text-muted-foreground-strong text-body flex h-full flex-none items-center border-e px-2.5"
+          >
+            {prefix}
+          </span>
+        ) : null}
+        <input
+          {...props}
+          {...refusedInputProps(refusalId, sum.message, props['aria-describedby'])}
+          type="text"
+          inputMode={decimals > 0 ? 'decimal' : 'numeric'}
+          autoComplete="off"
+          value={sum.typed ?? value}
+          onChange={(event) => sum.type(event.target.value)}
+          onFocus={(event) => {
+            event.currentTarget.select();
+            sum.enter();
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            sum.leave();
+            onBlur?.(event);
+          }}
+          onKeyDown={(event) => {
+            // Enter writes an open sum's result into the box before anything else reads it.
+            if (event.key === 'Enter' && sum.typed !== null) sum.close();
+            onKeyDown?.(event);
+          }}
+          className={cn(NUMBER_INPUT_CLASS, inputClassName)}
+        />
+        {sum.result !== null ? (
+          <output
+            data-testid={testId ? `${testId}-sum` : undefined}
+            className="text-detail text-muted-foreground flex-none pe-2.5 whitespace-nowrap tabular-nums"
+          >
+            = {formatNumber(sum.result, { maximumFractionDigits: decimals })}
+          </output>
+        ) : null}
+        {suffix ? (
+          <span
+            aria-hidden="true"
+            className="text-detail text-muted-foreground flex-none pe-2.5"
+          >
+            {suffix}
+          </span>
+        ) : null}
+      </div>
+      <RefusedNumber id={refusalId} message={sum.message} />
+    </>
   );
 }
 
@@ -249,13 +308,15 @@ export interface DrawerStepperProps extends Omit<
   ComponentProps<'input'>,
   'value' | 'onChange' | 'type' | 'min' | 'max'
 > {
-  /** The whole number shown. */
+  /** The number shown. */
   value: number;
   onValueChange: (value: number) => void;
   /** Lowest value — "−" stops there (0 by default). */
   min?: number;
   /** Highest value — "+" stops there and a larger figure typed is capped. */
   max?: number;
+  /** Digits a typed figure keeps after the point; 0 (whole numbers, a point refused) by default. */
+  decimals?: number;
   /** The unit after the figure, e.g. "min", "days", "%". */
   suffix?: string;
   /** Quick picks under the box. */
@@ -270,6 +331,9 @@ export interface DrawerStepperProps extends Omit<
   testId?: string;
 }
 
+/** The most places a stored figure has (a stock level's three). */
+const STORED_DECIMALS = 3;
+
 /** How far each key moves a stepper (feat-write-less): ↑ ↓ one, Page Up / Page Down ten. */
 const STEPPER_KEY_STEPS: Readonly<Record<string, number>> = {
   ArrowUp: 1,
@@ -279,9 +343,90 @@ const STEPPER_KEY_STEPS: Readonly<Record<string, number>> = {
 };
 
 /**
+ * A stepper's figure: what the box shows, what was refused, and the two ways it changes — typed
+ * (held whole or refused in words, {@link useTypedNumber}) and picked (a step, a quick pick).
+ */
+function useStepperFigure({
+  value,
+  onValueChange,
+  min,
+  max,
+  decimals,
+}: Required<
+  Pick<DrawerStepperProps, 'value' | 'onValueChange' | 'min' | 'max' | 'decimals'>
+>) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const typed = useTypedNumber({ value, decimals, digits: Number.POSITIVE_INFINITY });
+  const shown = typed.refused ?? draft ?? String(value);
+  const set = (next: number) => onValueChange(clampNumber(next, min, max));
+  /** A step or a quick pick: the figure is a good one again, whatever was typed. */
+  const pick = (next: number) => {
+    typed.accept();
+    setDraft(null);
+    // A stored fraction keeps its places, without a float's tail (12.1 + 1).
+    set(Number(next.toFixed(Math.max(decimals, STORED_DECIMALS))));
+  };
+  const type = (raw: string) => {
+    const read = typed.read(raw, shown);
+    if (read.kind === 'figure') {
+      // A figure above the maximum is capped as it is typed (H:3811).
+      const text = Number(read.text) > max ? String(max) : read.text;
+      setDraft(text);
+      if (text !== '' && text !== '.') set(Number(text));
+      return;
+    }
+    // A stepper does no sums: "10-5" is refused, not read as 105.
+    if (read.kind === 'sum') typed.refuse(read.typed, decimals > 0 ? 'number' : 'whole');
+    setDraft(null);
+    onValueChange(typed.before());
+  };
+  return {
+    shown,
+    /** The value the quick picks match; none while a figure is refused. */
+    matched: typed.refused === null ? value : null,
+    message: typed.message,
+    type,
+    pick,
+    enter: () => typed.enter(value),
+    leave: () => {
+      typed.leave();
+      if (draft === '' || draft === '.') set(min);
+      setDraft(null);
+    },
+  };
+}
+
+/** A stepper's quick picks under its box — none without any. */
+function StepperQuickPicks({
+  quick,
+  label = '',
+  value,
+  onPick,
+  disabled,
+  testId,
+}: Pick<DrawerStepperProps, 'quick' | 'label' | 'disabled' | 'testId'> & {
+  value: number | null;
+  onPick: (value: number) => void;
+}) {
+  if (!quick || quick.length === 0) return null;
+  return (
+    <DrawerQuickChips
+      label={label}
+      options={quick}
+      value={value}
+      onChange={onPick}
+      disabled={disabled}
+      testId={testId ? `${testId}-quick` : undefined}
+    />
+  );
+}
+
+/**
  * A drawer's stepper (H:1593, H:1602): "−" · the figure (13.5px/500, centred,
  * typed or stepped) and its unit · "+", 36px, then optional quick picks. The
- * figure is a whole number between `min` and `max`; an empty box reads as
+ * figure is a whole number between `min` and `max` — or takes `decimals`, where
+ * the server does (a discount's percent); a point typed in a whole one is
+ * refused in words and holds the drawer's save. An empty box reads as
  * `min` once it loses focus. ↑ / ↓ step it by one and Page Up / Page Down by ten
  * (feat-write-less-2026-10-14-oixr), within the same limits.
  */
@@ -290,6 +435,7 @@ export function DrawerStepper({
   onValueChange,
   min = 0,
   max = Number.MAX_SAFE_INTEGER,
+  decimals = 0,
   suffix,
   quick,
   label,
@@ -298,48 +444,51 @@ export function DrawerStepper({
   disabled,
   testId,
   className,
+  onFocus,
   onBlur,
   ...props
 }: DrawerStepperProps) {
   const { t } = useTranslation(RECORD_DRAWER_NS);
-  const [draft, setDraft] = useState<string | null>(null);
-  const set = (next: number) => onValueChange(clampNumber(next, min, max));
+  const refusalId = useId();
+  const figure = useStepperFigure({ value, onValueChange, min, max, decimals });
   const decrease = decreaseLabel ?? t(RECORD_DRAWER_KEYS.stepper.decrease);
   const increase = increaseLabel ?? t(RECORD_DRAWER_KEYS.stepper.increase);
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <div data-slot="stepper" className={cn(NUMBER_BOX_CLASS, className)}>
+      <div
+        data-slot="stepper"
+        aria-invalid={figure.message ? true : undefined}
+        className={cn(NUMBER_BOX_CLASS, className)}
+      >
         <button
           type="button"
           aria-label={decrease}
           title={t(RECORD_DRAWER_KEYS.stepper.decrease)}
           disabled={disabled || value <= min}
           data-testid={testId ? `${testId}-decrease` : undefined}
-          onClick={() => set(value - 1)}
+          onClick={() => figure.pick(value - 1)}
           className={cn(STEP_BUTTON_CLASS, 'border-e')}
         >
           <Minus aria-hidden="true" className="size-4" />
         </button>
         <input
           {...props}
+          {...refusedInputProps(refusalId, figure.message, props['aria-describedby'])}
           type="text"
-          inputMode="numeric"
+          inputMode={decimals > 0 ? 'decimal' : 'numeric'}
           autoComplete="off"
           disabled={disabled}
           data-testid={testId}
-          value={draft ?? String(value)}
-          onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => {
-            const typed = sanitizeNumberText(event.target.value, 0);
-            // A figure above the maximum is capped as it is typed (H:3811).
-            const text = typed !== '' && Number(typed) > max ? String(max) : typed;
-            setDraft(text);
-            if (text !== '') set(Number(text));
+          value={figure.shown}
+          onFocus={(event) => {
+            event.currentTarget.select();
+            figure.enter();
+            onFocus?.(event);
           }}
+          onChange={(event) => figure.type(event.target.value)}
           onBlur={(event) => {
-            if (draft === '') set(min);
-            setDraft(null);
+            figure.leave();
             onBlur?.(event);
           }}
           onKeyDown={(event) => {
@@ -347,8 +496,7 @@ export function DrawerStepper({
             if (step === undefined || event.altKey || event.metaKey || event.ctrlKey)
               return;
             event.preventDefault();
-            setDraft(null);
-            set(value + step);
+            figure.pick(value + step);
           }}
           // The figure is centred, so it needs no side padding — a phone's third
           // (≈94px at 375) still shows two digits between "−" and "+".
@@ -368,22 +516,21 @@ export function DrawerStepper({
           title={t(RECORD_DRAWER_KEYS.stepper.increase)}
           disabled={disabled || value >= max}
           data-testid={testId ? `${testId}-increase` : undefined}
-          onClick={() => set(value + 1)}
+          onClick={() => figure.pick(value + 1)}
           className={cn(STEP_BUTTON_CLASS, 'border-s')}
         >
           <Plus aria-hidden="true" className="size-4" />
         </button>
       </div>
-      {quick && quick.length > 0 ? (
-        <DrawerQuickChips
-          label={label ?? ''}
-          options={quick}
-          value={value}
-          onChange={set}
-          disabled={disabled}
-          testId={testId ? `${testId}-quick` : undefined}
-        />
-      ) : null}
+      <RefusedNumber id={refusalId} message={figure.message} />
+      <StepperQuickPicks
+        quick={quick}
+        label={label}
+        value={figure.matched}
+        onPick={figure.pick}
+        disabled={disabled}
+        testId={testId}
+      />
     </div>
   );
 }

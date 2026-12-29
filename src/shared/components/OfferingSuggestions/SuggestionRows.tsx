@@ -306,7 +306,6 @@ export function SuggestionRow({
               onBlur={savePrice}
               label={t(KEYS.finalPrice)}
               placeholder="0"
-              maxLength={8}
               readOnly={readOnly || done}
               error={floorMessage}
               className="h-7.5 rounded-lg ps-5 font-semibold"

@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  type FormEvent,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -8,6 +9,7 @@ import {
   useState,
 } from 'react';
 
+import { focusRefusedNumber } from '@/lib/refused-number.ts';
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
@@ -433,7 +435,10 @@ function useMountedItems(open: boolean) {
 function useDrawerActions(
   props: RecordDrawerProps,
   selectStep: (stepId: string) => void,
+  panel: HTMLElement | null,
 ) {
+  /** A number box still refusing what was typed: the person is sent to it, nothing else happens. */
+  const heldByNumber = () => focusRefusedNumber(panel);
   const saving = props.saveState === 'saving';
   // A save tried with a required field empty flags every step that lacks one,
   // reached or not; a closed drawer forgets it.
@@ -454,7 +459,7 @@ function useDrawerActions(
   const guardSave = (action: (() => void) | undefined) => {
     if (!action) return undefined;
     return () => {
-      if (saving) return;
+      if (saving || heldByNumber()) return;
       const blocked = props.steps?.find((step) => (step.missing?.length ?? 0) > 0);
       if (!blocked) {
         action();
@@ -472,6 +477,16 @@ function useDrawerActions(
     attempted,
     onSave: guardSave(props.onSave),
     onSaveAndAdd: guardSave(props.onSaveAndAdd),
+    /** A step pressed: a refused number stays in sight instead of being left behind. */
+    onStepChange: (stepId: string) => {
+      if (!heldByNumber()) selectStep(stepId);
+    },
+    /** A form drawer saves by its form: held the same way, its own form only. */
+    onSubmitCapture: (event: FormEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.target as Node) || !heldByNumber()) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
   };
 }
 
@@ -702,12 +717,18 @@ export function RecordDrawer(props: RecordDrawerProps) {
   const { titleRef, onOpenAutoFocus, onCloseAutoFocus } = useDrawerTitleFocus(
     props.initialFocusRef,
   );
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
   const [currentStep, selectStep] = useOpenStep(props);
   const [itemsMounted, markItems] = useMountedItems(props.open);
-  const { guardDialog, requestClose, attempted, onSave, onSaveAndAdd } = useDrawerActions(
-    props,
-    selectStep,
-  );
+  const {
+    guardDialog,
+    requestClose,
+    attempted,
+    onSave,
+    onSaveAndAdd,
+    onStepChange,
+    onSubmitCapture,
+  } = useDrawerActions(props, selectStep, panel);
   const close = (placement: 'floating' | 'inside') => (
     <RecordDrawerClose
       placement={placement}
@@ -738,7 +759,7 @@ export function RecordDrawer(props: RecordDrawerProps) {
       props={props}
       testId={testId}
       step={currentStep}
-      onStepChange={selectStep}
+      onStepChange={onStepChange}
       revealMissing={attempted}
       markItems={markItems}
       onDismiss={requestClose}
@@ -771,6 +792,7 @@ export function RecordDrawer(props: RecordDrawerProps) {
       }}
     >
       <SheetContent
+        ref={setPanel}
         side="end"
         showCloseButton={false}
         overlayClassName={cn(
@@ -787,6 +809,8 @@ export function RecordDrawer(props: RecordDrawerProps) {
         onEscapeKeyDown={props.onEscapeKeyDown}
         // ⌘ / Ctrl Enter presses the footer primary, from any field (feat-write-less, D8).
         onKeyDown={pressDrawerPrimary}
+        // A number still refused holds the save (`refused-number.ts`).
+        onSubmitCapture={onSubmitCapture}
         style={{ ...panelStyle(props.panelWidth, aside), ...enter.style }}
         className={cn(
           RECORD_DRAWER_PANEL_CLASS,

@@ -556,7 +556,8 @@
     "qtyWhole": "Gib eine ganze Zahl ein",
     "qtyPlaces": "Höchstens {{places}} Nachkommastellen",
     "qtyAtLeast": "Gib mindestens {{min}} ein",
-    "qtyNumber": "Gib eine Zahl ein"
+    "qtyNumber": "Gib eine Zahl ein",
+    "numberLong": "Zu lang · höchstens {{digits}} Stellen vor dem Komma"
   },
   "roomToolbar": {
     "more": "Mehr",

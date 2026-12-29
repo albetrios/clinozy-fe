@@ -551,7 +551,8 @@
     "qtyWhole": "整数を入力してください",
     "qtyPlaces": "小数点以下は{{places}}桁までです",
     "qtyAtLeast": "{{min}}以上を入力してください",
-    "qtyNumber": "数値を入力してください"
+    "qtyNumber": "数値を入力してください",
+    "numberLong": "長すぎます · 小数点より前は{{digits}}桁まで"
   },
   "roomToolbar": {
     "more": "その他",
