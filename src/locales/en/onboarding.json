@@ -36,8 +36,7 @@
     "slugLabel": "Workspace URL (optional)",
     "slugPlaceholder": "acme",
     "urlPreview": "Your workspace will live at <1>{{productDomain}}/{{slug}}</1>",
-    "slugFallback": "your-workspace",
-    "slugInvalid": "Use letters and numbers, with single dashes between them."
+    "slugFallback": "your-workspace"
   },
   "done": {
     "nameLabel": "Name",

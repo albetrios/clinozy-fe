@@ -65,6 +65,7 @@
     "recordChangedSinceTry": "This changed after you opened it, maybe by your own earlier save. Reload to check, then make your changes again.",
     "unanswered": "The connection dropped before the answer came. Check whether it went through before you try again.",
     "notSent": "There was no connection, so this was not saved. Try again once you’re back online.",
+    "unreachable": "Can’t reach {{productName}}. Check the internet connection and try again.",
     "earlierSaveLanded": "Your first save already reached the clinic’s records, so this one was not added. Check the list, then change the saved record there.",
     "reasons": {
       "missingPermission": "You don't have permission to do this. Ask the clinic's owner or an admin.",
@@ -83,7 +84,10 @@
       "defaultCardInUse": "Your plan is charged to this card. Make another card the default first, then remove this one.",
       "transitionNotAllowed": "The record’s status changed meanwhile, so this is no longer possible. It now shows where it stands.",
       "subscriptionPaymentReceived": "The payment for this plan has gone through, so the plan was not changed or dropped.",
-      "billingCycleFixed": "A paid plan keeps its billing cycle. Choose a plan on the cycle you have now."
+      "billingCycleFixed": "A paid plan keeps its billing cycle. Choose a plan on the cycle you have now.",
+      "accountNotActive": "This account isn’t active. Ask your clinic’s owner or an admin.",
+      "loginMethodTurnedOff": "This way of signing in is turned off for your account. Use another one.",
+      "safetyCheckNotPassed": "The safety check didn’t pass. Press the button again."
     }
   },
   "frontend": {
@@ -107,6 +111,15 @@
       "nameTooLong": "Organization name cannot be longer than 100 characters",
       "slugTooLong": "Workspace URL cannot be longer than 50 characters",
       "slugFormat": "Use letters and numbers, with single dashes between them."
+    },
+    "profile": {
+      "nameRequired": "Name is required",
+      "nameTooLong": "Name cannot be longer than 80 characters",
+      "jobTitleTooLong": "Job title cannot be longer than 80 characters"
+    },
+    "safetyCheck": {
+      "loadFailed": "The safety check could not load. Turn off the ad blocker or check the internet connection, then try again.",
+      "notFinished": "The safety check was not finished. Press the button again."
     },
     "account": {
       "copyFailed": "Could not copy to clipboard",

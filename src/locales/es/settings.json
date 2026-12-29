@@ -96,7 +96,8 @@
       "copyFailed": "No se pudo copiar",
       "downloadStarted": "Descarga iniciada",
       "clipboardNotice": "Los secretos copiados se borran del portapapeles después de un minuto.",
-      "acknowledge": "He guardado estos códigos de recuperación en un lugar seguro"
+      "acknowledge": "He guardado estos códigos de recuperación en un lugar seguro",
+      "saveFirst": "Guarda primero estos códigos y marca la casilla. No podrás volver a verlos."
     },
     "stepUp": {
       "title": "Confirma que eres tú",

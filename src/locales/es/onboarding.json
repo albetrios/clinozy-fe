@@ -36,8 +36,7 @@
     "slugLabel": "URL del espacio (opcional)",
     "slugPlaceholder": "acme",
     "urlPreview": "Tu espacio estará en <1>{{productDomain}}/{{slug}}</1>",
-    "slugFallback": "tu-espacio",
-    "slugInvalid": "Usa letras y números, con un solo guion entre ellos."
+    "slugFallback": "tu-espacio"
   },
   "done": {
     "nameLabel": "Nombre",

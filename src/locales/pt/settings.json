@@ -96,7 +96,8 @@
       "copyFailed": "Não foi possível copiar para a área de transferência",
       "downloadStarted": "Download iniciado",
       "clipboardNotice": "Segredos copiados são limpos da área de transferência após um minuto.",
-      "acknowledge": "Salvei estes códigos de recuperação em um lugar seguro"
+      "acknowledge": "Salvei estes códigos de recuperação em um lugar seguro",
+      "saveFirst": "Salve estes códigos primeiro e depois marque a caixa. Você não poderá vê-los novamente."
     },
     "stepUp": {
       "title": "Confirme que é você",

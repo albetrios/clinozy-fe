@@ -36,8 +36,7 @@
     "slugLabel": "वर्कस्पेस URL (वैकल्पिक)",
     "slugPlaceholder": "acme",
     "urlPreview": "आपका वर्कस्पेस <1>{{productDomain}}/{{slug}}</1> पर रहेगा",
-    "slugFallback": "your-workspace",
-    "slugInvalid": "अक्षर और संख्याएँ इस्तेमाल करें, बीच में सिर्फ़ एक-एक डैश के साथ।"
+    "slugFallback": "your-workspace"
   },
   "done": {
     "nameLabel": "नाम",

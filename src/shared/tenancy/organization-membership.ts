@@ -2,7 +2,7 @@ import { queryClient } from '@/core/http/queryClient.ts';
 import {
   getMyPermissions,
   toOrganizationPermissions,
-} from '@/shared/api/my-permissions.ts';
+} from '@/shared/api/my-permissions-api.ts';
 import {
   toOrganizationStatus,
   useOrganizationStore,

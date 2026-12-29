@@ -115,6 +115,7 @@ export const SETTINGS_KEYS = {
       downloadStarted: 'security.recoveryCodes.downloadStarted',
       clipboardNotice: 'security.recoveryCodes.clipboardNotice',
       acknowledge: 'security.recoveryCodes.acknowledge',
+      saveFirst: 'security.recoveryCodes.saveFirst',
     },
   },
   dialog: {

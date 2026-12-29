@@ -93,7 +93,8 @@
       "copyFailed": "无法复制到剪贴板",
       "downloadStarted": "已开始下载",
       "clipboardNotice": "复制的密钥会在一分钟后从剪贴板清除。",
-      "acknowledge": "我已将这些恢复代码保存在安全的地方"
+      "acknowledge": "我已将这些恢复代码保存在安全的地方",
+      "saveFirst": "请先保存这些代码，然后勾选方框。之后将无法再次查看。"
     },
     "stepUp": {
       "title": "请确认是您本人",

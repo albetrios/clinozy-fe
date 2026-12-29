@@ -34136,6 +34136,8 @@ export interface operations {
                             /** @enum {string} */
                             channel?: "EMAIL" | "SMS" | "WEB_PUSH" | "IN_APP";
                             is_enabled?: boolean;
+                            is_locked?: boolean;
+                            is_saved?: boolean;
                             notification_type?: string;
                         }[];
                         meta?: {
@@ -34185,6 +34187,8 @@ export interface operations {
                             /** @enum {string} */
                             channel?: "EMAIL" | "SMS" | "WEB_PUSH" | "IN_APP";
                             is_enabled?: boolean;
+                            is_locked?: boolean;
+                            is_saved?: boolean;
                             notification_type?: string;
                         }[];
                         meta?: {

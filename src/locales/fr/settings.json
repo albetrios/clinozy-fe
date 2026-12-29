@@ -96,7 +96,8 @@
       "copyFailed": "Impossible de copier dans le presse-papiers",
       "downloadStarted": "Téléchargement démarré",
       "clipboardNotice": "Les secrets copiés sont effacés du presse-papiers après une minute.",
-      "acknowledge": "J'ai enregistré ces codes de récupération en lieu sûr"
+      "acknowledge": "J'ai enregistré ces codes de récupération en lieu sûr",
+      "saveFirst": "Enregistrez d’abord ces codes, puis cochez la case. Vous ne pourrez plus les revoir."
     },
     "stepUp": {
       "title": "Confirmez votre identité",

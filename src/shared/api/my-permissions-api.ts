@@ -2,12 +2,15 @@ import type { OrganizationPermission } from '@/core/rbac/policies.ts';
 import { organizationPermissionSchema } from '@/core/types/permissions.ts';
 import { fetchMeContext } from '@/shared/tenancy/me-context.ts';
 
-// Apart from `organization-api.ts`: the first paint checks permissions, and must not load the rest.
+/*
+ * The caller's own permissions: the guards read them on the first paint, so they live apart from
+ * `organization-api.ts`, whose member, role and API key calls belong to later screens.
+ */
 
 const VALID_PERMISSIONS = new Set<string>(organizationPermissionSchema.options);
 
-/** Whether this build knows the code. */
-export function isOrganizationPermission(code: string): code is OrganizationPermission {
+/** Whether this build knows the permission code. */
+export function isKnownPermission(code: string): code is OrganizationPermission {
   return VALID_PERMISSIONS.has(code);
 }
 
@@ -18,7 +21,7 @@ export function isOrganizationPermission(code: string): code is OrganizationPerm
  * filter instead of paying a second `me/context` round trip for it.
  */
 export function toOrganizationPermissions(codes: string[]): OrganizationPermission[] {
-  return codes.filter(isOrganizationPermission);
+  return codes.filter(isKnownPermission);
 }
 
 /**

@@ -21,7 +21,7 @@ import type {
 import { servedTone } from '@/shared/app/app-tone-label.ts';
 
 import { fetchListPage, type ListPage, type ListPageParams } from './fetch-list-page.ts';
-import { isOrganizationPermission, toOrganizationPermissions } from './my-permissions.ts';
+import { isKnownPermission, toOrganizationPermissions } from './my-permissions-api.ts';
 
 /** Active-org scoped tenancy base (active org comes from the token, not the URL). */
 const ORG_API = `${API_BASE_PATH}/tenancy/organization`;
@@ -635,7 +635,7 @@ export async function listPermissionCatalog(): Promise<PermissionCatalogEntry[]>
   const res = await apiClient.get<unknown>(PERMISSIONS_API);
   return parseListTolerant(permissionCatalogWire, res.data, 'permission catalog')
     .filter((row): row is typeof row & { code: OrganizationPermission } =>
-      isOrganizationPermission(row.code),
+      isKnownPermission(row.code),
     )
     .map((row) => ({ code: row.code, name: row.name, category: row.category }));
 }

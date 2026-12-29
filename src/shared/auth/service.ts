@@ -8,6 +8,7 @@ import { platformConfig } from '@/core/config/env.ts';
 import { queryClient } from '@/core/http/queryClient.ts';
 import { APP_SPLASH_SKIP } from '@/lib/app-splash.ts';
 import { PRODUCT_NAMESPACE } from '@/lib/product-identity.ts';
+import { runInTabLock } from '@/lib/tab-lock.ts';
 import { ANALYTICS_EVENTS } from '@/shared/analytics/analytics.constants.ts';
 import { captureAnalyticsEvent } from '@/shared/analytics/capture.ts';
 import { loadShellDataPrefetch } from '@/shared/api/shell-data-prefetch-loader.ts';
@@ -560,10 +561,7 @@ async function runExclusiveRefresh({
     setAccessToken(token);
     scheduleTokenRefresh();
   };
-  if (typeof navigator !== 'undefined' && navigator.locks) {
-    return navigator.locks.request(`${PRODUCT_NAMESPACE}-auth:refresh`, refresh);
-  }
-  return refresh();
+  return runInTabLock(`${PRODUCT_NAMESPACE}-auth:refresh`, refresh);
 }
 
 /**
@@ -671,8 +669,8 @@ export function endRefusedSession(refusal: unknown): void {
 }
 
 /**
- * The refresh got no usable answer: no response at all (offline, timed out), a throttle (429) or a
- * server fault (5xx). Unlike {@link RefreshRejectedError} it says nothing about the session, which
+ * The refresh got no usable answer: no response at all (offline, timed out), a throttle (429), a
+ * server fault (5xx) or a page that is not clinozy-be's. Unlike {@link RefreshRejectedError} it says nothing about the session, which
  * may be perfectly alive — so it never signs anyone out by itself.
  */
 class RefreshUnansweredError extends Error {}
@@ -695,7 +693,7 @@ const REFRESH_RETRY_DELAY_MS = 600;
 /**
  * One refresh, retried ONCE when it got no usable answer. Once only: a request that timed out may
  * already have rotated the refresh cookie on the server without the new one reaching the browser,
- * and clinozy-be accepts the superseded secret for 10 seconds only (`REFRESH_TOKEN_REUSE_GRACE_MS`)
+ * and clinozy-be accepts the superseded secret for 60 seconds only (`REFRESH_TOKEN_REUSE_GRACE_MS`)
  * — the retry lands well inside that (`HTTP.REFRESH_TIMEOUT` + this delay), where a second retry
  * could land outside it and read as a replay, which revokes every session of the user.
  *
@@ -753,7 +751,10 @@ async function fetchRefreshToken(): Promise<string> {
   if (response.status === 429 || response.status >= 500) {
     throw new RefreshUnansweredError(`Refresh failed (${response.status})`);
   }
-  const data = (await response.json()) as unknown;
+  // Not clinozy-be's answer (a network's own page), so it says nothing about the session.
+  const data = await response.json().catch((error: unknown) => {
+    throw new RefreshUnansweredError((error as Error).message);
+  });
   if (!response.ok) {
     throw new RefreshRejectedError(
       refusalMessage(data, response.status),
@@ -763,7 +764,7 @@ async function fetchRefreshToken(): Promise<string> {
 
   const token = accessTokenOf(data);
   if (typeof token !== 'string' || token.length === 0) {
-    throw new Error(`Refresh failed (${response.status})`);
+    throw new RefreshUnansweredError(`Refresh failed (${response.status})`);
   }
   return token;
 }

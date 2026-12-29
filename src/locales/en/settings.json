@@ -94,7 +94,8 @@
       "copyFailed": "Could not copy to clipboard",
       "downloadStarted": "Download started",
       "clipboardNotice": "Copied secrets are cleared from your clipboard after one minute.",
-      "acknowledge": "I have saved these recovery codes in a safe place"
+      "acknowledge": "I have saved these recovery codes in a safe place",
+      "saveFirst": "Save these codes first, then tick the box. You can’t see them again."
     },
     "stepUp": {
       "title": "Confirm it’s you",

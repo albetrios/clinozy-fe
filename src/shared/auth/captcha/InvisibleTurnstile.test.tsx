@@ -22,7 +22,10 @@ import { setCaptchaSlot } from './captcha-slot.ts';
 import { InvisibleTurnstile } from './InvisibleTurnstile.tsx';
 import {
   consumeTurnstileToken,
+  hasTurnstileFailed,
   peekTurnstileToken,
+  requestTurnstileReset,
+  setTurnstileFailed,
   setTurnstileToken,
 } from './turnstile-token-store.ts';
 
@@ -48,6 +51,7 @@ describe('InvisibleTurnstile', () => {
   afterEach(() => {
     cleanup();
     envRef.captchaDisabled = false;
+    setTurnstileFailed(false);
     setTurnstileToken(undefined);
     setCaptchaSlot(null);
     delete window.turnstile;
@@ -184,5 +188,61 @@ describe('InvisibleTurnstile', () => {
     unmount();
     expect(api.remove).toHaveBeenCalledWith('widget-1');
     expect(peekTurnstileToken()).toBeUndefined();
+  });
+
+  describe('a check that cannot load (bug 44)', () => {
+    /** The script tag the widget added, if one is on the page. */
+    const script = () =>
+      document.head.querySelector<HTMLScriptElement>('script[src*="turnstile"]');
+
+    afterEach(() => {
+      vi.useRealTimers();
+      // Settle a load still in flight, so the next test starts from none.
+      script()?.dispatchEvent(new Event('error'));
+    });
+
+    it.each([
+      ['the file is refused', () => script()?.dispatchEvent(new Event('error'))],
+      ['an empty file took its place', () => script()?.dispatchEvent(new Event('load'))],
+      ['the file never answers', () => vi.advanceTimersByTimeAsync(15_000)],
+    ])('says it failed when %s', async (_case, fail) => {
+      vi.useFakeTimers();
+      render(<InvisibleTurnstile />);
+      expect(hasTurnstileFailed()).toBe(false);
+      await act(async () => {
+        await fail();
+      });
+      expect(hasTurnstileFailed()).toBe(true);
+      expect(script()).toBeNull();
+    });
+
+    it('loads it again when asked, and mints a token once it can', async () => {
+      render(<InvisibleTurnstile />);
+      await act(async () => {
+        script()?.dispatchEvent(new Event('error'));
+      });
+      act(() => {
+        requestTurnstileReset();
+      });
+      expect(hasTurnstileFailed()).toBe(false);
+      expect(script()).not.toBeNull();
+
+      const { rendered } = stubTurnstileApi();
+      await act(async () => {
+        script()?.dispatchEvent(new Event('load'));
+      });
+      act(() => rendered[0]?.callback?.('minted'));
+      expect(peekTurnstileToken()).toBe('minted');
+    });
+
+    it('says it failed when the check itself reports an error', async () => {
+      const { rendered } = stubTurnstileApi();
+      render(<InvisibleTurnstile />);
+      await waitFor(() => expect(rendered).toHaveLength(1));
+      act(() => rendered[0]?.['error-callback']?.());
+      expect(hasTurnstileFailed()).toBe(true);
+      act(() => rendered[0]?.callback?.('recovered'));
+      expect(hasTurnstileFailed()).toBe(false);
+    });
   });
 });

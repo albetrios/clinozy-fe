@@ -65,6 +65,7 @@
     "recordChangedSinceTry": "Questo è cambiato dopo che l’hai aperto, forse per un tuo salvataggio precedente. Ricarica per controllare, poi rifai le tue modifiche.",
     "unanswered": "La connessione è caduta prima della risposta. Controlla se è andato a buon fine prima di riprovare.",
     "notSent": "Non c’era connessione, quindi non è stato salvato. Riprova quando torni online.",
+    "unreachable": "Impossibile raggiungere {{productName}}. Controlla la connessione a internet e riprova.",
     "earlierSaveLanded": "Il tuo primo salvataggio era già arrivato, quindi questo non è stato aggiunto. Controlla l’elenco e modifica lì l’elemento salvato.",
     "reasons": {
       "missingPermission": "Non hai il permesso di farlo. Chiedi al titolare della clinica o a un amministratore.",
@@ -83,7 +84,10 @@
       "defaultCardInUse": "Il tuo piano viene addebitato su questa carta. Imposta prima un'altra carta come predefinita, poi rimuovi questa.",
       "transitionNotAllowed": "Lo stato dell’elemento è cambiato nel frattempo, quindi non è più possibile. Ora è mostrato lo stato attuale.",
       "subscriptionPaymentReceived": "Il pagamento di questo piano è andato a buon fine, quindi il piano non è stato né cambiato né annullato.",
-      "billingCycleFixed": "Un piano pagato mantiene il suo ciclo di fatturazione. Scegli un piano con il ciclo attuale."
+      "billingCycleFixed": "Un piano pagato mantiene il suo ciclo di fatturazione. Scegli un piano con il ciclo attuale.",
+      "accountNotActive": "Questo account non è attivo. Rivolgiti al proprietario o a un amministratore della clinica.",
+      "loginMethodTurnedOff": "Questo metodo di accesso è disattivato per il tuo account. Usane un altro.",
+      "safetyCheckNotPassed": "Il controllo di sicurezza non è riuscito. Premi di nuovo il pulsante."
     }
   },
   "frontend": {
@@ -107,6 +111,15 @@
       "nameTooLong": "Il nome dell'organizzazione non può superare i 100 caratteri",
       "slugTooLong": "L'URL dello spazio non può superare i 50 caratteri",
       "slugFormat": "Usa lettere e numeri, con un solo trattino tra loro."
+    },
+    "profile": {
+      "nameRequired": "Il nome è obbligatorio",
+      "nameTooLong": "Il nome non può superare gli 80 caratteri",
+      "jobTitleTooLong": "La qualifica non può superare gli 80 caratteri"
+    },
+    "safetyCheck": {
+      "loadFailed": "Impossibile caricare il controllo di sicurezza. Disattiva il blocco degli annunci o controlla la connessione a internet, poi riprova.",
+      "notFinished": "Il controllo di sicurezza non è stato completato. Premi di nuovo il pulsante."
     },
     "account": {
       "copyFailed": "Impossibile copiare negli appunti",

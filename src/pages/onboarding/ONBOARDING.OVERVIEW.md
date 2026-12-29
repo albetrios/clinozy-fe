@@ -38,10 +38,10 @@ The wizard sits in the public layout's signed-out canvas as one 480px `PublicCar
 built like a drawer (L-65): the step circles and the step's heading, the body, then
 the footer with its hairline — outline "Back", the primary at the end.
 
-`WorkspaceStep`'s slug is validated **at that step**, against the same schema
-`createOrganization` uses (`isValidWorkspaceSlug` in `onboarding-flow.ts`): an uppercase
-or spaced slug blocks Continue instead of passing it and only blowing up two steps later
-at Finish, as a generic error (ONB-6). An empty slug stays valid — the backend derives one.
+`WorkspaceStep`'s name and slug are validated **at that step**, against the same schema
+`createOrganization` uses (`workspaceNameError` and `workspaceSlugError` in `onboarding-flow.ts`):
+a name over 100 characters, or an uppercase or spaced slug, says so at its box and blocks Continue
+instead of only failing two steps later at Finish (ONB-6). An empty slug stays valid — the backend derives one.
 
 ## Finish flow (idempotent + best-effort)
 
@@ -50,6 +50,12 @@ succeeds, so a retry after a partial failure **reuses** it instead of creating a
 name typed since is saved to it once it is active. A joined clinic that requires 2FA refuses the
 switch (`mfa_required`): the wizard still finishes and lands on its URL, whose route offers the
 set-up.
+**One organization, however many tabs.** The step list comes from the organizations this tab loaded
+on arrival, so `finish()` reads the list again before it creates one, and an organization made
+meanwhile — in another tab, on another device — is opened instead of a second one. The whole finish
+holds a Web Lock the browser's other tabs wait for (`runInTabLock`): clinozy-be keeps one live access
+token per session, so two finishes side by side refused each other's requests half way.
+
 The profile (first + last name) is persisted **best-effort** (`authApi.updateProfile`, a
 warning toast naming Settings when it fails) and a PostHog `onboarding_completed` event fires
 with no properties — neither ever blocks entry to the workspace. No invitation and no role is

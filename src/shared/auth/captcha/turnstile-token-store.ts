@@ -5,9 +5,13 @@
  * {@link authCaptchaHeaders} reads it, so callers never have to thread a token through the
  * auth API. Turnstile tokens are single-use, so {@link consumeTurnstileToken} clears the
  * stored value and asks the widget to mint a replacement in the background.
+ *
+ * It also holds whether the check FAILED — its file was blocked, or it reported an error — so a
+ * button waiting for a token hears at once that none is coming.
  */
 
 let currentToken: string | undefined;
+let checkFailed = false;
 let requestReset: (() => void) | undefined;
 
 type TurnstileTokenListener = () => void;
@@ -19,7 +23,7 @@ function notifyTurnstileTokenListeners(): void {
   }
 }
 
-/** Subscribe to background Turnstile token changes (for auth submit gating). */
+/** Subscribe to changes of the token or of the check's failure (for auth submit gating). */
 export function subscribeTurnstileToken(listener: TurnstileTokenListener): () => void {
   tokenListeners.add(listener);
   return () => {
@@ -30,7 +34,20 @@ export function subscribeTurnstileToken(listener: TurnstileTokenListener): () =>
 /** Stores the latest Turnstile token, or clears it when called with `undefined`. */
 export function setTurnstileToken(token: string | undefined): void {
   currentToken = token;
+  if (token) checkFailed = false;
   notifyTurnstileTokenListeners();
+}
+
+/** Marks the check as failed — no token will come from this attempt — or, with `false`, as trying. */
+export function setTurnstileFailed(failed: boolean): void {
+  if (checkFailed === failed) return;
+  checkFailed = failed;
+  notifyTurnstileTokenListeners();
+}
+
+/** Whether the last attempt at the check failed. A new attempt or a token clears it. */
+export function hasTurnstileFailed(): boolean {
+  return checkFailed;
 }
 
 /** Returns the current token without consuming it (diagnostics and tests). */
@@ -58,6 +75,7 @@ export function setTurnstileResetHandler(handler: (() => void) | undefined): voi
  */
 export function requestTurnstileReset(): boolean {
   if (!requestReset) return false;
+  setTurnstileFailed(false);
   requestReset();
   return true;
 }
@@ -78,8 +96,11 @@ export function consumeTurnstileToken(): string | undefined {
   return token;
 }
 
+/** How a wait for a token ended. */
+export type TurnstileWaitOutcome = 'ready' | 'failed' | 'timed-out';
+
 /**
- * Resolve once a token exists, or `false` when `timeoutMs` elapses first.
+ * Resolve once a token exists (`ready`), the check fails (`failed`), or `timeoutMs` elapses first.
  *
  * @remarks
  * The gated buttons no longer sit disabled waiting for a token — they take the
@@ -88,23 +109,24 @@ export function consumeTurnstileToken(): string | undefined {
  * finish before anything is shown, and a long one that spans a human completing
  * an interactive challenge.
  *
- * Returns `true` immediately when a token is already stored, so the common path
+ * Resolves `ready` immediately when a token is already stored, so the common path
  * costs nothing. The listener is always detached, on every exit.
  */
-export function waitForTurnstileToken(timeoutMs: number): Promise<boolean> {
-  if (currentToken) return Promise.resolve(true);
-  return new Promise<boolean>((resolve) => {
+export function waitForTurnstileToken(timeoutMs: number): Promise<TurnstileWaitOutcome> {
+  if (currentToken) return Promise.resolve('ready');
+  return new Promise((resolve) => {
     let settled = false;
-    const finish = (value: boolean) => {
+    const finish = (value: TurnstileWaitOutcome) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       unsubscribe();
       resolve(value);
     };
-    const timer = setTimeout(() => finish(false), timeoutMs);
+    const timer = setTimeout(() => finish('timed-out'), timeoutMs);
     const unsubscribe = subscribeTurnstileToken(() => {
-      if (currentToken) finish(true);
+      if (currentToken) finish('ready');
+      else if (checkFailed) finish('failed');
     });
   });
 }

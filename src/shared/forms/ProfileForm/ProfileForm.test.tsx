@@ -69,7 +69,38 @@ describe('ProfileForm', () => {
 
     await user.click(screen.getByTestId('profile-submit'));
 
-    expect(await screen.findByText(/name is too long/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Name cannot be longer than 80 characters'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('profile-confirm-save')).not.toBeInTheDocument();
+  });
+
+  // Bug 45: four spaces were saved as an empty name.
+  it('refuses a name of only spaces', async () => {
+    const user = userEvent.setup();
+    renderQ(<ProfileForm email="jane@example.com" defaultValues={{ name: 'Jane' }} />);
+    await user.clear(screen.getByTestId('profile-name'));
+    await user.type(screen.getByTestId('profile-name'), '    ');
+    await user.click(screen.getByTestId('profile-submit'));
+
+    expect(await screen.findByText('Name is required')).toBeInTheDocument();
+    expect(screen.queryByTestId('profile-confirm-save')).not.toBeInTheDocument();
+  });
+
+  // Bug 99: Save did nothing and said nothing.
+  it('says a job title is too long, at its box', async () => {
+    const user = userEvent.setup();
+    renderQ(<ProfileForm email="jane@example.com" defaultValues={{ name: 'Jane' }} />);
+    await user.click(screen.getByTestId('profile-job-title'));
+    await user.paste('x'.repeat(81));
+    await user.click(screen.getByTestId('profile-submit'));
+
+    expect(
+      await screen.findByText('Job title cannot be longer than 80 characters'),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('profile-job-title')).toHaveAccessibleDescription(
+      'Job title cannot be longer than 80 characters',
+    );
     expect(screen.queryByTestId('profile-confirm-save')).not.toBeInTheDocument();
   });
 
