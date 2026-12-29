@@ -228,6 +228,7 @@ describe('initial locale readiness', () => {
     useLocaleStore.setState({
       locale: 'ar',
       isLocaleReady: false,
+      isLocaleChosen: false,
       formatLocale: 'ja-JP',
       currencyCode: 'JPY',
       timeZone: 'Asia/Kolkata',
@@ -265,14 +266,14 @@ describe('initial locale readiness', () => {
     });
   });
 
-  it('recovers rejected startup copy without changing regional preferences', async () => {
+  it('starts in English when the copy fails, and keeps every preference', async () => {
     vi.spyOn(localeApplication, 'applyDocumentLocale').mockRejectedValue(
       new Error('chunk failed'),
     );
     hydrate();
     await vi.waitFor(() => expect(useLocaleStore.getState().isLocaleReady).toBe(true));
     expect(useLocaleStore.getState()).toMatchObject({
-      locale: 'en',
+      locale: 'ar',
       formatLocale: 'ja-JP',
       currencyCode: 'JPY',
       timeZone: 'Asia/Kolkata',
@@ -286,6 +287,8 @@ describe('initial locale readiness', () => {
 
   it('recovers storage failure before any locale application', async () => {
     const apply = vi.spyOn(localeApplication, 'applyDocumentLocale');
+    // Nothing was read, so the store still holds its default language.
+    useLocaleStore.setState({ locale: 'en' });
     const finish = useLocaleStore.persist
       .getOptions()
       .onRehydrateStorage?.(useLocaleStore.getState());
@@ -295,7 +298,7 @@ describe('initial locale readiness', () => {
     expect(useLocaleStore.getState().locale).toBe('en');
   });
 
-  it('invalidates pending startup work when deadline recovery wins', async () => {
+  it('shows English at the deadline, then the chosen language once its copy arrives (bug 85)', async () => {
     const pending = deferredLocale();
     const original = localeApplication.applyDocumentLocale;
     const apply = vi
@@ -307,14 +310,47 @@ describe('initial locale readiness', () => {
     hydrate();
     await Promise.resolve();
     await useLocaleStore.getState().recoverInitialLocale();
-    pending.resolve();
-    await apply.mock.results[0]?.value;
     expect(useLocaleStore.getState()).toMatchObject({
-      locale: 'en',
+      locale: 'ar',
       isLocaleReady: true,
     });
     expect(i18n.language).toBe('en');
     expect(document.documentElement.lang).toBe('en');
+    // What is saved is still the choice, so the next start is in it whatever happens now.
+    const saved = localStorage.getItem('locale-preference') ?? '';
+    expect(JSON.parse(saved)).toMatchObject({ state: { locale: 'ar' } });
+
+    pending.resolve();
+    await vi.waitFor(() => expect(i18n.language).toBe('ar'));
+    expect(document.documentElement.lang).toBe('ar');
+    expect(apply).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a language picked during the start in English the last word', async () => {
+    const late = deferredLocale();
+    const original = localeApplication.applyDocumentLocale;
+    vi.spyOn(localeApplication, 'applyDocumentLocale').mockImplementation(
+      async (...args) => {
+        if (args[0] === 'ar') await late.promise;
+        await original(...args);
+      },
+    );
+    await useLocaleStore.getState().recoverInitialLocale();
+    await useLocaleStore.getState().setLocale('fr');
+    late.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(useLocaleStore.getState().locale).toBe('fr');
+    expect(i18n.language).toBe('fr');
+  });
+
+  it('follows the language on screen when the direction changes meanwhile', async () => {
+    vi.spyOn(localeApplication, 'applyDocumentLocale').mockRejectedValue(
+      new Error('chunk failed'),
+    );
+    await useLocaleStore.getState().recoverInitialLocale();
+    useLocaleStore.getState().setTextDirection('auto');
+    expect(document.documentElement.dir).toBe('ltr');
   });
 
   it('ignores a stale startup rejection after an interactive choice', async () => {
@@ -362,7 +398,7 @@ describe('initial locale readiness', () => {
     expect(useLocaleStore.getState().locale).toBe('fr');
   });
 
-  it('does not let late storage overwrite recovered language or readiness', async () => {
+  it('takes the saved language from storage that answers after the start in English', async () => {
     const previousStorage = useLocaleStore.persist.getOptions().storage;
     const stored = {
       state: {
@@ -384,19 +420,19 @@ describe('initial locale readiness', () => {
         removeItem: vi.fn(),
       },
     });
+    useLocaleStore.setState({ locale: 'en' });
     try {
       const hydration = useLocaleStore.persist.rehydrate();
       await useLocaleStore.getState().recoverInitialLocale();
       release(stored);
       await hydration;
-      await Promise.resolve();
+      await vi.waitFor(() => expect(i18n.language).toBe('ar'));
       expect(useLocaleStore.getState()).toMatchObject({
-        locale: 'en',
+        locale: 'ar',
         isLocaleReady: true,
         timeZone: 'UTC',
         formatLocale: 'ja-JP',
       });
-      expect(i18n.language).toBe('en');
       expect(document.documentElement.dir).toBe('rtl');
     } finally {
       useLocaleStore.persist.setOptions({ storage: previousStorage });
