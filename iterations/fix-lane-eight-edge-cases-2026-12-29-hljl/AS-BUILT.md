@@ -12,12 +12,18 @@ Started 2026-12-29.
 | #3  | L-3        | The expiry with its full year            | `readExpiryMonth`, `ExpiryCell`, `usePastExpiryQuestion`; `useDrawerSave` `ask`                                                                                                                                                                                                                                                                                | —                                                                                                                      | —                                                                                |
 | #4  | L-4        | A sale's returns, to the paisa and at ₹0 | `lineRefunds` over the whole sale; "Nothing to refund"; the Sale view reads Returned                                                                                                                                                                                                                                                                           | the excess of older returns comes off the other lines (D18)                                                            | the server's rule after its review                                               |
 | #5  | L-5        | Orders and batches                       | at most 9999 packs of a medicine over all its lines, a batch of 9999 × its pack, free packs alone received, the GST box without its dot at 88px                                                                                                                                                                                                                | the limit is per medicine, not per line (D19)                                                                          | the server's rule after its review                                               |
+| #6  | L-6        | Live replay, reviews, docs, gates, close | every bug's steps in the browser at 375px and 1440px, English and Arabic, against the running server; one adversarial review: no critical or major finding, five minor and two nits, all fixed but the task note (bug 80, another lane); full Vitest, lint, build and size budgets green                                                                       | —                                                                                                                      | —                                                                                |
 
 ## Revisions to upcoming rows
 
 | #   | Ledger row | Revised row | Decision |
 | --- | ---------- | ----------- | -------- |
 | —   | —          | —           | —        |
+
+## Review
+
+Every row reviewed 2026-12-29 by the review agent and on screen, on the standing answer: `a252d07`, `9fc925f`, `9a8b8b1`; the
+review's fixes in `b8f2ffd` and `2acc422`.
 
 ## Summary
 
