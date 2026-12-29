@@ -21,6 +21,7 @@ import {
   usePickerKnownOptions,
   usePickerRecent,
   usePickerRows,
+  usePickerSearchedList,
   usePickerSource,
   usePlainProps,
 } from './picker-hooks.ts';
@@ -144,7 +145,8 @@ function createActions<T>(
  * `recentKey` open on "Recent" (the last 3 picks, kept on the user's
  * preferences) then "All". `onCreate` adds a "Create “<query>”" row and
  * `onCreateFull` the "full details" footer; `autoCreate` creates when the list
- * is dismissed on an unmatched search.
+ * is dismissed on an unmatched search. While a remote answer is on its way nothing is offered to
+ * create, and ↵ is kept for the answer's first row (`useSearchedList`).
  *
  * Keys: ↑ ↓ (skipping disabled rows, wrapping), PgUp / PgDn ±8, Home / End, ↵
  * picks (or creates), Esc closes and returns focus to the trigger, Tab closes,
@@ -178,6 +180,7 @@ export function Picker<T = unknown>(input: PickerProps<T>) {
   const typed = query.trim();
   const exact = hasExactLabel(source.options, typed);
   const loading = source.firstLoad || source.refreshing;
+  const unanswered = source.answer === 'waiting';
 
   const openList = () => {
     if (props.disabled) return;
@@ -189,9 +192,10 @@ export function Picker<T = unknown>(input: PickerProps<T>) {
   };
 
   const closeList = (intent: CloseIntent) => {
-    if (intent === 'dismiss' && props.autoCreate && typed && !exact) {
-      props.onCreate?.(typed);
-    }
+    const mayCreate = intent === 'dismiss' && props.autoCreate && typed !== '';
+    // Not known yet if the name exists: creating could double it, closing would lose it.
+    if (mayCreate && unanswered) return;
+    if (mayCreate && !exact) props.onCreate?.(typed);
     setOpen(false);
     setQuery('');
     props.onOpenChange?.(false);
@@ -268,7 +272,7 @@ export function Picker<T = unknown>(input: PickerProps<T>) {
   const { create, createFull } = createActions(
     t,
     props,
-    { typed, exact, loading, fullLabel: copy.createFullLabel },
+    { typed, exact, loading: unanswered, fullLabel: copy.createFullLabel },
     {
       create: (value) => {
         props.onCreate?.(value);
@@ -281,6 +285,13 @@ export function Picker<T = unknown>(input: PickerProps<T>) {
       },
     },
   );
+  const searched = usePickerSearchedList({
+    source,
+    query,
+    optionRows: loading ? [] : rows.optionRows,
+    creatable: create !== undefined,
+    onPick: pick,
+  });
   const empty =
     !loading && rows.optionRows.length === 0
       ? pickerEmptyState(t, source.searchQuery.trim(), source.remote, props.emptyText)
@@ -339,6 +350,7 @@ export function Picker<T = unknown>(input: PickerProps<T>) {
           createFull={createFull}
           onPick={pick}
           onKeyDown={handleListKeyDown}
+          searched={searched}
           onScroll={handleScroll}
           inputRef={inputRef}
           listRef={listRef}

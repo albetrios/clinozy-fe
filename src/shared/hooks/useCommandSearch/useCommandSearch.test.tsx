@@ -90,7 +90,11 @@ describe('useCommandSearch', () => {
   it('searches nothing the contacts search would refuse — two letters, three digits', async () => {
     for (const query of ['dh', '982']) {
       const { result, unmount } = renderSearch(query);
-      expect(result.current).toEqual({ data: undefined, isSearching: false });
+      expect(result.current).toEqual({
+        data: undefined,
+        isSearching: false,
+        answer: 'idle',
+      });
       unmount();
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -106,7 +110,11 @@ describe('useCommandSearch', () => {
   it('searches nothing while disabled (the member can open nobody)', async () => {
     const { result } = renderSearch('dha', false);
 
-    expect(result.current).toEqual({ data: undefined, isSearching: false });
+    expect(result.current).toEqual({
+      data: undefined,
+      isSearching: false,
+      answer: 'idle',
+    });
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(searchSpy).not.toHaveBeenCalled();
   });
@@ -120,7 +128,10 @@ describe('useCommandSearch', () => {
 
     expect(result.current.isSearching).toBe(true);
     expect(names(result.current.data)).toEqual(first);
+    // The people shown answer the query before: nothing may pick them for "dhar" yet.
+    expect(result.current.answer).toBe('waiting');
     await waitFor(() => expect(result.current.isSearching).toBe(false));
+    expect(result.current.answer).toBe('answered');
     expect(searchSpy).toHaveBeenLastCalledWith('dhar');
   });
 
@@ -140,6 +151,10 @@ describe('useCommandSearch', () => {
 
     rerender({ query: 'dh', on: true });
 
-    expect(result.current).toEqual({ data: undefined, isSearching: false });
+    expect(result.current).toEqual({
+      data: undefined,
+      isSearching: false,
+      answer: 'idle',
+    });
   });
 });

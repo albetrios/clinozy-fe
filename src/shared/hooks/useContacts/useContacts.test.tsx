@@ -142,7 +142,12 @@ describe('useContactSearch', () => {
   it('asks nothing under 3 letters or 4 digits', async () => {
     const { result } = renderHook(() => useContactSearch(' an '), { wrapper });
     await pastDebounce();
-    expect(result.current).toEqual({ hits: [], noMatch: false, searching: false });
+    expect(result.current).toEqual({
+      hits: [],
+      noMatch: false,
+      searching: false,
+      answer: 'idle',
+    });
     expect(searchContacts).not.toHaveBeenCalled();
   });
 
@@ -176,7 +181,12 @@ describe('useContactSearch', () => {
     await waitFor(() => expect(result.current.hits).toEqual([ANAYA]));
 
     rerender({ query: 'zzqx' });
-    expect(result.current).toEqual({ hits: [ANAYA], noMatch: false, searching: true });
+    expect(result.current).toEqual({
+      hits: [ANAYA],
+      noMatch: false,
+      searching: true,
+      answer: 'waiting',
+    });
 
     await waitFor(() => expect(result.current.noMatch).toBe(true));
     expect(result.current.hits).toEqual([]);
@@ -190,7 +200,12 @@ describe('useContactSearch', () => {
     });
     await waitFor(() => expect(result.current.hits).toEqual([ANAYA]));
     rerender({ query: 'an' });
-    expect(result.current).toEqual({ hits: [], noMatch: false, searching: false });
+    expect(result.current).toEqual({
+      hits: [],
+      noMatch: false,
+      searching: false,
+      answer: 'idle',
+    });
   });
 
   it('searches only patients for the patients scope, under their own key', async () => {
