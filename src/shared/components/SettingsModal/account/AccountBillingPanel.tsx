@@ -361,6 +361,28 @@ function FirstPaymentForm({
   );
 }
 
+/**
+ * Ending the plan, for a clinic that has one. Its own failure domain: a throw here must not take
+ * the plan grid and the invoice history with it.
+ */
+function CancellationCard({
+  subscription,
+  canManage,
+}: {
+  subscription: BillingSubscription | null;
+  canManage: boolean;
+}) {
+  if (!subscription) return null;
+  return (
+    <SectionErrorBoundary
+      title={i18n.t(ERRORS_KEYS.widget.cancellation, { ns: ERRORS_NS })}
+      testId="billing-cancellation-error"
+    >
+      <BillingCancellationSection subscription={subscription} canManage={canManage} />
+    </SectionErrorBoundary>
+  );
+}
+
 interface BillingContentProps {
   sub: BillingSubscription | null;
   plans: BillingPlan[];
@@ -406,6 +428,7 @@ function BillingContent({ sub, plans }: BillingContentProps) {
   const paymentUnderWay = payment.state === 'received' || payment.state === 'processing';
   const plan = usePlanMoves({ sub, planName, refreshPlan, settle });
   const canChangePlan = canManage && !paymentUnderWay;
+  const dropPlan = canManage && sub ? () => void plan.dropUnpaidPlan(sub.id) : undefined;
   const basis: ChoiceBasis = { subscriptionId: sub?.id ?? null, unpaid, paymentUnderWay };
   const { choice, setChoice } = usePlanChoice(basis);
   const confirmTarget =
@@ -439,7 +462,7 @@ function BillingContent({ sub, plans }: BillingContentProps) {
           state={payment.state}
           planName={planName}
           onRetry={retry}
-          onDrop={canManage && sub ? () => void plan.dropUnpaidPlan(sub.id) : undefined}
+          onDrop={dropPlan}
           dropping={plan.dropping}
         />
       ) : (
@@ -471,16 +494,7 @@ function BillingContent({ sub, plans }: BillingContentProps) {
 
       <BillingInvoicesTable enabled={showBillingExtras} />
 
-      {sub ? (
-        // Ending a subscription is its own failure domain: a throw here must not
-        // take the plan grid and the invoice history with it.
-        <SectionErrorBoundary
-          title={i18n.t(ERRORS_KEYS.widget.cancellation, { ns: ERRORS_NS })}
-          testId="billing-cancellation-error"
-        >
-          <BillingCancellationSection subscription={sub} canManage={canManage} />
-        </SectionErrorBoundary>
-      ) : null}
+      <CancellationCard subscription={sub} canManage={canManage} />
 
       <BillingPlanPicker
         open={choice !== null}
