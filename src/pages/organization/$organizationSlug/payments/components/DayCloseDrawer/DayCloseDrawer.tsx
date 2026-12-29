@@ -30,6 +30,7 @@ import { useMyMembershipId } from '@/shared/hooks/useMyMembership/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { useTeamDirectory } from '@/shared/hooks/useTeamDirectory/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
@@ -127,6 +128,10 @@ function useCountDraft(key: string) {
   };
   return {
     draft,
+    /** A count or a reason typed for any day and not closed on yet. */
+    typed: Object.values(drafts).some(
+      (typed) => typed.count !== '' || typed.reason !== '',
+    ),
     errors,
     setErrors,
     setCount: (count: string) => {
@@ -180,6 +185,7 @@ function useDayWrites({
   const queryClient = useQueryClient();
   const accept = useAcceptOpeningCash({ notifyOnError: false });
   const close = useCloseDay({ notifyOnError: false });
+  const once = useSingleFlight();
   const refreshDay = () => {
     queryClient
       .invalidateQueries({ queryKey: dayCloseQueryKeys.all })
@@ -196,43 +202,47 @@ function useDayWrites({
     accepting: accept.isPending,
     closing: close.isPending,
     accept: (recount: number | null) =>
-      accept.mutate(
-        { branchId: branchId ?? '', date, recount },
-        {
-          onSuccess: (record) =>
-            notify.success(
-              t(K.gate.accepted, {
-                amount: formatRupees(record.openingCash),
-                time: timeOf(record.openingAcceptedAt),
+      void once('accept', () =>
+        accept.mutateAsync(
+          { branchId: branchId ?? '', date, recount },
+          {
+            onSuccess: (record) =>
+              notify.success(
+                t(K.gate.accepted, {
+                  amount: formatRupees(record.openingCash),
+                  time: timeOf(record.openingAcceptedAt),
+                }),
+              ),
+            onError: (error) =>
+              report(error, {
+                reason: 'record_already_exists',
+                key: K.refusals.alreadyOpened,
               }),
-            ),
-          onError: (error) =>
-            report(error, {
-              reason: 'record_already_exists',
-              key: K.refusals.alreadyOpened,
-            }),
-        },
+          },
+        ),
       ),
     close: (input: CloseDayInput) =>
-      close.mutate(input, {
-        onSuccess: () => {
-          onClosed();
-          notify.success(t(K.closed));
-        },
-        onError: (error) => {
-          const fields = countErrorsOf(error);
-          if (Object.keys(fields).length === 0) {
-            report(error, {
-              reason: 'transition_not_allowed',
-              key: K.refusals.alreadyClosed,
-            });
-            return;
-          }
-          // The expected cash may have moved under the count: read the day again.
-          refreshDay();
-          onCountErrors(fields);
-        },
-      }),
+      void once('close', () =>
+        close.mutateAsync(input, {
+          onSuccess: () => {
+            onClosed();
+            notify.success(t(K.closed));
+          },
+          onError: (error) => {
+            const fields = countErrorsOf(error);
+            if (Object.keys(fields).length === 0) {
+              report(error, {
+                reason: 'transition_not_allowed',
+                key: K.refusals.alreadyClosed,
+              });
+              return;
+            }
+            // The expected cash may have moved under the count: read the day again.
+            refreshDay();
+            onCountErrors(fields);
+          },
+        }),
+      ),
   };
 }
 
@@ -471,6 +481,9 @@ export function DayCloseDrawer({
         title={t(K.title)}
         width={1040}
         hideFooter
+        dirty={counting.typed}
+        // Another day of the calendar keeps each day's count.
+        dirtyOffPageOnly
         bodyClassName="bg-canvas px-(--drawer-pad-x) pt-3 pb-5"
         testId={DAY_CLOSE_TEST_ID}
       >

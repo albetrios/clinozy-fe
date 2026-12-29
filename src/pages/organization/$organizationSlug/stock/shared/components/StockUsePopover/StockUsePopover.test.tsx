@@ -1,4 +1,4 @@
-import { renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { useTranslation } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -134,7 +134,7 @@ describe('StockUsePopover (clinic-stock.md:89–103, 205–217)', () => {
       input: {
         itemId: TEST_STOCK_ITEM_ID,
         type: 'used',
-        quantityMilli: 1000,
+        amount: { mode: 'unit', milli: 1000 },
         usedFor: null,
         note: null,
       },
@@ -239,7 +239,7 @@ describe('StockUsePopover (clinic-stock.md:89–103, 205–217)', () => {
       input: {
         itemId: TEST_STOCK_ITEM_ID,
         type: 'used',
-        quantityMilli: 500,
+        amount: { mode: 'measure', milli: 15_000 },
         usedFor: 'Peel',
         note: '15 g',
       },
@@ -249,6 +249,79 @@ describe('StockUsePopover (clinic-stock.md:89–103, 205–217)', () => {
       '15 g of Soframycin 30 gm used · 2.5 tube left',
       expect.anything(),
     );
+  });
+
+  it('uses up a kit in ml — the last 1 ml is all of it, not a bit too much (bug 60)', async () => {
+    const user = setup();
+    vi.mocked(logStockMovement).mockResolvedValue(usedMovement(-166.666667, 0));
+    // A 6 ml kit after five uses of 1 ml: a sixth of it left, as the API sends it.
+    const { popover, onClose } = await openFor(
+      stockItemRow({ qtyMilli: 166.666667, sizePerUnit: 6000, measureUnit: 'ml' }),
+    );
+    expect(popover).toHaveTextContent('In stock · 0.17 tube · 1 ml');
+    await user.click(within(popover).getByRole('radio', { name: 'ml' }));
+    await user.click(within(popover).getByTestId(`${P}-quick-1`));
+    expect(within(popover).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(popover).getByTestId(`${P}-after`)).toHaveTextContent(
+      'After · 0 tube · 0 ml',
+    );
+    await user.click(within(popover).getByTestId(`${P}-more`));
+    expect(within(popover).getByRole('alert')).toHaveTextContent('0.17 tube · 1 ml');
+    await user.click(within(popover).getByTestId(`${P}-less`));
+    await user.click(within(popover).getByTestId(`${P}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(logStockMovement).toHaveBeenCalledWith({
+      input: expect.objectContaining({ amount: { mode: 'measure', milli: 1000 } }),
+      idempotencyKey: expect.any(String),
+    });
+  });
+
+  it('previews what is left in grams without a rounding rest (bug 60)', async () => {
+    const user = setup();
+    // 20 g left of a 30 g tube.
+    const { popover } = await openFor(stockItemRow({ qtyMilli: 666.666667 }));
+    expect(popover).toHaveTextContent('In stock · 0.67 tube · 20 g');
+    await user.click(within(popover).getByRole('radio', { name: 'g' }));
+    expect(within(popover).getByTestId(`${P}-after`)).toHaveTextContent(
+      'After · 0.33 tube · 10 g',
+    );
+  });
+
+  it('two presses in one frame save one use and say it once, with one Undo (bug 95)', async () => {
+    vi.mocked(logStockMovement).mockResolvedValue(usedMovement(-1000, 2000));
+    const { popover, onClose } = await openFor();
+    const save = within(popover).getByTestId(`${P}-save`);
+    act(() => {
+      save.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      save.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(logStockMovement).toHaveBeenCalledTimes(1);
+    expect(notifyMock.undo).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('a use whose answer was lost is not called unsaved, and Retry sends the same one', async () => {
+    const user = setup();
+    vi.mocked(logStockMovement)
+      .mockRejectedValueOnce(new HttpError('no answer', 0, '/movements', 'POST'))
+      .mockResolvedValueOnce(usedMovement(-1000, 2000));
+    const { popover, onClose } = await openFor();
+    await user.click(within(popover).getByTestId(`${P}-save`));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalledTimes(1));
+    const [words, options] = notifyMock.error.mock.calls[0] as [
+      string,
+      { action: { onClick: () => void } },
+    ];
+    expect(words).toMatch(/may already be saved/);
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => options.action.onClick());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const [first, second] = vi.mocked(logStockMovement).mock.calls;
+    expect(second?.[0].idempotencyKey).toBe(first?.[0].idempotencyKey);
   });
 
   it('"More details" hands the item to the Log usage drawer', async () => {

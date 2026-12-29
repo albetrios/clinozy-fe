@@ -31,6 +31,23 @@ function GuardedPage({ dirty }: { dirty: boolean }) {
   );
 }
 
+/** A surface that keeps its edits while its own page's address changes (Day close's day). */
+function OffPageSurface() {
+  const { guardDialog } = useUnsavedChangesGuard({ when: true, offPageOnly: true });
+  return (
+    <div>
+      <span data-testid="home">home</span>
+      <Link to="." search={{ date: '2026-10-09' } as never} data-testid="same-page-link">
+        another day
+      </Link>
+      <Link to="/other" data-testid="leave-link">
+        leave
+      </Link>
+      {guardDialog}
+    </div>
+  );
+}
+
 /** A surface with its own exit (a drawer's ×): the exit leaves for `/other`. */
 function GuardedSurface({ dirty, onExit }: { dirty: boolean; onExit: () => void }) {
   const navigate = useNavigate();
@@ -132,6 +149,17 @@ describe('useUnsavedChangesGuard', () => {
 
     expect(await screen.findByTestId('other-page')).toBeInTheDocument();
     expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument();
+  });
+
+  it('lets a move within its own page through, and asks on the way to another', async () => {
+    const { router } = renderWithRouter(<OffPageSurface />);
+    await screen.findByTestId('home');
+    fireEvent.click(screen.getByTestId('same-page-link'));
+    await waitFor(() => expect(router.state.location.searchStr).toContain('date='));
+    expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('leave-link'));
+    expect(await screen.findByTestId('confirm-dialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('other-page')).not.toBeInTheDocument();
   });
 
   it('blocks navigation while dirty and opens the confirm dialog', async () => {

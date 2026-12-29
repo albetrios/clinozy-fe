@@ -143,6 +143,9 @@ export function WebhookFormDialog({
       saveState={isPending ? 'saving' : 'idle'}
       saveTestId="webhook-save"
       dismissTestId="webhook-cancel"
+      dirty={
+        url.trim() !== (webhook?.url ?? '') || !sameEvents(events, webhook?.events ?? [])
+      }
       testId="webhook-form-dialog"
     >
       <DrawerField
@@ -180,6 +183,10 @@ export function WebhookFormDialog({
     </RecordDrawer>
   );
 }
+
+/** Whether two event lists name the same events, in any order. */
+const sameEvents = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length && left.every((event) => right.includes(event));
 
 /** Which of the four footer labels the submit button shows. */
 function submitLabelKey({ isEdit, isPending }: { isEdit: boolean; isPending: boolean }) {

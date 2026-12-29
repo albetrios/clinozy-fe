@@ -275,8 +275,8 @@ function NewLeadPerson({
  * first; anyone can be assigned). "Create lead" checks for a name and a
  * 10-digit mobile, then creates — for the person picked (`contact_id`), or with
  * the new one (`contact`); the server's 409 names the clash — the person's open
- * lead, with "Open", or the contact a new number belongs to. Every exit closes at
- * once.
+ * lead, with "Open", or the contact a new number belongs to. Leaving with a person or a detail
+ * entered asks "Discard changes?"; as it opened, it closes at once.
  */
 export function NewLeadDrawer({
   prefill,
@@ -287,7 +287,8 @@ export function NewLeadDrawer({
   onOpenLead,
 }: NewLeadDrawerProps) {
   const { t } = useTranslation(LEADS_NS);
-  const [form, setForm] = useState(() => newLeadForm(prefill, viewerId));
+  const [opened] = useState(() => newLeadForm(prefill, viewerId));
+  const [form, setForm] = useState(opened);
   // The value the contact editor opens on: the person typed so far ("Edit" on the strip), or
   // the quick add's values ("More details") — committed to the form only by the editor's Done.
   const [editorValue, setEditorValue] = useState<ContactEditorValue | null>(null);
@@ -365,6 +366,7 @@ export function NewLeadDrawer({
         saveLabel={t(K.create)}
         onSave={() => void save()}
         saveState={saveState}
+        dirty={JSON.stringify(form) !== JSON.stringify(opened)}
         testId={LEADS_TEST_IDS.newLead}
       >
         {contactSet ? (

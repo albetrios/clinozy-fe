@@ -70,9 +70,9 @@ reaches; the bugs' own steps in the browser against the running server once the 
 
 | #   | Work item                                         | Kind       | Depends on | Skill/driver                                 | Acceptance      | Assignee | Status |
 | --- | ------------------------------------------------- | ---------- | ---------- | -------------------------------------------- | --------------- | -------- | ------ |
-| L-1 | Forms that close without asking (61)              | structural | —          | fe-http-forms-errors, fe-test-generation     | A-6             | Claude   | todo   |
-| L-2 | Stock used in its measure, said once (60, 95)     | structural | —          | fe-resilient-interactions                    | A-5, A-11       | Claude   | todo   |
-| L-3 | The expiry with its full year (87)                | structural | L-1        | fe-http-forms-errors, fe-i18n-constants      | A-9             | Claude   | todo   |
-| L-4 | A sale's returns, to the paisa and at ₹0 (53, 65) | structural | L-1        | fe-i18n-constants                            | A-1, A-8        | Claude   | todo   |
-| L-5 | Orders and batches (57, 58, 94)                   | structural | L-3        | fe-i18n-constants                            | A-2, A-3, A-10  | Claude   | todo   |
+| L-1 | Forms that close without asking (61)              | structural | —          | fe-http-forms-errors, fe-test-generation     | A-6             | Claude   | done   |
+| L-2 | Stock used in its measure, said once (60, 95)     | structural | —          | fe-resilient-interactions                    | A-5, A-11       | Claude   | done   |
+| L-3 | The expiry with its full year (87)                | structural | L-1        | fe-http-forms-errors, fe-i18n-constants      | A-9             | Claude   | done   |
+| L-4 | A sale's returns, to the paisa and at ₹0 (53, 65) | structural | L-1        | fe-i18n-constants                            | A-1, A-8        | Claude   | done   |
+| L-5 | Orders and batches (57, 58, 94)                   | structural | L-3        | fe-i18n-constants                            | A-2, A-3, A-10  | Claude   | done   |
 | L-6 | Live replay, reviews, docs, gates, close          | gate       | L-1 – L-5  | fe-before-commit-guard, fe-kickoff-iteration | every criterion | Claude   | todo   |

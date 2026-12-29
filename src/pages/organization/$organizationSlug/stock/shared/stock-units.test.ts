@@ -4,7 +4,11 @@ import { STOCK_CATEGORY_VALUES } from '@/shared/api/app/app-schema.ts';
 
 import { STOCK_MOVEMENT_KINDS, STOCK_PURCHASE_STATUSES } from '../stock.search.ts';
 import {
+  balanceMilli,
+  balanceText,
+  countedMilliOf,
   fromMilli,
+  isBalance,
   measuredQuantity,
   reorderUnits,
   runwayOf,
@@ -19,7 +23,9 @@ import {
 describe('the stock arithmetic (KICKOFF §6.8 Data)', () => {
   it('stores quantities ×1000', () => {
     expect(toMilli(1.5)).toBe(1500);
-    expect(toMilli(0.333_3)).toBe(333);
+    // A balance keeps the API's nine decimals.
+    expect(toMilli(0.666666667)).toBeCloseTo(666.666667, 6);
+    expect(toMilli(0.1 + 0.2)).toBe(300);
     expect(fromMilli(2500)).toBe(2.5);
   });
 
@@ -34,6 +40,37 @@ describe('the stock arithmetic (KICKOFF §6.8 Data)', () => {
     expect(measuredQuantity(3000, 30_000)).toBe(90);
     expect(measuredQuantity(1500, 50_000)).toBe(75);
     expect(measuredQuantity(3000, null)).toBeNull();
+    // 20 g left of a 30 g tube, 1 ml of a 6 ml kit: no rounding rest (bug 60).
+    expect(measuredQuantity(toMilli(0.666666667), 30_000)).toBe(20);
+    expect(measuredQuantity(toMilli(0.166666667), 6000)).toBe(1);
+  });
+
+  it('knows a typed figure as the balance, to three decimals or as the screens show it', () => {
+    const tube = { qtyMilli: 666.666667, sizePerUnit: 30_000 };
+    expect(balanceMilli('unit', tube)).toBe(667);
+    expect(balanceMilli('measure', tube)).toBe(20_000);
+    expect(isBalance(667, tube)).toBe(true);
+    expect(isBalance(670, tube)).toBe(true);
+    expect(isBalance(660, tube)).toBe(false);
+    expect(isBalance(20_000, tube, 'measure')).toBe(true);
+    expect(isBalance(19_000, tube, 'measure')).toBe(false);
+    // Nothing counted is a change while anything is left.
+    expect(isBalance(0, { qtyMilli: 4, sizePerUnit: null })).toBe(false);
+    expect(isBalance(0, { qtyMilli: 0.2, sizePerUnit: 5_000_000 })).toBe(false);
+    expect(isBalance(0, { qtyMilli: 0, sizePerUnit: null })).toBe(true);
+  });
+
+  it('copies a balance into a count box and reads the same one back', () => {
+    const copied = (qtyMilli: number) => {
+      const item = { qtyMilli, sizePerUnit: null };
+      const text = balanceText(item);
+      return [text, isBalance(countedMilliOf(text), item)];
+    };
+    expect(copied(3000)).toEqual(['3', true]);
+    expect(copied(666.666667)).toEqual(['0.667', true]);
+    expect(copied(0)).toEqual(['0', true]);
+    // 1 ml left of a 5 litre can.
+    expect(copied(0.2)).toEqual(['0.0002', true]);
   });
 
   it('says the server’s runway in days, then weeks', () => {
@@ -60,6 +97,7 @@ describe('the stock arithmetic (KICKOFF §6.8 Data)', () => {
     expect(reorderUnits(6000, 20)).toBe(14);
     expect(reorderUnits(1500, 4)).toBe(3);
     expect(reorderUnits(20_000, 20)).toBe(1);
+    expect(reorderUnits(999.999999, 4)).toBe(3);
   });
 
   it('tones every category, movement type and purchase status the API has', () => {
