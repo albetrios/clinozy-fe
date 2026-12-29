@@ -313,13 +313,60 @@ function useStripeReturn(onPaid: () => void) {
   }, []);
 }
 
+/** Whether the plan is paid and works. */
+const isPlanOn = ({ status }: BillingSubscription) =>
+  status === 'active' || status === 'trialing';
+
+type FirstPaymentControl = ReturnType<typeof useFirstPayment>;
+
+/** The payment step of a chosen plan, while its first bill can still be paid here. */
+function FirstPaymentForm({
+  subscription,
+  payment,
+  isCancelling,
+  onCancel,
+  onComplete,
+}: {
+  subscription: BillingSubscription | null;
+  payment: FirstPaymentControl['payment'];
+  isCancelling: boolean;
+  onCancel: (subscriptionId: string) => Promise<unknown>;
+  onComplete: FirstPaymentControl['settle'];
+}) {
+  const { t } = useTranslation(SETTINGS_NS);
+  if (!subscription || payment.state !== 'form') return null;
+  return (
+    <SettingsCard
+      data-testid="billing-payment-card"
+      title={t(BILLING_KEYS.completePaymentTitle)}
+      description={t(BILLING_KEYS.completePaymentDescription)}
+    >
+      {/* Stripe Elements is third-party and mounts an iframe: a throw in
+                there must cost the payment card, not the billing panel. */}
+      <SectionErrorBoundary
+        key={subscription.id}
+        title={i18n.t(ERRORS_KEYS.widget.payment, { ns: ERRORS_NS })}
+        testId="billing-payment-form-error"
+      >
+        <StripePaymentForm
+          clientSecret={payment.clientSecret}
+          intent="payment"
+          refusal={payment.refusal}
+          isCancelling={isCancelling}
+          onCancel={() => void onCancel(subscription.id)}
+          onComplete={(outcome) => void onComplete(outcome)}
+        />
+      </SectionErrorBoundary>
+    </SettingsCard>
+  );
+}
+
 interface BillingContentProps {
   sub: BillingSubscription | null;
   plans: BillingPlan[];
 }
 
 function BillingContent({ sub, plans }: BillingContentProps) {
-  const { t } = useTranslation(SETTINGS_NS);
   const { t: tPlan } = useTranslation(BILLING_PLAN_NS);
   const refreshPlan = useRefreshPlan();
   const canManage = useCan({
@@ -342,7 +389,7 @@ function BillingContent({ sub, plans }: BillingContentProps) {
   /** The plan is paid and on: say it, and lift the read-only hold (me/context). */
   function announcePlan(settled: BillingSubscription) {
     refreshPlan().catch(() => undefined);
-    if (settled.status !== 'active' && settled.status !== 'trialing') return;
+    if (!isPlanOn(settled)) return;
     const settledPlan = sorted.find((candidate) => candidate.id === settled.planId);
     notify.success(
       tPlan(BILLING_PLAN_KEYS.payment.active, { name: settledPlan?.name ?? planName }),
@@ -405,29 +452,14 @@ function BillingContent({ sub, plans }: BillingContentProps) {
         />
       )}
 
-      {sub && payment.state === 'form' && canManage ? (
-        <SettingsCard
-          data-testid="billing-payment-card"
-          title={t(BILLING_KEYS.completePaymentTitle)}
-          description={t(BILLING_KEYS.completePaymentDescription)}
-        >
-          {/* Stripe Elements is third-party and mounts an iframe: a throw in
-                there must cost the payment card, not the billing panel. */}
-          <SectionErrorBoundary
-            key={sub.id}
-            title={i18n.t(ERRORS_KEYS.widget.payment, { ns: ERRORS_NS })}
-            testId="billing-payment-form-error"
-          >
-            <StripePaymentForm
-              clientSecret={payment.clientSecret}
-              intent="payment"
-              refusal={payment.refusal}
-              isCancelling={plan.dropping}
-              onCancel={() => void plan.dropUnpaidPlan(sub.id)}
-              onComplete={(outcome) => void settle(outcome)}
-            />
-          </SectionErrorBoundary>
-        </SettingsCard>
+      {canManage ? (
+        <FirstPaymentForm
+          subscription={sub}
+          payment={payment}
+          isCancelling={plan.dropping}
+          onCancel={plan.dropUnpaidPlan}
+          onComplete={settle}
+        />
       ) : null}
 
       <BillingPaymentMethods
