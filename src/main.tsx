@@ -122,7 +122,7 @@ bootstrapResources();
 // Env-gated (VITE_E2E_HOOKS) — on locally, off in every deployed build.
 if (platformConfig.e2eHooks) {
   // service.ts and turnstile-token-store.ts are already entry-resident (imported
-  // statically by fetch-client / InvisibleTurnstile), so assign directly — no
+  // statically by fetch-client / InvisibleTurnstileLazy), so assign directly — no
   // dynamic import() needed (they emitted INEFFECTIVE_DYNAMIC_IMPORT warnings).
   Object.assign(
     globalThis as typeof globalThis & {

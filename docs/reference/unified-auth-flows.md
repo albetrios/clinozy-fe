@@ -74,7 +74,7 @@ When no token comes, it resolves `false`, hands `onRefused` the line to show, an
 
 - **The check cannot load** — its file is refused, does not answer within
   `CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS`, was replaced by an empty one (an ad blocker), or the check
-  reports an error. `InvisibleTurnstile` marks it in the token store (`setTurnstileFailed`), so the
+  reports an error. `InvisibleTurnstile` (fetched right after start-up by `InvisibleTurnstileLazy`, whose own failure counts too) marks it in the token store (`setTurnstileFailed`), so the
   button stops at once; the next press tries the check again.
 - **Nobody finished the challenge** within `CAPTCHA_CHALLENGE_WAIT_MS`.
 
