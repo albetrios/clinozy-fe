@@ -96,7 +96,7 @@ vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
   }) => {
     const at = route === 'check-in' ? new Date().toISOString() : null;
     floor.move(appointmentId, {
-      status: route === 'check-in' ? 'checked_in' : 'confirmed',
+      status: route === 'check-in' ? 'checked_in' : 'scheduled',
       visitStage: route === 'check-in' ? 'waiting' : null,
       checkedInAt: at,
       visitStageChangedAt: at,

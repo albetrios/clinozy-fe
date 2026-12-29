@@ -68,6 +68,7 @@ describe('validateAppointmentsSearch — the page URL (D27, S:26)', () => {
       }),
     ).toEqual(EMPTY);
     expect(validateAppointmentsSearch({ date: '2026-13-01' }).date).toBeUndefined();
+    expect(validateAppointmentsSearch({ date: '9999-12-31' }).date).toBeUndefined();
     expect(validateAppointmentsSearch({ doctor: 'mem_short' }).doctor).toBeUndefined();
   });
 

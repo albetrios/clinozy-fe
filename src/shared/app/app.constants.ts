@@ -5,6 +5,8 @@ export const APP_NS = I18N_NAMESPACES.app;
 
 /** Keys in the `app` namespace (every value verbatim from the design). */
 export const APP_KEYS = {
+  /** Words of a record the member's role may not read (the server sends null). */
+  hiddenForRole: 'hiddenForRole',
   sections: {
     today: { label: 'sections.today.label', description: 'sections.today.description' },
     leads: { label: 'sections.leads.label', description: 'sections.leads.description' },

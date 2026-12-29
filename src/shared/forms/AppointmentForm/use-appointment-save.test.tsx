@@ -108,6 +108,40 @@ describe('saveProblem — the checks before the request (appointments.md:249)', 
     expect(saveProblem('create', draft(), null, now)).toBeNull();
   });
 
+  it('asks for another doctor before a new time — never for a change that moves nothing (bug 33)', () => {
+    const inactive = { savedDurationMin: draft().durationMin };
+    expect(saveProblem('create', draft(), null, now, inactive)).toBe('doctorInactive');
+    expect(saveProblem('create', draft({ time: null }), null, now, inactive)).toBe(
+      'doctorInactive',
+    );
+    const booked = draft();
+    const saved = {
+      date: booked.date ?? '',
+      time: booked.time ?? '',
+      branchId: booked.branchId,
+      status: 'scheduled' as const,
+    };
+    expect(saveProblem('reschedule', booked, saved, now, inactive)).toBe(
+      'doctorInactive',
+    );
+    expect(saveProblem('edit', booked, saved, now, inactive)).toBeNull();
+    expect(saveProblem('edit', { ...booked, time: '17:45' }, saved, now, inactive)).toBe(
+      'doctorInactive',
+    );
+    // Another branch at the same time is a move too.
+    expect(
+      saveProblem('edit', { ...booked, branchId: 'brn_other' }, saved, now, inactive),
+    ).toBe('doctorInactive');
+    // A longer visit is a new span of the doctor's time.
+    expect(
+      saveProblem('edit', { ...booked, durationMin: 60 }, saved, now, inactive),
+    ).toBe('doctorInactive');
+    // A new day picked, no time yet: the doctor comes first, or the times stay empty.
+    expect(saveProblem('edit', { ...booked, time: null }, saved, now, inactive)).toBe(
+      'doctorInactive',
+    );
+  });
+
   it('refuses a passed slot for a new or moved booking, never the saved one', () => {
     const past = draft({ date: APPOINTMENT_TODAY, time: '08:30' });
     expect(saveProblem('create', past, null, now)).toBe('passed');
@@ -396,6 +430,27 @@ describe('useAppointmentSave — the write and its refusals', () => {
       queryKey: appointmentQueryKeys.slotDays('org_test'),
     });
     expect(result.current.saveState).toBe('idle');
+  });
+
+  it('reads the grid again when the doctor was suspended meanwhile (bug 33)', async () => {
+    const detail = 'This doctor is not active. Pick another doctor';
+    appointmentsApi.createAppointment.mockRejectedValue(
+      new HttpError(detail, 400, '/app/appointments', 'POST', {
+        error: {
+          type: 'validation_error',
+          detail,
+          errors: [{ field: 'doctor_membership_id', message: detail }],
+        },
+      }),
+    );
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { result, onDone } = render();
+    await act(() => result.current.save(draft()));
+    expect(notifyMock.error).toHaveBeenCalledExactlyOnceWith(detail);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: appointmentQueryKeys.slotDays('org_test'),
+    });
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it('toasts any other refusal in the server’s words and keeps the draft', async () => {

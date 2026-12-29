@@ -4,6 +4,7 @@ import {
   AGE_BANDS,
   ageBandQueryOf,
   ALL_BRANCHES,
+  calendarDateOf,
   CREATED_PRESETS,
   dateRangeOf,
   FOLLOW_UP_PRESETS,
@@ -12,6 +13,33 @@ import {
   readFollowUpFilter,
   toDateRange,
 } from './app-list-filters.ts';
+
+describe('calendarDateOf — a day from a link', () => {
+  it('keeps a real day, a leap one included', () => {
+    for (const day of ['2026-10-05', '2028-02-29', '1901-01-01', '2198-12-31']) {
+      expect(calendarDateOf(day)).toBe(day);
+    }
+    expect(calendarDateOf(' 2026-10-05 ')).toBe('2026-10-05');
+  });
+
+  it('drops what the server refuses: another shape, no such day, a far-away year (bug 38)', () => {
+    for (const value of [
+      '9999-12-31',
+      '2199-01-01',
+      '1900-12-31',
+      '0026-10-05',
+      '2026-02-29',
+      '2026-04-31',
+      '2026-13-01',
+      '2026-1-5',
+      '5 Oct',
+      20261005,
+      undefined,
+    ]) {
+      expect(calendarDateOf(value), String(value)).toBeUndefined();
+    }
+  });
+});
 
 describe('custom date ranges', () => {
   it('reads both ends, or one end left open', () => {
@@ -29,8 +57,10 @@ describe('custom date ranges', () => {
       '2026-09-01',
       '2026-09-30..2026-09-01',
       '2026-13-01..',
+      '2026-09-01..9999-12-31',
       '2026-09-01..2026-09-30..2026-10-01',
       'yesterday..today',
+      ' 2026-09-01..2026-09-30',
     ]) {
       expect(dateRangeOf(value), value).toBeNull();
     }

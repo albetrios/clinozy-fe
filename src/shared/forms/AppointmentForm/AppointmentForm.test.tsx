@@ -144,7 +144,7 @@ vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => {
     complete: 'completed',
     'no-show': 'no_show',
     reinstate: 'scheduled',
-    'undo-check-in': 'confirmed',
+    'undo-check-in': 'scheduled',
   } as const;
   return {
     ...(await importOriginal<object>()),
@@ -1239,6 +1239,41 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
     );
     await user.click(await slotAt(panel, '11:00'));
     expect(within(panel).getByTestId(`${EDIT}-save`)).toHaveTextContent(/^Move to /);
+  });
+
+  it('names a doctor who is not active and offers no time until another is picked (bug 33)', async () => {
+    const user = setUser();
+    world.team = [DOCTOR_ARJUN];
+    const inactive = 'This doctor is not active · pick another doctor';
+    vi.mocked(fetchAppointmentSlots).mockImplementation(async (params) =>
+      params.doctorId === DOCTOR_ARJUN.id
+        ? slotDay(params.date, ['11:00'])
+        : slotDay(params.date, [], {
+            closedReason: 'doctor_inactive',
+            closedLabel: null,
+          }),
+    );
+    renderBooking(BOOKING, { mode: 'reschedule' });
+    const panel = await form(EDIT);
+    // It opens on the step that holds the doctor, not on a day without times.
+    expect(await within(panel).findByTestId(IDS.doctorInactive)).toHaveTextContent(
+      inactive,
+    );
+    await user.click(within(panel).getByTestId(`${EDIT}-save`));
+    expect(notifyMock.warning).toHaveBeenCalledWith(inactive);
+    expect(updateAppointment).not.toHaveBeenCalled();
+    openSlotStep(panel);
+    expect(await within(panel).findByTestId(IDS.slotHint)).toHaveTextContent(inactive);
+    expect(within(panel).queryAllByTestId(IDS.slotTime)).toHaveLength(0);
+
+    await user.click(within(panel).getByTestId(IDS.detailsToggle));
+    await user.click(within(panel).getByTestId(IDS.doctor));
+    await user.click(
+      await screen.findByTestId(`${IDS.doctor}-option-${DOCTOR_ARJUN.id}`),
+    );
+    expect(within(panel).queryByTestId(IDS.doctorInactive)).toBeNull();
+    openSlotStep(panel);
+    expect(await slotAt(panel, '11:00')).toBeEnabled();
   });
 
   it('moves a visit to another branch: its free starts, then the save (bug 30)', async () => {

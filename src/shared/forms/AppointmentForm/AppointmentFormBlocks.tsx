@@ -309,6 +309,7 @@ export function StepsBlock({
           // Checked in, the visit is where it is.
           branches={locked ? undefined : state.branches}
           staff={state.staff}
+          doctorInactive={state.doctorInactive}
           treatments={state.treatments}
           consultationPromise={state.consultationPromise}
           disabled={state.inert}

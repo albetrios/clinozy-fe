@@ -1,4 +1,5 @@
 {
+  "hiddenForRole": "مخفي عن دورك",
   "sections": {
     "today": {
       "label": "اليوم",
@@ -1253,6 +1254,7 @@
       "doctor": "الطبيب",
       "pickDoctor": "اختر طبيبًا",
       "searchDoctors": "البحث عن الأطباء والمعالجين",
+      "doctorInactive": "هذا الطبيب غير نشط · اختر طبيبًا آخر",
       "length": "المدة",
       "minutes": "{{minutes}} د",
       "minutesHint": "{{minutes}} دقيقة",
