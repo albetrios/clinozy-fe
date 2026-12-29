@@ -62,5 +62,5 @@ against the running server, two people saving at once included; the static gates
 | --- | ------------------------------------------------------------------------ | ---------- | ------------------------- | ----------------------------------------------- | ---------- | -------- | ------ |
 | L-1 | Bug 11: an incomplete number stops Done; a saved number is never dropped | structural | —                         | fe-http-forms-errors, fe-i18n-constants         | A-8, A-9   | Claude   | done   |
 | L-2 | Bug 14: save, then close; keep the typing; join a colleague's change     | structural | L-1                       | fe-http-forms-errors, fe-resilient-interactions | A-10, A-11 | Claude   | done   |
-| L-3 | Bug 15: a preference is kept whole or refused                            | structural | L-1, clinozy-be 3         | fe-i18n-constants                               | A-12, A-13 | Claude   | open   |
+| L-3 | Bug 15: a preference is kept whole or refused                            | structural | L-1, clinozy-be 3         | fe-i18n-constants                               | A-12, A-13 | Claude   | done   |
 | L-4 | Bugs 12, 13 on the screens; review, docs, gates, close                   | verify     | L-1 – L-3, clinozy-be 1–4 | fe-test-generation, fe-before-commit-guard      | A-1 – A-13 | Claude   | open   |
