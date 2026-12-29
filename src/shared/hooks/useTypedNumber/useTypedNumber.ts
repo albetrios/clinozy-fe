@@ -90,20 +90,33 @@ export function useTypedNumber<TValue>({
     why: NumberRefusal;
     held: TValue;
     open: boolean;
+    /** The form's value has come back to `held`: from now on, any other value is a new one. */
+    settled: boolean;
   } | null>(null);
   const before = () => (entered.current ? entered.current.value : value);
   // What is still being typed leaves the form as it is; the rest takes it back to the start.
   const refuse = (typed: string, why: NumberRefusal, open = false) => {
-    setRefusal({ typed, why, open, held: open ? value : before() });
+    setRefusal({
+      typed,
+      why,
+      open,
+      held: open ? value : before(),
+      settled: false,
+    });
     if (!open) restore(before());
   };
-  const standing = focused || refusal?.held === value ? refusal : null;
-  const reason = standing
-    ? t(REFUSAL_KEYS[standing.why], { digits, places: decimals, min })
+  if (refusal && !focused) {
+    // The value may come back late (an invoice's Final); only a move on from it lapses the refusal.
+    if (refusal.held === value && !refusal.settled)
+      setRefusal({ ...refusal, settled: true });
+    else if (refusal.held !== value && refusal.settled) setRefusal(null);
+  }
+  const reason = refusal
+    ? t(REFUSAL_KEYS[refusal.why], { digits, places: decimals, min })
     : undefined;
   return {
-    refused: standing?.typed ?? null,
-    message: standing?.open ? undefined : reason,
+    refused: refusal?.typed ?? null,
+    message: refusal?.open ? undefined : reason,
     reason,
     read: (typed, shown) => {
       const text = shown === '' ? word.current + typed : typed;
@@ -117,14 +130,14 @@ export function useTypedNumber<TValue>({
     refuse,
     enter: (current) => {
       // Back in a box still refusing, the value from before it stands.
-      if (!standing) entered.current = { value: current };
+      if (!refusal) entered.current = { value: current };
       setFocused(true);
     },
     leave: () => {
       word.current = '';
       setFocused(false);
-      if (standing?.open) refuse(standing.typed, standing.why);
-      return standing !== null;
+      if (refusal?.open) refuse(refusal.typed, refusal.why);
+      return refusal !== null;
     },
     accept: () => {
       word.current = '';

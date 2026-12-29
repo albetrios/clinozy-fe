@@ -7,6 +7,7 @@
 
 import {
   evaluateAmountExpression,
+  holdsAmountShorthand,
   isAmountExpression,
   isAmountShorthand,
 } from './amount-expression.ts';
@@ -32,13 +33,17 @@ export const MONEY_DIGITS = 10;
 
 /**
  * An amount's text without the words money is written with: "₹", "Rs.", "INR", "rupees", "रु." and
- * a closing "/-". Their points and slashes are no part of the figure (bug 82).
+ * a closing "/-" or "only". Their points and slashes are no part of the figure (bug 82), and no
+ * point that closes a word is a decimal point.
  */
 function withoutCurrencyWords(text: string): string {
   return text
     .replace(/[₹₨]|रु(?:पये|पए)?\.?/gu, '')
     .replace(/(^|[^a-z])(?:rs|inr|rupees?)(?![a-z])\.?/gi, '$1')
-    .replace(/\/[-=](?!\s*\d)/g, '');
+    .replace(/\/[-=](?!\s*\d)/g, '')
+    .replace(/([\p{L}\p{M}])\./gu, '$1')
+    .trimEnd()
+    .replace(/ only$/i, '');
 }
 
 /** `value` rounded to `places` decimals. */
@@ -154,7 +159,9 @@ function groupingOf(core: string): 'grouped' | 'open' | null {
   const [whole = '', fraction] = core.split('.');
   const [first, ...groups] = whole.split(',');
   const last = groups.pop();
-  if (!first || last === undefined || fraction?.includes(',')) return null;
+  // "0,750" is a part of one in some locales, and no thousand anywhere.
+  if (!first || first.startsWith('0')) return null;
+  if (last === undefined || fraction?.includes(',')) return null;
   if (!groups.every((group) => group.length === 2 || group.length === 3)) return null;
   if (last.length === 3) return 'grouped';
   return last.length < 3 && fraction === undefined ? 'open' : null;
@@ -175,7 +182,7 @@ function figurePart(text: string): string {
  * `open` for a group being typed.
  */
 function plainFigure(text: string): { text: string } | 'open' | null {
-  const part = figurePart(text.replace(/([\p{L}\p{M}])\./gu, '$1'));
+  const part = figurePart(text);
   // Spaces may group a figure too ("1 500"); two figures side by side are no one figure.
   const spaced = part.split(/\s+/);
   if (spaced.length > 1 && ((spaced[0] ?? '').length > 3 || part.includes(',')))
@@ -237,7 +244,8 @@ export function readTypedNumber(
 ): TypedNumber {
   const amount = withoutCurrencyWords(typed);
   if (isAmountExpression(amount)) return readSum(amount, decimals, digits);
-  const figure = plainFigure(amount);
+  // "2 lakh approx": a shorthand with more after it is no 2.
+  const figure = holdsAmountShorthand(amount) ? null : plainFigure(amount);
   const shown = amount.trim().slice(0, SUM_MAX_LENGTH);
   if (figure === null || figure === 'open')
     return { kind: 'refused', typed: shown, why: 'number', open: figure === 'open' };

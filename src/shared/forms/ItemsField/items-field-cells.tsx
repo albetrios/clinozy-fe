@@ -526,7 +526,9 @@ function useQtyCell({
 
   const enter = () => {
     // Back in a cell still refusing, the count from before it stands.
-    if (!refused) entered.current = value;
+    if (refused) return;
+    entered.current = value;
+    setRefusal(null);
   };
 
   const leave = () => {

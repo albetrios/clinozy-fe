@@ -9,6 +9,7 @@ const UNIT_FACTORS: Readonly<Record<string, number>> = {
   k: 1_000,
   l: 100_000,
   lac: 100_000,
+  lacs: 100_000,
   lakh: 100_000,
   lakhs: 100_000,
 };
@@ -110,6 +111,12 @@ export function evaluateAmountExpression(text: string): number | null {
 export function isAmountShorthand(word: string): boolean {
   const typed = word.toLowerCase();
   return Object.keys(UNIT_FACTORS).some((unit) => unit.startsWith(typed));
+}
+
+/** Whether a figure in a text is followed by a whole shorthand ("2 lakh approx"). */
+export function holdsAmountShorthand(text: string): boolean {
+  const word = /\d ?([a-z]+)/i.exec(text)?.[1];
+  return word !== undefined && word.toLowerCase() in UNIT_FACTORS;
 }
 
 /**

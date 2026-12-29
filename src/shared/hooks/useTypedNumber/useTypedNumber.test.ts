@@ -63,6 +63,24 @@ describe('useTypedNumber', () => {
     expect(result.current.refused).toBe('12,');
   });
 
+  it('holds a save pressed before the first value is back (an invoice’s Final)', () => {
+    const { result, rerender } = field('5000');
+    act(() => result.current.enter('5000'));
+    rerender({ value: '4500' });
+    act(() => void result.current.read('4500+', '4500'));
+    act(() => void result.current.leave());
+    // The form was given 5000 back, and still shows the server's last answer.
+    expect(result.current.reason).toBe('Enter a number');
+    rerender({ value: '5000' });
+    expect(result.current.refused).toBe('4500+');
+    rerender({ value: '4800' });
+    expect(result.current.refused).toBeNull();
+    // Gone for good: coming back to the box does not bring it up again.
+    rerender({ value: '5000' });
+    act(() => result.current.enter('5000'));
+    expect(result.current.refused).toBeNull();
+  });
+
   it('lapses once the box is left and the form moves on, or the control sets a value', () => {
     const { result, rerender } = field('5');
     act(() => void result.current.read('1.5.5', '5'));

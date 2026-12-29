@@ -30,6 +30,14 @@ describe('readTypedNumber — money as it is written (bug 82)', () => {
     expect(readTypedNumber(typed, 2, MONEY_DIGITS)).toEqual({ kind: 'figure', text });
   });
 
+  it('reads lakhs however they are written, and never as 2', () => {
+    expect(readTypedNumber('2.5 lacs', 2)).toMatchObject({ result: 250_000 });
+    expect(readTypedNumber('2 lakh only', 2)).toMatchObject({ result: 200_000 });
+    expect(readTypedNumber('2 lakh.', 2)).toMatchObject({ result: 200_000 });
+    expect(readTypedNumber('5k only', 2)).toMatchObject({ result: 5000 });
+    expect(readTypedNumber('2 lakh approx', 2)).toMatchObject({ why: 'number' });
+  });
+
   it('works out a sum written with them', () => {
     expect(readTypedNumber('Rs. 1,500 + Rs. 300', 2)).toMatchObject({ result: 1800 });
     expect(readTypedNumber('Rs. 1.5k', 2)).toMatchObject({ result: 1500 });
@@ -195,6 +203,7 @@ describe('readTypedNumber — nothing that changes the value is dropped', () => 
     ['1500 200', 'number'],
     ['1500\t200', 'number'],
     ['5 kg + 3', 'number'],
+    ['0,750', 'number'],
     ['2.509', 'places'],
   ])('refuses %s', (typed, why) => {
     expect(readTypedNumber(typed, 2)).toMatchObject({
@@ -222,6 +231,7 @@ describe('readQuantityText — the whole typed quantity, never a cleaned copy (I
     expect(readQuantityText(' 7 ', 0)).toEqual({ kind: 'figure', value: 7 });
     expect(readQuantityText('0.75', 3)).toEqual({ kind: 'figure', value: 0.75 });
     expect(readQuantityText('0,75', 3)).toEqual({ kind: 'figure', value: 0.75 });
+    expect(readQuantityText('0,750', 3)).toEqual({ kind: 'figure', value: 0.75 });
     // Grouped as in a money box, never a part of one.
     expect(readQuantityText('1,250', 3)).toEqual({ kind: 'figure', value: 1250 });
     expect(readQuantityText('1.25', 3)).toEqual({ kind: 'figure', value: 1.25 });
