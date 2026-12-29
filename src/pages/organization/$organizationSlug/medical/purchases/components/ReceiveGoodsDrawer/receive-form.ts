@@ -236,12 +236,15 @@ export function receiveLineName(
  * The contract's fields: every ordered line by its id — an empty batch is the
  * server's "NEW-<seq>" — and each unexpected line coming in as `extras`, sent
  * without an id (MD26): its medicine, or a typed one's name for the server to
- * add, and its rate in rupees.
+ * add, and its rate in rupees. A batch and an expiry go only with packs that come in — the
+ * lines whose expiry was checked.
  */
 export function receiveInputOf(values: ReceiveFormValues): ReceiveInput {
   const trimmed = (text: string) => text.trim() || null;
-  const expiryOf = (line: ReceiveLineValues) =>
-    readExpiryMonth(line.expiry) ?? trimmed(line.expiry);
+  const batchOf = (line: ReceiveLineValues) =>
+    comesIn(line)
+      ? { batchNo: trimmed(line.batchNo), expiry: readExpiryMonth(line.expiry) }
+      : { batchNo: null, expiry: null };
   return {
     lines: values.lines
       .filter((line) => !line.unexpected)
@@ -251,16 +254,14 @@ export function receiveInputOf(values: ReceiveFormValues): ReceiveInput {
         ...(line.arrived
           ? { received: line.received, receivedFree: line.receivedFree }
           : {}),
-        batchNo: line.arrived ? trimmed(line.batchNo) : null,
-        expiry: line.arrived ? expiryOf(line) : null,
+        ...batchOf(line),
         mrp: line.arrived && line.mrp > 0 ? rupeesOfPaise(line.mrp) : null,
       })),
     extras: values.lines
       .filter((line) => line.unexpected && comesIn(line))
       .map((line) => ({
         ...orderLineInputOf(line),
-        batchNo: trimmed(line.batchNo),
-        expiry: expiryOf(line),
+        ...batchOf(line),
       })),
     note: trimmed(values.note),
   };

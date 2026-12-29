@@ -50,6 +50,8 @@ describe('usePastExpiryQuestion (bug 87)', () => {
     const words = withoutBidiMarks(question.textContent);
     expect(words).toContain('Epriva Tab · expires 06/20');
     expect(words).toContain('Azelan · expires 01/21');
+    // Read out as the question opens, not only shown.
+    expect(question).toHaveAccessibleDescription(/Epriva Tab.*Azelan/);
     await user.click(screen.getByTestId('past-expiry-change'));
     expect(go).not.toHaveBeenCalled();
     await waitFor(() =>

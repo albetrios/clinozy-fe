@@ -225,6 +225,26 @@ describe('receive-form (medical.md:269–279)', () => {
     });
   });
 
+  it('sends no batch or expiry for a ticked line none of which came, whatever was typed', () => {
+    const none = { ...ORDERED, received: 0, receivedFree: 0, batchNo: 'B1' };
+    const { lines } = receiveInputOf({
+      lines: [
+        { ...none, expiry: '13/28' },
+        { ...none, expiry: '06/28' },
+      ],
+      note: '',
+    });
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      expect(line).toMatchObject({
+        arrived: true,
+        received: 0,
+        batchNo: null,
+        expiry: null,
+      });
+    }
+  });
+
   it('starts an ordered line without an MRP at its medicine’s; one with an MRP, an unexpected one or an unknown medicine keeps its own (F5)', () => {
     const mrps = new Map([[EPRIVA_ID, 125.55]]);
     expect(

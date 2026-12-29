@@ -54,10 +54,23 @@ describe('the stock arithmetic (KICKOFF §6.8 Data)', () => {
     expect(isBalance(660, tube)).toBe(false);
     expect(isBalance(20_000, tube, 'measure')).toBe(true);
     expect(isBalance(19_000, tube, 'measure')).toBe(false);
+    // 20.7945 g is shown as "20.8 g": typing that uses all of it.
+    const small = { qtyMilli: 4621, sizePerUnit: 4500 };
+    expect(isBalance(20_800, small, 'measure')).toBe(true);
+    expect(isBalance(20_795, small, 'measure')).toBe(true);
+    expect(isBalance(20_700, small, 'measure')).toBe(false);
+    // A unit is shown from its exact balance, rounded once: 0.3345 tube is "0.33".
+    expect(isBalance(340, { qtyMilli: 334.5, sizePerUnit: null })).toBe(false);
     // Nothing counted is a change while anything is left.
     expect(isBalance(0, { qtyMilli: 4, sizePerUnit: null })).toBe(false);
     expect(isBalance(0, { qtyMilli: 0.2, sizePerUnit: 5_000_000 })).toBe(false);
     expect(isBalance(0, { qtyMilli: 0, sizePerUnit: null })).toBe(true);
+  });
+
+  it('rounds a measure as the server does, a product just under a half too', () => {
+    const cream = { qtyMilli: toMilli(0.29628), sizePerUnit: 12_500 };
+    expect(balanceMilli('measure', cream)).toBe(3704);
+    expect(measuredQuantity(cream.qtyMilli, cream.sizePerUnit)).toBeCloseTo(3.704, 9);
   });
 
   it('copies a balance into a count box and reads the same one back', () => {

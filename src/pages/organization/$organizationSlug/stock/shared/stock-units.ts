@@ -73,9 +73,21 @@ export interface StockBalance {
   sizePerUnit: number | null;
 }
 
-/** What the shelf holds in units, or in the measure of an item with contents — ×1000, not yet rounded. */
+/** The digits a product keeps: one fewer than a float holds exactly, so its own error is dropped. */
+const PRODUCT_DIGITS = 15;
+
+/**
+ * What the shelf holds in units, or in the measure of an item with contents — ×1000, not yet
+ * rounded. The product is cleaned of its float error first: 0.29628 tube of 12.5 g is 3.7035 g,
+ * not 3.70349999, so it rounds to the 3.704 g the server's decimals give.
+ */
 const heldIn = (mode: QuantityMode, { qtyMilli, sizePerUnit }: StockBalance): number =>
-  mode === 'measure' && sizePerUnit ? (qtyMilli * sizePerUnit) / MILLI : qtyMilli;
+  mode === 'measure' && sizePerUnit
+    ? Number(((qtyMilli * sizePerUnit) / MILLI).toPrecision(PRODUCT_DIGITS))
+    : qtyMilli;
+
+/** A figure ×1000 as the screens say it, with two decimals. */
+const asShown = (milli: number): number => Math.round(milli / 10) * 10;
 
 /** What the shelf holds, in the three decimals a member can type and the API takes. */
 export const balanceMilli = (mode: QuantityMode, item: StockBalance): number =>
@@ -83,8 +95,9 @@ export const balanceMilli = (mode: QuantityMode, item: StockBalance): number =>
 
 /**
  * Whether a typed figure is the balance: to three decimals, as the API compares it, or to the two
- * the screens show — "0.67 tube" on a shelf that holds 0.666666667. Nothing (0) is the balance of
- * an empty shelf alone: on one that holds any rest at all, however small, it is a change.
+ * the screens show — "0.67 tube" on a shelf that holds 0.666666667. A measure is shown from its
+ * three decimals, so 20.7945 g reads 20.795, then "20.8 g". Nothing (0) is the balance of an empty
+ * shelf alone: on one that holds any rest at all, however small, it is a change.
  */
 export function isBalance(
   milli: number,
@@ -93,7 +106,9 @@ export function isBalance(
 ): boolean {
   if (milli === 0) return item.qtyMilli === 0;
   const held = heldIn(mode, item);
-  return [held, Math.round(held), Math.round(held / 10) * 10].includes(milli);
+  const figures = [held, Math.round(held), asShown(held)];
+  if (mode === 'measure') figures.push(asShown(Math.round(held)));
+  return figures.includes(milli);
 }
 
 /** The balance as a count box holds it: three decimals, or every one of a rest too small for them. */

@@ -22,7 +22,7 @@ export interface PastExpiryLine {
 /**
  * "Is this right?" before goods or a medicine are saved with an expiry month already past (bug 87):
  * usually a slip of the year, sometimes a pack that did come expired. Each medicine and its month
- * is named; "Change it" goes back to the form, "Yes, save it" saves. The same dates are asked
+ * is named in the dialog's description, so a screen reader says it as the question opens; "Change it" goes back to the form, "Yes, save it" saves. The same dates are asked
  * about once, so a save that failed and is tried again does not ask twice.
  *
  * @returns `ask` for `useDrawerSave`'s own `ask` — true once the question is up — and the
@@ -38,6 +38,9 @@ export function usePastExpiryQuestion(): {
     go: () => void;
   } | null>(null);
   const [confirmed, setConfirmed] = useState('');
+  const words = [
+    ...new Set((asked?.lines ?? []).map((line) => t(K.line, isolateValues({ ...line })))),
+  ];
   return {
     ask: (lines, go) => {
       if (lines.length === 0 || JSON.stringify(lines) === confirmed) return false;
@@ -51,7 +54,16 @@ export function usePastExpiryQuestion(): {
           if (!open) setAsked(null);
         }}
         title={t(K.title)}
-        description={t(K.body)}
+        description={
+          <>
+            {t(K.body)}
+            <ul className="text-foreground mt-3 flex max-h-[40dvh] flex-col gap-1 overflow-y-auto font-medium">
+              {words.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </>
+        }
         confirmLabel={t(K.confirm)}
         cancelLabel={t(K.change)}
         testIds={{
@@ -64,17 +76,7 @@ export function usePastExpiryQuestion(): {
           setConfirmed(JSON.stringify(asked.lines));
           asked.go();
         }}
-      >
-        <ul className="text-body flex min-h-0 flex-col gap-1 overflow-y-auto px-(--drawer-pad-x) py-4 font-medium">
-          {[
-            ...new Set(
-              (asked?.lines ?? []).map((line) => t(K.line, isolateValues({ ...line }))),
-            ),
-          ].map((words) => (
-            <li key={words}>{words}</li>
-          ))}
-        </ul>
-      </ConfirmDialog>
+      />
     ),
   };
 }
