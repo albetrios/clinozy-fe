@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchTodayEnquiries, fetchTodayFloor } from '@/shared/api/app/today-api.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { seededFloor } from '../../__tests__/integration/today-fixtures.ts';
@@ -66,14 +67,48 @@ describe('useTodayFloorView (KICKOFF §6.2 Route and data, States)', () => {
     expect(result.current.pulse.waiting).toBe(3);
   });
 
-  it('toasts a failed read once, with Retry', async () => {
-    vi.mocked(fetchTodayFloor).mockRejectedValue(new Error('connection dropped'));
+  it('answers why the floor could not be read — no pulse, the enquiries kept — and reads it again', async () => {
+    vi.mocked(fetchTodayFloor).mockRejectedValueOnce(new Error('connection dropped'));
     const { result } = renderHook(() => useTodayFloorView(), { wrapper });
+    await waitFor(() =>
+      expect(result.current.failures.floor?.message).toBe('Could not load data.'),
+    );
+    await waitFor(() => expect(result.current.lanes.enquiries).toHaveLength(2));
+    expect(result.current.failures.enquiries).toBeNull();
+    expect(result.current.pulse).toBeNull();
+    expect(notify.error).not.toHaveBeenCalled();
+
+    act(() => result.current.failures.floor?.onRetry?.());
+    await waitFor(() => expect(result.current.pulse?.waiting).toBe(3));
+    expect(result.current.failures.floor).toBeNull();
+  });
+
+  it('answers why the enquiries could not be read, the floor kept', async () => {
+    vi.mocked(fetchTodayEnquiries).mockRejectedValue(
+      new HttpError('HTTP 403', 403, '/api/v1/app/leads', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
+    );
+    const { result } = renderHook(() => useTodayFloorView(), { wrapper });
+    await waitFor(() =>
+      expect(result.current.failures.enquiries).toEqual({
+        message: 'This page isn’t open to your role',
+      }),
+    );
+    expect(result.current.pulse?.waiting).toBe(3);
+  });
+
+  it('keeps the last copy when a later read fails, and toasts it once, with Retry', async () => {
+    const { result } = renderHook(() => useTodayFloorView(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    vi.mocked(fetchTodayFloor).mockRejectedValue(new Error('connection dropped'));
+    await act(() => client.invalidateQueries());
     await waitFor(() => expect(notify.error).toHaveBeenCalledTimes(1));
     expect(notify.error).toHaveBeenCalledWith(
       'Couldn’t load this list · connection dropped. Showing the last copy.',
       expect.objectContaining({ id: 'list-error:today-floor' }),
     );
-    expect(result.current.lanes.waiting).toEqual([]);
+    expect(result.current.pulse?.waiting).toBe(3);
+    expect(result.current.failures.floor).toBeNull();
   });
 });

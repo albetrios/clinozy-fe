@@ -118,6 +118,7 @@ describe('saveProblem — the checks before the request (appointments.md:249)', 
     const saved = {
       date: booked.date ?? '',
       time: booked.time ?? '',
+      branchId: booked.branchId,
       status: 'scheduled' as const,
     };
     expect(saveProblem('reschedule', booked, saved, now, inactive)).toBe(
@@ -127,6 +128,10 @@ describe('saveProblem — the checks before the request (appointments.md:249)', 
     expect(saveProblem('edit', { ...booked, time: '17:45' }, saved, now, inactive)).toBe(
       'doctorInactive',
     );
+    // Another branch at the same time is a move too.
+    expect(
+      saveProblem('edit', { ...booked, branchId: 'brn_other' }, saved, now, inactive),
+    ).toBe('doctorInactive');
     // A longer visit is a new span of the doctor's time.
     expect(
       saveProblem('edit', { ...booked, durationMin: 60 }, saved, now, inactive),
@@ -144,6 +149,7 @@ describe('saveProblem — the checks before the request (appointments.md:249)', 
     const saved = {
       date: APPOINTMENT_TODAY,
       time: '08:30',
+      branchId: null,
       status: 'checked_in' as const,
     };
     expect(saveProblem('edit', past, saved, now)).toBeNull();

@@ -23,6 +23,7 @@ import {
 } from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 import {
   manufacturerRow,
   supplierRow,
@@ -178,6 +179,22 @@ describe('SupplierDrawer (medical.md:190–206)', () => {
     expect(createSupplier).not.toHaveBeenCalled();
   });
 
+  it('an Account that cannot be read says why in its rows’ place; "Try again" lists it', async () => {
+    const user = setup();
+    vi.mocked(fetchSupplierAccount).mockRejectedValueOnce(new Error('offline'));
+    renderMedicalDrawer(
+      <SupplierDrawer mode="edit" supplier={supplierRow()} open onClose={vi.fn()} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    await user.click(within(drawer).getByTestId(`${D}-step-account-trigger`));
+    const failure = await within(drawer).findByTestId('retry-error');
+    expect(failure).toHaveTextContent('Could not load data.');
+    expect(within(drawer).queryByTestId(`${D}-account`)).not.toBeInTheDocument();
+    vi.mocked(fetchSupplierAccount).mockResolvedValue([]);
+    await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+    expect(await within(drawer).findByTestId(`${D}-account`)).toBeInTheDocument();
+  });
+
   it('editing shows what is owed, the orders and the Account rows, offers a new order and Pay', async () => {
     const user = setup();
     const onNewOrder = vi.fn();
@@ -229,7 +246,7 @@ describe('SupplierDrawer (medical.md:190–206)', () => {
     const account = within(drawer).getByTestId(`${D}-account`);
     expect(account).toHaveTextContent('PO #431');
     expect(account).toHaveTextContent('₹827 due');
-    expect(account).toHaveTextContent('Credit · 026-312');
+    expect(account).toHaveTextContent(`Credit · ${lri('026-312')}`);
 
     await user.click(within(drawer).getByTestId(`${D}-quick-fill-new-order`));
     expect(onNewOrder).toHaveBeenCalledWith(supplier.id);

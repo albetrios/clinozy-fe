@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { lri } from '@/tests/utils/bidi-marks.ts';
+
 vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   previewInvoice: vi.fn(),
@@ -616,7 +618,7 @@ describe('InvoiceDrawer — New invoice on clinozy-be (KICKOFF §6.9)', () => {
       '₹1,947.59 received',
     );
     expect(screen.getByTestId('payment-received-outcome')).toHaveTextContent(
-      'Invoice #6 paid in full',
+      `Invoice ${lri('#6')} paid in full`,
     );
     expect(screen.getByTestId('invoice-drawer-summary')).toHaveTextContent(
       'Clinic invoice #6 created',

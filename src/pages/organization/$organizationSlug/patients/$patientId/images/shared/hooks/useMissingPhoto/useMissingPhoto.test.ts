@@ -36,7 +36,7 @@ describe('useMissingPhoto', () => {
     expect(onLeave).toHaveBeenCalledOnce();
   });
 
-  it('says what went wrong for any other failure, and leaves', () => {
+  it('stays for any other failure: the drawer says it, with "Try again" (`PhotoUnread`)', () => {
     const onLeave = vi.fn();
     renderHook(() =>
       useMissingPhoto(
@@ -46,8 +46,8 @@ describe('useMissingPhoto', () => {
       ),
     );
     expect(notifyMock.info).not.toHaveBeenCalled();
-    expect(notifyMock.error).toHaveBeenCalledOnce();
-    expect(onLeave).toHaveBeenCalledOnce();
+    expect(notifyMock.error).not.toHaveBeenCalled();
+    expect(onLeave).not.toHaveBeenCalled();
   });
 
   it('says a cut or mistyped id is not found, with nothing read (bug 77)', () => {

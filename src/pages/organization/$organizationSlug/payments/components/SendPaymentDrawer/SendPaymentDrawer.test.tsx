@@ -285,6 +285,21 @@ describe('SendPaymentDrawer — new (payments.md:112–130)', () => {
     expect(await screen.findByTestId(`${D}-oldest`)).toBeInTheDocument();
   });
 
+  it('opened on a bill, says why the bills can’t be read rather than start as other spend; "Try again" opens on it', async () => {
+    const user = setUser();
+    vi.mocked(listOpenSupplierBills).mockRejectedValue(new Error('offline'));
+    renderWithProviders(
+      <SendPaymentDrawer open mode="create" bill={PO_431.purchaseId} onClose={vi.fn()} />,
+    );
+    const failure = await screen.findByTestId('retry-error');
+    expect(failure).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId(`${D}-save`)).toBeNull();
+    vi.mocked(listOpenSupplierBills).mockResolvedValue([STOCK_2, PO_431]);
+    await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId(`${D}-save`)).toBeInTheDocument();
+    expect(part('bill')).toHaveTextContent('431');
+  });
+
   it('sends expenses only for a member who may read no bills (a Counsellor)', async () => {
     signIn(['organization:read', 'payment:read', 'payment:create']);
     vi.mocked(listOpenSupplierBills).mockResolvedValue([]);

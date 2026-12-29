@@ -115,7 +115,10 @@ export const APP_KEYS = {
    * `useListLoadError`.
    */
   lists: {
+    /** No answer came: the connection. */
     loadError: 'lists.loadError',
+    /** The server answered with a failure of its own. */
+    loadErrorServer: 'lists.loadErrorServer',
     retry: 'lists.retry',
   },
   /**

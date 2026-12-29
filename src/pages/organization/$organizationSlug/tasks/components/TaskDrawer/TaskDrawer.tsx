@@ -15,6 +15,7 @@ import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useRefreshTasksAfterRules } from '@/shared/hooks/useTasks/index.ts';
 import { useDevicePrefsStore } from '@/shared/store/useDevicePrefsStore/index.ts';
@@ -53,10 +54,8 @@ export interface TaskDrawerProps {
   contactActions?: ContactCardActions;
   /** The record the source button and the cards name ("Task"), while it loads. */
   pendingTitle: string;
-  /** The read failed (a dropped connection, a 5xx): the body shows the error with Retry. */
-  failed?: boolean;
-  /** Read the task again. */
-  onRetry?: () => void;
+  /** The task could not be read: the reason and "Try again" stand in the bars' place. */
+  failure?: LoadFailure | null;
 }
 
 /**
@@ -202,16 +201,13 @@ const isNoteUnsaved = (note: string, row: TaskRow | undefined) =>
 const snoozesOnly = (row: TaskRow, outcomeId: string) =>
   findTaskOutcome(row.type, outcomeId)?.write.type === 'snooze';
 
-/** The body while the task is not there: its error with Retry, else bars. */
-function PendingBody({ failed, onRetry }: { failed: boolean; onRetry?: () => void }) {
-  if (failed && onRetry) {
-    return (
-      <div className="p-(--drawer-body-pad)">
-        <RetryError onRetry={onRetry} />
-      </div>
-    );
-  }
-  return <SkeletonRows rows={6} className="p-(--drawer-body-pad)" />;
+/** The body while the task is not there: why it could not be read, else bars. */
+function PendingBody({ failure }: { failure: LoadFailure | null }) {
+  return (
+    <div className="p-(--drawer-body-pad)">
+      {failure ? <RetryError {...failure} /> : <SkeletonRows rows={6} />}
+    </div>
+  );
 }
 
 /**
@@ -228,7 +224,7 @@ function PendingBody({ failed, onRetry }: { failed: boolean; onRetry?: () => voi
  * by hand, then "Close". A typed note is asked about before anything drops it
  * — an exit, a link out of the drawer, a snooze (an outcome that snoozes too);
  * any other outcome saves it. Focus starts on the title; while the task loads the
- * frame shows bars, and a failed read its error with Retry. A task about
+ * frame shows bars, and a failed read why, with "Try again". A task about
  * nobody, or a member who may not read the person's stream, has no chat
  * column.
  */
@@ -241,8 +237,7 @@ export function TaskDrawer({
   onOpenTarget,
   contactActions,
   pendingTitle,
-  failed = false,
-  onRetry,
+  failure = null,
 }: TaskDrawerProps) {
   const { t } = useTranslation(TASKS_NS);
   const leadChatWidth = useDevicePrefsStore((state) => state.leadChatWidth);
@@ -339,7 +334,7 @@ export function TaskDrawer({
             contactActions={contactActions}
           />
         ) : (
-          <PendingBody failed={failed} onRetry={onRetry} />
+          <PendingBody failure={failure} />
         )}
       </RecordDrawer>
       <TaskDeleteConfirm

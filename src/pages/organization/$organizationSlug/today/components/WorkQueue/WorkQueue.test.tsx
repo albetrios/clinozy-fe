@@ -219,6 +219,23 @@ describe('WorkQueue (KICKOFF §6.2 Work queue aside; one task model, Q-T3)', () 
     expect(mine).toHaveClass('bg-muted');
   });
 
+  it('says why the tasks could not be read, never that you are caught up', async () => {
+    const onRetry = vi.fn();
+    renderQueue({
+      entries: [],
+      openCount: null,
+      failure: { message: 'Could not load data.', onRetry },
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('today-queue-empty')).toBeNull();
+    expect(screen.getByTestId('today-queue')).toHaveTextContent('— open');
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
   it('reads the To do line when nothing is left, and shows bars while loading', async () => {
     const { unmount } = renderQueue({ entries: [] });
     expect(await screen.findByTestId('today-queue-empty')).toHaveTextContent(

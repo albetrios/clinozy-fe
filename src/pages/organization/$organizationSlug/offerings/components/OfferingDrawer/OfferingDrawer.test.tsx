@@ -595,6 +595,26 @@ describe('OfferingDrawer — Edit offering', () => {
     expect(await screen.findByTestId(`${D}-skeleton`)).toBeInTheDocument();
   });
 
+  it('says why the offering could not be read, with "Try again" and nothing to save', async () => {
+    const onRetry = vi.fn();
+    renderWithProviders(
+      <OfferingDrawer
+        mode="edit"
+        open
+        offering={undefined}
+        failure={{ message: 'Could not load data.', onRetry }}
+        onClose={vi.fn()}
+        catalogue={CATALOGUE}
+      />,
+    );
+    const alert = await screen.findByRole('alert');
+    expect(screen.getByTestId(D)).toContainElement(alert);
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId(`${D}-save`)).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
   it('saves only what changed with the read’s updated_at, and closes', async () => {
     const user = setUser();
     const { onClose } = renderEdit(offeringRecord());

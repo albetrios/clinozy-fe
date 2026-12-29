@@ -4,10 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { downloadCsv } from '@/lib/csv.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
 import { PickerSheet } from '@/shared/components/Picker/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { RoomViewAction } from '@/shared/components/RoomToolbar/index.ts';
+import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { Input } from '@/shared/components/ui/input.tsx';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
+import { queryFailure } from '@/shared/errors/load-failure.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { Download, Receipt } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -123,12 +126,21 @@ function DownloadAction({ month }: { month: string }) {
   );
 }
 
-/** The panel's body for one month: the counts, by rate, by HSN code, the totals. */
+/** The panel's body for one month: the counts, by rate, by HSN code, the totals — or why it could not be read. */
 function SummaryBody({ month, canExport }: { month: string; canExport: boolean }) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const formatRupees = useRupeeFormat();
-  const summary = usePurchaseGstSummary(month).data;
-  if (!summary) return null;
+  const read = usePurchaseGstSummary(month);
+  const summary = read.data;
+  if (!summary) {
+    const failure = queryFailure(read);
+    if (failure) return <RetryError {...failure} />;
+    return (
+      <div className="p-3.5">
+        <SkeletonRows rows={4} label={t(K.title)} />
+      </div>
+    );
+  }
   if (summary.totals.lines === 0) {
     return (
       <p

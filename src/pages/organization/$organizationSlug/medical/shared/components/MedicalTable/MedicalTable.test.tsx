@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useRoomTable } from '@/shared/hooks/useRoomTable/index.ts';
 
 import {
@@ -32,7 +33,15 @@ interface Row {
 
 const LIST = { hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn() };
 
-function Table({ rows, filtered = false }: { rows: Row[]; filtered?: boolean }) {
+function Table({
+  rows,
+  filtered = false,
+  failure = null,
+}: {
+  rows: Row[];
+  filtered?: boolean;
+  failure?: LoadFailure | null;
+}) {
   const table = useRoomTable<Row>({
     tableId: 'medical-mrs',
     columns: [{ id: 'name', accessorKey: 'name', header: 'MR' }],
@@ -46,6 +55,7 @@ function Table({ rows, filtered = false }: { rows: Row[]; filtered?: boolean }) 
       table={table}
       list={LIST}
       loading={false}
+      failure={failure}
       filtered={filtered}
       onClearFilters={vi.fn()}
       emptyTitle="No MR matches"
@@ -71,6 +81,21 @@ describe('MedicalTable', () => {
     expect(screen.getByTestId('empty-state')).toHaveAttribute('data-tone', 'blush');
     expect(within(screen.getByTestId('empty-state')).queryByRole('button')).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows why the list could not be read in the table’s place, never as empty', async () => {
+    const onRetry = vi.fn();
+    renderMedicalRoutes('/organization/acme/medical/mrs', {
+      mrs: () => (
+        <Table rows={[]} failure={{ message: 'Could not load data.', onRetry }} />
+      ),
+    });
+    const failure = await screen.findByRole('alert');
+    expect(failure).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('empty-state')).toBeNull();
+    expect(screen.queryByText('0 MRs')).toBeNull();
+    await userEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 
   it('exports the selected rows as CSV from the bulk bar', async () => {

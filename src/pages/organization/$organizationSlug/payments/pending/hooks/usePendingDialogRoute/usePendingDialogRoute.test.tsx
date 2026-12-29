@@ -95,6 +95,7 @@ describe('usePendingDialogRoute (KICKOFF §4, D24)', () => {
         kind: 'edit',
         creditId: OPEN.id,
         credit: 2,
+        failure: null,
         readOnly: false,
       }),
     );

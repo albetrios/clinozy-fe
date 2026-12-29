@@ -18,8 +18,10 @@ import {
 } from '@/shared/app/task-rules.constants.ts';
 import { personFirstName, shortPersonName } from '@/shared/components/Cells/index.ts';
 import { EmptyState } from '@/shared/components/EmptyState/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SelectionGlide } from '@/shared/components/SelectionGlide/index.ts';
 import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { useTaskDueLabel } from '@/shared/hooks/useTaskDueLabel/index.ts';
 import { SquareCheck } from '@/shared/icons/index.ts';
@@ -37,8 +39,10 @@ export interface WorkQueueTeam {
 /** Props for {@link WorkQueue}. */
 export interface WorkQueueProps {
   entries: readonly WorkQueueEntry[];
-  /** Every open task, whatever the scope. */
-  openCount: number;
+  /** Every open task, whatever the scope; null while it is not known — "—", never 0. */
+  openCount: number | null;
+  /** The tasks could not be read and none are on screen: the reason and "Try again" lead the queue. */
+  failure?: LoadFailure | null;
   /** The first load: four skeleton cards stand in. */
   loading?: boolean;
   scope: WorkQueueScope;
@@ -257,11 +261,14 @@ function QueueCard({
  * over the joined "Mine · Everyone" control, then the task cards by due time —
  * a 312px column with its own scroll from `md`, full width under the lanes on
  * a phone, flowing with the page. With nothing to show it reads the Tasks
- * room's To do line (its design has none; AMBER).
+ * room's To do line (its design has none; AMBER) — but never when the tasks
+ * could not be read: then it says why, with "Try again", over any task closed
+ * here.
  */
 export function WorkQueue({
   entries,
   openCount,
+  failure = null,
   loading = false,
   scope,
   onScopeChange,
@@ -295,7 +302,12 @@ export function WorkQueue({
             {t(TODAY_KEYS.queue.title)}
           </h2>
           <p className="text-muted-foreground-strong text-xs leading-[normal]">
-            {t(TODAY_KEYS.queue.sub, { open: formatNumber(openCount) })}
+            {t(TODAY_KEYS.queue.sub, {
+              open:
+                openCount === null
+                  ? t(TODAY_KEYS.lanes.hints.none)
+                  : formatNumber(openCount),
+            })}
           </p>
         </div>
         <fieldset
@@ -322,7 +334,8 @@ export function WorkQueue({
         </fieldset>
       </div>
       <div className="flex flex-col gap-2 px-3 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto">
-        {loading
+        {failure ? <RetryError {...failure} /> : null}
+        {loading && !failure
           ? SKELETON_CARDS.map((key) => <QueueCardSkeleton key={key} />)
           : entries.map((entry) => (
               <QueueCard
@@ -334,7 +347,7 @@ export function WorkQueue({
                 onOutcome={onOutcome}
               />
             ))}
-        {!loading && entries.length === 0 ? (
+        {!(loading || failure) && entries.length === 0 ? (
           // The compact look in the Tasks plum, centred (change-empty-states C1).
           <EmptyState
             variant="compact"

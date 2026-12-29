@@ -19,6 +19,7 @@ import {
   RecordDrawer,
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
@@ -321,12 +322,15 @@ export function MrVisitDrawer({
   open,
   onClose,
   mr,
+  failure = null,
   testId = MEDICAL_DRAWER_TEST_IDS.visit,
 }: {
   open: boolean;
   onClose: () => void;
   /** The MR the visit is with; `undefined` while a deep link loads. */
   mr: MrRow | undefined;
+  /** Why the MR could not be read, shown in the skeleton's place. */
+  failure?: LoadFailure | null;
   testId?: string;
 }) {
   const { session } = useDrawerSession(open);
@@ -340,6 +344,7 @@ export function MrVisitDrawer({
         sub=""
         recordLabel={t(MEDICAL_DRAWER_KEYS.records.mr)}
         content={CONTENT_PROFILE}
+        failure={failure}
         testId={testId}
       />
     );

@@ -17,7 +17,7 @@ without `payment:create` who follows a create link lands on the ledger with the 
 an invoice that is gone — or an id that is no clinozy-be public id (`invc_…`), never sent —
 answers "Invoice not found · it may have been deleted" (`S:115`). While the invoice is read the
 host shows the drawer's skeleton (`invoice-drawer-skeleton`); a read that fails for another
-reason shows Retry in the drawer.
+reason says why in the drawer, with "Try again" — the invoice a copy (`?copyOf=`) starts from too.
 
 ## Dialog routes
 
@@ -57,7 +57,7 @@ opened by the Medical room with its own write (`POST /app/medical-sales`).
 | `invoices.manifest.ts`                           | Manifest — `kind: 'layout'`, children `create`, `$invoiceId`.                                |
 | `invoices.search.ts`                             | URL params — `?from=` on every invoice route (entry chunk).                                  |
 | `invoices.dialog-search.ts`                      | New invoice's `?type=&patient=` — parsed by `useInvoicesDialogRoute`; loads with the drawer. |
-| `InvoicesLayout.tsx`                             | The host — the drawer or the preview the URL names, its skeleton or Retry while it reads.    |
+| `InvoicesLayout.tsx`                             | The host — the drawer or the preview the URL names, its skeleton, or why it failed.          |
 | `hooks/useInvoicesDialogRoute/`                  | Reads the URL into the dialog, reads the invoice (`invc_…` ids only), closes to `from`.      |
 | `__tests__/integration/invoices-test-router.tsx` | Test harness — the island's routes in a memory router.                                       |
 

@@ -332,6 +332,40 @@ describe('Users › the user drawer (L-31b)', () => {
     );
   });
 
+  it('says in the drawer that the Team could not be read — never "User not found" — and opens the member', async () => {
+    api.listMembers.mockRejectedValueOnce(new Error('connection dropped'));
+    const { router } = renderUsersRoutes(
+      `/organization/acme/users/${REENAL.id}/edit`,
+      UsersPage,
+    );
+    // The skeleton gives way to the reason: find the drawer once it says it.
+    const alert = await screen.findByRole('alert');
+    expect(screen.getByTestId('user-drawer')).toContainElement(alert);
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(notifyMock.info).not.toHaveBeenCalled();
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await drawer()).toHaveTextContent('Dr. Reenal Chaniyara');
+    expect(router.state.location.pathname).toBe(
+      `/organization/acme/users/${REENAL.id}/edit`,
+    );
+  });
+
+  it('says in the drawer that the roles could not be read, before anyone is invited without one', async () => {
+    api.listRoles.mockRejectedValueOnce(new Error('connection dropped'));
+    renderUsersRoutes('/organization/acme/users/create', UsersPage);
+    // The skeleton gives way to the reason: find the drawer once it says it.
+    const alert = await screen.findByRole('alert');
+    expect(screen.getByTestId('user-drawer')).toContainElement(alert);
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(
+      (await within(await drawer()).findAllByText('Front desk')).length,
+    ).toBeGreaterThan(0);
+  });
+
   it('sends a create link back with the permission toast to a member who may not invite', async () => {
     const { router } = renderUsersRoutes('/organization/acme/users/create', UsersPage, {
       codes: ['organization:read', 'membership:read', 'membership:create'],

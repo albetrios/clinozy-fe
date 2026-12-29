@@ -3,8 +3,8 @@ import type { Tone, Weekday } from './app-schema.ts';
 /*
  * The Branches domain as the Branches room reads and writes it (KICKOFF §6.12 Branch drawer, D6;
  * clinozy-be `/app/branches`): a branch, what the branch drawer sends to save one, and its limits.
- * Who works at a branch is the branch's members (`PUT …/branches/:id/members`), each Team row's
- * `branchIds` on the read side.
+ * Who works at a branch is saved with it (`membership_ids`), each Team row's `branchIds` on the
+ * read side.
  */
 
 /** clinozy-be's branch limits: Name ≤ 60, an address line ≤ 120, Area, City and State ≤ 60. */
@@ -93,10 +93,9 @@ export interface BranchSave {
   branch?: Pick<AppBranch, 'id' | 'updatedAt'>;
   input: BranchInput;
   /**
-   * Everyone who works at the branch after the save (membership ids). Left out, the team is not
-   * written: a new branch gets its creator (clinozy-be D13), an edit keeps the team it has.
+   * Everyone who works at the branch after the save (membership ids), written with it or not at
+   * all. Left out, the team is not written: a new branch gets its creator (clinozy-be D13), an
+   * edit keeps the team it has.
    */
   memberIds?: readonly string[];
-  /** An edit's team as it was: the members are written only when they changed. */
-  memberIdsBefore?: readonly string[];
 }

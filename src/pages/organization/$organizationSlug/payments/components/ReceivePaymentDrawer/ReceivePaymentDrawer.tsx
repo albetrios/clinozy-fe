@@ -26,6 +26,7 @@ import type { QuickFillItem } from '@/shared/components/QuickFillRow/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import { type HttpError, isHttpError } from '@/shared/errors/HttpError.ts';
+import { hasFailed, loadFailureOf } from '@/shared/errors/load-failure.ts';
 import { splitsModes, splitsTotal } from '@/shared/forms/SplitRowsField/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
@@ -194,9 +195,20 @@ function useInvoiceField(
   if (!values.patientId) return { invoices: { kind: 'waiting' }, due: null };
   const read = live.data ?? opened;
   // While the form waits for the list, an old one behind a failed read is not shown for it.
-  if (!read || (waiting && live.isError)) {
-    return live.isError
-      ? { invoices: { kind: 'failed', retry: () => void live.refetch() }, due: null }
+  const failed = hasFailed(live);
+  if (!read || (waiting && failed)) {
+    return failed
+      ? {
+          invoices: {
+            kind: 'failed',
+            failure: loadFailureOf({
+              error: live.error,
+              onRetry: () => void live.refetch(),
+              isRetrying: live.isFetching,
+            }),
+          },
+          due: null,
+        }
       : { invoices: { kind: 'loading' }, due: null };
   }
   const choices = read.map(choiceOf);
@@ -532,7 +544,7 @@ function createStart(
   const empty = emptyReceiveForm(branchId);
   if (!patient) return { values: empty, invoices: null, unread: null };
   const values = withPatient(empty, patient, read.data ?? [], prefill.invoice);
-  const unknown = !isUpToDate(read) && !isKeptFromInvoices(read.error);
+  const unknown = !(isUpToDate(read) || isKeptFromInvoices(read.error));
   return {
     values,
     invoices: read.data ?? null,

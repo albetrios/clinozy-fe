@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import { personInitials } from '@/shared/components/Cells/index.ts';
 import { Picker, type PickerOption } from '@/shared/components/Picker/index.ts';
+import { queryFailure } from '@/shared/errors/load-failure.ts';
 
 import {
   useStockItemCatalogue,
@@ -61,7 +62,8 @@ export function StockVendorPicker({
   ...field
 }: StockPickerFieldProps) {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
-  const catalogue = useStockVendorCatalogue().data ?? [];
+  const read = useStockVendorCatalogue();
+  const catalogue = read.data ?? [];
   const [added, setAdded] = useState<StockVendorRecord[]>([]);
   const options: PickerOption[] = withAdded<
     Pick<StockVendorRecord, 'id' | 'name' | 'phone'>
@@ -77,6 +79,7 @@ export function StockVendorPicker({
       {...field}
       label={label}
       options={options}
+      failure={queryFailure(read)}
       value={value}
       onChange={(id) => onChange(id)}
       placeholder={t(K.searchVendors)}
@@ -127,7 +130,8 @@ export function StockItemPicker({
 }: StockItemPickerProps) {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
   const words = useStockWords();
-  const catalogue = useStockItemCatalogue().data ?? [];
+  const read = useStockItemCatalogue();
+  const catalogue = read.data ?? [];
   const [added, setAdded] = useState<StockItemRecord[]>([]);
   const options: PickerOption[] = withAdded<
     Pick<StockItemRecord, 'id' | 'name' | 'qtyMilli' | 'category'>
@@ -142,6 +146,7 @@ export function StockItemPicker({
       {...field}
       label={label}
       options={options}
+      failure={queryFailure(read)}
       value={value}
       onChange={(id) => onChange(id)}
       placeholder={t(K.selectItem)}

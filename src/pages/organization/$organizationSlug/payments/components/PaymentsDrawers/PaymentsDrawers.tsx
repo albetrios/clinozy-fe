@@ -1,9 +1,17 @@
 import { lazy, Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 
 import {
   type PaymentsDialogRoute,
   usePaymentsDialogRoute,
 } from '../../hooks/usePaymentsDialogRoute/index.ts';
+import {
+  PAYMENT_PENDING_TEST_ID,
+  PAYMENTS_KEYS,
+  PAYMENTS_NS,
+} from '../../payments.constants.ts';
 import { ReceivePaymentDrawer } from '../ReceivePaymentDrawer/index.ts';
 import { SendPaymentDrawer } from '../SendPaymentDrawer/index.ts';
 
@@ -31,9 +39,11 @@ export interface PaymentsDrawersProps {
 /**
  * The drawer the URL names (D24): Receive payment, Send payment, an open
  * day's entry — a receipt in Receive, money out in Send — or Day close on
- * its day (loaded as it opens).
+ * its day (loaded as it opens). Until an entry is read — which side it is on is not known
+ * before — the drawer is "Payment", loading or saying why it could not be read.
  */
 export function PaymentsDrawers({ dialog, onClose, onDayChange }: PaymentsDrawersProps) {
+  const { t } = useTranslation(PAYMENTS_NS);
   if (dialog.kind === 'dayClose') {
     return onDayChange ? (
       <Suspense fallback={null}>
@@ -66,8 +76,21 @@ export function PaymentsDrawers({ dialog, onClose, onDayChange }: PaymentsDrawer
       />
     );
   }
-  if (dialog.kind !== 'edit' || !dialog.payment) return null;
+  if (dialog.kind !== 'edit') return null;
   const entry = dialog.payment;
+  if (!entry) {
+    const record = t(PAYMENTS_KEYS.dialog.record);
+    return (
+      <RecordDrawerPending
+        open
+        onClose={onClose}
+        title={record}
+        recordLabel={record}
+        failure={dialog.failure}
+        testId={PAYMENT_PENDING_TEST_ID}
+      />
+    );
+  }
   return entry.direction === 'received' ? (
     <ReceivePaymentDrawer
       open

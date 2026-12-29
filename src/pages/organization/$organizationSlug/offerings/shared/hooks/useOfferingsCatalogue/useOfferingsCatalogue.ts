@@ -7,10 +7,11 @@ import type {
   OfferRecord,
 } from '@/shared/api/app/offerings-contracts.ts';
 import { pricingBranch } from '@/shared/api/app/offerings-pricing.ts';
+import { unansweredFailures } from '@/shared/errors/load-failure.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
 import { useOffers } from '@/shared/hooks/useOffers/index.ts';
-import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 
 const NO_OFFERINGS: readonly OfferingRecord[] = [];
 const NO_OFFERS: readonly OfferRecord[] = [];
@@ -31,9 +32,14 @@ export interface OfferingsCatalogue {
   today: string;
   /** Either list has not answered yet. */
   isPending: boolean;
-  /** Either list failed — the room keeps the last copy and offers Retry. */
+  /** Either list failed — the tab keeps the last copy, or says why in place (`useListLoadError`). */
   isError: boolean;
-  /** Read both lists again (the list error's Retry). */
+  /** Why the first of them failed; null while neither did. */
+  error: Error | null;
+  errorUpdateCount: number;
+  /** Either list is being read, a retry included. */
+  isFetching: boolean;
+  /** Read both lists again ("Try again"). */
   refetch: () => void;
 }
 
@@ -48,7 +54,7 @@ export function useOfferingsCatalogue(): OfferingsCatalogue {
   const offerings = useOfferings({ notifyOnError: false });
   const offers = useOffers({ notifyOnError: false });
   const { openBranches, isMultiBranch } = useBranches();
-  const { preferences } = usePreferences();
+  const { branchIds } = useBranchFilter();
 
   const { refetch: refetchOfferings } = offerings;
   const { refetch: refetchOffers } = offers;
@@ -62,10 +68,13 @@ export function useOfferingsCatalogue(): OfferingsCatalogue {
     offers: offers.data ?? NO_OFFERS,
     branches: openBranches,
     isMultiBranch,
-    pricingBranchId: pricingBranch(preferences.branchFilter),
+    pricingBranchId: pricingBranch(branchIds),
     today: appToday(),
     isPending: offerings.isPending || offers.isPending,
     isError: offerings.isError || offers.isError,
+    error: offerings.error ?? offers.error,
+    errorUpdateCount: unansweredFailures(offerings, offers),
+    isFetching: offerings.isFetching || offers.isFetching,
     refetch,
   };
 }

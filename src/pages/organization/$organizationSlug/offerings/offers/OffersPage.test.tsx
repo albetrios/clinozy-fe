@@ -361,11 +361,12 @@ describe('the read’s states (KICKOFF §6.11 States)', () => {
     expect(within(empty).queryByRole('button')).toBeNull();
   });
 
-  it('offers Retry in place when the read fails, and loads on Retry', async () => {
+  it('says inside the table that the read failed, and loads on "Try again"', async () => {
     const user = userEvent.setup();
     world.readsFail = true;
     renderOffersRoutes(OFFERS_URL);
-    expect(await screen.findByTestId('retry-error')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('empty-state')).toBeNull();
     // Nothing on screen: no "showing the last copy" toast.
     expect(notifyMock.error).not.toHaveBeenCalled();
     world.readsFail = false;

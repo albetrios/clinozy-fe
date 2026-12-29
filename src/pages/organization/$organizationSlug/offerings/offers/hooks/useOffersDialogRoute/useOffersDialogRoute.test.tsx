@@ -39,7 +39,7 @@ function summary(route: OffersDialogRoute) {
     kind: route.kind,
     offerId: route.offerId,
     name: route.offer?.name,
-    failed: route.failed,
+    failure: route.failure,
   };
 }
 
@@ -135,7 +135,7 @@ describe('useOffersDialogRoute', () => {
         kind: 'edit',
         offerId: TEST_OFFER_ID,
         name: 'Research Diwali glow',
-        failed: false,
+        failure: null,
       }),
     );
     expect(fetchOffer).toHaveBeenCalledWith(TEST_OFFER_ID);

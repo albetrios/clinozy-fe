@@ -42,7 +42,9 @@ export function renderLeadsRoutes(url: string, Page: () => ReactNode) {
     routeTree: root.addChildren([leads.addChildren([create, lead])]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 1 } },
+  });
   const view = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

@@ -120,7 +120,7 @@
       "mainOn": "Principale · sede centrale",
       "mainOff": "Non è la sede principale",
       "openOn": "Aperta · visibile negli elenchi",
-      "openOff": "Chiusa · nascosta ovunque"
+      "openOff": "Chiusa · non selezionabile"
     },
     "nobody": "Nessuno",
     "you": "{{name}} (tu)",
@@ -211,7 +211,9 @@
       "switchedOn": "Attivato: {{name}}",
       "switchedOff": "Disattivato: {{name}}",
       "removed": "Rimosso: {{name}}",
-      "loadFailed": "Impossibile caricare stanze, macchinari e giorni di chiusura"
+      "loadFailed": "Impossibile caricare stanze, macchinari e giorni di chiusura",
+      "unfinished": "Completa o cancella ciò che hai scritto in Luoghi e giorni",
+      "notAdded": "{{name}} salvata · controlla cosa è ancora scritto in “Luoghi e giorni”"
     }
   }
 }

@@ -4,6 +4,7 @@ import { fetchAllMembers, fetchAllRoles, joinTeam } from '@/shared/api/app/users
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useCan } from '@/shared/hooks/useCan/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
@@ -17,6 +18,10 @@ export interface TeamResult {
   /** The roster failed to load — the Team shows its list error (§6.0). */
   isError: boolean;
   error: Error | null;
+  errorUpdateCount: number;
+  /** Why there is no Team to show; null once there is, or while it is read the first time. */
+  failure: LoadFailure | null;
+  isFetching: boolean;
   /** Read the roster again (the list error's Retry). */
   refetch: () => void;
 }
@@ -49,6 +54,9 @@ export function useTeam(): TeamResult {
     isPending: canReadMembers && members.isPending,
     isError: members.isError,
     error: members.error,
+    errorUpdateCount: members.errorUpdateCount,
+    failure: queryFailure(members),
+    isFetching: members.isFetching,
     refetch,
   };
 }
@@ -62,7 +70,8 @@ export interface PlatformRolesResult {
   /** True while a read the viewer may make is still loading. */
   isPending: boolean;
   isError: boolean;
-  error: Error | null;
+  /** Why there are no roles to show; null once there are, or while they are read the first time. */
+  failure: LoadFailure | null;
   refetch: () => void;
 }
 
@@ -89,7 +98,7 @@ export function usePlatformRoles(enabled = true): PlatformRolesResult {
     roles: query.data ?? NO_ROLES,
     isPending: canReadRoles && query.isPending,
     isError: query.isError,
-    error: query.error,
+    failure: queryFailure(query),
     refetch,
   };
 }

@@ -1,5 +1,10 @@
 import { ALL_BRANCHES } from '@/shared/api/app/app-list-filters.ts';
-import type { RoomFilterField } from '@/shared/components/RoomToolbar/index.ts';
+import type { BranchOption } from '@/shared/api/app/branches-api.ts';
+import { openBranchPicks } from '@/shared/app/app-branch.ts';
+import type {
+  RoomFilterField,
+  RoomFilterValues,
+} from '@/shared/components/RoomToolbar/index.ts';
 
 /*
  * The Offerings family's Filters (KICKOFF §6.11 Filters; `offerings.md:187`):
@@ -61,4 +66,15 @@ export function branchValues(
 /** The Branches chips' order: "All branches", then the open branches. */
 export function branchOrder(openBranchIds: readonly string[]): string[] {
   return [ALL_BRANCHES, ...openBranchIds];
+}
+
+/** The applied filters over the branches still open ({@link openBranchPicks}); "All branches" stays. */
+export function openApplied(
+  applied: RoomFilterValues,
+  branches: readonly Pick<BranchOption, 'id'>[],
+): RoomFilterValues {
+  const picked = applied.branch;
+  if (!Array.isArray(picked) || branches.length === 0) return applied;
+  const offered = [ALL_BRANCHES, ...branches.map((branch) => branch.id)];
+  return { ...applied, branch: openBranchPicks(offered, picked) ?? [] };
 }

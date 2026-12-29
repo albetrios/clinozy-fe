@@ -9,6 +9,7 @@ import type { OnboardingSetup } from '@/shared/api/app/onboarding-setup-contract
 import type * as AppRolesModule from '@/shared/hooks/useAppRoles/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 import { appBranch } from '@/tests/utils/branch-doubles.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
@@ -389,7 +390,7 @@ describe('SetupDrawer — once live', () => {
     expect(line).toHaveTextContent('Vesu branch');
     await waitFor(() =>
       expect(line).toHaveTextContent(
-        'Open mon, tue, wed, thu, fri, sat · 10:00–19:00 · vesu@clinic.com',
+        `Open ${fsi('mon, tue, wed, thu, fri, sat · 10:00–19:00')} · ${fsi('vesu@clinic.com')}`,
       ),
     );
     expect(screen.getByTestId('setup-live-branch-change')).toHaveAttribute(

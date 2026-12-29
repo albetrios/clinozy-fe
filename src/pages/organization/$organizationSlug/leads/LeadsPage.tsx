@@ -19,6 +19,8 @@ import { referrerFromPath } from '@/shared/app/app-referrer.ts';
 import { shortPersonName } from '@/shared/components/Cells/index.ts';
 import { EmptyState, EmptyStateAction } from '@/shared/components/EmptyState/index.ts';
 import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts';
+import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import {
@@ -157,7 +159,8 @@ function LeadsEmpty({
  * "New lead" — over the list of leads. Its dialog routes — New lead
  * (`create/`) and the lead drawer (`$leadId/`) — render nothing: this page
  * reads the URL and opens their drawers over itself; a dead link stays on the
- * list with "Lead not found".
+ * list with "Lead not found". A list that cannot be read says why inside the
+ * table and a lead inside its drawer, each with "Try again".
  */
 export function LeadsPage() {
   const { t } = useTranslation(LEADS_NS);
@@ -295,6 +298,18 @@ export function LeadsPage() {
         );
       })()
     : null;
+  // Only once its read has failed: a lead on its way opens straight into its own wide drawer.
+  const unreadLead =
+    dialog.kind === 'lead' && !dialog.lead && dialog.failure ? (
+      <RecordDrawerPending
+        open
+        onClose={closeDrawer}
+        title={t(LEADS_KEYS.drawer.title)}
+        recordLabel={t(LEADS_KEYS.record)}
+        failure={dialog.failure}
+        testId={LEADS_TEST_IDS.drawer}
+      />
+    ) : null;
 
   const context: LeadsTableContextValue = {
     team,
@@ -326,11 +341,15 @@ export function LeadsPage() {
         onOpen={openLead}
         loading={state.loading}
         empty={
-          <LeadsEmpty filtered={state.filtered} onClearFilters={state.clearFilters} />
+          state.list.failure ? (
+            <RetryError {...state.list.failure} />
+          ) : (
+            <LeadsEmpty filtered={state.filtered} onClearFilters={state.clearFilters} />
+          )
         }
       />
       <Outlet />
-      {drawer}
+      {drawer ?? unreadLead}
       <NewLeadDialog
         dialog={dialog}
         canCreate={canCreate}

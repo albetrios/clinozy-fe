@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { PaymentMode, Tone } from '@/shared/api/app/app-schema.ts';
 import type { LedgerRow, PaymentEditSide } from '@/shared/api/app/payments-contracts.ts';
@@ -75,7 +76,7 @@ function billPart(bill: NonNullable<LedgerRow['bill']>, t: TFunction): string {
   if (bill.billNo) {
     return t(medical ? SUB.medicalBill : SUB.stockBill, {
       seq: bill.seq,
-      bill: bill.billNo,
+      bill: isolateText(bill.billNo, 'ltr'),
     });
   }
   return t(medical ? SUB.medicalOrder : SUB.stockPurchase, { seq: bill.seq });

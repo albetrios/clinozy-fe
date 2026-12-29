@@ -3,7 +3,6 @@ import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import type {
@@ -25,6 +24,7 @@ import { Package } from '@/shared/icons/index.ts';
 
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
 import { useTableDay } from '../shared/components/PatientSectionTable/index.ts';
+import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import { EditPackageDrawer } from './components/EditPackageDrawer/index.ts';
 import { PACKAGE_CARD_TEST_ID, PACKAGE_KEYS, PACKAGE_NS } from './packages.constants.ts';
@@ -151,8 +151,8 @@ function PackageSkeletons() {
  * Patient file › Packages (KICKOFF §6.6; H:833; `patient-file.md:70–79`): the
  * patient's packages on clinozy-be (`GET …/offerings?is_package=true`) as
  * cards, `repeat(auto-fill, minmax(280px, 1fr))` — one per row on a phone, two
- * from 572px of content — or "No packages yet"; a failed read stands in with
- * Retry. "Book next" opens the appointment form for this person; "Edit"
+ * from 572px of content — or "No packages yet"; a failed read says why in their
+ * place, with "Try again". "Book next" opens the appointment form for this person; "Edit"
  * (`payment:update`) opens Edit package as component state — its validity and
  * sessions (`PATCH …/offerings/:patient_offering_id`). The design's "Use a
  * session" goes — a recorded treatment spends one (§6 #20); "Add package"
@@ -160,7 +160,7 @@ function PackageSkeletons() {
  * not served (G4).
  */
 export function PatientPackagesPage() {
-  const { t } = useTranslation([PACKAGE_NS, ERRORS_NS]);
+  const { t } = useTranslation(PACKAGE_NS);
   const navigate = useAppNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId, file } = usePatientFileContext();
@@ -173,6 +173,10 @@ export function PatientPackagesPage() {
     access.isResolved && access.can('appointments', 'create') && file !== undefined;
   const canEdit = access.canCode('payment:update');
   const rows = packages.data ?? [];
+  const failure = useSectionFailure(packages, {
+    hasRows: rows.length > 0,
+    listId: `patient-packages:${patientId}`,
+  });
   const editing = rows.find((row) => row.id === editingId);
   const toneOf = (offeringId: string) =>
     offerings.data?.find((offering) => offering.id === offeringId)?.tone ?? FALLBACK_TONE;
@@ -191,12 +195,8 @@ export function PatientPackagesPage() {
     <>
       <PatientSection section="packages" data-testid={manifest.testId}>
         <div className="flex min-h-full flex-col px-(--table-pad-x) pt-3 pb-5">
-          {packages.isError ? (
-            <RetryError
-              message={t(ERRORS_KEYS.frontend.query.loadFailed, { ns: ERRORS_NS })}
-              onRetry={() => void packages.refetch()}
-              isRetrying={packages.isFetching}
-            />
+          {failure ? (
+            <RetryError {...failure} />
           ) : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
               {packages.isPending ? <PackageSkeletons /> : null}

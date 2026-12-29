@@ -1,6 +1,7 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
   IdPill,
@@ -45,7 +46,10 @@ export function useSaleColumns(): ColumnDef<DataTableFeatures, SaleRow>[] {
   const medicines = (sale: SaleRow) =>
     sale.lines.map((line) => t(keys.line, { name: line.name, qty: line.qty })).join(', ');
   const batches = (sale: SaleRow) => {
-    const numbers = sale.lines.flatMap((line) => (line.batchNo ? [line.batchNo] : []));
+    // Each number isolated: "026-312" stays whole after an Arabic label.
+    const numbers = sale.lines.flatMap((line) =>
+      line.batchNo ? [isolateText(line.batchNo, 'ltr')] : [],
+    );
     return numbers.length > 0 ? t(keys.batches, { batches: numbers.join(', ') }) : '';
   };
   return [

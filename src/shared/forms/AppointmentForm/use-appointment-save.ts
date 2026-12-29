@@ -39,6 +39,7 @@ import {
   newContactPhone,
   patchOf,
   type SavedSlot,
+  savedSlotOf,
   slotMoved,
 } from './appointment-form-model.ts';
 
@@ -308,9 +309,7 @@ export function useAppointmentSave({
   };
 
   const save = async (draft: AppointmentDraft): Promise<void> => {
-    const saved = row
-      ? { date: row.date, time: row.startTime, status: row.status }
-      : null;
+    const saved = row ? savedSlotOf(row) : null;
     const creating = mode === 'create' || !row;
     const problem =
       saveProblem(

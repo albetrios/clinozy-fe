@@ -439,6 +439,27 @@ describe('ReceivePaymentDrawer — new (payments.md:95–110)', () => {
     );
   });
 
+  it('says invoices are not open to the member’s role with no Retry, and takes an advance', async () => {
+    vi.mocked(listOpenInvoices).mockRejectedValue(
+      new HttpError('Forbidden', 403, '/app/invoices', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
+    );
+    renderWithProviders(
+      <ReceivePaymentDrawer
+        open
+        mode="create"
+        prefill={{ patient: TEST_MONEY_PATIENT_ID }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(await screen.findByTestId(`${D}-invoice`)).toHaveTextContent(
+      'This page isn’t open to your role',
+    );
+    expect(screen.queryByTestId(`${D}-invoice-retry`)).toBeNull();
+    expect(part('save')).toBeEnabled();
+  });
+
   it.each([
     { after: 'a rate limit', status: 429, cached: false, picked: false },
     { after: 'a rate limit on a pick', status: 429, cached: false, picked: true },

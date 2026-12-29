@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
+import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
 import { DOCTOR_ARJUN, DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
 import { axeLabelInName } from '@/tests/utils/axe-label-in-name.ts';
@@ -44,12 +45,27 @@ const TREATMENTS: AppointmentTreatment[] = [
   },
 ];
 
+const openBranch = (id: string, name: string): BranchOption => ({
+  id,
+  name,
+  tone: 'mint',
+  isMain: false,
+  opensAt: '09:00',
+  closesAt: '20:00',
+  workingDays: [],
+  reviewLink: null,
+});
+const VESU = openBranch('brn_vesu', 'Vesu');
+const ADAJAN = openBranch('brn_adajan', 'Adajan');
+
 /** The details with their draft, as the form holds it. */
 function Details({
   start,
   consultationPromise,
+  branches,
 }: {
   start: AppointmentDraft;
+  branches?: BranchOption[];
   consultationPromise?: 'added' | 'pick' | 'none';
 }) {
   const [draft, setDraft] = useState(start);
@@ -66,6 +82,7 @@ function Details({
             onChange={(change) =>
               setDraft((current) => applyAppointmentChange(current, change))
             }
+            branches={branches}
             staff={[DOCTOR_NISHA, DOCTOR_ARJUN]}
             treatments={TREATMENTS}
             consultationPromise={consultationPromise}
@@ -226,6 +243,43 @@ describe('AppointmentDetails — step 1 (H:2764–2773)', () => {
     await u.click(arjun);
     expect(draftNow()).toMatchObject({ doctorId: DOCTOR_ARJUN.id, time: null });
     expect(screen.getByTestId(IDS.doctor)).toHaveAccessibleName(/Arjun Rao/);
+  });
+
+  it('moves a booking to another branch, clearing its time (bug 30)', async () => {
+    const u = user();
+    render(
+      <Details
+        branches={[VESU, ADAJAN]}
+        start={{ ...emptyDraft('2026-10-05'), branchId: ADAJAN.id, time: '11:00' }}
+      />,
+    );
+    expect(screen.getByTestId(IDS.branch)).toHaveTextContent('Adajan');
+    await u.click(screen.getByTestId(IDS.branch));
+    await u.click(await screen.findByTestId(`${IDS.branch}-option-${VESU.id}`));
+    expect(draftNow()).toMatchObject({ branchId: VESU.id, time: null });
+  });
+
+  it('says a booking’s branch is closed, and offers the open ones (bug 30)', async () => {
+    const u = user();
+    render(
+      <Details
+        branches={[VESU]}
+        start={{ ...emptyDraft('2026-10-05'), branchId: 'brn_closed', time: '11:00' }}
+      />,
+    );
+    expect(screen.getByTestId(IDS.branch)).toHaveTextContent('Closed branch');
+    expect(
+      screen.getByText('This branch is closed · pick another to move the visit'),
+    ).toBeInTheDocument();
+    await u.click(screen.getByTestId(IDS.branch));
+    await u.click(await screen.findByTestId(`${IDS.branch}-option-${VESU.id}`));
+    expect(draftNow().branchId).toBe(VESU.id);
+    expect(screen.queryByText(/This branch is closed/)).toBeNull();
+  });
+
+  it('offers no Branch where there is no other branch to go to', () => {
+    render(<Details start={emptyDraft('2026-10-05')} />);
+    expect(screen.queryByTestId(IDS.branch)).toBeNull();
   });
 
   it('names the doctor trigger by its words, never an aria-label over the initials (WCAG 2.5.3)', async () => {

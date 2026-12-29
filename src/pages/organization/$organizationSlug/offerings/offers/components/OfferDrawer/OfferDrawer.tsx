@@ -11,7 +11,7 @@ import {
   RecordDrawer,
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
@@ -76,8 +76,8 @@ export interface OfferCreateDrawerProps extends OfferDrawerBaseProps {
 export interface OfferEditDrawerProps extends OfferDrawerBaseProps {
   mode: 'edit';
   offer: OfferRecord | undefined;
-  /** The offer's own read failed: Retry stands in for the form until it arrives. */
-  onRetry?: () => void;
+  /** The offer could not be read: the reason and "Try again" stand in the form's place. */
+  failure?: LoadFailure | null;
 }
 
 /** Props of {@link OfferDrawer}. */
@@ -234,44 +234,6 @@ function OfferDrawerSession(props: SessionProps) {
 }
 
 /**
- * Edit offer before its offer is here: the skeleton while its own read is in
- * flight, Retry in place when it failed (a deep link whose read dropped).
- */
-function OfferDrawerWaiting({
-  open,
-  onClose,
-  onRetry,
-}: Pick<OfferEditDrawerProps, 'open' | 'onClose' | 'onRetry'>) {
-  const { t } = useTranslation(OFFER_DRAWER_NS);
-  const { t: tRoom } = useTranslation(OFFERS_NS);
-  if (onRetry) {
-    return (
-      <RecordDrawer
-        open={open}
-        onClose={onClose}
-        title={t(K.title.edit)}
-        sub={t(K.sub)}
-        content={CONTENT_PROFILE}
-        testId={OFFER_DRAWER_TEST_ID}
-      >
-        <RetryError onRetry={onRetry} />
-      </RecordDrawer>
-    );
-  }
-  return (
-    <RecordDrawerPending
-      open={open}
-      onClose={onClose}
-      title={t(K.title.edit)}
-      sub={t(K.sub)}
-      recordLabel={tRoom(OFFERS_KEYS.record)}
-      content={CONTENT_PROFILE}
-      testId={OFFER_DRAWER_TEST_ID}
-    />
-  );
-}
-
-/**
  * The Offer drawer (KICKOFF §6.11; `offerings.md:91–112, 145–157, 246–253`)
  * on the shared record drawer: New offer over the Offers tab and Edit offer —
  * editable with `offering:create` / `offering:update`, else view only; Delete
@@ -291,10 +253,23 @@ function OfferDrawerWaiting({
 export function OfferDrawer(props: OfferDrawerProps) {
   const { session } = useDrawerSession(props.open);
   const [memory, setMemory] = useState<StepMemory<OfferStepId> | null>(null);
+  const { t } = useTranslation(OFFER_DRAWER_NS);
+  const { t: tRoom } = useTranslation(OFFERS_NS);
 
   const { open, onClose, catalogue } = props;
   if (props.mode === 'edit' && !props.offer) {
-    return <OfferDrawerWaiting open={open} onClose={onClose} onRetry={props.onRetry} />;
+    return (
+      <RecordDrawerPending
+        open={open}
+        onClose={onClose}
+        title={t(K.title.edit)}
+        sub={t(K.sub)}
+        recordLabel={tRoom(OFFERS_KEYS.record)}
+        content={CONTENT_PROFILE}
+        failure={props.failure}
+        testId={OFFER_DRAWER_TEST_ID}
+      />
+    );
   }
   const offer = props.mode === 'edit' ? (props.offer ?? null) : null;
   return (

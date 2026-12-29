@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type {
   CheckinFollowed,
@@ -130,7 +131,7 @@ export interface FeedbackCardView {
 
 /** The visit a review follows: "Hydrafacial · Appt #2790", or just the number. */
 function visitLine(visit: FeedbackVisit, t: TFunction): string {
-  const number = displayId.appointment(visit.seq);
+  const number = isolateText(displayId.appointment(visit.seq), 'ltr');
   return visit.service
     ? t(K.visitWith, { service: visit.service, number })
     : t(K.appointment, { number });

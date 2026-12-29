@@ -13,8 +13,8 @@ import { EmptyState } from '@/shared/components/EmptyState/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
-import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import {
   type PatientPhotoList,
   useFreshPhotoLinks,
@@ -27,6 +27,7 @@ import { useDevicePrefsStore } from '@/shared/store/useDevicePrefsStore/index.ts
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
 import { usePhotoDrop } from '../shared/hooks/usePhotoDrop/index.ts';
 import { usePhotoPaste } from '../shared/hooks/usePhotoPaste/index.ts';
+import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import {
   PATIENT_PHOTOS_KEYS,
@@ -161,6 +162,7 @@ function photosLeft(read: PatientPhotoList): number {
 /** The grid, its empty box, its skeleton or its failure, and "Load more". */
 function PhotosBody({
   read,
+  failure,
   album,
   access,
   onDelete,
@@ -168,6 +170,8 @@ function PhotosBody({
   upload,
 }: {
   read: PatientPhotoList;
+  /** The album could not be read and none of it is on screen. */
+  failure: LoadFailure | null;
   album: PhotoAlbum;
   access: PhotoAccess;
   onDelete: (photo: PatientPhoto) => void;
@@ -180,10 +184,9 @@ function PhotosBody({
   const { day: dayLabel } = useAppClock();
   const links = usePhotoLinks();
   const onLinkFailed = useFreshPhotoLinks(usePatientFileContext().patientId);
-  if (read.isPending) return <PhotosSkeleton />;
+  if (read.isPending && !failure) return <PhotosSkeleton />;
   if (read.photos.length === 0) {
-    // A failed first read is not an empty album: say so, with Retry.
-    if (read.isError) return <RetryError onRetry={read.refetch} />;
+    if (failure) return <RetryError {...failure} />;
     if (upload) {
       return (
         <PhotoUploadZone
@@ -345,10 +348,10 @@ export function PatientImagesPage() {
   const read = usePatientPhotos(patientId, photoListParamsOf(album, search.appointment), {
     enabled: allowed,
   });
-  useListLoadError(
-    { isError: read.isError, refetch: read.refetch },
-    `patient-photos:${patientId}`,
-  );
+  const failure = useSectionFailure(read, {
+    hasRows: read.photos.length > 0,
+    listId: `patient-photos:${patientId}`,
+  });
   const visits = usePhotoVisits();
   const size = useDevicePrefsStore((state) => state.photoSize);
   const setSize = useDevicePrefsStore((state) => state.setPhotoSize);
@@ -395,6 +398,7 @@ export function PatientImagesPage() {
         />
         <PhotosBody
           read={read}
+          failure={failure}
           album={album}
           access={access}
           onDelete={setDeleting}

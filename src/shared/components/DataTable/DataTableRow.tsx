@@ -86,7 +86,11 @@ function indentsMeta<TData extends RowData>(
   return context.primaryColumn?.columnDef.meta?.drawsAvatar?.(row.original) === true;
 }
 
-/** The folded columns under the primary cell: "<label> <value>" items (H:692). */
+/**
+ * The folded columns under the primary cell: "<label> <value>" items (H:692).
+ * The value takes its own direction, as in its column's cell: a phone stays
+ * whole on a right-to-left page.
+ */
 function MetaLine({
   items,
   indent,
@@ -116,7 +120,10 @@ function MetaLine({
           ) : null}
           {/* The spaces are for the text a screen reader reads; flex drops them visually. */}
           {item.label ? <span className="flex-none">{item.label}</span> : null}{' '}
-          <span className="text-foreground-soft min-w-0 truncate font-medium tabular-nums">
+          <span
+            dir="auto"
+            className="text-foreground-soft min-w-0 truncate font-medium tabular-nums"
+          >
             {item.value}
           </span>{' '}
         </span>
