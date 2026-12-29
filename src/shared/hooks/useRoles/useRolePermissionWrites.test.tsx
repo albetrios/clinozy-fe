@@ -1,0 +1,84 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+
+const { changeRolePermissions, getRolePermissions } = vi.hoisted(() => ({
+  changeRolePermissions: vi.fn(),
+  getRolePermissions: vi.fn(),
+}));
+vi.mock('@/shared/api/organization-api.ts', () => ({
+  changeRolePermissions,
+  getRolePermissions,
+}));
+vi.mock('@/shared/notify/index.ts', () => ({
+  notify: { success: vi.fn(), error: vi.fn() },
+}));
+
+import { useRolePermissions, useRolePermissionWrites } from './useRoles.ts';
+
+const ROLE = 'rol_aaaaaaaaaaaaaaaaaaaaa';
+type Change = { add: string[]; remove: string[] };
+
+let client: QueryClient;
+let stored: string[];
+let answers: (() => void)[];
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+/** Roles & access as a visit of it: the role's codes and what writes them. */
+const visit = () =>
+  renderHook(
+    () => ({ codes: useRolePermissions(ROLE).data, ...useRolePermissionWrites(ROLE) }),
+    { wrapper },
+  );
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  stored = ['payment:read'];
+  answers = [];
+  getRolePermissions.mockImplementation(() => Promise.resolve([...stored]));
+  changeRolePermissions.mockImplementation(
+    (_id: string, { add, remove }: Change) =>
+      new Promise((resolve) => {
+        answers.push(() => {
+          stored = [...stored.filter((code) => !remove.includes(code)), ...add];
+          resolve([...stored]);
+        });
+      }),
+  );
+  useOrganizationStore.setState({ organizationId: 'org_aaaaaaaaaaaaaaaaaaaaa' });
+});
+
+afterEach(() => {
+  useOrganizationStore.getState().clearOrganization();
+});
+
+describe('useRolePermissionWrites', () => {
+  it('keeps the order of ticks made before leaving the page and after coming back', async () => {
+    const first = visit();
+    await waitFor(() => expect(first.result.current.codes).toEqual(['payment:read']));
+    act(() => first.result.current.change({ add: ['task:read'], remove: [] }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    first.unmount();
+
+    const second = visit();
+    // The tick still on its way shows, though the server's list does not have it yet.
+    await waitFor(() => expect(getRolePermissions).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(second.result.current.codes).toEqual(['payment:read', 'task:read']),
+    );
+    act(() => second.result.current.change({ add: [], remove: ['task:read'] }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(answers).toHaveLength(1);
+    answers[0]?.();
+    await waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.();
+    await waitFor(() => expect(stored).toEqual(['payment:read']));
+    await waitFor(() => expect(second.result.current.codes).toEqual(['payment:read']));
+  });
+});

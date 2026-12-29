@@ -333,6 +333,43 @@ describe('RolesAccess — the role list and page (users.md:42–77)', () => {
     );
   });
 
+  it('keeps a tick on its way while another role’s tick is answered', async () => {
+    const user = userEvent.setup();
+    roleCodes.set(frontDesk.id, ['payment:read']);
+    roleCodes.set(counsellor.id, ['payment:read']);
+    renderRoles();
+    await rolePage();
+    const answers = new Map<string, () => void>();
+    const save = api.changeRolePermissions.getMockImplementation() as (
+      id: string,
+      change: Change,
+    ) => Promise<string[]>;
+    api.changeRolePermissions.mockImplementation(
+      (id: string, change: Change) =>
+        new Promise((resolve) => {
+          answers.set(id, () => resolve(save(id, change)));
+        }),
+    );
+    await user.click(box('task', 'view'));
+    await user.click(screen.getByTestId(`users-roles-item-${counsellor.id}`));
+    await waitFor(() =>
+      expect(box('task', 'view')).toHaveAttribute('aria-checked', 'false'),
+    );
+    await user.click(box('task', 'view'));
+    const reads = api.getRolePermissions.mock.calls.length;
+    await waitFor(() => expect(answers.size).toBe(2));
+    answers.get(frontDesk.id)?.();
+    await waitFor(() => expect(codesOf(frontDesk.id)).toContain('task:read'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The counsellor's role is not read again meanwhile, and its box never goes off.
+    expect(
+      api.getRolePermissions.mock.calls.slice(reads).map(([id]) => id as string),
+    ).not.toContain(counsellor.id);
+    expect(box('task', 'view')).toHaveAttribute('aria-checked', 'true');
+    answers.get(counsellor.id)?.();
+    await waitFor(() => expect(codesOf(counsellor.id)).toContain('task:read'));
+  });
+
   it('puts only the refused tick back, not the one made after it', async () => {
     const user = userEvent.setup();
     roleCodes.set(frontDesk.id, ['payment:read']);

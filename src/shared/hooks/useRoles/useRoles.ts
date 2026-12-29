@@ -1,6 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { hashKey, type QueryClient, useQueryClient } from '@tanstack/react-query';
 
+import type { OrganizationPermission } from '@/core/rbac/policies.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import type { RoleCreateInput, RoleUpdateInput } from '@/shared/api/organization-api.ts';
@@ -56,9 +56,18 @@ export function useRoles(params: RolesListParams = {}): CursorListResult<RoleSum
  */
 export function useRolePermissions(roleId: string | undefined) {
   const orgId = useOrganizationStore((s) => s.organizationId);
+  const queryClient = useQueryClient();
+  const queryKey = orgQueryKeys.rolePermissions(orgId, roleId);
   return useAppQuery({
-    queryKey: orgQueryKeys.rolePermissions(orgId, roleId),
-    queryFn: () => orgApi.getRolePermissions(roleId ?? ''),
+    queryKey,
+    // A write still on its way stays on screen, whether or not this answer knows it yet.
+    queryFn: async (): Promise<OrganizationPermission[]> => {
+      const codes = await orgApi.getRolePermissions(roleId ?? '');
+      return withWrites(
+        codes,
+        queuesOf(queryClient).get(hashKey(queryKey))?.pending ?? [],
+      );
+    },
     enabled: roleId !== undefined,
   });
 }
@@ -109,7 +118,8 @@ export function useUpdateRole(options?: WriteReportOptions) {
 
 /** One write to a role's codes: what it does to the list on screen, and the request. */
 interface RolePermissionWrite {
-  apply: (codes: readonly string[]) => string[];
+  /** The matrix and the catalog offer known codes only, so a list of known codes stays one. */
+  apply: <Code extends string>(codes: readonly Code[]) => Code[];
   send: () => Promise<string[]>;
 }
 
@@ -120,9 +130,25 @@ interface RolePermissionQueue {
   last: Promise<unknown>;
 }
 
-const shownCodes = ({ confirmed, pending }: RolePermissionQueue) =>
-  confirmed &&
-  pending.reduce<string[]>((codes, write) => write.apply(codes), [...confirmed]);
+const withWrites = <Code extends string>(
+  codes: readonly Code[],
+  writes: readonly RolePermissionWrite[],
+) => writes.reduce<Code[]>((shown, write) => write.apply(shown), [...codes]);
+
+/**
+ * The queues of the roles with a write on its way, by the hash of the role's query key. Kept with
+ * the cache, not with a screen: a tick made after leaving Roles & access and coming back still
+ * waits for the ones made before.
+ */
+const queuesByClient = new WeakMap<QueryClient, Map<string, RolePermissionQueue>>();
+
+function queuesOf(client: QueryClient): Map<string, RolePermissionQueue> {
+  const known = queuesByClient.get(client);
+  if (known) return known;
+  const queues = new Map<string, RolePermissionQueue>();
+  queuesByClient.set(client, queues);
+  return queues;
+}
 
 /**
  * Writes to one role's codes — Roles & access' boxes and switches (`change`, the codes that
@@ -138,26 +164,26 @@ const shownCodes = ({ confirmed, pending }: RolePermissionQueue) =>
 export function useRolePermissionWrites(roleId: string | undefined) {
   const orgId = useOrganizationStore((s) => s.organizationId);
   const queryClient = useQueryClient();
-  const queues = useRef(new Map<string, RolePermissionQueue>());
   const { mutate, mutateAsync } = useAppMutation({
     // `order` tells two equal ticks apart: the second is a write of its own, never the first's.
     mutationFn: ({ run }: { run: () => Promise<string[]>; order: symbol }) => run(),
   });
 
   const enqueue = (write: RolePermissionWrite) => {
-    const id = roleId ?? '';
+    const queues = queuesOf(queryClient);
     const queryKey = orgQueryKeys.rolePermissions(orgId, roleId);
-    const queue = queues.current.get(id) ?? {
-      confirmed: undefined,
+    const id = hashKey(queryKey);
+    const queue = queues.get(id) ?? {
+      confirmed: queryClient.getQueryData<string[]>(queryKey),
       pending: [],
       last: Promise.resolve(),
     };
-    queues.current.set(id, queue);
-    if (queue.pending.length === 0) {
-      queue.confirmed = queryClient.getQueryData<string[]>(queryKey);
-    }
+    queues.set(id, queue);
     queue.pending.push(write);
-    const show = () => queryClient.setQueryData(queryKey, shownCodes(queue));
+    const show = () => {
+      const { confirmed, pending } = queue;
+      queryClient.setQueryData(queryKey, confirmed && withWrites(confirmed, pending));
+    };
     // A read still out would put the list before this write back on screen.
     void queryClient.cancelQueries({ queryKey });
     show();
@@ -165,7 +191,12 @@ export function useRolePermissionWrites(roleId: string | undefined) {
       queue.pending = queue.pending.filter((each) => each !== write);
       show();
       if (queue.pending.length > 0) return;
-      void queryClient.invalidateQueries({ queryKey: orgQueryKeys.roles(orgId) });
+      queues.delete(id);
+      void queryClient.invalidateQueries({
+        queryKey: orgQueryKeys.roles(orgId),
+        // Another role's ticks still on their way: that role is read again when they are done.
+        predicate: (query) => !queues.has(query.queryHash),
+      });
     };
     const sending = queue.last.then(async () => {
       try {
@@ -184,10 +215,10 @@ export function useRolePermissionWrites(roleId: string | undefined) {
     change: (change: orgApi.RolePermissionChange) => {
       mutate(
         enqueue({
-          apply: (codes) => [
+          apply: <Code extends string>(codes: readonly Code[]) => [
             ...new Set([
               ...codes.filter((code) => !change.remove.includes(code)),
-              ...change.add,
+              ...(change.add as readonly Code[]),
             ]),
           ],
           send: () => orgApi.changeRolePermissions(roleId ?? '', change),
@@ -197,7 +228,7 @@ export function useRolePermissionWrites(roleId: string | undefined) {
     replace: (codes: readonly string[]) =>
       mutateAsync(
         enqueue({
-          apply: () => [...codes],
+          apply: <Code extends string>() => [...codes] as Code[],
           send: () => orgApi.replaceRolePermissions(roleId ?? '', codes),
         }),
       ),
