@@ -123,7 +123,7 @@ export function persistAcrossTabs<S extends object, P = S>(
           },
         },
       },
-    )(set, get, api as Parameters<ReturnType<typeof persist<S, [], [], P>>>[2]);
+    )(set, get, api);
     api.setState = takingNewest(api.setState);
 
     if (typeof window !== 'undefined') {
