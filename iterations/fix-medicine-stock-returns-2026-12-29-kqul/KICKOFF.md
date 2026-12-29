@@ -61,9 +61,9 @@ server, the static gates and the tests the change reaches.
 
 | #   | Work item                                                       | Kind       | Depends on        | Skill/driver                               | Acceptance                   | Assignee | Status |
 | --- | --------------------------------------------------------------- | ---------- | ----------------- | ------------------------------------------ | ---------------------------- | -------- | ------ |
-| L-1 | Bug 7: a suggested rate follows the GST switch                  | structural | clinozy-be 1      | fe-code-structure                          | A-6, A-7                     | Claude   | open   |
-| L-2 | Bug 10: packs and loose units in Credits and the medicine lists | structural | clinozy-be 5      | fe-code-structure, fe-i18n-constants       | A-15, A-16                   | Claude   | open   |
-| L-3 | Bug 8: GST of an extra item                                     | structural | clinozy-be 3, L-1 | fe-http-forms-errors, fe-i18n-constants    | A-10, A-11                   | Claude   | open   |
-| L-4 | Bug 9: Reload on Receive goods                                  | structural | clinozy-be 4, L-3 | fe-http-forms-errors                       | A-12 – A-14                  | Claude   | open   |
-| L-5 | Bug 6: the return form prices, asks and reloads                 | structural | clinozy-be 6      | fe-http-forms-errors, fe-i18n-constants    | A-1 – A-4                    | Claude   | open   |
-| L-6 | Tests, docs, reviews, gates, close                              | gate       | L-1 – L-5         | fe-test-generation, fe-before-commit-guard | static gates, selected tests | Claude   | open   |
+| L-1 | Bug 7: a suggested rate follows the GST switch                  | structural | clinozy-be 1      | fe-code-structure                          | A-6, A-7                     | Claude   | done   |
+| L-2 | Bug 10: packs and loose units in Credits and the medicine lists | structural | clinozy-be 5      | fe-code-structure, fe-i18n-constants       | A-15, A-16                   | Claude   | done   |
+| L-3 | Bug 8: GST of an extra item                                     | structural | clinozy-be 3, L-1 | fe-http-forms-errors, fe-i18n-constants    | A-10, A-11                   | Claude   | done   |
+| L-4 | Bug 9: Reload on Receive goods                                  | structural | clinozy-be 4, L-3 | fe-http-forms-errors                       | A-12 – A-14                  | Claude   | done   |
+| L-5 | Bug 6: the return form prices, asks and reloads                 | structural | clinozy-be 6      | fe-http-forms-errors, fe-i18n-constants    | A-1 – A-4                    | Claude   | done   |
+| L-6 | Tests, docs, reviews, gates, close                              | gate       | L-1 – L-5         | fe-test-generation, fe-before-commit-guard | static gates, selected tests | Claude   | done   |
