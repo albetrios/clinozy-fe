@@ -320,12 +320,13 @@ const CLOSED_KEYS: Readonly<Record<AppointmentClosedReason, string>> = {
   closed_day: K.closed.closedDay,
   holiday: K.closed.holiday,
   doctor_off: K.closed.doctorOff,
+  doctor_inactive: APPOINTMENT_FORM_KEYS.details.doctorInactive,
 };
 
 /**
  * The line in place of the grid: no date yet — "Pick a date to see times" —
  * a day the server closed, by its reason (past, the branch inactive, a closed
- * day, a holiday by its name, the doctor off), or an open day with no free
+ * day, a holiday by its name, the doctor off or not active), or an open day with no free
  * start left ("No times to book on this day"); null when the grid shows.
  */
 function useSlotHint({

@@ -1,4 +1,5 @@
 {
+  "hiddenForRole": "Nascosto per il tuo ruolo",
   "sections": {
     "today": {
       "label": "Oggi",
@@ -1046,6 +1047,8 @@
     "whatsAppOff": "Non su WhatsApp · fai clic per attivare",
     "removeNumber": "Rimuovi numero",
     "addNumber": "+ Aggiungi numero",
+    "numberEmptied": "Scrivi il cellulare di 10 cifre o premi × per rimuoverlo",
+    "numbersMax": "Al massimo {{max}} numeri · rimuovine uno",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@nomeutente",
     "handleAria": "Instagram {{n}}",
@@ -1053,13 +1056,29 @@
     "removeHandleTitle": "Rimuovi questo nome utente",
     "handleRemoved": "{{handle}} rimosso",
     "addHandle": "+ Aggiungi nome utente",
+    "handleEmptied": "Scrivi il nome utente o premi × per rimuoverlo",
+    "handlesMax": "Al massimo {{max}} nomi utente · rimuovine uno",
     "defaultChannel": "Canale predefinito",
     "defaultChannelHint": "· passa all’ultimo canale usato",
     "custom": "+ Personalizzata",
     "customPlaceholder": "Scrivi una preferenza",
     "customAria": "Preferenza personalizzata",
+    "customCharacters": "Usa solo lettere inglesi, numeri e spazi",
+    "customLength": "Usa da {{min}} a {{max}} caratteri",
+    "preferencesMax": "Al massimo {{max}} preferenze · rimuovine una",
     "done": "Fatto",
     "updated": "Contatto aggiornato · vale ovunque",
+    "other": {
+      "saved": "Salvato da un’altra persona: {{value}}",
+      "savedName": "Il nome salvato ora è: {{value}}",
+      "noLastName": "Un’altra persona ha rimosso il cognome",
+      "primary": "Impostato come principale da un’altra persona: {{value}}"
+    },
+    "conflict": {
+      "changed": "Qualcun altro ha salvato questo contatto nel frattempo. Ricaricando si aggiungono le sue modifiche e resta ciò che hai scritto.",
+      "sinceTry": "Questo contatto è cambiato dopo che l’hai aperto, forse per un tuo salvataggio precedente. Ricaricando si aggiungono le modifiche e resta ciò che hai scritto.",
+      "landed": "Il tuo salvataggio precedente è andato a buon fine. Ciò che hai scritto dopo è ancora qui: premi Fatto per salvarlo."
+    },
     "preferences": {
       "noCalls": "Niente chiamate",
       "sundaysOnly": "Solo la domenica",
@@ -1184,6 +1203,7 @@
       "doctor": "Medico",
       "pickDoctor": "Scegli un medico",
       "searchDoctors": "Cerca medici e terapisti",
+      "doctorInactive": "Questo medico non è attivo · scegli un altro medico",
       "length": "Durata",
       "minutes": "{{minutes}} min",
       "minutesHint": "{{minutes}} minuti",

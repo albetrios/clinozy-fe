@@ -99,6 +99,11 @@ export interface AppointmentFormState {
   branches: readonly BranchOption[];
   isPatient: boolean;
   saved: SavedSlot | null;
+  /**
+   * The draft's doctor cannot be booked — suspended, or no longer here: the form asks for another
+   * one. Never of a visit whose time is locked or that only reads.
+   */
+  doctorInactive: boolean;
   /** Date & time locked — checked in or later (`S:352`). */
   locked: boolean;
   /** The day's free starts, or why it is closed; undefined while it loads or nothing is asked. */
@@ -317,6 +322,29 @@ function useDraftReads(
   };
 }
 
+/**
+ * Whether the draft's doctor is not active: the server's word for the day asked, else — nothing asked,
+ * or a day it closed for another reason first — they are missing from the team it lists. Never of a visit that is fixed.
+ */
+function isDoctorInactive({
+  isFixed,
+  doctorId,
+  slots,
+  staff,
+  staffFetched,
+}: {
+  isFixed: boolean;
+  doctorId: string | null;
+  slots: AppointmentSlotDay | undefined;
+  staff: readonly AppointmentStaff[];
+  staffFetched: boolean;
+}): boolean {
+  if (isFixed || slots?.isOpen) return false;
+  if (slots?.closedReason === 'doctor_inactive') return true;
+  if (!doctorId || !staffFetched || staff.length === 0) return false;
+  return !staff.some((member) => member.id === doctorId);
+}
+
 /** A New form's first draft, its doctor the first one known (`startingDoctorId`). */
 function startNewDraft({
   prefill,
@@ -374,9 +402,18 @@ export function useAppointmentFormState(
   const draft = session?.draft ?? emptyDraft(today);
   // An Edit starts at its booking's branch, a Copy at its source's; a New one is the member's.
   const branch = useBookingBranch(row ?? sources.source, draft.branchId);
+  const reads = useDraftReads(draft, { row, source: sources.source }, branch.branchId);
+  const flags = bookingFlags(row, readOnly, access.can('appointments', 'edit'));
   return {
-    ...useDraftReads(draft, { row, source: sources.source }, branch.branchId),
-    ...bookingFlags(row, readOnly, access.can('appointments', 'edit')),
+    ...reads,
+    ...flags,
+    doctorInactive: isDoctorInactive({
+      isFixed: reads.locked || flags.inert,
+      doctorId: draft.doctorId,
+      slots: reads.slots,
+      staff: catalogs.staff,
+      staffFetched: catalogs.staffFetched,
+    }),
     mode,
     row,
     source: sources.source,

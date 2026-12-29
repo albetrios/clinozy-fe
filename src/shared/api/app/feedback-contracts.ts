@@ -66,8 +66,11 @@ export interface PatientCheckIn {
   appointmentId: string | null;
   /** The treatment session it follows — an aftercare check-in. */
   treatmentId: string | null;
-  /** What it follows, in words — "After LHR Full Face", "Visit · 10 Oct" (the server's, TR9). */
-  context: string;
+  /**
+   * What it follows, in words — "After LHR Full Face", "Visit · 10 Oct" (the server's, TR9); null when
+   * the member's role may not read the check-in's words (its note and plan are null then too).
+   */
+  context: string | null;
   feel: CheckinFeel;
   /** 1–10 (Q18). */
   score: number;
@@ -241,7 +244,8 @@ const checkInFieldsWire = {
   patient_id: z.string(),
   appointment_id: z.string().nullable(),
   patient_treatment_id: z.string().nullable(),
-  context: z.string(),
+  // Null, as the note and the plan are, to a role that may not read medical details
+  context: z.string().nullable(),
   feel: z.enum(CHECKIN_FEEL_VALUES),
   score: z.number().int(),
   score_change: z.number().int().nullable(),

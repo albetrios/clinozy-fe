@@ -25,10 +25,10 @@ import {
   type AppointmentChange,
   type AppointmentCreateInput,
   type AppointmentListParams,
-  type AppointmentMoveRoute,
   type AppointmentRangeParams,
   type AppointmentRow,
   type AppointmentSlotParams,
+  type AppointmentStatusRoute,
   bookableTreatmentsOf,
 } from '@/shared/api/app/appointments-contracts.ts';
 import { contactQueryKeys } from '@/shared/api/app/contacts-api.ts';
@@ -393,19 +393,18 @@ export function useUpdateAppointment(
 }
 
 /** The status each move route arrives at — what the optimistic flip shows. */
-const MOVE_STATUSES: Readonly<Record<AppointmentMoveRoute, AppointmentStatus>> = {
+const MOVE_STATUSES: Readonly<Record<AppointmentStatusRoute, AppointmentStatus>> = {
   confirm: 'confirmed',
   'check-in': 'checked_in',
   complete: 'completed',
   'no-show': 'no_show',
   reinstate: 'scheduled',
-  'undo-check-in': 'confirmed',
 };
 
 /** What a status move sends: the booking and the route. */
 export interface AppointmentMoveVars {
   appointment: AppointmentRow;
-  route: AppointmentMoveRoute;
+  route: AppointmentStatusRoute;
 }
 
 /** "<name> → <status>", and " · reminder queued" when the server queued one. */

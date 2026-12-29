@@ -1,1 +1,6 @@
-export { type SaveAttempt, type SaveFailure, useSaveAttempt } from './useSaveAttempt.ts';
+export {
+  type SaveAttempt,
+  type SaveConflictWords,
+  type SaveFailure,
+  useSaveAttempt,
+} from './useSaveAttempt.ts';
