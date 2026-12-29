@@ -132,12 +132,12 @@ function MonthCell({
           >
             <button
               type="button"
-              data-slot="pill"
               data-testid={APPOINTMENTS_TEST_IDS.monthMore}
               // Tapped at 24px on a phone, drawn smaller (`appointments-month.css`).
               data-month-more={moreMark}
               aria-haspopup="dialog"
               aria-label={phone ? moreWords : undefined}
+              data-slot="pill"
               className={cn(
                 'border-border bg-card text-foreground-soft hover:bg-muted text-micro relative h-5 flex-none self-start rounded-full border px-2 font-medium whitespace-nowrap transition-colors',
                 phone && 'self-stretch px-0 text-center tabular-nums',
