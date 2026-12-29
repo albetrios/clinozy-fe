@@ -8,6 +8,7 @@ import {
 import type { CommandSearchResult } from '@/shared/api/app/command-search-contracts.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useDebouncedSearch } from '@/shared/hooks/useDebouncedValue/index.ts';
+import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 /** ⌘K waits this long after the last keystroke before it searches (KICKOFF §6.0 Timers, `S:1565`). */
 const COMMAND_SEARCH_DEBOUNCE_MS = 250;
@@ -25,6 +26,8 @@ export interface CommandSearch {
 }
 
 interface Answer {
+  /** The clinic that answered: another clinic's people never stand in for this one's. */
+  organizationId: string | null;
   query: string;
   result: CommandSearchResult;
 }
@@ -41,25 +44,27 @@ function isRelated(a: string, b: string): boolean {
  * 250ms, once the query is one the contacts search takes (3+ letters, 4+ digits or a contact
  * number). The previous answer stays up while the next one loads, so the group does not blink on
  * every keystroke — but only when the two queries are related, so "rhe"'s people never stand in
- * for "dha".
+ * for "dha", and only from the clinic that is open.
  */
 export function useCommandSearch(
   query: string,
   { enabled = true }: { enabled?: boolean } = {},
 ): CommandSearch {
   const { debounced, isPending } = useDebouncedSearch(query, COMMAND_SEARCH_DEBOUNCE_MS);
+  const organizationId = useOrganizationId();
   const typed = query.trim();
   const live = enabled && isCommandSearchQuery(typed);
   const search = useAppQuery<Answer>({
-    queryKey: commandSearchQueryKeys.search(debounced.toLowerCase()),
+    queryKey: commandSearchQueryKeys.search(organizationId, debounced.toLowerCase()),
     queryFn: async () => ({
+      organizationId,
       query: debounced,
       result: await searchAppCommands(debounced),
     }),
     enabled: enabled && isCommandSearchQuery(debounced),
     placeholderData: keepPreviousData,
   });
-  const answer = search.data;
+  const answer = search.data?.organizationId === organizationId ? search.data : undefined;
   return {
     data: live && answer && isRelated(answer.query, typed) ? answer.result : undefined,
     isSearching: live && (isPending || search.isFetching),

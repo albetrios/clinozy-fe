@@ -48,8 +48,9 @@ import {
  * own (`thread: null`): the host passes the lead it shows the chat for.
  */
 export function useThread(person: ChatPerson) {
+  const organizationId = useOrganizationId();
   return useAppQuery({
-    queryKey: messageQueryKeys.thread(chatPersonKey(person)),
+    queryKey: messageQueryKeys.thread(organizationId, chatPersonKey(person)),
     queryFn: () => fetchContactThread(person.contactId),
     // The chat column shows this failure in place (RetryError), not in a toast.
     notifyOnError: false,
@@ -62,8 +63,9 @@ export function useThread(person: ChatPerson) {
  * the next mount or focus.
  */
 export function useMessagingStatus() {
+  const organizationId = useOrganizationId();
   return useAppQuery({
-    queryKey: messageQueryKeys.liveStatus(),
+    queryKey: messageQueryKeys.liveStatus(organizationId),
     queryFn: fetchContactMessagingStatus,
     staleTime: 60_000,
     // An unknown status shows no outage line — the composer still sends.
@@ -78,7 +80,9 @@ export function useMessagingStatus() {
  * failure is the caller's to show (no toast).
  */
 export function useQueueContactMessage(contactId: string) {
+  const organizationId = useOrganizationId();
   const threadKey = messageQueryKeys.thread(
+    organizationId,
     chatPersonKey({ kind: 'contact', contactId }),
   );
   return useAppMutation<ChatMessage, { channel: ComposerMode; body: string }>({
@@ -91,8 +95,9 @@ export function useQueueContactMessage(contactId: string) {
 
 /** The clinic's name, branch address and links and the free slots the composer fills in. */
 export function useTemplateValues(person: ChatPerson) {
+  const organizationId = useOrganizationId();
   return useAppQuery({
-    queryKey: messageQueryKeys.templateValues(chatPersonKey(person)),
+    queryKey: messageQueryKeys.templateValues(organizationId, chatPersonKey(person)),
     queryFn: fetchContactTemplateValues,
   });
 }
@@ -179,7 +184,7 @@ export function useSendMessage(
   /** The server has a message: into the reads first, then out of the outbox — no frame without it. */
   const accept = useCallback(
     async (message: OutboxMessage, sent: ChatMessage) => {
-      const threadKey = messageQueryKeys.thread(personKey);
+      const threadKey = messageQueryKeys.thread(organizationId, personKey);
       const notesKey = contactActivityQueryKeys.contact(organizationId, contactId);
       // A read asked for before the write would answer without it, and count as fresh.
       await Promise.all([
@@ -276,6 +281,7 @@ export function useSendMessage(
  * again.
  */
 export function useResendMessage(person: ChatPerson) {
+  const organizationId = useOrganizationId();
   return useAppMutation<ChatMessage, string>({
     mutationFn: (messageId, action) =>
       resendContactActivity({
@@ -283,6 +289,6 @@ export function useResendMessage(person: ChatPerson) {
         activityId: messageId,
         ...action,
       }),
-    invalidateKeys: [messageQueryKeys.thread(chatPersonKey(person))],
+    invalidateKeys: [messageQueryKeys.thread(organizationId, chatPersonKey(person))],
   });
 }
