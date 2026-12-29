@@ -20,6 +20,7 @@ vi.mock('./contact-activities-api.ts', () => ({
 vi.mock('./feedback-api.ts', () => ({ fetchCheckIn: vi.fn(), fetchReview: vi.fn() }));
 vi.mock('./treatments-api.ts', () => ({ fetchTreatment: vi.fn() }));
 import { api } from '@/core/http/api.ts';
+import { DEFAULT_BRANCH_HOURS } from '@/shared/app/branch-hours.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import {
   taskContactWireRow,
@@ -163,6 +164,31 @@ describe('listTasks', () => {
     await expect(countOpenTasks(['brn_a', 'brn_b'])).resolves.toBe(4);
     expect(api.get).toHaveBeenCalledWith('/app/tasks', {
       query: { tab: 'open', scope: 'everyone', limit: 1, branch_id: 'brn_a,brn_b' },
+    });
+  });
+});
+
+describe('recordTaskOutcome — a visit already booked (iteration 4, bug 19)', () => {
+  it.each([
+    ['bookedVisit', { record_saved: true }],
+    ['notInterested', {}],
+  ])('%s says whether the answer’s record is saved', async (outcomeId, extra) => {
+    vi.mocked(api.post).mockResolvedValue(answer(taskWireRow()));
+    await recordTaskOutcome({
+      task: taskRow(),
+      outcomeId,
+      words: 'Words',
+      note: null,
+      now: NOW,
+      hours: DEFAULT_BRANCH_HOURS,
+      failedActivityId: null,
+      idempotencyKey: KEY,
+    });
+    const sent = vi.mocked(api.post).mock.calls[0]?.[1] as { body: object };
+    expect(sent.body).toEqual({
+      outcome: 'done',
+      result_text: 'Words',
+      ...extra,
     });
   });
 });

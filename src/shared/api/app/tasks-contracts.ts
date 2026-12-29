@@ -1027,7 +1027,8 @@ export function toTaskRecord(row: z.output<typeof taskWire>): TaskRecord {
     resultText: row.result_text,
     note: row.note,
     resolvedAt: row.resolved_at,
-    isResolvedAutomatically: row.is_resolved_automatically,
+    isResolvedAutomatically:
+      row.is_resolved_automatically && row.resolved_by_membership_id === null,
     resolvedById: row.resolved_by_membership_id,
     priority: row.priority,
     ownerChanges: row.owner_changes.map((change) => ({

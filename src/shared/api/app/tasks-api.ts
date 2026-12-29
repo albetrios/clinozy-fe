@@ -446,7 +446,11 @@ async function runStep(
 async function resolveTask(
   input: TaskOutcomeInput,
   outcome: TaskOutcomeCode,
-  { wroteRecords, idempotencyKey }: { wroteRecords: boolean; idempotencyKey: string },
+  {
+    wroteRecords,
+    recordSaved,
+    idempotencyKey,
+  }: { wroteRecords: boolean; recordSaved: boolean; idempotencyKey: string },
 ): Promise<TaskRecord> {
   try {
     const response = await api.post('/app/tasks/{task_id}/resolve', {
@@ -455,6 +459,7 @@ async function resolveTask(
         outcome,
         result_text: taskResultTextOf(input.words),
         note: taskNoteOf(input.note),
+        ...(recordSaved ? { record_saved: true } : {}),
       },
       idempotencyKey,
     });
@@ -505,6 +510,8 @@ export async function recordTaskOutcome({
   if (write.type === 'resolve') {
     return resolveTask(input, write.outcome, {
       wroteRecords: plan.steps.length > 0,
+      // Reached with the visit already booked: that booking is the answer's record.
+      recordSaved: plan.saysBooked,
       idempotencyKey: `${idempotencyKey}:resolve`,
     });
   }

@@ -501,3 +501,21 @@ describe('writes', () => {
     });
   });
 });
+
+describe('who closed a task', () => {
+  it.each([
+    ['the server alone', true, null, true],
+    ['a member, on a close the server made first', true, 'mem_a', false],
+    ['a member', false, 'mem_a', false],
+  ])('%s', (_name, automatic, resolver, expected) => {
+    const row = taskWire.parse(
+      taskWireRow({
+        status: 'done',
+        outcome: 'done',
+        is_resolved_automatically: automatic,
+        resolved_by_membership_id: resolver,
+      }),
+    );
+    expect(toTaskRecord(row).isResolvedAutomatically).toBe(expected);
+  });
+});

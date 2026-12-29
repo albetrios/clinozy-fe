@@ -62,7 +62,7 @@ None from the brief.
 
 | #   | Work item                                                     | Kind       | Depends on | Skill/driver                                  | Acceptance | Assignee | Status |
 | --- | ------------------------------------------------------------- | ---------- | ---------- | --------------------------------------------- | ---------- | -------- | ------ |
-| L-1 | Files in the picked order, and an honest message              | structural | —          | fe-http-forms-errors, fe-i18n-constants       | A-5, A-11  | Claude   | open   |
-| L-2 | Enter waits for the answer                                    | structural | —          | fe-resilient-interactions, fe-test-generation | A-6, A-7   | Claude   | open   |
-| L-3 | A task closes with its form, or at once when the visit exists | structural | —          | fe-resilient-interactions, fe-i18n-constants  | A-8 – A-10 | Claude   | open   |
-| L-4 | Live replay, reviews, docs, gates, close                      | gate       | L-1 – L-3  | fe-before-commit-guard, fe-kickoff-iteration  | A-5 – A-11 | Claude   | open   |
+| L-1 | Files in the picked order, and an honest message              | structural | —          | fe-http-forms-errors, fe-i18n-constants       | A-5, A-11  | Claude   | done   |
+| L-2 | Enter waits for the answer                                    | structural | —          | fe-resilient-interactions, fe-test-generation | A-6, A-7   | Claude   | done   |
+| L-3 | A task closes with its form, or at once when the visit exists | structural | —          | fe-resilient-interactions, fe-i18n-constants  | A-8 – A-10 | Claude   | done   |
+| L-4 | Live replay, reviews, docs, gates, close                      | gate       | L-1 – L-3  | fe-before-commit-guard, fe-kickoff-iteration  | A-5 – A-11 | Claude   | done   |
