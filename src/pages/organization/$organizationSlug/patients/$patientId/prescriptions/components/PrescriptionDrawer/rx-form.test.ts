@@ -24,6 +24,7 @@ import {
   rxIsSkinLine,
   rxItemOf,
   rxLineFor,
+  rxLineOfMedicine,
   rxLineSource,
   rxQtyFor,
   rxRepeatedLineOf,
@@ -263,6 +264,26 @@ describe('a tube is not counted by the day (43)', () => {
     expect(rxLineFor(gel, { ...night, qty: 2 }).qty).toBe(2);
     const tablet = { name: 'Dolo 650', medicineId: null, last: null };
     expect(rxLineFor(tablet, { dose: [1, 0, 1], days: 5 }).qty).toBe(10);
+  });
+
+  it('follows the medicine when a line’s own is changed', () => {
+    const tablet = {
+      ...emptyRxLine(),
+      medicineName: 'Septran',
+      dose: '1-0-1',
+      days: 10,
+      qty: 20,
+    };
+    const cream = rxLineOfMedicine(tablet, {
+      name: 'Glycolac Cream',
+      medicineId: 'med_g',
+    });
+    expect(cream).toMatchObject({ medicineName: 'Glycolac Cream', days: 10, qty: 1 });
+    expect(rxLineOfMedicine(cream, { name: 'Septran', medicineId: null }).qty).toBe(20);
+    expect(
+      rxLineOfMedicine({ ...tablet, qty: 3 }, { name: 'Kojic Gel', medicineId: null })
+        .qty,
+    ).toBe(3);
   });
 
   it('picks or repeats an older line of 30 tubes as one, and a written count as written', () => {

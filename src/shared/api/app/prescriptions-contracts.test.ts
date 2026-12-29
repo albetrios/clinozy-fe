@@ -4,6 +4,7 @@ import type { PrescriptionItem } from './app-schema.ts';
 import {
   type PrescriptionRecord,
   rxCatalogOf,
+  rxNewQuantity,
   type RxStoreMedicine,
 } from './prescriptions-contracts.ts';
 
@@ -90,5 +91,24 @@ describe('rxCatalogOf — the Rx drawer’s medicines', () => {
         (medicine) => medicine.name,
       ),
     ).toEqual(['Flubolt 400']);
+  });
+});
+
+describe('rxNewQuantity — what is made from an older line (43)', () => {
+  const line = {
+    medicineName: 'Clindac A Gel',
+    doseMorning: 0,
+    doseAfternoon: 0,
+    doseNight: 1,
+    sos: false,
+    days: 30,
+    qty: 30,
+  };
+
+  it('makes one tube of thirty, and keeps a written number and a tablet’s count', () => {
+    expect(rxNewQuantity(line)).toBe(1);
+    expect(rxNewQuantity({ ...line, qty: 2 })).toBe(2);
+    expect(rxNewQuantity({ ...line, medicineName: 'Dolo 650' })).toBe(30);
+    expect(rxNewQuantity({ ...line, days: null, qty: 3 })).toBe(3);
   });
 });

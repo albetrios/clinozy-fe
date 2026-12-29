@@ -55,6 +55,17 @@ describe('DateTimePrefsCard', () => {
     expect(screen.getByText(/\u20682026-06-25[^\u2069]*\u2069/)).toBeInTheDocument();
   });
 
+  it('offers one of two formats that read the same in a region, and keeps a chosen one', () => {
+    useLocaleStore.setState({ formatLocale: 'zh-CN' });
+    const { unmount } = renderWithQueryClient(<DateTimePrefsCard />);
+    expect(screen.getByTestId('date-format-medium')).toBeInTheDocument();
+    expect(screen.queryByTestId('date-format-long')).toBeNull();
+    unmount();
+    useLocaleStore.setState({ dateFormat: 'long' });
+    renderWithQueryClient(<DateTimePrefsCard />);
+    expect(screen.getByTestId('date-format-long')).toBeInTheDocument();
+  });
+
   it('updates format locale and timezone from the pickers', async () => {
     const user = userEvent.setup();
     renderWithQueryClient(<DateTimePrefsCard />);

@@ -244,10 +244,28 @@ describe('quick medicines and forms', () => {
     expect(medicineForm('Cetaphil Lotion 250ml')).toBe('topical');
     expect(medicineForm('Doxy 100 tablet')).toBe('oral');
     // Whole words: a tube is not counted by the day, a tablet is (43).
-    for (const tube of ['Clindac A Gel', 'Momate Ointment', 'Facewash 100ml', 'SPF 50']) {
+    for (const tube of [
+      'Clindac A Gel',
+      'Momate Ointment',
+      'Facewash 100ml',
+      'SPF 50',
+      'Clindac A Gel15g',
+      'ACNEGEL',
+      'SunSpf50',
+      'Cradle Cap Lotion',
+      'Tretinoin Cream Cap 20g',
+      'Minoxidil 5% Solution',
+      'Betnovate Oint',
+    ]) {
       expect(medicineForm(tube), tube).toBe('topical');
     }
-    for (const swallowed of ['Gelusil', 'Evion Soft Gel Capsules', 'Foil strip 10']) {
+    for (const swallowed of [
+      'Gelusil',
+      'Evion Soft Gel Capsules',
+      'Foil strip 10',
+      'Softgel D3',
+      'Oral Solution 60ml',
+    ]) {
       expect(medicineForm(swallowed), swallowed).toBe('oral');
     }
   });

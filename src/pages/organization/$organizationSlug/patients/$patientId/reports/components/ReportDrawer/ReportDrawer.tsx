@@ -96,13 +96,15 @@ export function ReportDrawer({
         },
         { kind: 'value', label: t(K.name), value: name || undefined },
       ],
-      content: <ReportTypeNameFields form={form} values={values} />,
+      content: <ReportTypeNameFields form={form} values={values} readOnly={readOnly} />,
     },
     {
       id: 'details',
       title: t(K.steps.details),
       peek: [{ kind: 'value', label: t(K.date), value: date }],
-      content: <ReportDateFields form={form} values={values} today={today} />,
+      content: (
+        <ReportDateFields form={form} values={values} readOnly={readOnly} today={today} />
+      ),
     },
     {
       id: 'notes',
@@ -116,7 +118,7 @@ export function ReportDrawer({
         },
         { kind: 'value', label: t(K.upload.note), value: note || undefined },
       ],
-      content: <ReportNotesFields form={form} values={values} />,
+      content: <ReportNotesFields form={form} values={values} readOnly={readOnly} />,
     },
   ];
 

@@ -206,6 +206,29 @@ function prescriptionItemOf(line: z.output<typeof lineWire>): PrescriptionItem {
   };
 }
 
+/**
+ * A line's quantity for whatever is made from it — a new prescription, a sale. An older line may
+ * have counted a tube like tablets (30 days × once a day = 30 tubes): it is one. A number the
+ * doctor wrote is kept, and the saved line itself never changes.
+ */
+export function rxNewQuantity(
+  item: Pick<
+    PrescriptionItem,
+    | 'medicineName'
+    | 'doseMorning'
+    | 'doseAfternoon'
+    | 'doseNight'
+    | 'sos'
+    | 'days'
+    | 'qty'
+  >,
+  form: MedicineForm = medicineForm(item.medicineName),
+): number {
+  const perDay = item.sos ? 0 : item.doseMorning + item.doseAfternoon + item.doseNight;
+  const counted = Math.min((item.days ?? 0) * perDay, 999);
+  return form === 'topical' && counted > 0 && item.qty === counted ? 1 : item.qty;
+}
+
 /** A wire prescription as the file reads it. */
 export function toPrescriptionRecord(
   row: z.output<typeof prescriptionWire>,

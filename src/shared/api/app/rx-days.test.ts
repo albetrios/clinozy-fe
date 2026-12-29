@@ -55,6 +55,25 @@ describe('rxSplitDays — an older note’s days, whoever wrote it (48)', () => 
     }
   });
 
+  it.each([
+    '3 days a week',
+    '2 days gap',
+    '1 day before procedure',
+    '2 days/week',
+    '7 days on, 7 days off',
+    '3日1回',
+    'يوم واحد في الأسبوع',
+  ])('keeps an instruction whole, never as a course: %s', (note) => {
+    expect(rxSplitDays(note)).toEqual({ days: null, note });
+  });
+
+  it('reads native digits and common spellings', () => {
+    expect(rxSplitDays('٧ أيام')).toEqual({ days: 7, note: '' });
+    expect(rxSplitDays('७ दिन · पानी के साथ')).toEqual({ days: 7, note: 'पानी के साथ' });
+    expect(rxSplitDays('15 يوماً')).toEqual({ days: 15, note: '' });
+    expect(rxSplitDays('يومين')).toEqual({ days: 2, note: '' });
+  });
+
   it('reads the shorthand and other joints', () => {
     expect(rxSplitDays('5d')).toEqual({ days: 5, note: '' });
     expect(rxSplitDays('10 days, apply thin layer')).toEqual({

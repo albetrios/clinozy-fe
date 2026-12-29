@@ -19,8 +19,8 @@ const RX_DAY_WORDS: ReadonlySet<string> = new Set(
     ['jour', 'jours'],
     ['Tag', 'Tage', 'Tagen'],
     ['giorno', 'giorni'],
-    ['दिन'],
-    ['يوم', 'أيام', 'يومًا', 'يوما', 'يومان', 'يومين'],
+    ['दिन', 'दिनों'],
+    ['يوم', 'أيام', 'يوما', 'يومان', 'يومين'],
     ['日', '日間', '天', '일'],
   ]
     .flat()
@@ -31,15 +31,37 @@ const RX_DAY_WORDS: ReadonlySet<string> = new Set(
 const RX_WORDED_DAYS: readonly (readonly [text: string, days: number])[] = [
   ['يوم واحد', 1],
   ['يومان', 2],
+  ['يومين', 2],
 ];
 
 /** The letters a word starts with ("days," → "days"). */
 const LEADING_WORD = /^[\p{L}\p{M}]+/u;
 
-/** Text as it is compared: one form of each accented letter, in small letters. */
+/** Text as it is compared: one form of each accented letter, in small letters, no Arabic vowel marks. */
 function readable(text: string): string {
-  return text.normalize('NFC').toLowerCase();
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[\u064B-\u0652]/gu, '');
 }
+
+/** The first digit of each script a note may be typed in: Arabic, Persian, Hindi. */
+const NATIVE_ZEROS = [0x0660, 0x06f0, 0x0966] as const;
+
+/** Text with its digits as 0-9, letter for letter. */
+function withPlainDigits(text: string): string {
+  return text.replace(/[\u0660-\u0669\u06F0-\u06F9\u0966-\u096F]/gu, (digit) => {
+    const code = digit.codePointAt(0) ?? 0;
+    const zero = NATIVE_ZEROS.find((first) => code >= first && code <= first + 9) ?? code;
+    return String(code - zero);
+  });
+}
+
+/**
+ * What may follow a course: nothing, or a mark that ends it. "3 days a week", "2 days gap" and
+ * "7 days on, 7 days off" are instructions, not a course, and stay whole.
+ */
+const COURSE_END = /^\s*(?:$|[·,;:.]|[–—-]\s)/u;
 
 /** What separates a note's parts: spaces and punctuation. */
 const isNoteSeparator = (character: string) => /[\s,;:.·–—-]/u.test(character);
@@ -70,14 +92,15 @@ function leadingDays(text: string): { days: number; rest: string } | null {
   const lead = text.trimStart();
   for (const [worded, days] of RX_WORDED_DAYS) {
     const rest = lead.slice(worded.length);
-    if (lead.startsWith(worded) && !LEADING_WORD.test(rest)) return { days, rest };
+    if (lead.startsWith(worded) && COURSE_END.test(rest)) return { days, rest };
   }
-  const number = /^\d{1,3}/.exec(lead)?.[0] ?? '';
+  const number = /^\d{1,3}/.exec(withPlainDigits(lead))?.[0] ?? '';
   const after = lead.slice(number.length).trimStart();
   const word = dayWordOf(after);
   const days = Number(number);
   if (!(word && days >= 1 && days <= RX_MAX_DAYS)) return null;
-  return { days, rest: after.slice(word.length) };
+  const rest = after.slice(word.length);
+  return COURSE_END.test(rest) ? { days, rest } : null;
 }
 
 /** The count a line's days and its note are joined by. */
@@ -101,7 +124,7 @@ export function rxSplitDays(remarks: string): { days: number | null; note: strin
 /** The days a note names anywhere — "for 10 days", "5d", "10 Tage" — or null (H:4807). */
 export function rxDaysIn(remarks: string): number | null {
   // ["10", " days, apply…"]: each number, then what follows it.
-  const parts = remarks.split(/(\d+)/);
+  const parts = withPlainDigits(remarks).split(/(\d+)/);
   for (let index = 1; index < parts.length; index += 2) {
     if (dayWordOf((parts[index + 1] ?? '').trimStart())) return Number(parts[index]);
   }

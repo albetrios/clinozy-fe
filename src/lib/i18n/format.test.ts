@@ -261,9 +261,22 @@ describe('formatDateValue — a chosen date format', () => {
     expect(withoutBidiMarks(text)).toBe('الخميس، 2026-06-25');
   });
 
-  it('leaves a day and month, a month and year, a weekday and a time as the page asks', () => {
+  it('writes a day and month alone in the chosen format too: one page, one style', () => {
+    const short = { day: 'numeric', month: 'short' } as const;
+    const written = (dateFormat: 'auto' | 'iso') =>
+      formatDateValue(
+        '2026-06-04T09:00:00Z',
+        prefs({ formatLocale: 'en-IN', dateFormat }),
+        short,
+      );
+    expect(written('auto')).toBe('4 Jun');
+    expect(written('iso')).toBe('2026-06-04');
+  });
+
+  it('leaves a heading, a month and year, a weekday and a time as the page asks', () => {
     const shapes: Intl.DateTimeFormatOptions[] = [
-      { day: 'numeric', month: 'short' },
+      { weekday: 'short', day: 'numeric', month: 'short' },
+      { day: 'numeric', month: 'numeric' },
       { month: 'long', year: 'numeric' },
       { weekday: 'short' },
       { month: 'long' },

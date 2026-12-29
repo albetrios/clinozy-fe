@@ -5,10 +5,11 @@ import type {
   RxTiming,
 } from '@/shared/api/app/app-schema.ts';
 import { medicineForm } from '@/shared/api/app/medicines-contracts.ts';
-import type {
-  PrescriptionFields,
-  PrescriptionRecord,
-  RxCatalogMedicine,
+import {
+  type PrescriptionFields,
+  type PrescriptionRecord,
+  type RxCatalogMedicine,
+  rxNewQuantity,
 } from '@/shared/api/app/prescriptions-contracts.ts';
 import { RX_MAX_DAYS } from '@/shared/api/app/rx-days.ts';
 import {
@@ -491,10 +492,7 @@ export function rxRepeatedLineOf(
   item: PrescriptionItem,
   medicine: Pick<RxLineMedicine, 'name' | 'form'> = { name: item.medicineName },
 ): RxFormLine {
-  const line = rxFormLineOf(item);
-  const counted =
-    rxIsSkinMedicine(medicine) && line.qty === rxQtyFor(line.dose, line.days);
-  return counted ? { ...line, qty: 1 } : line;
+  return { ...rxFormLineOf(item), qty: rxNewQuantity(item, medicine.form) };
 }
 
 /**
@@ -515,6 +513,23 @@ export function rxLineFor(medicine: RxLineMedicine, values: RxLineValues): RxFor
   };
   const counted = rxIsSkinMedicine(medicine) ? null : rxQtyFor(line.dose, line.days);
   return { ...line, qty: values.qty ?? counted ?? last.qty };
+}
+
+/**
+ * A line once its medicine is another one. A quantity the days counted follows what the new one is:
+ * a tube is one, a tablet is counted; a number the doctor wrote stays.
+ */
+export function rxLineOfMedicine(
+  line: RxFormLine,
+  medicine: Pick<RxLineMedicine, 'name' | 'medicineId' | 'form'>,
+): RxFormLine {
+  const counted = rxQtyFor(line.dose, line.days);
+  const wasSkin = rxIsSkinMedicine({ name: line.medicineName });
+  const isSkin = rxIsSkinMedicine(medicine);
+  let { qty } = line;
+  if (isSkin && qty === counted) qty = 1;
+  else if (!isSkin && wasSkin && qty === 1) qty = counted ?? 1;
+  return { ...line, medicineId: medicine.medicineId, medicineName: medicine.name, qty };
 }
 
 /** A line with no medicine yet: the next add fills it. */

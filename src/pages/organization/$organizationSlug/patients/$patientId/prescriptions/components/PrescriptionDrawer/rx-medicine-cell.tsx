@@ -18,6 +18,7 @@ import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
 import {
   type RxFormValues,
   rxLineFor,
+  rxLineOfMedicine,
   type RxLineSource,
   rxLineSource,
   rxRepeatedLineOf,
@@ -234,15 +235,22 @@ export function RxMedicineCell({
           onCreate={(query) => {
             const name = query.trim().slice(0, NAME_MAX_LENGTH);
             if (!name) return;
-            form.setValue(`${row.name}.medicineName`, name, { shouldDirty: true });
-            form.setValue(`${row.name}.medicineId`, null, { shouldDirty: true });
+            form.setValue(row.name, rxLineOfMedicine(line, { name, medicineId: null }), {
+              shouldDirty: true,
+            });
           }}
           onPick={(option) => {
             const medicine = option?.data;
             form.setValue(`${row.name}.medicineId`, medicine?.medicineId ?? null, {
               shouldDirty: true,
             });
-            if (!(medicine?.last && !line.dose && !line.when)) return;
+            if (medicine && !(medicine.last && !line.dose && !line.when)) {
+              form.setValue(row.name, rxLineOfMedicine(line, medicine), {
+                shouldDirty: true,
+              });
+              return;
+            }
+            if (!medicine) return;
             const last = rxLineFor(medicine, {});
             form.setValue(
               row.name,

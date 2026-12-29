@@ -73,10 +73,20 @@ const CALENDAR_PARTS: ReadonlySet<string> = new Set([
   'yearName',
 ]);
 
-/** Whether `options` ask for a whole calendar date — day, month and year. */
-const isFullDate = (options: Intl.DateTimeFormatOptions) =>
-  options.dateStyle !== undefined ||
-  Boolean(options.day && options.month && options.year);
+/**
+ * Whether `options` ask for a calendar date a chosen format writes: day, month and year, or a day
+ * and a named month alone ("4 Jun"), which a page shortens only while nothing is chosen. With a
+ * weekday it is a heading ("Mon, 5 Oct") and stays; two numbers are a probe of the region's order.
+ */
+const isFullDate = ({
+  dateStyle,
+  day,
+  month,
+  year,
+  weekday,
+}: Intl.DateTimeFormatOptions) =>
+  dateStyle !== undefined ||
+  Boolean(day && month && (year || (month !== 'numeric' && !weekday)));
 
 /** What `options` ask for beside the date itself: a weekday, a time, a zone. */
 function besideTheDate({
