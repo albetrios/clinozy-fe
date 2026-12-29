@@ -9,6 +9,7 @@ const UNIT_FACTORS: Readonly<Record<string, number>> = {
   k: 1_000,
   l: 100_000,
   lac: 100_000,
+  lacs: 100_000,
   lakh: 100_000,
   lakhs: 100_000,
 };
@@ -104,10 +105,27 @@ export function evaluateAmountExpression(text: string): number | null {
 }
 
 /**
+ * Whether a word after a figure is a shorthand, whole or on the way to one ("la" of "lakh"), so it
+ * can be typed key by key. "kg" and "litres" are units, not shorthands: 5 kg is 5, never 5,000.
+ */
+export function isAmountShorthand(word: string): boolean {
+  const typed = word.toLowerCase();
+  return Object.keys(UNIT_FACTORS).some((unit) => unit.startsWith(typed));
+}
+
+/** Whether a figure in a text is followed by a whole shorthand ("2 lakh approx"). */
+export function holdsAmountShorthand(text: string): boolean {
+  const word = /\d ?([a-z]+)/i.exec(text)?.[1];
+  return word !== undefined && word.toLowerCase() in UNIT_FACTORS;
+}
+
+/**
  * Text that is a sum or a shorthand rather than a plain figure: an operator anywhere, or a figure
- * followed by `k` or `l` (lakh, lac). Other letters are not — a field drops them as before.
+ * followed by `k`, `l`, `lac` or `lakh`. Any other word is not.
  */
 export function isAmountExpression(text: string): boolean {
   const source = text.replace(/[\s,₹]/g, '');
-  return /[+\-*/x×÷]/i.test(source) || /\d[kl]/i.test(source);
+  if (/[+\-*/x×÷]/i.test(source)) return true;
+  const word = /\d([a-z]+)$/i.exec(source)?.[1];
+  return word !== undefined && isAmountShorthand(word);
 }

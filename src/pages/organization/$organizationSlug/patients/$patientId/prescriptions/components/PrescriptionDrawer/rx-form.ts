@@ -490,7 +490,7 @@ export function rxDayUnits(dayWords: readonly string[] = []): ReadonlySet<string
 export const isNoteSeparator = (character: string) => /[\s,;:.·–—-]/u.test(character);
 
 /** The longest a line runs: a year. */
-const RX_MAX_DAYS = 365;
+export const RX_MAX_DAYS = 365;
 
 /**
  * A note's leading days and the rest (D3): "10 days, apply thin" → 10 and

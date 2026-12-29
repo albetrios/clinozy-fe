@@ -28,6 +28,8 @@ export const ITEMS_FIELD_KEYS = {
   qtyPlaces: 'itemsField.qtyPlaces',
   qtyAtLeast: 'itemsField.qtyAtLeast',
   qtyNumber: 'itemsField.qtyNumber',
+  /** Why a number box refused a figure: "Too long · up to 10 digits before the point". */
+  numberLong: 'itemsField.numberLong',
 } as const;
 
 /** A row's count cap — the quantity stepper's own (H:3811); the invoice's 1–999 passes 999. */

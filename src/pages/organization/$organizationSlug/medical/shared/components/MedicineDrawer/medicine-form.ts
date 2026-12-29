@@ -91,8 +91,6 @@ export const MEDICINE_FORM_LIMITS = {
   name: 120,
   /** What clinozy-be keeps (MD12). */
   composition: 160,
-  /** The MRP field takes eight characters — digits and one point. */
-  mrp: 8,
   /** The levels take four digits. */
   level: 9999,
   batchNo: BATCH_NO_MAX,

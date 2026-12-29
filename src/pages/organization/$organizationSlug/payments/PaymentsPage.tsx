@@ -54,6 +54,7 @@ import {
   PAYMENTS_KEYS,
   PAYMENTS_NS,
 } from './payments.constants.ts';
+import type { DayCloseSearch } from './payments.dialog-search.ts';
 import { ledgerListParamsOf } from './payments.params.ts';
 import { validatePaymentsSearch } from './payments.search.ts';
 import { PaymentsToolbar } from './shared/components/PaymentsToolbar/index.ts';
@@ -247,6 +248,13 @@ export function PaymentsPage() {
     requireOpenBranch(
       () => void navigate({ ...organizationPaymentPay(organizationSlug), search: {} }),
     );
+  /** Day close on another day or branch: the URL keeps both. */
+  const moveDayClose = (to: DayCloseSearch) =>
+    void navigate({
+      ...organizationDayClose(organizationSlug),
+      search: (current: Record<string, unknown>) => ({ ...current, ...to }),
+      replace: true,
+    });
   const openEntry = (row: LedgerRow) => {
     const lock = ledgerEntryLock(row, t);
     if (lock) {
@@ -345,13 +353,8 @@ export function PaymentsPage() {
       <PaymentsDrawers
         dialog={dialog}
         onClose={close}
-        onDayChange={(date) =>
-          void navigate({
-            ...organizationDayClose(organizationSlug),
-            search: (current: Record<string, unknown>) => ({ ...current, date }),
-            replace: true,
-          })
-        }
+        onDayChange={(date) => moveDayClose({ date })}
+        onBranchChange={(branch) => moveDayClose({ branch })}
       />
       <Outlet />
     </section>

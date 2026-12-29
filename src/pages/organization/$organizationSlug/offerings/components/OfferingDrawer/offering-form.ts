@@ -59,8 +59,6 @@ export interface OfferingFormValues {
  */
 export const OFFERING_FORM_LIMITS = {
   name: 60,
-  /** A money field's characters — digits and one point. */
-  money: 7,
   sessionsMin: 1,
   sessions: 99,
   durationMinutesMin: 5,

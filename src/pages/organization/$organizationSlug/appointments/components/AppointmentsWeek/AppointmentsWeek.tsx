@@ -7,7 +7,7 @@ import { addCivilDays, localDateOf } from '@/shared/api/app/app-time.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
-import { type LoadTone, RAIL_HEIGHT, weekLoad } from '../../appointments.calendar.ts';
+import { type LoadTone, railHeight, weekLoad } from '../../appointments.calendar.ts';
 import {
   APPOINTMENTS_KEYS,
   APPOINTMENTS_NS,
@@ -15,6 +15,7 @@ import {
 } from '../../appointments.constants.ts';
 import { useAppointmentsNavigation } from '../../hooks/useAppointmentsNavigation/index.ts';
 import { useCalendarClock } from '../../hooks/useCalendarClock/index.ts';
+import { useCalendarRail } from '../../hooks/useCalendarRail/index.ts';
 import { useCalendarRange } from '../../hooks/useCalendarRange/index.ts';
 import { CalendarCard, DayColumn, HourRail } from '../CalendarGrid/index.ts';
 
@@ -115,6 +116,7 @@ export function AppointmentsWeek() {
   const navigation = useAppointmentsNavigation();
   const clock = useCalendarClock();
   const read = useCalendarRange('week');
+  const rail = useCalendarRail(read.rows);
   const days = Array.from({ length: 7 }, (_, index) =>
     addCivilDays(read.range.from, index),
   );
@@ -124,7 +126,7 @@ export function AppointmentsWeek() {
   return (
     <CalendarCard view="week" failure={read.failure}>
       <div
-        style={{ '--rail-height': `${RAIL_HEIGHT}px` } as CSSProperties}
+        style={{ '--rail-height': `${railHeight(rail)}px` } as CSSProperties}
         className="min-h-0 flex-1 overflow-auto px-3 pb-3"
       >
         <div className="min-w-fit">
@@ -147,12 +149,13 @@ export function AppointmentsWeek() {
             ))}
           </div>
           <div className={cn('relative grid h-(--rail-height)', WEEK_COLUMNS)}>
-            <HourRail />
+            <HourRail rail={rail} />
             {days.map((date) => (
               <DayColumn
                 key={date}
                 date={date}
                 rows={rowsOf(date)}
+                rail={rail}
                 clock={clock}
                 refreshing={read.refreshing}
               />

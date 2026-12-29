@@ -3,16 +3,19 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
+import type { Branch } from '@/shared/api/app/app-schema.ts';
 import type {
   DayCloseHistoryItem,
   DayCloseView,
 } from '@/shared/api/app/day-close-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import { focusRefusedNumber } from '@/shared/app/refused-number.ts';
 import {
   PersonAvatar,
   shortPersonName,
   TonePill,
 } from '@/shared/components/Cells/index.ts';
+import { DrawerChips } from '@/shared/components/DrawerField/index.ts';
 import { DatePicker } from '@/shared/components/Picker/DatePicker/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
@@ -40,10 +43,15 @@ export interface DayCloseBarProps {
   today: string;
   /** The day's view; the bar shows only the day dropdown while it loads. */
   view: DayCloseView | undefined;
+  /** The clinic's open branches: named and picked here when there is more than one. */
+  branches: readonly Pick<Branch, 'id' | 'name' | 'tone'>[];
+  /** The branch reviewed; `null` while the branches load. */
+  branchId: string | null;
   /** "Close day" shows: the working state and `payment:update`. */
   canClose: boolean;
   closing: boolean;
   onDayChange: (date: string) => void;
+  onBranchChange: (branchId: string) => void;
   onCloseDay: () => void;
 }
 
@@ -136,7 +144,8 @@ function PreviousCloses({
 }
 
 /**
- * Day close's bar (`payments.md:276`; H:5112–5113): the day dropdown (today
+ * Day close's bar (`payments.md:276`; H:5112–5113): in a clinic of more than one branch, the
+ * branch whose cash is counted, on the payment forms' own chips — then the day dropdown (today
  * back 120 days), the status pill, "3 entries on 3 Oct", yesterday's open-day
  * chip while today is shown ("2 Oct not closed · 15 h left · Review"),
  * "Previous closes ⌄" with up to six chips that jump to their day, and "Close
@@ -146,9 +155,12 @@ export function DayCloseBar({
   date,
   today,
   view,
+  branches,
+  branchId,
   canClose,
   closing,
   onDayChange,
+  onBranchChange,
   onCloseDay,
 }: DayCloseBarProps) {
   const { t } = useTranslation(PAYMENTS_NS);
@@ -159,6 +171,22 @@ export function DayCloseBar({
 
   return (
     <div className="flex flex-col gap-2.5">
+      {branches.length > 1 && branchId !== null ? (
+        <DrawerChips
+          label={t(PAYMENTS_KEYS.receive.branch)}
+          options={branches.map((branch) => ({
+            value: branch.id,
+            label: branch.name,
+            tone: branch.tone,
+          }))}
+          value={branchId}
+          onChange={(next) => {
+            if (next && next !== branchId) onBranchChange(next);
+          }}
+          disabled={closing}
+          testId={`${T}-branch`}
+        />
+      ) : null}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="w-56 max-w-full flex-none">
           <DatePicker
@@ -231,7 +259,10 @@ export function DayCloseBar({
           <Button
             type="button"
             disabled={closing}
-            onClick={onCloseDay}
+            onClick={(event) => {
+              if (!focusRefusedNumber(event.currentTarget.closest('[role="dialog"]')))
+                onCloseDay();
+            }}
             className="text-body h-9 px-4"
             data-testid={`${T}-close-day`}
           >

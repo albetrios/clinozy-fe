@@ -16,7 +16,10 @@ import { useHoursFormat } from '@/shared/hooks/useHoursFormat/index.ts';
 import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { CheckCircle } from '@/shared/icons/index.ts';
-import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import {
+  useOrganizationId,
+  useOrganizationStore,
+} from '@/shared/store/useOrganizationStore/index.ts';
 
 import { SETUP_KEYS, SETUP_NS } from './setup-drawer.constants.ts';
 import {
@@ -56,11 +59,12 @@ export function SetupLive({
   const { data: offerings = [] } = useOfferings({ notifyOnError: false });
   const roles = useRolesInForce();
   const [heardAbout, setHeardAbout] = useState<HeardAbout | null>(null);
+  const organizationId = useOrganizationId();
 
   const branch = openBranches.find((candidate) => candidate.id === setup.mainBranchId);
   // Its email is not in the rooms' branch list: the full record, as the Branches room reads it.
   const { data: allBranches } = useAppQuery({
-    queryKey: branchListKey(),
+    queryKey: branchListKey(organizationId),
     queryFn: fetchBranches,
     notifyOnError: false,
   });

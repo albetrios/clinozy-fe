@@ -10,29 +10,74 @@ import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts'
 
 // ── The hour rail ──
 
-/** The rail's first hour, 9 am (`H0`, H:5924). */
-const RAIL_FIRST_HOUR = 9;
-/** The hour the rail ends at, 10 pm (`H1`, H:5924) — the last label is 9 pm. */
-const RAIL_END_HOUR = 22;
-/** One hour on the rail, px (`WPX`, H:5924). */
-export const HOUR_HEIGHT = 88;
-/** The rail's height: 13 hours of 88px — 1,144px. */
-export const RAIL_HEIGHT = (RAIL_END_HOUR - RAIL_FIRST_HOUR) * HOUR_HEIGHT;
-/** The hours the rail labels, 9 am … 9 pm. */
-export const RAIL_HOURS: readonly number[] = Array.from(
-  { length: RAIL_END_HOUR - RAIL_FIRST_HOUR },
-  (_, index) => RAIL_FIRST_HOUR + index,
-);
-
-/** The px a clock minute sits at below the rail's 9 am. */
-const railTop = (minutes: number) => (minutes / 60 - RAIL_FIRST_HOUR) * HOUR_HEIGHT;
+/** The hours a board draws: from `firstHour` to `endHour` (its last label is the hour before). */
+export interface CalendarRail {
+  firstHour: number;
+  endHour: number;
+}
 
 /**
- * The now line's top, px below the rail's 9 am (`nowTop`, H:5925) — negative
- * before 9 am; a view draws it on today only, and only when it is below 0.
+ * The hours every board shows at least, 9 am to 10 pm (`H0`, `H1`, H:5924). A clinic that opens
+ * earlier or closes later, or a visit outside them, widens the board ({@link calendarRail}).
  */
-export function nowLineTop(nowMinutes: number): number {
-  return railTop(nowMinutes);
+export const BASE_RAIL: CalendarRail = { firstHour: 9, endHour: 22 };
+/** One hour on the rail, px (`WPX`, H:5924). */
+export const HOUR_HEIGHT = 88;
+
+/** Midnight, in minutes: a board shows one civil day, so no block or hour goes past it. */
+const DAY_END = 24 * 60;
+
+/**
+ * The hours a board needs so nothing on it is out of sight: 9 am to 10 pm, opened out in whole
+ * hours to the clinic's own hours and to every visit it draws.
+ *
+ * @param bookings - Every visit the board may draw — of all doctors, so picking one moves nothing.
+ * @param hours - When the shown branches open and close.
+ */
+export function calendarRail(
+  bookings: readonly Pick<CalendarBooking, 'startTime' | 'durationMin'>[],
+  hours: readonly { opensAt: string; closesAt: string }[] = [],
+): CalendarRail {
+  const spans = [
+    ...bookings.map(spanOf),
+    ...hours.map(({ opensAt, closesAt }) => ({
+      start: clockMinutes(opensAt),
+      end: clockMinutes(closesAt),
+    })),
+  ];
+  return {
+    firstHour: Math.min(
+      BASE_RAIL.firstHour,
+      ...spans.map(({ start }) => Math.floor(start / 60)),
+    ),
+    endHour: Math.max(
+      BASE_RAIL.endHour,
+      ...spans.map(({ end }) => Math.ceil(Math.min(end, DAY_END) / 60)),
+    ),
+  };
+}
+
+/** A rail's height: 13 hours of 88px — 1,144px — for 9 am to 10 pm. */
+export const railHeight = (rail: CalendarRail): number =>
+  (rail.endHour - rail.firstHour) * HOUR_HEIGHT;
+
+/** The hours a rail labels, 9 am … 9 pm for 9 am to 10 pm. */
+export const railHours = (rail: CalendarRail): number[] =>
+  Array.from(
+    { length: rail.endHour - rail.firstHour },
+    (_, index) => rail.firstHour + index,
+  );
+
+/** The px a clock minute sits at below the rail's first hour. */
+const railTop = (minutes: number, rail: CalendarRail) =>
+  (minutes / 60 - rail.firstHour) * HOUR_HEIGHT;
+
+/**
+ * The now line's top, px below the rail's first hour (`nowTop`, H:5925) — negative before it, past
+ * its height after its end; a view draws it on today only, and only on the board.
+ */
+export function nowLineTop(nowMinutes: number, rail: CalendarRail): number {
+  return railTop(nowMinutes, rail);
 }
 
 /**
@@ -44,22 +89,22 @@ export function pastVeil(
   date: string,
   today: string,
   nowMinutes: number,
+  rail: CalendarRail,
 ): 'all' | number {
   if (date < today) return 'all';
   if (date > today) return 0;
-  return Math.max(0, nowLineTop(nowMinutes));
+  return Math.min(railHeight(rail), Math.max(0, nowLineTop(nowMinutes, rail)));
 }
 
 /**
  * The 15-minute slot an empty-column press books (`onSlot`, H:5952): the
  * press's offset below the rail's top as a clock time, rounded to the nearest
- * quarter hour and kept on the rail (9:00 to 9:45 pm).
+ * quarter hour and kept on the rail (9:00 to 9:45 pm for 9 am to 10 pm).
  */
-export function slotFromPointer(offsetY: number): string {
-  const minutes = RAIL_FIRST_HOUR * 60 + (offsetY / HOUR_HEIGHT) * 60;
-  const nearest = Math.round(minutes / 15) * 15;
-  const first = RAIL_FIRST_HOUR * 60;
-  const last = RAIL_END_HOUR * 60 - 15;
+export function slotFromPointer(offsetY: number, rail: CalendarRail): string {
+  const first = rail.firstHour * 60;
+  const last = rail.endHour * 60 - 15;
+  const nearest = Math.round((first + (offsetY / HOUR_HEIGHT) * 60) / 15) * 15;
   return clockOfMinutes(Math.min(Math.max(nearest, first), last));
 }
 
@@ -135,11 +180,14 @@ export function laneLayout(
 /** A block under this height is one line (`chipOf`'s `hpx < 40`, H:5929; `appointments.md:47`). */
 const ONE_LINE_BELOW = 40;
 
+/** The least height a block is drawn at, px. */
+const BLOCK_MIN_HEIGHT = 22;
+
 /** Where a block sits in its column. */
 export interface BlockGeometry {
-  /** px below the rail's 9 am. */
+  /** px below the rail's first hour. */
   top: number;
-  /** px: `max(22, length / 60 × 88 − 2)`. */
+  /** px: `max(22, length / 60 × 88 − 2)`, ending with the board when the visit runs past it. */
   height: number;
   /** Under 40px: name, doctor, time and pills on one line. */
   oneLine: boolean;
@@ -152,11 +200,20 @@ export interface BlockGeometry {
 /** A block's place in its column from its time, its length and its lane (`blockGeo`, H:5930). */
 export function blockGeometry(
   booking: Pick<CalendarBooking, 'startTime' | 'durationMin'>,
+  rail: CalendarRail,
   slot: LaneSlot = SOLO_LANE,
 ): BlockGeometry {
-  const height = Math.max(22, (booking.durationMin / 60) * HOUR_HEIGHT - 2);
+  const board = railHeight(rail);
+  const top = Math.min(
+    railTop(clockMinutes(booking.startTime), rail),
+    board - BLOCK_MIN_HEIGHT,
+  );
+  const height = Math.max(
+    BLOCK_MIN_HEIGHT,
+    Math.min((booking.durationMin / 60) * HOUR_HEIGHT - 2, board - top),
+  );
   return {
-    top: railTop(clockMinutes(booking.startTime)),
+    top,
     height,
     oneLine: height < ONE_LINE_BELOW,
     insetInlineStart: `calc(3px + (100% - 6px) * ${slot.lane} / ${slot.lanes})`,
@@ -223,8 +280,8 @@ export interface WeekDayLoad {
   overlap: boolean;
 }
 
-/** The rail's chair hours a day offers each doctor (`H1 − H0`, H:5933). */
-const CHAIR_HOURS = RAIL_END_HOUR - RAIL_FIRST_HOUR;
+/** The chair hours a day offers each doctor (`H1 − H0`, H:5933), however wide the board is. */
+const CHAIR_HOURS = BASE_RAIL.endHour - BASE_RAIL.firstHour;
 
 /**
  * A Week day's load (H:5933): its live bookings' chair time against 13 hours
