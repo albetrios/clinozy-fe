@@ -161,7 +161,7 @@ describe('the New lead form', () => {
       contact: {
         ...typed.contact,
         lastName: '  ',
-        instagram: [' @priya ', ''],
+        instagram: [{ handle: ' @priya ' }, { handle: '' }],
         preferences: ['no_calls'],
       },
     };

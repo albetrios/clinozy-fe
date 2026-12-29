@@ -1038,6 +1038,7 @@
     "removeHandleTitle": "Remove this handle",
     "handleRemoved": "Removed {{handle}}",
     "addHandle": "+ Add handle",
+    "handleEmptied": "Type the handle, or press × to remove it",
     "handlesMax": "At most {{max}} handles · remove one",
     "defaultChannel": "Default channel",
     "defaultChannelHint": "· switches to the last channel used",

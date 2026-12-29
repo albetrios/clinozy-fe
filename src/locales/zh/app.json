@@ -1024,6 +1024,7 @@
     "removeHandleTitle": "移除此账号",
     "handleRemoved": "已移除 {{handle}}",
     "addHandle": "+ 添加账号",
+    "handleEmptied": "请输入账号，或按 × 移除",
     "handlesMax": "最多 {{max}} 个账号 · 请移除一个",
     "defaultChannel": "默认渠道",
     "defaultChannelHint": "· 自动切换到上次使用的渠道",

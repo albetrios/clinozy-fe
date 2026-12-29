@@ -1024,6 +1024,7 @@
     "removeHandleTitle": "이 핸들 삭제",
     "handleRemoved": "{{handle}} 삭제됨",
     "addHandle": "+ 핸들 추가",
+    "handleEmptied": "핸들을 입력하거나 ×를 눌러 삭제하세요",
     "handlesMax": "핸들은 최대 {{max}}개입니다 · 하나를 삭제하세요",
     "defaultChannel": "기본 채널",
     "defaultChannelHint": "· 마지막으로 사용한 채널로 바뀝니다",

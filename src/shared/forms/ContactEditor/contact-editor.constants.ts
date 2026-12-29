@@ -65,6 +65,8 @@ export const CONTACT_EDITOR_KEYS = {
   /** "Removed <handle>". */
   handleRemoved: 'contactEditor.handleRemoved',
   addHandle: 'contactEditor.addHandle',
+  /** A saved handle's row, emptied. */
+  handleEmptied: 'contactEditor.handleEmptied',
   handlesMax: 'contactEditor.handlesMax',
   defaultChannel: 'contactEditor.defaultChannel',
   /** "· switches to the last channel used", muted after the label. */

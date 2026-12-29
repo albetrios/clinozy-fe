@@ -1038,6 +1038,7 @@
     "removeHandleTitle": "यह हैंडल हटाएँ",
     "handleRemoved": "{{handle}} हटा दिया गया",
     "addHandle": "+ हैंडल जोड़ें",
+    "handleEmptied": "हैंडल लिखें, या हटाने के लिए × दबाएँ",
     "handlesMax": "ज़्यादा से ज़्यादा {{max}} हैंडल · एक हटाएँ",
     "defaultChannel": "डिफ़ॉल्ट चैनल",
     "defaultChannelHint": "· आख़िरी इस्तेमाल किए गए चैनल पर बदल जाता है",

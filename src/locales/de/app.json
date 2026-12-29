@@ -1038,6 +1038,7 @@
     "removeHandleTitle": "Diesen Benutzernamen entfernen",
     "handleRemoved": "{{handle}} entfernt",
     "addHandle": "+ Benutzernamen hinzufügen",
+    "handleEmptied": "Geben Sie den Benutzernamen ein oder entfernen Sie ihn mit ×",
     "handlesMax": "Höchstens {{max}} Benutzernamen · entfernen Sie einen",
     "defaultChannel": "Standardkanal",
     "defaultChannelHint": "· wechselt zum zuletzt genutzten Kanal",

@@ -26,7 +26,7 @@ const RHEA: ContactEditorValue = {
     { digits: '9825011241', whatsapp: true },
     { digits: '9099055120', whatsapp: true },
   ],
-  instagram: ['@rhea'],
+  instagram: [{ handle: '@rhea' }],
   defaultChannel: 'whatsapp',
   preferences: ['no_calls', 'prefers_saturdays'],
 };
@@ -195,7 +195,7 @@ describe('ContactEditor', () => {
     );
 
     await user.click(screen.getByTestId('contact-editor-done'));
-    expect(kept()).toMatchObject({ instagram: [''], defaultChannel: 'call' });
+    expect(kept()).toMatchObject({ instagram: [{ handle: '' }], defaultChannel: 'call' });
   });
 
   it('moves to Contact preferences, toggles presets by tag and adds a custom one', async () => {
@@ -587,7 +587,13 @@ describe('ContactEditor', () => {
     change({ value: structuredClone(RHEA) });
     expect(first).toHaveValue('Riya');
 
-    change({ value: { ...RHEA, lastName: 'Mehta', instagram: ['@rhea', '@skin'] } });
+    change({
+      value: {
+        ...RHEA,
+        lastName: 'Mehta',
+        instagram: [{ handle: '@rhea' }, { handle: '@skin' }],
+      },
+    });
     expect(first).toHaveValue('Riya');
     expect(screen.getByTestId('contact-editor-last-name')).toHaveValue('Mehta');
     await user.click(screen.getByTestId('contact-editor-done'));
@@ -595,7 +601,7 @@ describe('ContactEditor', () => {
       ...RHEA,
       firstName: 'Riya',
       lastName: 'Mehta',
-      instagram: ['@rhea', '@skin'],
+      instagram: [{ handle: '@rhea' }, { handle: '@skin' }],
     });
   });
 

@@ -284,7 +284,7 @@ function useContactPeeks(draft: ContactEditorValue) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const { t: tApp } = useTranslation(APP_NS);
   const phones = draft.phones.filter((entry) => entry.digits);
-  const handles = draft.instagram.map((handle) => handle.trim()).filter(Boolean);
+  const handles = draft.instagram.map((row) => row.handle.trim()).filter(Boolean);
   const identity: DrawerPeekItem[] = [
     { kind: 'value', label: t(K.firstName), value: draft.firstName.trim() },
     { kind: 'value', label: t(K.lastName), value: draft.lastName.trim() },
@@ -330,7 +330,7 @@ function shownProblems(
   attempted: boolean,
 ): ContactProblems | null {
   if (attempted || !problems) return problems;
-  return { ...problems, firstName: false, phones: [] };
+  return { ...problems, firstName: false, phones: [], handles: [] };
 }
 
 /** The step that holds the first problem, in the order Done checks them. */
@@ -338,6 +338,7 @@ function stepOfProblem(problems: ContactProblems): EditorStep {
   const inIdentity =
     problems.firstName ||
     problems.phones.some(Boolean) ||
+    problems.handles.some(Boolean) ||
     problems.tooManyPhones ||
     problems.tooManyHandles;
   return inIdentity ? 'identity' : 'preferences';
@@ -357,6 +358,7 @@ function useProblemWords(problems: ContactProblems | null, box: CustomPreference
       ...(problems.firstName ? [t(K.problems.firstName)] : []),
       ...problems.phones.flatMap((problem) => (problem ? [t(K.problems[problem])] : [])),
       ...(problems.tooManyPhones ? [t(K.numbersMax, reach)] : []),
+      ...(problems.handles.some(Boolean) ? [t(K.handleEmptied)] : []),
       ...(problems.tooManyHandles ? [t(K.handlesMax, reach)] : []),
     ],
     preferences,

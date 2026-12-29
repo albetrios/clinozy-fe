@@ -1,4 +1,8 @@
-import type { ContactEditorPhone, ContactEditorValue } from './contact-editor-value.ts';
+import type {
+  ContactEditorHandle,
+  ContactEditorPhone,
+  ContactEditorValue,
+} from './contact-editor-value.ts';
 
 /** Two edits of one contact, and what both started from. */
 export interface ContactEdits {
@@ -44,6 +48,18 @@ function joinList<TRow>(
 }
 
 const numberOf = (row: ContactEditorPhone) => row.digits;
+const handleOf = (row: ContactEditorHandle) => row.handle.trim();
+
+/** A row typed here too that the other side saved is a saved one now. */
+const asSaved = <TRow extends { stored?: string }>(row: TRow, there: TRow): TRow =>
+  there.stored === undefined ? row : { ...row, stored: there.stored };
+
+function joinHandles(edits: ListEdits<ContactEditorHandle>): ContactEditorHandle[] {
+  return joinList(edits, handleOf).map((row) => {
+    const there = edits.theirs.find((saved) => handleOf(saved) === handleOf(row));
+    return there ? asSaved(row, there) : row;
+  });
+}
 
 /** The numbers: each one's WhatsApp mark is a field of its own, and so is which one is first. */
 function joinPhones(edits: ListEdits<ContactEditorPhone>): ContactEditorPhone[] {
@@ -55,8 +71,7 @@ function joinPhones(edits: ListEdits<ContactEditorPhone>): ContactEditorPhone[] 
       rowIn(side, row.digits),
     );
     if (!there) return row;
-    // Typed here too, a number the other side saved is a saved one now.
-    const saved = there.stored === undefined ? row : { ...row, stored: there.stored };
+    const saved = asSaved(row, there);
     if (!(was && here)) return saved;
     const whatsapp = joinField({
       base: was.whatsapp,
@@ -96,16 +111,19 @@ export function joinContactEdits({
       mine: mine[key],
       theirs: theirs[key],
     });
-  const list = (key: 'instagram' | 'preferences') =>
-    joinList({ base: base[key], mine: mine[key], theirs: theirs[key] }, (row) =>
-      row.trim(),
-    );
   return {
     firstName: field('firstName'),
     lastName: field('lastName'),
     phones: joinPhones({ base: base.phones, mine: mine.phones, theirs: theirs.phones }),
-    instagram: list('instagram'),
+    instagram: joinHandles({
+      base: base.instagram,
+      mine: mine.instagram,
+      theirs: theirs.instagram,
+    }),
     defaultChannel: field('defaultChannel'),
-    preferences: list('preferences'),
+    preferences: joinList(
+      { base: base.preferences, mine: mine.preferences, theirs: theirs.preferences },
+      (tag) => tag,
+    ),
   };
 }

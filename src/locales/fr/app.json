@@ -1052,6 +1052,7 @@
     "removeHandleTitle": "Retirer cet identifiant",
     "handleRemoved": "{{handle}} retiré",
     "addHandle": "+ Ajouter un identifiant",
+    "handleEmptied": "Saisissez l’identifiant ou appuyez sur × pour le retirer",
     "handlesMax": "{{max}} identifiants au maximum · retirez-en un",
     "defaultChannel": "Canal par défaut",
     "defaultChannelHint": "· passe au dernier canal utilisé",

@@ -1024,6 +1024,7 @@
     "removeHandleTitle": "このユーザー名を削除",
     "handleRemoved": "{{handle}} を削除しました",
     "addHandle": "+ ユーザー名を追加",
+    "handleEmptied": "ユーザー名を入力するか、× で削除してください",
     "handlesMax": "ユーザー名は{{max}}件までです · 1件削除してください",
     "defaultChannel": "既定のチャネル",
     "defaultChannelHint": "· 最後に使ったチャネルに切り替わります",

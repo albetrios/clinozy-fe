@@ -1052,6 +1052,7 @@
     "removeHandleTitle": "Rimuovi questo nome utente",
     "handleRemoved": "{{handle}} rimosso",
     "addHandle": "+ Aggiungi nome utente",
+    "handleEmptied": "Scrivi il nome utente o premi × per rimuoverlo",
     "handlesMax": "Al massimo {{max}} nomi utente · rimuovine uno",
     "defaultChannel": "Canale predefinito",
     "defaultChannelHint": "· passa all’ultimo canale usato",

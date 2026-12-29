@@ -96,7 +96,10 @@ describe('a contact read from the API', () => {
         { digits: '9825011241', whatsapp: true, stored: '+919825011241' },
         { digits: '9099055120', whatsapp: false, stored: '+919099055120' },
       ],
-      instagram: ['@rhea', '@rhea.skin'],
+      instagram: [
+        { handle: '@rhea', stored: '@rhea' },
+        { handle: '@rhea.skin', stored: '@rhea.skin' },
+      ],
       defaultChannel: 'instagram',
       preferences: ['no_calls', 'prefers_saturdays'],
     });
@@ -108,7 +111,7 @@ describe('a contact read from the API', () => {
 
   it('copies the lists, so an edit never reaches the read', () => {
     const value = contactValueOf(RHEA);
-    value.instagram.push('@new');
+    value.instagram.push({ handle: '@new' });
     value.preferences.push('hindi');
     expect(RHEA.instagramHandles).toEqual(['@rhea', '@rhea.skin']);
     expect(RHEA.preferenceTags).toEqual(['no_calls', 'prefers_saturdays']);
@@ -185,7 +188,7 @@ describe('the numbers', () => {
   it('counts the reach beyond the primary for " · +N more"', () => {
     const value = valueWith({
       phones: [...phones, { digits: '', whatsapp: true }],
-      instagram: ['@rhea', ' '],
+      instagram: [{ handle: '@rhea' }, { handle: ' ' }],
     });
     expect(extraReachCount(value)).toBe(2);
     expect(extraReachCount(emptyContactValue('Rhea', '+919825011241'))).toBe(0);
@@ -287,7 +290,7 @@ describe('what the editor writes', () => {
           { digits: '', whatsapp: true },
           { digits: '9099055120', whatsapp: false },
         ],
-        instagram: [' @rhea ', ''],
+        instagram: [{ handle: ' @rhea ' }, { handle: '' }],
         defaultChannel: 'call',
         preferences: ['no_calls', 'prefers_saturdays'],
       }),
@@ -342,7 +345,7 @@ describe('what the editor writes', () => {
           digits: `98250112${String(at).padStart(2, '0')}`,
           whatsapp: true,
         })),
-        instagram: Array.from({ length: 6 }, (_, at) => `@rhea.${at}`),
+        instagram: Array.from({ length: 6 }, (_, at) => ({ handle: `@rhea.${at}` })),
         preferences: Array.from({ length: 13 }, (_, at) => `tag_${'a'.repeat(at + 1)}`),
       }),
     );
@@ -405,6 +408,20 @@ describe('what stops Done', () => {
     ).toMatchObject({ phones: ['needed'] });
   });
 
+  it('asks about a saved handle whose row was emptied; a row added here and left empty is ignored', () => {
+    const value = contactValueOf(RHEA);
+    const [first, second] = value.instagram;
+    const emptied = { ...first!, handle: ' ' };
+    expect(
+      contactProblemsOf({ ...value, instagram: [emptied, second!, { handle: '' }] }),
+    ).toMatchObject({ handles: [true, false, false] });
+    // Removed with the ×, or typed again, it is no question.
+    expect(contactProblemsOf({ ...value, instagram: [second!] })).toBeNull();
+    expect(
+      contactProblemsOf({ ...value, instagram: [{ ...first!, handle: '@riya' }] }),
+    ).toBeNull();
+  });
+
   it('is a missing first name', () => {
     expect(contactProblemsOf(valueWith({ firstName: '  ' }))).toMatchObject({
       firstName: true,
@@ -419,7 +436,9 @@ describe('what stops Done', () => {
     ).toMatchObject({ tooManyPhones: true });
     expect(
       contactProblemsOf(
-        valueWith({ instagram: Array.from({ length: 6 }, (_, at) => `@rhea.${at}`) }),
+        valueWith({
+          instagram: Array.from({ length: 6 }, (_, at) => ({ handle: `@rhea.${at}` })),
+        }),
       ),
     ).toMatchObject({ tooManyHandles: true });
     expect(

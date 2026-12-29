@@ -28,6 +28,14 @@ export interface ContactEditorPhone {
   stored?: string;
 }
 
+/** One Instagram handle as the editor holds it. */
+export interface ContactEditorHandle {
+  /** As typed ("@rhea"); an empty one is still being typed. */
+  handle: string;
+  /** The handle as saved, on every row that came from the contact; a row added here has none. */
+  stored?: string;
+}
+
 /**
  * What the contact editor edits (`leads.md:92–107`) — the contact's own fields on clinozy-be:
  * the first and last name (Q17), every number with the primary first, the Instagram handles,
@@ -39,8 +47,7 @@ export interface ContactEditorValue {
   lastName: string;
   /** Never empty: the primary first. */
   phones: ContactEditorPhone[];
-  /** Handles as typed ("@rhea"); an empty row is one still being typed. */
-  instagram: string[];
+  instagram: ContactEditorHandle[];
   defaultChannel: ContactChannel;
   /** Preference tags — a preset's (`no_calls`) or a custom one (`prefers_saturdays`). */
   preferences: string[];
@@ -142,7 +149,7 @@ export function contactValueOf(contact: Contact): ContactEditorValue {
       whatsapp: entry.isOnWhatsapp,
       stored: entry.phone,
     })),
-    instagram: [...contact.instagramHandles],
+    instagram: contact.instagramHandles.map((handle) => ({ handle, stored: handle })),
     defaultChannel: contact.defaultChannel,
     preferences: [...contact.preferenceTags],
   };
@@ -240,6 +247,8 @@ export interface ContactProblems {
   firstName: boolean;
   /** Each number's own problem, row by row; `null` for a good or an ignored empty one. */
   phones: (ContactPhoneProblem | null)[];
+  /** Each handle's row: a saved one that was emptied. */
+  handles: boolean[];
   tooManyPhones: boolean;
   tooManyHandles: boolean;
   tooManyPreferences: boolean;
@@ -264,26 +273,30 @@ function phoneProblemOf(
 /**
  * Why a contact cannot be saved yet, or `null`. A number is never left out to make the rest fit:
  * every filled row must be a full mobile (or the saved number, untouched), an emptied main number
- * is asked for — another never takes its place unasked — a saved number goes only by its ×, and a
- * list past its most is said.
+ * is asked for — another never takes its place unasked — a saved number or handle goes only by its
+ * ×, and a list past its most is said.
  */
 export function contactProblemsOf(value: ContactEditorValue): ContactProblems | null {
   const problems: ContactProblems = {
     firstName: value.firstName.trim() === '',
     phones: value.phones.map((row, index) => phoneProblemOf(row, index === 0)),
+    handles: value.instagram.map(
+      (row) => row.stored !== undefined && row.handle.trim() === '',
+    ),
     tooManyPhones: filledCount(value.phones.map((row) => row.digits)) > CONTACT_REACH_MAX,
-    tooManyHandles: filledCount(value.instagram) > CONTACT_REACH_MAX,
+    tooManyHandles:
+      filledCount(value.instagram.map((row) => row.handle)) > CONTACT_REACH_MAX,
     tooManyPreferences: value.preferences.length > CONTACT_PREFERENCE_TAGS_MAX,
   };
-  const { phones, ...rest } = problems;
-  const clean = phones.every((row) => row === null) && !Object.values(rest).some(Boolean);
+  const { phones, handles, ...rest } = problems;
+  const clean = ![...phones, ...handles, ...Object.values(rest)].some(Boolean);
   return clean ? null : problems;
 }
 
 /** The numbers and handles beyond the primary — the contact card's " · +N more". */
 export function extraReachCount(value: ContactEditorValue): number {
   const phones = value.phones.filter((entry) => entry.digits).length;
-  const handles = value.instagram.filter((handle) => handle.trim()).length;
+  const handles = value.instagram.filter((row) => row.handle.trim()).length;
   return Math.max(0, phones - 1) + handles;
 }
 
@@ -304,7 +317,7 @@ export function contactFieldsOf(value: ContactEditorValue): ContactFields {
         phone: contactNumberOf(row) ?? `${APP_PHONE_PREFIX}${row.digits}`,
         isOnWhatsapp: row.whatsapp,
       })),
-    instagramHandles: value.instagram.map((handle) => handle.trim()).filter(Boolean),
+    instagramHandles: value.instagram.map((row) => row.handle.trim()).filter(Boolean),
     defaultChannel: value.defaultChannel,
     preferenceTags: [...value.preferences],
   };

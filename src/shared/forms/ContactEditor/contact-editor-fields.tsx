@@ -292,9 +292,10 @@ function HandleRows({ value, onChange, problems, testId }: ContactStepProps) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const { t: tApp } = useTranslation(APP_NS);
   const labelId = useId();
-  const setHandles = (instagram: string[]) => onChange({ ...value, instagram });
+  const setHandles = (instagram: ContactEditorValue['instagram']) =>
+    onChange({ ...value, instagram });
   const remove = (index: number) => {
-    const handle = value.instagram[index]?.trim();
+    const handle = value.instagram[index]?.handle.trim();
     const removed = setHandles(value.instagram.filter((_, at) => at !== index));
     if (removed && handle) notify.success(t(K.handleRemoved, { handle }));
   };
@@ -305,19 +306,22 @@ function HandleRows({ value, onChange, problems, testId }: ContactStepProps) {
       </span>
       {ordinalsOf(value.instagram).map((n) => {
         const index = n - 1;
-        const handle = value.instagram[index] ?? '';
+        const handle = value.instagram[index]?.handle ?? '';
+        const errorId = problems?.handles[index] ? `${labelId}-${n}-error` : undefined;
         return (
-          <div key={n} className="flex items-center gap-1.5">
+          <div key={n} className="flex flex-wrap items-center gap-1.5">
             <DrawerInput
               capitalize={false}
               value={handle}
               maxLength={CONTACT_HANDLE_MAX}
               placeholder={t(K.handlePlaceholder)}
               aria-label={t(K.handleAria, { n: index + 1 })}
+              aria-invalid={errorId ? true : undefined}
+              aria-describedby={errorId}
               onChange={(event) =>
                 setHandles(
                   value.instagram.map((entry, at) =>
-                    at === index ? event.target.value : entry,
+                    at === index ? { ...entry, handle: event.target.value } : entry,
                   ),
                 )
               }
@@ -335,6 +339,11 @@ function HandleRows({ value, onChange, problems, testId }: ContactStepProps) {
             >
               <X aria-hidden="true" className="size-3.5" />
             </Button>
+            {errorId ? (
+              <ProblemLine id={errorId} className="basis-full">
+                {t(K.handleEmptied)}
+              </ProblemLine>
+            ) : null}
           </div>
         );
       })}
@@ -346,7 +355,7 @@ function HandleRows({ value, onChange, problems, testId }: ContactStepProps) {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setHandles([...value.instagram, ''])}
+          onClick={() => setHandles([...value.instagram, { handle: '' }])}
           data-testid={`${testId}-add-handle`}
           className={ADD_BUTTON}
         >
@@ -470,7 +479,7 @@ export function ContactIdentityFields({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => onChange({ ...value, instagram: [''] })}
+                onClick={() => onChange({ ...value, instagram: [{ handle: '' }] })}
                 data-testid={`${testId}-add-instagram`}
                 className={cn(
                   ADD_BUTTON,

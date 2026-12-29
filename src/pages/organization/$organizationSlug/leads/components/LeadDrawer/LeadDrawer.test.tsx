@@ -464,6 +464,29 @@ describe('LeadDrawer (KICKOFF §6.3)', () => {
     ]);
   });
 
+  it('never deletes a saved Instagram handle by its empty row: Done asks, × removes', async () => {
+    Object.assign(people, {
+      contacts: [contactRecord({ instagramHandles: ['@anaya', '@anaya.skin'] })],
+    });
+    const { user, editor } = await openContactEditor();
+    await user.click(within(editor).getByTestId('contact-editor-add-handle'));
+    const saved = within(editor).getByRole('textbox', { name: 'Instagram 1' });
+    await user.clear(saved);
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    expect(saved).toHaveFocus();
+    expect(saved).toBeInvalid();
+    expect(saved).toHaveAccessibleDescription('Type the handle, or press × to remove it');
+    expect(within(editor).getByRole('textbox', { name: 'Instagram 3' })).toBeValid();
+    expect(updateContact).not.toHaveBeenCalled();
+
+    await user.click(
+      within(editor).getAllByRole('button', { name: 'Remove handle' })[0]!,
+    );
+    await user.click(within(editor).getByTestId('contact-editor-done'));
+    await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+    expect(people.contacts[0]?.instagramHandles).toEqual(['@anaya.skin']);
+  });
+
   it('keeps a saved landline as it is when only the name changes', async () => {
     const [main] = contactRecord().phones;
     const landline = { phone: '+912812345678', isPrimary: false, isOnWhatsapp: false };

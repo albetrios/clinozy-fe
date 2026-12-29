@@ -12,12 +12,14 @@ const SECOND: ContactEditorPhone = { digits: '9099055120', whatsapp: true };
 const NEW_HERE: ContactEditorPhone = { digits: '9898012345', whatsapp: true };
 const NEW_THERE: ContactEditorPhone = { digits: '9712300001', whatsapp: false };
 
+const handles = (...typed: string[]) => typed.map((handle) => ({ handle }));
+
 /** Rhea as both people opened her. */
 const BASE: ContactEditorValue = {
   firstName: 'Rhea',
   lastName: 'Shah',
   phones: [MAIN, SECOND],
-  instagram: ['@rhea'],
+  instagram: handles('@rhea'),
   defaultChannel: 'whatsapp',
   preferences: ['no_calls', 'mornings'],
 };
@@ -35,7 +37,7 @@ describe('two edits of one contact, joined', () => {
     const theirs = {
       firstName: 'Riya',
       phones: [SECOND, NEW_THERE, MAIN],
-      instagram: ['@riya', '@rhea'],
+      instagram: handles('@riya', '@rhea'),
       preferences: ['mornings'],
     };
     expect(join({}, theirs)).toEqual({ ...BASE, ...theirs });
@@ -88,6 +90,16 @@ describe('two edits of one contact, joined', () => {
     expect(joined.phones).toEqual([MAIN, SECOND, NEW_HERE, NEW_THERE].map(saved));
   });
 
+  it('counts every handle the colleague saved as saved, one typed here too', () => {
+    const saved = (handle: string) => ({ handle, stored: handle });
+    expect(
+      join(
+        { instagram: handles('@rhea', '@rhea.skin') },
+        { instagram: [saved('@rhea'), saved('@rhea.skin'), saved('@riya')] },
+      ).instagram,
+    ).toEqual([saved('@rhea'), saved('@rhea.skin'), saved('@riya')]);
+  });
+
   it('keeps a number edited here, and the one the colleague made of it', () => {
     const joined = join({ phones: [NEW_HERE, SECOND] }, { phones: [NEW_THERE, SECOND] });
     expect(digits(joined)).toEqual(['9898012345', '9099055120', '9712300001']);
@@ -137,10 +149,19 @@ describe('two edits of one contact, joined', () => {
 
   it('joins the handles and the preferences the same way', () => {
     const joined = join(
-      { instagram: ['@rhea ', '@rhea.skin', ''], preferences: ['mornings', 'hindi'] },
-      { instagram: ['@riya'], preferences: ['no_calls', 'mornings', 'evenings'] },
+      {
+        instagram: handles('@rhea ', '@rhea.skin', ''),
+        preferences: ['mornings', 'hindi'],
+      },
+      {
+        instagram: [{ handle: '@riya', stored: '@riya' }],
+        preferences: ['no_calls', 'mornings', 'evenings'],
+      },
     );
-    expect(joined.instagram).toEqual(['@rhea.skin', '', '@riya']);
+    expect(joined.instagram).toEqual([
+      ...handles('@rhea.skin', ''),
+      { handle: '@riya', stored: '@riya' },
+    ]);
     expect(joined.preferences).toEqual(['mornings', 'hindi', 'evenings']);
   });
 

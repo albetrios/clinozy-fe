@@ -1094,6 +1094,7 @@
     "removeHandleTitle": "إزالة اسم المستخدم هذا",
     "handleRemoved": "تمت إزالة {{handle}}",
     "addHandle": "+ إضافة اسم مستخدم",
+    "handleEmptied": "اكتب اسم المستخدم، أو اضغط × لإزالته",
     "handlesMax": "الحد الأقصى لأسماء المستخدمين هو {{max}} · أزل اسمًا",
     "defaultChannel": "القناة الافتراضية",
     "defaultChannelHint": "· يتحوّل إلى آخر قناة مستخدمة",
