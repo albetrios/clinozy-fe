@@ -111,6 +111,9 @@ const GLYCOLAC = medicineRow({
 const saved = (name: string) => medicineRow({ id: 'med_azelcream000000000000', name });
 
 beforeEach(() => {
+  // The fixtures' batches expire in 11/26: a day they are still good on
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date('2026-10-12T06:00:00.000Z'));
   vi.resetAllMocks();
   viewport.tier = 'desktop';
   for (const fn of Object.values(notifyMock)) fn.mockReset();
@@ -130,7 +133,10 @@ beforeEach(() => {
     composition: input.composition,
   }));
 });
-afterEach(() => resetMedicalRoutes());
+afterEach(() => {
+  vi.useRealTimers();
+  resetMedicalRoutes();
+});
 
 describe('MedicineDrawer — New medicine (medical.md:170–188)', () => {
   it('opens on the typed name and the first maker; Save without an MRP opens its step', async () => {
@@ -404,6 +410,23 @@ describe('MedicineDrawer — Edit medicine', () => {
         batches: [expect.objectContaining({ qty: 2 })],
       }),
       expect.any(String),
+    );
+  });
+
+  it('takes no more than the server does: 160 for the composition, 20 for a batch number', async () => {
+    const user = setup();
+    renderMedicalDrawer(
+      <MedicineDrawer mode="edit" medicine={GLYCOLAC} open onClose={vi.fn()} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    expect(within(drawer).getByTestId(`${D}-composition`)).toHaveAttribute(
+      'maxlength',
+      '160',
+    );
+    await user.click(within(drawer).getByTestId(`${D}-step-batches-trigger`));
+    expect(await within(drawer).findByDisplayValue('026-312')).toHaveAttribute(
+      'maxlength',
+      '20',
     );
   });
 

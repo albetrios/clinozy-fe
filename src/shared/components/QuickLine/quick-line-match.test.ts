@@ -62,3 +62,19 @@ describe('the quick line’s search (H:3790–3797)', () => {
     );
   });
 });
+
+describe('a price is never part of a new name', () => {
+  it('offers no name for a line with a half-typed price', () => {
+    expect(quickLineTypedName([], ['peel', '@1,25'])).toBeNull();
+    expect(quickLineTypedName([], ['peel', '@'])).toBeNull();
+    expect(quickLineTypedName([], ['peel'])).toBe('Peel');
+  });
+});
+
+describe('commas in a strength', () => {
+  const list = [{ label: 'Uprise D3 60,000 IU' }];
+
+  it.each(['60,000', '60000'])('finds it by %s', (word) => {
+    expect(quickLineMatches(list, ['uprise', word])).toEqual(list);
+  });
+});

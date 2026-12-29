@@ -143,20 +143,6 @@ export function discountableSubtotal(items: readonly LineFields[]): number {
 }
 
 /**
- * The overall discount a percent asks for, in paise (Q-G7): before tax, off
- * the subtotal after the line discounts, to the paisa. The drawer keeps the %
- * field; the contract stores this amount (`S:616`). The percent is held to
- * 0–100, so the discount never passes the subtotal.
- */
-export function overallDiscountFromPercent(
-  items: readonly LineFields[],
-  percent: number,
-): number {
-  const share = Math.min(100, Math.max(0, percent));
-  return Math.round((discountableSubtotal(items) * share) / 100);
-}
-
-/**
  * The percent a stored overall discount is of the subtotal after the line
  * discounts — the drawer's field when an invoice opens for an edit — to two
  * decimals; 0 when there is nothing to discount.
@@ -168,25 +154,6 @@ export function overallDiscountPercent(
   const base = discountableSubtotal(items);
   if (base <= 0 || overallDiscount <= 0) return 0;
   return Math.min(100, roundTo2((overallDiscount / base) * 100));
-}
-
-/** A line's Final — what it comes to, to the paisa: the drawer's editable cell. */
-export function lineFinal(item: LineFields): number {
-  return Math.round(invoiceLineAmounts(item).net);
-}
-
-/**
- * The Disc % that brings a line to `final` (the Final cell's back-solve,
- * H:5059): measured against the line before any discount, the final held to
- * between nothing and that. Kept exact, so the typed Final is what the line
- * comes to — the cell and the print show it to two decimals; the contract's
- * whole percent can't hold it (Appendix F).
- */
-export function discountForFinal(item: LineFields, final: number): number {
-  const full = invoiceLineAmounts({ ...item, discountPct: 0 }).net;
-  if (full <= 0) return 0;
-  const wanted = Math.min(full, Math.max(0, final));
-  return Math.max(0, Math.min(100, (1 - wanted / full) * 100));
 }
 
 /** Half a rupee: a Final that rounds to its floor is not below it (H:5059). */

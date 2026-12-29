@@ -392,6 +392,8 @@
     "saveFailed": "无法保存 · 连接已断开。您输入的内容都还在。",
     "saveUnsure": "连接在收到答复前断开，内容可能已经保存。可以放心重试：绝不会重复保存。",
     "readOnly": "仅查看 · 您的角色无法更改此内容",
+    "readOnlyDayClosed": "仅供查看 · 付款当日已结账",
+    "readOnlyLocked": "仅供查看 · 此记录现在无法更改",
     "quickFill": "快速填写",
     "step": {
       "next": "下一步：{{step}} →",
@@ -1266,6 +1268,8 @@
     "suggested": "推荐 · 点击添加",
     "typed": "不在列表中 · 按输入添加",
     "noMatch": "没有匹配项。请检查拼写或少输入几个字母。",
+    "loading": "正在加载列表…",
+    "failed": "无法加载列表 · 请检查网络连接后重新打开",
     "keys": "↑↓ 选择 · ↵ 添加 · Esc 清除",
     "browse": "浏览",
     "browseAll": "浏览全部",
@@ -1454,6 +1458,7 @@
       "belowPaid": "账单不能低于已付金额",
       "offeringInUse": "此套餐已有疗程被使用 · 请保留该行",
       "treatmentBilled": "此发票中的一项治疗已在其他发票中计费 · 请移除后重新保存",
+      "saleBillChanged": "库存已在此期间变化 · 请核对新账单后重新保存",
       "ofSale": "此发票属于药品销售 · 请在药品中修改",
       "paid": "此发票已有付款或贷项通知单 · 无法删除",
       "inUseDelete": "此套餐已有疗程被使用 · 无法删除发票"
@@ -1658,6 +1663,7 @@
     "hsn": "HSN {{code}}",
     "unitPrice": "每单位 {{price}}",
     "inStock": "库存 {{stock}}",
+    "expired_other": "{{stock}} 已过期",
     "packEquivalent": "= {{packs}}"
   }
 }

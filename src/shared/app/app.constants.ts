@@ -411,6 +411,8 @@ export const APP_KEYS = {
     unitPrice: 'medicineUnits.unitPrice',
     /** "3 packs + 4 in stock" — a loose-selling medicine's stock. */
     inStock: 'medicineUnits.inStock',
+    /** "10 expired" — units past their month, beside the stock. */
+    expired: 'medicineUnits.expired',
     /** "= 1 pack + 2" — a quantity of units as packs. */
     packEquivalent: 'medicineUnits.packEquivalent',
   },
