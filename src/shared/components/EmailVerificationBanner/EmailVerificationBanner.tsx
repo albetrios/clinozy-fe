@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { authApi } from '@/shared/api/auth-api.ts';
 import { CaptchaSlot } from '@/shared/auth/captcha/CaptchaSlot.tsx';
+import { useCaptchaIntent } from '@/shared/auth/captcha/useCaptchaIntent/index.ts';
 import { useTurnstileReady } from '@/shared/auth/captcha/useTurnstileReady/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
@@ -10,6 +11,9 @@ import { useMeContext } from '@/shared/hooks/useMeContext/index.ts';
 import { Mail } from '@/shared/icons/index.ts';
 import { LAYOUT_KEYS, LAYOUT_NS } from '@/shared/layouts/layout.constants.ts';
 import { notify } from '@/shared/notify/index.ts';
+
+/** This bar's captcha-gated control, for {@link useCaptchaIntent}. */
+const RESEND_CHALLENGE_KEY = 'email-verify-resend';
 
 /**
  * App-shell notice shown when the signed-in user's email is not yet verified.
@@ -35,6 +39,7 @@ export function EmailVerificationBanner() {
   // (agent-os/rules/fe-resilient-interactions.mdc section 1).
   const sendingRef = useRef(false);
   const turnstileReady = useTurnstileReady();
+  const { ensureToken } = useCaptchaIntent();
 
   if (!data || data.user.isEmailVerified) return null;
 
@@ -53,6 +58,8 @@ export function EmailVerificationBanner() {
     sendingRef.current = true;
     setSending(true);
     try {
+      if (!(await ensureToken(RESEND_CHALLENGE_KEY, (line) => notify.error(line))))
+        return;
       await authApi.emailVerificationCodeSend(email);
       setSent(true);
       notify.success(t(keys.notifySuccess));

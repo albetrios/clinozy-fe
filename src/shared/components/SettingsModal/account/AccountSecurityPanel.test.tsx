@@ -173,6 +173,26 @@ describe('AccountSecurityPanel', () => {
     );
   });
 
+  // Bug 43: one Esc by mistake closed the only sight of the codes.
+  it('keeps the recovery codes on screen until they are said to be saved', async () => {
+    const user = userEvent.setup();
+    await renderPanel();
+    await user.click(screen.getByTestId('mfa-setup'));
+    await user.type(await screen.findByTestId('mfa-code'), '123456');
+    expect(await screen.findByTestId('mfa-recovery-codes')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('mfa-recovery-codes')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Save these codes first/);
+    expect(screen.getByTestId('recovery-codes-panel-ack')).toHaveFocus();
+
+    await user.click(screen.getByTestId('recovery-codes-panel-ack'));
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByTestId('mfa-setup-dialog')).not.toBeInTheDocument(),
+    );
+  });
+
   // ── A refused set-up code: each staged secret takes one try ───────────────
 
   const NEW_SETUP = {

@@ -12,9 +12,11 @@ import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { authApi } from '@/shared/api/auth-api.ts';
 import type * as CaptchaConfigModule from '@/shared/auth/captcha/captcha-config.ts';
 import { getCaptchaSlot, setCaptchaSlot } from '@/shared/auth/captcha/captcha-slot.ts';
 import { setTurnstileToken } from '@/shared/auth/captcha/turnstile-token-store.ts';
+import { readSignInNotice, stashSignInNotice } from '@/shared/auth/mfa-handoff.ts';
 import { signInWithPasskey } from '@/shared/auth/passkey-sign-in.ts';
 
 import { AuthForm } from './AuthForm.tsx';
@@ -119,6 +121,24 @@ describe('AuthForm', () => {
     renderForm();
     expect(await screen.findByTestId('auth-form')).toBeInTheDocument();
     expect(await screen.findByTestId('auth-email-panel')).toBeInTheDocument();
+  });
+
+  // Bug 40: the two-step screen sent the person back here.
+  it('says why the two-step screen ended the sign-in, until the next attempt', async () => {
+    stashSignInNotice('Wrong code. Please sign in again');
+    vi.mocked(authApi.emailVerificationCodeSend).mockRejectedValueOnce(new Error('No'));
+    const user = userEvent.setup();
+    renderForm();
+    expect(await screen.findByText('Wrong code. Please sign in again')).toBeVisible();
+    // Said once: a later visit starts clean.
+    expect(readSignInNotice()).toBeNull();
+
+    await user.type(screen.getByTestId('auth-email'), 'a@b.co{Enter}');
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Wrong code. Please sign in again'),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('lists social sign-in before the email credential slot', async () => {

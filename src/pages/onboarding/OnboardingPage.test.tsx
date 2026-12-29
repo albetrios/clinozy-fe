@@ -421,6 +421,52 @@ describe('OnboardingPage', () => {
     );
   });
 
+  // Bug 48: this tab's list is from before the other tab made the clinic.
+  it('opens the clinic another tab has made meanwhile, and creates none', async () => {
+    const user = userEvent.setup();
+    seedDoneStep();
+    fetchSummaries.mockResolvedValue([teamOrg('other-tab')]);
+    renderWithProviders(<OnboardingPage />);
+
+    await user.click(await screen.findByTestId('onboarding-finish'));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    expect(createOrganization).not.toHaveBeenCalled();
+    expect(switchToOrganization).toHaveBeenCalledWith('org_other-tab');
+  });
+
+  it('decides whether to create under a lock the other tabs share', async () => {
+    const order: string[] = [];
+    const request = vi.fn(async (name: string, work: () => Promise<unknown>) => {
+      order.push(`lock ${name}`);
+      const result = await work();
+      order.push('release');
+      return result;
+    });
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, { locks: { value: { request } } }) as Navigator,
+    );
+    createOrganization.mockImplementation(async () => {
+      order.push('create');
+      return { ...teamOrg('acme'), id: 'org_new' };
+    });
+    try {
+      const user = userEvent.setup();
+      seedDoneStep();
+      renderWithProviders(<OnboardingPage />);
+      await user.click(await screen.findByTestId('onboarding-finish'));
+      await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(order).toEqual([
+      expect.stringMatching(/^lock .+-onboarding:create$/),
+      'create',
+      'release',
+    ]);
+  });
+
   // Regression (QA-V3-1): the writes land, the toast fires, the URL flips — and
   // then the destination's guard chain runs for up to three seconds with THIS
   // wizard still on screen and its button back to idle, because `submitting`
@@ -1269,6 +1315,25 @@ describe('OnboardingPage', () => {
   // Regression (ONB-6): the slug was free text with a live URL preview and no
   // validation, so an uppercase or spaced value passed Continue and only failed
   // at Finish, two steps away, as a generic toast.
+  // Bug 46: it only failed at Finish, two steps on, as computer text.
+  it('says a clinic name is too long where it is typed, and holds Continue', async () => {
+    const store = useOnboardingStore.getState();
+    store.reset();
+    store.claimForUser(SESSION_USER_ID);
+    store.patch({ organizationName: 'x'.repeat(101) });
+    store.setStepIndex(2);
+
+    renderWithProviders(<OnboardingPage />);
+    const name = await screen.findByTestId('onboarding-organization-name');
+
+    expect(name).toHaveAccessibleDescription(
+      'Organization name cannot be longer than 100 characters',
+    );
+    expect(screen.getByTestId('onboarding-next')).toBeDisabled();
+    act(() => store.patch({ organizationName: 'x'.repeat(100) }));
+    expect(screen.getByTestId('onboarding-next')).toBeEnabled();
+  });
+
   it('blocks Continue on an invalid workspace slug', async () => {
     const store = useOnboardingStore.getState();
     store.reset();

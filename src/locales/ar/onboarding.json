@@ -36,8 +36,7 @@
     "slugLabel": "رابط مساحة العمل (اختياري)",
     "slugPlaceholder": "acme",
     "urlPreview": "ستكون مساحة عملك على <1>{{productDomain}}/{{slug}}</1>",
-    "slugFallback": "your-workspace",
-    "slugInvalid": "استخدم الحروف والأرقام، مع شرطة واحدة فقط بينها."
+    "slugFallback": "your-workspace"
   },
   "done": {
     "nameLabel": "الاسم",

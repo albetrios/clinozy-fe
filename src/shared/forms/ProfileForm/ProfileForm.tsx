@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/core/http/queryClient.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
+import { translateFormMessage } from '@/lib/i18n/translate-form-message.ts';
 import { authApi } from '@/shared/api/auth-api.ts';
 import { getAccessToken } from '@/shared/auth/token.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
@@ -151,7 +152,7 @@ export function ProfileForm({ email, defaultValues, onValuesChange }: ProfileFor
           <DrawerField
             label={t(panels.nameLabel)}
             htmlFor="profile-name"
-            error={errors.name?.message}
+            error={translateFormMessage(errors.name?.message)}
           >
             <DrawerInput
               id="profile-name"
@@ -164,12 +165,18 @@ export function ProfileForm({ email, defaultValues, onValuesChange }: ProfileFor
             />
           </DrawerField>
 
-          <DrawerField label={t(panels.jobTitleLabel)} htmlFor="profile-job-title">
+          <DrawerField
+            label={t(panels.jobTitleLabel)}
+            htmlFor="profile-job-title"
+            error={translateFormMessage(errors.jobTitle?.message)}
+          >
             <DrawerInput
               id="profile-job-title"
               autoComplete="organization-title"
               {...register('jobTitle')}
               placeholder={t(SETTINGS_KEYS.panels.profile.jobTitlePlaceholder)}
+              aria-invalid={!!errors.jobTitle}
+              aria-describedby={errors.jobTitle ? 'profile-job-title-error' : undefined}
               data-testid="profile-job-title"
             />
           </DrawerField>

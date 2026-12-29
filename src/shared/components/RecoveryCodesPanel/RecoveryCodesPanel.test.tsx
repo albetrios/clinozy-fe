@@ -1,11 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { copySensitiveText } from '@/lib/sensitive-clipboard.ts';
 import { notify } from '@/shared/notify/index.ts';
 
-import { RecoveryCodesPanel } from './RecoveryCodesPanel.tsx';
+import {
+  RecoveryCodesPanel as Panel,
+  type RecoveryCodesPanelProps,
+} from './RecoveryCodesPanel.tsx';
 
 vi.mock('@/lib/sensitive-clipboard.ts', () => ({
   copySensitiveText: vi.fn(async () => true),
@@ -13,6 +17,14 @@ vi.mock('@/lib/sensitive-clipboard.ts', () => ({
 vi.mock('@/shared/notify/index.ts', () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
+
+/** The panel with the acknowledgment kept by its surface, as the set-up drawer does. */
+function RecoveryCodesPanel(
+  props: Omit<RecoveryCodesPanelProps, 'acknowledged' | 'onAcknowledge'>,
+) {
+  const [acknowledged, setAcknowledged] = useState(false);
+  return <Panel {...props} acknowledged={acknowledged} onAcknowledge={setAcknowledged} />;
+}
 
 const CODES = ['AAAA-1111', 'BBBB-2222', 'CCCC-3333'];
 
@@ -102,6 +114,22 @@ describe('RecoveryCodesPanel', () => {
     expect(done).toBeEnabled();
     fireEvent.click(done);
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  // Bug 43: the surface refuses to close, and the panel says why.
+  it('says to save the codes first, and louder after each refused exit', () => {
+    const { rerender } = render(<RecoveryCodesPanel codes={CODES} onDone={vi.fn()} />);
+    expect(screen.getByTestId('recovery-codes-panel-save-first')).toHaveTextContent(
+      /Save these codes first/,
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    rerender(<RecoveryCodesPanel codes={CODES} onDone={vi.fn()} refusedExits={1} />);
+    const first = screen.getByRole('alert');
+    expect(screen.getByTestId('recovery-codes-panel-ack')).toHaveFocus();
+    rerender(<RecoveryCodesPanel codes={CODES} onDone={vi.fn()} refusedExits={2} />);
+    // A new node, so a screen reader announces it again.
+    expect(screen.getByRole('alert')).not.toBe(first);
   });
 
   it('has no accessibility violations', async () => {

@@ -12,13 +12,18 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
-import { readMfaHandoff, stashMfaHandoff } from '@/shared/auth/mfa-handoff.ts';
+import {
+  clearMfaHandoff,
+  clearSignInNotice,
+  readMfaHandoff,
+  readSignInNotice,
+  stashMfaHandoff,
+} from '@/shared/auth/mfa-handoff.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 
 import { MfaForm } from './MfaForm.tsx';
 
-const { mfaVerifyMock, establishSessionMock, notifyError } = vi.hoisted(() => ({
-  notifyError: vi.fn(),
+const { mfaVerifyMock, establishSessionMock } = vi.hoisted(() => ({
   mfaVerifyMock: vi.fn(async () => ({ accessToken: 'token' })),
   establishSessionMock: vi.fn(async () => undefined),
 }));
@@ -28,8 +33,6 @@ vi.mock('@/shared/api/auth-api.ts', () => ({
 vi.mock('@/shared/auth/service.ts', () => ({
   establishSession: establishSessionMock,
 }));
-
-vi.mock('@/shared/notify/index.ts', () => ({ notify: { error: notifyError } }));
 
 const mockUseLocation = vi.fn();
 // `navigate` is stubbed so a test can hold the route swap open — the window
@@ -79,6 +82,8 @@ describe('MfaForm', () => {
     mfaVerifyMock.mockResolvedValue({ accessToken: 'token' });
     mockNavigate.mockResolvedValue(undefined);
     mockUseLocation.mockReturnValue({ state: undefined });
+    clearMfaHandoff();
+    clearSignInNotice();
   });
 
   it('renders session expired when no mfaToken in state', async () => {
@@ -142,57 +147,74 @@ describe('MfaForm', () => {
     const refusal = (status: number, reason: string, retryAfter?: number) =>
       new HttpError('refused', status, '/x', 'POST', { error: { reason } }, retryAfter);
 
-    it('clears the code, says so and puts focus back in the boxes', async () => {
-      mockUseLocation.mockReturnValue({ state: { mfaToken: 'temp-token' } });
-      mfaVerifyMock.mockRejectedValueOnce(refusal(401, 'mfa_code_wrong'));
+    /** Types a code on a ticket stashed with the page the person signed in for. */
+    async function submitCode(redirect = '/organization/acme') {
+      stashMfaHandoff('temp-token', redirect);
       const user = userEvent.setup();
       renderWithRouter();
-      await waitFor(() => expect(screen.getByTestId('mfa-code')).toHaveFocus());
+      await user.type(await screen.findByTestId('mfa-code'), '123456');
+    }
 
-      await user.keyboard('123456');
+    // Bug 40: the ticket takes one code, so the form asked for another that could never pass.
+    it.each([
+      [
+        'a wrong code',
+        refusal(401, 'mfa_code_wrong'),
+        'Wrong code. Please sign in again',
+      ],
+      ['the lock', refusal(429, 'mfa_locked', 600), expect.stringMatching(/10 minutes/)],
+      [
+        'a spent ticket',
+        refusal(401, 'mfa_session_invalid'),
+        expect.stringMatching(/session expired/i),
+      ],
+    ])('starts the sign-in over after %s, saying why', async (_case, error, line) => {
+      mfaVerifyMock.mockRejectedValueOnce(error);
+      await submitCode();
 
-      expect(await screen.findByTestId('form-error')).toHaveTextContent(/^Invalid code/);
-      await waitFor(() => expect(screen.getByTestId('mfa-code')).toHaveFocus());
-      expect(screen.getByTestId('mfa-code')).toHaveValue('');
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith({
+          to: '/login',
+          search: { redirect: '/organization/acme' },
+          replace: true,
+        }),
+      );
+      expect(readSignInNotice()).toEqual(line);
+      expect(readMfaHandoff().mfaSessionToken).toBe('');
+      // On its way out: neither a form to type in nor "Session expired".
+      expect(screen.getByTestId('mfa-submit')).toBeDisabled();
     });
 
-    it('clears a wrong recovery code too, and names it', async () => {
-      mockUseLocation.mockReturnValue({ state: { mfaToken: 'temp-token' } });
+    it('starts over after a wrong recovery code too', async () => {
+      stashMfaHandoff('temp-token', '/');
       mfaVerifyMock.mockRejectedValueOnce(refusal(401, 'mfa_code_wrong'));
       const user = userEvent.setup();
       renderWithRouter();
       await user.click(await screen.findByTestId('mfa-toggle-recovery'));
-      await waitFor(() => expect(screen.getByTestId('mfa-code')).toHaveFocus());
-
-      await user.keyboard('abcd1234{Enter}');
-
-      expect(await screen.findByTestId('form-error')).toHaveTextContent(/recovery code/i);
-      expect(screen.getByTestId('mfa-code')).toHaveValue('');
-      await waitFor(() => expect(screen.getByTestId('mfa-code')).toHaveFocus());
-    });
-
-    it('names the wait of a lockout', async () => {
-      mockUseLocation.mockReturnValue({ state: { mfaToken: 'temp-token' } });
-      mfaVerifyMock.mockRejectedValueOnce(refusal(429, 'mfa_locked', 600));
-      const user = userEvent.setup();
-      renderWithRouter();
-      await user.type(await screen.findByTestId('mfa-code'), '123456');
-      expect(await screen.findByTestId('form-error')).toHaveTextContent(/10 minutes/);
-    });
-
-    it('goes back to sign-in when the first step is spent', async () => {
-      // Regression: the form stayed up and refused every new code, right ones included.
-      stashMfaHandoff('temp-token', '/organization/acme');
-      mfaVerifyMock.mockRejectedValueOnce(refusal(401, 'mfa_session_invalid'));
-      const user = userEvent.setup();
-      renderWithRouter();
-      await user.type(await screen.findByTestId('mfa-code'), '123456');
+      await user.type(screen.getByTestId('mfa-code'), 'abcd1234{Enter}');
 
       await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', replace: true }),
+        expect(mockNavigate).toHaveBeenCalledWith({
+          to: '/login',
+          search: {},
+          replace: true,
+        }),
       );
-      expect(notifyError).toHaveBeenCalledWith(expect.stringMatching(/session expired/i));
-      expect(readMfaHandoff().mfaSessionToken).toBe('');
+      expect(readSignInNotice()).toBe('Wrong code. Please sign in again');
+    });
+
+    it('keeps the screen, cleared and focused, when no answer came', async () => {
+      mfaVerifyMock.mockRejectedValueOnce(
+        new HttpError('Failed to fetch', 0, '/x', 'POST'),
+      );
+      await submitCode();
+
+      expect(await screen.findByTestId('form-error')).toHaveTextContent(
+        /^Can’t reach .*Check the internet connection and try again\.$/,
+      );
+      await waitFor(() => expect(screen.getByTestId('mfa-code')).toHaveFocus());
+      expect(screen.getByTestId('mfa-code')).toHaveValue('');
+      expect(mockNavigate).not.toHaveBeenCalled();
     });
   });
 

@@ -16,6 +16,7 @@ const { settlePendingRevoke } = vi.hoisted(() => ({
 }));
 vi.mock('@/shared/auth/service.ts', () => ({ settlePendingRevoke }));
 
+import i18n from '@/lib/i18n/i18n.ts';
 import {
   CAPTCHA_TOKEN_HEADER,
   DEV_CAPTCHA_TOKEN,
@@ -570,5 +571,74 @@ describe('authApi.deleteAccount', () => {
     );
 
     await expect(authApi.deleteAccount('tok_123')).rejects.toThrow('boom');
+  });
+});
+
+describe('authApi — an answer that is not one', () => {
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    await i18n.changeLanguage('en');
+  });
+
+  // Bug 47: these reached the red box as the browser's own words.
+  it('reports no connection as status 0, like the app’s other requests', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch');
+      }),
+    );
+    await expect(
+      authApi.emailLogin({ email: 'a@b.co', code: 'ABC123' }),
+    ).rejects.toMatchObject({ name: 'HttpError', status: 0, method: 'POST' });
+  });
+
+  it('gives up on an answer that stops half way', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async (_url: string, init: RequestInit) =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                init.signal?.addEventListener('abort', () =>
+                  controller.error(new DOMException('aborted', 'AbortError')),
+                );
+              },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+    const answer = expect(
+      authApi.emailVerificationCodeSend('a@b.co'),
+    ).rejects.toMatchObject({ status: 0 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await answer;
+  });
+
+  it('keeps the status of a gateway’s page', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>Bad gateway</html>', { status: 502 })),
+    );
+    await expect(
+      authApi.emailLogin({ email: 'a@b.co', code: 'ABC123' }),
+    ).rejects.toMatchObject({ name: 'HttpError', status: 502 });
+  });
+
+  // Bug 49: the server answered in English on a Hindi page, and on a Spanish one.
+  it('asks for the app’s language', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ data: { access_token: 'acc' } }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await i18n.changeLanguage('es');
+    await authApi.emailLogin({ email: 'a@b.co', code: 'ABC123' });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toMatchObject({ 'Accept-Language': 'es' });
   });
 });

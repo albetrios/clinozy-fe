@@ -7,6 +7,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { queryClient, readBeforeSaving } from '@/core/http/queryClient.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
+import { PRODUCT_NAMESPACE } from '@/lib/product-identity.ts';
+import { runInTabLock } from '@/lib/tab-lock.ts';
 import { ANALYTICS_EVENTS } from '@/shared/analytics/analytics.constants.ts';
 import { captureAnalyticsEvent } from '@/shared/analytics/capture.ts';
 import { authApi } from '@/shared/api/auth-api.ts';
@@ -27,6 +29,7 @@ import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOnboardingStore } from '@/shared/store/useOnboardingStore/index.ts';
 import { useWorkspaceSwitchStore } from '@/shared/store/useWorkspaceSwitchStore/index.ts';
+import type { DeploymentFlags } from '@/shared/tenancy/deployment-mode.ts';
 import {
   type MeContext,
   meContextQueryKey,
@@ -39,6 +42,8 @@ import {
 } from '@/shared/tenancy/my-organization-summaries.ts';
 import {
   createOrganization,
+  type CreateOrganizationInput,
+  type Organization,
   updateOrganization,
 } from '@/shared/tenancy/my-organizations.ts';
 import {
@@ -63,10 +68,11 @@ import type { OnboardingSearch } from './onboarding.search.ts';
 import {
   clampStepIndex,
   deriveOnboardingSteps,
-  isValidWorkspaceSlug,
   type OnboardingStep,
   shouldCreateOrganizationOnFinish,
   stepAtIndex,
+  workspaceNameError,
+  workspaceSlugError,
 } from './onboarding-flow.ts';
 
 /** Step list used while me/context has not loaded — nothing is rendered from it. */
@@ -95,11 +101,13 @@ const ORGANIZATIONS_STALE_MS = 10_000;
  * persisted created-org id still exists, and answering that from an arbitrarily
  * old cache entry would drop a real organization and create a duplicate.
  */
-function readMyOrganizations(): Promise<OrganizationSummary[]> {
+function readMyOrganizations(
+  staleTime = ORGANIZATIONS_STALE_MS,
+): Promise<OrganizationSummary[]> {
   return readBeforeSaving(queryClient, {
     queryKey: myOrganizationsQueryKey,
     queryFn: fetchMyOrganizationSummaries,
-    staleTime: ORGANIZATIONS_STALE_MS,
+    staleTime,
   });
 }
 
@@ -167,7 +175,28 @@ async function persistOnboardingResult(input: {
   captureAnalyticsEvent(ANALYTICS_EVENTS.onboardingCompleted);
 }
 
+/** One tab at a time decides whether the person's first organization is still to be made. */
+const CREATE_ORGANIZATION_LOCK = `${PRODUCT_NAMESPACE}-onboarding:create`;
+
+/**
+ * Create the organization the wizard names — unless the person has one by now, when it answers
+ * `null`. The wizard open in two tabs, or on two devices, made one each: a tab decides from the
+ * list it loaded on arrival, and the other's organization is not on it. So the list is read again
+ * right before the create, and tabs of one browser take turns.
+ */
+function createFirstOrganization(
+  input: CreateOrganizationInput,
+  flags: DeploymentFlags,
+): Promise<Organization | null> {
+  return runInTabLock(CREATE_ORGANIZATION_LOCK, async () => {
+    const organizations = await readMyOrganizations(0);
+    if (!shouldCreateOrganizationOnFinish(flags, organizations)) return null;
+    return createOrganization(input);
+  });
+}
+
 async function resolveOrganizationForFinish(input: {
+  flags: DeploymentFlags;
   needsCreate: boolean;
   createdOrganizationId: string | null;
   organizationName: string;
@@ -193,12 +222,17 @@ async function resolveOrganizationForFinish(input: {
   }
 
   if (input.needsCreate && !organizationId) {
-    const org = await createOrganization({
-      name:
-        input.organizationName.trim() ||
-        i18n.t(ONBOARDING_KEYS.defaults.organizationName, { ns: ONBOARDING_NS }),
-      slug: input.organizationSlugField.trim() || undefined,
-    });
+    const org = await createFirstOrganization(
+      {
+        name:
+          input.organizationName.trim() ||
+          i18n.t(ONBOARDING_KEYS.defaults.organizationName, { ns: ONBOARDING_NS }),
+        slug: input.organizationSlugField.trim() || undefined,
+      },
+      input.flags,
+    );
+    // Another tab made it: activation below opens that one.
+    if (org === null) return { organizationId, renameTo };
     organizationId = org.id;
     input.setCreatedOrganizationId(org.id);
     input.setCreatedOrganizationSlug(org.slug);
@@ -849,14 +883,17 @@ export function OnboardingPage() {
   });
 
   /*
-   * The slug is checked HERE, against the same schema `createOrganization` uses.
+   * The name and the slug are checked HERE, against the same schema `createOrganization` uses.
    * Left unvalidated, an uppercase or spaced slug passed Continue and only blew
    * up at Finish, two steps away, as the generic error above (ONB-6).
    */
-  const slugValid = isValidWorkspaceSlug(organizationSlug);
+  const workspaceValid =
+    organizationName.trim().length > 0 &&
+    workspaceNameError(organizationName) === undefined &&
+    workspaceSlugError(organizationSlug) === undefined;
 
   const canProceed =
-    (step !== 'workspace' || (organizationName.trim().length > 0 && slugValid)) &&
+    (step !== 'workspace' || workspaceValid) &&
     (step !== 'profile' || firstName.trim().length > 0);
 
   const finish = async () => {
@@ -899,6 +936,7 @@ export function OnboardingPage() {
         organizationsQuery.data ?? [],
       );
       const { organizationId, renameTo } = await resolveOrganizationForFinish({
+        flags: deploymentFlags,
         needsCreate,
         createdOrganizationId,
         organizationName: data.organizationName,

@@ -4,9 +4,14 @@ import { createPortal } from 'react-dom';
 
 import { platformConfig } from '@/core/config/env.ts';
 
+import { CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS } from './captcha.constants.ts';
 import { isCaptchaEnabled, resolveCaptchaProvider } from './captcha-config.ts';
 import { getCaptchaSlot, subscribeCaptchaSlot } from './captcha-slot.ts';
-import { setTurnstileResetHandler, setTurnstileToken } from './turnstile-token-store.ts';
+import {
+  setTurnstileFailed,
+  setTurnstileResetHandler,
+  setTurnstileToken,
+} from './turnstile-token-store.ts';
 
 const TURNSTILE_SCRIPT_SRC =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -50,7 +55,13 @@ function isInvisibleTurnstileActive(): boolean {
 
 let scriptPromise: Promise<void> | null = null;
 
-/** Loads the Cloudflare Turnstile script once (explicit-render mode); idempotent. */
+/**
+ * Loads the Cloudflare Turnstile script once (explicit-render mode); idempotent.
+ *
+ * Rejects when no check can come of it: the file was refused, did not answer within
+ * {@link CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS}, or was replaced by an empty one (some ad blockers do).
+ * The next call then tries afresh.
+ */
 function loadTurnstileScript(): Promise<void> {
   if (window.turnstile) return Promise.resolve();
   if (scriptPromise) return scriptPromise;
@@ -59,11 +70,22 @@ function loadTurnstileScript(): Promise<void> {
     script.src = TURNSTILE_SCRIPT_SRC;
     script.async = true;
     script.defer = true;
-    script.addEventListener('load', () => resolve());
-    script.addEventListener('error', () => {
+    const fail = () => {
+      clearTimeout(timer);
       scriptPromise = null;
+      script.remove();
       reject(new Error('Failed to load Cloudflare Turnstile script'));
+    };
+    const timer = setTimeout(fail, CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS);
+    script.addEventListener('load', () => {
+      if (!window.turnstile) {
+        fail();
+        return;
+      }
+      clearTimeout(timer);
+      resolve();
     });
+    script.addEventListener('error', fail);
     document.head.appendChild(script);
   });
   return scriptPromise;
@@ -90,15 +112,28 @@ export function InvisibleTurnstile(): ReactElement | null {
   // container portals into it so a challenge appears inside the form; otherwise it falls
   // back to a viewport-centered overlay for captcha-gated actions outside auth screens.
   const slot = useSyncExternalStore(subscribeCaptchaSlot, getCaptchaSlot, () => null);
+  // Counts the attempts at a check that never rendered: a press after a failure tries again.
+  const [attempt, setAttempt] = useState(0);
 
   // `slot` is a re-run TRIGGER, not a value this effect reads: when the auth form registers
   // or drops its inline anchor, the widget must be torn down and re-rendered into the new
   // container. Biome sees an unread capture and calls it unnecessary; dropping it would
-  // strand the widget in the old anchor.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: slot is a re-mount trigger, not a read
+  // strand the widget in the old anchor. `attempt` is one too.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: slot and attempt are re-mount triggers, not reads
   useEffect(() => {
     if (!(isInvisibleTurnstileActive() && TURNSTILE_SITE_KEY)) return;
     let cancelled = false;
+
+    setTurnstileFailed(false);
+    setTurnstileResetHandler(() => {
+      setTurnstileToken(undefined);
+      setChallengeSolved(false);
+      if (widgetIdRef.current && window.turnstile) {
+        window.turnstile.reset(widgetIdRef.current);
+      } else {
+        setAttempt((count) => count + 1);
+      }
+    });
 
     loadTurnstileScript()
       .then(() => {
@@ -117,19 +152,14 @@ export function InvisibleTurnstile(): ReactElement | null {
           'error-callback': () => {
             setTurnstileToken(undefined);
             setChallengeSolved(false);
+            setTurnstileFailed(true);
           },
-        });
-        setTurnstileResetHandler(() => {
-          setTurnstileToken(undefined);
-          setChallengeSolved(false);
-          if (widgetIdRef.current && window.turnstile) {
-            window.turnstile.reset(widgetIdRef.current);
-          }
         });
       })
       .catch(() => {
-        // Network/load failure: leave the token unset. The auth request will surface the
-        // captcha error from clinozy-be rather than this widget failing silently on its own.
+        // Said by whichever button waits for the token (`useCaptchaIntent`), not here: a page
+        // nobody signs in from needs no message about a check it never used.
+        if (!cancelled) setTurnstileFailed(true);
       });
 
     return () => {
@@ -145,7 +175,7 @@ export function InvisibleTurnstile(): ReactElement | null {
     // The widget cannot survive its container moving in the DOM (the challenge iframe
     // resets on reparent), so a slot change tears the widget down and renders a fresh one
     // into the new container; the replacement mints a fresh token in the background.
-  }, [slot]);
+  }, [slot, attempt]);
 
   if (!isInvisibleTurnstileActive()) return null;
   // `interaction-only` manages its own visibility; the container is empty (zero-size) until a

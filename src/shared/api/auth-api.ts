@@ -1,5 +1,6 @@
 import { API_BASE_PATH, API_ENDPOINTS, HTTP } from '@/core/config/constants.ts';
 import { platformConfig } from '@/core/config/env.ts';
+import { requestLanguage } from '@/lib/i18n/request-language.ts';
 import { authCaptchaHeaders } from '@/shared/auth/captcha/auth-captcha-headers.ts';
 import { settlePendingRevoke } from '@/shared/auth/service.ts';
 import type { AuthTokenResponse, AuthUser } from '@/shared/auth/types.ts';
@@ -23,12 +24,20 @@ function mergeAuthHeaders(
   captchaToken?: string,
   withCaptcha = true,
 ): Record<string, string> {
+  const language = requestLanguage();
   return {
     'Content-Type': 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
+    ...(language ? { 'Accept-Language': language } : undefined),
     ...((withCaptcha ? authCaptchaHeaders(captchaToken) : undefined) ?? {}),
     ...(init.headers as Record<string, string> | undefined),
   };
+}
+
+/** An auth endpoint's answer: the response, and its JSON body (`null` when it has none). */
+interface AuthAnswer {
+  response: Response;
+  json: unknown;
 }
 
 /**
@@ -38,11 +47,15 @@ function mergeAuthHeaders(
  * `captcha: false` sends no `X-Captcha-Token` at all, for a route clinozy-be does not
  * captcha-gate. It also leaves the single-use background Turnstile token unspent for
  * the flow that does need it.
+ *
+ * No answer — offline, a refused connection, none (or half a one) within the timeout — throws an
+ * {@link HttpError} with status 0, as `core/http/fetch-client.ts` does, never the browser's own
+ * error. A body that is not JSON (a gateway's page) reads as `null`.
  */
 async function authFetch(
   url: string,
   init: RequestInit & { timeout?: number; captchaToken?: string; captcha?: false } = {},
-): Promise<Response> {
+): Promise<AuthAnswer> {
   const { timeout = HTTP.TIMEOUT, captchaToken, captcha, ...rest } = init;
   // A sign-out the login screen's boot is still finishing goes first: its refresh answer sets the
   // refresh cookie, and must not land after this request's (see `settlePendingRevoke`).
@@ -50,12 +63,21 @@ async function authFetch(
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeout);
   try {
-    return await fetch(url, {
+    const response = await fetch(url, {
       ...rest,
       credentials: 'include',
       signal: controller.signal,
       headers: mergeAuthHeaders(rest, captchaToken, captcha !== false),
     });
+    const json = await response.json().catch((error: unknown) => {
+      if (error instanceof SyntaxError) return null;
+      throw error;
+    });
+    return { response, json: json as unknown };
+  } catch (error) {
+    // Never the query: the OAuth callback's holds the sign-in `code`.
+    const path = url.split('?', 1)[0] ?? '';
+    throw new HttpError((error as Error).message, 0, path, rest.method ?? 'GET');
   } finally {
     clearTimeout(timeoutId);
   }
@@ -149,12 +171,14 @@ function parseMfaRequired(json: unknown): MfaRequiredError | null {
 
 export const authApi = {
   login: async (data: LoginInput, captchaToken?: string): Promise<AuthTokenResponse> => {
-    const response = await authFetch(`${authBase()}${API_ENDPOINTS.AUTH.LOGIN}`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-      captchaToken,
-    });
-    const json = (await response.json()) as unknown;
+    const { response, json } = await authFetch(
+      `${authBase()}${API_ENDPOINTS.AUTH.LOGIN}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+        captchaToken,
+      },
+    );
     if (!response.ok) throwOnNotOk(response, json, `Login failed (${response.status})`);
     const mfa = parseMfaRequired(json);
     if (mfa) throw mfa;
@@ -168,22 +192,23 @@ export const authApi = {
     const secondFactor = data.useRecoveryCode
       ? { recovery_code: data.code }
       : { totp_code: data.code };
-    const response = await authFetch(`${authBase()}${API_ENDPOINTS.AUTH.MFA_LOGIN}`, {
-      method: 'POST',
-      body: JSON.stringify({ mfa_session_token: mfaSessionToken, ...secondFactor }),
-    });
-    const json = (await response.json()) as unknown;
+    const { response, json } = await authFetch(
+      `${authBase()}${API_ENDPOINTS.AUTH.MFA_LOGIN}`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ mfa_session_token: mfaSessionToken, ...secondFactor }),
+      },
+    );
     if (!response.ok)
       throwOnNotOk(response, json, `MFA verify failed (${response.status})`);
     return extractAccessToken(json, `Authentication failed (${response.status})`);
   },
 
   me: async (token: string): Promise<AuthUser> => {
-    const response = await authFetch(`${authBase()}${API_ENDPOINTS.AUTH.ME}`, {
+    const { response, json } = await authFetch(`${authBase()}${API_ENDPOINTS.AUTH.ME}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` },
     });
-    const json = (await response.json()) as unknown;
     if (!response.ok)
       throwOnNotOk(response, json, `Failed to load profile (${response.status})`, 'GET');
     const u = unwrapEnvelope(json) as Record<string, unknown>;
@@ -232,13 +257,12 @@ export const authApi = {
     if (input.jobTitle !== undefined) {
       body.job_title = input.jobTitle;
     }
-    const response = await authFetch(`${authBase()}${API_ENDPOINTS.AUTH.ME}`, {
+    const { response, json } = await authFetch(`${authBase()}${API_ENDPOINTS.AUTH.ME}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!response.ok) {
-      const json = (await response.json().catch(() => null)) as unknown;
       throwOnNotOk(response, json, `Profile update failed (${response.status})`, 'PATCH');
     }
   },
@@ -249,12 +273,11 @@ export const authApi = {
    * (`forceLogout`) — the refresh cookie/session is invalidated server-side.
    */
   deleteAccount: async (token: string): Promise<void> => {
-    const response = await authFetch(`${authBase()}${API_ENDPOINTS.AUTH.ME}`, {
+    const { response, json } = await authFetch(`${authBase()}${API_ENDPOINTS.AUTH.ME}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!response.ok) {
-      const json = (await response.json().catch(() => null)) as unknown;
       throwOnNotOk(
         response,
         json,
@@ -270,12 +293,11 @@ export const authApi = {
    * post-login resolver routes to the workspace instead of back into onboarding.
    */
   completeOnboarding: async (token: string): Promise<void> => {
-    const response = await authFetch(
+    const { response, json } = await authFetch(
       `${authBase()}${API_ENDPOINTS.AUTH.ONBOARDING_COMPLETE}`,
       { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
     );
     if (!response.ok) {
-      const json = (await response.json().catch(() => null)) as unknown;
       throwOnNotOk(response, json, `Could not complete onboarding (${response.status})`);
     }
   },
@@ -287,11 +309,10 @@ export const authApi = {
    * authenticates the user itself, so the request carries no `X-Captcha-Token`.
    */
   oauthStart: async (provider: string): Promise<string> => {
-    const response = await authFetch(
+    const { response, json } = await authFetch(
       `${authBase()}/auth/oauth/${encodeURIComponent(provider)}`,
       { method: 'GET', captcha: false },
     );
-    const json = (await response.json()) as unknown;
     if (!response.ok)
       throwOnNotOk(
         response,
@@ -323,10 +344,9 @@ export const authApi = {
     params: { code: string; state: string },
   ): Promise<AuthTokenResponse> => {
     const query = new URLSearchParams({ code: params.code, state: params.state });
-    const response = await authFetch(
+    const { response, json } = await authFetch(
       `${authBase()}/auth/oauth/${encodeURIComponent(provider)}/callback?${query.toString()}`,
     );
-    const json = (await response.json()) as unknown;
     if (!response.ok)
       throwOnNotOk(
         response,
@@ -346,7 +366,7 @@ export const authApi = {
     email: string,
     captchaToken?: string,
   ): Promise<EmailVerificationCodeSendResponse> => {
-    const response = await authFetch(
+    const { response, json } = await authFetch(
       `${authBase()}${API_ENDPOINTS.AUTH.EMAIL_CODE_SEND}`,
       {
         method: 'POST',
@@ -354,7 +374,6 @@ export const authApi = {
         captchaToken,
       },
     );
-    const json = (await response.json().catch(() => null)) as unknown;
     if (!response.ok) {
       throwOnNotOk(
         response,
@@ -374,7 +393,7 @@ export const authApi = {
     data: EmailVerificationCodeInput,
     captchaToken?: string,
   ): Promise<AuthTokenResponse> => {
-    const response = await authFetch(
+    const { response, json } = await authFetch(
       `${authBase()}${API_ENDPOINTS.AUTH.EMAIL_CODE_LOGIN}`,
       {
         method: 'POST',
@@ -385,7 +404,6 @@ export const authApi = {
         captchaToken,
       },
     );
-    const json = (await response.json()) as unknown;
     if (!response.ok)
       throwOnNotOk(response, json, `Email verification failed (${response.status})`);
     const mfa = parseMfaRequired(json);

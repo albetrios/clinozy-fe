@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { PRODUCT_NAME, PRODUCT_NAMESPACE } from '@/lib/product-identity.ts';
@@ -17,6 +17,14 @@ import { notify } from '@/shared/notify/index.ts';
 export interface RecoveryCodesPanelProps {
   codes: string[];
   onDone: () => void;
+  /** Whether the person said the codes are saved — the surface holds its other exits until then. */
+  acknowledged: boolean;
+  onAcknowledge: (acknowledged: boolean) => void;
+  /**
+   * How many times the surface refused to close before that. Each one says why, aloud too, and
+   * puts focus on the box that lets it close.
+   */
+  refusedExits?: number;
   testId?: string;
 }
 
@@ -34,17 +42,25 @@ function buildDownloadBlob(codes: string[]): Blob {
 
 /**
  * One-time recovery code reveal — masked by default, copy/download with clipboard
- * auto-wipe, and an acknowledgment gate before Done.
+ * auto-wipe, and an acknowledgment gate before Done. The codes are never shown again, so the
+ * surface that mounts this must hold its own exits (Esc, ×, Back) on the same gate.
  */
 export function RecoveryCodesPanel({
   codes,
   onDone,
+  acknowledged,
+  onAcknowledge,
+  refusedExits = 0,
   testId = 'recovery-codes-panel',
 }: RecoveryCodesPanelProps) {
   const { t } = useTranslation(SETTINGS_NS);
   const keys = SETTINGS_KEYS.security.recoveryCodes;
   const [revealed, setRevealed] = useState(false);
-  const [savedAck, setSavedAck] = useState(false);
+  const acknowledgeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (refusedExits > 0) acknowledgeRef.current?.focus();
+  }, [refusedExits]);
 
   async function handleCopyAll() {
     const ok = await copySensitiveText(codes.join('\n'));
@@ -121,11 +137,25 @@ export function RecoveryCodesPanel({
         {t(keys.clipboardNotice)}
       </p>
 
+      {/* Keyed by the count, so a second refusal is announced again. */}
+      <p
+        key={refusedExits}
+        role={refusedExits > 0 ? 'alert' : undefined}
+        className={cn(
+          'text-body leading-snug',
+          refusedExits > 0 ? 'text-destructive font-medium' : 'text-muted-foreground',
+        )}
+        data-testid={`${testId}-save-first`}
+      >
+        {t(keys.saveFirst)}
+      </p>
+
       <div className="flex items-start gap-2">
         <Checkbox
+          ref={acknowledgeRef}
           id={`${testId}-ack`}
-          checked={savedAck}
-          onCheckedChange={(checked) => setSavedAck(checked === true)}
+          checked={acknowledged}
+          onCheckedChange={(checked) => onAcknowledge(checked === true)}
           data-testid={`${testId}-ack`}
         />
         <Label htmlFor={`${testId}-ack`} className="text-body leading-snug font-normal">
@@ -133,7 +163,7 @@ export function RecoveryCodesPanel({
         </Label>
       </div>
 
-      <Button onClick={onDone} disabled={!savedAck} data-testid="mfa-done">
+      <Button onClick={onDone} disabled={!acknowledged} data-testid="mfa-done">
         {t(SETTINGS_KEYS.security.mfa.done)}
       </Button>
     </div>

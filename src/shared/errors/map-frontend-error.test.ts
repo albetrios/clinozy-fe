@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { AUTH_KEYS, AUTH_NS } from '@/shared/auth/auth-shell.constants.ts';
+import { createOrganizationSchema } from '@/shared/tenancy/my-organizations.ts';
 
 import { AppError } from './AppError.ts';
 import { FRONTEND_ERROR_CODES } from './frontend-error-codes.ts';
@@ -164,5 +166,63 @@ describe('mapFrontendError', () => {
     expect(
       resolveKnownFrontendError(new Error('errors:invalidOrExpiredVerificationCode')),
     ).toBe(i18n.t(AUTH_KEYS.login.errors.invalidVerificationCode, { ns: AUTH_NS }));
+  });
+
+  // Bug 47: the red box said "Failed to fetch" or "signal is aborted without reason".
+  const unreachable = /^Can’t reach .+\. Check the internet connection and try again\.$/;
+  it.each([
+    ['Chrome offline', new TypeError('Failed to fetch')],
+    ['Firefox offline', new TypeError('NetworkError when attempting to fetch resource.')],
+    ['Safari offline', new TypeError('Load failed')],
+    ['a timeout', new DOMException('signal is aborted without reason', 'AbortError')],
+    ['the clients’ own "no answer"', new HttpError('Failed to fetch', 0, '/x', 'POST')],
+  ])('says %s in plain words', (_case, error) => {
+    expect(mapFrontendError(error)).toMatch(unreachable);
+  });
+
+  it.each([
+    ['a parser’s complaint', new SyntaxError('Unexpected token < in JSON')],
+    ['a bug', new TypeError("Cannot read properties of undefined (reading 'x')")],
+    ['a validation of an answer', z.object({ id: z.string() }).safeParse({}).error],
+    ['a gateway’s page', new HttpError('Login failed (504)', 504, '/x', 'POST', null)],
+  ])('never shows %s', (_case, error) => {
+    expect(mapFrontendError(error)).toBe('Something went wrong. Please try again.');
+  });
+
+  // Bug 46: the welcome screen printed the error's JSON.
+  it('says a validation error by its own message key', () => {
+    const { error } = createOrganizationSchema.safeParse({ name: 'x'.repeat(101) });
+    expect(mapFrontendError(error)).toBe(
+      'Organization name cannot be longer than 100 characters',
+    );
+  });
+
+  // Bug 49: the server has no Hindi, so its sentence is English there.
+  it.each([
+    ['verification_code_invalid', 'Invalid or expired verification code.'],
+    ['captcha_required', 'The safety check didn’t pass. Press the button again.'],
+    ['captcha_invalid', 'The safety check didn’t pass. Press the button again.'],
+    [
+      'account_not_active',
+      'This account isn’t active. Ask your clinic’s owner or an admin.',
+    ],
+    [
+      'login_method_turned_off',
+      'This way of signing in is turned off for your account. Use another one.',
+    ],
+  ])('says the sign-in refusal %s in our own words', (reason, message) => {
+    const err = new HttpError('x', 401, '/x', 'POST', {
+      error: { reason, detail: "The server's own English" },
+    });
+    expect(mapFrontendError(err)).toBe(message);
+  });
+
+  it('says too many tries in our own words, and keeps other details', () => {
+    const refusal = (status: number) =>
+      new HttpError('x', status, '/x', 'POST', { error: { detail: 'From the server' } });
+    expect(mapFrontendError(refusal(429))).toBe(
+      'Too many requests. Please wait a moment and try again.',
+    );
+    expect(mapFrontendError(refusal(400))).toBe('From the server');
   });
 });

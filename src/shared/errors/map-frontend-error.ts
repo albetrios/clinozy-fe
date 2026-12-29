@@ -5,7 +5,7 @@ import { AUTH_KEYS, AUTH_NS } from '@/shared/auth/auth-shell.constants.ts';
 
 import { AppError } from './AppError.ts';
 import { FRONTEND_ERROR_CODES } from './frontend-error-codes.ts';
-import { apiErrorReason, isHttpError } from './HttpError.ts';
+import { apiErrorReason, type HttpError, isHttpError } from './HttpError.ts';
 
 function tErrors(key: string): string {
   return i18n.t(key, { ns: ERRORS_NS });
@@ -24,6 +24,7 @@ const CODE_TO_AUTH_KEY: Record<string, string> = {
   [FRONTEND_ERROR_CODES.AUTH_INVALID_CREDENTIALS]:
     AUTH_KEYS.login.errors.invalidCredentials,
   invalid_credentials: AUTH_KEYS.login.errors.invalidCredentials,
+  verification_code_invalid: AUTH_KEYS.login.errors.invalidVerificationCode,
   [FRONTEND_ERROR_CODES.AUTH_MFA_UNSUPPORTED]: AUTH_KEYS.apiErrors.mfaUnsupported,
   [FRONTEND_ERROR_CODES.AUTH_OAUTH_NO_REDIRECT]: AUTH_KEYS.apiErrors.oauthNoRedirect,
   [FRONTEND_ERROR_CODES.AUTH_PASSKEY_ALREADY_REGISTERED]:
@@ -81,6 +82,11 @@ const REASON_TO_ERRORS_KEY: Record<string, string> = {
   subscription_not_past_due: ERRORS_KEYS.api.reasons.subscriptionNotPastDue,
   no_open_invoice: ERRORS_KEYS.api.reasons.noOpenInvoice,
   default_card_in_use: ERRORS_KEYS.api.reasons.defaultCardInUse,
+  // Refusals of a sign-in: the page may be in a language the server does not have.
+  account_not_active: ERRORS_KEYS.api.reasons.accountNotActive,
+  login_method_turned_off: ERRORS_KEYS.api.reasons.loginMethodTurnedOff,
+  captcha_required: ERRORS_KEYS.api.reasons.safetyCheckNotPassed,
+  captcha_invalid: ERRORS_KEYS.api.reasons.safetyCheckNotPassed,
   // A clinic write refused because the clinic's plan is not active (403). Any other 403 keeps
   // the server's detail or the generic permission message.
   [ORGANIZATION_READ_ONLY_REASON]: ERRORS_KEYS.api.reasons.organizationReadOnly,
@@ -183,13 +189,88 @@ export function resolveKnownFrontendError(error: unknown): string | undefined {
   return undefined;
 }
 
+const HTTP_STATUS_KEYS: Record<number, string> = {
+  400: ERRORS_KEYS.api.http400,
+  401: ERRORS_KEYS.api.http401,
+  403: ERRORS_KEYS.api.http403,
+  404: ERRORS_KEYS.api.http404,
+  409: ERRORS_KEYS.api.http409,
+  422: ERRORS_KEYS.api.http422,
+  429: ERRORS_KEYS.api.http429,
+  500: ERRORS_KEYS.api.http500,
+  502: ERRORS_KEYS.api.http502,
+  503: ERRORS_KEYS.api.http503,
+};
+
+/** The app's words for a refusal the server gave none for. */
+export function statusFallbackMessage(status: number): string {
+  return tErrors(HTTP_STATUS_KEYS[status] ?? ERRORS_KEYS.api.fallback);
+}
+
+/** What the browsers say when `fetch` gets no answer: Chrome, Firefox, Safari. */
+const FETCH_FAILURE = /failed to fetch|networkerror|load failed/i;
+
+/** The first message of a zod error, when it is one of our keys. */
+function firstIssueMessage(error: Error): string | undefined {
+  const issues = (error as { issues?: readonly { message?: unknown }[] }).issues;
+  const message = issues?.[0]?.message;
+  return typeof message === 'string' ? resolveI18nKeyMessage(message) : undefined;
+}
+
+/**
+ * The app's words for an error that only speaks the browser's or a library's — "Failed to fetch",
+ * "signal is aborted without reason", a parser's complaint, a validation error's JSON — or
+ * `undefined` for one whose message is ours to show. Never let those words reach a screen.
+ */
+export function resolveForeignError(error: unknown): string | undefined {
+  if (isHttpError(error)) {
+    return error.status === 0 ? tErrors(ERRORS_KEYS.api.unreachable) : undefined;
+  }
+  // By name: a DOMException is no `Error` in every engine.
+  const { name, message } = (error ?? {}) as { name?: unknown; message?: unknown };
+  switch (name) {
+    case 'AbortError':
+    case 'TimeoutError':
+    case 'NetworkError':
+      return tErrors(ERRORS_KEYS.api.unreachable);
+    case 'TypeError':
+      return tErrors(
+        typeof message === 'string' && FETCH_FAILURE.test(message)
+          ? ERRORS_KEYS.api.unreachable
+          : ERRORS_KEYS.api.fallback,
+      );
+    case 'ZodError':
+      return firstIssueMessage(error as Error) ?? tErrors(ERRORS_KEYS.api.fallback);
+    case 'SyntaxError':
+    case 'RangeError':
+    case 'ReferenceError':
+      return tErrors(ERRORS_KEYS.api.fallback);
+    default:
+      return undefined;
+  }
+}
+
+/** The words the server gave for its refusal, if it gave any. */
+function serverWords(error: HttpError): string | undefined {
+  const body = error.data as
+    { error?: { detail?: unknown }; message?: unknown } | null | undefined;
+  const words = body?.error?.detail ?? body?.message;
+  return typeof words === 'string' && words !== '' ? words : undefined;
+}
+
 /** User-facing message for inline forms and toasts — prefers locale over raw English. */
 export function mapFrontendError(
   error: unknown,
   fallbackKey = ERRORS_KEYS.api.fallback,
 ): string {
-  const known = resolveKnownFrontendError(error);
+  const known = resolveKnownFrontendError(error) ?? resolveForeignError(error);
   if (known) return known;
+
+  if (isHttpError(error)) {
+    // Too many tries is said in the page's language: the server's words add nothing to ours.
+    const words = error.status === 429 ? undefined : serverWords(error);
+    return words ?? statusFallbackMessage(error.status);
+  }
 
   if (error instanceof Error && error.message) {
     return error.message;

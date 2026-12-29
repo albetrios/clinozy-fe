@@ -8,6 +8,7 @@ import { platformConfig } from '@/core/config/env.ts';
 import { queryClient } from '@/core/http/queryClient.ts';
 import { APP_SPLASH_SKIP } from '@/lib/app-splash.ts';
 import { PRODUCT_NAMESPACE } from '@/lib/product-identity.ts';
+import { runInTabLock } from '@/lib/tab-lock.ts';
 import { ANALYTICS_EVENTS } from '@/shared/analytics/analytics.constants.ts';
 import { captureAnalyticsEvent } from '@/shared/analytics/capture.ts';
 import { loadShellDataPrefetch } from '@/shared/api/shell-data-prefetch-loader.ts';
@@ -484,10 +485,7 @@ async function runExclusiveRefresh({
     setAccessToken(token);
     scheduleTokenRefresh();
   };
-  if (typeof navigator !== 'undefined' && navigator.locks) {
-    return navigator.locks.request(`${PRODUCT_NAMESPACE}-auth:refresh`, refresh);
-  }
-  return refresh();
+  return runInTabLock(`${PRODUCT_NAMESPACE}-auth:refresh`, refresh);
 }
 
 /**

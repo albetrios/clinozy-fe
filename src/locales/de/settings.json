@@ -94,7 +94,8 @@
       "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
       "downloadStarted": "Download gestartet",
       "clipboardNotice": "Kopierte Geheimnisse werden nach einer Minute aus der Zwischenablage entfernt.",
-      "acknowledge": "Ich habe diese Wiederherstellungscodes sicher gespeichert"
+      "acknowledge": "Ich habe diese Wiederherstellungscodes sicher gespeichert",
+      "saveFirst": "Speichern Sie zuerst diese Codes und setzen Sie dann das Häkchen. Sie werden nicht noch einmal angezeigt."
     },
     "stepUp": {
       "title": "Bestätigen Sie Ihre Identität",
