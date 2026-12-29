@@ -422,7 +422,7 @@ export function AuthEmailPanel({
       // Blocked until the captcha is satisfied — but blocked HERE, with the
       // challenge on screen beside the button, rather than by a disabled control
       // the user cannot press and cannot interrogate.
-      if (!(await ensureToken(AUTH_CHALLENGE_KEYS.emailSend))) return;
+      if (!(await ensureToken(AUTH_CHALLENGE_KEYS.emailSend, setFormError))) return;
       const { debug_verification_code } = await authApi.emailVerificationCodeSend(value);
       captureAnalyticsEvent(ANALYTICS_EVENTS.authEmailCodeSent, { step: 'verify' });
       setSubmittedEmail(value);
@@ -479,7 +479,7 @@ export function AuthEmailPanel({
       // challenge — if Cloudflare demands one — appears above this button rather
       // than the button greying out with nothing to act on. `handBack` releases
       // the screen when the user does not complete it.
-      if (!(await ensureToken(AUTH_CHALLENGE_KEYS.emailVerify))) {
+      if (!(await ensureToken(AUTH_CHALLENGE_KEYS.emailVerify, setFormError))) {
         handBack();
         return;
       }

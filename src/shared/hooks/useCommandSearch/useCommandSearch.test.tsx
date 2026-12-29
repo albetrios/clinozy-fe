@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as CommandSearchApiModule from '@/shared/api/app/command-search-api.ts';
 import type { CommandSearchPerson } from '@/shared/api/app/command-search-contracts.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { useCommandSearch } from './useCommandSearch.ts';
 
@@ -71,6 +72,22 @@ beforeEach(() => {
 });
 afterEach(() => {
   client.clear();
+});
+
+describe('useCommandSearch — one clinic at a time (bug 71)', () => {
+  afterEach(() => act(() => useOrganizationStore.setState({ organizationId: null })));
+
+  it('asks again after a change of clinic, and shows nothing of the clinic left', async () => {
+    useOrganizationStore.setState({ organizationId: 'org_first' });
+    const { result } = renderSearch('dha');
+    await waitFor(() => expect(names(result.current.data)).toEqual(['Dharti Galani']));
+
+    act(() => useOrganizationStore.setState({ organizationId: 'org_second' }));
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isSearching).toBe(true);
+    await waitFor(() => expect(result.current.isSearching).toBe(false));
+    expect(searchSpy).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('useCommandSearch', () => {

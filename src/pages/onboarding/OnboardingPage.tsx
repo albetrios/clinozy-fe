@@ -7,6 +7,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { queryClient, readBeforeSaving } from '@/core/http/queryClient.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
+import { PRODUCT_NAMESPACE } from '@/lib/product-identity.ts';
+import { runInTabLock } from '@/lib/tab-lock.ts';
 import { ANALYTICS_EVENTS } from '@/shared/analytics/analytics.constants.ts';
 import { captureAnalyticsEvent } from '@/shared/analytics/capture.ts';
 import { authApi } from '@/shared/api/auth-api.ts';
@@ -64,10 +66,11 @@ import type { OnboardingSearch } from './onboarding.search.ts';
 import {
   clampStepIndex,
   deriveOnboardingSteps,
-  isValidWorkspaceSlug,
   type OnboardingStep,
   shouldCreateOrganizationOnFinish,
   stepAtIndex,
+  workspaceNameError,
+  workspaceSlugError,
 } from './onboarding-flow.ts';
 
 /** Step list used while me/context has not loaded — nothing is rendered from it. */
@@ -96,11 +99,13 @@ const ORGANIZATIONS_STALE_MS = 10_000;
  * persisted created-org id still exists, and answering that from an arbitrarily
  * old cache entry would drop a real organization and create a duplicate.
  */
-function readMyOrganizations(): Promise<OrganizationSummary[]> {
+function readMyOrganizations(
+  staleTime = ORGANIZATIONS_STALE_MS,
+): Promise<OrganizationSummary[]> {
   return readBeforeSaving(queryClient, {
     queryKey: myOrganizationsQueryKey,
     queryFn: fetchMyOrganizationSummaries,
-    staleTime: ORGANIZATIONS_STALE_MS,
+    staleTime,
   });
 }
 
@@ -168,7 +173,19 @@ async function persistOnboardingResult(input: {
   captureAnalyticsEvent(ANALYTICS_EVENTS.onboardingCompleted);
 }
 
+/**
+ * One tab at a time finishes the wizard. Each decides from the organizations the person has by
+ * then, so the wizard finished in two tabs makes one; and clinozy-be keeps one live access token
+ * per session, so two finishes side by side refused each other's requests half way.
+ */
+const FINISH_LOCK = `${PRODUCT_NAMESPACE}-onboarding:finish`;
+
+/** How long a finish waits for another tab's: a healthy one takes a few seconds. */
+const FINISH_LOCK_WAIT_MS = 30_000;
+
 async function resolveOrganizationForFinish(input: {
+  /** The person's organizations as the server lists them now. */
+  organizations: readonly OrganizationSummary[];
   needsCreate: boolean;
   createdOrganizationId: string | null;
   organizationName: string;
@@ -181,8 +198,7 @@ async function resolveOrganizationForFinish(input: {
   let renameTo: string | null = null;
 
   if (organizationId) {
-    const organizations = await readMyOrganizations();
-    const existing = organizations.find((o) => o.id === organizationId);
+    const existing = input.organizations.find((o) => o.id === organizationId);
     if (!existing) {
       organizationId = null;
       input.setCreatedOrganizationId(null);
@@ -851,14 +867,17 @@ export function OnboardingPage() {
   });
 
   /*
-   * The slug is checked HERE, against the same schema `createOrganization` uses.
+   * The name and the slug are checked HERE, against the same schema `createOrganization` uses.
    * Left unvalidated, an uppercase or spaced slug passed Continue and only blew
    * up at Finish, two steps away, as the generic error above (ONB-6).
    */
-  const slugValid = isValidWorkspaceSlug(organizationSlug);
+  const workspaceValid =
+    organizationName.trim().length > 0 &&
+    workspaceNameError(organizationName) === undefined &&
+    workspaceSlugError(organizationSlug) === undefined;
 
   const canProceed =
-    (step !== 'workspace' || (organizationName.trim().length > 0 && slugValid)) &&
+    (step !== 'workspace' || workspaceValid) &&
     (step !== 'profile' || firstName.trim().length > 0);
 
   const finish = async () => {
@@ -895,12 +914,19 @@ export function OnboardingPage() {
     // Non-reactive read: a submit wants the latest values, and subscribing to
     // the whole `data` object here is exactly what ONB-13 removed above.
     const data = useOnboardingStore.getState().data;
-    try {
+    const finishInOrder = async () => {
+      // Read again, not this tab's list: another tab or device may have made the organization
+      // since this one loaded, and then it is opened below instead of a second one (bug 48).
+      // An organization this wizard made itself is only looked up, so that read may be shared.
+      const organizations = await readMyOrganizations(
+        createdOrganizationId === null ? 0 : ORGANIZATIONS_STALE_MS,
+      );
       const needsCreate = shouldCreateOrganizationOnFinish(
         deploymentFlags,
-        organizationsQuery.data ?? [],
+        organizations,
       );
       const { organizationId, renameTo } = await resolveOrganizationForFinish({
+        organizations,
         needsCreate,
         createdOrganizationId,
         organizationName: data.organizationName,
@@ -949,13 +975,19 @@ export function OnboardingPage() {
         organizations: await fetchMyOrganizationSummaries(),
       });
       if (renameTo !== null) await renameCreatedOrganization(renameTo);
+      return activatedContext ?? refreshedContext;
+    };
+    try {
+      const context = await runInTabLock(FINISH_LOCK, finishInOrder, {
+        waitMs: FINISH_LOCK_WAIT_MS,
+      });
 
       complete();
       notify.success(i18n.t(ONBOARDING_KEYS.toast.finishSuccess, { ns: ONBOARDING_NS }));
       // Armed BEFORE control passes to the router: every write above has
       // landed, so from this point a repeat click must navigate, not re-submit.
-      finishedContextRef.current = activatedContext ?? refreshedContext;
-      await handOffToWorkspace(finishedContextRef.current);
+      finishedContextRef.current = context;
+      await handOffToWorkspace(context);
     } catch (error) {
       /*
        * The error object used to be discarded entirely: a generic toast that
@@ -964,7 +996,11 @@ export function OnboardingPage() {
        * stays on screen next to the button that failed, the raw error reaches
        * the logs, and a stable toast id replaces rather than stacks.
        */
-      const message = mapFrontendError(error);
+      // Only the wait for another tab's finish times out by itself: the connection is fine.
+      const message =
+        (error as Error | undefined)?.name === 'TimeoutError'
+          ? i18n.t(ERRORS_KEYS.api.fallback, { ns: ERRORS_NS })
+          : mapFrontendError(error);
       reportError(error, { scope: 'onboarding.finish' });
       setFinishError(message);
       notify.error(message, { id: 'onboarding-finish' });

@@ -50,6 +50,7 @@ import {
   useRegisterPasskey,
   useRemovePasskey,
 } from '@/shared/hooks/usePasskeys/index.ts';
+import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard/index.ts';
 import { Copy, Fingerprint, ShieldCheck, Trash } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -98,6 +99,31 @@ function shownRestartLine(
   return restart && enrollment !== restart.spent ? restart.line : undefined;
 }
 
+/**
+ * Holds the set-up drawer while the recovery codes are on screen and not said to be saved: they are
+ * shown once, so an Esc by mistake lost them for good (bug 43). The drawer's own exits go through
+ * `leave`, which counts a refused one for the panel to answer; the browser's Back stays put, and
+ * closing the tab asks. There is nothing to discard, so no prompt.
+ */
+function useRecoveryCodesHold(shown: boolean) {
+  const [saved, setSaved] = useState(false);
+  const [refusedExits, setRefusedExits] = useState(0);
+  const held = shown && !saved;
+  useUnsavedChangesGuard({ when: false, hold: held });
+  // The next set of codes starts over.
+  if (!shown && (saved || refusedExits > 0)) {
+    setSaved(false);
+    setRefusedExits(0);
+  }
+
+  function leave(exit: () => void) {
+    if (held) setRefusedExits((count) => count + 1);
+    else exit();
+  }
+
+  return { saved, setSaved, refusedExits, leave };
+}
+
 /** The card's one button: turn two-factor off, or start setting it up. */
 function MfaAction({
   enabled,
@@ -132,7 +158,8 @@ function MfaAction({
 /**
  * Two-factor card: QR enroll → 6-digit OTP → recovery codes + disable. Setup
  * is a child drawer stacked on Settings (L-65): Back returns to Security, and
- * the recovery codes' own Done closes it. Each staged secret takes ONE code, so a
+ * the recovery codes' own Done closes it. The codes are shown once and never again, so until the
+ * person says they are saved every other exit is held (bug 43). Each staged secret takes ONE code, so a
  * refused one starts the set-up again in place: a new QR, and why under the box.
  */
 function MfaCard() {
@@ -157,6 +184,7 @@ function MfaCard() {
   const [disableOpen, setDisableOpen] = useState(false);
   const [secretCopied, setSecretCopied] = useState(false);
   const setupCopy = mfaSetupCopy(recoveryCodes !== null);
+  const codesHold = useRecoveryCodesHold(recoveryCodes !== null);
   const restartLine = shownRestartLine(restart, enrollment);
   const codeError = restartLine ? t(restartLine) : confirmError;
 
@@ -286,7 +314,7 @@ function MfaCard() {
 
       <RecordDrawer
         open={setupOpen}
-        onClose={closeSetup}
+        onClose={() => codesHold.leave(closeSetup)}
         title={t(setupCopy.title)}
         sub={t(setupCopy.sub)}
         content={MFA_SETUP_PROFILE}
@@ -302,7 +330,13 @@ function MfaCard() {
         testId="mfa-setup-dialog"
       >
         {recoveryCodes ? (
-          <RecoveryCodesPanel codes={recoveryCodes} onDone={closeSetup} />
+          <RecoveryCodesPanel
+            codes={recoveryCodes}
+            onDone={closeSetup}
+            acknowledged={codesHold.saved}
+            onAcknowledge={codesHold.setSaved}
+            refusedExits={codesHold.refusedExits}
+          />
         ) : (
           <div className="flex flex-col gap-4">
             <MfaEnrollmentSecret

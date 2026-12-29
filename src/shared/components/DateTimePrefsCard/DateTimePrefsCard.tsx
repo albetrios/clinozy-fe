@@ -9,16 +9,16 @@ import {
   LOCALE_FORMAT_SAMPLES,
   type TimeZonePreference,
 } from '@/lib/i18n/intl-config.ts';
+import { LOCALE_KEYS, LOCALE_NS } from '@/lib/i18n/locale.constants.ts';
 import {
   DATE_FORMAT_LABEL_KEYS,
   DATE_FORMAT_PREFERENCE_LIST,
+  FORMAT_LOCALE_LIST,
   HOUR_CYCLE_LABEL_KEYS,
   HOUR_CYCLE_PREFERENCE_LIST,
-  LOCALE_KEYS,
-  LOCALE_NS,
   LOCALE_TEST_IDS,
-} from '@/lib/i18n/locale.constants.ts';
-import { FORMAT_LOCALE_LIST, TIME_ZONE_LIST } from '@/lib/i18n/locale-lists.ts';
+  TIME_ZONE_LIST,
+} from '@/lib/i18n/locale-labels.constants.ts';
 import { DrawerChips } from '@/shared/components/DrawerField/drawer-chip-controls.tsx';
 import { FieldLabel } from '@/shared/components/FieldLabel/index.ts';
 import { Picker } from '@/shared/components/Picker/index.ts';

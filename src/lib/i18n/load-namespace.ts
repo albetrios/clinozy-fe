@@ -17,6 +17,17 @@ let localeTransition:
       cancel: () => void;
     }
   | undefined;
+/**
+ * The saved language while its copy loads behind a usable screen: a start that could not wait
+ * for it, or a pick in another tab. Surfaces load for the screen meanwhile and never wait on it.
+ */
+let behindScreen: I18nLocale | undefined;
+
+/** Name the language that loads behind the screen; nothing when a language is being waited for. */
+export function markLocaleBehindScreen(locale: I18nLocale | undefined): void {
+  behindScreen = locale;
+}
+
 const activeNamespaces = new Set<I18nNamespace>([
   I18N_NAMESPACES.common,
   I18N_NAMESPACES.errors,
@@ -77,11 +88,12 @@ export async function ensureNamespace(
   await ensureBundle(locale, ns);
   while (true) {
     const transition = localeTransition;
-    if (!transition) {
+    // A language behind the screen catches up by itself, picking this namespace up before it commits.
+    if (!transition || transition.locale === behindScreen) {
       const committedLocale = uiLocaleFromBcp47(i18n.language ?? I18N_BUILD_UI_LOCALE);
       await ensureBundle(committedLocale, ns);
       if (
-        !localeTransition &&
+        localeTransition === transition &&
         committedLocale === uiLocaleFromBcp47(i18n.language ?? I18N_BUILD_UI_LOCALE)
       )
         return;

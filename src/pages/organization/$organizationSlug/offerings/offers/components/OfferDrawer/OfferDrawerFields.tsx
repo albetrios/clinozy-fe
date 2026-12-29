@@ -118,7 +118,6 @@ function OfferValueField({
               onBlur={control.onBlur}
               prefix={tDrawer(RECORD_DRAWER_KEYS.currency)}
               placeholder="0"
-              maxLength={OFFER_FORM_LIMITS.money}
               data-testid={`${testId}-value`}
             />
           )

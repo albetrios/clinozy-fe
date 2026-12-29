@@ -6,14 +6,13 @@ import {
   appearanceTileIdleClassName,
 } from '@/lib/appearance-surface.ts';
 import { isMultiLocaleBuild } from '@/lib/i18n/build-runtime.ts';
+import { LOCALE_KEYS, LOCALE_NS } from '@/lib/i18n/locale.constants.ts';
 import {
-  LOCALE_KEYS,
   LOCALE_LABEL_KEYS,
-  LOCALE_NS,
   LOCALE_TEST_IDS,
   TEXT_DIRECTION_LABEL_KEYS,
   TEXT_DIRECTION_PREFERENCE_LIST,
-} from '@/lib/i18n/locale.constants.ts';
+} from '@/lib/i18n/locale-labels.constants.ts';
 import { I18N_LOCALES, LOCALE_NATIVE_LABELS } from '@/lib/i18n/locales.ts';
 import { cn } from '@/lib/utils.ts';
 import { DrawerChips } from '@/shared/components/DrawerField/drawer-chip-controls.tsx';

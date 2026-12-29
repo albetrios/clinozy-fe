@@ -44,8 +44,10 @@ flowchart LR
 Use the shared readiness path for startup, navigation, and language changes.
 Storage hydration alone does not establish translation readiness. Keep the current
 language usable while the next language loads; include namespaces requested during
-that wait before committing the switch. A failed or timed-out startup must recover
-to the bundled language without losing regional preferences or leaving a blank page.
+that wait before committing the switch. A failed or timed-out startup shows the bundled
+language instead of a blank page and never changes a saved preference: the chosen language
+stays saved (`savedLocale`), rooms open in the language on the screen (`locale`) without
+waiting for it, and the screen changes to it as soon as its copy arrives.
 Bootstrap route-title labels eagerly because manifests evaluate before route chunks.
 
 Failed or cancelled switches release pending navigation waiters. Namespace requests

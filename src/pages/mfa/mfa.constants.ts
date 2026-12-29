@@ -14,6 +14,7 @@ export const MFA_TEST_IDS = {
   /** Fallback shown when the MFA form itself throws (section boundary). */
   boundaryError: 'mfa-form-boundary-error',
   submit: 'mfa-submit',
+  captchaSlot: 'mfa-captcha-slot',
   toggleRecovery: 'mfa-toggle-recovery',
 } as const;
 

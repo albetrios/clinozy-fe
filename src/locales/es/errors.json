@@ -62,6 +62,7 @@
     "recordChangedSinceTry": "Esto cambió después de que lo abrieras, quizá por tu propio guardado anterior. Vuelve a cargar para comprobarlo y luego haz tus cambios de nuevo.",
     "unanswered": "La conexión se cortó antes de recibir la respuesta. Comprueba si se completó antes de volver a intentarlo.",
     "notSent": "No había conexión, así que esto no se guardó. Inténtalo de nuevo cuando vuelvas a tenerla.",
+    "unreachable": "No se puede conectar con {{productName}}. Revisa la conexión a internet e inténtalo de nuevo.",
     "earlierSaveLanded": "Tu primer guardado ya llegó a los registros de la clínica, así que este no se añadió. Revisa la lista y cambia allí el registro guardado.",
     "reasons": {
       "missingPermission": "No tienes permiso para hacer esto. Pídeselo al propietario de la clínica o a un administrador.",
@@ -78,7 +79,10 @@
       "subscriptionNotPastDue": "Este plan no tiene ningún pago vencido.",
       "noOpenInvoice": "No hay ninguna factura pendiente que pagar.",
       "defaultCardInUse": "Tu plan se cobra en esta tarjeta. Haz que otra sea la predeterminada y luego quita esta.",
-      "transitionNotAllowed": "El estado del registro cambió mientras tanto, así que ya no es posible. Ahora se muestra su estado actual."
+      "transitionNotAllowed": "El estado del registro cambió mientras tanto, así que ya no es posible. Ahora se muestra su estado actual.",
+      "accountNotActive": "Esta cuenta no está activa. Consulta al propietario o a un administrador de tu clínica.",
+      "loginMethodTurnedOff": "Esta forma de iniciar sesión está desactivada en tu cuenta. Usa otra.",
+      "safetyCheckNotPassed": "La comprobación de seguridad no se superó. Pulsa el botón de nuevo."
     }
   },
   "frontend": {
@@ -102,6 +106,15 @@
       "nameTooLong": "El nombre de la organización no puede tener más de 100 caracteres",
       "slugTooLong": "La URL del espacio no puede tener más de 50 caracteres",
       "slugFormat": "Usa letras y números, con un solo guion entre ellos."
+    },
+    "profile": {
+      "nameRequired": "El nombre es obligatorio",
+      "nameTooLong": "El nombre no puede tener más de 80 caracteres",
+      "jobTitleTooLong": "El puesto no puede tener más de 80 caracteres"
+    },
+    "safetyCheck": {
+      "loadFailed": "No se pudo cargar la comprobación de seguridad. Desactiva el bloqueador de anuncios o revisa la conexión a internet e inténtalo de nuevo.",
+      "notFinished": "La comprobación de seguridad no se completó. Pulsa el botón de nuevo."
     },
     "account": {
       "copyFailed": "No se pudo copiar al portapapeles",

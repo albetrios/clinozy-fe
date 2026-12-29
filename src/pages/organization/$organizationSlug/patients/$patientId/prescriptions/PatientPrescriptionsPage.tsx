@@ -26,6 +26,7 @@ import {
   usePrescriptionKits,
   useRxCatalog,
 } from '@/shared/hooks/usePrescriptions/index.ts';
+import { useRightLostNotice } from '@/shared/hooks/useRightLostNotice/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { validatePatientRxCreateSearch } from '../patient-id.dialog-search.ts';
@@ -38,7 +39,6 @@ import {
 } from '../shared/components/PatientSectionTable/index.ts';
 import { useDefaultStaff } from '../shared/components/PatientStaffPicker/index.ts';
 import { usePatientRecordRoute } from '../shared/hooks/usePatientRecordRoute/index.ts';
-import { useRightLostNotice } from '@/shared/hooks/useRightLostNotice/index.ts';
 import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import { useVisitFlowReturn } from '../shared/hooks/useVisitFlowReturn/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';

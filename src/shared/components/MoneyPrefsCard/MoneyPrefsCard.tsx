@@ -2,19 +2,18 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { CurrencyCode } from '@/lib/i18n/intl-config.ts';
+import { LOCALE_KEYS, LOCALE_NS } from '@/lib/i18n/locale.constants.ts';
 import {
+  CURRENCY_CODE_LIST,
   CURRENCY_DISPLAY_LABEL_KEYS,
   CURRENCY_DISPLAY_PREFERENCE_LIST,
   DIRECTION_LABEL_KEYS,
   FIRST_DAY_LABEL_KEYS,
-  LOCALE_KEYS,
-  LOCALE_NS,
   LOCALE_TEST_IDS,
   MEASUREMENT_LABEL_KEYS,
   NUMBER_STYLE_LABEL_KEYS,
   NUMBER_STYLE_PREFERENCE_LIST,
-} from '@/lib/i18n/locale.constants.ts';
-import { CURRENCY_CODE_LIST } from '@/lib/i18n/locale-lists.ts';
+} from '@/lib/i18n/locale-labels.constants.ts';
 import { DrawerChips } from '@/shared/components/DrawerField/drawer-chip-controls.tsx';
 import { FieldLabel } from '@/shared/components/FieldLabel/index.ts';
 import { Picker } from '@/shared/components/Picker/index.ts';

@@ -11,11 +11,28 @@ const platformConfig = vi.hoisted(() => ({
 vi.mock('@/core/config/env.ts', () => ({ platformConfig }));
 
 // The sign-out a login screen's boot may still be finishing (see `settlePendingRevoke`).
-const { settlePendingRevoke } = vi.hoisted(() => ({
+const {
+  settlePendingRevoke,
+  refreshAccessToken,
+  getAccessToken,
+  endRefusedSession,
+  isRefreshUnanswered,
+} = vi.hoisted(() => ({
   settlePendingRevoke: vi.fn(async () => undefined),
+  refreshAccessToken: vi.fn(async () => undefined),
+  getAccessToken: vi.fn<() => string | null>(() => null),
+  endRefusedSession: vi.fn(),
+  isRefreshUnanswered: vi.fn(() => false),
 }));
-vi.mock('@/shared/auth/service.ts', () => ({ settlePendingRevoke }));
+vi.mock('@/shared/auth/service.ts', () => ({
+  settlePendingRevoke,
+  refreshAccessToken,
+  endRefusedSession,
+  isRefreshUnanswered,
+}));
+vi.mock('@/shared/auth/token.ts', () => ({ getAccessToken }));
 
+import i18n from '@/lib/i18n/i18n.ts';
 import {
   CAPTCHA_TOKEN_HEADER,
   DEV_CAPTCHA_TOKEN,
@@ -25,6 +42,7 @@ import {
   setTurnstileToken,
 } from '@/shared/auth/captcha/turnstile-token-store.ts';
 import { apiErrorReason, HttpError } from '@/shared/errors/HttpError.ts';
+import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
 
 import { authApi, MfaRequiredError } from './auth-api.ts';
 
@@ -454,7 +472,7 @@ describe('authApi.updateProfile wire mapping', () => {
       'fetch',
       vi.fn(async (_url: unknown, init: RequestInit) => {
         body = JSON.parse(init.body as string) as Record<string, unknown>;
-        return new Response(null, { status: 200 });
+        return Response.json({ data: {} });
       }),
     );
     await authApi.updateProfile(input, 'token');
@@ -518,7 +536,7 @@ describe('authApi.completeOnboarding', () => {
   });
 
   it('POSTs to the onboarding-complete route with the bearer token', async () => {
-    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+    const fetchMock = vi.fn(async () => Response.json({ data: {} }));
     vi.stubGlobal('fetch', fetchMock);
 
     await authApi.completeOnboarding('tok_123');
@@ -570,5 +588,179 @@ describe('authApi.deleteAccount', () => {
     );
 
     await expect(authApi.deleteAccount('tok_123')).rejects.toThrow('boom');
+  });
+});
+
+describe('authApi — an answer that is not one', () => {
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    await i18n.changeLanguage('en');
+  });
+
+  // Bug 47: these reached the red box as the browser's own words.
+  it('reports no connection as status 0, like the app’s other requests', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch');
+      }),
+    );
+    await expect(
+      authApi.emailLogin({ email: 'a@b.co', code: 'ABC123' }),
+    ).rejects.toMatchObject({ name: 'HttpError', status: 0, method: 'POST' });
+  });
+
+  it('gives up on an answer that stops half way', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async (_url: string, init: RequestInit) =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                init.signal?.addEventListener('abort', () =>
+                  controller.error(new DOMException('aborted', 'AbortError')),
+                );
+              },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+    const answer = expect(
+      authApi.emailVerificationCodeSend('a@b.co'),
+    ).rejects.toMatchObject({ status: 0 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await answer;
+  });
+
+  it('keeps the status of a gateway’s page', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>Bad gateway</html>', { status: 502 })),
+    );
+    await expect(
+      authApi.emailLogin({ email: 'a@b.co', code: 'ABC123' }),
+    ).rejects.toMatchObject({ name: 'HttpError', status: 502 });
+  });
+
+  // A network's own sign-in page answers 200 with HTML.
+  it.each([
+    ['the email code', () => authApi.emailLogin({ email: 'a@b.co', code: 'ABC123' })],
+    ['the second factor', () => authApi.mfaVerify({ code: '123456' }, 'ticket')],
+  ])('never shows a success that is not ours (%s)', async (_case, signIn) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response('<html>Welcome to the Wi-Fi</html>', { status: 200 }),
+      ),
+    );
+    const error: unknown = await signIn().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HttpError);
+    expect(mapFrontendError(error)).toBe('Something went wrong. Please try again.');
+  });
+
+  it.each([
+    ['a code sent', () => authApi.emailVerificationCodeSend('a@b.co')],
+    ['a saved profile', () => authApi.updateProfile({ name: 'A B' }, 'token')],
+    ['a deleted account', () => authApi.deleteAccount('token')],
+    ['a finished welcome', () => authApi.completeOnboarding('token')],
+  ])('never takes a network’s own page for %s', async (_case, send) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response('<html>Welcome to the Wi-Fi</html>', { status: 200 }),
+      ),
+    );
+    await expect(send()).rejects.toMatchObject({ name: 'HttpError', status: 200 });
+  });
+
+  // Bug 49: the server answered in English on a Hindi page, and on a Spanish one.
+  it('asks for the app’s language', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ data: { access_token: 'acc' } }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await i18n.changeLanguage('es');
+    await authApi.emailLogin({ email: 'a@b.co', code: 'ABC123' });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toMatchObject({ 'Accept-Language': 'es' });
+  });
+});
+
+describe('authApi — a token another tab retired', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    refreshAccessToken.mockReset().mockResolvedValue(undefined);
+    getAccessToken.mockReset();
+    endRefusedSession.mockReset();
+  });
+
+  /** Answers 401 to every token but `live`. */
+  function serverKnowing(live: string) {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const sent = (init.headers as Record<string, string>).Authorization;
+      return new Response(null, { status: sent === `Bearer ${live}` ? 204 : 401 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  // clinozy-be keeps one live access token per session (bug 48, both tabs at once).
+  it('renews it and sends the request again', async () => {
+    const fetchMock = serverKnowing('new');
+    getAccessToken.mockReturnValue('old');
+    refreshAccessToken.mockImplementationOnce(async () => {
+      getAccessToken.mockReturnValue('new');
+      return undefined;
+    });
+    await expect(authApi.completeOnboarding('old')).resolves.toBeUndefined();
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the newer token this tab already has, retiring nothing', async () => {
+    const fetchMock = serverKnowing('new');
+    getAccessToken.mockReturnValue('new');
+    await expect(authApi.completeOnboarding('old')).resolves.toBeUndefined();
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the session and says there is no connection when the renewal got no answer', async () => {
+    serverKnowing('new');
+    getAccessToken.mockReturnValue('old');
+    refreshAccessToken.mockRejectedValueOnce(new Error('Refresh got no answer'));
+    isRefreshUnanswered.mockReturnValueOnce(true);
+    await expect(authApi.updateProfile({ name: 'A B' }, 'old')).rejects.toMatchObject({
+      status: 0,
+      data: { error: { reason: 'REQUEST_NOT_SENT' } },
+    });
+    expect(endRefusedSession).not.toHaveBeenCalled();
+  });
+
+  it('ends the session the server refuses to renew', async () => {
+    const fetchMock = serverKnowing('new');
+    const refusal = new Error('refused');
+    refreshAccessToken.mockRejectedValueOnce(refusal);
+    await expect(authApi.updateProfile({ name: 'A B' }, 'old')).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(endRefusedSession).toHaveBeenCalledWith(refusal);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('never loops on a token that keeps being retired', async () => {
+    const fetchMock = serverKnowing('never');
+    let count = 0;
+    getAccessToken.mockImplementation(() => {
+      count += 1;
+      return `token-${count}`;
+    });
+    await expect(authApi.deleteAccount('old')).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

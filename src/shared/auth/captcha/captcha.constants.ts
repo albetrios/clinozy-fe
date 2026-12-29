@@ -16,6 +16,12 @@ export const DEV_CAPTCHA_TOKEN = 'dev-captcha-token';
 export const CAPTCHA_CHALLENGE_WAIT_MS = 120_000;
 
 /**
+ * How long the check's own file may take to load. A firewall that drops it answers nothing at all,
+ * so without a limit it would look like a check still on its way.
+ */
+export const CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS = 15_000;
+
+/**
  * Dummy token accepted by Cloudflare siteverify when paired with the always-pass test secret.
  * @see https://developers.cloudflare.com/turnstile/troubleshooting/testing/
  */

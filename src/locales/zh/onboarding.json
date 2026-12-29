@@ -36,8 +36,7 @@
     "slugLabel": "工作空间 URL（可选）",
     "slugPlaceholder": "acme",
     "urlPreview": "您的工作空间地址为 <1>{{productDomain}}/{{slug}}</1>",
-    "slugFallback": "您的工作空间",
-    "slugInvalid": "请使用字母和数字，中间用单个连字符分隔。"
+    "slugFallback": "您的工作空间"
   },
   "done": {
     "nameLabel": "姓名",

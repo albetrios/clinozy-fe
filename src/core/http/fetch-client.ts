@@ -1,6 +1,6 @@
 import { API_ENDPOINTS, HTTP } from '@/core/config/constants.ts';
 import { platformConfig } from '@/core/config/env.ts';
-import i18n from '@/lib/i18n/i18n.ts';
+import { requestLanguage } from '@/lib/i18n/request-language.ts';
 import { scrubSensitiveUrl } from '@/lib/telemetry-scrub.ts';
 import { holdUnfinishedWork } from '@/lib/unfinished-work.ts';
 import {
@@ -102,9 +102,7 @@ function buildHeaders(
   headers.set('Content-Type', 'application/json');
   headers.set('X-Requested-With', 'XMLHttpRequest');
   headers.set('X-Request-ID', generateRequestId());
-  // The app's language, not the browser's: clinozy-be words its error `detail` and
-  // validation messages in it (en and es; any other falls back to English).
-  const language = i18n.language || i18n.resolvedLanguage;
+  const language = requestLanguage();
   if (language && !headers.has('Accept-Language'))
     headers.set('Accept-Language', language);
   if (idempotencyKey) {

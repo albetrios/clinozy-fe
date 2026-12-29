@@ -62,6 +62,7 @@
     "recordChangedSinceTry": "打开之后此内容已更改，可能是您自己之前的保存。请重新加载确认，然后重新进行您的更改。",
     "unanswered": "连接在收到答复前断开。再次尝试之前，请先确认操作是否已完成。",
     "notSent": "当时没有网络连接，因此未保存。恢复联网后请重试。",
+    "unreachable": "无法连接 {{productName}}。请检查网络连接后重试。",
     "earlierSaveLanded": "您的第一次保存已经送达，因此这次没有添加。请查看列表，并在那里修改已保存的记录。",
     "reasons": {
       "missingPermission": "你没有执行此操作的权限。请联系诊所所有者或管理员。",
@@ -78,7 +79,10 @@
       "subscriptionNotPastDue": "此套餐没有逾期付款。",
       "noOpenInvoice": "没有未付账单。",
       "defaultCardInUse": "您的套餐从此卡扣款。请先将另一张卡设为默认，再移除此卡。",
-      "transitionNotAllowed": "在此期间记录的状态已改变，因此无法再执行此操作。现在显示的是当前状态。"
+      "transitionNotAllowed": "在此期间记录的状态已改变，因此无法再执行此操作。现在显示的是当前状态。",
+      "accountNotActive": "此账户未启用。请联系诊所的所有者或管理员。",
+      "loginMethodTurnedOff": "您的账户已关闭此登录方式，请使用其他方式。",
+      "safetyCheckNotPassed": "安全检查未通过，请再按一次按钮。"
     }
   },
   "frontend": {
@@ -102,6 +106,15 @@
       "nameTooLong": "组织名称不能超过 100 个字符",
       "slugTooLong": "工作空间 URL 不能超过 50 个字符",
       "slugFormat": "请使用字母和数字，中间用单个连字符分隔。"
+    },
+    "profile": {
+      "nameRequired": "姓名为必填项",
+      "nameTooLong": "姓名不能超过 80 个字符",
+      "jobTitleTooLong": "职位不能超过 80 个字符"
+    },
+    "safetyCheck": {
+      "loadFailed": "无法加载安全检查。请关闭广告拦截器或检查网络连接，然后重试。",
+      "notFinished": "安全检查未完成，请再按一次按钮。"
     },
     "account": {
       "copyFailed": "无法复制到剪贴板",

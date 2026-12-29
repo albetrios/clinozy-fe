@@ -552,7 +552,8 @@
     "qtyWhole": "请输入整数",
     "qtyPlaces": "最多保留 {{places}} 位小数",
     "qtyAtLeast": "请输入至少 {{min}}",
-    "qtyNumber": "请输入数字"
+    "qtyNumber": "请输入数字",
+    "numberLong": "数字过长 · 小数点前最多 {{digits}} 位"
   },
   "roomToolbar": {
     "more": "更多",

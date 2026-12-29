@@ -96,7 +96,8 @@
       "copyFailed": "Impossibile copiare negli appunti",
       "downloadStarted": "Download avviato",
       "clipboardNotice": "I segreti copiati vengono cancellati dagli appunti dopo un minuto.",
-      "acknowledge": "Ho salvato questi codici di recupero in un posto sicuro"
+      "acknowledge": "Ho salvato questi codici di recupero in un posto sicuro",
+      "saveFirst": "Salva prima questi codici, poi spunta la casella. Non potrai più vederli."
     },
     "stepUp": {
       "title": "Conferma la tua identità",

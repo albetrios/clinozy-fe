@@ -66,16 +66,22 @@ new method through `AuthMethodButton` and it inherits these rules:
 
 The captcha resolves **on intent** rather than gating the page, through
 [`useCaptchaIntent()`](../../src/shared/auth/captcha/useCaptchaIntent/useCaptchaIntent.ts).
-A gated button is never `disabled` for the captcha's sake: `ensureToken(key)` returns `true`
+A gated button is never `disabled` for the captcha's sake: `ensureToken(key, onRefused)` returns `true`
 immediately when a token is already in the store — the overwhelmingly common path — and otherwise
 reveals the challenge **at the control the user actually pressed** and waits up to
 `CAPTCHA_CHALLENGE_WAIT_MS`, blocking the action with the reason on screen instead of silently.
-A timed-out wait resolves `false` and the caller declines to act.
+When no token comes, it resolves `false`, hands `onRefused` the line to show, and the caller stops:
+
+- **The check cannot load** — its file is refused, does not answer within
+  `CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS`, was replaced by an empty one (an ad blocker), or the check
+  reports an error. `InvisibleTurnstile` (fetched right after start-up by `InvisibleTurnstileLazy`, whose own failure counts too) marks it in the token store (`setTurnstileFailed`), so the
+  button stops at once; the next press tries the check again.
+- **Nobody finished the challenge** within `CAPTCHA_CHALLENGE_WAIT_MS`.
 
 The challenge renders **inline** in a [`CaptchaSlot`](../../src/shared/auth/captcha/CaptchaSlot.tsx),
 one per gated control, which renders only while `challengeFor` matches its own key — so the
 challenge appears at that button rather than wherever a slot happened to be mounted. There is no
-page-level gate notice and no captcha error banner: a control the user cannot press, cannot hover
+page-level gate notice, and nothing is said about the check until a press needs it: a control the user cannot press, cannot hover
 for an explanation and cannot reach by keyboard — for a check they never started — was the problem
 being solved, and gating both sign-in methods on one token closed every route into the product at
 once whenever the widget was slow.

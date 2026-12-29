@@ -221,12 +221,19 @@ async function openDayClose(
 ) {
   useOrganizationStore.getState().setPermissions([...codes]);
   const onDayChange = vi.fn();
+  const onBranchChange = vi.fn();
   const onClose = vi.fn();
   const view = renderWithProviders(
-    <DayCloseDrawer open search={search} onDayChange={onDayChange} onClose={onClose} />,
+    <DayCloseDrawer
+      open
+      search={search}
+      onDayChange={onDayChange}
+      onBranchChange={onBranchChange}
+      onClose={onClose}
+    />,
   );
   await screen.findByTestId(`${D}-status`);
-  return { ...view, onDayChange, onClose };
+  return { ...view, onDayChange, onBranchChange, onClose };
 }
 
 /** A refusal as clinozy-be answers it. */
@@ -292,6 +299,30 @@ describe('Day close — the gate (payments.md:331; H:5114–5116)', () => {
     );
     expect(screen.queryByTestId(`${D}-close-day`)).not.toBeInTheDocument();
     expect(await axeForDialog(drawer)).toHaveNoViolations();
+  });
+
+  it('names the branch whose cash is counted, and moves to another (bug 84)', async () => {
+    const user = setUser();
+    const [, other] = (await fixtureActiveBranches()) as [BranchOption, BranchOption];
+    const { onBranchChange } = await openDayClose();
+    const chips = screen.getByRole('group', { name: 'Branch' });
+    expect(within(chips).getByRole('button', { name: branch.name })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await user.click(within(chips).getByRole('button', { name: other.name }));
+    expect(onBranchChange).toHaveBeenCalledExactlyOnceWith(other.id);
+  });
+
+  it('reads the branch the URL names', async () => {
+    const [, other] = (await fixtureActiveBranches()) as [BranchOption, BranchOption];
+    await openDayClose({ branch: other.id });
+    expect(fetchDayClose).toHaveBeenCalledWith(other.id, TODAY);
+    expect(screen.getByRole('button', { name: other.name })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('names a branch’s first day — no close before it, ₹0 — never a default float', async () => {
