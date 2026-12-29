@@ -8,7 +8,10 @@ import {
   WhatsAppMark,
 } from '@/shared/icons/index.ts';
 
-import type { ContactPreferencePreset } from './contact-editor-value.ts';
+import type {
+  ContactPreferencePreset,
+  CustomPreferenceProblem,
+} from './contact-editor-value.ts';
 
 /**
  * The contact editor's copy (`leads.md:439–443`) lives in the shared `app`
@@ -51,6 +54,8 @@ export const CONTACT_EDITOR_KEYS = {
   whatsAppOff: 'contactEditor.whatsAppOff',
   removeNumber: 'contactEditor.removeNumber',
   addNumber: 'contactEditor.addNumber',
+  /** "At most <max> numbers · remove one" — likewise for the handles and the preferences. */
+  numbersMax: 'contactEditor.numbersMax',
   addInstagram: 'contactEditor.addInstagram',
   handlePlaceholder: 'contactEditor.handlePlaceholder',
   /** "Instagram <n>". */
@@ -60,15 +65,51 @@ export const CONTACT_EDITOR_KEYS = {
   /** "Removed <handle>". */
   handleRemoved: 'contactEditor.handleRemoved',
   addHandle: 'contactEditor.addHandle',
+  /** A saved handle's row, emptied. */
+  handleEmptied: 'contactEditor.handleEmptied',
+  handlesMax: 'contactEditor.handlesMax',
   defaultChannel: 'contactEditor.defaultChannel',
   /** "· switches to the last channel used", muted after the label. */
   defaultChannelHint: 'contactEditor.defaultChannelHint',
   custom: 'contactEditor.custom',
   customPlaceholder: 'contactEditor.customPlaceholder',
   customAria: 'contactEditor.customAria',
+  /** Why typed words, or one more choice, are refused — under the box. */
+  preferenceProblems: {
+    characters: 'contactEditor.customCharacters',
+    /** "Use <min> to <max> characters". */
+    length: 'contactEditor.customLength',
+    /** "At most <max> preferences · remove one". */
+    max: 'contactEditor.preferencesMax',
+  } satisfies Record<CustomPreferenceProblem, string>,
+  /** What stops Done, under its field — the quick add's own words for the same rules. */
+  problems: {
+    firstName: 'contactPick.quickAdd.addName',
+    needed: 'contactPick.quickAdd.needMobile',
+    /** A saved number's row, emptied. */
+    emptied: 'contactEditor.numberEmptied',
+    length: 'contactPick.quickAdd.mobileDigits',
+    start: 'contactPick.quickAdd.mobileStart',
+  },
   done: 'contactEditor.done',
   /** "Contact updated · applies everywhere" — a save from a lead or a contact card. */
   updated: 'contactEditor.updated',
+  /** What someone else saved in a field changed here too — under it, no error. */
+  other: {
+    /** "Someone else saved: <value>". */
+    saved: 'contactEditor.other.saved',
+    /** The booking form's: true whoever saved it, this desk's own lost save too. */
+    savedName: 'contactEditor.other.savedName',
+    noLastName: 'contactEditor.other.noLastName',
+    /** "Someone else set as primary: <number>". */
+    primary: 'contactEditor.other.primary',
+  },
+  /** A save met by another one; "Reload" joins the two (`joinContactEdits`). */
+  conflict: {
+    changed: 'contactEditor.conflict.changed',
+    sinceTry: 'contactEditor.conflict.sinceTry',
+    landed: 'contactEditor.conflict.landed',
+  },
   /** The preset preferences' labels, by their tags. */
   preferences: {
     no_calls: 'contactEditor.preferences.noCalls',

@@ -1018,6 +1018,8 @@
     "whatsAppOff": "WhatsApp 미사용 · 클릭하여 켜기",
     "removeNumber": "번호 삭제",
     "addNumber": "+ 번호 추가",
+    "numberEmptied": "10자리 휴대폰 번호를 입력하거나 ×를 눌러 삭제하세요",
+    "numbersMax": "번호는 최대 {{max}}개입니다 · 하나를 삭제하세요",
     "addInstagram": "+ Instagram",
     "handlePlaceholder": "@핸들",
     "handleAria": "Instagram {{n}}",
@@ -1025,13 +1027,29 @@
     "removeHandleTitle": "이 핸들 삭제",
     "handleRemoved": "{{handle}} 삭제됨",
     "addHandle": "+ 핸들 추가",
+    "handleEmptied": "핸들을 입력하거나 ×를 눌러 삭제하세요",
+    "handlesMax": "핸들은 최대 {{max}}개입니다 · 하나를 삭제하세요",
     "defaultChannel": "기본 채널",
     "defaultChannelHint": "· 마지막으로 사용한 채널로 바뀝니다",
     "custom": "+ 직접 입력",
     "customPlaceholder": "선호 사항 입력",
     "customAria": "직접 입력한 선호 사항",
+    "customCharacters": "영문자, 숫자, 공백만 사용할 수 있습니다",
+    "customLength": "{{min}}~{{max}}자로 입력하세요",
+    "preferencesMax": "선호 사항은 최대 {{max}}개입니다 · 하나를 해제하세요",
     "done": "완료",
     "updated": "연락처 업데이트됨 · 모든 곳에 적용",
+    "other": {
+      "saved": "다른 사람이 저장한 값: {{value}}",
+      "savedName": "현재 저장된 이름: {{value}}",
+      "noLastName": "다른 사람이 성을 삭제했습니다",
+      "primary": "다른 사람이 기본으로 설정한 번호: {{value}}"
+    },
+    "conflict": {
+      "changed": "그동안 다른 사람이 이 연락처를 저장했습니다. 다시 불러오면 변경 내용을 가져오고 입력한 내용은 그대로 유지됩니다.",
+      "sinceTry": "연 뒤에 이 연락처가 변경되었습니다. 본인의 이전 저장 때문일 수 있습니다. 다시 불러오면 변경 내용을 가져오고 입력한 내용은 그대로 유지됩니다.",
+      "landed": "이전 저장이 완료되어 있었습니다. 그 뒤에 입력한 내용은 그대로 있으니 완료를 눌러 저장하세요."
+    },
     "preferences": {
       "noCalls": "전화 사절",
       "sundaysOnly": "일요일만",

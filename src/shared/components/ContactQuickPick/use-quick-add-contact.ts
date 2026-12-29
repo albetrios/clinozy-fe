@@ -34,7 +34,7 @@ export function contactValueOfDraft({
   return {
     // The local digits as typed — a part of a number stays a part, for "More details" to finish.
     ...emptyContactValue(name, phone || null),
-    instagram: instagram ? [instagram] : [],
+    instagram: instagram ? [{ handle: instagram }] : [],
   };
 }
 
