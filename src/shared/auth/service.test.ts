@@ -344,6 +344,14 @@ describe('auth/service', () => {
       expect(told).toHaveBeenCalledTimes(1);
     });
 
+    it('signs nobody in again: the page being left refreshes no token', async () => {
+      forceLogout();
+      fetchMock.mockClear();
+      await expect(refreshAccessToken()).rejects.toThrow('Signed out');
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(getAccessToken()).toBeNull();
+    });
+
     it('asks for the login page again when Back or Stop cancelled its load', () => {
       forceLogout();
       window.location.href = 'cancelled';
@@ -960,6 +968,7 @@ describe('auth/service', () => {
 
     beforeEach(() => {
       forceLogout();
+      window.dispatchEvent(new Event('pagehide'));
       fetchMeContextMock.mockReset().mockResolvedValue(SAMPLE_CTX);
       setQueryDataMock.mockClear();
       window.location.pathname = '/login';

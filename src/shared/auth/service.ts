@@ -497,6 +497,9 @@ export async function awaitAuthBootstrap(): Promise<void> {
 const authBase = () => `${platformConfig.apiBaseUrl}${API_BASE_PATH}`;
 
 export async function refreshAccessToken(): Promise<void> {
+  // The page being left still polls, and the cookie lives on while the revoke is unanswered: a
+  // refresh now would sign the hidden page in again.
+  if (isLeavingForLogin) throw new RefreshRejectedError('Signed out', undefined);
   if (tokenRefreshPromise) return tokenRefreshPromise;
   const generation = authGeneration;
   const pending = runExclusiveRefresh({ generation, tokenWhenAsked: getAccessToken() })
