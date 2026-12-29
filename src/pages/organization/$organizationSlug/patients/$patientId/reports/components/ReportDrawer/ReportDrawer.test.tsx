@@ -102,7 +102,7 @@ describe('Upload report (KICKOFF §6.6; S:42)', () => {
     expect(createPatientReport).not.toHaveBeenCalled();
   });
 
-  it('uploads a scan with its note — "Report uploaded" — and queues its file', async () => {
+  it('saves a scan with its note — "Report saved" — and queues its file', async () => {
     const { user, drawer, router } = await openUpload();
     await user.click(within(drawer).getByTestId('report-drawer-type-scan'));
     await user.type(within(drawer).getByTestId('report-drawer-name'), 'Chest X-ray');
@@ -115,8 +115,9 @@ describe('Upload report (KICKOFF §6.6; S:42)', () => {
     );
     await user.click(within(drawer).getByTestId('report-drawer-save'));
     await waitFor(() =>
-      expect(notifyMock.success).toHaveBeenCalledWith('Report uploaded'),
+      expect(notifyMock.success).toHaveBeenCalledWith('Report saved', expect.anything()),
     );
+    expect(notifyMock.success).toHaveBeenCalledOnce();
     await waitFor(() => expect(router.state.location.pathname).toBe(reportsUrl()));
     expect(createPatientReport).toHaveBeenCalledWith({
       patientId: 'pat_priya0000000000000000',

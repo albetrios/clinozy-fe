@@ -170,7 +170,7 @@ describe('usePatientSave — the patient drawer’s write', () => {
       });
       expect(uploads.enqueue).not.toHaveBeenCalled();
       expect(onDone).toHaveBeenCalledWith(
-        { kind: 'created', patient: created, filed: 0 },
+        { kind: 'created', patient: created, uploading: 0 },
         false,
       );
     });
@@ -211,7 +211,7 @@ describe('usePatientSave — the patient drawer’s write', () => {
         onUploaded: expect.any(Function),
       });
       expect(onDone).toHaveBeenCalledWith(
-        { kind: 'created', patient: created, filed: 2 },
+        { kind: 'created', patient: created, uploading: 2 },
         false,
       );
 

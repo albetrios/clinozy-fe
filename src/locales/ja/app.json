@@ -353,7 +353,7 @@
     "openFile": "ファイルを開く",
     "saved": "{{name}} を保存しました",
     "registered": "{{name}} を患者 {{id}} として登録しました",
-    "registeredPhotos_other": "{{name}} を患者 {{id}} として登録しました · 写真 {{count}} 枚を保存",
+    "registeredPhotos_other": "{{name}} を患者 {{id}} として登録しました · 写真 {{count}} 枚をアップロード中",
     "duplicate": "{{name}} と同じ携帯番号 · {{id}}",
     "useExisting": "既存の患者を使う",
     "summaryEmpty": "新規患者",

@@ -221,7 +221,9 @@ describe('useUploadQueueStore', () => {
     upload(0).succeed('organization-files/org_a/a.jpg');
     await flush();
 
-    expect(onUploaded).toHaveBeenCalledWith('organization-files/org_a/a.jpg', file);
+    expect(onUploaded).toHaveBeenCalledWith('organization-files/org_a/a.jpg', file, [
+      'organization-files/org_a/a.jpg',
+    ]);
     // A success that outruns the work is the bug (house rule 3): still attaching.
     expect(row('a.jpg').status).toBe('attaching');
 
@@ -270,8 +272,65 @@ describe('useUploadQueueStore', () => {
     expect(onUploaded).toHaveBeenLastCalledWith(
       'organization-files/org_a/a.jpg',
       expect.any(File),
+      ['organization-files/org_a/a.jpg'],
     );
     expect(row('a.jpg').status).toBe('done');
+  });
+
+  it('hands each file the batch’s keys so far in picked order, and settles once a rest', async () => {
+    const order: (readonly string[])[] = [];
+    const onSettled = vi.fn();
+    useUploadQueueStore.getState().add(
+      [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')],
+      {
+        onUploaded: (_key, _file, pickedOrder) => void order.push(pickedOrder),
+        onSettled,
+      },
+      'org_a',
+    );
+    upload(2).succeed('c');
+    await flush();
+    upload(0).fail(new Error('boom'));
+    await flush();
+    expect(onSettled).not.toHaveBeenCalled();
+    upload(1).succeed('b');
+    await flush();
+    expect(onSettled.mock.calls).toEqual([
+      [{ total: 3, uploaded: 2, failed: 1, removed: 0 }],
+    ]);
+
+    useUploadQueueStore.getState().retry(row('a.jpg').id);
+    upload(3).succeed('a');
+    await flush();
+    expect(order).toEqual([['c'], ['b', 'c'], ['a', 'b', 'c']]);
+    expect(onSettled).toHaveBeenCalledTimes(2);
+    expect(onSettled).toHaveBeenLastCalledWith({
+      total: 3,
+      uploaded: 3,
+      failed: 0,
+      removed: 0,
+    });
+  });
+
+  it('counts a removed file, and never settles a batch that was dropped', async () => {
+    const onSettled = vi.fn();
+    const target = { onUploaded: vi.fn(), onSettled };
+    const { add, dismiss, clear } = useUploadQueueStore.getState();
+    add([photo('a.jpg'), photo('b.jpg')], target, 'org_a');
+    upload(0).fail(new Error('boom'));
+    await flush();
+    dismiss(row('a.jpg').id);
+    upload(1).succeed('b');
+    await flush();
+    expect(onSettled.mock.calls).toEqual([
+      [{ total: 2, uploaded: 1, failed: 0, removed: 1 }],
+    ]);
+
+    add([photo('c.jpg')], target, 'org_a');
+    clear();
+    upload(2).fail(new Error('aborted'));
+    await flush();
+    expect(onSettled).toHaveBeenCalledOnce();
   });
 
   it('treats a second Retry press as the same press (single-flight)', async () => {

@@ -38,14 +38,38 @@ export interface UploadRow {
   failedStep: UploadStep | null;
 }
 
-/** What happens to each file once storage has confirmed it. */
+/** How a batch — the files handed over together — stands once none of them is moving. */
+export interface UploadBatchOutcome {
+  /** Files queued with the batch. */
+  total: number;
+  /** Files uploaded and attached. */
+  uploaded: number;
+  /** Files that stopped and wait in the tray for Retry. */
+  failed: number;
+  /** Failed files the user removed from the tray. */
+  removed: number;
+}
+
+/** What happens to each file once storage has confirmed it, and to the batch once it stops. */
 export interface UploadTarget {
   /**
    * Attach the confirmed key — to a patient's photos, a report, a bill. The row reads done
    * only once this settles; a throw or rejection fails the row at the attach step, and Retry
    * calls this again with the same key instead of uploading the bytes a second time.
+   * Files land in any order: `pickedOrder` is the batch's confirmed keys so far, this one
+   * among them, in the order the files were picked — a record's list is kept in it.
    */
-  onUploaded: (key: string, file: File) => void | Promise<void>;
+  onUploaded: (
+    key: string,
+    file: File,
+    pickedOrder: readonly string[],
+  ) => void | Promise<void>;
+  /**
+   * The batch came to rest: every file is attached, failed or removed. Runs once each time
+   * that happens — again after a Retry — and never for a batch dropped by a workspace switch
+   * or a sign-out.
+   */
+  onSettled?: (outcome: UploadBatchOutcome) => void;
 }
 
 interface UploadQueueState {
@@ -73,9 +97,23 @@ interface UploadQueueState {
   clear: () => void;
 }
 
+/** The files of one `add`: what they share, and how far they got. */
+interface UploadBatch {
+  target: UploadTarget;
+  /** Each file's confirmed key at its picked place; `null` until storage confirms it. */
+  keys: (string | null)[];
+  /** Files queued, uploading or attaching. */
+  pending: number;
+  uploaded: number;
+  failed: number;
+  removed: number;
+}
+
 interface UploadJob {
   file: File;
-  target: UploadTarget;
+  batch: UploadBatch;
+  /** The file's place among the files picked with it. */
+  place: number;
   organizationId: string | undefined;
   /** Set once storage confirms, so a retry after a failed attach reuses it. */
   key: string | null;
@@ -134,10 +172,34 @@ function pump(): void {
   }
 }
 
-/** Record how a row ended and let the next queued row take its slot. */
-function settle(id: string, patch: Partial<UploadRow>): void {
+/**
+ * Record how a row ended, let the next queued row take its slot, and tell the batch's caller
+ * once its last moving file stopped. A job dropped meanwhile counts for nothing.
+ */
+function settle(
+  id: string,
+  job: UploadJob,
+  patch: Partial<UploadRow> & { status: 'done' | 'failed' },
+): void {
+  const live = jobs.get(id) === job;
   patchRow(id, patch);
   pump();
+  if (!live) return;
+  const { batch } = job;
+  batch.pending -= 1;
+  if (patch.status === 'done') {
+    batch.uploaded += 1;
+    scheduleLeave(id);
+  } else {
+    batch.failed += 1;
+  }
+  if (batch.pending > 0) return;
+  batch.target.onSettled?.({
+    total: batch.keys.length,
+    uploaded: batch.uploaded,
+    failed: batch.failed,
+    removed: batch.removed,
+  });
 }
 
 function reportProgress(id: string, fraction: number): void {
@@ -170,9 +232,10 @@ async function storeBytes(id: string, job: UploadJob): Promise<string | null> {
       signal: job.cancel.signal,
     });
     job.key = key;
+    job.batch.keys[job.place] = key;
     return key;
   } catch {
-    settle(id, { status: 'failed', failedStep: 'upload' });
+    settle(id, job, { status: 'failed', failedStep: 'upload' });
     return null;
   }
 }
@@ -193,13 +256,13 @@ async function runRow(id: string): Promise<void> {
   if (key === null || jobs.get(id) !== job) return;
   patchRow(id, { status: 'attaching', progress: 99, failedStep: null });
   try {
-    await job.target.onUploaded(key, job.file);
+    const pickedOrder = job.batch.keys.filter((confirmed) => confirmed !== null);
+    await job.batch.target.onUploaded(key, job.file, pickedOrder);
   } catch {
-    settle(id, { status: 'failed', failedStep: 'attach' });
+    settle(id, job, { status: 'failed', failedStep: 'attach' });
     return;
   }
-  settle(id, { status: 'done', progress: 100 });
-  scheduleLeave(id);
+  settle(id, job, { status: 'done', progress: 100 });
 }
 
 /**
@@ -221,12 +284,21 @@ export const useUploadQueueStore = create<UploadQueueState>((set, get) => ({
   collapsed: false,
   add: (files, target, organizationId) => {
     if (files.length === 0) return;
-    const added = files.map((file): UploadRow => {
+    const batch: UploadBatch = {
+      target,
+      keys: files.map(() => null),
+      pending: files.length,
+      uploaded: 0,
+      failed: 0,
+      removed: 0,
+    };
+    const added = files.map((file, place): UploadRow => {
       sequence += 1;
       const id = `upload-${sequence}`;
       jobs.set(id, {
         file,
-        target,
+        batch,
+        place,
         organizationId,
         key: null,
         cancel: new AbortController(),
@@ -249,6 +321,8 @@ export const useUploadQueueStore = create<UploadQueueState>((set, get) => ({
     const job = jobs.get(id);
     // A retry while the row is already queued or moving is the same press twice: ignore it.
     if (row?.status !== 'failed' || !job) return;
+    job.batch.failed -= 1;
+    job.batch.pending += 1;
     patchRow(id, {
       status: 'queued',
       progress: job.key === null ? 0 : 99,
@@ -258,6 +332,11 @@ export const useUploadQueueStore = create<UploadQueueState>((set, get) => ({
   },
   dismiss: (id) => {
     if (get().rows.find((row) => row.id === id)?.status !== 'failed') return;
+    const batch = jobs.get(id)?.batch;
+    if (batch) {
+      batch.failed -= 1;
+      batch.removed += 1;
+    }
     removeRow(id, { departed: false });
   },
   setCollapsed: (collapsed) => set({ collapsed }),

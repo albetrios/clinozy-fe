@@ -50,8 +50,8 @@ export interface PatientReportCreateVars {
 }
 
 /**
- * Upload report: the record; the reports refresh. The drawer queues its files — each attached
- * as the upload tray confirms it — and raises "Report uploaded".
+ * Upload report: the record; the reports refresh. The drawer raises "Report saved" and queues its
+ * files — each attached as the upload tray confirms it, "Report uploaded" once all are in.
  */
 export function useCreatePatientReport(
   options: CrudMutationOptions<PatientReport, PatientReportCreateVars> = {},

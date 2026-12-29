@@ -124,7 +124,8 @@ interface SendBills {
 
 /**
  * Who may save here: `payment:create` for a new payment, `payment:update` (and `payment:delete`
- * for its Delete) for an entry.
+ * for its Delete) for an entry. A photo is filed by a change of the saved entry, a new one's
+ * too, so the upload needs `payment:update`.
  */
 function useDrawerAccess(props: SendPaymentDrawerProps) {
   const access = usePaymentAccess();
@@ -132,7 +133,11 @@ function useDrawerAccess(props: SendPaymentDrawerProps) {
   const readOnly =
     (props.mode === 'edit' && props.readOnly === true) ||
     (access.resolved && !(editing ? access.canEdit : access.canCreate));
-  return { readOnly, canDelete: editing && !readOnly && access.canDelete };
+  return {
+    readOnly,
+    canDelete: editing && !readOnly && access.canDelete,
+    canAttach: access.canEdit,
+  };
 }
 
 /** The Quick fill chips of a new payment: each presets category, payee, amount and mode. */
@@ -300,8 +305,8 @@ function useFileAttachments() {
     enqueue(
       files.map((picked) => picked.file),
       {
-        onUploaded: async (key) => {
-          await attachPaymentFile({ paymentId, key });
+        onUploaded: async (key, _file, pickedOrder) => {
+          await attachPaymentFile({ paymentId, key, pickedOrder });
           queryClient
             .invalidateQueries({ queryKey: paymentQueryKeys.all })
             .catch(() => undefined);
@@ -421,6 +426,7 @@ function stepBodies({
   readOnly,
   today,
   editing,
+  canAttach,
   files,
   onFiles,
 }: {
@@ -431,6 +437,7 @@ function stepBodies({
   readOnly: boolean;
   today: string;
   editing: boolean;
+  canAttach: boolean;
   files: readonly PickedFile[];
   onFiles: (files: PickedFile[]) => void;
 }): Record<SendStepId, ReactNode> {
@@ -464,6 +471,7 @@ function stepBodies({
           {...fieldsProps}
           today={today}
           dateLocked={editing}
+          canAttach={canAttach}
           files={files}
           onFiles={onFiles}
         />
@@ -492,7 +500,7 @@ function SendSession({
   const { t: tApp } = useTranslation(APP_NS);
   const idPrefix = `send-${useId().replace(/:/g, '')}`;
   const [today] = useState(() => appToday());
-  const { readOnly: noWrite, canDelete } = useDrawerAccess(props);
+  const { readOnly: noWrite, canDelete, canAttach } = useDrawerAccess(props);
   const [dayClosed, setDayClosed] = useState(false);
   const readOnly = noWrite || dayClosed;
 
@@ -535,6 +543,7 @@ function SendSession({
       readOnly,
       today,
       editing: record !== null,
+      canAttach,
       files,
       onFiles: setFiles,
     }),
