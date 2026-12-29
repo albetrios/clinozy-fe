@@ -19,6 +19,9 @@ Started 2026-12-29.
 
 ## Review
 
+A later review of clinozy-be's `record_saved` changed one reading here: a task the server closed and a member answered
+shows the member's answer (clinozy-be UA17), and "Booked a visit" for a visit booked before says its record is saved.
+
 One adversarial review: one major (UW12) and three minors (UW13, UW14, a kept note Today erased), all fixed with tests.
 
 ## Summary
