@@ -204,7 +204,7 @@ function useGstColumn(
   return {
     id: 'gst',
     header: t(F.gst),
-    track: isAllInside ? '84px' : '108px',
+    track: isAllInside ? '88px' : '108px',
     cell: (row) => (
       <PhoneCaption label={row.label}>
         {row.row.unexpected ? (

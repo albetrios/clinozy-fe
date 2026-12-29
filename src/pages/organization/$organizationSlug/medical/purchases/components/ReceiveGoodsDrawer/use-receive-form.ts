@@ -61,13 +61,13 @@ export function useReceiveForm(opened: PurchaseOrderRow, toastId: string) {
   // a cell the user already touched keeps what they typed.
   useEffect(() => {
     if (!catalogue) return;
-    const prefills = medicineMrpPrefills(form.getValues('lines'), mrpLookup(catalogue));
+    const mrpOf = mrpLookup(catalogue);
+    filled.current = withMedicineMrps(filled.current, mrpOf);
+    const prefills = medicineMrpPrefills(form.getValues('lines'), mrpOf);
     for (const { index, mrp } of prefills) {
       if (form.getFieldState(`lines.${index}.mrp`).isDirty) continue;
       // The cell's own start, not an edit: leaving after it asks nothing.
       form.resetField(`lines.${index}.mrp`, { defaultValue: mrp });
-      const line = filled.current.lines[index];
-      if (line) line.mrp = mrp;
     }
   }, [catalogue, order, form]);
 

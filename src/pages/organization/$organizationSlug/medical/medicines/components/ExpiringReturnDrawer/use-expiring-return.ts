@@ -70,6 +70,10 @@ export function useReturningBatch({
   const queryClient = useQueryClient();
   const organizationId = useOrganizationId();
   const [returning, setReturning] = useState(opened);
+  /** What the form shows by itself: anything else in it was picked or typed. */
+  const [start, setStart] = useState<
+    Pick<ExpiringReturnFormValues, 'supplierId' | 'qty'>
+  >({ supplierId: null, qty: opened.batch.qty });
   const mounted = useRef(true);
   /** Counts the saves sent, so a read asked for before one is dropped. */
   const saves = useRef(0);
@@ -110,8 +114,14 @@ export function useReturningBatch({
         return;
       }
       // The supplier on screen stays, even when another one is the cheapest by now.
-      form.setValue('supplierId', form.getValues('supplierId') ?? shownSupplierId);
-      form.setValue('qty', unitsWithin(form.getValues('qty'), left));
+      const before = form.getValues();
+      const qty = unitsWithin(before.qty, left);
+      form.setValue('supplierId', before.supplierId ?? shownSupplierId);
+      form.setValue('qty', qty);
+      setStart({
+        supplierId: before.supplierId === null ? shownSupplierId : start.supplierId,
+        qty: before.qty === start.qty ? qty : left.qty,
+      });
       setReturning({ medicine: fresh, batch: left });
     } catch (error) {
       if (late()) return;
@@ -129,6 +139,7 @@ export function useReturningBatch({
 
   return {
     returning,
+    start,
     readAgain,
     saveBegins: () => {
       saves.current += 1;

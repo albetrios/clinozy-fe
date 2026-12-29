@@ -1024,6 +1024,66 @@ describe('an order a colleague changed while the form is open (MS9)', () => {
     });
   });
 
+  it('free packs that alone came, and are no longer ordered: asked about, never dropped', async () => {
+    const free = purchaseOrderRow({
+      ...ORDER,
+      lines: ORDER.lines.map((line, index) =>
+        index === 0 ? { ...line, free: 2 } : line,
+      ),
+    });
+    const without = purchaseOrderRow({
+      ...free,
+      updatedAt: CHANGED.updatedAt,
+      lines: free.lines.map((line) => ({ ...line, free: 0 })),
+    });
+    const user = setup();
+    vi.mocked(receivePurchaseOrder).mockRejectedValueOnce(refusal(409, 'record_changed'));
+    vi.mocked(fetchPurchaseOrder).mockResolvedValue(without);
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={free} onClose={vi.fn()} />);
+    const drawer = await screen.findByTestId(D);
+    const cell = (name: string, index = 0) => cells(drawer, name)[index] as HTMLElement;
+    await user.clear(cell('qty'));
+    await user.type(cell('expiry'), '12/38');
+    await user.type(cell('expiry', 1), '01/38');
+    // The free count is typed, so it is the user's own.
+    await user.clear(cell('free'));
+    await user.type(cell('free'), '1');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    pressReload();
+    await waitFor(() => expect(cell('free')).toHaveValue('1'));
+    await waitFor(() => expect(fetchPurchaseOrder).toHaveBeenCalled());
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenLastCalledWith(
+        'More than ordered — add the extra as an unexpected item',
+      ),
+    );
+    expect(receivePurchaseOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('nothing typed: after Reload it still closes at once', async () => {
+    const past = '12/20';
+    const user = setup();
+    const onClose = vi.fn();
+    vi.mocked(receivePurchaseOrder).mockRejectedValueOnce(refusal(409, 'record_changed'));
+    vi.mocked(fetchPurchaseOrder).mockResolvedValue(
+      purchaseOrderRow({ ...ORDER, updatedAt: CHANGED.updatedAt }),
+    );
+    renderMedicalDrawer(<ReceiveGoodsDrawer open order={ORDER} onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    for (const cell of cells(drawer, 'expiry')) await user.type(cell, past);
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await user.click(await screen.findByTestId('past-expiry-save'));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    pressReload();
+    await waitFor(() => expect(fetchPurchaseOrder).toHaveBeenCalled());
+    // Typed expiries cleared again: as the new order filled it, MRPs included.
+    for (const cell of cells(drawer, 'expiry')) await user.clear(cell);
+    await user.click(within(drawer).getByTestId(`${D}-dismiss`));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
   it('changed once more: refused once more, and Reload works again', async () => {
     const { user, drawer } = await openRefused();
     const second = purchaseOrderRow({

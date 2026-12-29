@@ -191,6 +191,7 @@ export function pickedMedicineOf(
     suggested: cost === undefined ? null : { cost, rate },
   };
 }
+
 /** A ticked line: an ordered one, or an unexpected one with its medicine picked. */
 const isTicked = (line: ReceiveLineValues) =>
   line.arrived && (!line.unexpected || line.medicineId !== null);
@@ -405,7 +406,8 @@ function earlierPlaces(
 
 /**
  * The open form over the order read again ("Reload"), keeping what was typed: the batch and expiry
- * of every line still on the order; its counts (never above the new ordered ones), MRP and tick
+ * of every line still on the order; its counts (one above the new
+ * order stays, for the save to ask about — {@link overOrderedLines}), MRP and tick
  * only where the user changed them; the unexpected lines; the note once changed. The rest is the
  * new order's. An unexpected line's GST is inside or on top as the new order has it, and its
  * percent the new ordered line's unless another was picked: when that moved, a rate filled in and
@@ -432,8 +434,8 @@ export function reloadedForm(
     ) => (typed[key] === was[key] ? line[key] : typed[key]);
     return {
       ...line,
-      received: Math.min(kept('received'), line.qty),
-      receivedFree: Math.min(kept('receivedFree'), line.free),
+      received: kept('received'),
+      receivedFree: kept('receivedFree'),
       mrp: kept('mrp'),
       arrived: kept('arrived'),
       batchNo: typed.batchNo,

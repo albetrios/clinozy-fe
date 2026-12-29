@@ -7,6 +7,7 @@ import { typedMedicineKey } from '../PurchaseOrderDrawer/purchase-order-form.ts'
 import {
   emptyUnexpectedLine,
   orderGstInclusive,
+  overOrderedLines,
   pickedMedicineOf,
   receiveFormOf,
   type ReceiveFormValues,
@@ -228,7 +229,7 @@ describe('reloadedForm — the order read again under what was typed (MS9)', () 
     });
   });
 
-  it('keeps the counts, MRP and tick the user changed, a count never above the new order', () => {
+  it('keeps the counts, MRP and tick the user changed, a count above the new order for the save to ask about', () => {
     const filled = receiveFormOf(orderOf([{ qty: 10, free: 4, mrp: 300 }]));
     const current = typedOver(filled, [
       { received: 7, receivedFree: 3, mrp: 31_000, arrived: false },
@@ -242,7 +243,9 @@ describe('reloadedForm — the order read again under what was typed (MS9)', () 
       mrp: 31_000,
       arrived: false,
     });
-    expect(against(5, 1)).toMatchObject({ received: 5, receivedFree: 1 });
+    const less = against(5, 0);
+    expect(less).toMatchObject({ received: 7, receivedFree: 3 });
+    expect(overOrderedLines(less ? [{ ...less, arrived: true }] : [])).toEqual([0]);
   });
 
   it('does not take the MRP a medicine filled in for one the user typed', () => {

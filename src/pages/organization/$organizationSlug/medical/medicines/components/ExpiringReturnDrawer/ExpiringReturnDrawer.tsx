@@ -281,11 +281,13 @@ function ExpiringSession({
   const suppliers = returnSuppliers(medicine, catalogue.data ?? []);
   const supplier = chosenSupplier(suppliers, batch, values.supplierId);
   const quote = returnQuote(source.returning, supplier, values);
-  const suggested = chosenSupplier(suppliers, batch, null);
+  const { start } = source;
+  const startSupplierId =
+    start.supplierId ?? chosenSupplier(suppliers, batch, null)?.id ?? null;
   const dirty =
-    values.qty !== batch.qty ||
-    values.packPrice !== '' ||
-    (values.supplierId !== null && values.supplierId !== suggested?.id);
+    values.qty !== start.qty ||
+    (quote.asksPrice && values.packPrice !== '') ||
+    (values.supplierId !== null && values.supplierId !== startSupplierId);
   const { saveState, save } = useExpiringReturnSave({
     form,
     source,

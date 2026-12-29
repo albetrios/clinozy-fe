@@ -644,6 +644,29 @@ describe('a save that is refused', () => {
     });
   });
 
+  it('nothing typed: after Reload it still closes at once', async () => {
+    vi.mocked(createSupplierCredit).mockRejectedValueOnce(staleRefusal());
+    const both = (akshar: number, qty: number) =>
+      fivePacks({
+        batchRate: null,
+        qty,
+        prices: [
+          AKSHAR_AT(akshar),
+          { supplierId: KR_ID, supplierName: 'K R Medical Agency', rate: 220 },
+        ],
+      });
+    // Another supplier is the cheapest by now, and the batch has grown.
+    vi.mocked(fetchMedicine).mockResolvedValue(both(250, 8));
+    const { user, drawer, part, save, onClose } = await openDrawer(both(200, 5));
+    await save();
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    await pressToastAction(notifyMock.error);
+    await waitFor(() => expect(drawer).toHaveTextContent('of 8'));
+    expect(part('qty')).toHaveValue('5');
+    await user.click(part('dismiss'));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
   it('Reload keeps a typed price', async () => {
     const bare = fivePacks({ batchRate: null, batchSupplierId: ANKUR_ID });
     vi.mocked(createSupplierCredit).mockRejectedValueOnce(staleRefusal());
