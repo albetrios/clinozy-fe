@@ -8,7 +8,10 @@ import {
   WhatsAppMark,
 } from '@/shared/icons/index.ts';
 
-import type { ContactPreferencePreset } from './contact-editor-value.ts';
+import type {
+  ContactPreferencePreset,
+  CustomPreferenceProblem,
+} from './contact-editor-value.ts';
 
 /**
  * The contact editor's copy (`leads.md:439–443`) lives in the shared `app`
@@ -69,7 +72,14 @@ export const CONTACT_EDITOR_KEYS = {
   custom: 'contactEditor.custom',
   customPlaceholder: 'contactEditor.customPlaceholder',
   customAria: 'contactEditor.customAria',
-  preferencesMax: 'contactEditor.preferencesMax',
+  /** Why typed words, or one more choice, are refused — under the box. */
+  preferenceProblems: {
+    characters: 'contactEditor.customCharacters',
+    /** "Use <min> to <max> characters". */
+    length: 'contactEditor.customLength',
+    /** "At most <max> preferences · remove one". */
+    max: 'contactEditor.preferencesMax',
+  } satisfies Record<CustomPreferenceProblem, string>,
   /** What stops Done, under its field — the quick add's own words for the same rules. */
   problems: {
     firstName: 'contactPick.quickAdd.addName',

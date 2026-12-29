@@ -1046,6 +1046,8 @@
     "custom": "+ Personalizzata",
     "customPlaceholder": "Scrivi una preferenza",
     "customAria": "Preferenza personalizzata",
+    "customCharacters": "Usa solo lettere inglesi, numeri e spazi",
+    "customLength": "Usa da {{min}} a {{max}} caratteri",
     "preferencesMax": "Al massimo {{max}} preferenze · rimuovine una",
     "done": "Fatto",
     "updated": "Contatto aggiornato · vale ovunque",

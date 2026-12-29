@@ -1033,6 +1033,8 @@
     "custom": "+ Eigene",
     "customPlaceholder": "Präferenz eingeben",
     "customAria": "Eigene Präferenz",
+    "customCharacters": "Nur englische Buchstaben, Ziffern und Leerzeichen verwenden",
+    "customLength": "{{min}} bis {{max}} Zeichen verwenden",
     "preferencesMax": "Höchstens {{max}} Präferenzen · entfernen Sie eine",
     "done": "Fertig",
     "updated": "Kontakt aktualisiert · gilt überall",

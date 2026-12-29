@@ -1020,6 +1020,8 @@
     "custom": "+ 직접 입력",
     "customPlaceholder": "선호 사항 입력",
     "customAria": "직접 입력한 선호 사항",
+    "customCharacters": "영문자, 숫자, 공백만 사용할 수 있습니다",
+    "customLength": "{{min}}~{{max}}자로 입력하세요",
     "preferencesMax": "선호 사항은 최대 {{max}}개입니다 · 하나를 해제하세요",
     "done": "완료",
     "updated": "연락처 업데이트됨 · 모든 곳에 적용",

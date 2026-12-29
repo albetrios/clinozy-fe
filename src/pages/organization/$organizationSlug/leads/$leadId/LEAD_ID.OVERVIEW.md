@@ -20,7 +20,8 @@ the form open with the typing (`use-contact-save.ts`). After `409 record_changed
 colleague's changes into the typing: a field changed here stays, every other takes theirs, and the
 numbers, handles and preferences keep both sides' additions and removals. Done stops on a missing first name, a number that is not a full mobile and a list past
 its most, marking each; a saved number the field cannot type (a landline) stays as saved until its
-row is edited. The chat beside it is the person's stream.
+row is edited. "+ Custom" keeps a preference whole — English letters, numbers and spaces, 2 to 40
+characters — or refuses it with the reason, the words still in the box. The chat beside it is the person's stream.
 
 ## Files
 

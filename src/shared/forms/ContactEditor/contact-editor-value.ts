@@ -51,8 +51,9 @@ export const CONTACT_NAME_MAX = 60;
 /** A handle's longest form (`leads.md:99`). */
 export const CONTACT_HANDLE_MAX = 30;
 
-/** A custom preference's longest form, typed (`leads.md:101`; the tag keeps 40). */
-export const CONTACT_PREFERENCE_MAX = 40;
+/** A custom preference's shortest and longest form, typed (`leads.md:101`). */
+const CONTACT_PREFERENCE_MIN = 2;
+const CONTACT_PREFERENCE_MAX = 40;
 
 export { CONTACT_REACH_MAX };
 
@@ -131,30 +132,54 @@ export function withPrimaryPhone(
   return [picked, ...phones.filter((_, at) => at !== index)];
 }
 
+/** Why typed words are no preference: a sign the tag cannot hold, their length, or no room left. */
+export type CustomPreferenceProblem = 'characters' | 'length' | 'max';
+
+/** The limits a refusal names: how many preferences, else how long one may be. */
+export const preferenceLimits = (problem: CustomPreferenceProblem) => ({
+  min: CONTACT_PREFERENCE_MIN,
+  max: problem === 'max' ? CONTACT_PREFERENCE_TAGS_MAX : CONTACT_PREFERENCE_MAX,
+});
+
+/** What a preference is typed in: English letters, numbers and spaces. */
+const PREFERENCE_WORDS = /^[A-Za-z0-9 ]+$/;
+
+/** The one ready-made choice whose English words are not its tag's own ("After 6 pm"). */
+const PRESET_BY_WORDS: Readonly<Record<string, ContactPreferencePreset>> = {
+  after_6_pm: 'after_six_pm',
+};
+
 /**
- * The preferences after "+ Custom" (`leads.md:101`): the typed words as a tag — lowercase, `_`
- * between words, a letter first — added unless already there or the twelve are taken.
+ * The preferences after "+ Custom" (`leads.md:101`; bug 15): the typed words whole, as a tag —
+ * lowercase, `_` between words — or the list as it was and why they are refused; nothing typed is
+ * ever cut or left out. Words that name a ready-made choice, in English or as `presetLabels` shows
+ * it, select that one; a preference already there is not added again.
  */
-export function withCustomPreference(
-  preferences: readonly string[],
-  typed: string,
-): string[] {
-  const tag = typed
-    .trim()
-    .slice(0, CONTACT_PREFERENCE_MAX)
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-    .join('_')
-    .replace(/^[^a-z]+/, '');
-  if (
-    !CONTACT_PREFERENCE_TAG_PATTERN.test(tag) ||
-    preferences.includes(tag) ||
-    preferences.length >= CONTACT_PREFERENCE_TAGS_MAX
-  ) {
-    return [...preferences];
+export function withCustomPreference({
+  preferences,
+  typed,
+  presetLabels,
+}: {
+  preferences: readonly string[];
+  typed: string;
+  presetLabels: Partial<Record<ContactPreferencePreset, string>>;
+}): { preferences: string[]; problem: CustomPreferenceProblem | null } {
+  const kept = [...preferences];
+  const refused = (problem: CustomPreferenceProblem) => ({ preferences: kept, problem });
+  const words = typed.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (words === '') return { preferences: kept, problem: null };
+  let tag: string | undefined = CONTACT_PREFERENCE_PRESETS.find(
+    (preset) => presetLabels[preset]?.toLowerCase() === words,
+  );
+  if (!tag) {
+    if (!PREFERENCE_WORDS.test(words)) return refused('characters');
+    const typedTag = words.replaceAll(' ', '_');
+    if (!CONTACT_PREFERENCE_TAG_PATTERN.test(typedTag)) return refused('length');
+    tag = PRESET_BY_WORDS[typedTag] ?? typedTag;
   }
-  return [...preferences, tag];
+  if (kept.includes(tag)) return { preferences: kept, problem: null };
+  if (kept.length >= CONTACT_PREFERENCE_TAGS_MAX) return refused('max');
+  return { preferences: [...kept, tag], problem: null };
 }
 
 /**

@@ -23,7 +23,7 @@ export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
 
 /**
  * The known preference tags, in the chips' order — the design's twelve presets as clinozy-be
- * stores them; any other tag is a custom one (`^[a-z][a-z0-9_]{1,39}$`).
+ * stores them; any other tag is a custom one ({@link CONTACT_PREFERENCE_TAG_PATTERN}).
  */
 export const CONTACT_PREFERENCE_TAGS = [
   'no_calls',
@@ -48,8 +48,8 @@ export const CONTACT_PREFERENCE_TAGS_MAX = 12;
 /** The numbers, and the Instagram handles, a contact keeps. */
 export const CONTACT_REACH_MAX = 5;
 
-/** A tag's shape: lowercase, digits and `_`, 2–40 characters, a letter first. */
-export const CONTACT_PREFERENCE_TAG_PATTERN = /^[a-z][a-z0-9_]{1,39}$/;
+/** A tag's shape: lowercase, digits and `_`, 2–40 characters, a letter or a digit first. */
+export const CONTACT_PREFERENCE_TAG_PATTERN = /^[a-z0-9][a-z0-9_]{1,39}$/;
 
 // ── The wire ──
 

@@ -246,6 +246,120 @@ describe('ContactEditor', () => {
     ]);
   });
 
+  describe('a preference typed in the box (bug 15)', () => {
+    const CHARACTERS = 'Use English letters, numbers and spaces only';
+    /** The preferences step with `text` typed in the box. */
+    async function typePreference(text: string, props: Partial<ContactEditorProps> = {}) {
+      const user = userEvent.setup();
+      renderWithProviders(<Harness {...props} />);
+      await user.click(
+        await screen.findByTestId('contact-editor-step-preferences-trigger'),
+      );
+      await user.click(screen.getByTestId('contact-editor-custom'));
+      await user.click(box());
+      await user.paste(text);
+      return user;
+    }
+    const box = () => screen.getByTestId('contact-editor-custom-input');
+    const press = (user: ReturnType<typeof userEvent.setup>, part: string) =>
+      user.click(screen.getByTestId(`contact-editor-${part}`));
+
+    it('keeps "10 to 11 am only" whole, added by Done itself', async () => {
+      const user = await typePreference('10 to 11 am only');
+      await user.keyboard('{Control>}{Enter}{/Control}');
+      expect(kept()?.preferences).toEqual([...RHEA.preferences, '10_to_11_am_only']);
+    });
+
+    it.each([
+      ['दोपहर के बाद', CHARACTERS],
+      ['10:30 only', CHARACTERS],
+      ['x', 'Use 2 to 40 characters'],
+      ['x'.repeat(41), 'Use 2 to 40 characters'],
+    ])('refuses "%s" with a message, whole in the box', async (text, message) => {
+      const user = await typePreference(text);
+      await user.keyboard('{Enter}');
+      expect(box()).toHaveValue(text);
+      expect(box()).toBeInvalid();
+      expect(box()).toHaveAccessibleDescription(message);
+      await user.type(box(), 'a');
+      expect(box()).toBeValid();
+    });
+
+    it('stops Done on refused words, opening their step again; corrected, they are kept', async () => {
+      const user = await typePreference('10:30');
+      // Folded away, the words and what is wrong with them stay.
+      await press(user, 'step-identity-trigger');
+      expect(screen.queryByTestId('contact-editor-custom-input')).toBeNull();
+      expect(screen.getByTestId('contact-editor-step-preferences')).toHaveTextContent(
+        CHARACTERS,
+      );
+      await press(user, 'done');
+      expect(kept()).toBeNull();
+      await waitFor(() => expect(box()).toHaveFocus());
+      expect(box()).toHaveValue('10:30');
+      expect(box()).toHaveAccessibleDescription(CHARACTERS);
+
+      await user.clear(box());
+      await user.type(box(), '10 30 only');
+      await press(user, 'done');
+      expect(kept()?.preferences).toContain('10_30_only');
+    });
+
+    it('asks before words still in the box are thrown away', async () => {
+      const onClose = vi.fn();
+      const user = await typePreference('10:30', { onClose });
+      await press(user, 'close');
+      await screen.findByTestId('confirm-dialog');
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('refuses a thirteenth preference, typed or picked, and drops none', async () => {
+      const MAX = 'At most 12 preferences · remove one';
+      const preferences = Array.from({ length: 12 }, (_, at) => `tag_${at}`);
+      const user = await typePreference('one more', { value: { ...RHEA, preferences } });
+      await user.keyboard('{Enter}');
+      expect(box()).toHaveValue('one more');
+      expect(box()).toHaveAccessibleDescription(MAX);
+      await press(user, 'preferences-tag_0');
+      expect(screen.queryByText(MAX)).toBeNull();
+      // Its place is free again: Done adds the words.
+      await press(user, 'done');
+      expect(kept()?.preferences).toEqual([...preferences.slice(1), 'one_more']);
+    });
+
+    it('leaves the ready-made choice unpicked past the twelfth, and says why', async () => {
+      const preferences = Array.from({ length: 12 }, (_, at) => `tag_${at}`);
+      const user = await typePreference('', { value: { ...RHEA, preferences } });
+      await press(user, 'preferences-hindi');
+      expect(screen.getByTestId('contact-editor-preferences-hindi')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      expect(screen.getByText('At most 12 preferences · remove one')).toBeInTheDocument();
+      await press(user, 'done');
+      expect(kept()?.preferences).toEqual(preferences);
+    });
+
+    it('selects a ready-made choice typed in its own words', async () => {
+      const user = await typePreference('after 6 pm');
+      await user.keyboard('{Enter}');
+      expect(
+        screen.getByTestId('contact-editor-preferences-after_six_pm'),
+      ).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.queryByTestId('contact-editor-preferences-after_6_pm')).toBeNull();
+    });
+
+    it('Esc leaves only the box, words and message gone', async () => {
+      const user = await typePreference('10:30');
+      await user.keyboard('{Enter}{Escape}');
+      expect(screen.queryByTestId('contact-editor-custom-input')).toBeNull();
+      expect(screen.queryByText(CHARACTERS)).toBeNull();
+      expect(screen.getByTestId('contact-editor')).toBeInTheDocument();
+      await press(user, 'done');
+      expect(kept()?.preferences).toEqual(RHEA.preferences);
+    });
+  });
+
   it('leaves the custom field on Esc and keeps the editor open', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Harness />);

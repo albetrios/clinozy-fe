@@ -1033,6 +1033,8 @@
     "custom": "+ अपनी पसंद",
     "customPlaceholder": "पसंद लिखें",
     "customAria": "अपनी पसंद",
+    "customCharacters": "सिर्फ़ अंग्रेज़ी अक्षर, अंक और खाली जगह इस्तेमाल करें",
+    "customLength": "{{min}} से {{max}} अक्षर लिखें",
     "preferencesMax": "ज़्यादा से ज़्यादा {{max}} पसंद · एक हटाएँ",
     "done": "हो गया",
     "updated": "संपर्क अपडेट हुआ · हर जगह लागू",

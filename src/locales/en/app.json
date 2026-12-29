@@ -1033,6 +1033,8 @@
     "custom": "+ Custom",
     "customPlaceholder": "Type a preference",
     "customAria": "Custom preference",
+    "customCharacters": "Use English letters, numbers and spaces only",
+    "customLength": "Use {{min}} to {{max}} characters",
     "preferencesMax": "At most {{max}} preferences · remove one",
     "done": "Done",
     "updated": "Contact updated · applies everywhere",

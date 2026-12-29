@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Contact } from '@/shared/api/app/contacts-contracts.ts';
+import {
+  type Contact,
+  CONTACT_PREFERENCE_TAG_PATTERN,
+} from '@/shared/api/app/contacts-contracts.ts';
 import { EMPTY_CONTACT_PROFILE } from '@/tests/utils/contact-doubles.ts';
 
 import {
@@ -165,36 +168,69 @@ describe('the preferences', () => {
     expect(customPreferenceLabel('prefers_saturdays')).toBe('prefers saturdays');
   });
 
-  it('turns typed words into a lowercase tag, `_` between them, a letter first', () => {
-    expect(withCustomPreference(['no_calls'], '  Prefers Saturdays! ')).toEqual([
+  const LABELS = { after_six_pm: 'After 6 pm', hindi: 'हिंदी', no_calls: 'No calls' };
+  const add = (typed: string, preferences: readonly string[] = []) =>
+    withCustomPreference({ preferences, typed, presetLabels: LABELS });
+
+  it('keeps typed words whole as a tag: English letters, numbers and spaces, a number may come first', () => {
+    expect(add('10 to 11 am only')).toEqual({
+      preferences: ['10_to_11_am_only'],
+      problem: null,
+    });
+    expect(add('  Prefers   Saturdays ', ['no_calls']).preferences).toEqual([
       'no_calls',
       'prefers_saturdays',
     ]);
-    expect(withCustomPreference([], '2 pm only')).toEqual(['pm_only']);
-    expect(withCustomPreference([], 'Call after 5')).toEqual(['call_after_5']);
-    // Typed words that name a preset add the preset's tag.
-    expect(withCustomPreference([], 'No calls')).toEqual(['no_calls']);
+    expect(add('42').preferences).toEqual(['42']);
+    expect(add('x'.repeat(40)).preferences).toEqual(['x'.repeat(40)]);
+    for (const tag of ['10_to_11_am_only', '42', 'x'.repeat(40)]) {
+      expect(tag).toMatch(CONTACT_PREFERENCE_TAG_PATTERN);
+    }
   });
 
-  it('keeps the typed words to 40 characters', () => {
-    const [tag] = withCustomPreference([], 'x'.repeat(50));
-    expect(tag).toHaveLength(40);
+  it('refuses anything else, the list as it was', () => {
+    const kept = ['no_calls'];
+    for (const typed of [
+      'दोपहर के बाद',
+      'બપોર પછી',
+      '10:30 only',
+      'Saturdays!',
+      'call_me',
+    ]) {
+      expect(add(typed, kept), typed).toEqual({
+        preferences: kept,
+        problem: 'characters',
+      });
+    }
+    for (const typed of ['x', 'x'.repeat(41)]) {
+      expect(add(typed, kept), typed).toEqual({ preferences: kept, problem: 'length' });
+    }
+    const twelve = Array.from({ length: 12 }, (_, at) => `tag_${at}`);
+    expect(add('one more', twelve)).toEqual({ preferences: twelve, problem: 'max' });
   });
 
-  it('adds nothing blank, too short, already there or past the twelfth', () => {
-    expect(withCustomPreference([], '   ')).toEqual([]);
-    expect(withCustomPreference([], 'x')).toEqual([]);
-    expect(withCustomPreference([], '42')).toEqual([]);
-    expect(withCustomPreference(['prefers_saturdays'], 'PREFERS saturdays')).toEqual([
+  it('adds nothing twice, and nothing for a blank box', () => {
+    const twelve = Array.from({ length: 12 }, (_, at) => `tag_${at}`);
+    expect(add('Tag 3', twelve)).toEqual({ preferences: twelve, problem: null });
+    expect(add('PREFERS saturdays', ['prefers_saturdays']).preferences).toEqual([
       'prefers_saturdays',
     ]);
-    const twelve = Array.from({ length: 12 }, (_, at) => `tag_${'a'.repeat(at + 1)}`);
-    expect(withCustomPreference(twelve, 'one more')).toEqual(twelve);
+    expect(add('   ', ['no_calls'])).toEqual({
+      preferences: ['no_calls'],
+      problem: null,
+    });
   });
 
-  it('hands back a new list, never the one it was given', () => {
-    const preferences = ['no_calls'];
-    expect(withCustomPreference(preferences, '')).not.toBe(preferences);
+  it('selects a ready-made choice typed in its own words, in the language on screen too', () => {
+    expect(add('no calls').preferences).toEqual(['no_calls']);
+    expect(add('after 6 PM').preferences).toEqual(['after_six_pm']);
+    expect(add('हिंदी').preferences).toEqual(['hindi']);
+    expect(add('after 6 pm', ['after_six_pm']).preferences).toEqual(['after_six_pm']);
+    // English words name it on a page in another language as well.
+    expect(
+      withCustomPreference({ preferences: [], typed: 'After 6 pm', presetLabels: {} })
+        .preferences,
+    ).toEqual(['after_six_pm']);
   });
 });
 

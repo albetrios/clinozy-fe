@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
@@ -36,15 +36,15 @@ import {
 import {
   CONTACT_HANDLE_MAX,
   CONTACT_NAME_MAX,
-  CONTACT_PREFERENCE_MAX,
   CONTACT_PREFERENCE_PRESETS,
   CONTACT_REACH_MAX,
   type ContactEditorValue,
   contactNumberOf,
   type ContactProblems,
   customPreferenceLabel,
+  type CustomPreferenceProblem,
   isPresetPreference,
-  withCustomPreference,
+  preferenceLimits,
   withPrimaryPhone,
 } from './contact-editor-value.ts';
 
@@ -546,24 +546,41 @@ function focusOnMount(node: HTMLInputElement | null) {
   node?.focus();
 }
 
+/** "+ Custom" as the editor holds it, so folding the step or pressing Done finds it. */
+export interface CustomPreferenceBox {
+  /** What is typed; `null` while the box is closed. */
+  text: string | null;
+  /** Why the words — or a thirteenth choice — were refused. */
+  problem: CustomPreferenceProblem | null;
+}
+
 /**
  * Step 2, "Contact preferences" (`leads.md:101`, H:1982): the twelve presets
  * and the custom ones as outline chips, then "+ Custom" — a 28px field ("Type a
- * preference", ≤ 40) that adds a tag on Enter or blur, duplicates ignored, twelve
- * at most; Esc leaves it (the editor's Esc waits while it is open — `adding`).
+ * preference") that adds its words whole on Enter, blur or Done, a preference already
+ * there only once. Words it cannot keep stay in it, with the reason underneath; so does a
+ * thirteenth preference, typed or picked. Esc leaves it (the editor's Esc waits while the
+ * field `boxId` has the focus).
  */
 export function ContactPreferenceFields({
   value,
   onChange,
-  adding,
-  onAddingChange,
+  box,
+  boxId,
+  onBoxChange,
+  onCommit,
   problems,
   testId,
   ...focus
 }: ContactStepProps &
-  ContactStepFocus & { adding: boolean; onAddingChange: (adding: boolean) => void }) {
+  ContactStepFocus & {
+    box: CustomPreferenceBox;
+    boxId: string;
+    onBoxChange: (box: CustomPreferenceBox) => void;
+    /** Adds the words in the box, or says why not. */
+    onCommit: () => void;
+  }) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
-  const [typed, setTyped] = useState('');
   const labelId = useId();
   const rootRef = useProblemFocus(focus);
   const customs = value.preferences.filter(
@@ -579,19 +596,27 @@ export function ContactPreferenceFields({
   const picks = options
     .filter((option) => value.preferences.includes(option.value))
     .map((option) => option.value);
+  const problem = box.problem ?? (problems?.tooManyPreferences ? 'max' : null);
+  const boxProblem = box.text !== null && box.problem !== null;
+  const errorId = `${boxId}-error`;
 
-  const commit = () => {
-    onChange({ ...value, preferences: withCustomPreference(value.preferences, typed) });
-    setTyped('');
-    onAddingChange(false);
+  const pick = (next: string[]) => {
+    const oneMore = next.length > value.preferences.length;
+    if (oneMore && next.length > CONTACT_PREFERENCE_TAGS_MAX) {
+      onBoxChange({ ...box, problem: 'max' });
+      return;
+    }
+    onBoxChange({ ...box, problem: null });
+    onChange({ ...value, preferences: next });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
+    // ⌘ / Ctrl Enter is the drawer's: it presses Done, which adds the words first.
+    const submits = event.ctrlKey || event.metaKey || event.nativeEvent.isComposing;
+    if (event.key === 'Enter' && !submits) {
       event.preventDefault();
-      commit();
+      onCommit();
     } else if (event.key === 'Escape') {
-      setTyped('');
-      onAddingChange(false);
+      onBoxChange({ text: null, problem: null });
     }
   };
 
@@ -607,40 +632,45 @@ export function ContactPreferenceFields({
         options={options}
         value={picks}
         // Kept picks in the chips' order; a custom one dropped is gone.
-        onChange={(next) => onChange({ ...value, preferences: next })}
+        onChange={pick}
         testId={`${testId}-preferences`}
         className="gap-1.25"
         trailing={
-          adding ? (
-            <input
-              ref={focusOnMount}
-              value={typed}
-              maxLength={CONTACT_PREFERENCE_MAX}
-              onChange={(event) => setTyped(event.target.value)}
-              onKeyDown={onKeyDown}
-              onBlur={commit}
-              placeholder={t(K.customPlaceholder)}
-              aria-label={t(K.customAria)}
-              data-testid={`${testId}-custom-input`}
-              data-slot="pill"
-              className="border-foreground bg-card placeholder:text-muted-foreground h-7 w-40 rounded-full border px-2.75 text-xs outline-none"
-            />
-          ) : (
+          box.text === null ? (
             <button
               type="button"
               data-slot="pill"
-              onClick={() => onAddingChange(true)}
+              onClick={() => onBoxChange({ text: '', problem: null })}
               data-testid={`${testId}-custom`}
               className="bg-card text-foreground-soft hover:bg-muted border-disabled h-6 rounded-full border border-dashed px-2.5 text-xs font-medium whitespace-nowrap"
             >
               {t(K.custom)}
             </button>
+          ) : (
+            <input
+              ref={focusOnMount}
+              id={boxId}
+              value={box.text}
+              // No `maxLength`: the browser would cut a longer paste without a word.
+              onChange={(event) =>
+                onBoxChange({ text: event.target.value, problem: null })
+              }
+              onKeyDown={onKeyDown}
+              onBlur={onCommit}
+              placeholder={t(K.customPlaceholder)}
+              aria-label={t(K.customAria)}
+              aria-invalid={boxProblem || undefined}
+              aria-describedby={boxProblem ? errorId : undefined}
+              data-testid={`${testId}-custom-input`}
+              data-slot="pill"
+              className="border-foreground bg-card placeholder:text-muted-foreground aria-invalid:border-destructive h-7 w-40 rounded-full border px-2.75 text-xs outline-none"
+            />
           )
         }
       />
-      {problems?.tooManyPreferences ? (
-        <ProblemLine ofList>
-          {t(K.preferencesMax, { max: CONTACT_PREFERENCE_TAGS_MAX })}
+      {problem ? (
+        <ProblemLine id={errorId} ofList={!boxProblem}>
+          {t(K.preferenceProblems[problem], preferenceLimits(problem))}
         </ProblemLine>
       ) : null}
     </div>

@@ -1,6 +1,7 @@
 import {
   type RefObject,
   useCallback,
+  useId,
   useImperativeHandle,
   useRef,
   useState,
@@ -8,10 +9,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
-import {
-  CONTACT_PREFERENCE_TAGS_MAX,
-  CONTACT_REACH_MAX,
-} from '@/shared/api/app/contacts-contracts.ts';
+import { CONTACT_REACH_MAX } from '@/shared/api/app/contacts-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import {
@@ -56,9 +54,11 @@ import {
   ContactIdentityFields,
   type ContactLinkedNotice,
   ContactPreferenceFields,
+  type CustomPreferenceBox,
 } from './contact-editor-fields.tsx';
 import { joinContactEdits } from './contact-editor-join.ts';
 import {
+  CONTACT_PREFERENCE_PRESETS,
   type ContactEditorValue,
   contactNumberOf,
   type ContactProblems,
@@ -66,6 +66,8 @@ import {
   contactValueName,
   customPreferenceLabel,
   isPresetPreference,
+  preferenceLimits,
+  withCustomPreference,
 } from './contact-editor-value.ts';
 
 const K = CONTACT_EDITOR_KEYS;
@@ -245,6 +247,38 @@ function ContactEditorBand({
   );
 }
 
+/**
+ * "+ Custom", held here rather than in its step: folding the step keeps the words, Done adds them
+ * first and leaving asks about them. `commit` hands back the values with the words added — `null`
+ * when they are refused, and then they stay in the box.
+ */
+function useCustomPreference(
+  draft: ContactEditorValue,
+  change: (next: ContactEditorValue) => void,
+) {
+  const { t } = useTranslation(CONTACT_EDITOR_NS);
+  const [box, setBox] = useState<CustomPreferenceBox>({ text: null, problem: null });
+  const commit = (): ContactEditorValue | null => {
+    if (box.text === null) return draft;
+    const { preferences, problem } = withCustomPreference({
+      preferences: draft.preferences,
+      typed: box.text,
+      presetLabels: Object.fromEntries(
+        CONTACT_PREFERENCE_PRESETS.map((preset) => [preset, t(K.preferences[preset])]),
+      ),
+    });
+    if (problem) {
+      setBox({ ...box, problem });
+      return null;
+    }
+    const next = { ...draft, preferences };
+    change(next);
+    setBox({ text: null, problem: null });
+    return next;
+  };
+  return { box, setBox, commit, pending: (box.text ?? '').trim() !== '' };
+}
+
 /** What each collapsed step summarises: the values "Done" would keep. */
 function useContactPeeks(draft: ContactEditorValue) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
@@ -310,9 +344,13 @@ function stepOfProblem(problems: ContactProblems): EditorStep {
 }
 
 /** A folded step's problems, in the words its fields show them in. */
-function useProblemWords(problems: ContactProblems | null) {
+function useProblemWords(problems: ContactProblems | null, box: CustomPreferenceBox) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
-  if (!problems) return { identity: [], preferences: [] };
+  const refused = box.problem ?? (problems?.tooManyPreferences ? 'max' : null);
+  const preferences = refused
+    ? [t(K.preferenceProblems[refused], preferenceLimits(refused))]
+    : [];
+  if (!problems) return { identity: [], preferences };
   const reach = { max: CONTACT_REACH_MAX };
   return {
     identity: [
@@ -321,9 +359,7 @@ function useProblemWords(problems: ContactProblems | null) {
       ...(problems.tooManyPhones ? [t(K.numbersMax, reach)] : []),
       ...(problems.tooManyHandles ? [t(K.handlesMax, reach)] : []),
     ],
-    preferences: problems.tooManyPreferences
-      ? [t(K.preferencesMax, { max: CONTACT_PREFERENCE_TAGS_MAX })]
-      : [],
+    preferences,
   };
 }
 
@@ -375,25 +411,33 @@ function ContactEditorPanel({
   };
   const leaveRef = useRef<((exit: () => void) => void) | null>(null);
   const [step, setStep] = useState<EditorStep>('identity');
-  // "+ Custom" is being typed: Esc leaves the field, not the editor.
-  const [adding, setAdding] = useState(false);
+  const { box, setBox, commit, pending } = useCustomPreference(draft, change);
+  const boxId = useId();
 
   // Done was refused once: the fields show what is wrong until it is put right.
   const [attempted, setAttempted] = useState(false);
   const [focusProblem, setFocusProblem] = useState(false);
   const onProblemFocused = useCallback(() => setFocusProblem(false), []);
 
-  const problems = contactProblemsOf(draft);
-  const shown = shownProblems(problems, attempted);
-  const words = useProblemWords(shown);
+  const shown = shownProblems(contactProblemsOf(draft), attempted);
+  const words = useProblemWords(shown, box);
+  const stopOn = (problemStep: EditorStep) => {
+    setStep(problemStep);
+    setFocusProblem(true);
+  };
   const done = () => {
-    if (!problems) {
-      onDone(draft);
+    const next = commit();
+    if (!next) {
+      stopOn('preferences');
+      return;
+    }
+    const stops = contactProblemsOf(next);
+    if (!stops) {
+      onDone(next);
       return;
     }
     setAttempted(true);
-    setStep(stepOfProblem(problems));
-    setFocusProblem(true);
+    stopOn(stepOfProblem(stops));
   };
   useImperativeHandle(doneRef, () => done);
 
@@ -429,8 +473,12 @@ function ContactEditorPanel({
         <ContactPreferenceFields
           value={draft}
           onChange={change}
-          adding={adding}
-          onAddingChange={setAdding}
+          box={box}
+          boxId={boxId}
+          onBoxChange={(next) => {
+            if (!saving) setBox(next);
+          }}
+          onCommit={commit}
           problems={shown}
           focusProblem={focusProblem}
           onProblemFocused={onProblemFocused}
@@ -476,11 +524,12 @@ function ContactEditorPanel({
         saveTestId={`${testId}-done`}
         saveState={saveState}
         leaveRef={leaveRef}
-        dirty={dirty}
+        dirty={dirty || pending}
         onEscapeKeyDown={(event) => {
-          if (!adding) return;
+          // In "+ Custom", Esc leaves the box, not the editor.
+          if (!(event.target instanceof HTMLElement && event.target.id === boxId)) return;
           event.preventDefault();
-          setAdding(false);
+          setBox({ text: null, problem: null });
         }}
         testId={testId}
       />
@@ -496,12 +545,13 @@ function ContactEditorPanel({
  * "Edit contact", the tinted band, then two step cards — "Identity & reach"
  * and "Contact preferences" — and "Done", the only way anything is kept: ×,
  * the backdrop, Esc (which the prototype misses, D33) and "Back" close without
- * it, asking first once something was edited (Q-P1). Done stops on what cannot be saved — no
- * first name, a number that is not a full mobile, a list past its most: each is marked, the step
- * with the first one opens on it, and the editor stays. Each opening starts from
- * `value` (`useDrawerSession`). The caller decides what Done does — save the
- * lead or patient, closing once that went through ("Contact updated · applies everywhere"), or carry the
- * contact back into New lead.
+ * it, asking first once something was edited (Q-P1). Done stops on what cannot be
+ * saved — words "+ Custom" cannot keep, no first name, a number that is not a full
+ * mobile, a list past its most: each is marked, the step with the first one opens
+ * on it, and the editor stays. Each opening starts from `value`
+ * (`useDrawerSession`). The caller decides what Done does — save the lead or
+ * patient, closing once that went through ("Contact updated · applies
+ * everywhere"), or carry the contact back into New lead.
  */
 export function ContactEditor(props: ContactEditorProps) {
   const { session } = useDrawerSession(props.open);

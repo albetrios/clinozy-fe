@@ -1020,6 +1020,8 @@
     "custom": "+ カスタム",
     "customPlaceholder": "希望を入力",
     "customAria": "カスタムの希望",
+    "customCharacters": "英字、数字、スペースのみ使用できます",
+    "customLength": "{{min}}〜{{max}}文字で入力してください",
     "preferencesMax": "希望は{{max}}件までです · 1件外してください",
     "done": "完了",
     "updated": "連絡先を更新しました · すべてに反映されます",
