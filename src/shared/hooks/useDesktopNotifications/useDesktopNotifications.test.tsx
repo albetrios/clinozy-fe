@@ -48,6 +48,11 @@ const MEMBER_ON_DESKTOP = preferencesWith(
   (row) => row.channel === 'WEB_PUSH' && row.notification_type.startsWith('membership.'),
 );
 
+const BILLING_ON_DESKTOP = preferencesWith(
+  { is_enabled: true, is_saved: true },
+  (row) => row.channel === 'WEB_PUSH' && row.notification_type.startsWith('billing.'),
+);
+
 /** A notice that came at this minute. */
 function notice(
   id: string,
@@ -211,6 +216,10 @@ describe('useDesktopNotifications', () => {
     [
       'Desktop is turned off',
       () => prefsMock.mockReturnValue({ data: DEFAULT_NOTIFICATION_PREFERENCES }),
+    ],
+    [
+      'its kind is turned off and another kind stays on',
+      () => prefsMock.mockReturnValue({ data: BILLING_ON_DESKTOP }),
     ],
   ])('drops a message still being decided when %s', async (_reason, end) => {
     const claim = Promise.withResolvers<boolean>();
