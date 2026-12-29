@@ -9,6 +9,7 @@ export type {
   QuickLineItem,
   QuickLineParse,
   QuickLineProps,
+  QuickLineStatus,
 } from './quick-line.types.ts';
 export {
   nameNumbers,
@@ -24,6 +25,7 @@ export {
   withQuickLineRow,
   withSteppedQuickLineRow,
 } from './quick-line-rows.ts';
+export { quickLineStatusOf } from './quick-line-status.ts';
 export type { QuickLineTerm, QuickLineTermValues } from './quick-line-terms.ts';
 export { QuickLine } from './QuickLine.tsx';
 export { QuickLineBrowse, type QuickLineBrowseProps } from './QuickLineBrowse.tsx';

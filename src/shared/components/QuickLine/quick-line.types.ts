@@ -42,6 +42,12 @@ export interface QuickLineBrowseConfig<TItem> {
   newItem?: { placeholder: string; onAdd: (name: string) => void };
 }
 
+/**
+ * Whether the host's list can be searched yet: `loading` until its first read answers, `failed` when
+ * that read did — a list not read yet can lack nothing, so no new name is offered in either.
+ */
+export type QuickLineStatus = 'ready' | 'loading' | 'failed';
+
 /** Props of `QuickLine`. */
 export interface QuickLineProps<TItem, TValues> {
   /** The 44px input's placeholder ("Type medicine, dose, timing · e.g. flu 0-0-1 af 10d"). */
@@ -61,6 +67,8 @@ export interface QuickLineProps<TItem, TValues> {
   frequent?: { label: string; items: readonly QuickLineItem<TItem>[] };
   /** The Browse button and its panel; none without it. */
   browse?: QuickLineBrowseConfig<TItem>;
+  /** The list's read — `ready` unless the host says otherwise. */
+  status?: QuickLineStatus;
   disabled?: boolean;
   /** The line's input — a host that focuses it on open (the Rx drawer's new prescription). */
   inputRef?: Ref<HTMLInputElement>;

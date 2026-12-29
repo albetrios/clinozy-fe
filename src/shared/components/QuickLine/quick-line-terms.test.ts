@@ -108,3 +108,44 @@ describe('useQuickLineTerms (H:3863)', () => {
     expect(free.values).toEqual({ free: 0 });
   });
 });
+
+describe('figures with commas', () => {
+  it.each([
+    ['peel @1,250', { rate: 125_000 }],
+    ['peel @₹1,250', { rate: 125_000 }],
+    ['peel @1,250.50', { rate: 125_050 }],
+    ['peel @1,00,000', { rate: 10_000_000 }],
+    ['peel @100,000', { rate: 10_000_000 }],
+    ['peel 1,000 +1,200', { qty: 1000, free: 1200 }],
+    ['peel x1,000', { qty: 1000 }],
+  ])('%s', (text, values) => {
+    expect(parseQuickLineTerms(text)).toEqual({ words: ['peel'], values });
+  });
+
+  it.each(['@1,25', '@1,2,500', '@,250', '@1,250,', '@1,00,000,000', '@'])(
+    'leaves a price that is not one — %s — as typed',
+    (part) => {
+      expect(parseQuickLineTerms(`peel ${part}`)).toEqual({
+        words: ['peel', part],
+        values: {},
+      });
+    },
+  );
+});
+
+describe('a strength with commas in a listed name', () => {
+  const numbers = nameNumbers(['Uprise D3 60,000 IU', 'Flubolt 400', 'Zinc (50)']);
+
+  it.each(['60,000', '60000', '400', '50'])('keeps %s in the name', (figure) => {
+    expect(parseQuickLineTerms(`uprise ${figure}`, { numbers })).toEqual({
+      words: ['uprise', figure],
+      values: {},
+    });
+  });
+
+  it('still reads it as the quantity when it says so', () => {
+    expect(parseQuickLineTerms('uprise x60,000', { numbers, max: 999 }).values).toEqual({
+      qty: 999,
+    });
+  });
+});

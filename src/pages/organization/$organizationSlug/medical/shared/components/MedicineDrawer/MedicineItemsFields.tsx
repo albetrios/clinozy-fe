@@ -127,7 +127,7 @@ function useBatchColumns(
 export function MedicineBatchesField({ form, values, readOnly, testId }: ItemsProps) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const units = useMedicineUnits();
-  const stock = formStock(values);
+  const { sellable, expired } = formStock(values);
   return (
     <ItemsField
       control={form.control}
@@ -136,7 +136,12 @@ export function MedicineBatchesField({ form, values, readOnly, testId }: ItemsPr
       columns={useBatchColumns(values.unitsPerPack)}
       newRow={emptyBatch}
       addLabel={t(B.add)}
-      total={units.inStock(stock, values.unitsPerPack) ?? t(B.total, { count: stock })}
+      total={[
+        units.inStock(sellable, values.unitsPerPack) ?? t(B.total, { count: sellable }),
+        units.expired(expired, values.unitsPerPack),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
       readOnly={readOnly}
       testId={`${testId}-batches`}
     />

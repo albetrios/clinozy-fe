@@ -69,7 +69,7 @@ const MEDICINE_SORTS: Readonly<
     | 'medicine_number'
     | 'name'
     | 'manufacturer_name'
-    | 'quantity'
+    | 'sellable_quantity'
     | 'mrp'
     | 'margin_percent'
   >
@@ -77,7 +77,8 @@ const MEDICINE_SORTS: Readonly<
   seq: 'medicine_number',
   name: 'name',
   manufacturer: 'manufacturer_name',
-  stock: 'quantity',
+  // What the column shows: the packs that can be sold
+  stock: 'sellable_quantity',
   mrp: 'mrp',
   margin: 'margin_percent',
 };
