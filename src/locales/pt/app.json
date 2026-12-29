@@ -265,7 +265,11 @@
   "patientDelete": {
     "title": "Excluir este paciente?",
     "titleRecord": "Excluir este registro?",
-    "removed": "{{name}} removido"
+    "removed": "{{name}} removido",
+    "sessionsLeft_one": "{{count}} sessão comprada ainda não foi usada. Ela continua sendo da pessoa: uma nova ficha a mantém.",
+    "sessionsLeft_many": "{{count}} sessões compradas ainda não foram usadas. Elas continuam sendo da pessoa: uma nova ficha as mantém.",
+    "sessionsLeft_other": "{{count}} sessões compradas ainda não foram usadas. Elas continuam sendo da pessoa: uma nova ficha as mantém.",
+    "sessionsUnread": "Não foi possível verificar se há sessões não usadas."
   },
   "patientDrawer": {
     "title": {
@@ -358,6 +362,13 @@
     "useExisting": "Usar o existente",
     "summaryEmpty": "Novo paciente",
     "knownPerson": "{{name}} já está nos seus contatos · a ficha abre no nome dessa pessoa",
+    "removedFile": {
+      "deleted": "{{name}} tinha a ficha de paciente {{id}}, que foi excluída · uma nova ficha mantém as sessões compradas",
+      "askToReopen": "{{name}} tinha a ficha de paciente {{id}}, que foi excluída · um proprietário ou administrador pode reabri-la · uma nova ficha mantém as sessões compradas",
+      "reopen": "Reabrir ficha",
+      "newFile": "Nova ficha",
+      "reopened": "Paciente {{id}} reaberto"
+    },
     "person": {
       "who": "Para quem é esta ficha?",
       "someoneElse": "{{name}} · outra pessoa com este celular",

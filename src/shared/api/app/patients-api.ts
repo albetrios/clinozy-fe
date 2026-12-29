@@ -46,9 +46,11 @@ export const patientQueryKeys = {
     [...patientQueryKeys.lists(organizationId), params] as const,
   detail: (organizationId: string | null, patientId: string) =>
     [...patientQueryKeys.all, organizationId, 'detail', patientId] as const,
-  /** The drawer's duplicate-number check. */
+  /** The drawer's duplicate-number checks — a write on a file refreshes them all. */
+  byPhones: (organizationId: string | null) =>
+    [...patientQueryKeys.all, organizationId, 'phone'] as const,
   byPhone: (organizationId: string | null, phone: string) =>
-    [...patientQueryKeys.all, organizationId, 'phone', phone] as const,
+    [...patientQueryKeys.byPhones(organizationId), phone] as const,
 };
 
 /** One page of the list — the design's 50. */

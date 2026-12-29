@@ -265,7 +265,11 @@
   "patientDelete": {
     "title": "Eliminare questo paziente?",
     "titleRecord": "Eliminare questo record?",
-    "removed": "{{name}} rimosso"
+    "removed": "{{name}} rimosso",
+    "sessionsLeft_one": "{{count}} seduta acquistata non è ancora stata usata. Resta alla persona: una nuova scheda la conserva.",
+    "sessionsLeft_many": "{{count}} sedute acquistate non sono ancora state usate. Restano alla persona: una nuova scheda le conserva.",
+    "sessionsLeft_other": "{{count}} sedute acquistate non sono ancora state usate. Restano alla persona: una nuova scheda le conserva.",
+    "sessionsUnread": "Impossibile verificare se restano sedute non usate."
   },
   "patientDrawer": {
     "title": {
@@ -358,6 +362,13 @@
     "useExisting": "Usa quello esistente",
     "summaryEmpty": "Nuovo paziente",
     "knownPerson": "{{name}} è già nei tuoi contatti · la scheda si apre a suo nome",
+    "removedFile": {
+      "deleted": "{{name}} aveva la scheda paziente {{id}}, poi eliminata · una nuova scheda conserva le sedute acquistate",
+      "askToReopen": "{{name}} aveva la scheda paziente {{id}}, poi eliminata · un titolare o un amministratore può riaprirla · una nuova scheda conserva le sedute acquistate",
+      "reopen": "Riapri scheda",
+      "newFile": "Nuova scheda",
+      "reopened": "Paziente {{id}} riaperto"
+    },
     "person": {
       "who": "Per chi è questa scheda?",
       "someoneElse": "{{name}} · un’altra persona con questo cellulare",

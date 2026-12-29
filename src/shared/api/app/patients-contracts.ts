@@ -109,7 +109,10 @@ interface PatientFileFields {
 }
 
 /** The person a patient is, from their contact (the file's number is the record's `seq`). */
-export interface PatientPerson extends Omit<ContactProfile, 'patientNumber'> {
+export interface PatientPerson extends Omit<
+  ContactProfile,
+  'patientNumber' | 'removedPatientId' | 'removedPatientNumber'
+> {
   contactNumber: number;
   firstName: string;
   lastName: string | null;

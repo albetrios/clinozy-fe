@@ -1,7 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as PatientPackagesApiModule from '@/shared/api/app/patient-packages-api.ts';
+import { listPatientBoughtOfferings } from '@/shared/api/app/patient-packages-api.ts';
+import type { PatientPurchaseRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import type * as PatientsApiModule from '@/shared/api/app/patients-api.ts';
 import { deletePatient, restorePatient } from '@/shared/api/app/patients-api.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
@@ -37,6 +41,28 @@ vi.mock('@/shared/api/app/patients-api.ts', async (importOriginal) => ({
   }),
 }));
 
+vi.mock('@/shared/api/app/patient-packages-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof PatientPackagesApiModule>()),
+  listPatientBoughtOfferings: vi.fn(),
+}));
+
+/** Something Dharti bought: a pack of 4, none used. */
+const bought = (row: Partial<PatientPurchaseRow> = {}): PatientPurchaseRow => ({
+  id: 'poff_peel',
+  offeringId: 'off_peel',
+  name: 'Peel pack',
+  sessionsTotal: 4,
+  sessionsUsed: 0,
+  sessionsLeft: 4,
+  status: 'active',
+  validUntil: null,
+  invoiceId: 'inv_peel',
+  createdAt: '2026-12-01T04:30:00Z',
+  updatedAt: '2026-12-01T04:30:00Z',
+  isPackage: true,
+  ...row,
+});
+
 const DHARTI = TEST_PATIENT_ID;
 const isLive = () => server.live;
 
@@ -46,6 +72,7 @@ beforeEach(() => {
   for (const fn of Object.values(notifyMock)) fn.mockReset();
   vi.mocked(deletePatient).mockClear();
   vi.mocked(restorePatient).mockClear();
+  vi.mocked(listPatientBoughtOfferings).mockReset().mockResolvedValue([]);
   signInTestMember();
 });
 afterEach(() => {
@@ -140,6 +167,107 @@ describe('PatientDeleteConfirm', () => {
     expect(onClose).toHaveBeenCalled();
     expect(deletePatient).not.toHaveBeenCalled();
     expect(isLive()).toBe(true);
+  });
+
+  describe('the sessions they bought and have not used (bug 20)', () => {
+    const open = async () => {
+      renderWithProviders(
+        <PatientDeleteConfirm
+          patient={{ id: DHARTI, name: 'Dharti Galani' }}
+          onClose={vi.fn()}
+        />,
+      );
+      return screen.findByTestId('confirm-dialog');
+    };
+
+    it('says how many are left, on packages and single treatments, before the delete', async () => {
+      vi.mocked(listPatientBoughtOfferings).mockResolvedValue([
+        bought(),
+        bought({ id: 'poff_one', isPackage: false, sessionsTotal: 1, sessionsLeft: 1 }),
+        bought({ id: 'poff_done', status: 'used_up', sessionsLeft: 0 }),
+        bought({ id: 'poff_late', status: 'expired', sessionsLeft: 3 }),
+      ]);
+      const dialog = await open();
+      await waitFor(() =>
+        expect(within(dialog).getByTestId('confirm-warning')).toHaveTextContent(
+          '5 sessions they bought are not used yet. They stay with the person',
+        ),
+      );
+      expect(listPatientBoughtOfferings).toHaveBeenCalledWith(DHARTI);
+      expect(await axeForDialog(dialog)).toHaveNoViolations();
+    });
+
+    it('speaks of one session as one', async () => {
+      vi.mocked(listPatientBoughtOfferings).mockResolvedValue([
+        bought({ sessionsUsed: 3, sessionsLeft: 1 }),
+      ]);
+      const dialog = await open();
+      await waitFor(() =>
+        expect(within(dialog).getByTestId('confirm-warning')).toHaveTextContent(
+          '1 session they bought is not used yet.',
+        ),
+      );
+    });
+
+    it('adds nothing when all are used', async () => {
+      vi.mocked(listPatientBoughtOfferings).mockResolvedValue([
+        bought({ status: 'used_up', sessionsUsed: 4, sessionsLeft: 0 }),
+      ]);
+      const dialog = await open();
+      await waitFor(() => expect(listPatientBoughtOfferings).toHaveBeenCalled());
+      expect(within(dialog).getByTestId('confirm-warning')).toBeEmptyDOMElement();
+    });
+
+    it('forgets one patient’s sessions for the next', async () => {
+      const user = userEvent.setup();
+      vi.mocked(listPatientBoughtOfferings).mockImplementation(async (patientId) =>
+        patientId === DHARTI ? [bought()] : [],
+      );
+      function TwoPatients() {
+        const [second, setSecond] = useState(false);
+        return (
+          <PatientDeleteConfirm
+            patient={
+              second
+                ? { id: 'pat_none00000000000000000', name: 'Nisha Rao' }
+                : { id: DHARTI, name: 'Dharti Galani' }
+            }
+            onClose={() => setSecond(true)}
+          />
+        );
+      }
+      renderWithProviders(<TwoPatients />);
+      const warning = await screen.findByTestId('confirm-warning');
+      await waitFor(() => expect(warning).toHaveTextContent('4 sessions'));
+      await user.click(screen.getByTestId('confirm-cancel'));
+      await waitFor(() =>
+        expect(screen.getByTestId('confirm-record')).toHaveTextContent('Nisha Rao'),
+      );
+      expect(screen.getByTestId('confirm-warning')).toBeEmptyDOMElement();
+      await waitFor(() =>
+        expect(listPatientBoughtOfferings).toHaveBeenLastCalledWith(
+          'pat_none00000000000000000',
+        ),
+      );
+      expect(screen.getByTestId('confirm-warning')).toBeEmptyDOMElement();
+    });
+
+    it('says it could not check when the read fails, without a toast, and still deletes', async () => {
+      const user = userEvent.setup();
+      vi.mocked(listPatientBoughtOfferings).mockRejectedValue(new Error('offline'));
+      const dialog = await open();
+      await waitFor(
+        () =>
+          expect(within(dialog).getByTestId('confirm-warning')).toHaveTextContent(
+            'Couldn’t check for unused sessions.',
+          ),
+        { timeout: 5000 },
+      );
+      expect(notifyMock.error).not.toHaveBeenCalled();
+      await user.click(within(dialog).getByTestId('confirm-reason-not-needed'));
+      await user.click(within(dialog).getByTestId('confirm-accept'));
+      await waitFor(() => expect(isLive()).toBe(false));
+    });
   });
 
   it('is closed while no patient is set', async () => {

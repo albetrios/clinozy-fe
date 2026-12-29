@@ -13,6 +13,7 @@ import {
 import { purchaseToSpend } from '@/shared/api/app/patient-packages-contracts.ts';
 import { patientQueryKeys } from '@/shared/api/app/patients-api.ts';
 import { taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
+import { doneSessionsOf, sessionNumberOf } from '@/shared/api/app/treatment-sessions.ts';
 import {
   createTreatment,
   listPatientTreatments,
@@ -140,13 +141,14 @@ export interface TreatmentNextVars {
   patientId: string;
   /** The session it follows: its offering and the purchase it spent. */
   after: Pick<TreatmentRecord, 'name' | 'offeringId' | 'packageId'>;
-  input: Omit<TreatmentCreateInput, 'packageId' | 'offeringId'>;
+  input: Omit<TreatmentCreateInput, 'packageId' | 'offeringId' | 'sessionNumber'>;
 }
 
 /**
  * Record the next session of a treatment in one tap — "⚡ Repeat", "Copy as next session" — on the
  * purchase that pays it (`purchaseToSpend`), read as the server has it now: one bought at another
- * desk a moment ago is spent, and a read that fails records nothing. A session saved by name alone
+ * desk a moment ago is spent, and a read that fails records nothing. Off a package it is the next
+ * after the patient's sessions of that treatment, not after the one it copies. A session saved by name alone
  * is linked when the price list has that name; one the clinic no longer sells keeps its name alone.
  */
 export function useCreateNextTreatment(
@@ -156,10 +158,15 @@ export function useCreateNextTreatment(
   const organizationId = useOrganizationId();
   return useAppMutation<TreatmentRecord, TreatmentNextVars>({
     mutationFn: async ({ patientId, after, input }, action) => {
-      const [purchases, offerings] = await Promise.all([
+      const [purchases, sessions, offerings] = await Promise.all([
         readBeforeSaving(client, {
           queryKey: patientPackageQueryKeys.bought(organizationId, patientId),
           queryFn: () => listPatientBoughtOfferings(patientId),
+          staleTime: 0,
+        }),
+        readBeforeSaving(client, {
+          queryKey: treatmentQueryKeys.patient(organizationId, patientId),
+          queryFn: () => listPatientTreatments(patientId),
           staleTime: 0,
         }),
         readBeforeSaving(client, {
@@ -169,9 +176,8 @@ export function useCreateNextTreatment(
           // The list only names it: without it the session goes as it was, for the server to judge.
         }).catch(() => null),
       ]);
-      const wanted =
-        after.offeringId ??
-        offeringNamed(bookableTreatmentsOf(offerings ?? []), after.name);
+      const names = bookableTreatmentsOf(offerings ?? []);
+      const wanted = after.offeringId ?? offeringNamed(names, after.name);
       const purchase = purchaseToSpend(purchases, {
         offeringId: wanted,
         purchaseId: after.packageId,
@@ -182,7 +188,15 @@ export function useCreateNextTreatment(
       const offeringId = purchase || sold ? wanted : null;
       return createTreatment({
         patientId,
-        input: { ...input, offeringId, packageId: purchase?.id ?? null },
+        input: {
+          ...input,
+          offeringId,
+          packageId: purchase?.id ?? null,
+          sessionNumber: sessionNumberOf(doneSessionsOf(sessions, names), {
+            offeringId: wanted,
+            name: after.name,
+          }),
+        },
         ...action,
       });
     },

@@ -14,6 +14,7 @@ import type {
   PrescriptionKit,
   PrescriptionRecord,
 } from '@/shared/api/app/prescriptions-contracts.ts';
+import { sessionNumberOf } from '@/shared/api/app/treatment-sessions.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import type { VisitConsultation } from '@/shared/api/app/visit-consultation.ts';
 import {
@@ -88,6 +89,8 @@ export interface VisitFlowRecords {
   treatment?: VisitFlowRead<TreatmentRecord | null>;
   /** The patient's last session before this visit — the "⚡ Repeat" and its settings. */
   lastTreatment: TreatmentRecord | null;
+  /** The number a repeat of it takes off a package (`sessionNumberOf`; the save counts again). */
+  nextSession: number;
   /**
    * The purchase the visit's session spent a session of — or, before it, the one a repeat would
    * show it spends: the last session's while it can, else the renewed one (`purchaseToSpend`;
@@ -315,6 +318,7 @@ function useFlowRecords(visit: VisitRecord, can: FlowAccess): VisitFlowRecords {
       : undefined,
     treatment: can.readsTreatments ? readOf(treatments, () => visitSession) : undefined,
     lastTreatment,
+    nextSession: lastTreatment ? sessionNumberOf(sessions, lastTreatment) : 1,
     pack,
     kits: kits.data ?? [],
     bill,

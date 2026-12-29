@@ -15,7 +15,7 @@ import {
   VISIT_FLOW_TEST_IDS,
   type VisitFlowStep,
 } from './visit-flow.constants.ts';
-import { DARK_BUTTON, nextSessionNumber, OUTLINE_BUTTON } from './visit-flow.ts';
+import { DARK_BUTTON, OUTLINE_BUTTON } from './visit-flow.ts';
 
 const K = VISIT_FLOW_KEYS;
 const ids = VISIT_FLOW_TEST_IDS;
@@ -151,17 +151,17 @@ export function TreatmentStep({
   memo,
   actions,
 }: {
-  records: Pick<VisitFlowRecords, 'lastTreatment' | 'pack'>;
+  records: Pick<VisitFlowRecords, 'lastTreatment' | 'nextSession' | 'pack'>;
   memo: string;
   actions: Pick<VisitFlowActions, 'repeatTreatment' | 'newTreatment'>;
 }) {
   const { t } = useTranslation(VISIT_FLOW_NS);
-  const { lastTreatment: last, pack } = records;
+  const { lastTreatment: last, nextSession, pack } = records;
   let repeatLabel = '';
   if (last) {
     repeatLabel = pack
       ? t(K.treatment.repeatPackage, { name: last.name })
-      : t(K.treatment.repeat, { name: last.name, session: nextSessionNumber(last) });
+      : t(K.treatment.repeat, { name: last.name, session: nextSession });
   }
   return (
     <div className="flex flex-wrap items-center gap-2">

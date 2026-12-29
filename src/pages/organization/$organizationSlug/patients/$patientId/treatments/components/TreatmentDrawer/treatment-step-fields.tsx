@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { localDateOf } from '@/shared/api/app/app-time.ts';
 import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
 import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
+import { sessionNumberOf } from '@/shared/api/app/treatment-sessions.ts';
 import {
   TREATMENT_LIMITS,
   type TreatmentCheckIn,
@@ -37,7 +38,6 @@ import {
   offeringToKeep,
   onPackageForm,
   purchaseFor,
-  sessionNumberOf,
   type TreatmentFormValues,
   typedTreatment,
 } from './treatment-form.ts';
