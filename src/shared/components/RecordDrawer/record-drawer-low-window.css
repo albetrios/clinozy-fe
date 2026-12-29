@@ -1,0 +1,27 @@
+/* A drawer, or a confirm, on a low window — a phone on its side, a page at 200% (`low:`, index.css;
+   bug 25): all between the title and the buttons is one scrolling region. By CSS alone, so turning
+   the phone never remounts a field.
+
+   Shipped with the drawer's chunk, never the first paint (the initial stylesheet is a ratchet,
+   `pnpm size`). Plain CSS outside a layer: it outranks the parts' utilities. */
+@media (max-height: 30rem) {
+  .low-window-scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden auto;
+  }
+  /* The body gives its own scrolling up and stands at its full height. */
+  .low-window-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+  /* Settings keeps its own scrollers, inside a body as high as the region. */
+  .low-window-body.low-window-fixed {
+    flex: 1;
+  }
+  .low-window-aside {
+    overflow-y: auto;
+  }
+}

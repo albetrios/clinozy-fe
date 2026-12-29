@@ -38,3 +38,24 @@ describe('the `low` variant', () => {
     expect(limit).toBeLessThan(height);
   });
 });
+
+describe('record-drawer-low-window.css', () => {
+  const drawer = readFileSync(
+    join(root, 'src/shared/components/RecordDrawer/record-drawer-low-window.css'),
+    'utf8',
+  );
+  const rule = (selector: string) =>
+    drawer.split(`${selector} {`)[1]?.split('}')[0]?.replace(/\s+/g, ' ') ?? '';
+
+  it('asks for the same low window, and changes nothing outside it', () => {
+    expect(drawer).toContain(`@media ${LOW_WINDOW_QUERY} {`);
+    expect(drawer.match(/@media/g)).toHaveLength(1);
+  });
+
+  it('makes one scrolling region, its body at full height', () => {
+    expect(rule('.low-window-scroll')).toContain('overflow: hidden auto');
+    expect(rule('.low-window-scroll')).toContain('min-height: 0');
+    expect(rule('.low-window-body')).toContain('flex: 1 0 auto; overflow: visible');
+    expect(rule('.low-window-aside')).toContain('overflow-y: auto');
+  });
+});

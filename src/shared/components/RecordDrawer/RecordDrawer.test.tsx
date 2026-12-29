@@ -869,15 +869,12 @@ describe('RecordDrawer — a low window (a phone on its side, a laptop at 200%)'
     const { drawer } = await openDrawer(strips);
     expect(within(drawer).getByTestId('pt-scroll')).toHaveClass(
       'contents',
-      'low:flex',
-      'low:flex-1',
-      'low:min-h-0',
-      'low:overflow-y-auto',
+      'low-window-scroll',
     );
     const body = within(drawer).getByTestId('pt-body');
     expect(body).toHaveClass('flex-1', 'overflow-y-auto');
     // Low: the body gives its scrolling up and stands at its full height.
-    expect(body).toHaveClass('low:flex-[1_0_auto]', 'low:overflow-visible');
+    expect(body).toHaveClass('low-window-body');
   });
 
   it('keeps the phone’s pane switch and the column in the region too', async () => {
@@ -906,7 +903,7 @@ describe('RecordDrawer — a low window (a phone on its side, a laptop at 200%)'
     const { drawer } = await openDrawer({
       aside: { width: 420, content: <p>the chat</p> },
     });
-    expect(within(drawer).getByTestId('pt-aside')).toHaveClass('low:overflow-y-auto');
+    expect(within(drawer).getByTestId('pt-aside')).toHaveClass('low-window-aside');
   });
 
   it('keeps the same field, its text and its focus when a turn brings the column in', async () => {

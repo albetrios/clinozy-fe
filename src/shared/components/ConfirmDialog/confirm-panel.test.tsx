@@ -73,7 +73,7 @@ describe('ConfirmPanel', () => {
         </Frame>,
       );
       const region = screen.getByText('why').parentElement;
-      expect(region).toHaveClass('contents', 'low:min-h-0', 'low:overflow-y-auto');
+      expect(region).toHaveClass('contents', 'low-window-scroll');
       expect(region).not.toContainElement(screen.getByText('Session expiring'));
       expect(region).not.toContainElement(screen.getByRole('button', { name: 'Stay' }));
     },

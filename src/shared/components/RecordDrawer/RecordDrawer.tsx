@@ -524,7 +524,7 @@ function DrawerColumns({
         <div
           data-testid={`${testId}-aside`}
           // Low: what of the column cannot shrink into the window scrolls as a whole.
-          className="low:overflow-y-auto relative flex min-h-0 min-w-0 flex-col"
+          className="low-window-aside relative flex min-h-0 min-w-0 flex-col"
         >
           {aside}
         </div>
@@ -632,7 +632,7 @@ function DrawerForm({
         className={cn(
           'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto',
           // Low: its full height in the drawer's one scrolling region, no scroller of its own.
-          'low:flex-[1_0_auto] low:overflow-visible',
+          'low-window-body',
           !props.flushBody && 'gap-3 p-(--drawer-body-pad)',
           props.bodyClassName,
         )}

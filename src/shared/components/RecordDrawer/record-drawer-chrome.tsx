@@ -1,3 +1,5 @@
+import './record-drawer-low-window.css';
+
 import { useTranslation } from 'react-i18next';
 
 import { LOCALE_KEYS, LOCALE_NS } from '@/lib/i18n/locale.constants.ts';
@@ -24,11 +26,9 @@ export const RECORD_DRAWER_PANEL_CLASS =
 
 /**
  * All a drawer (or a confirm) shows between its title and its buttons: no box of its own on a
- * window of a usual height, the one scrolling region on a low one (`low:`, a phone on its side) —
- * by CSS alone, so turning the phone never remounts a field.
+ * window of a usual height, the one scrolling region on a low one (`record-drawer-low-window.css`).
  */
-export const LOW_WINDOW_SCROLL_CLASS =
-  'contents low:flex low:min-h-0 low:flex-1 low:flex-col low:overflow-x-hidden low:overflow-y-auto';
+export const LOW_WINDOW_SCROLL_CLASS = 'contents low-window-scroll';
 
 /**
  * Where the floating × sits and how it is drawn, per `closeStyle`: the record
