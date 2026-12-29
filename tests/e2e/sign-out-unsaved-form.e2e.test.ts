@@ -191,6 +191,36 @@ test.describe('The session ends with a half-filled form open', () => {
     expect(questions).toEqual([]);
   });
 
+  for (const [how, cancel] of [
+    ['Back', 'history.back()'],
+    ['Stop', 'window.stop()'],
+  ] as const) {
+    test(`${how} while the login page loads slowly: it still comes`, async ({
+      page,
+      context,
+    }) => {
+      await openHalfFilledCheckIn(page, checkIn);
+      // A step inside the app, so Back stays on this document instead of leaving it.
+      await page.evaluate("history.pushState(history.state, '', location.href)");
+      let asked = 0;
+      await page.route(
+        (url) => url.pathname === '/login',
+        async (route) => {
+          asked += 1;
+          // The first load never answers; the one asked for after it was cancelled does.
+          if (asked > 1) await route.continue().catch(() => undefined);
+        },
+      );
+      await page.evaluate(`setTimeout(() => {
+        addEventListener('beforeunload', () => setTimeout(() => ${cancel}, 1500), { once: true });
+      })`);
+      await signOutInAnotherTab(context, slug);
+      await expect(page).toHaveURL(/\/login/, { timeout: 40_000 });
+      await expectLoginFormReady(page);
+      expect(asked).toBeGreaterThan(1);
+    });
+  }
+
   test('signed in, a reload still asks, and staying keeps the text', async ({ page }) => {
     const questions = recordQuestions(page);
     await openHalfFilledCheckIn(page, checkIn);

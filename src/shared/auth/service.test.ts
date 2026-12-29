@@ -344,6 +344,28 @@ describe('auth/service', () => {
       expect(told).toHaveBeenCalledTimes(1);
     });
 
+    it('asks for the login page again when Back or Stop cancelled its load', () => {
+      forceLogout();
+      window.location.href = 'cancelled';
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      expect(window.location.href).toBe('/login');
+
+      window.location.href = 'cancelled';
+      vi.advanceTimersByTime(14_999);
+      expect(window.location.href).toBe('cancelled');
+      vi.advanceTimersByTime(1);
+      expect(window.location.href).toBe('/login');
+
+      // The next wait is twice as long, and none outlives the page.
+      window.location.href = 'cancelled';
+      vi.advanceTimersByTime(29_999);
+      expect(window.location.href).toBe('cancelled');
+      leaveThePage();
+      vi.advanceTimersByTime(60_000);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      expect(window.location.href).toBe('cancelled');
+    });
+
     it('is hidden as the page goes, so Back never flashes it', () => {
       void logout();
       leaveThePage();

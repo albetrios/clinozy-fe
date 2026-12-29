@@ -168,6 +168,26 @@ const SCREEN_AFTER_SIGN_OUT_MS = 1000;
  */
 let isLeavingForLogin = false;
 
+/** How long the login page may take before it is asked for again; each wait doubles the last. */
+const LOGIN_RETRY_MS = 15_000;
+
+/** Set while the login page is on its way. */
+let loginRetryTimer: ReturnType<typeof setTimeout> | undefined;
+
+function openLogin(): void {
+  window.location.href = AUTH_ROUTES.LOGIN;
+}
+
+/**
+ * Ask for the login page until it comes. Back or Stop cancels a load that is still on its way, and
+ * the hidden page would stay up blank for good: Back asks again at once, and since nothing tells
+ * of a Stop, so does a timer.
+ */
+function openLoginUntilItComes(wait: number): void {
+  openLogin();
+  loginRetryTimer = setTimeout(() => openLoginUntilItComes(wait * 2), wait);
+}
+
 /** Set while a clicked sign-out still keeps its screen. */
 let hideScreenTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -181,6 +201,8 @@ function hideScreen(): void {
 /** The page goes: its half of the session ends, and a later Back does not flash it. */
 function endSessionOnScreen(): void {
   isLeavingForLogin = false;
+  clearTimeout(loginRetryTimer);
+  window.removeEventListener('popstate', openLogin);
   hideScreen();
   clearLocalAuthState();
 }
@@ -218,8 +240,9 @@ function leaveForLogin(reason: SessionEndReason): void {
   }
   window.addEventListener('pagehide', endSessionOnScreen, { once: true });
   window.addEventListener('pageshow', reloadIfRestored);
+  window.addEventListener('popstate', openLogin);
   skipSplashOnNextLoad();
-  window.location.href = AUTH_ROUTES.LOGIN;
+  openLoginUntilItComes(LOGIN_RETRY_MS);
 }
 
 /**
