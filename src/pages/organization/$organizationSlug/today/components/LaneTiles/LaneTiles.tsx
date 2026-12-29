@@ -12,8 +12,10 @@ import {
   isLaneInFocus,
   LANE_TILE_TONES,
   laneFaces,
+  laneFailure,
   laneHint,
   TODAY_LANE_META,
+  type TodayFloorFailures,
   type TodayLanes,
 } from '../../today.lanes.ts';
 
@@ -28,6 +30,8 @@ export interface LaneTilesProps {
   visible?: readonly TodayLane[];
   /** The clinic day, for wording each hint's time. */
   today: string;
+  /** The reads that failed with nothing to show: their lanes count "—", never 0. */
+  failures: TodayFloorFailures;
   /** The floor's first load: its counts arrive, they do not change — none rolls. */
   loading?: boolean;
   onSelect: (lane: TodayLane) => void;
@@ -74,6 +78,7 @@ export function LaneTiles({
   focus,
   visible = TODAY_LANES,
   today,
+  failures,
   loading = false,
   onSelect,
 }: LaneTilesProps) {
@@ -136,12 +141,16 @@ export function LaneTiles({
                   dimmed && DIMMED_TILE_INK.count,
                 )}
               >
-                {/* A count that changes while Today is open rolls to it (D10). */}
-                <RollingNumber
-                  value={cards.length}
-                  format={formatNumber}
-                  still={loading}
-                />
+                {laneFailure(lane, failures) ? (
+                  t(TODAY_KEYS.lanes.hints.none)
+                ) : (
+                  // A count that changes while Today is open rolls to it (D10).
+                  <RollingNumber
+                    value={cards.length}
+                    format={formatNumber}
+                    still={loading}
+                  />
+                )}
               </span>
               <span aria-hidden="true" className="flex min-h-5.5 items-center">
                 {faces.faces.map((face) => (

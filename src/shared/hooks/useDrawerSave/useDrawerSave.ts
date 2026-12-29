@@ -20,6 +20,12 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
   fieldOrder: readonly FieldPath<TValues>[];
   /** The contract's names the form spells differently (`followUpAt` → `followUpDate`). */
   serverFields?: Readonly<Record<string, FieldPath<TValues>>>;
+  /**
+   * What the form itself does not hold (a row typed in a step of its own) and is not ready: `true`
+   * holds the save back, having said why. Asked first, and again by the toast's Retry. With
+   * nothing to ask it answers `false` at once, so "Saving…" holds the exits from the press on.
+   */
+  holdBack?: () => boolean | Promise<boolean>;
   /** The client rules, checked before the write; `null` lets it through. */
   check?: (values: TValues) => DrawerSaveProblem<TValues> | null;
   /**
@@ -43,6 +49,8 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
   write: (another: boolean) => Promise<TOutcome>;
   /** The write went through; `another` when it was "Save & add another". */
   onDone: (outcome: TOutcome, another: boolean) => void;
+  /** The drawer stays open on this outcome (a part of the save was refused): it can save again. */
+  staysOpen?: (outcome: TOutcome) => boolean;
   /** The failed save's toast id — one per drawer, so a second failure replaces it. */
   toastId: string;
 }
@@ -50,7 +58,8 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
 /**
  * A record drawer's save and its outcomes (KICKOFF §6.0 States, §3.5 Footer).
  * The screen's client rules run first: a broken one outlines its fields, opens
- * the first one's step and toasts. A question the screen has (`ask`) comes next. Then the write, with "Saving…" holding
+ * the first one's step and toasts. A question the screen has (`ask`) comes next. Then the write,
+ * with "Saving…" holding
  * every exit. A `validation` error outlines its fields, opens the first one's
  * step and toasts its message; a stale save (`record_changed`) toasts in our words with "Reload"
  * (`onStale`); a `conflict` goes to the screen; another
@@ -59,12 +68,13 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
  * "Not sure it was saved"; both offer "Retry save" and a toast whose "Retry" saves
  * the form as it is now ({@link useSaveAttempt}: one save at a time, and no old
  * Retry outlives a newer save or the drawer). On success the state stays "saving":
- * the drawer closes on the outcome, and nothing may leave first.
+ * the drawer closes on the outcome, and nothing may leave first — unless `staysOpen` says it does not.
  */
 export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   form,
   fieldOrder,
   serverFields = {},
+  holdBack,
   check,
   ask,
   onConflict,
@@ -72,6 +82,7 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   onField,
   write,
   onDone,
+  staysOpen,
   toastId,
 }: UseDrawerSaveOptions<TValues, TOutcome>) {
   const { saveState, begin, done, fail } = useSaveAttempt(toastId);
@@ -101,6 +112,8 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   };
 
   const run = async (another: boolean, answered: boolean): Promise<void> => {
+    const held = holdBack?.() ?? false;
+    if (held !== false && (await held)) return;
     const problem = check?.(form.getValues());
     if (problem) {
       for (const field of problem.fields) {
@@ -117,7 +130,7 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
     form.clearErrors();
     try {
       const outcome = await write(another);
-      done();
+      done({ staysOpen: staysOpen?.(outcome) ?? false });
       onDone(outcome, another);
     } catch (error) {
       const said = fail(error, {

@@ -129,7 +129,7 @@ describe('ContactEditor', () => {
     expect(second).toHaveValue('90990 55120');
     await user.click(screen.getByTestId('contact-editor-primary-2'));
     expect(notifyMock.success).toHaveBeenCalledWith(
-      '+91 90990 55120 is now the primary number',
+      `${lri('+91 90990 55120')} is now the primary number`,
     );
     expect(screen.getByRole('textbox', { name: 'Mobile 1' })).toHaveValue('90990 55120');
     expect(screen.getByTestId('contact-editor-primary-1')).toHaveAttribute(

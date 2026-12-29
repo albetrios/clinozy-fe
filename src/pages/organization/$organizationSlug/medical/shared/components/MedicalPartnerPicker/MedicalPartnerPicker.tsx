@@ -133,6 +133,7 @@ export function MedicalPartnerPicker(props: MedicalPartnerPickerProps) {
   const shared = {
     label: props.label,
     options,
+    failure: pickers.failures[kind],
     placeholder: t(PLACEHOLDERS[kind][props.multiple ? 'multiple' : 'single']),
     searchPlaceholder: t(PLACEHOLDERS[kind][props.multiple ? 'multiple' : 'single']),
     searchable: true,

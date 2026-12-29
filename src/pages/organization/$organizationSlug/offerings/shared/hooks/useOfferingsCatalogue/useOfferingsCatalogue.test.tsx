@@ -59,6 +59,7 @@ describe('useOfferingsCatalogue', () => {
     vi.mocked(fetchAllOffers).mockRejectedValueOnce(new Error('connection dropped'));
     const { result } = renderHook(() => useOfferingsCatalogue(), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toEqual(new Error('connection dropped'));
     act(() => result.current.refetch());
     await waitFor(() => expect(result.current.isError).toBe(false));
     expect(result.current.offers).toHaveLength(2);

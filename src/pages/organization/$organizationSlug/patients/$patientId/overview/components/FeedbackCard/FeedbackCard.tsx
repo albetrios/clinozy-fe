@@ -1,7 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { revealInScroller } from '@/lib/reveal-in-scroller.ts';
 import { cn } from '@/lib/utils.ts';
 import type { FeedbackActionKind } from '@/shared/api/app/app-schema.ts';
@@ -13,7 +12,9 @@ import {
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import { EmptyStateArt } from '@/shared/components/EmptyState/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { usePersonAppointments } from '@/shared/hooks/useAppointments/index.ts';
 import {
   useDeleteFeedback,
@@ -32,6 +33,7 @@ import {
 } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
+import { useSectionFailure } from '../../../shared/hooks/useSectionFailure/index.ts';
 import { feedbackCountsText } from '../../../shared/patient-feedback.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 import {
@@ -316,25 +318,6 @@ function useFeedbackVisits(items: readonly FeedbackItem[]) {
   }, [bookings.data]);
 }
 
-/** "Feedback unavailable" and Retry — the cards' read failed. */
-function FeedbackFailed({ onRetry }: { onRetry: () => void }) {
-  const { t } = useTranslation([CLINICAL_NS, ERRORS_NS]);
-  return (
-    <div
-      role="alert"
-      data-testid={`${ID}-error`}
-      className="flex flex-col items-center gap-2 px-3.5 pt-3 pb-3.5 text-center"
-    >
-      <span className="text-muted-foreground text-xs">
-        {t(ERRORS_KEYS.widget.unavailable, { ns: ERRORS_NS, title: t(K.title) })}
-      </span>
-      <Button type="button" size="sm" variant="outline" onClick={onRetry}>
-        {t(ERRORS_KEYS.widget.retry, { ns: ERRORS_NS })}
-      </Button>
-    </div>
-  );
-}
-
 /** What the open card shows besides the cards' read. */
 interface FeedbackBodyProps extends Omit<
   FeedbackTrackProps,
@@ -343,31 +326,34 @@ interface FeedbackBodyProps extends Omit<
   id: string;
   /** Every card, once read. */
   all: readonly FeedbackItem[] | undefined;
-  isPending: boolean;
-  onRetry: () => void;
+  /** The cards could not be read and none are on screen. */
+  failure: LoadFailure | null;
 }
 
 /**
- * The open card: "Loading…", the failure with Retry, or the type chips ("All" and the
+ * The open card: "Loading…", why it could not be read, or the type chips ("All" and the
  * types this patient has) over the carousel, six at a time.
  */
-function FeedbackBody({ id, all, isPending, onRetry, ...track }: FeedbackBodyProps) {
+function FeedbackBody({ id, all, failure, ...track }: FeedbackBodyProps) {
   const { t } = useTranslation(CLINICAL_NS);
   const [type, setType] = useState<FeedbackType>('all');
   const [limit, setLimit] = useState(FEEDBACK_PAGE_SIZE);
+  if (failure) {
+    return (
+      <div id={id}>
+        <RetryError {...failure} />
+      </div>
+    );
+  }
   if (!all) {
     return (
-      <div id={id} aria-busy={isPending}>
-        {isPending ? (
-          <p
-            data-testid={`${ID}-loading`}
-            className="text-muted-foreground px-3.5 pt-0 pb-3.5 text-xs"
-          >
-            {t(K.loading)}
-          </p>
-        ) : (
-          <FeedbackFailed onRetry={onRetry} />
-        )}
+      <div id={id} aria-busy="true">
+        <p
+          data-testid={`${ID}-loading`}
+          className="text-muted-foreground px-3.5 pt-0 pb-3.5 text-xs"
+        >
+          {t(K.loading)}
+        </p>
       </div>
     );
   }
@@ -417,6 +403,10 @@ export function FeedbackCard({ patientId, access, onLog, onEdit }: FeedbackCardP
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState<FeedbackItem | null>(null);
   const feedback = usePatientFeedback(patientId, { enabled: open });
+  const failure = useSectionFailure(feedback, {
+    hasRows: (feedback.data?.length ?? 0) > 0,
+    listId: `patient-feedback:${patientId}`,
+  });
   const logAction = useLogFeedbackAction();
   const bodyId = useId();
   const sectionRef = useRef<HTMLElement>(null);
@@ -504,8 +494,7 @@ export function FeedbackCard({ patientId, access, onLog, onEdit }: FeedbackCardP
         <FeedbackBody
           id={bodyId}
           all={feedback.data}
-          isPending={feedback.isPending}
-          onRetry={() => void feedback.refetch()}
+          failure={failure}
           visitOf={visitOf}
           access={access}
           onLog={onLog}

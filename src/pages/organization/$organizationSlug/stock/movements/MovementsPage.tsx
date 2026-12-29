@@ -2,11 +2,10 @@ import { useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
+import { isolateJoin } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { personLetter } from '@/shared/components/Cells/PersonAvatar/index.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
 import {
   automaticSection,
   type RoomFilterPerson,
@@ -53,7 +52,7 @@ function itemChoice(
     name: item.name,
     initials: personLetter(item.name),
     tone: category.tone ?? 'stone',
-    role: `${displayId.stockItem(item.seq)} · ${category.label}`,
+    role: isolateJoin([displayId.stockItem(item.seq), category.label]),
   };
 }
 
@@ -114,11 +113,10 @@ const movementTone = (row: StockMovementRow) =>
  * search and no create; the footer counts the entries. "Revert" — a red action
  * for whoever may move stock (`stock_item:update`) — asks "Revert this
  * movement?" for a reason. A first read that fails shows the error in place,
- * with Retry.
+ * with "Try again".
  */
 export function MovementsPage() {
   const { t } = useTranslation(STOCK_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
   const search = validateStockSearch(useSearch({ strict: false }));
   const params = movementParamsOf(search);
   const { fields, copy } = useMovementFilters();
@@ -128,7 +126,11 @@ export function MovementsPage() {
   const [reverting, setReverting] = useState<StockRevertTarget | null>(null);
 
   const list = useStockMovementList(params);
-  const { rows, loading } = useRoomList(list, TABLE_ID, movementFilterKey(params));
+  const { rows, loading, failure } = useRoomList(
+    list,
+    TABLE_ID,
+    movementFilterKey(params),
+  );
   const summary = useStockSummary('movements', params).data;
   const table = useRoomTable({
     tableId: TABLE_ID,
@@ -151,35 +153,28 @@ export function MovementsPage() {
         ]
       : [];
   const total = summary?.total ?? null;
-  const failed = list.isError && rows.length === 0 && !loading;
 
   return (
     <section data-testid="stock-movements-page" className="flex min-h-0 flex-1 flex-col">
       <StockToolbar tab="movements" table={table} filters={{ fields, copy }} />
-      {failed ? (
-        <RetryError
-          message={tErrors(ERRORS_KEYS.frontend.query.loadFailed)}
-          onRetry={list.refetch}
-        />
-      ) : (
-        <StockTable
-          tab="movements"
-          table={table}
-          list={list}
-          loading={loading}
-          filtered={filters.count > 0}
-          onClearFilters={() => filters.apply({})}
-          emptyTitle={t(STOCK_KEYS.empty.stock)}
-          recordsLabel={t(STOCK_KEYS.movements.records)}
-          countLabel={
-            total === null ? undefined : t(STOCK_KEYS.movements.count, { count: total })
-          }
-          minWidth={920}
-          rowTone={movementTone}
-          rowActions={rowActions}
-          exportName="clinic-stock-movements.csv"
-        />
-      )}
+      <StockTable
+        tab="movements"
+        table={table}
+        list={list}
+        loading={loading}
+        failure={failure}
+        filtered={filters.count > 0}
+        onClearFilters={() => filters.apply({})}
+        emptyTitle={t(STOCK_KEYS.empty.stock)}
+        recordsLabel={t(STOCK_KEYS.movements.records)}
+        countLabel={
+          total === null ? undefined : t(STOCK_KEYS.movements.count, { count: total })
+        }
+        minWidth={920}
+        rowTone={movementTone}
+        rowActions={rowActions}
+        exportName="clinic-stock-movements.csv"
+      />
       <StockRevertConfirm movement={reverting} onClose={() => setReverting(null)} />
     </section>
   );

@@ -7360,6 +7360,7 @@ export interface operations {
                     is_main?: boolean;
                     /** Format: uri */
                     maps_link?: string | null;
+                    membership_ids?: string[];
                     name?: string;
                     opens_at?: string;
                     phone?: string;

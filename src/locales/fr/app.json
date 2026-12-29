@@ -644,6 +644,7 @@
   },
   "lists": {
     "loadError": "Impossible de charger cette liste · connexion interrompue. Affichage de la dernière copie.",
+    "loadErrorServer": "Impossible de charger cette liste. Affichage de la dernière copie.",
     "retry": "Réessayer"
   },
   "clock": {
@@ -1176,6 +1177,10 @@
       "searchTreatments": "Rechercher des soins",
       "common": "Courants",
       "fromOfferings": "Parmi les prestations",
+      "branch": "Établissement",
+      "pickBranch": "Choisir un établissement",
+      "branchClosed": "Établissement fermé",
+      "branchClosedHint": "Cet établissement est fermé · choisissez-en un autre pour déplacer le rendez-vous",
       "doctor": "Médecin",
       "pickDoctor": "Choisir un médecin",
       "searchDoctors": "Rechercher des médecins et thérapeutes",

@@ -182,6 +182,26 @@ describe('useWorkQueue (KICKOFF §6.2 Work queue aside; Q-T3) on clinozy-be', ()
     );
   });
 
+  it('answers why the tasks could not be read, no count claimed, and reads them again', async () => {
+    vi.mocked(listTasks).mockRejectedValue(new Error('connection dropped'));
+    vi.mocked(countOpenTasks).mockRejectedValue(new Error('connection dropped'));
+    const { result } = renderQueue();
+    await waitFor(() =>
+      expect(result.current.failure?.message).toBe('Could not load data.'),
+    );
+    expect(result.current.entries).toEqual([]);
+    expect(result.current.openCount).toBeNull();
+    expect(notify.error).not.toHaveBeenCalled();
+
+    serve();
+    act(() => result.current.failure?.onRetry?.());
+    await waitFor(() => expect(result.current.openCount).toBe(9));
+    await waitFor(() =>
+      expect(titles(result.current.entries)).toContain('Rebook Vikram'),
+    );
+    expect(result.current.failure).toBeNull();
+  });
+
   it('reads nothing for a member who does not read tasks', async () => {
     const { result } = renderQueue('mine', false);
     expect(result.current.loading).toBe(false);

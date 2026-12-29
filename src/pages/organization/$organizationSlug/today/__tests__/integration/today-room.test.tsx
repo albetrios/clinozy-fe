@@ -539,15 +539,39 @@ describe('the Today room (KICKOFF §6.2)', () => {
     );
   });
 
-  it('toasts a failed read with Retry and keeps what it has', async () => {
+  it('says in the lane that the floor could not be read — "—", never 0 — and tries again', async () => {
     floor.failing = true;
-    renderTodayRoute(TODAY_PATH, TodayPage);
+    renderTodayRoute(`${TODAY_PATH}?lane=waiting`, TodayPage);
+    const alert = await within(await screen.findByTestId('today-panel')).findByRole(
+      'alert',
+    );
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(LANE_ORDER.map(countOf)).toEqual(['2', '—', '—', '—', '—', '—', '—']);
+    expect(screen.getByTestId('today-pulse')).toHaveTextContent('— in clinic');
+    expect(screen.queryByTestId('today-empty')).toBeNull();
+    expect(notify.error).not.toHaveBeenCalled();
+
+    floor.failing = false;
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(countOf('waiting')).toBe('3'));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('toasts a later failed read with Retry and keeps what it has', async () => {
+    const { queryClient } = renderTodayRoute(TODAY_PATH, TodayPage);
+    await loaded();
+    const counts = LANE_ORDER.map(countOf);
+    floor.failing = true;
+    await act(() => queryClient.invalidateQueries());
     await waitFor(() =>
       expect(notify.error).toHaveBeenCalledWith(
         'Couldn’t load this list · connection dropped. Showing the last copy.',
         expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
       ),
     );
-    expect(LANE_ORDER.map(countOf)).toEqual(['2', '0', '0', '0', '0', '0', '0']);
+    expect(LANE_ORDER.map(countOf)).toEqual(counts);
+    expect(counts).not.toContain('—');
   });
 });

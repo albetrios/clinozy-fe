@@ -6,7 +6,8 @@ column through the family's section frame (`../shared/components/PatientSection/
 the section's table (L-43b) on the family's `../shared/components/PatientSectionTable/` — the shared data table with selection and Export, folded columns on a tablet, rows with the key column on a phone, the footer count and "All … loaded", or the section's empty state: Report (the name over "PDF · shared with patient on request", or "0 files" before any lands) · Type · Date; a row opens nothing — Open shows the report, Delete asks "Delete this report?" with Undo. Its URL-driven dialogs (L-45; `S:42–43`) render nothing — the section
 reads the URL (`../shared/hooks/usePatientRecordRoute/`) and opens them over itself: `create/`
 Upload report (anyone else lands back here with the permission toast) and `$reportId/` Report
-view (anyone who reads the file).
+view (anyone who reads the file). A section or a report that cannot be read says why in its
+place, with "Try again".
 
 ## Data (clinozy-be, api-integration §5.4)
 

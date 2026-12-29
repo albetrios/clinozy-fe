@@ -105,6 +105,7 @@ function OrderDrawers({
       <ReceiveGoodsDrawer
         open
         order={dialog.record}
+        failure={dialog.failure}
         onClose={close}
         openChild={stack.open}
       />
@@ -116,12 +117,21 @@ function OrderDrawers({
         mode="edit"
         open
         order={dialog.record}
+        failure={dialog.failure}
         onClose={close}
         openChild={stack.open}
       />
     );
   }
-  return <PurchaseOrderView open order={dialog.record} onClose={close} onPay={onPay} />;
+  return (
+    <PurchaseOrderView
+      open
+      order={dialog.record}
+      failure={dialog.failure}
+      onClose={close}
+      onPay={onPay}
+    />
+  );
 }
 
 /** The suppliers owed something — what "Pay all received" totals and opens. */
@@ -196,7 +206,11 @@ export function PurchasesPage() {
   }, [leftOrder, nav]);
 
   const list = usePurchaseOrderList(params);
-  const { rows, loading } = useRoomList(list, TABLE_ID, purchaseOrderFilterKey(params));
+  const { rows, loading, failure } = useRoomList(
+    list,
+    TABLE_ID,
+    purchaseOrderFilterKey(params),
+  );
   const summary = useMedicalSummary('purchases', params).data;
   const table = useRoomTable({
     tableId: TABLE_ID,
@@ -304,6 +318,7 @@ export function PurchasesPage() {
         table={table}
         list={list}
         loading={loading}
+        failure={failure}
         filtered={filters.count > 0}
         onClearFilters={() => filters.apply({})}
         emptyTitle={t(MEDICAL_KEYS.empty.store)}

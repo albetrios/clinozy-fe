@@ -86,6 +86,15 @@ afterEach(() => {
 });
 
 describe('PurchaseGstSummary (clinozy-be feat-purchase-line-gst A-8)', () => {
+  it('a month that cannot be read says why, with "Try again"', async () => {
+    vi.mocked(fetchPurchaseGstSummary).mockRejectedValueOnce(new Error('offline'));
+    const { user, panel } = await openPanel();
+    const failure = await within(panel).findByTestId('retry-error');
+    expect(failure).toHaveTextContent('Could not load data.');
+    await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+    expect(await within(panel).findByTestId(`${PANEL}-totals`)).toBeInTheDocument();
+  });
+
   it('shows the month by GST rate, by HSN code and in total', async () => {
     const { trigger, panel } = await openPanel();
     expect(trigger).toHaveAccessibleName('GST summary');

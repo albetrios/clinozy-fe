@@ -6,7 +6,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import type {
   InvoiceRecord,
   InvoiceTotals,
@@ -18,7 +17,6 @@ import {
   INVOICE_DRAWER_NS,
   InvoiceDeleteConfirm,
 } from '@/shared/components/InvoiceDrawer/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { useInvoiceList, useInvoiceTotals } from '@/shared/hooks/useInvoices/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 
@@ -29,6 +27,7 @@ import {
   PATIENT_TABLE_NS,
   PatientSectionTable,
 } from '../shared/components/PatientSectionTable/index.ts';
+import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import { useInvoiceRowActions } from './hooks/useInvoiceRowActions/index.ts';
 import { useInvoicesTable } from './hooks/useInvoicesTable/index.ts';
@@ -74,13 +73,17 @@ function useCountLabel({
  * file kept behind it (`from`, §4) — or, for a member who may not change it,
  * its preview; the row's actions print, preview, copy, record a payment, edit
  * and delete it ("Delete this invoice?", Undo), each on its `payment:*` code.
- * A failed read says so in place, with Retry.
+ * A failed read says why in the table, with "Try again".
  */
 export function PatientInvoicesPage() {
-  const { t } = useTranslation([PATIENT_TABLE_NS, INVOICE_DRAWER_NS, ERRORS_NS]);
+  const { t } = useTranslation([PATIENT_TABLE_NS, INVOICE_DRAWER_NS]);
   const { patientId } = usePatientFileContext();
   const invoices = useInvoiceList({ patientId });
   const totals = useInvoiceTotals({ patientId });
+  const failure = useSectionFailure(invoices, {
+    hasRows: invoices.rows.length > 0,
+    listId: `patient-invoices:${patientId}`,
+  });
   const table = useInvoicesTable(invoices.rows);
   const [deleting, setDeleting] = useState<InvoiceRecord | null>(null);
   const row = useInvoiceRowActions({ onDelete: setDeleting });
@@ -102,25 +105,18 @@ export function PatientInvoicesPage() {
       }
       className="flex flex-col"
     >
-      {invoices.isError && invoices.rows.length === 0 ? (
-        <RetryError
-          message={t(ERRORS_KEYS.frontend.query.loadFailed, { ns: ERRORS_NS })}
-          onRetry={invoices.refetch}
-          isRetrying={invoices.isFetching}
-        />
-      ) : (
-        <PatientSectionTable
-          section="invoices"
-          table={table}
-          loading={invoices.isPending}
-          countLabel={countLabel}
-          minWidth={1120}
-          onRowClick={row.open}
-          rowTone={(invoice) => INVOICE_STATUS_TONES[invoice.status]}
-          rowActions={row.actions}
-          paging={invoices}
-        />
-      )}
+      <PatientSectionTable
+        section="invoices"
+        table={table}
+        loading={invoices.isPending}
+        failure={failure}
+        countLabel={countLabel}
+        minWidth={1120}
+        onRowClick={row.open}
+        rowTone={(invoice) => INVOICE_STATUS_TONES[invoice.status]}
+        rowActions={row.actions}
+        paging={invoices}
+      />
       {deleting ? (
         <InvoiceDeleteConfirm
           invoice={deleting}

@@ -24,11 +24,13 @@ import {
 import { DatePicker } from '@/shared/components/Picker/DatePicker/index.ts';
 import { Picker, type PickerOption } from '@/shared/components/Picker/index.ts';
 import { RECORD_DRAWER_KEYS } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 import { useLedgerList } from '@/shared/hooks/usePayments/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 
 import { PAYMENTS_KEYS, PAYMENTS_NS } from '../../payments.constants.ts';
+import { FieldFailure } from '../../shared/components/FieldFailure/index.ts';
 import {
   ageTone,
   AMOUNT_QUICK,
@@ -85,29 +87,6 @@ function useBillOptions(bills: readonly OpenSupplierBill[]): PickerOption[] {
   ];
 }
 
-/** The open bills' read failed: the step says so, with Retry in place. */
-function BillsFailed({ onRetry, testId }: { onRetry: () => void; testId: string }) {
-  const { t } = useTranslation(PAYMENTS_NS);
-  const { t: tApp } = useTranslation(APP_NS);
-  return (
-    <DrawerFieldGrid>
-      <DrawerField label={t(K.bill)}>
-        <span className="flex flex-wrap items-center gap-2" data-testid={testId}>
-          <span className="text-caption text-destructive">{t(K.billsFailed)}</span>
-          <button
-            type="button"
-            onClick={onRetry}
-            data-testid={`${testId}-retry`}
-            className="text-caption text-foreground font-medium underline underline-offset-2"
-          >
-            {tApp(APP_KEYS.lists.retry)}
-          </button>
-        </span>
-      </DrawerField>
-    </DrawerFieldGrid>
-  );
-}
-
 /**
  * Step 1, "Pay against a bill" (new, while bills are open; H:5129–5130): the
  * Supplier bill picker — "Other spend", then each open bill — and, while
@@ -118,7 +97,7 @@ export function SendBillFields({
   bills,
   picked,
   onPick,
-  onRetry,
+  failure,
   readOnly,
   testId,
   idPrefix,
@@ -126,8 +105,8 @@ export function SendBillFields({
   bills: readonly OpenSupplierBill[];
   picked: string | null;
   onPick: (bill: OpenSupplierBill | null) => void;
-  /** The open bills' read failed: read them again. */
-  onRetry?: () => void;
+  /** Why the open bills could not be read; null once they are. */
+  failure: LoadFailure | null;
   readOnly: boolean;
   testId: string;
   idPrefix: string;
@@ -137,7 +116,19 @@ export function SendBillFields({
   const age = useBillAge();
   const options = useBillOptions(bills);
   const id = `${idPrefix}-bill`;
-  if (onRetry) return <BillsFailed onRetry={onRetry} testId={`${testId}-bill`} />;
+  if (failure) {
+    return (
+      <DrawerFieldGrid>
+        <DrawerField label={t(K.bill)}>
+          <FieldFailure
+            failure={failure}
+            message={t(K.billsFailed)}
+            testId={`${testId}-bill`}
+          />
+        </DrawerField>
+      </DrawerFieldGrid>
+    );
+  }
   return (
     <DrawerFieldGrid>
       <DrawerField

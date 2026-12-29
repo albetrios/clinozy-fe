@@ -7,6 +7,7 @@ import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { organizationTasks } from '@/lib/routes/tasks-builders.ts';
 import { fetchTask, taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
 import type { TaskDetail } from '@/shared/api/app/tasks-contracts.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -30,10 +31,8 @@ export type TasksDialogRoute =
       taskId: string;
       detail: TaskDetail | undefined;
       isPending: boolean;
-      /** The read failed (a dropped connection, a 5xx): the drawer shows Retry in place. */
-      isError: boolean;
-      /** Read the task again. */
-      retry: () => void;
+      /** The task could not be read: the drawer shows it in place, with "Try again". */
+      failure: LoadFailure | null;
     };
 
 /** The dialog, and how it closes: back to the list with the list's own params. */
@@ -107,8 +106,7 @@ export function useTasksDialogRoute(): TasksDialogRouteState {
             taskId,
             detail: drawer.record,
             isPending: opening || drawer.isPending,
-            isError: drawer.isError,
-            retry: drawer.refetch,
+            failure: drawer.failure,
           },
           close,
         }

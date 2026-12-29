@@ -74,7 +74,9 @@ never the sentence.
 
 | What | Do |
 | ---- | -- |
-| An element that holds only data — a name, a phone, an id, a date | `dir="auto"` for free text, `dir="ltr"` for phones and ids (always left to right); on a line of its own add `[text-align:match-parent]` so it still aligns with the page (the table cells' mechanism, L-53) |
+| An element that holds only data — a name, a phone, an id, a date | `dir="auto"` for free text, `dir="ltr"` for phones and ids (always left to right); on a line of its own add `[text-align:match-parent]` so it still aligns with the page (the table cells' mechanism, L-53). Chromium knows that value only as `-webkit-match-parent`: `src/index.css` gives the utility that name, so use the utility, never a `text-align` of your own |
+| A field the member types in | nothing — the base rule in `src/index.css` reads typed text in its own direction; a field with its own `dir` keeps it |
+| An id written into a translation (`#{{seq}}`) | in `src/locales/ar`, `\u2066#{{seq}}\u2069` — the sentence holds the "#", so the code cannot isolate it |
 | A data token inside a translated sentence | keep the sentence in the page's direction; wrap the token with `isolateText(x)` / `t(key, isolateValues({ name, date }))` from `src/lib/bidi-isolate.ts` (FSI/LRI…PDI — the string form of `dir`) |
 | The design's " · " join of values | `isolateJoin(parts)` (also behind `drawerStepSummary`) |
 | An inline token rendered as an element | `<span dir="ltr">` / `<bdi>` inside the line |
@@ -90,7 +92,7 @@ Two traps:
   callers isolate the tokens.
 - **Never isolate text that leaves the screen** — message templates and
   starters (they are sent), task titles and notes (they are stored), copied
-  values and CSV cells. The marks are invisible but real characters.
+  values. The marks are invisible but real characters. `toCsv` drops them from every cell.
 
 Tests: assert the attribute (`toHaveAttribute('dir', 'auto')`) or the marks —
 `fsi()` / `lri()` / `withoutBidiMarks()` from `tests/utils/bidi-marks.ts`.

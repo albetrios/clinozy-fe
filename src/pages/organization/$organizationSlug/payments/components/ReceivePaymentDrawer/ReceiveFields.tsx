@@ -19,10 +19,12 @@ import {
   PatientPicker,
 } from '@/shared/components/PatientPicker/index.ts';
 import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { SplitRowsField, splitsTotal } from '@/shared/forms/SplitRowsField/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 
 import { PAYMENTS_KEYS, PAYMENTS_NS } from '../../payments.constants.ts';
+import { FieldFailure } from '../../shared/components/FieldFailure/index.ts';
 import type { ReceiveFormValues } from './receive-form.ts';
 
 const K = PAYMENTS_KEYS.receive;
@@ -38,15 +40,15 @@ export interface ReceiveInvoiceChoice {
   due: number;
 }
 
-/** The invoice field's state: the choices, their read failing (with Retry), or a fixed receipt's. */
+/** The invoice field's state: the choices, why they could not be read, or a fixed receipt's. */
 export type ReceiveInvoices =
   | { kind: 'choices'; choices: readonly ReceiveInvoiceChoice[] }
   /** No patient picked yet. */
   | { kind: 'waiting' }
   /** The picked patient's open invoices are being read. */
   | { kind: 'loading' }
-  /** The open invoices' read failed: Retry reads them again. */
-  | { kind: 'failed'; retry: () => void };
+  /** The open invoices could not be read. */
+  | { kind: 'failed'; failure: LoadFailure };
 
 /** Props of {@link ReceiveFields}. */
 export interface ReceiveFieldsProps {
@@ -77,25 +79,6 @@ function InertChip({ label, testId }: { label: string; testId: string }) {
       className="bg-canvas text-muted-foreground inline-flex h-6 w-fit items-center rounded-full px-2.5 text-xs font-medium"
     >
       {label}
-    </span>
-  );
-}
-
-/** The open invoices' read failed: the field says so, with Retry in place. */
-function RetryChip({ onRetry, testId }: { onRetry: () => void; testId: string }) {
-  const { t } = useTranslation(PAYMENTS_NS);
-  const { t: tApp } = useTranslation(APP_NS);
-  return (
-    <span className="flex flex-wrap items-center gap-2" data-testid={testId}>
-      <span className="text-caption text-destructive">{t(K.invoicesFailed)}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        data-testid={`${testId}-retry`}
-        className="text-caption text-foreground font-medium underline underline-offset-2"
-      >
-        {tApp(APP_KEYS.lists.retry)}
-      </button>
     </span>
   );
 }
@@ -133,7 +116,13 @@ function InvoiceChips({
     );
   }
   if (invoices.kind === 'failed') {
-    return <RetryChip onRetry={invoices.retry} testId={testId} />;
+    return (
+      <FieldFailure
+        failure={invoices.failure}
+        message={t(K.invoicesFailed)}
+        testId={testId}
+      />
+    );
   }
   const { choices } = invoices;
   if (choices.length === 0) {

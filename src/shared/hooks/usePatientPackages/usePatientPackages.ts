@@ -24,6 +24,8 @@ export function usePatientPackages(patientId: string, { enabled = true } = {}) {
   return useAppQuery({
     queryKey: patientPackageQueryKeys.patient(organizationId, patientId),
     queryFn: () => listPatientPackages(patientId),
+    // The section and the Overview's card say a failure in place.
+    notifyOnError: false,
     enabled: enabled && patientId !== '' && organizationId !== null,
   });
 }

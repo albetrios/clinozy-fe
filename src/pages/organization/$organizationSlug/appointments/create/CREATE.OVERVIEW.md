@@ -8,7 +8,7 @@ booking closes onto its day.
 
 Prefill: the page's own `date` and `doctor` (the one doctor picked prefills the doctor), plus
 `time`, `who` (the contact's id, `con_…`), `copyOf` (the booking's id — Copy and Rebook, a new
-booking, the old one stays), the plan's `source` (`chat` or `task`: step 1 collapsed, Date & time open) and
+booking, the old one stays; it can go to another open branch), the plan's `source` (`chat` or `task`: step 1 collapsed, Date & time open) and
 `from` (the room it was opened from — allow-listed, the drawer closes back to it). `task` and
 `outcome` name the task a save closes and its answer, when a task opened the form.
 `validateAppointmentCreateSearch` in the parent's `../appointments.dialog-search.ts` parses them.

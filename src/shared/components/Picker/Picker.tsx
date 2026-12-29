@@ -17,6 +17,7 @@ import {
 import type { PickerOption, PickerProps } from './picker.types.ts';
 import { activateItem, itemByValue } from './picker-dom.ts';
 import {
+  type PickerSource,
   useLoadMoreOnScroll,
   usePickerKnownOptions,
   usePickerRecent,
@@ -105,6 +106,18 @@ function defaultTrigger<T>(
   );
 }
 
+/** What stands in for a list with no rows: why it could not be read, or its empty text. */
+function emptyState<T>(
+  t: TFunction,
+  props: PickerProps<T>,
+  state: { source: PickerSource<T>; loading: boolean; hasRows: boolean },
+): { title: string; hint?: string } | undefined {
+  const { source, loading, hasRows } = state;
+  if (loading || hasRows) return undefined;
+  if (source.failure) return { title: source.failure.message };
+  return pickerEmptyState(t, source.searchQuery.trim(), source.remote, props.emptyText);
+}
+
 /** The create row and the "full details" footer, when the props offer them. */
 function createActions<T>(
   t: TFunction,
@@ -179,7 +192,8 @@ export function Picker<T = unknown>(input: PickerProps<T>) {
   const searchable = isSearchable(props, source.remote);
   const typed = query.trim();
   const exact = hasExactLabel(source.options, typed);
-  const loading = source.firstLoad || source.refreshing;
+  const { failure } = source;
+  const loading = source.firstLoad || source.refreshing || failure?.isRetrying === true;
   const unanswered = source.answer === 'waiting';
 
   const openList = () => {
@@ -272,7 +286,13 @@ export function Picker<T = unknown>(input: PickerProps<T>) {
   const { create, createFull } = createActions(
     t,
     props,
-    { typed, exact, loading: unanswered, fullLabel: copy.createFullLabel },
+    // An unread list may already hold the name typed: nothing is created against it.
+    {
+      typed,
+      exact,
+      loading: unanswered || loading || failure !== null,
+      fullLabel: copy.createFullLabel,
+    },
     {
       create: (value) => {
         props.onCreate?.(value);
@@ -285,17 +305,20 @@ export function Picker<T = unknown>(input: PickerProps<T>) {
       },
     },
   );
+  const onRetry = loading ? undefined : failure?.onRetry;
   const searched = usePickerSearchedList({
     source,
     query,
     optionRows: loading ? [] : rows.optionRows,
     creatable: create !== undefined,
+    retriable: onRetry !== undefined,
     onPick: pick,
   });
-  const empty =
-    !loading && rows.optionRows.length === 0
-      ? pickerEmptyState(t, source.searchQuery.trim(), source.remote, props.emptyText)
-      : undefined;
+  const empty = emptyState(t, props, {
+    source,
+    loading,
+    hasRows: rows.optionRows.length > 0,
+  });
   const showClear = clearShown(props, known.selected.length);
   const trigger =
     props.renderTrigger?.({
@@ -346,6 +369,7 @@ export function Picker<T = unknown>(input: PickerProps<T>) {
           skeleton={loading}
           loadingMore={source.loadingMore}
           empty={empty}
+          onRetry={onRetry}
           create={create}
           createFull={createFull}
           onPick={pick}

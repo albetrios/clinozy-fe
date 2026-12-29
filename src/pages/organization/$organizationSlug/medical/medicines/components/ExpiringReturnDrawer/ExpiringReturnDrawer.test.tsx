@@ -532,7 +532,7 @@ describe('the clinic’s supplier list', () => {
     );
     const { user, drawer, pick, part } = await openDrawer(fivePacks({ batchRate: 200 }));
     const failure = await within(drawer).findByTestId('retry-error');
-    expect(failure).toHaveTextContent('An internal server error occurred');
+    expect(failure).toHaveTextContent('Could not load data.');
     expect(await axeForDialog(drawer)).toHaveNoViolations();
     await user.click(within(failure).getByTestId('retry-button'));
     await waitFor(() => expect(failure).not.toBeInTheDocument());

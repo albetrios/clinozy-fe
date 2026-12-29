@@ -23,6 +23,9 @@ export function BranchNameCell({ branch }: { branch: AppBranch }) {
 /**
  * A two-line cell (Address, Contact, Default people): the value 13px over its
  * 11.5px grey sub-line, each truncated; `quiet` greys the value ("Not set").
+ * Each line takes its own direction from its text (`dir="auto"`, as the shared
+ * `TextCell`): "+91 74900 20099" and "5 Lake Road" stay whole on a
+ * right-to-left page, aligned as the cell is.
  */
 export function BranchLinesCell({
   value,
@@ -36,15 +39,21 @@ export function BranchLinesCell({
   return (
     <span className="flex min-w-0 flex-col gap-0.5 leading-[1.3]">
       <span
+        dir="auto"
         className={cn(
-          'text-body truncate tabular-nums',
+          'text-body truncate [text-align:match-parent] tabular-nums',
           quiet ? 'text-muted-foreground' : 'text-foreground',
         )}
       >
         {value}
       </span>
       {sub ? (
-        <span className="text-caption text-muted-foreground truncate">{sub}</span>
+        <span
+          dir="auto"
+          className="text-caption text-muted-foreground truncate [text-align:match-parent]"
+        >
+          {sub}
+        </span>
       ) : null}
     </span>
   );

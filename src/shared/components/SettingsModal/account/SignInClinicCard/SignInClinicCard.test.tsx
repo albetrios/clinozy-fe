@@ -66,6 +66,8 @@ describe('SignInClinicCard — the clinic that opens at sign-in', () => {
     withHook({ pinnedId: 'org_demo' });
     render(<SignInClinicCard />);
 
+    // The clinic's address reads in its own direction, right to left too.
+    expect(screen.getByTitle('demo-org')).toHaveAttribute('dir', 'auto');
     expect(screen.getByTestId('sign-in-clinic-option-demo-org')).toHaveAttribute(
       'data-state',
       'checked',

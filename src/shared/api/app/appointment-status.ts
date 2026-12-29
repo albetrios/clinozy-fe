@@ -70,12 +70,13 @@ export function nextLiveBooking(rows: readonly AppointmentRow[]): AppointmentRow
   return next;
 }
 
-/** Whether a booking stands at another slot than before: another day, start or doctor. */
+/** Whether a booking stands at another slot than before: another branch, day, start or doctor. */
 export function isOtherSlot(
-  before: Pick<AppointmentRow, 'date' | 'startTime' | 'doctorId'>,
-  after: Pick<AppointmentRow, 'date' | 'startTime' | 'doctorId'>,
+  before: Pick<AppointmentRow, 'branchId' | 'date' | 'startTime' | 'doctorId'>,
+  after: Pick<AppointmentRow, 'branchId' | 'date' | 'startTime' | 'doctorId'>,
 ): boolean {
   return (
+    before.branchId !== after.branchId ||
     before.date !== after.date ||
     before.startTime !== after.startTime ||
     before.doctorId !== after.doctorId

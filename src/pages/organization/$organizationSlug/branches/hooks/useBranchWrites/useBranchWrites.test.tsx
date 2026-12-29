@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import type * as BranchesManageApiModule from '@/shared/api/app/branches-manage-api.ts';
 import { saveBranch } from '@/shared/api/app/branches-manage-api.ts';
+import { preferencesQueryKeys } from '@/shared/api/app/preferences-api.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { appBranch } from '@/tests/utils/branch-doubles.ts';
@@ -39,6 +40,10 @@ describe('useSaveBranch', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: branchQueryKeys.all });
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: orgQueryKeys.members('org_test'),
+    });
+    // A closed branch left the saved choice: the header picker and every room follow at once.
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: preferencesQueryKeys.mine('org_test'),
     });
     useOrganizationStore.getState().clearOrganization();
   });

@@ -19,6 +19,8 @@ vi.mock('../../shared/stock-api.ts', async (importOriginal) => ({
 }));
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
 import type { Role } from '@/shared/api/app/app-schema.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 
 import { ItemsPage } from '../../items/ItemsPage.tsx';
 import { MovementsPage } from '../../movements/MovementsPage.tsx';
@@ -164,7 +166,9 @@ describe('Clinic stock on clinozy-be — the four tabs', () => {
     const used = rowOf('movements', 'LHR · Dharti Galani');
     expect(used).toHaveTextContent('Soframycin 30 gm');
     expect(used).toHaveTextContent('Dr. Nisha Shah');
-    expect(rowOf('movements', 'From purchase #16')).toHaveTextContent('bill INV-221');
+    expect(rowOf('movements', 'From purchase #16')).toHaveTextContent(
+      `bill ${lri('INV-221')}`,
+    );
     await waitFor(() =>
       expect(screen.getByTestId('stock-movements-table-footer')).toHaveTextContent(
         '2 entries',
@@ -282,5 +286,41 @@ describe('Clinic stock gates — the member’s own codes (api-integration §5.6
     await openTab('items', { role: 'accountant' });
     expect(screen.queryByTestId('stock-items-new')).not.toBeInTheDocument();
     expect(actionsOf('items', 'Soframycin')).toEqual(['edit']);
+  });
+});
+
+describe('a Clinic stock tab whose list cannot be read', () => {
+  it.each([
+    { tab: 'items', read: listStockItems },
+    { tab: 'purchases', read: listStockPurchases },
+    { tab: 'movements', read: listStockMovements },
+    { tab: 'vendors', read: listStockVendors },
+  ] as const)(
+    '$tab: says why in the table’s place, never as empty; "Try again" loads it',
+    async ({ tab, read }) => {
+      const user = setup();
+      vi.mocked(read as () => Promise<unknown>).mockRejectedValueOnce(
+        new HttpError('down', 500, `/app/${tab}`, 'GET', {}),
+      );
+      renderStockRoutes(`${ROOM}/${tab}`, PAGES);
+      const failure = await screen.findByRole('alert');
+      expect(failure).toHaveTextContent('Could not load data.');
+      expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+      await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(rows(tab)).toHaveLength(ROW_COUNTS[tab]));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('a refused list says it is not open to the member’s role, with no button', async () => {
+    vi.mocked(listStockItems).mockRejectedValue(
+      new HttpError('Forbidden', 403, '/app/stock-items', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
+    );
+    renderStockRoutes(`${ROOM}/items`, PAGES);
+    const failure = await screen.findByRole('alert');
+    expect(failure).toHaveTextContent('This page isn’t open to your role');
+    expect(within(failure).queryByRole('button')).not.toBeInTheDocument();
   });
 });

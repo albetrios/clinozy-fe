@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 const {
@@ -106,7 +107,7 @@ describe('StepUpDialog', () => {
     // Email factor resolved → the code is sent to the signed-in address once.
     await waitFor(() => expect(sendCode).toHaveBeenCalledWith('you@acme.test'));
     expect(await screen.findByTestId('step-up-sent-to')).toHaveTextContent(
-      'you@acme.test',
+      lri('you@acme.test'),
     );
 
     await user.type(screen.getByTestId('step-up-code'), 'A1B2C3');

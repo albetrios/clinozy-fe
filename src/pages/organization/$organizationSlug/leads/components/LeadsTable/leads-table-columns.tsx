@@ -113,7 +113,7 @@ export function useLeadsTable({
   onSortingChange,
   now,
 }: {
-  rows: LeadRecord[];
+  rows: readonly LeadRecord[];
   sorting: SortingState;
   onSortingChange: (sorting: SortingState) => void;
   now: Date;

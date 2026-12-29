@@ -86,7 +86,9 @@ export function renderAppointmentsRoutes(
     routeTree: root.addChildren([appointments.addChildren([create, appointment]), today]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 1 } },
+  });
   const view = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

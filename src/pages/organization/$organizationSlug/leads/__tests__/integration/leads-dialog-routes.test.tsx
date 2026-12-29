@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as ContactActivitiesApiModule from '@/shared/api/app/contact-activities-api.ts';
@@ -126,6 +126,25 @@ describe('the Leads dialog routes (D24, S:22–25)', () => {
     );
     expect(screen.getByTestId('leads-page')).toBeInTheDocument();
     expect(screen.queryByTestId('lead-drawer')).toBeNull();
+  });
+
+  it('says in the drawer that a lead could not be read, and "Try again" opens it', async () => {
+    vi.mocked(fetchLead).mockRejectedValueOnce(new Error('connection dropped'));
+    const { router } = renderLeadsRoutes(`${LEADS}/${ANAYA.id}?view=all`, LeadsPage);
+    const alert = await within(await screen.findByTestId('lead-drawer')).findByRole(
+      'alert',
+    );
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(screen.queryByTestId('lead-drawer-save')).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    // The drawer stays while it is read again, then holds the lead.
+    expect(screen.getByTestId('lead-drawer')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Copy lead ID #2363' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(router.state.location.pathname).toBe(`${LEADS}/${ANAYA.id}`);
+    expect(notifyMock.info).not.toHaveBeenCalled();
   });
 
   it('keeps the New lead prefill in the URL — the mobile as E.164', async () => {

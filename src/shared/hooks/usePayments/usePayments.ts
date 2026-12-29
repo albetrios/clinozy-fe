@@ -189,6 +189,8 @@ export function useOpenSupplierBills(enabled = true) {
   return useAppQuery({
     queryKey: [...paymentQueryKeys.openBillsOf(organizationId), readable],
     queryFn: () => listOpenSupplierBills(readable),
+    // Send payment says it in the field's place.
+    notifyOnError: false,
     enabled: enabled && access.isResolved && organizationId !== null,
   });
 }

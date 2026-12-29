@@ -647,6 +647,98 @@ describe('Picker — paging', () => {
     expect(screen.queryByTestId('patient-loading-more')).not.toBeInTheDocument();
   });
 
+  it('says when remote options could not be read, and reads them again (bug 75)', async () => {
+    const loadOptions = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValue({ rows: numbered(3, 'Patient'), next: null, hasMore: false });
+    const { user } = renderWithClient(
+      <Single
+        label="Patient"
+        loadOptions={loadOptions}
+        loadOptionsKey={['test', 'patients', 'failed']}
+        testId="patient"
+      />,
+    );
+    await user.click(screen.getByTestId('patient'));
+    expect(await screen.findByTestId('patient-empty')).toHaveTextContent(
+      'Could not load data.',
+    );
+    // From the keyboard: the retry is a row of the list, not a button Tab would close it on.
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(optionRows()).toHaveLength(3));
+    expect(screen.queryByTestId('patient-retry')).toBeNull();
+  });
+
+  it('drops an Enter kept for a search that fails; the next one tries again (bugs 17, 75)', async () => {
+    const onPick = vi.fn();
+    let isDown = true;
+    const loadOptions = vi.fn((query: string) =>
+      query === 'pat' && isDown
+        ? Promise.reject(new Error('down'))
+        : Promise.resolve({
+            rows: numbered(3, 'Patient'),
+            next: null,
+            hasMore: false,
+          }),
+    );
+    const { user } = renderWithClient(
+      <Single
+        label="Patient"
+        loadOptions={loadOptions}
+        loadOptionsKey={['test', 'patients', 'kept-enter-fails']}
+        onPick={onPick}
+        testId="patient"
+      />,
+    );
+    await user.click(screen.getByTestId('patient'));
+    await waitFor(() => expect(optionRows()).toHaveLength(3));
+    await user.keyboard('pat{Enter}');
+    expect(await screen.findByTestId('patient-retry')).toBeInTheDocument();
+    expect(loadOptions.mock.calls.filter(([query]) => query === 'pat')).toHaveLength(1);
+    isDown = false;
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(optionRows()).toHaveLength(3));
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('says when its static options could not be read, and creates nothing against them (bug 75)', async () => {
+    const onRetry = vi.fn();
+    const { user } = renderWithClient(
+      <Single
+        label="Supplier"
+        options={[]}
+        failure={{ message: 'Could not load data.', onRetry }}
+        onCreate={vi.fn()}
+        testId="supplier"
+      />,
+    );
+    await user.click(screen.getByTestId('supplier'));
+    await user.type(screen.getByTestId('supplier-search'), 'Om');
+    expect(screen.getByTestId('supplier-empty')).toHaveTextContent(
+      'Could not load data.',
+    );
+    expect(screen.queryByTestId('supplier-create')).toBeNull();
+    await user.click(screen.getByTestId('supplier-retry'));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('offers no retry where the member’s role does not open the list', async () => {
+    const { user } = renderWithClient(
+      <Single
+        label="Supplier"
+        options={[]}
+        failure={{ message: 'This page isn’t open to your role' }}
+        testId="supplier"
+      />,
+    );
+    await user.click(screen.getByTestId('supplier'));
+    expect(screen.getByTestId('supplier-empty')).toHaveTextContent(
+      'This page isn’t open to your role',
+    );
+    expect(screen.queryByTestId('supplier-retry')).toBeNull();
+  });
+
   it('searches remote options after the debounce and hints at names, phones and ids', async () => {
     const loadOptions = vi.fn((query: string) =>
       Promise.resolve({

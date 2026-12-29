@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { cn } from '@/lib/utils.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { TonePill } from '@/shared/components/Cells/index.ts';
@@ -91,7 +90,7 @@ function ClinicalGroups({ lists }: { lists: ClinicalLists }) {
  * input and "Add", for a member who edits the patient — over the four lists
  * as panels: Complaints · Diagnosis · Suggested · Later, each its chips (the
  * patient's clinical notes, api-integration §5.4) or "Nothing added yet". Bars while the
- * notes load; their failed read says so with Retry, and the smart note waits
+ * notes load; a failed read says why with "Try again", and the smart note waits
  * for them. None of it for a member who may not read the clinical record.
  */
 export function ClinicalBentoCard({
@@ -107,7 +106,7 @@ export function ClinicalBentoCard({
   const { t } = useTranslation(TIMELINE_NS);
   if (!lists.readable) return null;
   const title = t(TIMELINE_KEYS.cards.clinical);
-  const loaded = !(lists.isLoading || lists.isError);
+  const loaded = !(lists.isLoading || lists.failure);
   return (
     <BentoCard card="clinical" title={title} icon={Stethoscope} onOpen={onOpen}>
       {smart && loaded ? (
@@ -139,12 +138,7 @@ export function ClinicalBentoCard({
         </form>
       ) : null}
       {lists.isLoading ? <SkeletonRows rows={2} label={title} /> : null}
-      {lists.isError ? (
-        <RetryError
-          message={t(ERRORS_KEYS.frontend.query.loadFailed, { ns: ERRORS_NS })}
-          onRetry={lists.retry}
-        />
-      ) : null}
+      {lists.failure ? <RetryError {...lists.failure} /> : null}
       {loaded ? <ClinicalGroups lists={lists} /> : null}
     </BentoCard>
   );

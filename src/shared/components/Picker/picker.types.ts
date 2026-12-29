@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import type { ListPage } from '@/shared/api/fetch-list-page.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import type { AppIcon } from '@/shared/icons/index.ts';
 
 /** Trigger heights: 32px (`sm`), 36px (`md`), 44px (`lg`). */
@@ -88,6 +89,11 @@ interface PickerBaseProps<T> {
   searchable?: boolean;
   /** Text for a list with nothing in it (default "Nothing to pick yet"). */
   emptyText?: string;
+  /**
+   * The read behind `options` failed: an empty list then says why, with "Try again", instead of
+   * reading as one with nothing in it. `loadOptions` reports its own.
+   */
+  failure?: LoadFailure | null;
   size?: PickerSize;
   /** The panel's minimum width in px (default 240); it grows with the trigger up to 448px. */
   minWidth?: PickerMinWidthValue;

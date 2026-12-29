@@ -6,7 +6,8 @@ names none, as the schema has it — taken from the file's sections module
 (`../../../patient-id.sections.ts`) through `../../../shared/hooks/usePatientFileDialog/`, and the
 check-in drawer, prefilled, over it (`../../../shared/components/CheckInDrawer/`) — it keeps
 the record's visit, treatment, context and day. An id that names no check-in goes back with
-"Check-in not found · it may have been deleted" (`useDialogRouteRecord`).
+"Check-in not found · it may have been deleted"; one that
+cannot be read says why in the drawer, with "Try again" (`useDialogRouteRecord`).
 
 Data: clinozy-be — the record is `GET /app/patients/{patient_id}/check-ins/{patient_check_in_id}`
 (`fetchCheckIn`, `@/shared/api/app/feedback-api.ts`; `patient:read`), the save a `PATCH`

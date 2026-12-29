@@ -146,7 +146,12 @@ function OrganizationOption({
           {org.name}
         </span>
         {org.slug ? (
-          <span className="text-muted-foreground block truncate text-xs">{org.slug}</span>
+          <span
+            dir="ltr"
+            className="text-muted-foreground block truncate [text-align:match-parent] text-xs"
+          >
+            {org.slug}
+          </span>
         ) : null}
       </span>
       {isSuspended ? (

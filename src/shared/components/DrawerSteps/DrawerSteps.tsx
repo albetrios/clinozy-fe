@@ -61,6 +61,11 @@ export interface DrawerStep {
   complete?: boolean;
   /** The open step's body — the screen's fields. */
   content: ReactNode;
+  /**
+   * Collapsed, the body stays mounted, out of sight: it holds text that lives nowhere else (a
+   * row typed and not added yet), which unmounting would lose.
+   */
+  keepMounted?: boolean;
 }
 
 /** Props of {@link DrawerSteps}. */
@@ -198,7 +203,11 @@ function StepCard({
         />
       )}
 
-      <AccordionContent motion="reveal" className="flex flex-col gap-3 pb-0">
+      <AccordionContent
+        motion="reveal"
+        className="flex flex-col gap-3 pb-0"
+        {...(step.keepMounted ? { forceMount: true, hidden: !isOpen } : {})}
+      >
         {step.content}
         {next && !next.locked ? (
           <div className="flex justify-end pt-1">

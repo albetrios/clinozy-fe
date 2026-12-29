@@ -9,7 +9,7 @@ server's `purchase_count`) · Payable (blush rupees, or "—" — the server's `
 (`sort=name`) or Payable (`sort=payable`); Purchases does not sort. Search by name only (`q`) — no Filters.
 The footer reads "5 vendors · ₹2,310 payable": `estimated_total` and `meta.payable_total` of one
 single-row read keyed by the search (a sort changes neither). On a phone the Vendor leads with the
-Payable as its key. A first read that fails shows in place with Retry. AMBER: the column labels and the
+Payable as its key. A first read that fails says why in place with "Try again" (no button when the member's role does not open it). AMBER: the column labels and the
 empty copy are not in the source.
 
 ## Gates

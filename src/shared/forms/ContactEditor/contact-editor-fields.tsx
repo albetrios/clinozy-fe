@@ -128,7 +128,9 @@ function PhoneRow({
     setPhones(withPrimaryPhone(value.phones, index));
     const stored = toAppPhone(row.digits);
     notify.success(
-      t(K.primaryChanged, { number: stored ? formatAppPhone(stored) : row.digits }),
+      t(K.primaryChanged, {
+        number: isolateText(stored ? formatAppPhone(stored) : row.digits, 'ltr'),
+      }),
     );
   };
   return (

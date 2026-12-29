@@ -373,6 +373,8 @@ describe('DataTable — fold engine', () => {
     expect(headerLabels()).toEqual(['Patient', 'Type', 'Due']);
     const meta = screen.getByText('#3508').closest('[data-slot="data-table-meta"]');
     expect(meta).toHaveTextContent(/^#3508 Status Regular Follow-up Sep 24 · 14:50$/);
+    // A folded value takes its own direction: a phone stays whole right to left.
+    expect(screen.getByText('#3508')).toHaveAttribute('dir', 'auto');
     expect(meta).not.toHaveTextContent('Updated');
 
     const toggle = screen.getByTestId('patients-table-fold-toggle');

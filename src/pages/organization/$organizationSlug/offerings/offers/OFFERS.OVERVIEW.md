@@ -16,7 +16,7 @@ and an editable drawer `offering:update`; Delete (and its Undo) `offering:delete
 `offering:export` (offers have no export route — the client CSV of the selected rows). During View-as
 no code counts, so every write control hides.
 
-States: the bars while the offers load; Retry in place (`RetryError`) when the read fails with nothing on
+States: the bars while the offers load; why, with "Try again" (`RetryError`), when the read fails with nothing on
 screen — with rows on screen the list keeps them and toasts with Retry; "No offers yet" with "New offer";
 "No offerings" in Applies to once every offering an offer named was deleted (OFFERINGS-M4).
 
@@ -27,7 +27,7 @@ The Offer drawer opens over the tab from its two dialog routes (`create/`, `$off
 the offerings only when their set changed, OFFERINGS-M5); a taken code (`409 offer_code_in_use`) outlines
 Code, a stale save (`409 record_changed`) offers "Reload", which reads the offer again, an offering no
 longer active is named on the picker, and every other server field error lands on its field. A deep
-link whose own read fails shows Retry in the drawer. A row's Pause / Resume (never on an ended offer)
+link whose own read fails says why in the drawer, with "Try again". A row's Pause / Resume (never on an ended offer)
 sends `is_active` alone at once — a pause reads Paused straight away, a resume takes the server's status
 — with "Navratri glow paused" / "… running again". Delete goes through the family's reason confirm
 (`DELETE …?reason=&note=`) and its toast's Undo restores (`POST …/restore`).

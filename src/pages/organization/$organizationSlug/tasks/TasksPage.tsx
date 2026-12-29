@@ -15,12 +15,13 @@ import {
 } from '@/shared/app/app-command-targets.ts';
 import { type TaskTarget, taskTargetNavigation } from '@/shared/app/task-targets.ts';
 import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts';
+import { queryFailure } from '@/shared/errors/load-failure.ts';
 import { type AppAccess, useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useDataTableUrlState } from '@/shared/hooks/useDataTableUrlState/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import { useNow } from '@/shared/hooks/useNow/index.ts';
-import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import {
   useDeleteTask,
   useSaveTaskRuleSettings,
@@ -90,34 +91,27 @@ function useShownView(view: TaskTab, settled: boolean): TaskTab {
  * view, scope, types and search in the header's branches (D32, read once the
  * preferences have loaded) — read only with the room's view; the rows to show
  * (the last copy while a read fails, with the rooms' one list-error toast);
- * whether the card shows its bars, or the error with Retry in place.
+ * whether the card shows its bars, or — `failure` — why it has nothing to show.
  */
 function useTaskListView(search: TasksSearch, canView: boolean, resolved: boolean) {
-  const { preferences, isPending: preferencesPending } = usePreferences();
-  const query = taskListQueryOf(search, preferences.branchFilter);
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
+  const query = taskListQueryOf(search, branchIds);
   const list = useTaskList(query, {
     notifyOnError: false,
-    enabled: canView && !preferencesPending,
+    enabled: canView && !branchesPending,
   });
   // A failed read with nothing to show keeps the last copy — and its view.
-  const rows = useListLoadError(list, TASKS_TABLE_ID);
+  const { rows, failure } = useListLoadError(list, TASKS_TABLE_ID);
   const lastCopy = list.isError && list.rows.length === 0;
   // A member without the view reads nothing: their To do is empty, not loading.
-  const loading = canView ? list.isPending : !resolved;
+  const loading = canView ? list.isPending && !failure : !resolved;
   const shownView = useShownView(query.tab, !(loading || list.isRefreshing || lastCopy));
-  return {
-    query,
-    list,
-    rows,
-    loading,
-    shownView,
-    failed: list.isError && rows.length === 0 && !loading,
-  };
+  return { query, list, rows, loading, shownView, failure };
 }
 
 /**
  * The Rules popover's state (`GET` / `PUT /app/task-rule-settings`): the
- * settings, a failed read's Retry, and a save per change for a member with
+ * settings, a failed read's `failure`, and a save per change for a member with
  * `organization:update`; the rows' "Clinozy can do this" reads the same
  * settings.
  */
@@ -126,8 +120,7 @@ function useTaskRules(canEdit: boolean) {
   const save = useSaveTaskRuleSettings();
   const popover: TaskRulesPopoverProps = {
     settings: settings.data,
-    failed: settings.isError && !settings.data,
-    onRetry: () => void settings.refetch(),
+    failure: queryFailure(settings),
     canEdit,
     onChange: (change) => save.mutate([change]),
   };
@@ -330,8 +323,7 @@ export function TasksPage() {
         rows={view.rows}
         loading={view.loading}
         refreshing={view.list.isRefreshing}
-        failed={view.failed}
-        onRetry={view.list.refetch}
+        failure={view.failure}
         now={now}
         handled={rules.handled}
         team={rowTeam}
@@ -359,8 +351,7 @@ export function TasksPage() {
           onOpenTarget={drawer.openTarget}
           contactActions={dialog.detail ? contactActions(dialog.detail.task) : undefined}
           pendingTitle={t(TASKS_KEYS.record)}
-          failed={dialog.isError}
-          onRetry={dialog.retry}
+          failure={dialog.failure}
         />
       ) : null}
       {drawer.whatsNext ? (

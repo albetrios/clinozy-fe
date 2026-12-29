@@ -9,6 +9,7 @@ vi.mock('../../../shared/medical-records-api.ts', async (importOriginal) => ({
 }));
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 import {
   supplierCreditRow,
   TEST_SUPPLIER_CREDIT_ID,
@@ -64,7 +65,7 @@ describe('SupplierCreditVoidConfirm (clinozy-be MD32)', () => {
     );
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Void this credit?')).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('Azelaic gel 15g · 026-312');
+    expect(dialog).toHaveTextContent(`${fsi('Azelaic gel 15g')} · ${fsi('026-312')}`);
     await user.click(within(dialog).getByRole('radio', { name: 'Wrong quantity' }));
     await user.click(within(dialog).getByRole('button', { name: 'Void credit' }));
     await waitFor(() =>
@@ -79,7 +80,7 @@ describe('SupplierCreditVoidConfirm (clinozy-be MD32)', () => {
     );
     await waitFor(() =>
       expect(notifyMock.undo).toHaveBeenCalledWith(
-        'Credit · 026-312 voided',
+        `Credit · ${fsi('026-312')} voided`,
         expect.objectContaining({ onUndo: expect.any(Function) }),
       ),
     );

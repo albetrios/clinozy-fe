@@ -489,17 +489,23 @@ export interface AppointmentFields {
   notes: string | null;
 }
 
+/** An edit's fields: a move to another branch leaves the room and the machine it held behind. */
+export interface AppointmentChange extends Partial<AppointmentFields> {
+  roomId?: null;
+  machineId?: null;
+}
+
 /** A new booking: the contact, and the fields. */
 export interface AppointmentCreateInput extends AppointmentFields {
   contactId: string;
 }
 
 /** The fields as the API names them. */
-export function appointmentBodyOf(
-  fields: Partial<AppointmentFields>,
-): ApiAppointmentChange {
+export function appointmentBodyOf(fields: AppointmentChange): ApiAppointmentChange {
   const body: ApiAppointmentChange = {};
   if (fields.branchId !== undefined) body.branch_id = fields.branchId;
+  if (fields.roomId !== undefined) body.branch_room_id = fields.roomId;
+  if (fields.machineId !== undefined) body.branch_machine_id = fields.machineId;
   if (fields.doctorId !== undefined) body.doctor_membership_id = fields.doctorId;
   if (fields.type !== undefined) body.type = fields.type;
   if (fields.offeringId !== undefined) body.offering_id = fields.offeringId;

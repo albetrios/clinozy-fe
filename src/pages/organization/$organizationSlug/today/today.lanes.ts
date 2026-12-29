@@ -14,6 +14,7 @@ import {
 } from '@/shared/api/app/today-contracts.ts';
 import { PICKED_HALO } from '@/shared/app/app-tones.ts';
 import { personInitials } from '@/shared/components/Cells/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 
 import type { TodayCardAction } from './today.constants.ts';
 
@@ -213,6 +214,22 @@ export function groupTodayLanes(
   }
   for (const lane of TODAY_LANES) lanes[lane].sort(byTime);
   return lanes;
+}
+
+/** The floor's two reads, each null unless it failed with nothing to show. */
+export interface TodayFloorFailures {
+  /** The day's bookings — every lane but Enquiries. */
+  floor: LoadFailure | null;
+  /** The open enquiries — the Enquiries lane. */
+  enquiries: LoadFailure | null;
+}
+
+/** Why a lane's people are unknown — its count is then no number and its panel says why; null when they are. */
+export function laneFailure(
+  lane: TodayLane,
+  failures: TodayFloorFailures,
+): LoadFailure | null {
+  return lane === 'enquiries' ? failures.enquiries : failures.floor;
 }
 
 /**

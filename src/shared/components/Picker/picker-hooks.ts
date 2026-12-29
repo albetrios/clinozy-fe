@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { recentPicksFor, withRecentPick } from '@/shared/api/app/preferences-api.ts';
 import type { ListPage } from '@/shared/api/fetch-list-page.ts';
+import { type LoadFailure, loadFailureOf } from '@/shared/errors/load-failure.ts';
 import { useCursorList } from '@/shared/hooks/useCursorList/index.ts';
 import { useDebouncedSearch } from '@/shared/hooks/useDebouncedValue/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
@@ -18,6 +19,7 @@ import {
   PICKER_LOAD_MORE_EDGE_PX,
   PICKER_PAGE_SIZE,
   PICKER_REMOTE_DEBOUNCE_MS,
+  PICKER_RETRY_ROW_VALUE,
   PICKER_SCROLL_THROTTLE_MS,
   PICKER_SEARCH_THRESHOLD,
 } from './picker.constants.ts';
@@ -76,6 +78,8 @@ export interface PickerSource<T> {
   fetching: boolean;
   hasMore: boolean;
   loadingMore: boolean;
+  /** The options could not be read, and there are none to show. */
+  failure: LoadFailure | null;
   loadMore: () => void;
 }
 
@@ -107,6 +111,8 @@ export function usePickerSource<T>(
     queryFn: (after) =>
       loadOptions ? loadOptions(debounced, after) : Promise.resolve(EMPTY_PAGE),
     enabled: open && remote,
+    // The open list says it, with "Try again".
+    notifyOnError: false,
   });
   const remoteOptions = useMemo(() => dedupeByKey(pages.rows), [pages.rows]);
 
@@ -121,6 +127,7 @@ export function usePickerSource<T>(
       fetching: false,
       hasMore: false,
       loadingMore: false,
+      failure: props.options?.length ? null : (props.failure ?? null),
       loadMore: () => {},
     };
   }
@@ -143,6 +150,14 @@ export function usePickerSource<T>(
     fetching: answer === 'waiting' || (pages.isFetching && !pages.isFetchingNextPage),
     hasMore: pages.hasNextPage,
     loadingMore: pages.isFetchingNextPage,
+    failure:
+      pages.isError && remoteOptions.length === 0
+        ? loadFailureOf({
+            error: pages.error,
+            onRetry: pages.refetch,
+            isRetrying: pages.isFetching,
+          })
+        : null,
     loadMore: pages.fetchNextPage,
   };
 }
@@ -232,6 +247,7 @@ export function usePickerSearchedList<T>({
   query,
   optionRows,
   creatable,
+  retriable,
   onPick,
 }: {
   source: PickerSource<T>;
@@ -240,10 +256,13 @@ export function usePickerSearchedList<T>({
   optionRows: readonly PickerOptionRow<T>[];
   /** The create row is offered after them. */
   creatable: boolean;
+  /** The "Try again" row is offered: the list could not be read. */
+  retriable: boolean;
   onPick: (row: PickerOptionRow<T>) => void;
 }): SearchedList | undefined {
   const pickable = optionRows.filter((row) => row.option.disabled !== true);
   const values = pickable.map((row) => row.value);
+  if (retriable) values.push(PICKER_RETRY_ROW_VALUE);
   if (creatable) values.push(PICKER_CREATE_ROW_VALUE);
   const list = useSearchedList({
     text: query,

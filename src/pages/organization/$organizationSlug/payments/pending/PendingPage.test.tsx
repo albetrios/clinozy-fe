@@ -193,6 +193,22 @@ describe('PendingPage — the list (payments.md:41–55)', () => {
     await user.click(within(error).getByTestId('retry-button'));
     await waitFor(() => expect(rows()).toHaveLength(4));
   });
+
+  it('a credit link whose read fails opens Edit pending on why; "Try again" opens the credit', async () => {
+    vi.mocked(fetchCredit).mockRejectedValue(
+      new HttpError('Server error', 500, '/app/pending-credits', 'GET', {}),
+    );
+    const user = setUser();
+    renderPendingRoutes(`${PENDING}/${OPEN_GIVE.id}/edit`);
+    const drawer = await screen.findByTestId('credit-drawer');
+    const failure = await within(drawer).findByRole('alert');
+    expect(failure).toHaveTextContent('Could not load data.');
+    expect(within(drawer).queryByTestId('credit-drawer-save')).toBeNull();
+    vi.mocked(fetchCredit).mockResolvedValue(OPEN_GIVE);
+    await user.click(within(failure).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('credit-drawer-save')).toBeInTheDocument();
+    expect(screen.getByTestId('credit-drawer-tag')).toHaveTextContent('CR-2');
+  });
 });
 
 describe('PendingPage — what a credit offers, by the member’s codes', () => {

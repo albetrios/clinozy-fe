@@ -2,9 +2,7 @@ import { Outlet, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
-import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
 import { useDataTableUrlState } from '@/shared/hooks/useDataTableUrlState/index.ts';
 import { usePayBill } from '@/shared/hooks/usePayBill/index.ts';
@@ -164,11 +162,10 @@ function useVendorActions() {
  * oldest open bill — one read on the click (Q-S3). The dialog routes render nothing: this page
  * opens the vendor drawer for `create/` (`?name=`) and `$vendorId/edit/`;
  * Delete — only while nothing is owed — asks for a reason. A first read that
- * fails shows in place with Retry.
+ * fails shows in place with "Try again".
  */
 export function VendorsPage() {
   const { t } = useTranslation(STOCK_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
   const search = validateStockSearch(useSearch({ strict: false }));
   const params = vendorParamsOf(search);
   const { patchSearch } = useDataTableUrlState(true);
@@ -183,7 +180,7 @@ export function VendorsPage() {
   });
 
   const list = useStockVendorList(params);
-  const { rows, loading } = useRoomList(list, TABLE_ID, vendorFilterKey(params));
+  const { rows, loading, failure } = useRoomList(list, TABLE_ID, vendorFilterKey(params));
   const countLabel = useVendorCount(params);
   const table = useRoomTable({
     tableId: TABLE_ID,
@@ -192,37 +189,34 @@ export function VendorsPage() {
     sort: search.sort,
     onSortChange: (sort) => patchSearch({ sort }),
   });
-  const failed = list.isError && rows.length === 0 && !loading;
 
   return (
     <section data-testid="stock-vendors-page" className="flex min-h-0 flex-1 flex-col">
       <StockToolbar tab="vendors" table={table} />
-      {failed ? (
-        <RetryError
-          message={tErrors(ERRORS_KEYS.frontend.query.loadFailed)}
-          onRetry={list.refetch}
-        />
-      ) : (
-        <StockTable
-          tab="vendors"
-          table={table}
-          list={list}
-          loading={loading}
-          // Vendors has no Filters (`S:81`): a search with no match is the plain empty state.
-          filtered={false}
-          onClearFilters={() => undefined}
-          emptyTitle={t(STOCK_KEYS.vendors.empty)}
-          recordsLabel={t(STOCK_KEYS.vendors.records)}
-          countLabel={countLabel}
-          minWidth={640}
-          onRowClick={(vendor) => nav.vendorEdit(vendor.id)}
-          rowActions={rowActions}
-          exportName="clinic-stock-vendors.csv"
-        />
-      )}
+      <StockTable
+        tab="vendors"
+        table={table}
+        list={list}
+        loading={loading}
+        failure={failure}
+        // Vendors has no Filters (`S:81`): a search with no match is the plain empty state.
+        filtered={false}
+        onClearFilters={() => undefined}
+        emptyTitle={t(STOCK_KEYS.vendors.empty)}
+        recordsLabel={t(STOCK_KEYS.vendors.records)}
+        countLabel={countLabel}
+        minWidth={640}
+        onRowClick={(vendor) => nav.vendorEdit(vendor.id)}
+        rowActions={rowActions}
+        exportName="clinic-stock-vendors.csv"
+      />
       <StockVendorDrawer
         {...(dialog.kind === 'record'
-          ? { mode: 'edit' as const, vendor: dialog.record }
+          ? {
+              mode: 'edit' as const,
+              vendor: dialog.record,
+              failure: dialog.failure,
+            }
           : {
               mode: 'create' as const,
               prefill:

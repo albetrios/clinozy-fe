@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { isolateValues } from '@/lib/bidi-isolate.ts';
+import { isolateText, isolateValues } from '@/lib/bidi-isolate.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import {
   type DrawerBadge,
@@ -14,6 +14,7 @@ import {
   RECORD_DRAWER_KEYS,
   RECORD_DRAWER_NS,
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   type ItemsColumn,
   ItemsField,
@@ -48,6 +49,8 @@ export interface SaleDrawerProps {
   onClose: () => void;
   /** The sale once read; the drawer shimmers until then. */
   sale: SaleRow | undefined;
+  /** Why it could not be read, shown in the skeleton's place. */
+  failure?: LoadFailure | null;
   /** "Return medicines" — Return from patient over the list. */
   onReturn: (sale: SaleRow) => void;
   testId?: string;
@@ -78,7 +81,10 @@ function useColumns(): ItemsColumn<LinesForm, 'lines'>[] {
           <ItemsReadCell strong>
             {row.name}
             {details ? (
-              <span className="text-caption text-muted-foreground block font-normal">
+              <span
+                dir="auto"
+                className="text-caption text-muted-foreground block [text-align:match-parent] font-normal"
+              >
                 {details}
               </span>
             ) : null}
@@ -96,7 +102,11 @@ function useColumns(): ItemsColumn<LinesForm, 'lines'>[] {
       id: 'batch',
       header: t(K.batch),
       track: '110px',
-      cell: ({ row }) => <ItemsReadCell>{row.batchNo ?? '—'}</ItemsReadCell>,
+      cell: ({ row }) => (
+        <ItemsReadCell>
+          <span dir="ltr">{row.batchNo ?? '—'}</span>
+        </ItemsReadCell>
+      ),
     },
     {
       id: 'qty',
@@ -173,7 +183,7 @@ function badgesOf(
   if (sale.customer?.patientId && sale.invoice) {
     badges.push({
       id: 'invoice',
-      label: t(K.badges.invoice, { seq: sale.invoice.number }),
+      label: t(K.badges.invoice, { seq: isolateText(sale.invoice.number, 'ltr') }),
     });
   }
   badges.push({ id: 'bill', label: formatRupees(sale.bill) });
@@ -278,6 +288,7 @@ export function SaleDrawer({ testId: id, ...props }: SaleDrawerProps) {
         title={t(K.title)}
         recordLabel={t(MEDICAL_DRAWER_KEYS.records.sale)}
         content={CONTENT_PROFILE}
+        failure={props.failure}
         testId={testId}
       />
     );

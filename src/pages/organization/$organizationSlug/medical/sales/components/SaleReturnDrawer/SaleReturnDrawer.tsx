@@ -19,6 +19,7 @@ import {
 } from '@/shared/components/RecordDrawer/index.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import type { HttpError } from '@/shared/errors/HttpError.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import {
   type ItemsColumn,
   ItemsField,
@@ -79,6 +80,8 @@ export interface SaleReturnDrawerProps {
   onClose: () => void;
   /** The sale once read; the drawer shimmers until then. */
   sale: SaleRow | undefined;
+  /** Why it could not be read, shown in the skeleton's place. */
+  failure?: LoadFailure | null;
   testId?: string;
 }
 
@@ -108,7 +111,11 @@ function useLineColumns({
       id: 'batch',
       header: t(K.batch),
       track: '110px',
-      cell: ({ row }) => <ItemsReadCell>{row.batchNo ?? '—'}</ItemsReadCell>,
+      cell: ({ row }) => (
+        <ItemsReadCell>
+          <span dir="ltr">{row.batchNo ?? '—'}</span>
+        </ItemsReadCell>
+      ),
     },
     {
       id: 'sold',
@@ -434,6 +441,7 @@ export function SaleReturnDrawer({ testId: id, ...props }: SaleReturnDrawerProps
         title={t(K.title)}
         recordLabel={t(MEDICAL_DRAWER_KEYS.records.sale)}
         content={CONTENT_PROFILE}
+        failure={props.failure}
         testId={testId}
       />
     );

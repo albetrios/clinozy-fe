@@ -20,6 +20,7 @@ import { usePatientTreatments } from '@/shared/hooks/useTreatments/index.ts';
 import { Calendar, Package, Pill, Sparkles } from '@/shared/icons/index.ts';
 
 import { useTableDay } from '../../../shared/components/PatientSectionTable/index.ts';
+import { useSectionFailure } from '../../../shared/hooks/useSectionFailure/index.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 import { useVisitWhen } from '../../../shared/patient-visit.ts';
 import {
@@ -29,7 +30,6 @@ import {
   TIMELINE_TEST_IDS,
 } from '../../timeline.constants.ts';
 import { BentoButton, BentoCard, BentoReadState, BentoRow } from './bento-card.tsx';
-import { bentoRead } from './bento-read.ts';
 
 /** How many records a card lists (H:4990 `slice(0, 3)`). */
 const LISTED = 3;
@@ -93,10 +93,15 @@ export function VisitsBentoCard({
   onReschedule: ((visit: PatientNextVisit) => void) | null;
 }) {
   const { t } = useTranslation([TIMELINE_NS, APP_NS]);
-  const { file } = usePatientFileContext();
-  const visits = usePersonAppointments(file?.patient.contactId);
+  const { patientId, file } = usePatientFileContext();
+  // The card shows its own failure (BentoReadState), as every card here.
+  const visits = usePersonAppointments(file?.patient.contactId, { notifyOnError: false });
   const slot = useAppointmentSlotLabel();
   const rows = visits.data ?? [];
+  const failure = useSectionFailure(visits, {
+    hasRows: rows.length > 0,
+    listId: `patient-visits:${patientId}`,
+  });
   const past = rows.filter((row) => row.status === 'completed').slice(0, LISTED);
   const next = file?.nextVisit ?? null;
   const title = t(TIMELINE_KEYS.cards.visits);
@@ -148,8 +153,9 @@ export function VisitsBentoCard({
         </div>
       ) : null}
       <BentoReadState
-        read={bentoRead(visits)}
-        empty={rows.length === 0 && !next}
+        read={{ ...visits, failure }}
+        // The next visit is the file's: it says nothing of a past that could not be read.
+        empty={rows.length === 0 && (!next || failure !== null)}
         label={title}
         emptyTitle={t(TIMELINE_KEYS.visits.empty)}
         section="visits"
@@ -214,6 +220,10 @@ export function PackagesBentoCard({ onOpen }: CardLinks) {
   const { patientId } = usePatientFileContext();
   const packages = usePatientPackages(patientId);
   const rows = packages.data ?? [];
+  const failure = useSectionFailure(packages, {
+    hasRows: rows.length > 0,
+    listId: `patient-packages:${patientId}`,
+  });
   const title = t(TIMELINE_KEYS.cards.packages);
   return (
     <BentoCard
@@ -227,7 +237,7 @@ export function PackagesBentoCard({ onOpen }: CardLinks) {
         <PackageJourney key={row.id} row={row} />
       ))}
       <BentoReadState
-        read={bentoRead(packages)}
+        read={{ ...packages, failure }}
         empty={rows.length === 0}
         label={title}
         emptyTitle={t(TIMELINE_KEYS.packages.empty)}
@@ -247,9 +257,12 @@ export function PrescriptionsBentoCard({ onOpen, onNew }: NewCardLinks) {
   const { t } = useTranslation(TIMELINE_NS);
   const { patientId } = usePatientFileContext();
   const day = useTableDay();
-  // The card shows its own failure (BentoReadState).
   const prescriptions = usePatientPrescriptions(patientId, { notifyOnError: false });
   const rows = prescriptions.data ?? [];
+  const failure = useSectionFailure(prescriptions, {
+    hasRows: rows.length > 0,
+    listId: `patient-prescriptions:${patientId}`,
+  });
   const [latest] = rows;
   // A medicine is free text: two lines may name the same one — one pill each name.
   const medicines = [...new Set(latest?.items.map((item) => item.medicineName))];
@@ -290,7 +303,7 @@ export function PrescriptionsBentoCard({ onOpen, onNew }: NewCardLinks) {
         </div>
       ) : null}
       <BentoReadState
-        read={bentoRead(prescriptions)}
+        read={{ ...prescriptions, failure }}
         empty={rows.length === 0}
         label={title}
         emptyTitle={t(TIMELINE_KEYS.prescriptions.empty)}
@@ -316,9 +329,12 @@ export function TreatmentsBentoCard({
   const { t } = useTranslation(TIMELINE_NS);
   const { patientId } = usePatientFileContext();
   const clock = useAppClock();
-  // The card shows its own failure (BentoReadState).
   const treatments = usePatientTreatments(patientId, { notifyOnError: false });
   const rows = (treatments.data ?? []).filter((row) => row.status === 'done');
+  const failure = useSectionFailure(treatments, {
+    hasRows: rows.length > 0,
+    listId: `patient-treatments:${patientId}`,
+  });
   const title = t(TIMELINE_KEYS.cards.treatments);
   const testId = TIMELINE_TEST_IDS.card('treatments');
   return (
@@ -347,7 +363,7 @@ export function TreatmentsBentoCard({
         </div>
       ) : null}
       <BentoReadState
-        read={bentoRead(treatments)}
+        read={{ ...treatments, failure }}
         empty={rows.length === 0}
         label={title}
         emptyTitle={t(TIMELINE_KEYS.treatments.empty)}

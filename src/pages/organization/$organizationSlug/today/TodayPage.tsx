@@ -35,6 +35,7 @@ import { useWorkQueue, type WorkQueueScope } from './hooks/useWorkQueue/index.ts
 import { TODAY_KEYS, TODAY_NS, TODAY_TEST_IDS } from './today.constants.ts';
 import {
   defaultTodayLane,
+  laneFailure,
   readableTodayLanes,
   todayFocus,
   type TodayLanes,
@@ -162,7 +163,8 @@ function useGreetingActions(organizationSlug: string) {
  * lane and the queue's scope live in the URL (`today.search.ts`); the floor
  * is the header's branches, polled every 60s. Lanes outside the member's
  * focus dim; the default lane is the first in focus with people. First load
- * wears the in-place skeleton; later visits show the cache at once.
+ * wears the in-place skeleton; later visits show the cache at once. A lane or
+ * a queue that could not be read says why in its own place, with "Try again".
  */
 export function TodayPage() {
   const { t } = useTranslation(TODAY_NS);
@@ -222,6 +224,7 @@ export function TodayPage() {
                 focus={focus}
                 visible={visibleLanes}
                 today={today}
+                failures={floor.failures}
                 loading={floor.loading}
                 onSelect={(next) => patchSearch({ lane: next })}
               />
@@ -229,6 +232,7 @@ export function TodayPage() {
                 lane={lane}
                 cards={floor.lanes[lane]}
                 loading={floor.loading}
+                failure={laneFailure(lane, floor.failures)}
                 now={now}
                 today={today}
                 actionOf={actions.actionOf}
@@ -249,6 +253,7 @@ export function TodayPage() {
           <WorkQueue
             entries={queue.entries}
             openCount={queue.openCount}
+            failure={queue.failure}
             loading={queue.loading}
             scope={scope}
             onScopeChange={(next) =>

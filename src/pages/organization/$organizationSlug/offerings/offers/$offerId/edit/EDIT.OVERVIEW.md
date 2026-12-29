@@ -8,7 +8,7 @@ only this island. Gated like the room — membership (`organization:read`) and t
 `app-offerings` module, after `requireOrgStatus`. The route stays reachable for a viewer: without
 `offering:update` the drawer is view only, and without `offering:delete` it has no Delete. The offer is
 the list's copy, or — for a deep link the list does not hold yet — its own read
-(`GET /app/offers/:offer_id`), with Retry in the drawer when that read fails. An id that names no offer
+(`GET /app/offers/:offer_id`), with why and "Try again" in the drawer when that read fails. An id that names no offer
 (a deleted offer's 404, or no `ofr_…` public id at all, which the API refuses with a 400) goes back to
 the list in place with "Offer not found · it may have been deleted" (`S:115`). A save sends only what
 changed with the read's `updated_at` (`PATCH /app/offers/:offer_id`). The drawer is the tab's `OfferDrawer`

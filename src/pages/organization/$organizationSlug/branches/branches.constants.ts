@@ -231,6 +231,10 @@ export const BRANCHES_KEYS = {
       removed: 'drawer.places.removed',
       /** The step's one read failure, over its retry. */
       loadFailed: 'drawer.places.loadFailed',
+      /** A half-filled row holds Save branch back. */
+      unfinished: 'drawer.places.unfinished',
+      /** The branch went through, a typed row did not. */
+      notAdded: 'drawer.places.notAdded',
     },
   },
 } as const;

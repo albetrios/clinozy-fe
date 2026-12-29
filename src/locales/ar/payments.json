@@ -64,18 +64,18 @@
     "received": "+ {{amount}}",
     "paid": "− {{amount}}",
     "sub": {
-      "invoice": "فاتورة #{{seq}}",
-      "sale": "بيع · فاتورة #{{seq}}",
+      "invoice": "فاتورة \u2066#{{seq}}\u2069",
+      "sale": "بيع · فاتورة \u2066#{{seq}}\u2069",
       "refund": "استرداد · إشعار دائن",
       "refundNote": "استرداد · إشعار دائن {{note}}",
-      "refundFor": "عن فاتورة #{{seq}}",
+      "refundFor": "عن فاتورة \u2066#{{seq}}\u2069",
       "moneyBack": "مبلغ مُعاد",
-      "medicalBill": "أمر شراء طبي #{{seq}} · فاتورة {{bill}}",
-      "stockBill": "أمر شراء مخزون #{{seq}} · فاتورة {{bill}}",
+      "medicalBill": "أمر شراء طبي \u2066#{{seq}}\u2069 · فاتورة {{bill}}",
+      "stockBill": "أمر شراء مخزون \u2066#{{seq}}\u2069 · فاتورة {{bill}}",
       "fromCredit": "من {{ref}}",
       "reversed": "معكوس",
-      "medicalOrder": "أمر شراء طبي #{{seq}}",
-      "stockPurchase": "أمر شراء مخزون #{{seq}}"
+      "medicalOrder": "أمر شراء طبي \u2066#{{seq}}\u2069",
+      "stockPurchase": "أمر شراء مخزون \u2066#{{seq}}\u2069"
     },
     "dayClosed": "{{ref}} · اليوم مُقفل",
     "dayClosedEdited_zero": "{{ref}} · اليوم مُقفل · عُدّل {{count}} مرة",
@@ -120,7 +120,7 @@
   "deleteEntry": {
     "title": "حذف هذه الدفعة؟",
     "effect": "مسموح حتى إقفال اليوم. يُحفظ الحذف في سجل التدقيق.",
-    "effectInvoice": "مسموح حتى إقفال اليوم. تعود الفاتورة #{{seq}} إلى مستحق {{due}}. يُحفظ الحذف في سجل التدقيق.",
+    "effectInvoice": "مسموح حتى إقفال اليوم. تعود الفاتورة \u2066#{{seq}}\u2069 إلى مستحق {{due}}. يُحفظ الحذف في سجل التدقيق.",
     "reasons": {
       "twice": "أُدخل مرتين",
       "amount": "مبلغ خاطئ",
@@ -158,7 +158,7 @@
     },
     "settledToday": "{{state}} · اليوم",
     "adjusted": "سُوّي {{amount}}",
-    "invoice": "فاتورة #{{seq}}",
+    "invoice": "فاتورة \u2066#{{seq}}\u2069",
     "byHand": "يدويًا",
     "deleteTitle": "حذف هذا المعلّق؟",
     "deleted": "تم حذف {{ref}}",
@@ -174,7 +174,7 @@
       "loan_to_staff": "قرض لموظف",
       "other": "أخرى"
     },
-    "adjustedOn": "سُوّي {{amount}} من {{ref}} على الفاتورة #{{seq}}",
+    "adjustedOn": "سُوّي {{amount}} من {{ref}} على الفاتورة \u2066#{{seq}}\u2069",
     "nothingDue": "لا مستحقات على {{name}} للتسوية",
     "search": "شخص أو مورد أو CR-",
     "fromEntry": "من قيد في السجل",
@@ -183,8 +183,8 @@
     "conflicts": {
       "settled": "سُوّي جزء من {{ref}} الآن · لا يمكن تغييره أو حذفه",
       "closed": "سُوّي {{ref}} بالكامل بالفعل",
-      "dayClosed": "اليوم مُقفل في فرع الفاتورة #{{seq}} · أعد فتحه لاستخدام هذا الرصيد",
-      "dueChanged": "تغيّر المستحق على الفاتورة #{{seq}} · حاول مرة أخرى"
+      "dayClosed": "اليوم مُقفل في فرع الفاتورة \u2066#{{seq}}\u2069 · أعد فتحه لاستخدام هذا الرصيد",
+      "dueChanged": "تغيّر المستحق على الفاتورة \u2066#{{seq}}\u2069 · حاول مرة أخرى"
     }
   },
   "receive": {
@@ -256,12 +256,12 @@
       "stock": "أوامر شراء مخزون العيادة"
     },
     "billLabel": {
-      "medical": "أمر شراء طبي #{{seq}} · {{supplier}}",
-      "stock": "أمر شراء مخزون #{{seq}} · {{supplier}}"
+      "medical": "أمر شراء طبي \u2066#{{seq}}\u2069 · {{supplier}}",
+      "stock": "أمر شراء مخزون \u2066#{{seq}}\u2069 · {{supplier}}"
     },
     "billRef": {
-      "medical": "أمر شراء طبي #{{seq}}",
-      "stock": "أمر شراء مخزون #{{seq}}"
+      "medical": "أمر شراء طبي \u2066#{{seq}}\u2069",
+      "stock": "أمر شراء مخزون \u2066#{{seq}}\u2069"
     },
     "billNo": "فاتورة {{bill}}",
     "daysPending_zero": "معلّق اليوم",
@@ -272,7 +272,7 @@
     "daysPending_other": "معلّق منذ {{count}} يوم",
     "pendingToday": "اليوم",
     "oldest": "الأطول انتظارًا",
-    "oldestChip": "#{{seq}} · {{supplier}} · {{due}} · {{age}}",
+    "oldestChip": "\u2066#{{seq}}\u2069 · {{supplier}} · {{due}} · {{age}}",
     "category": "الفئة",
     "paidTo": "مدفوع إلى",
     "paidToPlaceholder": "مورّد أو شخص",

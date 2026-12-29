@@ -22,9 +22,15 @@ const VESU: BranchRow = {
 };
 
 /** The page under test: what the hook says, as text. */
-function probe(list: { rows: BranchRow[]; isPending: boolean }, canCreate = true) {
+function probe(
+  list: { rows: BranchRow[]; isPending: boolean; isError?: boolean },
+  canCreate = true,
+) {
   return function Probe() {
-    const { dialog } = useBranchesDialogRoute(list, { canCreate, accessResolved: true });
+    const { dialog } = useBranchesDialogRoute(
+      { isError: false, ...list },
+      { canCreate, accessResolved: true },
+    );
     const name = dialog.kind === 'edit' ? (dialog.row?.branch.name ?? 'loading') : '';
     return (
       <output>
@@ -82,6 +88,16 @@ describe('useBranchesDialogRoute (KICKOFF §4, D24)', () => {
     expect(notifyMock.info).toHaveBeenCalledWith(
       'Branch not found · it may have been deleted',
     );
+  });
+
+  it('keeps the branch’s drawer when the list could not be read: that is not "not found"', async () => {
+    const { router } = renderAt(
+      '/organization/acme/branches/brn_vesu00000000000000000/edit',
+      probe({ rows: [], isPending: false, isError: true }),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent('edit:loading');
+    expect(router.state.location.pathname).toContain('/edit');
+    expect(notifyMock.info).not.toHaveBeenCalled();
   });
 
   it('sends a create link back with the permission toast to a viewer who may not create', async () => {

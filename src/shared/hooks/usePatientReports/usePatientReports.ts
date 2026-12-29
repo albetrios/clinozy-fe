@@ -39,6 +39,8 @@ export function usePatientReports(
     queryFn: () => listPatientReports(patientId, limit === undefined ? {} : { limit }),
     // Each file's `file_url` lapses 15 minutes after the read (D86): read again before then
     ...FILE_LINK_QUERY_OPTIONS,
+    // The section and the Overview's card say a failure in place.
+    notifyOnError: false,
     enabled: enabled && organizationId !== null && patientId !== '',
   });
 }

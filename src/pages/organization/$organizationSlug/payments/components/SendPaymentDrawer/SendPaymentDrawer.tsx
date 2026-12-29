@@ -30,9 +30,11 @@ import type { QuickFillItem } from '@/shared/components/QuickFillRow/index.ts';
 import {
   type DrawerBadge,
   RecordDrawer,
+  RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import type { HttpError } from '@/shared/errors/HttpError.ts';
+import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
@@ -115,11 +117,10 @@ interface SendEditDrawerProps extends SendDrawerBaseProps {
 /** Props of {@link SendPaymentDrawer}. */
 export type SendPaymentDrawerProps = SendCreateDrawerProps | SendEditDrawerProps;
 
-/** The open supplier bills step 1 offers — or their read failing, with Retry. */
+/** The open supplier bills step 1 offers — or why they could not be read. */
 interface SendBills {
   bills: readonly OpenSupplierBill[] | null;
-  /** The read failed: read them again. */
-  retry?: () => void;
+  failure: LoadFailure | null;
 }
 
 /**
@@ -212,7 +213,7 @@ function useSteps({
   const amount = sendAmount(values);
   const billText = values.bill ? billLabel(values.bill) : t(K.otherSpend);
   const steps: DrawerStep[] = [];
-  if (bills.bills || bills.retry) {
+  if (bills.bills || bills.failure) {
     steps.push({
       id: 'bill',
       title: t(K.steps.bill),
@@ -453,7 +454,7 @@ function stepBodies({
               keepDefaultValues: true,
             })
           }
-          onRetry={bills.retry}
+          failure={bills.failure}
           readOnly={readOnly}
           testId={SEND_DRAWER_TEST_ID}
           idPrefix={idPrefix}
@@ -517,7 +518,7 @@ function SendSession({
   const values = useFormValues(form);
   const { isDirty } = useFormState({ control: form.control });
   const [files, setFiles] = useState<PickedFile[]>([]);
-  const hasBillStep = Boolean(bills.bills ?? bills.retry);
+  const hasBillStep = Boolean(bills.bills ?? bills.failure);
   const [openStep, setOpenStep] = useState<string>(hasBillStep ? 'bill' : 'expense');
   const [deleting, setDeleting] = useState(false);
   const { saveState, save } = useSendSave({
@@ -590,6 +591,18 @@ function SendSession({
 }
 
 /**
+ * The open bills a new payment starts from; null until they are read once — an edit reads none.
+ * Read and still without them, the reason stays in place while "Retry" reads them again.
+ */
+function useSendBills(creating: boolean): SendBills | null {
+  const read = useOpenSupplierBills(creating);
+  if (!creating) return { bills: null, failure: null };
+  if (read.data) return { bills: read.data.length > 0 ? read.data : null, failure: null };
+  const failure = queryFailure(read);
+  return failure ? { bills: null, failure } : null;
+}
+
+/**
  * Send payment (KICKOFF §6.9; `payments.md:112–130, 212–224`; H:5126–5134) on clinozy-be
  * (`POST /app/payments`) and the shared record drawer, 680px, in steps whose sequence varies by
  * input: "Pay against a bill" — for a new payment while supplier bills are open (Clinic stock's
@@ -598,7 +611,8 @@ function SendSession({
  * and "Payment" (Amount, Date, Mode, the bill photo). A bill pays as `supplier_bill` with its
  * purchase and the supplier as payee; other spend as `expense` with its category. Quick fill
  * presets a new one ("⚡ Consumables", "⚡ Tea & snacks", "⚡ Courier"); `?bill=` arrives with that
- * bill picked. Save opens the step missing Paid to or Amount ("Add who was paid and the amount").
+ * bill picked — when the bills cannot be read it says why, with "Try again", rather than start as
+ * other spend. Save opens the step missing Paid to or Amount ("Add who was paid and the amount").
  * "₹2,980 paid against Medical PO #431" or "Expense PAY-5601 added"; "Add & another" saves and
  * starts again. An edit — an open day's entry — sends only what changed with the read's
  * `updated_at`: "PAY-311 saved · change logged", with Delete; `409 record_changed` offers Reload;
@@ -606,25 +620,37 @@ function SendSession({
  * photos file after the save, through the upload tray, onto the entry's `attachment_keys`.
  */
 export function SendPaymentDrawer(props: SendPaymentDrawerProps) {
+  const { t } = useTranslation(PAYMENTS_NS);
   const { session, restart, fresh } = useDrawerSession(props.open);
   const { openBranches, isPending } = useBranches();
   const { preferences } = usePreferences();
   const [today] = useState(() => appToday());
-  const creating = props.mode === 'create';
-  const open = useOpenSupplierBills(creating);
-  if (isPending || (creating && !open.isFetched)) return null;
+  const bills = useSendBills(props.mode === 'create');
+  if (isPending || !bills) return null;
 
-  const listed = creating && (open.data?.length ?? 0) > 0 ? (open.data ?? null) : null;
-  const bills: SendBills = {
-    bills: listed,
-    retry: creating && open.isError ? () => void open.refetch() : undefined,
-  };
+  const wanted = props.mode === 'create' ? props.bill : undefined;
+  // Opened to pay one bill: without the bills it would start as other spend.
+  if (bills.failure && wanted) {
+    return (
+      <RecordDrawerPending
+        open={props.open}
+        onClose={props.onClose}
+        title={t(K.title)}
+        sub={t(K.sub)}
+        recordLabel={t(K.bill)}
+        content={CONTENT_PROFILE}
+        failure={bills.failure}
+        testId={SEND_DRAWER_TEST_ID}
+      />
+    );
+  }
+
   let start = emptySendForm(
     defaultBranchId(openBranches, preferences.branchFilter),
     today,
   );
   if (props.mode === 'edit') start = editFormOf(props.entry);
-  else if (!fresh && listed) start = withBill(start, billOf(listed, props.bill));
+  else if (!fresh && bills.bills) start = withBill(start, billOf(bills.bills, wanted));
   return (
     <SendSession
       key={session}
