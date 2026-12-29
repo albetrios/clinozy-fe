@@ -1569,7 +1569,10 @@
       "seatsUpTo": "最多 {{seats}} 个席位",
       "seatsUnlimited": "不限席位",
       "nextStepUp": "下一档",
-      "freeFrom": "{{date}} 起免费"
+      "freeFrom": "{{date}} 起免费",
+      "chosenUnpaid": "已选择，尚未付款",
+      "switchToMonthly": "切换为按月付费",
+      "switchToYearly": "切换为按年付费"
     },
     "compare": {
       "caption": "所有套餐并排比较",
@@ -1624,7 +1627,13 @@
       "payNow": "立即付款",
       "paid": "已收到付款。您的套餐稍后将显示为有效。",
       "payFailed": "付款未成功。请尝试其他银行卡。",
-      "payConfirm": "您的银行要求确认此付款。请在 Stripe 页面完成。"
+      "payConfirm": "您的银行要求确认此付款。请在 Stripe 页面完成。",
+      "pastDueCard": "下次将尝试从 {{card}} 扣款。如需使用其他银行卡，请在下方将其设为默认。",
+      "checking": "正在确认您的付款…",
+      "unavailable": "无法打开付款步骤。",
+      "gone": "此付款已无法完成。请重新选择套餐。",
+      "payRefused": "{{card}} 被拒绝。",
+      "alreadyPaid": "此套餐已付款。"
     },
     "confirm": {
       "keep": "保留 {{name}}",
@@ -1643,7 +1652,20 @@
       "whenFirst": "立即生效。",
       "whenFirstPayment": "立即生效——下一步确认付款方式。",
       "whenFree": "{{name}} 套餐保留至 {{date}}，之后工作区将使用 Free。",
-      "seatWarning": "已占用 {{used}} 个席位（含待接受的邀请），{{name}} 包含 {{seats}} 个席位。最近加入的成员中最多 {{excess}} 名（不含所有者）将被暂停，直到有空余席位。"
+      "seatWarning": "已占用 {{used}} 个席位（含待接受的邀请），{{name}} 包含 {{seats}} 个席位。最近加入的成员中最多 {{excess}} 名（不含所有者）将被暂停，直到有空余席位。",
+      "notPaidYet": "尚未付款",
+      "whenUnpaid": "立即生效。{{name}} 套餐从未付款，因此将被取消。下一步请为新的选择确认付款。",
+      "whenUnpaidFree": "立即生效。{{name}} 套餐从未付款，因此不会扣款，工作区将继续使用 Free。"
+    },
+    "payment": {
+      "received": "已收到付款",
+      "receivedBody": "您的 {{name}} 套餐将自动生效，无需其他操作。",
+      "processing": "正在处理您的付款",
+      "processingBody": "付款成功后，您的 {{name}} 套餐即会生效。请勿重复付款。",
+      "slow": "这可能需要几分钟。您可以关闭此页面。",
+      "active": "您的 {{name}} 套餐已生效",
+      "chosen": "已选择 {{plan}}。请确认付款以启用。",
+      "dropped": "未付款的 {{name}} 套餐已取消，未产生任何扣款。"
     }
   },
   "voice": {

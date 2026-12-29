@@ -481,11 +481,14 @@ export function setWriteHold(hold: WriteHold | null): () => void {
  * (a create that landed but lost its response is not made again). Omitted, the call mints its own.
  * `signal` cancels the request (G-4) — the fetch in flight, a retry's wait and any replay: the
  * call then rejects with the signal's reason, never retried and never a status-0 error.
+ * `keepalive` lets the request outlive its page: the browser finishes it after the tab closed or
+ * reloaded, its CORS preflight included. For a short write without a large body (64 KB at most).
  */
 export interface RequestOptions {
   skip401?: boolean;
   idempotencyKey?: string;
   signal?: AbortSignal;
+  keepalive?: boolean;
 }
 
 /**
@@ -534,6 +537,7 @@ async function request<T>(
       method,
       headers,
       ...(body !== undefined && { body: JSON.stringify(body) }),
+      ...(options?.keepalive && { keepalive: true }),
     };
     return fetchWithTimeout(url, init, defaultConfig.timeout, signal);
   }
@@ -576,6 +580,11 @@ async function request<T>(
     state: AttemptState,
   ): Promise<HttpResponse<T>> {
     const currentToken = getAccessToken();
+    // Signed out while the request was out: there is no session to refresh, and asking for one
+    // would race the revoke.
+    if (sentToken !== null && currentToken === null) {
+      throw await parseErrorResponse(response, url, method);
+    }
     if (
       currentToken !== null &&
       currentToken !== sentToken &&

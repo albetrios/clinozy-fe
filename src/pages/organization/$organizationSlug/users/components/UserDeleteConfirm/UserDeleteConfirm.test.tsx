@@ -23,17 +23,6 @@ vi.mock('@/shared/hooks/useDeferredRowRemoval/index.ts', () => ({
   useDeferredRowRemoval: () => scheduled.schedule,
 }));
 
-const writes = vi.hoisted(() => ({
-  removeMember: vi.fn(),
-  revokeInvitation: vi.fn(),
-}));
-vi.mock('@/shared/hooks/useMembers/index.ts', () => ({
-  useRemoveMember: () => ({ mutateAsync: writes.removeMember }),
-}));
-vi.mock('@/shared/hooks/useInvitations/index.ts', () => ({
-  useRevokeInvitation: () => ({ mutateAsync: writes.revokeInvitation }),
-}));
-
 const REENAL = 'mem_reenal000000000000000';
 
 function teamMember(overrides: Partial<TeamMember> = {}): TeamMember {
@@ -65,7 +54,6 @@ function teamMember(overrides: Partial<TeamMember> = {}): TeamMember {
 
 beforeEach(() => {
   scheduled.schedule.mockReset();
-  for (const fn of Object.values(writes)) fn.mockReset();
   useAuthStore.setState({
     user: { id: 'usr_riya', email: 'riya@cresence.skin', role: 'user' } as AuthUser,
   });
@@ -73,27 +61,6 @@ beforeEach(() => {
     .getState()
     .setPermissions(['membership:read', 'membership:delete']);
 });
-
-/** An invited member, deleted with a reason: the scheduled removal's commit. */
-async function deleteInvited(user: ReturnType<typeof userEvent.setup>) {
-  renderWithProviders(
-    <UserDeleteConfirm
-      target={{
-        member: teamMember({
-          status: 'invited',
-          invitation: { id: 'inv_1', expiresAt: '2026-10-10T00:00:00.000Z' },
-        }),
-      }}
-      onClose={vi.fn()}
-    />,
-  );
-  const dialog = await screen.findByTestId('confirm-dialog');
-  await user.click(within(dialog).getByTestId('confirm-reason-mistake'));
-  await user.click(within(dialog).getByTestId('confirm-accept'));
-  await waitFor(() => expect(scheduled.schedule).toHaveBeenCalledTimes(1));
-  const [input] = scheduled.schedule.mock.calls[0] as [{ commit: () => Promise<void> }];
-  await input.commit();
-}
 
 describe('UserDeleteConfirm (users.md:238–252)', () => {
   it('asks "Delete this user?" with the name — or the drawer’s summary — in the pill', async () => {
@@ -126,32 +93,36 @@ describe('UserDeleteConfirm (users.md:238–252)', () => {
     await user.click(within(dialog).getByTestId('confirm-accept'));
     await waitFor(() => expect(scheduled.schedule).toHaveBeenCalledTimes(1));
     expect(onDeleted).toHaveBeenCalled();
-    const [input] = scheduled.schedule.mock.calls[0] as [
-      {
-        id: string;
-        pendingMessage: string;
-        delayMs: number;
-        commit: () => Promise<void>;
-      },
-    ];
-    expect(input).toMatchObject({
+    expect(scheduled.schedule).toHaveBeenCalledWith({
       id: REENAL,
-      pendingMessage: 'Dr. Reenal Chaniyara removed',
-      delayMs: 10_000,
-    });
-    expect(writes.removeMember).not.toHaveBeenCalled();
-    await input.commit();
-    expect(writes.removeMember).toHaveBeenCalledWith({
-      membershipId: REENAL,
+      kind: 'member',
       reason: 'not_needed',
       note: undefined,
+      // Nobody is "removed" before clinozy-be has said so.
+      pendingMessage: 'Removing Dr. Reenal Chaniyara…',
+      committedMessage: 'Dr. Reenal Chaniyara removed',
+      toastId: `remove-user-${REENAL}`,
+      delayMs: 10_000,
     });
   });
 
   it('cancels an invited member’s invitation instead — by the membership', async () => {
-    await deleteInvited(userEvent.setup());
-    expect(writes.revokeInvitation).toHaveBeenCalledWith(REENAL);
-    expect(writes.removeMember).not.toHaveBeenCalled();
+    const user = userEvent.setup();
+    const invitation = { id: 'inv_1', expiresAt: '2026-10-10T00:00:00.000Z' };
+    renderWithProviders(
+      <UserDeleteConfirm
+        target={{ member: teamMember({ status: 'invited', invitation }) }}
+        onClose={vi.fn()}
+      />,
+    );
+    const dialog = await screen.findByTestId('confirm-dialog');
+    await user.click(within(dialog).getByTestId('confirm-reason-mistake'));
+    await user.click(within(dialog).getByTestId('confirm-accept'));
+    await waitFor(() =>
+      expect(scheduled.schedule).toHaveBeenCalledWith(
+        expect.objectContaining({ id: REENAL, kind: 'invitation' }),
+      ),
+    );
   });
 
   it('keeps everyone on "Keep it"', async () => {

@@ -11,6 +11,7 @@
     "pageMessage": "Qualcosa è andato storto durante il rendering di questa pagina.",
     "tryAgain": "Riprova",
     "goHome": "Vai alla home",
+    "organizationLost": "Non hai più accesso a {{name}}",
     "refresh": "Aggiorna pagina",
     "forbidden": "Il tuo accesso in questa clinica non include questa pagina. Se ti serve, chiedi a un amministratore della clinica di aggiornare il tuo ruolo.",
     "forbiddenTitle": "Questa pagina non è disponibile per il tuo ruolo",
@@ -41,7 +42,10 @@
     "dismiss": "Chiudi notifica",
     "undo": "Annulla",
     "undone": "Azione annullata",
-    "processing": "Elaborazione…"
+    "processing": "Elaborazione…",
+    "removalFinished": "La rimozione avviata in precedenza è stata completata.",
+    "removalMissed": "Una rimozione avviata in precedenza non è andata a buon fine. Controlla Utenti e Ruoli.",
+    "removalNoteLost": "La nota è andata persa: la pagina si è chiusa prima dell’invio della rimozione."
   },
   "api": {
     "fallback": "Qualcosa è andato storto. Riprova.",
@@ -77,7 +81,9 @@
       "subscriptionNotPastDue": "Questo piano non ha pagamenti scaduti.",
       "noOpenInvoice": "Non ci sono fatture da pagare.",
       "defaultCardInUse": "Il tuo piano viene addebitato su questa carta. Imposta prima un'altra carta come predefinita, poi rimuovi questa.",
-      "transitionNotAllowed": "Lo stato dell’elemento è cambiato nel frattempo, quindi non è più possibile. Ora è mostrato lo stato attuale."
+      "transitionNotAllowed": "Lo stato dell’elemento è cambiato nel frattempo, quindi non è più possibile. Ora è mostrato lo stato attuale.",
+      "subscriptionPaymentReceived": "Il pagamento di questo piano è andato a buon fine, quindi il piano non è stato né cambiato né annullato.",
+      "billingCycleFixed": "Un piano pagato mantiene il suo ciclo di fatturazione. Scegli un piano con il ciclo attuale."
     }
   },
   "frontend": {
@@ -183,7 +189,6 @@
       "subscription": {
         "changePlanFailed": "Impossibile cambiare piano",
         "changePlanSuccess": "Passato al piano {{plan}}",
-        "paymentSetupFailed": "Piano modificato, ma non è stato possibile avviare il passaggio di pagamento. Riapri la fatturazione per completarlo.",
         "cancelSuccess": "L'abbonamento terminerà alla fine del periodo",
         "resumeSuccess": "Abbonamento ripreso"
       },

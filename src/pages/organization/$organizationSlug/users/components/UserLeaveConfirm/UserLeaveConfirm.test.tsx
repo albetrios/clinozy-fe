@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
@@ -13,9 +14,9 @@ vi.mock('@/shared/hooks/useDeferredRowRemoval/index.ts', () => ({
   useDeferredRowRemoval: () => scheduled.schedule,
 }));
 
-const leave = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
-vi.mock('@/shared/hooks/useMembers/index.ts', () => ({
-  useLeaveOrganization: () => leave,
+const session = vi.hoisted(() => ({ renew: vi.fn() }));
+vi.mock('@/shared/tenancy/switch.ts', () => ({
+  renewSessionAfterLeaving: session.renew,
 }));
 
 const me = vi.hoisted(() => ({ name: 'Cresence Skin' as string | undefined }));
@@ -39,7 +40,7 @@ function scheduledInput() {
       pendingMessage: string;
       committedMessage: string;
       delayMs: number;
-      commit: () => Promise<void>;
+      afterRemoved: (isCurrent: () => boolean) => Promise<void>;
     },
   ];
   return input;
@@ -47,8 +48,8 @@ function scheduledInput() {
 
 beforeEach(() => {
   scheduled.schedule.mockReset();
-  leave.mutateAsync.mockReset();
-  leave.mutateAsync.mockResolvedValue(undefined);
+  session.renew.mockReset().mockResolvedValue(true);
+  useOrganizationStore.setState({ organizationId: 'org_left' });
   me.name = 'Cresence Skin';
 });
 
@@ -77,15 +78,32 @@ describe('UserLeaveConfirm (D17 — Settings’ self-removal)', () => {
     const input = scheduledInput();
     expect(input).toMatchObject({
       id: 'mbr_riya',
+      kind: 'leave',
       pendingMessage: 'Leaving Cresence Skin…',
       committedMessage: 'You left Cresence Skin',
       delayMs: 10_000,
     });
-    expect(leave.mutateAsync).not.toHaveBeenCalled();
+    expect(session.renew).not.toHaveBeenCalled();
 
-    await input.commit();
-    expect(leave.mutateAsync).toHaveBeenCalledTimes(1);
+    await input.afterRemoved(() => true);
+    expect(session.renew).toHaveBeenCalledExactlyOnceWith('org_left');
     expect(router.state.location.pathname).toBe('/organization');
+  });
+
+  it.each([
+    ['had switched clinic before the leave landed', false, true],
+    ['switched clinic while the session moved on', true, false],
+  ])('leaves a person who %s where they are', async (_case, hasMovedOn, isCurrent) => {
+    session.renew.mockResolvedValue(hasMovedOn);
+    const user = userEvent.setup();
+    const { router } = renderWithProviders(
+      <UserLeaveConfirm member={SELF} onClose={vi.fn()} />,
+    );
+    const before = router.state.location.pathname;
+    await user.click(await screen.findByTestId('confirm-accept'));
+    await waitFor(() => expect(scheduled.schedule).toHaveBeenCalledTimes(1));
+    await scheduledInput().afterRemoved(() => isCurrent);
+    expect(router.state.location.pathname).toBe(before);
   });
 
   it('stays — and leaves nothing scheduled — on "Stay"', async () => {

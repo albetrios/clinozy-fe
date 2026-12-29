@@ -11,6 +11,7 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 import type { MeContext } from '@/shared/tenancy/me-context.ts';
 import { myInvitationsQueryKey } from '@/shared/tenancy/my-invitations.ts';
 import { hydrateSessionContext } from '@/shared/tenancy/session-context.ts';
+import type * as UnsentWorkModule from '@/shared/tenancy/unsent-work.ts';
 
 import { shouldAttemptAutoGoogleSignIn } from './auto-google-sign-in.ts';
 import { cancelTokenRefresh } from './refresh-timer.ts';
@@ -654,6 +655,11 @@ describe('auth/service', () => {
       expect(window.location.href).toBe('/login');
     });
 
+    const revokes = () =>
+      (fetchMock as Mock).mock.calls.filter(([url]) =>
+        String(url).includes('/auth/logout'),
+      ).length;
+
     it('revokes once for a double-clicked Sign out', async () => {
       // The menu item is a bare async onClick — two clicks in one frame both
       // get through. The second POST would go out AFTER the first cleared the
@@ -661,14 +667,10 @@ describe('auth/service', () => {
       // reuse as an attack.
       (fetchMock as Mock).mockResolvedValue(mockFetchResponse({}));
       setAccessToken(VALID_TOKEN);
-      const logoutCalls = () =>
-        (fetchMock as Mock).mock.calls.filter(([url]) =>
-          String(url).includes('/auth/logout'),
-        ).length;
 
       await Promise.all([logout(), logout()]);
 
-      expect(logoutCalls()).toBe(1);
+      expect(revokes()).toBe(1);
     });
 
     it('sends the current access token as the Authorization bearer', async () => {
@@ -756,6 +758,67 @@ describe('auth/service', () => {
       await logout();
 
       expect(localStorage.getItem(`${PRODUCT_NAMESPACE}:logout-pending`)).toBe('1');
+    });
+
+    describe('with a removal still behind its Undo', () => {
+      let unsentWork: typeof UnsentWorkModule.unsentWork;
+
+      beforeEach(async () => {
+        ({ unsentWork } = await import('@/shared/tenancy/unsent-work.ts'));
+        (fetchMock as Mock).mockResolvedValue(mockFetchResponse({}));
+        setAccessToken(VALID_TOKEN);
+      });
+      afterEach(() => {
+        delete unsentWork.sendHeld;
+        vi.useRealTimers();
+      });
+
+      it('sends it at once and revokes the session only after its answer', async () => {
+        const answer = Promise.withResolvers<void>();
+        let tokenWhenSent: string | null = null;
+        unsentWork.sendHeld = () => {
+          tokenWhenSent = getAccessToken();
+          return answer.promise;
+        };
+        const leaving = logout();
+        expect(tokenWhenSent).toBe(VALID_TOKEN);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(revokes()).toBe(0);
+        expect(getAccessToken()).toBe(VALID_TOKEN);
+        answer.resolve();
+        await leaving;
+        expect(revokes()).toBe(1);
+        expect(window.location.href).toBe('/login');
+      });
+
+      it('waits three seconds at most', async () => {
+        vi.useFakeTimers();
+        unsentWork.sendHeld = () => new Promise(() => undefined);
+        void logout();
+        await vi.advanceTimersByTimeAsync(2_999);
+        expect(revokes()).toBe(0);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(revokes()).toBe(1);
+        expect(window.location.href).toBe('/login');
+      });
+
+      it('is instant when nothing waits: gone in the task of the click', () => {
+        unsentWork.sendHeld = () => null;
+        void logout();
+        expect(window.location.href).toBe('/login');
+        expect(revokes()).toBe(1);
+      });
+
+      it('tries it before the token goes when another tab signed out', () => {
+        let tokenWhenSent: string | null = null;
+        unsentWork.sendHeld = () => {
+          tokenWhenSent = getAccessToken();
+          return null;
+        };
+        handleCrossTabLogout();
+        expect(tokenWhenSent).toBe(VALID_TOKEN);
+        expect(getAccessToken()).toBeNull();
+      });
     });
 
     it('still clears state even if logout endpoint fails', async () => {

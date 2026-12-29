@@ -56,6 +56,7 @@ const api = vi.hoisted(() => ({
   listRoles: vi.fn(),
   listPermissionCatalog: vi.fn(),
   getRolePermissions: vi.fn(),
+  changeRolePermissions: vi.fn(),
   replaceRolePermissions: vi.fn(),
   createRole: vi.fn(),
   updateRole: vi.fn(),
@@ -91,6 +92,8 @@ const ROSTER = [
 let platformRoles: RoleSummary[] = [];
 /** Each role's codes as clinozy-be keeps them — a write is read back. */
 let roleCodes = new Map<string, string[]>();
+/** What a tick sends. */
+type Change = { add: string[]; remove: string[] };
 /** Refuse the next codes write, as clinozy-be would. */
 let refuseWrites = false;
 
@@ -144,6 +147,12 @@ beforeEach(() => {
     if (refuseWrites) return Promise.reject(new Error('offline'));
     roleCodes.set(id, [...codes]);
     return Promise.resolve(codes);
+  });
+  api.changeRolePermissions.mockImplementation((id: string, change: Change) => {
+    if (refuseWrites) return Promise.reject(new Error('offline'));
+    const kept = codesOf(id).filter((code) => !change.remove.includes(code));
+    roleCodes.set(id, [...new Set([...kept, ...change.add])]);
+    return Promise.resolve(codesOf(id));
   });
   api.updateRole.mockImplementation(({ input }: { input: { id: string } }) => {
     const role = platformRoles.find((each) => each.id === input.id);
@@ -233,7 +242,7 @@ describe('RolesAccess — the role list and page (users.md:42–77)', () => {
     expect(await rolePage()).toBeInTheDocument();
   });
 
-  it('writes the whole set at once — View off clears the row, a box brings View, the Row pill fills it', async () => {
+  it('sends each change alone, at once — View off clears the row, a box brings View, the Row pill fills it', async () => {
     const user = userEvent.setup();
     renderRoles();
     await rolePage();
@@ -241,10 +250,10 @@ describe('RolesAccess — the role list and page (users.md:42–77)', () => {
     expect(box('lead', 'delete')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('users-role-matrix-lead-row')).toHaveTextContent('Full');
     await waitFor(() =>
-      expect(api.replaceRolePermissions).toHaveBeenCalledWith(
-        frontDesk.id,
-        expect.arrayContaining(['lead:delete', ...PRESET_CODES.front_desk]),
-      ),
+      expect(api.changeRolePermissions).toHaveBeenCalledWith(frontDesk.id, {
+        add: ['lead:delete', 'lead:read'],
+        remove: [],
+      }),
     );
 
     await user.click(box('lead', 'view'));
@@ -276,6 +285,69 @@ describe('RolesAccess — the role list and page (users.md:42–77)', () => {
     );
   });
 
+  it('keeps what a colleague changed meanwhile, and shows it after the next tick', async () => {
+    const user = userEvent.setup();
+    roleCodes.set(frontDesk.id, ['payment:read', 'payment:delete']);
+    renderRoles();
+    await rolePage();
+    expect(box('payment', 'delete')).toHaveAttribute('aria-checked', 'true');
+    // A colleague switches Payments › Delete off; this screen has not read it.
+    roleCodes.set(frontDesk.id, ['payment:read']);
+    await user.click(box('task', 'view'));
+    await waitFor(() =>
+      expect(box('payment', 'delete')).toHaveAttribute('aria-checked', 'false'),
+    );
+    expect(codesOf(frontDesk.id)).toEqual(['payment:read', 'task:read']);
+    expect(box('task', 'view')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('sends fast ticks one after the other: on, off and on again ends on', async () => {
+    const user = userEvent.setup();
+    roleCodes.set(frontDesk.id, ['payment:read']);
+    renderRoles();
+    await rolePage();
+    const answers: (() => void)[] = [];
+    const save = api.changeRolePermissions.getMockImplementation() as (
+      id: string,
+      change: Change,
+    ) => Promise<string[]>;
+    api.changeRolePermissions.mockImplementation(
+      (id: string, change: Change) =>
+        new Promise((resolve) => {
+          answers.push(() => resolve(save(id, change)));
+        }),
+    );
+    await user.click(box('task', 'view'));
+    await user.click(box('task', 'view'));
+    await user.click(box('task', 'view'));
+    await user.click(box('lead', 'view'));
+    for (let sent = 1; sent <= 4; sent += 1) {
+      await waitFor(() => expect(answers).toHaveLength(sent));
+      // What is still on its way stays on screen while the earlier ones are answered.
+      expect(box('task', 'view')).toHaveAttribute('aria-checked', 'true');
+      expect(box('lead', 'view')).toHaveAttribute('aria-checked', 'true');
+      answers.at(-1)?.();
+    }
+    await waitFor(() =>
+      expect(codesOf(frontDesk.id)).toEqual(['payment:read', 'task:read', 'lead:read']),
+    );
+  });
+
+  it('puts only the refused tick back, not the one made after it', async () => {
+    const user = userEvent.setup();
+    roleCodes.set(frontDesk.id, ['payment:read']);
+    renderRoles();
+    await rolePage();
+    api.changeRolePermissions.mockRejectedValueOnce(new Error('offline'));
+    await user.click(box('task', 'view'));
+    await user.click(box('lead', 'view'));
+    await waitFor(() => expect(codesOf(frontDesk.id)).toContain('lead:read'));
+    await waitFor(() =>
+      expect(box('task', 'view')).toHaveAttribute('aria-checked', 'false'),
+    );
+    expect(box('lead', 'view')).toHaveAttribute('aria-checked', 'true');
+  });
+
   it('flips a special permission — one code — at once', async () => {
     const user = userEvent.setup();
     renderRoles();
@@ -285,10 +357,10 @@ describe('RolesAccess — the role list and page (users.md:42–77)', () => {
     await user.click(floor);
     expect(floor).toHaveAttribute('aria-checked', 'true');
     await waitFor(() =>
-      expect(api.replaceRolePermissions).toHaveBeenCalledWith(
-        frontDesk.id,
-        expect.arrayContaining(['offering:lower_price:read']),
-      ),
+      expect(api.changeRolePermissions).toHaveBeenCalledWith(frontDesk.id, {
+        add: ['offering:lower_price:read'],
+        remove: [],
+      }),
     );
   });
 
@@ -357,6 +429,7 @@ describe('RolesAccess — who may change what (Q-U6)', () => {
     expect(
       within(page).getByText('Admins can do everything · this role can’t be narrowed.'),
     ).toBeInTheDocument();
+    expect(api.changeRolePermissions).not.toHaveBeenCalled();
     expect(api.replaceRolePermissions).not.toHaveBeenCalled();
   });
 
@@ -379,6 +452,7 @@ describe('RolesAccess — who may change what (Q-U6)', () => {
     await user.click(screen.getByTestId('users-roles-new-role'));
     expect(notifyMock.info).toHaveBeenCalledWith('You can’t add roles · ask an admin');
     expect(api.createRole).not.toHaveBeenCalled();
+    expect(api.changeRolePermissions).not.toHaveBeenCalled();
     expect(api.replaceRolePermissions).not.toHaveBeenCalled();
   });
 
@@ -391,6 +465,7 @@ describe('RolesAccess — who may change what (Q-U6)', () => {
     expect(notifyMock.info).toHaveBeenCalledWith(
       'You can only give access you have yourself',
     );
+    expect(api.changeRolePermissions).not.toHaveBeenCalled();
     expect(api.replaceRolePermissions).not.toHaveBeenCalled();
     unmount();
 
@@ -407,6 +482,7 @@ describe('RolesAccess — who may change what (Q-U6)', () => {
         'This role has access you don’t have · only someone who has it can change the role.',
       ),
     ).toBeInTheDocument();
+    expect(api.changeRolePermissions).not.toHaveBeenCalled();
     expect(api.replaceRolePermissions).not.toHaveBeenCalled();
   });
 });
@@ -430,10 +506,10 @@ describe('RolesAccess — workspace permissions and the description (D17)', () =
     await user.click(webhooks);
     expect(webhooks).toHaveAttribute('aria-checked', 'true');
     await waitFor(() =>
-      expect(api.replaceRolePermissions).toHaveBeenCalledWith(senior.id, [
-        'organization:read',
-        'webhook:manage',
-      ]),
+      expect(api.changeRolePermissions).toHaveBeenCalledWith(senior.id, {
+        add: ['webhook:manage'],
+        remove: [],
+      }),
     );
   });
 

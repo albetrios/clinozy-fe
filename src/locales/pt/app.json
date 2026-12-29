@@ -1613,7 +1613,10 @@
       "seatsUpTo": "Até {{seats}} assentos",
       "seatsUnlimited": "Assentos ilimitados",
       "nextStepUp": "Próximo nível",
-      "freeFrom": "Grátis a partir de {{date}}"
+      "freeFrom": "Grátis a partir de {{date}}",
+      "chosenUnpaid": "Escolhido, ainda não pago",
+      "switchToMonthly": "Mudar para mensal",
+      "switchToYearly": "Mudar para anual"
     },
     "compare": {
       "caption": "Todos os planos, lado a lado",
@@ -1668,7 +1671,13 @@
       "payNow": "Pagar agora",
       "paid": "Pagamento recebido. Seu plano aparecerá como ativo em instantes.",
       "payFailed": "O pagamento não foi concluído. Tente outro cartão.",
-      "payConfirm": "Seu banco pede que você confirme este pagamento. Conclua na página da Stripe."
+      "payConfirm": "Seu banco pede que você confirme este pagamento. Conclua na página da Stripe.",
+      "pastDueCard": "A próxima tentativa será com {{card}}. Para pagar com outro cartão, torne-o padrão abaixo.",
+      "checking": "Verificando seu pagamento…",
+      "unavailable": "Não foi possível abrir a etapa de pagamento.",
+      "gone": "Este pagamento não pode mais ser concluído. Escolha um plano novamente.",
+      "payRefused": "{{card}} foi recusado.",
+      "alreadyPaid": "Este plano já está pago."
     },
     "confirm": {
       "keep": "Manter {{name}}",
@@ -1687,7 +1696,20 @@
       "whenFirst": "Imediatamente.",
       "whenFirstPayment": "Imediatamente — em seguida você confirma sua forma de pagamento.",
       "whenFree": "Seu plano {{name}} continua até {{date}}. Depois disso, o espaço de trabalho fica no Free.",
-      "seatWarning": "Há {{used}} assentos ocupados, contando os convites pendentes, e o {{name}} inclui {{seats}}. Até {{excess}} dos membros que entraram mais recentemente, nunca os proprietários, serão suspensos até que assentos fiquem livres."
+      "seatWarning": "Há {{used}} assentos ocupados, contando os convites pendentes, e o {{name}} inclui {{seats}}. Até {{excess}} dos membros que entraram mais recentemente, nunca os proprietários, serão suspensos até que assentos fiquem livres.",
+      "notPaidYet": "Ainda não pago",
+      "whenUnpaid": "Imediatamente. O plano {{name}} nunca foi pago, por isso é descartado. Em seguida você confirma o pagamento da nova escolha.",
+      "whenUnpaidFree": "Imediatamente. O plano {{name}} nunca foi pago, por isso nada é cobrado e o espaço de trabalho continua no Free."
+    },
+    "payment": {
+      "received": "Pagamento recebido",
+      "receivedBody": "Seu plano {{name}} será ativado automaticamente. Você não precisa fazer mais nada.",
+      "processing": "Seu pagamento está sendo processado",
+      "processingBody": "Seu plano {{name}} será ativado quando o pagamento for concluído. Não pague novamente.",
+      "slow": "Isso pode levar alguns minutos. Você pode fechar esta página.",
+      "active": "Seu plano {{name}} está ativo",
+      "chosen": "{{plan}} escolhido. Confirme o pagamento para começar.",
+      "dropped": "O plano {{name}} não pago foi descartado. Nada foi cobrado."
     }
   },
   "voice": {

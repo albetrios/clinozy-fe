@@ -140,6 +140,7 @@
   },
   "deleteUser": {
     "title": "Delete this user?",
+    "pending": "Removing {{name}}…",
     "removed": "{{name}} removed"
   },
   "leave": {

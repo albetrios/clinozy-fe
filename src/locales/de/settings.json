@@ -486,14 +486,21 @@
         "remove": "Entfernen",
         "removeTitle": "{{card}} entfernen?",
         "removeBody": "Diese Karte wird für diese Klinik nicht mehr gespeichert. Sie können sie später wieder hinzufügen.",
-        "removed": "{{card}} entfernt"
+        "removed": "{{card}} entfernt",
+        "cardEnding": "{{brand}} mit Endziffern {{last4}}",
+        "newCard": "Die neue Karte",
+        "paysPlan": "{{card}} ist gespeichert und wird für Ihren Tarif verwendet. Klicken Sie auf „Jetzt bezahlen“, um sofort zu zahlen.",
+        "savedNotDefault": "{{card}} ist gespeichert, konnte aber nicht für Ihren Tarif festgelegt werden.",
+        "savedPickDefault": "Ihre Karte ist gespeichert. Klicken Sie daneben auf „Als Standard festlegen“, um Ihren Tarif damit zu bezahlen."
       },
       "paymentForm": {
         "saveMethod": "Zahlungsmethode speichern",
         "savingMethod": "Wird gespeichert…",
         "confirmPayment": "Zahlung bestätigen",
         "confirmingPayment": "Wird bestätigt…",
-        "cancel": "Abbrechen"
+        "cancel": "Abbrechen",
+        "paymentNotCompleted": "Die Zahlung konnte nicht abgeschlossen werden. Versuchen Sie es erneut.",
+        "cardNotSaved": "Die Karte konnte nicht gespeichert werden. Versuchen Sie es erneut."
       },
       "invoices": {
         "title": "Rechnungen",

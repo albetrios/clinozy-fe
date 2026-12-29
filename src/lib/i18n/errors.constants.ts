@@ -19,6 +19,8 @@ export const ERRORS_KEYS = {
     pageMessage: 'route.pageMessage',
     tryAgain: 'route.tryAgain',
     goHome: 'route.goHome',
+    /** "Go home" from a clinic that was deleted, or that the person was removed from. */
+    organizationLost: 'route.organizationLost',
     refresh: 'route.refresh',
     forbidden: 'route.forbidden',
     /** The 403's heading — the sentence above is its line. */
@@ -63,6 +65,12 @@ export const ERRORS_KEYS = {
     undo: 'toast.undo',
     undone: 'toast.undone',
     processing: 'toast.processing',
+    /** A removal an earlier page never got an answer for, sent now. */
+    removalFinished: 'toast.removalFinished',
+    /** One from longer ago, not sent any more. */
+    removalMissed: 'toast.removalMissed',
+    /** Stands in for the note typed with "other", which is never kept on the device. */
+    removalNoteLost: 'toast.removalNoteLost',
   },
   api: {
     fallback: 'api.fallback',
@@ -109,6 +117,8 @@ export const ERRORS_KEYS = {
       subscriptionNotPastDue: 'api.reasons.subscriptionNotPastDue',
       noOpenInvoice: 'api.reasons.noOpenInvoice',
       defaultCardInUse: 'api.reasons.defaultCardInUse',
+      subscriptionPaymentReceived: 'api.reasons.subscriptionPaymentReceived',
+      billingCycleFixed: 'api.reasons.billingCycleFixed',
     },
   },
   frontend: {
@@ -215,7 +225,6 @@ export const ERRORS_KEYS = {
       subscription: {
         changePlanFailed: 'frontend.hooks.subscription.changePlanFailed',
         changePlanSuccess: 'frontend.hooks.subscription.changePlanSuccess',
-        paymentSetupFailed: 'frontend.hooks.subscription.paymentSetupFailed',
         cancelSuccess: 'frontend.hooks.subscription.cancelSuccess',
         resumeSuccess: 'frontend.hooks.subscription.resumeSuccess',
       },

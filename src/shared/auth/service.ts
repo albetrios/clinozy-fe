@@ -44,6 +44,7 @@ import {
   hydrateSessionContext,
   invalidateSessionContext,
 } from '@/shared/tenancy/session-context.ts';
+import { atMost, unsentWork } from '@/shared/tenancy/unsent-work.ts';
 
 import type { AuthUser } from './types.ts';
 
@@ -231,6 +232,9 @@ export function handleCrossTabLogout(): void {
   // the case that must not be undone: a sibling that auto-started Google here
   // would sign the user back in behind the tab they just signed out of.
   skipAutoGoogleSignIn();
+  // Best effort: the other tab may have revoked the session already. A removal that is refused
+  // stays noted on the device and is finished at the next start.
+  void unsentWork.sendHeld?.();
   if (window.location.pathname === AUTH_ROUTES.LOGIN) {
     // Already on the login screen: nothing on it shows the session, and no page load follows.
     clearLocalAuthState();
@@ -871,6 +875,9 @@ export function settlePendingRevoke(): Promise<void> | null {
   return pendingRevoke;
 }
 
+/** How long a sign-out waits for a removal still behind its Undo to be answered. */
+const HELD_WORK_WAIT_MS = 3_000;
+
 let logoutPromise: Promise<void> | null = null;
 
 /**
@@ -908,6 +915,11 @@ async function doLogout(reason: SessionEndReason): Promise<void> {
   // pending BEFORE leaving is what stops that: the bootstrap sees the marker, refuses to restore
   // the session, and finishes the revoke itself behind the login screen (`finishPendingRevoke`).
   // Pessimistic on purpose — the marker is cleared only by a revoke we actually saw succeed.
+  //
+  // The one thing it does wait for, and not for long: a confirmed removal still behind its Undo
+  // goes out while the session can still carry it. With nothing held there is no wait at all.
+  const held = unsentWork.sendHeld?.();
+  if (held) await atMost(held, HELD_WORK_WAIT_MS);
   const token = getAccessToken();
   markRevokePending();
   void revokeServerSession(token, { keepalive: true })

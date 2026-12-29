@@ -13,7 +13,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OrganizationPermission } from '@/core/rbac/policies.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { ensureLocale } from '@/lib/i18n/load-namespace.ts';
+import type * as OrganizationApiModule from '@/shared/api/organization-api.ts';
 import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { lri } from '@/tests/utils/bidi-marks.ts';
@@ -35,19 +37,13 @@ function render(ui: ReactElement) {
 const {
   useMembersMock,
   removeMutate,
-  removeMutateSync,
-  removeMemberOptions,
   updateMemberMutate,
   rowMenuCrash,
   usePlatformRolesMock,
 } = vi.hoisted(() => ({
   useMembersMock: vi.fn(),
-  /** `mutateAsync` — the only removal entry point the panel may use. */
+  /** The api call behind a removal. */
   removeMutate: vi.fn(),
-  /** `mutate` — kept separate so a regression to the void-returning call shows. */
-  removeMutateSync: vi.fn(),
-  /** Every options object `useRemoveMember` was constructed with. */
-  removeMemberOptions: [] as (Record<string, unknown> | undefined)[],
   updateMemberMutate: vi.fn(),
   /** When set, the row menu's write hook throws — a crash inside one row. */
   rowMenuCrash: { current: false },
@@ -57,10 +53,6 @@ vi.mock('@/shared/hooks/useMembers/index.ts', async () => {
   const { useState } = await import('react');
   return {
     useMembers: useMembersMock,
-    useRemoveMember: (options?: Record<string, unknown>) => {
-      removeMemberOptions.push(options);
-      return { mutate: removeMutateSync, mutateAsync: removeMutate };
-    },
     // Real pending state: the flag is the subject of the SET-12 tests below.
     useUpdateMember: () => {
       const [isPending, setIsPending] = useState(false);
@@ -78,19 +70,18 @@ vi.mock('@/shared/hooks/useMembers/index.ts', async () => {
 vi.mock('@/shared/hooks/useTeam/index.ts', () => ({
   usePlatformRoles: usePlatformRolesMock,
 }));
-const { resendMutate, revokeMutateAsync, revokeInvitationOptions } = vi.hoisted(() => ({
+const { resendMutate, revokeMutate } = vi.hoisted(() => ({
   resendMutate: vi.fn(),
-  /** `mutateAsync` — the deferred commit has to await the revoke, as it does a removal. */
-  revokeMutateAsync: vi.fn(),
-  /** Every options object `useRevokeInvitation` was constructed with. */
-  revokeInvitationOptions: [] as (Record<string, unknown> | undefined)[],
+  /** The api call behind a cancelled invitation. */
+  revokeMutate: vi.fn(),
+}));
+vi.mock('@/shared/api/organization-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof OrganizationApiModule>()),
+  removeMember: removeMutate,
+  revokeInvitation: revokeMutate,
 }));
 vi.mock('@/shared/hooks/useInvitations/index.ts', () => ({
   useResendInvitation: () => ({ isPending: false, mutate: resendMutate }),
-  useRevokeInvitation: (options?: Record<string, unknown>) => {
-    revokeInvitationOptions.push(options);
-    return { mutateAsync: revokeMutateAsync };
-  },
 }));
 // The Users room's link has its own suite; here only which surface the panel shows.
 vi.mock('./UsersRoomLink.tsx', async (importOriginal) => ({
@@ -258,9 +249,6 @@ beforeEach(() => {
   // `clearAllMocks` keeps implementations, so a per-test `mockReturnValue` for
   // the write would leak into the next case.
   removeMutate.mockReset();
-  removeMutateSync.mockReset();
-  removeMemberOptions.length = 0;
-  revokeInvitationOptions.length = 0;
   deferredCommits.length = 0;
   rowMenuCrash.current = false;
   useOrganizationStore.getState().clearOrganization();
@@ -314,6 +302,16 @@ describe('OrganizationMembersPanel — the Users room (D17)', () => {
 });
 
 describe('OrganizationMembersPanel', () => {
+  it('shows a member’s photo, and the letters of one without', () => {
+    const withPhoto = { ...MEMBER, avatarUrl: 'https://signed.test/member.png' };
+    useMembersMock.mockReturnValue(membersQueryResult({ rows: [withPhoto, INVITED] }));
+    render(<OrganizationMembersPanel />);
+    const photos = screen.getAllByTestId('person-avatar-photo');
+    expect(photos.map((photo) => photo.getAttribute('src'))).toEqual([
+      'https://signed.test/member.png',
+    ]);
+  });
+
   it('shows an empty state when there are no members', () => {
     useMembersMock.mockReturnValue(membersQueryResult({ rows: [] }));
     render(<OrganizationMembersPanel />);
@@ -504,16 +502,12 @@ describe('OrganizationMembersPanel', () => {
         reason: 'not_needed',
       }),
     );
-    // Through `mutateAsync` only — `mutate` returns void and cannot be awaited.
-    expect(removeMutateSync).not.toHaveBeenCalled();
   });
 
   // ── SET-7: the deferred removal is tied to the write it defers ───────────
 
   it('does not resolve the deferred commit until the DELETE lands', async () => {
-    // The bug: the panel scheduled `() => removeMember.mutate(id)`, which
-    // returns void. The deferred commit resolved the instant it fired, so the
-    // toast reported the removal before the request had been answered.
+    // Resolved any earlier, the toast would report a removal nobody has answered yet.
     let completeWrite!: () => void;
     removeMutate.mockReturnValue(
       new Promise<void>((resolve) => {
@@ -526,8 +520,6 @@ describe('OrganizationMembersPanel', () => {
     render(<OrganizationMembersPanel />);
 
     await confirmRemoval(user);
-    // Keyed on the SCHEDULE, not on which entry point ran — the assertions
-    // below are what must tell `mutateAsync` apart from `mutate`.
     await waitFor(() => expect(deferredCommits).toHaveLength(1));
 
     let committed = false;
@@ -546,9 +538,7 @@ describe('OrganizationMembersPanel', () => {
   });
 
   it('lets a failed DELETE reject, so the rollback path can run', async () => {
-    // `mutate` never rejects, so `onCommitError` could not fire and the row
-    // stayed gone after a delete the server refused.
-    const failure = new Error('Forbidden');
+    const failure = new HttpError('Forbidden', 403, '/x', 'DELETE');
     removeMutate.mockImplementation(() => Promise.reject(failure));
     useMembersMock.mockReturnValue(membersQueryResult({ rows: [MEMBER] }));
     setCanManage(true);
@@ -559,16 +549,6 @@ describe('OrganizationMembersPanel', () => {
     await waitFor(() => expect(deferredCommits).toHaveLength(1));
 
     await expect(lastDeferred().commit).rejects.toBe(failure);
-  });
-
-  it('silences the mutation toast so one removal is confirmed once', () => {
-    // The undo toast owns the whole sequence; without this the user got the
-    // mutation's "Member removed" AND the deferred one, five seconds apart.
-    useMembersMock.mockReturnValue(membersQueryResult({ rows: [MEMBER] }));
-    setCanManage(true);
-    render(<OrganizationMembersPanel />);
-
-    expect(removeMemberOptions.at(-1)).toEqual({ suppressSuccessToast: true });
   });
 
   it('renders a search box and forwards the debounced term to the hook', async () => {
@@ -757,9 +737,8 @@ describe('OrganizationMembersPanel — pending invitations', () => {
     await act(async () => {
       await lastDeferred().commit;
     });
-    expect(revokeMutateAsync).toHaveBeenCalledWith('mem_inv');
+    expect(revokeMutate).toHaveBeenCalledWith('mem_inv');
     expect(removeMutate).not.toHaveBeenCalled();
-    expect(removeMutateSync).not.toHaveBeenCalled();
   });
 
   it('keeps the invitation when the dialog is dismissed', async () => {
@@ -775,12 +754,12 @@ describe('OrganizationMembersPanel — pending invitations', () => {
       expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument(),
     );
     expect(deferredCommits).toHaveLength(0);
-    expect(revokeMutateAsync).not.toHaveBeenCalled();
+    expect(revokeMutate).not.toHaveBeenCalled();
   });
 
   it('lets a failed revoke reject, so the row comes back', async () => {
-    const failure = new Error('Forbidden');
-    revokeMutateAsync.mockImplementation(() => Promise.reject(failure));
+    const failure = new HttpError('Forbidden', 403, '/x', 'DELETE');
+    revokeMutate.mockImplementation(() => Promise.reject(failure));
     useMembersMock.mockReturnValue(membersQueryResult({ rows: [PENDING_INVITE] }));
     setPermissions(MANAGES_EVERYTHING);
     const user = userEvent.setup();
@@ -791,14 +770,6 @@ describe('OrganizationMembersPanel — pending invitations', () => {
     await waitFor(() => expect(deferredCommits).toHaveLength(1));
 
     await expect(lastDeferred().commit).rejects.toBe(failure);
-  });
-
-  it('silences the revoke toast so one cancel is confirmed once', () => {
-    useMembersMock.mockReturnValue(membersQueryResult({ rows: [PENDING_INVITE] }));
-    setPermissions(MANAGES_EVERYTHING);
-    render(<OrganizationMembersPanel />);
-
-    expect(revokeInvitationOptions.at(-1)).toEqual({ suppressSuccessToast: true });
   });
 
   it('with membership:update alone, an invited row offers resend — never cancel', async () => {

@@ -237,6 +237,7 @@ export async function updateMember({
  * Remove a member (`DELETE /tenancy/organization/memberships/:id?reason=`, `membership:delete`).
  * Their preferences, saved views, API keys, lead holds, open tasks and branch defaults go with
  * the membership; a restore brings back the membership alone. Never the owner, never yourself.
+ * `keepalive`, as every removal behind an Undo: it still goes out when its page closes.
  */
 export async function removeMember({
   membershipId,
@@ -251,6 +252,7 @@ export async function removeMember({
     params: { membership_id: membershipId },
     reason,
     note,
+    keepalive: true,
   });
   return { id: membershipId };
 }
@@ -273,7 +275,7 @@ export async function restoreMember(
  * clinozy-be refuses the owner, who must transfer ownership first.
  */
 export async function leaveOrganization(): Promise<void> {
-  await apiClient.post<unknown>(`${ORG_API}/leave`, {});
+  await apiClient.post<unknown>(`${ORG_API}/leave`, {}, { keepalive: true });
 }
 
 /**
@@ -364,6 +366,7 @@ export async function resendInvitation(
 export async function revokeInvitation(membershipId: string): Promise<{ id: string }> {
   await api.delete('/tenancy/organization/memberships/{membership_id}/invitation', {
     params: { membership_id: membershipId },
+    keepalive: true,
   });
   return { id: membershipId };
 }
@@ -542,6 +545,31 @@ export async function replaceRolePermissions(
   return codesOf(response.data);
 }
 
+/** What one box, Row pill or switch changes on a role: codes to give and codes to take. */
+export interface RolePermissionChange {
+  add: readonly string[];
+  remove: readonly string[];
+}
+
+/**
+ * Give and take some of a role's codes (`PATCH …/roles/:id/permissions`, `role:update`), leaving
+ * every other code as it is on the server. A code already there, or already gone, is no error.
+ * Answers the role's whole list. Refused as {@link replaceRolePermissions}.
+ */
+export async function changeRolePermissions(
+  roleId: string,
+  { add, remove }: RolePermissionChange,
+): Promise<OrganizationPermission[]> {
+  const response = await api.patch('/tenancy/organization/roles/{role_id}/permissions', {
+    params: { role_id: roleId },
+    body: {
+      ...(add.length > 0 ? { add_permission_codes: [...add] } : {}),
+      ...(remove.length > 0 ? { remove_permission_codes: [...remove] } : {}),
+    },
+  });
+  return codesOf(response.data);
+}
+
 /**
  * Delete a custom role (`DELETE …/roles/:id?reason=`, `role:delete`). clinozy-be refuses a preset
  * (`is_system`), so the caller offers it only for the organization's own roles.
@@ -559,6 +587,7 @@ export async function deleteRole({
     params: { role_id: roleId },
     reason,
     note,
+    keepalive: true,
   });
   return { id: roleId };
 }

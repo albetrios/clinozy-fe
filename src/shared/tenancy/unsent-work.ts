@@ -6,5 +6,25 @@
  * `settle` waits for them, also for what is added meanwhile, `atMostMs` at the longest. It is set by
  * `guard-unsent-work.ts`, which loads with the first screen that can hold such a write: a switch
  * ships on the first paint, the waiting does not.
+ *
+ * `sendHeld` sends what still waits behind an Undo (a confirmed removal) at once, under the token
+ * the tab has now, and resolves when clinozy-be has answered; `null` when nothing waits. A switch
+ * and a sign-out call it before that token goes. Set by the removals themselves
+ * (`shared/hooks/useDeferredRowRemoval`), for the same reason.
  */
-export const unsentWork: { settle?: (atMostMs: number) => Promise<void> } = {};
+export const unsentWork: {
+  settle?: (atMostMs: number) => Promise<void>;
+  sendHeld?: () => Promise<unknown> | null;
+} = {};
+
+/** Waits for `work` to settle, whatever its outcome, `atMostMs` at the longest. */
+export function atMost(work: Promise<unknown>, atMostMs: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, atMostMs);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    work.then(done, done);
+  });
+}

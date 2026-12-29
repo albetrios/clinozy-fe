@@ -53,6 +53,7 @@ import {
   switchToOrganization,
   switchToPersonal,
 } from './switch.ts';
+import { unsentWork } from './unsent-work.ts';
 
 const TEAM_ID = 'org_abcdefghij0123456789x';
 const PERSONAL_ID = 'org_personalij0123456789x';
@@ -156,6 +157,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete unsentWork.sendHeld;
   queryClient.clear();
 });
 
@@ -531,6 +533,37 @@ describe('tenancy/switch', () => {
       expect(postMock).toHaveBeenCalledOnce();
     });
 
+    it('sends a removal still behind its Undo first, and waits for its answer', async () => {
+      postMock.mockReset().mockResolvedValue(PERSONAL_SWITCH);
+      const answer = Promise.withResolvers<void>();
+      const sendHeld = vi.fn(() => answer.promise);
+      unsentWork.sendHeld = sendHeld;
+      const switching = switchToPersonal();
+      // At once, under the token of the workspace being left.
+      expect(sendHeld).toHaveBeenCalledTimes(1);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(postMock).not.toHaveBeenCalled();
+      answer.resolve();
+      await switching;
+      expect(postMock).toHaveBeenCalledOnce();
+    });
+
+    it('waits ten seconds at most for a removal that gets no answer', async () => {
+      vi.useFakeTimers();
+      try {
+        postMock.mockReset().mockResolvedValue(PERSONAL_SWITCH);
+        unsentWork.sendHeld = () => new Promise(() => undefined);
+        const switching = switchToPersonal();
+        await vi.advanceTimersByTimeAsync(9_999);
+        expect(postMock).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(postMock).toHaveBeenCalledOnce();
+        await switching;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('leaves the reads of the organization being entered alone', async () => {
       const answerRead = startTeamRead();
       postMock.mockResolvedValue({
@@ -752,6 +785,34 @@ describe('renewSessionAfterLeaving', () => {
     expect(queryClient.getQueryData(meContextQueryKey)).toEqual(NEXT_CTX);
     expect(queryClient.getQueryData(TEAM_PATIENTS)).toBeUndefined();
     expect(queryClient.getQueryData(PERSONAL_PATIENTS)).toEqual(['the next workspace']);
+  });
+
+  it('says that the session moved on here', async () => {
+    await expect(renewSessionAfterLeaving(TEAM_ID)).resolves.toBe(true);
+  });
+
+  it('leaves a person alone who is in another clinic by the time the leave lands', async () => {
+    useOrganizationStore
+      .getState()
+      .setActiveOrganization(NEXT_CTX.activeOrganization, []);
+    await expect(renewSessionAfterLeaving(TEAM_ID)).resolves.toBe(false);
+    expect(refreshMock).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(meContextQueryKey)).toBeDefined();
+  });
+
+  it('gives way to a switch started while it refreshes — also when that refresh fails', async () => {
+    const answer = Promise.withResolvers<never>();
+    postMock.mockReset().mockReturnValue(answer.promise);
+    let switching: Promise<unknown> = Promise.resolve();
+    refreshMock.mockImplementation(async () => {
+      switching = switchToOrganization('org_elsewhere').catch(() => undefined);
+      throw new Error('refresh unanswered');
+    });
+    await expect(renewSessionAfterLeaving(TEAM_ID)).resolves.toBe(false);
+    answer.reject(new Error('the switch itself is not the point'));
+    await switching;
+    expect(hydrateMock).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it.each([

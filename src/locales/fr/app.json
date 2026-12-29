@@ -1613,7 +1613,10 @@
       "seatsUpTo": "Jusqu’à {{seats}} sièges",
       "seatsUnlimited": "Sièges illimités",
       "nextStepUp": "Palier suivant",
-      "freeFrom": "Gratuit à partir du {{date}}"
+      "freeFrom": "Gratuit à partir du {{date}}",
+      "chosenUnpaid": "Choisie, pas encore payée",
+      "switchToMonthly": "Passer au mensuel",
+      "switchToYearly": "Passer à l’annuel"
     },
     "compare": {
       "caption": "Toutes les offres, côte à côte",
@@ -1668,7 +1671,13 @@
       "payNow": "Payer maintenant",
       "paid": "Paiement reçu. Votre abonnement s'affichera comme actif dans un instant.",
       "payFailed": "Le paiement n'a pas abouti. Essayez une autre carte.",
-      "payConfirm": "Votre banque vous demande de confirmer ce paiement. Terminez sur la page de Stripe."
+      "payConfirm": "Votre banque vous demande de confirmer ce paiement. Terminez sur la page de Stripe.",
+      "pastDueCard": "{{card}} sera débitée à la prochaine tentative. Pour payer avec une autre carte, définissez-la par défaut ci-dessous.",
+      "checking": "Vérification de votre paiement…",
+      "unavailable": "Impossible d’ouvrir l’étape de paiement.",
+      "gone": "Ce paiement ne peut plus être finalisé. Choisissez de nouveau une offre.",
+      "payRefused": "{{card}} a été refusée.",
+      "alreadyPaid": "Cette offre est déjà payée."
     },
     "confirm": {
       "keep": "Garder {{name}}",
@@ -1687,7 +1696,20 @@
       "whenFirst": "Tout de suite.",
       "whenFirstPayment": "Tout de suite — vous confirmez ensuite votre moyen de paiement.",
       "whenFree": "Votre offre {{name}} reste active jusqu’au {{date}}. Ensuite, l’espace de travail passe à Free.",
-      "seatWarning": "{{used}} sièges sont occupés, invitations en attente comprises, et {{name}} en comprend {{seats}}. Jusqu’à {{excess}} des membres arrivés le plus récemment, jamais les propriétaires, seront suspendus jusqu’à ce que des sièges se libèrent."
+      "seatWarning": "{{used}} sièges sont occupés, invitations en attente comprises, et {{name}} en comprend {{seats}}. Jusqu’à {{excess}} des membres arrivés le plus récemment, jamais les propriétaires, seront suspendus jusqu’à ce que des sièges se libèrent.",
+      "notPaidYet": "Pas encore payée",
+      "whenUnpaid": "Tout de suite. L’offre {{name}} n’a jamais été payée, elle est donc abandonnée. Vous confirmez ensuite le paiement du nouveau choix.",
+      "whenUnpaidFree": "Tout de suite. L’offre {{name}} n’a jamais été payée : rien n’est débité et l’espace de travail reste sur Free."
+    },
+    "payment": {
+      "received": "Paiement reçu",
+      "receivedBody": "Votre offre {{name}} s’active toute seule. Vous n’avez rien d’autre à faire.",
+      "processing": "Votre paiement est en cours de traitement",
+      "processingBody": "Votre offre {{name}} s’activera dès que le paiement aura abouti. Ne payez pas une seconde fois.",
+      "slow": "Cela peut prendre quelques minutes. Vous pouvez fermer cette page.",
+      "active": "Votre offre {{name}} est active",
+      "chosen": "{{plan}} choisie. Confirmez le paiement pour la démarrer.",
+      "dropped": "L’offre {{name}} non payée a été abandonnée. Rien n’a été débité."
     }
   },
   "voice": {

@@ -19,6 +19,7 @@ vi.mock('@/core/http/fetch-client.ts', () => ({
 
 import {
   acceptInvitation,
+  changeRolePermissions,
   createApiKey,
   createRole,
   deleteOrganization,
@@ -218,7 +219,8 @@ describe('organization-api memberships', () => {
     ).resolves.toEqual({ id: MEM });
     expect(deleteMock).toHaveBeenCalledWith(
       `${MEMBERSHIPS}/${MEM}?reason=other&note=Left+the+clinic`,
-      undefined,
+      // It must outlive the page it was confirmed on.
+      { keepalive: true },
     );
   });
 
@@ -234,7 +236,11 @@ describe('organization-api memberships', () => {
   it('leaveOrganization posts to the self-service /organization/leave', async () => {
     postMock.mockResolvedValue({ data: null });
     await leaveOrganization();
-    expect(postMock).toHaveBeenCalledWith('/api/v1/tenancy/organization/leave', {});
+    expect(postMock).toHaveBeenCalledWith(
+      '/api/v1/tenancy/organization/leave',
+      {},
+      { keepalive: true },
+    );
   });
 
   it('transferOwnership names the new owner; deleteOrganization deletes the active one', async () => {
@@ -311,10 +317,9 @@ describe('organization-api invitations', () => {
   it("revokeInvitation DELETEs the membership's invitation", async () => {
     deleteMock.mockResolvedValue({ data: undefined });
     await expect(revokeInvitation(MEM)).resolves.toEqual({ id: MEM });
-    expect(deleteMock).toHaveBeenCalledWith(
-      `${MEMBERSHIPS}/${MEM}/invitation`,
-      undefined,
-    );
+    expect(deleteMock).toHaveBeenCalledWith(`${MEMBERSHIPS}/${MEM}/invitation`, {
+      keepalive: true,
+    });
   });
 
   it('acceptInvitation POSTs the token without the 401 refresh and returns the organization', async () => {
@@ -456,6 +461,18 @@ describe('organization-api roles', () => {
     ]);
   });
 
+  it('changeRolePermissions sends only what changes', async () => {
+    patchMock.mockResolvedValue({ data: CODES_WIRE });
+    await expect(
+      changeRolePermissions(ROL, { add: ['patient:read'], remove: [] }),
+    ).resolves.toEqual(['patient:read']);
+    expect(patchMock).toHaveBeenCalledWith(
+      `${ROLES}/${ROL}/permissions`,
+      { add_permission_codes: ['patient:read'] },
+      undefined,
+    );
+  });
+
   it('getRolePermissions drops codes this build does not model', async () => {
     getMock.mockResolvedValue({ data: CODES_WIRE });
     await expect(getRolePermissions(ROL)).resolves.toEqual(['patient:read']);
@@ -466,10 +483,9 @@ describe('organization-api roles', () => {
     await expect(deleteRole({ roleId: ROL, reason: 'not_needed' })).resolves.toEqual({
       id: ROL,
     });
-    expect(deleteMock).toHaveBeenCalledWith(
-      `${ROLES}/${ROL}?reason=not_needed`,
-      undefined,
-    );
+    expect(deleteMock).toHaveBeenCalledWith(`${ROLES}/${ROL}?reason=not_needed`, {
+      keepalive: true,
+    });
   });
 
   it('restoreRole POSTs the restore with its key and reads the codes', async () => {

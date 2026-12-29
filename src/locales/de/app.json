@@ -1591,7 +1591,10 @@
       "seatsUpTo": "Bis zu {{seats}} Plätze",
       "seatsUnlimited": "Unbegrenzte Plätze",
       "nextStepUp": "Nächste Stufe",
-      "freeFrom": "Ab {{date}} kostenlos"
+      "freeFrom": "Ab {{date}} kostenlos",
+      "chosenUnpaid": "Gewählt, noch nicht bezahlt",
+      "switchToMonthly": "Zu monatlich wechseln",
+      "switchToYearly": "Zu jährlich wechseln"
     },
     "compare": {
       "caption": "Alle Tarife im Vergleich",
@@ -1646,7 +1649,13 @@
       "payNow": "Jetzt bezahlen",
       "paid": "Zahlung erhalten. Ihr Tarif wird gleich als aktiv angezeigt.",
       "payFailed": "Die Zahlung ist fehlgeschlagen. Versuchen Sie eine andere Karte.",
-      "payConfirm": "Ihre Bank verlangt eine Bestätigung dieser Zahlung. Schließen Sie sie auf der Stripe-Seite ab."
+      "payConfirm": "Ihre Bank verlangt eine Bestätigung dieser Zahlung. Schließen Sie sie auf der Stripe-Seite ab.",
+      "pastDueCard": "Als Nächstes wird {{card}} belastet. Um mit einer anderen Karte zu zahlen, legen Sie sie unten als Standard fest.",
+      "checking": "Ihre Zahlung wird geprüft…",
+      "unavailable": "Der Zahlungsschritt konnte nicht geöffnet werden.",
+      "gone": "Diese Zahlung kann nicht mehr abgeschlossen werden. Wählen Sie erneut einen Tarif.",
+      "payRefused": "{{card}} wurde abgelehnt.",
+      "alreadyPaid": "Dieser Tarif ist bereits bezahlt."
     },
     "confirm": {
       "keep": "{{name}} behalten",
@@ -1665,7 +1674,20 @@
       "whenFirst": "Sofort.",
       "whenFirstPayment": "Sofort – als Nächstes bestätigen Sie Ihre Zahlungsmethode.",
       "whenFree": "Ihr Tarif {{name}} bleibt bis zum {{date}}. Danach ist der Arbeitsbereich auf Free.",
-      "seatWarning": "{{used}} Plätze sind belegt, offene Einladungen eingerechnet, und {{name}} enthält {{seats}}. Bis zu {{excess}} der zuletzt beigetretenen Mitglieder, nie Inhaber, werden gesperrt, bis Plätze frei werden."
+      "seatWarning": "{{used}} Plätze sind belegt, offene Einladungen eingerechnet, und {{name}} enthält {{seats}}. Bis zu {{excess}} der zuletzt beigetretenen Mitglieder, nie Inhaber, werden gesperrt, bis Plätze frei werden.",
+      "notPaidYet": "Noch nicht bezahlt",
+      "whenUnpaid": "Sofort. Der Tarif {{name}} wurde nie bezahlt und wird daher verworfen. Als Nächstes bestätigen Sie die Zahlung für die neue Auswahl.",
+      "whenUnpaidFree": "Sofort. Der Tarif {{name}} wurde nie bezahlt, daher wird nichts abgebucht und der Arbeitsbereich bleibt auf Free."
+    },
+    "payment": {
+      "received": "Zahlung erhalten",
+      "receivedBody": "Ihr Tarif {{name}} wird automatisch aktiviert. Sie müssen nichts weiter tun.",
+      "processing": "Ihre Zahlung wird verarbeitet",
+      "processingBody": "Ihr Tarif {{name}} wird aktiviert, sobald die Zahlung durchgegangen ist. Bitte zahlen Sie nicht noch einmal.",
+      "slow": "Das kann einige Minuten dauern. Sie können diese Seite schließen.",
+      "active": "Ihr Tarif {{name}} ist aktiv",
+      "chosen": "{{plan}} gewählt. Bestätigen Sie die Zahlung, um den Tarif zu starten.",
+      "dropped": "Der unbezahlte Tarif {{name}} wurde verworfen. Es wurde nichts abgebucht."
     }
   },
   "voice": {

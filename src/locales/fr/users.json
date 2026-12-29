@@ -141,6 +141,7 @@
   },
   "deleteUser": {
     "title": "Supprimer cet utilisateur ?",
+    "pending": "Suppression de {{name}}…",
     "removed": "{{name}} supprimé"
   },
   "leave": {

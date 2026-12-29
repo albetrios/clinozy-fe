@@ -8,8 +8,8 @@ import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import { useDeferredRowRemoval } from '@/shared/hooks/useDeferredRowRemoval/index.ts';
 import { useMeContext } from '@/shared/hooks/useMeContext/index.ts';
-import { useLeaveOrganization } from '@/shared/hooks/useMembers/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { renewSessionAfterLeaving } from '@/shared/tenancy/switch.ts';
 
 import { USERS_KEYS, USERS_NS } from '../../users.constants.ts';
 
@@ -29,10 +29,11 @@ export interface UserLeaveConfirmProps {
 /**
  * Leave clinic (D17 — Settings' self-removal, relocated): "Leave <clinic>?"
  * and, on confirm, your row leaves the Team at once while "Leaving <clinic>…"
- * offers Undo for 10s; only then does the membership go
- * (`useLeaveOrganization`, the self-service leave) and the session context
- * with it, and you land on your clinics (`/organization`) — the clinic's
- * pages would only fail from here. The owner never sees it: clinozy-be makes
+ * offers Undo for 10s, or until you leave the page; then the membership goes
+ * (the self-service leave) and the session moves on
+ * (`renewSessionAfterLeaving`), and you land on your clinics
+ * (`/organization`) — the clinic's pages would only fail from here. Someone who
+ * switched clinic or signed out meanwhile stays where they went. The owner never sees it: clinozy-be makes
  * them transfer ownership first.
  */
 export function UserLeaveConfirm({
@@ -48,7 +49,6 @@ export function UserLeaveConfirm({
   const scheduleRemoval = useDeferredRowRemoval<Member>(
     orgQueryKeys.members(organizationId),
   );
-  const leave = useLeaveOrganization();
 
   return (
     <ConfirmDialog
@@ -65,12 +65,16 @@ export function UserLeaveConfirm({
         if (!member) return;
         scheduleRemoval({
           id: member.membershipId,
+          kind: 'leave',
+          // Kept on the device only; the self-service leave itself asks no reason.
+          reason: 'not_needed',
           pendingMessage: t(USERS_KEYS.leave.pending, { clinic }),
           committedMessage: t(USERS_KEYS.leave.done, { clinic }),
           toastId: `leave-${member.membershipId}`,
           delayMs: UNDO_MS,
-          commit: async () => {
-            await leave.mutateAsync();
+          afterRemoved: async (isCurrent) => {
+            const hasMovedOn = await renewSessionAfterLeaving(organizationId);
+            if (!(hasMovedOn && isCurrent())) return;
             await navigate({ ...organizationPicker(), replace: true });
           },
         });

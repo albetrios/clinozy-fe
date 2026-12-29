@@ -28,8 +28,8 @@ export interface TeamResult {
 
 /**
  * The Team (KICKOFF §6.12 Data): every clinozy-be membership — all pages, read up front, under the
- * `members` key prefix, so every member write (`useInviteMember`, `useUpdateMember`,
- * `useRemoveMember`, the invitation writes) refreshes it. Search, filters and sorts run in place
+ * `members` key prefix, so every member write (`useInviteMember`, `useUpdateMember`, a removal,
+ * the invitation writes) refreshes it. Search, filters and sorts run in place
  * (`teamMemberMatchesSearch`, `compareTeamMembers`). Read only with `membership:read`.
  */
 export function useTeam(): TeamResult {

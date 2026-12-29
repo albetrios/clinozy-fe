@@ -139,6 +139,7 @@
   },
   "deleteUser": {
     "title": "删除此用户?",
+    "pending": "正在移除 {{name}}…",
     "removed": "已移除 {{name}}"
   },
   "leave": {

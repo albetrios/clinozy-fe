@@ -205,30 +205,40 @@ Every mutation hook returns TanStack Query's `isPending`. Non-optimistic trigger
 Destructive row removals in the organization panels do not fire on confirm. They go
 through [`useDeferredRowRemoval`](../../src/shared/hooks/useDeferredRowRemoval), which
 drops the row from every cached variant of the list **immediately**, shows the shared
-undo toast, and commits the write only once the 5s window closes. Both org panels use
-it: `OrganizationMembersPanel` (remove member) and `OrganizationRolesPanel` (delete
-role).
+undo toast, and sends the write once the window closes (5s in Settings, 10s in the Users
+room) — or as soon as the screen, the session or the page goes. It serves the Users room
+(`UserDeleteConfirm`, `UserLeaveConfirm`, Roles & access) and both org panels
+(`OrganizationMembersPanel`, `OrganizationRolesPanel`).
 
-What it owns that the mutation's own `optimisticInfinite` patch cannot:
+What it owns that a mutation's own `optimisticInfinite` patch cannot:
 
-- **The row leaves at schedule time.** The mutation patches in `onMutate`, five seconds
-  later — so the toast read "Removing Sam…" while Sam sat in the table, untouched.
-- **Undo and a failed commit both restore the row.** The mutation snapshots at commit
-  time, when the row is already gone; only the site recorded at schedule time can put
-  it back.
+- **The row leaves at schedule time.** A mutation patches in `onMutate`, at the end of the
+  window — so the toast read "Removing Sam…" while Sam sat in the table, untouched.
+- **Undo and a refusal both restore the row**, from the site recorded at schedule time.
 - **Undo is keyed per row, not per cache.** Each schedule records where its own row sat
   (page index, plus the ids that followed it as a re-insert anchor) and restores only
   that row, so overlapping removals commute in any order.
-- **Unmount cancels instead of committing.** Closing Settings inside the window cancels
-  the pending write and says so, rather than leaving a timer pointed at a torn-down
-  panel — or firing a destructive write whose per-call failure path is already muted.
+- **A confirmed removal is always sent** (bug 31). It lives in `pending-removals.ts`, not in
+  the component. When the screen goes (another tab of the room, another room, Settings
+  closed) it is sent at once; on a reload or a close, in `pagehide`, with a `keepalive`
+  request the browser finishes without the page; on a clinic switch or a sign-out, first and
+  under the clinic it was confirmed in (`unsentWork.sendHeld`; waited for 10s and 3s at
+  most). Hiding the tab sends nothing: Undo still works when the person comes back.
+- **It is said only once it is true.** "Removing <name>…" stays until clinozy-be has
+  answered, then "<name> removed". A 404 counts as done — someone else was first; so does a
+  409, except on a role, where it means that somebody holds it. A refusal puts the row back
+  and says why. Without an answer it is asked again, for ten minutes at most.
+- **A note on the device covers what no page can** (`removal-notes.ts`): the browser died, the
+  answer never came. It holds ids, a reason code and a time, never a name or a typed note, from
+  the confirm until the answer. On the next start in that clinic by the same person
+  (`useUnfinishedRemovals` → `resume-removals.ts`) a removal under ten minutes old is finished
+  and said; an older one is only looked up, and told when the person or role is in fact still
+  there. A Web Lock per removal keeps two tabs from sending the same one.
 
-Two call-site requirements: pass the mutation's `suppressSuccessToast` so one action
-does not raise two success toasts five seconds apart (the undo toast owns the whole
-sequence on one toast id, and takes the confirmation copy as `committedMessage`), and
-`commit` must call **`mutateAsync`**, never `mutate` — `mutate` returns `void`, so
-nothing is awaited, the toast reports success before the request lands, and a rejection
-can never reach the rollback.
+The caller names what goes (`kind`: `member`, `invitation`, `role`, `leave`) with its `reason`,
+and both messages; it passes no write of its own, so the request can leave in the same task the
+page is told to go. What must follow a removal (a leave moves the session on) goes into
+`afterRemoved`, which a switch or a sign-out skips.
 
 ## Delete with a reason, Undo through restore — the clinic rooms
 
@@ -250,10 +260,9 @@ stored as `other` with its label leading the note.
 
 | Domain        | Mutation                                                                                   | Mode                             |
 | ------------- | ------------------------------------------------------------------------------------------ | -------------------------------- |
-| Roles         | `useUpdateRole`, `useDeleteRole`                                                           | `optimisticInfinite`             |
+| Roles         | `useUpdateRole`                                                                            | `optimisticInfinite`             |
 | API keys      | `useRenameApiKey`, `useRevokeApiKey`                                                       | `optimisticInfinite`             |
-| Members       | `useUpdateMember`, `useRemoveMember`                                                       | `optimisticInfinite`             |
-| Invitations   | `useRevokeInvitation` (patches the members list)                                           | `optimisticInfinite`             |
+| Members       | `useUpdateMember`                                                                          | `optimisticInfinite`             |
 | Sessions      | `useRevokeSession`                                                                         | `optimistic`                     |
 | Passkeys      | `useRemovePasskey`                                                                         | `optimistic`                     |
 | Webhooks      | `useDeleteWebhook`                                                                         | `optimistic`                     |
@@ -271,9 +280,8 @@ The cursor-paginated panels (members, roles, API keys) are `optimisticInfinite`;
 single-key lists are `optimistic`. `useMarkNotificationRead` is the one write that does
 **not** go through `useAppMutation` — it patches and rolls back the list and the unread
 count by hand, so it has none of the shared toast, single-flight or rollback machinery
-described above. `useRemoveMember`, `useRevokeInvitation` and `useDeleteRole` are additionally scheduled
-behind the undo toast by their panels (see above), which is why all three take a
-`suppressSuccessToast` option.
+described above. Removing a member, cancelling an invitation, deleting a role and leaving a clinic
+wait behind the undo toast instead (`useDeferredRowRemoval`, above).
 
 **Non-optimistic** (must show in-progress) — creates + shapes we can't safely patch:
 
@@ -291,9 +299,9 @@ behind the undo toast by their panels (see above), which is why all three take a
 > create — hence non-optimistic) refreshes the members list, and each invited row
 > carries its live invitation (`invitation: { id, expires_at }`). Resend and cancel act
 > on the membership: `useResendInvitation` (`POST .../memberships/:membership_id/invitation/resend`,
-> an expired invitation included) and `useRevokeInvitation`
+> an expired invitation included) and `useDeferredRowRemoval` with `kind: 'invitation'`
 > (`DELETE .../memberships/:membership_id/invitation`, which revokes the invitation **and**
-> removes the invited membership). Cancel never goes through `useRemoveMember` — deleting
+> removes the invited membership). Cancel is never `kind: 'member'` — deleting
 > the membership alone would leave the invitation unrevoked, so the invitee's link would
 > answer "not found" instead of "revoked". Resend needs `membership:update`, cancel
 > `membership:delete`. See the docstrings in

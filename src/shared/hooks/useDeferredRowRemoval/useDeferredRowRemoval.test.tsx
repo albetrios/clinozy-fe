@@ -1,431 +1,496 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { AuthUser } from '@/shared/auth/types.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
+import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { unsentWork } from '@/shared/tenancy/unsent-work.ts';
+
+import { readRemovalNotes, type RemovalKind } from './removal-notes.ts';
 import {
   type DeferredRowRemovalInput,
   useDeferredRowRemoval,
 } from './useDeferredRowRemoval.ts';
 
-const { notifyDeferredCommit } = vi.hoisted(() => ({ notifyDeferredCommit: vi.fn() }));
-vi.mock('@/shared/notify/notify-deferred.ts', () => ({ notifyDeferredCommit }));
+const notify = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warning: vi.fn(),
+  loading: vi.fn(),
+  dismiss: vi.fn(),
+}));
+vi.mock('@/shared/notify/notify.ts', () => ({
+  notify,
+  TOAST_DURATION_MS: { default: 5_200, error: 9_000 },
+}));
 
-const notifyInfo = vi.hoisted(() => vi.fn());
-vi.mock('@/shared/notify/index.ts', () => ({
-  notify: { info: notifyInfo, success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
+const api = vi.hoisted(() => ({
+  removeMember: vi.fn(),
+  revokeInvitation: vi.fn(),
+  deleteRole: vi.fn(),
+  leaveOrganization: vi.fn(),
+}));
+vi.mock('@/shared/api/organization-api.ts', () => api);
+const read = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('@/core/http/api.ts', () => ({ api: read }));
+
+const session = vi.hoisted(() => ({
+  token: null as string | null,
+  claim: null as string | null,
+}));
+vi.mock('@/shared/auth/token.ts', () => ({
+  getAccessToken: () => session.token,
+  organizationClaimOf: () => session.claim,
 }));
 
 interface Row {
   id: string;
   name: string;
 }
-const QUERY_KEY = ['org', 'org_1', 'members'] as const;
+const CLINIC = 'org_one';
+const PERSON = 'usr_riya';
+const QUERY_KEY = ['organization', CLINIC, 'members'] as const;
 const LIST_KEY = [...QUERY_KEY, 'list', { q: '' }] as const;
+const ALL_KEY = [...QUERY_KEY, 'all'] as const;
+const WINDOW_MS = 10_000;
 
-/** The captured callbacks of the most recent schedule. */
-type Captured = {
-  onCommit: () => Promise<void>;
-  onCancel: () => void;
-  onCommitError: (error: unknown) => void;
-};
-const captured = () => notifyDeferredCommit.mock.calls.at(-1)?.[0] as Captured;
-/** The captured callbacks of the Nth schedule, in call order. */
-const capturedAt = (index: number) =>
-  notifyDeferredCommit.mock.calls.at(index)?.[0] as Captured;
+const refusal = (status: number, reason?: string) =>
+  new HttpError('refused', status, '/x', 'DELETE', reason ? { error: { reason } } : null);
+const NO_ANSWER = new HttpError('Failed to fetch', 0, '/x', 'DELETE');
 
-interface StubHandle {
-  cancel: () => boolean;
-  flush: () => void;
-  /** Move to 'committing' the way a flush does, so `cancel()` goes inert. */
-  beginCommit: () => void;
+const ADA = { id: 'a', name: 'Ada' };
+const BOB = { id: 'b', name: 'Bob' };
+
+let client: QueryClient;
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-/**
- * Replace the inert default stub with one that models the real handle from
- * `notify-deferred.ts`: `cancel()` undoes and reports `true`, but is a no-op
- * reporting `false` once the commit has started. Returns the handles it hands
- * the hook, in creation order.
- */
-function stubHandles(): StubHandle[] {
-  const handles: StubHandle[] = [];
-  notifyDeferredCommit.mockImplementation((options: Captured) => {
-    let state: 'pending' | 'committing' | 'cancelled' = 'pending';
-    const handle: StubHandle = {
-      cancel: () => {
-        if (state !== 'pending') return false;
-        state = 'cancelled';
-        options.onCancel();
-        return true;
-      },
-      flush: vi.fn(),
-      beginCommit: () => {
-        state = 'committing';
-      },
-    };
-    handles.push(handle);
-    return handle;
-  });
-  return handles;
-}
-
-/** Schedule the removal of one row through the hook under test. */
-const remove = (schedule: (input: DeferredRowRemovalInput) => void, id: string) =>
-  act(() => {
-    schedule({
-      id,
-      pendingMessage: `Removing ${id}…`,
-      toastId: `remove-${id}`,
-      commit: () => Promise.resolve(),
-    });
-  });
-
-function makeClient() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  client.setQueryData(LIST_KEY, {
-    pageParams: [undefined],
-    pages: [
-      {
-        rows: [
-          { id: 'a', name: 'Ada' },
-          { id: 'b', name: 'Bob' },
-        ],
-      },
-    ],
-  });
-  return client;
-}
-
-function setup() {
-  const client = makeClient();
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  const view = renderHook(() => useDeferredRowRemoval<Row>(QUERY_KEY), { wrapper });
-  return { client, view };
-}
-
-const rowIds = (client: QueryClient) =>
+const rowIds = () =>
   (
     client.getQueryData(LIST_KEY) as { pages: { rows: Row[] }[] } | undefined
   )?.pages.flatMap((page) => page.rows.map((row) => row.id)) ?? [];
+const flatIds = () =>
+  (client.getQueryData(ALL_KEY) as Row[] | undefined)?.map((row) => row.id) ?? [];
+const notes = () => readRemovalNotes({ organizationId: CLINIC, userId: PERSON });
 
-describe('useDeferredRowRemoval', () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    // `cancel()` reports whether it really cancelled; a still-pending handle
-    // answers `true`. A bare `vi.fn()` would answer `undefined` — i.e. "did not
-    // cancel" — and quietly mute the paths that branch on it.
-    notifyDeferredCommit.mockReturnValue({ cancel: vi.fn(() => true), flush: vi.fn() });
+const setup = () => renderHook(() => useDeferredRowRemoval<Row>(QUERY_KEY), { wrapper });
+type View = ReturnType<typeof setup>;
+
+function remove(
+  view: View,
+  id: string,
+  input: Partial<DeferredRowRemovalInput> & { kind?: RemovalKind } = {},
+) {
+  act(() => {
+    view.result.current({
+      id,
+      kind: 'member',
+      reason: 'not_needed',
+      pendingMessage: `Removing ${id}…`,
+      committedMessage: `${id} removed`,
+      toastId: `remove-${id}`,
+      delayMs: WINDOW_MS,
+      ...input,
+    });
+  });
+}
+
+/** Presses Undo on the pending toast of `id`. */
+function undo(id: string) {
+  const call = notify.success.mock.calls.findLast(
+    ([message]) => message === `Removing ${id}…`,
+  ) as [string, { action: { onClick: () => void } }];
+  act(() => call[1].action.onClick());
+}
+
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const saidRemoved = (id: string) =>
+  notify.success.mock.calls.some(([message]) => message === `${id} removed`);
+
+/** `pagehide`, as a close, a reload or a page kept for "Back" fires it. */
+const hidePage = () => window.dispatchEvent(new Event('pagehide'));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.resetAllMocks();
+  localStorage.clear();
+  session.token = 'token';
+  session.claim = CLINIC;
+  for (const write of Object.values(api)) write.mockResolvedValue(undefined);
+  read.get.mockResolvedValue({ data: { ended_at: null } });
+  useAuthStore.setState({ user: { id: PERSON } as AuthUser });
+  useOrganizationStore.setState({ organizationId: CLINIC });
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  });
+  client.setQueryData(LIST_KEY, {
+    pageParams: [undefined],
+    pages: [{ rows: [ADA, BOB] }],
+  });
+  client.setQueryData(ALL_KEY, [ADA, BOB, { id: 'c', name: 'Cy' }]);
+});
+
+afterEach(async () => {
+  // Whatever a test left behind its Undo is answered, so no removal leaks into the next one.
+  for (const write of Object.values(api)) write.mockResolvedValue(undefined);
+  await vi.advanceTimersByTimeAsync(WINDOW_MS * 2);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('useDeferredRowRemoval — the Undo window', () => {
+  it('takes the row out at once, sends after the window, and says "removed" once answered', async () => {
+    const answer = Promise.withResolvers<void>();
+    api.removeMember.mockReturnValue(answer.promise);
+    const view = setup();
+    remove(view, 'a', { reason: 'other', note: 'Moved away' });
+
+    expect(rowIds()).toEqual(['b']);
+    expect(flatIds()).toEqual(['b', 'c']);
+    await pass(WINDOW_MS - 1);
+    expect(api.removeMember).not.toHaveBeenCalled();
+
+    await pass(1);
+    expect(api.removeMember).toHaveBeenCalledExactlyOnceWith({
+      membershipId: 'a',
+      reason: 'other',
+      note: 'Moved away',
+    });
+    expect(notify.loading).toHaveBeenCalledWith('Removing a…', { id: 'remove-a' });
+    expect(saidRemoved('a')).toBe(false);
+
+    answer.resolve();
+    await pass(0);
+    expect(saidRemoved('a')).toBe(true);
+    expect(rowIds()).toEqual(['b']);
   });
 
-  it('takes the row out of the list at SCHEDULE time, not at commit time', () => {
-    // SET-7: the mutation's own optimistic patch runs in onMutate — five seconds
-    // later — so the toast said "Removing Ada…" while Ada sat in the table.
-    const { client, view } = setup();
-
-    act(() => {
-      view.result.current({
-        id: 'a',
-        pendingMessage: 'Removing Ada…',
-        toastId: 'remove-a',
-        commit: () => Promise.resolve(),
-      });
-    });
-
-    expect(rowIds(client)).toEqual(['b']);
-    // The write itself has NOT run yet — the undo window is still open.
-    expect(captured().onCommit).toBeTypeOf('function');
+  it.each<[RemovalKind, keyof typeof api, unknown[]]>([
+    ['invitation', 'revokeInvitation', ['a']],
+    ['role', 'deleteRole', [{ roleId: 'a', reason: 'not_needed', note: undefined }]],
+    ['leave', 'leaveOrganization', []],
+  ])('sends a removal of kind %s with %s', async (kind, write, sent) => {
+    remove(setup(), 'a', { kind });
+    await pass(WINDOW_MS);
+    expect(api[write]).toHaveBeenCalledExactlyOnceWith(...sent);
   });
 
-  it('puts the row back when the user undoes', () => {
-    const { client, view } = setup();
-    act(() => {
-      view.result.current({
-        id: 'a',
-        pendingMessage: 'Removing Ada…',
-        toastId: 'remove-a',
-        commit: () => Promise.resolve(),
-      });
-    });
-    expect(rowIds(client)).toEqual(['b']);
+  it('sends nothing on Undo: the row is back where it was, and nothing stays noted', async () => {
+    const view = setup();
+    remove(view, 'b');
+    expect(notes()).toHaveLength(1);
+    undo('b');
 
-    act(() => captured().onCancel());
-
-    expect(rowIds(client)).toEqual(['a', 'b']);
-  });
-
-  it('puts the row back when the write fails', () => {
-    // The mutation's own rollback snapshots at COMMIT time, when the row is
-    // already gone — this snapshot is the only one that can restore it.
-    const { client, view } = setup();
-    act(() => {
-      view.result.current({
-        id: 'a',
-        pendingMessage: 'Removing Ada…',
-        toastId: 'remove-a',
-        commit: () => Promise.reject(new Error('nope')),
-      });
-    });
-
-    act(() => captured().onCommitError(new Error('nope')));
-
-    expect(rowIds(client)).toEqual(['a', 'b']);
-  });
-
-  it('cancels a still-pending removal when the owner unmounts, and says so', () => {
-    // Closing Settings inside the undo window used to leave a setTimeout
-    // pointed at a torn-down panel, firing five seconds later with no toast and
-    // no way to undo. The pending removal is abandoned instead — visibly.
-    const cancel = vi.fn(() => true);
-    notifyDeferredCommit.mockReturnValue({ cancel, flush: vi.fn() });
-    const { view } = setup();
-    act(() => {
-      view.result.current({
-        id: 'a',
-        pendingMessage: 'Removing Ada…',
-        toastId: 'remove-a',
-        commit: () => Promise.resolve(),
-      });
-    });
-
+    expect(rowIds()).toEqual(['a', 'b']);
+    expect(flatIds()).toEqual(['a', 'b', 'c']);
+    expect(notes()).toEqual([]);
+    hidePage();
     view.unmount();
-
-    expect(cancel).toHaveBeenCalledTimes(1);
-    expect(notifyInfo).toHaveBeenCalledTimes(1);
+    await pass(WINDOW_MS * 2);
+    expect(api.removeMember).not.toHaveBeenCalled();
   });
 
-  it('cancels when the member switches clinic while the page stays mounted', () => {
-    const client = makeClient();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
-    const handles = stubHandles();
-    const view = renderHook(
-      ({ organizationId }) =>
-        useDeferredRowRemoval<Row>(['org', organizationId, 'members']),
-      { wrapper, initialProps: { organizationId: 'org_1' } },
-    );
-    remove(view.result.current, 'a');
-
-    // The same list again (a re-render) leaves the undo window running.
-    view.rerender({ organizationId: 'org_1' });
-    expect(rowIds(client)).toEqual(['b']);
-
-    // Its write would go out with the next clinic's token.
-    view.rerender({ organizationId: 'org_2' });
-    expect(rowIds(client)).toEqual(['a', 'b']);
-    expect(notifyInfo).toHaveBeenCalledWith('Action cancelled', {
-      id: 'deferred-cancelled-a',
-    });
-    expect(handles[0]?.cancel()).toBe(false);
+  it.each([
+    ['schedule order', ['a', 'b']],
+    ['reverse order', ['b', 'a']],
+  ])('restores both overlapping removals undone in %s', (_order, undone) => {
+    const view = setup();
+    remove(view, 'a');
+    remove(view, 'b');
+    expect(rowIds()).toEqual([]);
+    for (const id of undone) undo(id);
+    expect(rowIds()).toEqual(['a', 'b']);
   });
 
-  it('does not cancel a removal that already settled', async () => {
-    const cancel = vi.fn(() => true);
-    notifyDeferredCommit.mockReturnValue({ cancel, flush: vi.fn() });
-    const { view } = setup();
-    act(() => {
-      view.result.current({
-        id: 'a',
-        pendingMessage: 'Removing Ada…',
-        toastId: 'remove-a',
-        commit: () => Promise.resolve(),
-      });
-    });
-
-    await act(async () => {
-      await captured().onCommit();
-    });
-    view.unmount();
-
-    expect(cancel).not.toHaveBeenCalled();
-    expect(notifyInfo).not.toHaveBeenCalled();
+  it('never duplicates a row the list already has back', () => {
+    const view = setup();
+    remove(view, 'b');
+    client.setQueryData(ALL_KEY, [ADA, BOB]);
+    undo('b');
+    expect(flatIds()).toEqual(['a', 'b']);
   });
 
-  it('restores BOTH rows when overlapping removals are undone in schedule order', () => {
-    // The whole-cache snapshot could not do this. B's snapshot is taken while A
-    // is already out, so replaying it re-applied a list with A missing — and A
-    // then stayed missing until the list happened to refetch.
-    const { client, view } = setup();
-    remove(view.result.current, 'a');
-    remove(view.result.current, 'b');
-    expect(rowIds(client)).toEqual([]);
-
-    act(() => capturedAt(0).onCancel()); // undo Ada
-    act(() => capturedAt(1).onCancel()); // undo Bob
-
-    expect(rowIds(client)).toEqual(['a', 'b']);
-  });
-
-  it('restores BOTH rows when overlapping removals are undone in reverse order', () => {
-    // Per-row restores commute — the user undoes in whatever order they like,
-    // so neither order may be the only one that works.
-    const { client, view } = setup();
-    remove(view.result.current, 'a');
-    remove(view.result.current, 'b');
-
-    act(() => capturedAt(1).onCancel()); // undo Bob
-    act(() => capturedAt(0).onCancel()); // undo Ada
-
-    expect(rowIds(client)).toEqual(['a', 'b']);
-  });
-
-  it('restores EVERY pending row when the owner unmounts mid-window', () => {
-    // The cleanup cancels each pending handle in turn; with per-row restores
-    // that loop cannot undo one row by re-applying a list that omits another.
-    stubHandles();
-    const { client, view } = setup();
-    remove(view.result.current, 'a');
-    remove(view.result.current, 'b');
-    expect(rowIds(client)).toEqual([]);
-
-    view.unmount();
-
-    expect(rowIds(client)).toEqual(['a', 'b']);
-    expect(notifyInfo).toHaveBeenCalledTimes(2);
-  });
-
-  it('does not claim "Undone" at unmount for a removal whose commit already started', () => {
-    // `cancel()` is inert once the commit is under way and reports that with
-    // `false`. The cleanup used to toast regardless — and since this toast
-    // carries its own id it would sit BESIDE that write's confirmation, telling
-    // the user a removal was undone while the very same removal was landing.
-    //
-    // An ordinary flush cannot reach this today: the hook's `settle()` runs
-    // first inside `onCommit`, so it drops the row from the pending map before
-    // unmount can see it (proven by the 'already settled' case above). This
-    // drives the handle contract instead, so the toast stays honest whichever
-    // way that ordering later moves.
-    const handles = stubHandles();
-    const { client, view } = setup();
-    remove(view.result.current, 'a');
-    remove(view.result.current, 'b');
-
-    handles[0]?.beginCommit(); // Ada's write is in flight; Bob's is still pending
-
-    view.unmount();
-
-    expect(notifyInfo).toHaveBeenCalledTimes(1);
-    expect(notifyInfo.mock.calls[0]?.[1]).toMatchObject({ id: 'deferred-cancelled-b' });
-    // Ada's removal was NOT undone, so Ada must stay out of the list.
-    expect(rowIds(client)).toEqual(['b']);
-  });
-
-  /*
-   * RACE A. A double-click on Remove schedules the same row twice. The map is
-   * keyed by row id, so the second schedule used to overwrite the first while
-   * the first's timer kept running — two DELETEs — and the first handle's
-   * `settle()` then deleted the SECOND entry, leaving that timer uncancellable
-   * at unmount.
-   */
-  it('cancels the live commit when the same row is scheduled again', () => {
-    const handles = stubHandles();
-    const { client, view } = setup();
-
-    remove(view.result.current, 'a');
-    remove(view.result.current, 'a');
-
-    // The first handle was cancelled, not abandoned.
-    expect(handles).toHaveLength(2);
-    expect(handles[0]?.cancel()).toBe(false); // already cancelled by the hook
-    // Exactly one live commit: unmount cancels it and restores the row.
-    view.unmount();
-    expect(rowIds(client)).toEqual(['a', 'b']);
-  });
-
-  /*
-   * RACE B. The optimistic patch ran without cancelling in-flight fetches, so a
-   * list refetch resolving afterwards wrote the row back — visible again inside
-   * the undo window, and then deleted anyway when the commit landed.
-   */
-  it('cancels in-flight list fetches before patching the cache', () => {
-    const { client, view } = setup();
+  it('cancels a list read in flight before patching the cache', () => {
     const cancelQueries = vi.spyOn(client, 'cancelQueries');
+    remove(setup(), 'a');
+    expect(cancelQueries).toHaveBeenCalledWith({ queryKey: QUERY_KEY });
+  });
+});
 
-    remove(view.result.current, 'a');
+describe('useDeferredRowRemoval — one request per row', () => {
+  it('restarts the window when the same row is confirmed again, and sends once', async () => {
+    const view = setup();
+    remove(view, 'a');
+    await pass(WINDOW_MS - 1_000);
+    remove(view, 'a');
+    await pass(WINDOW_MS - 1);
+    expect(api.removeMember).not.toHaveBeenCalled();
+    await pass(WINDOW_MS);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+  });
 
-    expect(cancelQueries).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: QUERY_KEY }),
+  it('sends nothing more for a row whose removal is on its way — from any screen', async () => {
+    const answer = Promise.withResolvers<void>();
+    api.removeMember.mockReturnValue(answer.promise);
+    const list = setup();
+    remove(list, 'a');
+    list.unmount();
+    const drawer = setup();
+    remove(drawer, 'a');
+    drawer.unmount();
+    hidePage();
+    await pass(WINDOW_MS * 2);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+    answer.resolve();
+    await pass(0);
+  });
+});
+
+describe('useDeferredRowRemoval — the screen goes (bug 31)', () => {
+  it('sends every pending removal at once when the owner unmounts, and cancels none', async () => {
+    const view = setup();
+    remove(view, 'a');
+    remove(view, 'b');
+    view.unmount();
+
+    expect(api.removeMember).toHaveBeenCalledTimes(2);
+    await pass(0);
+    expect(notify.info).not.toHaveBeenCalled();
+    expect(saidRemoved('a') && saidRemoved('b')).toBe(true);
+    expect(rowIds()).toEqual([]);
+    expect(notes()).toEqual([]);
+  });
+
+  it('tells a refusal after the unmount, and puts the row back', async () => {
+    api.removeMember.mockRejectedValue(refusal(403, 'missing_permission'));
+    const view = setup();
+    remove(view, 'a');
+    view.unmount();
+    await pass(0);
+
+    expect(notify.error).toHaveBeenCalledTimes(1);
+    expect(saidRemoved('a')).toBe(false);
+    expect(rowIds()).toEqual(['a', 'b']);
+    expect(flatIds()).toEqual(['a', 'b', 'c']);
+    expect(notes()).toEqual([]);
+  });
+
+  it('sends when the list becomes another one, not on a mere re-render', async () => {
+    const view = renderHook(
+      ({ clinic }) => useDeferredRowRemoval<Row>(['organization', clinic, 'members']),
+      { wrapper, initialProps: { clinic: CLINIC } },
     );
+    remove(view, 'a');
+    view.rerender({ clinic: CLINIC });
+    expect(api.removeMember).not.toHaveBeenCalled();
+    view.rerender({ clinic: 'org_two' });
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+    await pass(0);
+  });
+});
+
+describe('useDeferredRowRemoval — the page goes (bug 31)', () => {
+  it('sends in the very task of `pagehide`: the page has no later one', async () => {
+    remove(setup(), 'a');
+    hidePage();
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+    await pass(0);
   });
 
-  describe('a list read whole (a flat array of rows)', () => {
-    const ALL_KEY = [...QUERY_KEY, 'all'] as const;
-
-    function setupFlat() {
-      const client = makeClient();
-      client.setQueryData(ALL_KEY, [
-        { id: 'a', name: 'Ada' },
-        { id: 'b', name: 'Bob' },
-        { id: 'c', name: 'Cy' },
-      ]);
-      const wrapper = ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      );
-      const view = renderHook(() => useDeferredRowRemoval<Row>(QUERY_KEY), { wrapper });
-      return { client, view };
-    }
-
-    const flatIds = (client: QueryClient) =>
-      (client.getQueryData(ALL_KEY) as Row[] | undefined)?.map((row) => row.id) ?? [];
-
-    it('drops the row from the flat array at schedule time, as from the pages', () => {
-      const { client, view } = setupFlat();
-      remove(view.result.current, 'b');
-      expect(flatIds(client)).toEqual(['a', 'c']);
-      expect(rowIds(client)).toEqual(['a']);
-    });
-
-    it('puts the row back where it sat on undo', () => {
-      const { client, view } = setupFlat();
-      remove(view.result.current, 'b');
-      act(() => captured().onCancel());
-      expect(flatIds(client)).toEqual(['a', 'b', 'c']);
-      expect(rowIds(client)).toEqual(['a', 'b']);
-    });
-
-    it('puts the row back when the commit fails', () => {
-      const { client, view } = setupFlat();
-      remove(view.result.current, 'a');
-      act(() => captured().onCommitError(new Error('offline')));
-      expect(flatIds(client)).toEqual(['a', 'b', 'c']);
-    });
-
-    it('never duplicates a row the array already has back', () => {
-      const { client, view } = setupFlat();
-      remove(view.result.current, 'c');
-      client.setQueryData(ALL_KEY, [
-        { id: 'a', name: 'Ada' },
-        { id: 'b', name: 'Bob' },
-        { id: 'c', name: 'Cy' },
-      ]);
-      act(() => captured().onCancel());
-      expect(flatIds(client)).toEqual(['a', 'b', 'c']);
-    });
+  it('keeps the Undo when the tab is only hidden', async () => {
+    const view = setup();
+    remove(view, 'a');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await pass(1_000);
+    expect(api.removeMember).not.toHaveBeenCalled();
+    undo('a');
+    expect(rowIds()).toEqual(['a', 'b']);
   });
 
-  it('passes a longer undo window through to the toast', () => {
-    const { view } = setup();
-    act(() => {
-      view.result.current({
+  it('asks again after a page kept for "Back" lost its answer, and shows the truth', async () => {
+    api.removeMember.mockRejectedValueOnce(NO_ANSWER).mockRejectedValueOnce(refusal(404));
+    remove(setup(), 'a');
+    hidePage();
+    await pass(10_000);
+    expect(api.removeMember).toHaveBeenCalledTimes(2);
+    expect(saidRemoved('a')).toBe(true);
+    expect(notify.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('useDeferredRowRemoval — a clinic switch and a sign-out (bug 31)', () => {
+  it('sends what waits under the token of now, and resolves once it is answered', async () => {
+    expect(unsentWork.sendHeld?.()).toBeNull();
+    const answer = Promise.withResolvers<void>();
+    api.removeMember.mockReturnValue(answer.promise);
+    remove(setup(), 'a');
+
+    const settled = vi.fn();
+    void unsentWork.sendHeld?.()?.then(settled);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+    await pass(0);
+    expect(settled).not.toHaveBeenCalled();
+    answer.resolve();
+    await pass(0);
+    expect(settled).toHaveBeenCalledTimes(1);
+  });
+
+  it('never sends under another clinic’s token: it stays noted for its own clinic', async () => {
+    const view = setup();
+    remove(view, 'a');
+    session.claim = 'org_two';
+    view.unmount();
+    hidePage();
+    await pass(WINDOW_MS);
+    expect(api.removeMember).not.toHaveBeenCalled();
+    expect(saidRemoved('a')).toBe(false);
+    expect(notes()).toHaveLength(1);
+  });
+
+  it('stops asking again once the tab is in another clinic, or signed out', async () => {
+    api.removeMember.mockRejectedValue(NO_ANSWER);
+    const view = setup();
+    remove(view, 'a');
+    remove(view, 'b');
+    view.unmount();
+    await pass(0);
+    expect(api.removeMember).toHaveBeenCalledTimes(2);
+    session.token = null;
+    await pass(60_000);
+    expect(api.removeMember).toHaveBeenCalledTimes(2);
+    expect(notes()).toHaveLength(2);
+  });
+
+  it('runs what follows a leave after its timer, never after a switch or a sign-out sent it', async () => {
+    const afterRemoved = vi.fn().mockResolvedValue(undefined);
+    const view = setup();
+    remove(view, 'a', { kind: 'leave', afterRemoved });
+    await pass(WINDOW_MS);
+    expect(afterRemoved).toHaveBeenCalledTimes(1);
+
+    remove(view, 'b', { kind: 'leave', afterRemoved });
+    await unsentWork.sendHeld?.();
+    await pass(0);
+    expect(api.leaveOrganization).toHaveBeenCalledTimes(2);
+    expect(afterRemoved).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a follow-up under way that a switch has taken over', async () => {
+    const moved = Promise.withResolvers<void>();
+    let isCurrent = () => true;
+    remove(setup(), 'a', {
+      kind: 'leave',
+      afterRemoved: (current) => {
+        isCurrent = current;
+        return moved.promise;
+      },
+    });
+    await pass(WINDOW_MS);
+    expect(isCurrent()).toBe(true);
+    void unsentWork.sendHeld?.();
+    expect(isCurrent()).toBe(false);
+    moved.resolve();
+    await pass(0);
+  });
+});
+
+describe('useDeferredRowRemoval — what clinozy-be answers', () => {
+  it.each([
+    ['member', 404],
+    ['member', 409],
+    ['role', 404],
+    ['leave', 404],
+  ] as const)('counts a %s answered %i as done', async (kind, status) => {
+    for (const write of Object.values(api)) write.mockRejectedValue(refusal(status));
+    remove(setup(), 'a', { kind });
+    await pass(WINDOW_MS);
+    expect(saidRemoved('a')).toBe(true);
+    expect(notify.error).not.toHaveBeenCalled();
+    expect(rowIds()).toEqual(['b']);
+    expect(notes()).toEqual([]);
+  });
+
+  it('refuses to call a role deleted that somebody holds (409)', async () => {
+    api.deleteRole.mockRejectedValue(refusal(409));
+    remove(setup(), 'a', { kind: 'role' });
+    await pass(WINDOW_MS);
+    expect(notify.error).toHaveBeenCalledTimes(1);
+    expect(saidRemoved('a')).toBe(false);
+    expect(rowIds()).toEqual(['a', 'b']);
+  });
+
+  it.each([
+    ['is done when the invited person is gone', '2026-12-29T10:00:00.000Z', true],
+    ['is refused when they accepted meanwhile', null, false],
+  ])('a 404 on an invitation %s', async (_case, endedAt, isRemoved) => {
+    api.revokeInvitation.mockRejectedValue(refusal(404));
+    read.get.mockResolvedValue({ data: { ended_at: endedAt } });
+    remove(setup(), 'a', { kind: 'invitation' });
+    await pass(WINDOW_MS);
+    expect(saidRemoved('a')).toBe(isRemoved);
+    expect(notify.error).toHaveBeenCalledTimes(isRemoved ? 0 : 1);
+    expect(rowIds()).toEqual(isRemoved ? ['b'] : ['a', 'b']);
+  });
+
+  it('keeps saying "Removing…" without internet, and sends as soon as it is back', async () => {
+    api.removeMember.mockRejectedValueOnce(NO_ANSWER);
+    remove(setup(), 'a');
+    await pass(WINDOW_MS);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+    expect(notes()).toHaveLength(1);
+    expect(notify.error).not.toHaveBeenCalled();
+    expect(notify.dismiss).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event('online'));
+    await pass(0);
+    expect(api.removeMember).toHaveBeenCalledTimes(2);
+    expect(saidRemoved('a')).toBe(true);
+    expect(notes()).toEqual([]);
+  });
+
+  it('gives up after ten minutes: the row is back, and the person is told', async () => {
+    api.removeMember.mockRejectedValue(NO_ANSWER);
+    remove(setup(), 'a');
+    await pass(11 * 60_000);
+    expect(notify.error).toHaveBeenCalledTimes(1);
+    expect(rowIds()).toEqual(['a', 'b']);
+    expect(notes()).toEqual([]);
+  });
+});
+
+describe('useDeferredRowRemoval — the note on the device', () => {
+  it('keeps ids, a reason code and a time — no name, no words of the person', async () => {
+    remove(setup(), 'a', { reason: 'other', note: 'Farida stole the lipstick' });
+    expect(notes()).toEqual([
+      {
         id: 'a',
-        pendingMessage: 'Ada removed',
-        toastId: 'remove-a',
-        commit: () => Promise.resolve(),
-        delayMs: 10_000,
-      });
-    });
-    expect(notifyDeferredCommit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ delayMs: 10_000 }),
-    );
+        kind: 'member',
+        reason: 'other',
+        organizationId: CLINIC,
+        userId: PERSON,
+        at: Date.now(),
+      },
+    ]);
+    expect(JSON.stringify({ ...localStorage })).not.toMatch(/Farida|Removing/);
+    await pass(WINDOW_MS);
+    expect(notes()).toEqual([]);
   });
 
-  it('keeps the toast on its own default window when none is asked for', () => {
-    const { view } = setup();
-    remove(view.result.current, 'a');
-    expect(captured()).not.toHaveProperty('delayMs');
+  it('works the same where the device has no storage', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    const view = setup();
+    remove(view, 'a');
+    view.unmount();
+    await pass(0);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+    expect(saidRemoved('a')).toBe(true);
+    vi.restoreAllMocks();
   });
 });
