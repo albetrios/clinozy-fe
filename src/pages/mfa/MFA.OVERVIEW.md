@@ -24,6 +24,7 @@ obtain a real access token, then redirects to `/`.
 | `mfa-form`                | The form (also the "session expired" variant).              |
 | `mfa-code`                | Code entry — OTP boxes, or the text input in recovery mode. |
 | `mfa-submit`              | Verify button.                                              |
+| `mfa-captcha-slot`        | Where a safety check challenge appears, above the button.   |
 | `mfa-toggle-recovery`     | Switch between authenticator code and recovery code.        |
 | `form-error`              | API error banner.                                           |
 | `mfa-form-boundary-error` | Section-boundary fallback when the form itself throws.      |
@@ -48,12 +49,16 @@ both are covered by regression tests that fail if the guard is removed:
 
 ## A refused code
 
-`forms/MfaForm/mfa-error-message.ts` words the refusal by clinozy-be's `reason`: `mfa_code_wrong` (a code or a
-recovery code), `429 mfa_locked` with the minutes of its `Retry-After`, anything else through the
-shared mapping. The field is cleared in both modes and takes focus back once it is enabled again
-(`useFocusWhenReady`). `mfa_session_invalid` means the first step is spent: the hand-off is
-dropped and the person goes back to `/login` with a toast, instead of a form that refuses every
-new code.
+clinozy-be takes **one code per ticket**, right or wrong, so a refused code ends the sign-in: no
+other code can pass on that ticket. `forms/MfaForm/mfa-error-message.ts` decides it
+(`endsTheSignIn`: a wrong app or recovery code, `429 mfa_locked`, `mfa_session_invalid`, any other 401) and words it by clinozy-be's `reason` — "Wrong code. Please sign in again", or the lock with
+the minutes of its `Retry-After`. The form drops the hand-off, leaves the line for the sign-in form
+(`stashSignInNotice` in `@/shared/auth/mfa-handoff.ts`) and goes to `/login`, keeping the page first
+asked for. `AuthForm` shows the line in its red box until the next attempt.
+
+What may not have reached the ticket keeps the screen: no answer, a safety check refusal, the
+route's own rate limit, a server fault. The field is cleared and takes focus back
+(`useFocusWhenReady`).
 
 ## State
 

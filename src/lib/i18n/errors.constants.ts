@@ -90,6 +90,8 @@ export const ERRORS_KEYS = {
     unanswered: 'api.unanswered',
     /** A write tried offline: it never left. */
     notSent: 'api.notSent',
+    /** No answer at all: offline, a refused connection, or none in time. */
+    unreachable: 'api.unreachable',
     /** A corrected retry of a save that had got through after all. */
     earlierSaveLanded: 'api.earlierSaveLanded',
     /** clinozy-be's `error.reason` codes said in our own words (D83 #170 and the tenancy guards). */
@@ -109,12 +111,26 @@ export const ERRORS_KEYS = {
       subscriptionNotPastDue: 'api.reasons.subscriptionNotPastDue',
       noOpenInvoice: 'api.reasons.noOpenInvoice',
       defaultCardInUse: 'api.reasons.defaultCardInUse',
+      accountNotActive: 'api.reasons.accountNotActive',
+      loginMethodTurnedOff: 'api.reasons.loginMethodTurnedOff',
+      safetyCheckNotPassed: 'api.reasons.safetyCheckNotPassed',
     },
   },
   frontend: {
     query: {
       loadFailed: 'frontend.query.loadFailed',
       retry: 'frontend.query.retry',
+    },
+    /** The profile form's own messages. */
+    profile: {
+      nameRequired: 'frontend.profile.nameRequired',
+      nameTooLong: 'frontend.profile.nameTooLong',
+      jobTitleTooLong: 'frontend.profile.jobTitleTooLong',
+    },
+    /** The "are you human" check in front of a sign-in button (`useCaptchaIntent`). */
+    safetyCheck: {
+      loadFailed: 'frontend.safetyCheck.loadFailed',
+      notFinished: 'frontend.safetyCheck.notFinished',
     },
     organization: {
       roleRequired: 'frontend.organization.roleRequired',

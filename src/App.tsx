@@ -9,7 +9,7 @@ import { router } from '@/app/routes/routeTree.tsx';
 import { platformConfig } from '@/core/config/env.ts';
 import { reloadOntoLatestBuild } from '@/core/version/check.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
-import { InvisibleTurnstile } from '@/shared/auth/captcha/InvisibleTurnstile.tsx';
+import { InvisibleTurnstileLazy } from '@/shared/auth/captcha/InvisibleTurnstileLazy.tsx';
 import { FullPageSpinner } from '@/shared/components/FullPageSpinner/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { Card, CardContent } from '@/shared/components/ui/card.tsx';
@@ -74,7 +74,7 @@ export default function App() {
           title={t(ERRORS_KEYS.widget.securityCheck)}
           testId="captcha-widget-error"
         >
-          <InvisibleTurnstile />
+          <InvisibleTurnstileLazy />
         </SectionErrorBoundary>
         <Suspense fallback={<FullPageSpinner />}>
           <RouterProvider router={router} />

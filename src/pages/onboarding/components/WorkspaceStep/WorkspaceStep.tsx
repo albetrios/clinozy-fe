@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { translateFormMessage } from '@/lib/i18n/translate-form-message.ts';
 import { organizationNameFromEmail } from '@/lib/onboarding-defaults.ts';
 import { DrawerInput } from '@/shared/components/DrawerField/drawer-text-controls.tsx';
 // The field and its input by their own modules: onboarding stays free of the drawer controls.
@@ -14,7 +15,7 @@ import {
   ONBOARDING_NS,
   ONBOARDING_TEST_IDS,
 } from '../../onboarding.constants.ts';
-import { isValidWorkspaceSlug } from '../../onboarding-flow.ts';
+import { workspaceNameError, workspaceSlugError } from '../../onboarding-flow.ts';
 
 /** Names the organization that the final step will create. */
 export function WorkspaceStep() {
@@ -43,7 +44,8 @@ export function WorkspaceStep() {
    * or spaced slug through to Finish, two steps away, where it surfaced as a
    * generic error (ONB-6).
    */
-  const slugInvalid = !isValidWorkspaceSlug(organizationSlug);
+  const slugError = translateFormMessage(workspaceSlugError(organizationSlug));
+  const nameError = translateFormMessage(workspaceNameError(organizationName));
 
   const previewSlug =
     organizationSlug.trim() ||
@@ -55,6 +57,8 @@ export function WorkspaceStep() {
       <DrawerField
         label={t(ONBOARDING_KEYS.workspace.organizationNameLabel)}
         htmlFor="ob-org"
+        error={nameError}
+        errorTestId={ONBOARDING_TEST_IDS.organizationNameError}
       >
         <DrawerInput
           id="ob-org"
@@ -62,6 +66,8 @@ export function WorkspaceStep() {
           value={organizationName}
           onChange={(e) => patch({ organizationName: e.target.value })}
           placeholder={t(ONBOARDING_KEYS.workspace.organizationNamePlaceholder)}
+          aria-invalid={Boolean(nameError)}
+          aria-describedby={nameError ? 'ob-org-error' : undefined}
           data-testid={ONBOARDING_TEST_IDS.organizationName}
         />
       </DrawerField>
@@ -75,18 +81,18 @@ export function WorkspaceStep() {
           value={organizationSlug}
           onChange={(e) => patch({ organizationSlug: e.target.value })}
           placeholder={t(ONBOARDING_KEYS.workspace.slugPlaceholder)}
-          aria-invalid={slugInvalid}
-          aria-describedby={slugInvalid ? 'ob-slug-error' : undefined}
+          aria-invalid={Boolean(slugError)}
+          aria-describedby={slugError ? 'ob-slug-error' : undefined}
           data-testid={ONBOARDING_TEST_IDS.organizationSlug}
         />
-        {slugInvalid ? (
+        {slugError ? (
           <p
             id="ob-slug-error"
             role="alert"
             className="text-destructive text-xs"
             data-testid={ONBOARDING_TEST_IDS.slugError}
           >
-            {t(ONBOARDING_KEYS.workspace.slugInvalid)}
+            {slugError}
           </p>
         ) : null}
         <p
@@ -98,7 +104,7 @@ export function WorkspaceStep() {
             i18nKey={ONBOARDING_KEYS.workspace.urlPreview}
             values={{ slug: previewSlug }}
             components={{
-              1: <span className="text-foreground font-medium" />,
+              1: <span className="text-foreground font-medium break-all" />,
             }}
           />
         </p>

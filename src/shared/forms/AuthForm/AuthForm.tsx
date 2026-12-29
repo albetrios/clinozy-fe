@@ -13,6 +13,7 @@ import {
   skipAutoGoogleSignIn,
 } from '@/shared/auth/auto-google-sign-in.ts';
 import type { LoginErrorCode } from '@/shared/auth/login-search.ts';
+import { clearSignInNotice, readSignInNotice } from '@/shared/auth/mfa-handoff.ts';
 import {
   isPasskeySignInAvailable,
   signInWithPasskey,
@@ -252,11 +253,16 @@ export function AuthForm() {
   // user landed on a plain form with no idea Google/GitHub had failed and simply
   // retried the same broken flow (CB-1). A lazy initialiser, for the same reason
   // as autoGooglePending: it belongs to the first paint, not to an effect.
-  const [formError, setFormError] = useState<string | null>(() =>
-    (location.search as { error?: LoginErrorCode }).error === 'oauth_failed'
+  // The two-step screen leaves its line here too, when a code ended the sign-in.
+  const [formError, setFormError] = useState<string | null>(() => {
+    const notice = readSignInNotice();
+    if (notice !== null) return notice;
+    return (location.search as { error?: LoginErrorCode }).error === 'oauth_failed'
       ? t(AUTH_KEYS.auth.errors.oauthFailed)
-      : null,
-  );
+      : null;
+  });
+  // Said once: a later visit to this page is not the same failure.
+  useEffect(clearSignInNotice, []);
   const autoGoogleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoGoogleStartedRef = useRef(false);
   // Synchronous single-flight guard for the method buttons. `pending` is React
@@ -458,6 +464,12 @@ export function AuthForm() {
     }
   };
 
+  /** An email code sent or checked is a new attempt: what ended the last one is over. */
+  const handleEmailPending = useCallback((next: AuthContinuePending | null) => {
+    if (next) setFormError(null);
+    setPending(next);
+  }, []);
+
   const handleEmailStepChange = useCallback(
     (step: 'email' | 'verify', email?: string) => {
       setEmailFlowStep(step);
@@ -521,7 +533,7 @@ export function AuthForm() {
       <AuthEmailSection
         showEmail={showEmail}
         pending={pending}
-        onPendingChange={setPending}
+        onPendingChange={handleEmailPending}
         onInteract={dismissAutoGoogle}
         onStepChange={handleEmailStepChange}
       />

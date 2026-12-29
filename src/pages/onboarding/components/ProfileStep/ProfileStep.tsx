@@ -11,6 +11,9 @@ import {
   ONBOARDING_TEST_IDS,
 } from '../../onboarding.constants.ts';
 
+/** clinozy-be's limit on each part of a person's name; a longer one was refused after the finish. */
+const PERSON_NAME_MAX = 100;
+
 /** Collects the user's first + last name into the onboarding store. */
 export function ProfileStep() {
   const { t } = useTranslation(ONBOARDING_NS);
@@ -35,6 +38,7 @@ export function ProfileStep() {
           onChange={(e) => patch({ firstName: e.target.value })}
           placeholder={t(ONBOARDING_KEYS.profile.firstNamePlaceholder)}
           autoComplete="given-name"
+          maxLength={PERSON_NAME_MAX}
           data-testid={ONBOARDING_TEST_IDS.firstName}
         />
       </DrawerField>
@@ -48,6 +52,7 @@ export function ProfileStep() {
           onChange={(e) => patch({ lastName: e.target.value })}
           placeholder={t(ONBOARDING_KEYS.profile.lastNamePlaceholder)}
           autoComplete="family-name"
+          maxLength={PERSON_NAME_MAX}
           data-testid={ONBOARDING_TEST_IDS.lastName}
         />
       </DrawerField>

@@ -36,8 +36,7 @@
     "slugLabel": "워크스페이스 URL(선택)",
     "slugPlaceholder": "acme",
     "urlPreview": "워크스페이스 주소: <1>{{productDomain}}/{{slug}}</1>",
-    "slugFallback": "your-workspace",
-    "slugInvalid": "영문자와 숫자를 사용하고, 사이에는 하이픈을 하나씩만 넣으세요."
+    "slugFallback": "your-workspace"
   },
   "done": {
     "nameLabel": "이름",
