@@ -108,6 +108,110 @@ describe('InvoicePrint', () => {
     ]);
   });
 
+  describe('with an overall discount', () => {
+    /** Kavya's bill: a peel with GST on top, sunscreen priced with it, ₹1,000 off the whole. */
+    const peel: InvoiceRecord['items'][number] = {
+      ...PEEL_LINE,
+      id: 'iitm_peel',
+      name: 'Chemical peel',
+      qty: 1,
+      rate: 3500,
+      discountPct: 0,
+      discountAmount: 747.86,
+      taxableAmount: 2752.14,
+      gstAmount: 495.39,
+      amount: 3247.53,
+    };
+    const sunscreen: InvoiceRecord['items'][number] = {
+      ...peel,
+      id: 'iitm_sunscreen',
+      name: 'Sunscreen',
+      qty: 2,
+      rate: 590,
+      isGstInclusive: true,
+      discountAmount: 252.14,
+      taxableAmount: 786.32,
+      gstAmount: 141.54,
+      amount: 927.86,
+    };
+    const kavya = (overrides: Partial<InvoiceRecord> = {}) =>
+      peelInvoice({
+        items: [peel, sunscreen],
+        subtotal: 4680,
+        overallDiscount: 1000,
+        discountTotal: 1000,
+        taxableTotal: 3538.46,
+        gstTotal: 636.93,
+        total: 4175.39,
+        ...overrides,
+      });
+
+    it("prints each line's discount as the amount it was given, its share included", () => {
+      render(<InvoicePrint {...propsFor(kavya())} />);
+      expect(tableRows().slice(1)).toEqual([
+        ['Chemical peel', '', '1', '₹3,500.00', '₹747.86', '18.00%', '₹3,247.53'],
+        ['Sunscreen', '', '2', '₹1,180.00', '₹252.14', '18.00% incl.', '₹927.86'],
+        ['', '₹4,680.00', '1,000.00', '₹636.93', '₹4,175.39'],
+      ]);
+    });
+
+    it('prints the same on a pharmacy bill', () => {
+      render(<InvoicePrint {...propsFor(kavya({ type: 'medical' }))} />);
+      expect(tableRows()[2]?.slice(4)).toEqual([
+        '₹1,180.00',
+        '₹252.14',
+        '18.00% incl.',
+        '₹927.86',
+      ]);
+    });
+
+    it('names no GST a line does not have, and a free or fully discounted line as it is', () => {
+      const none = { taxableAmount: 0, gstAmount: 0, amount: 0 };
+      render(
+        <InvoicePrint
+          {...propsFor(
+            kavya({
+              items: [
+                { ...sunscreen, id: 'iitm_a', gstPct: 0 },
+                { ...peel, ...none, id: 'iitm_b', rate: 0, discountAmount: 0 },
+                {
+                  ...peel,
+                  ...none,
+                  id: 'iitm_c',
+                  discountPct: 100,
+                  discountAmount: 3500,
+                },
+              ],
+            }),
+          )}
+        />,
+      );
+      expect(
+        tableRows()
+          .slice(1, 4)
+          .map((row) => row.slice(4)),
+      ).toEqual([
+        ['₹252.14', '0.00%', '₹927.86'],
+        ['₹0.00', '18.00%', '₹0.00'],
+        ['₹3,500.00', '18.00%', '₹0.00'],
+      ]);
+    });
+
+    it('prints a bill without one as before, a GST-inclusive line too', () => {
+      render(
+        <InvoicePrint
+          {...propsFor(
+            kavya({
+              overallDiscount: 0,
+              items: [{ ...sunscreen, discountPct: 10, discountAmount: 118 }],
+            }),
+          )}
+        />,
+      );
+      expect(tableRows()[1]?.slice(4, 6)).toEqual(['10.00%', '18.00%']);
+    });
+  });
+
   it('summarises the payment: the taxable amount and its GST make the bill, what is due after what was paid', () => {
     render(<InvoicePrint {...propsFor()} />);
     const summary = screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.invoiceSummary);
@@ -327,6 +431,16 @@ describe('InvoicePrint', () => {
     useLocaleStore.setState({ numberStyle: 'compact' });
     render(<InvoicePrint {...propsFor()} />);
     expect(tableRows()[2]).toEqual(['', '₹3,301.00', '330.10', '₹534.76', '₹3,505.66']);
+  });
+
+  it('prints a currency in words under its figure, the words apart in the summary', () => {
+    useLocaleStore.setState({ currencyDisplay: 'name' });
+    render(<InvoicePrint {...propsFor()} />);
+    expect(tableRows()[1]?.[3]).toBe('3,301.00\nIndian\nrupees');
+    expect(screen.getByText('Balance Due:').nextElementSibling).toHaveTextContent(
+      '2,505.66 Indian rupees',
+    );
+    useLocaleStore.setState({ currencyDisplay: 'auto' });
   });
 
   it('has no axe violations', async () => {

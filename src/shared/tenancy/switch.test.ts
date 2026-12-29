@@ -17,6 +17,7 @@ import type * as SessionContextModule from './session-context.ts';
 const {
   postMock,
   setAccessTokenMock,
+  getAccessTokenMock,
   captureMock,
   settleRefreshMock,
   refreshMock,
@@ -24,6 +25,7 @@ const {
 } = vi.hoisted(() => ({
   postMock: vi.fn(),
   setAccessTokenMock: vi.fn(),
+  getAccessTokenMock: vi.fn<() => string | null>(() => null),
   captureMock: vi.fn(),
   settleRefreshMock: vi.fn(),
   refreshMock: vi.fn(),
@@ -32,7 +34,7 @@ const {
 vi.mock('@/core/http/fetch-client.ts', () => ({ apiClient: { post: postMock } }));
 vi.mock('@/shared/auth/token.ts', () => ({
   setAccessToken: setAccessTokenMock,
-  getAccessToken: () => null,
+  getAccessToken: getAccessTokenMock,
 }));
 vi.mock('@/shared/auth/refresh-timer.ts', () => ({ scheduleTokenRefresh: vi.fn() }));
 vi.mock('@/shared/auth/service.ts', () => ({
@@ -570,6 +572,22 @@ describe('tenancy/switch', () => {
 
       expect(switchInFlightTo()).toBeNull();
     });
+  });
+
+  it('puts no token back when the session ended while the switch was out', async () => {
+    getAccessTokenMock.mockReturnValueOnce('tok').mockReturnValue(null);
+    postMock.mockResolvedValue({
+      data: {
+        access_token: 'late_tok',
+        active_organization: PERSONAL_WIRE,
+        my_permissions: [],
+        global_role: null,
+      },
+    });
+    expect(await switchToPersonal()).toBeUndefined();
+    expect(postMock).toHaveBeenCalledTimes(1);
+    expect(setAccessTokenMock).not.toHaveBeenCalled();
+    expect(captureMock).not.toHaveBeenCalled();
   });
 
   it('drops a superseded switch so the latest org wins the token (race guard)', async () => {

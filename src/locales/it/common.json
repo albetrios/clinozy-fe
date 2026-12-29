@@ -27,7 +27,7 @@
   "timeZone": {
     "heading": "Fuso orario",
     "preview": "Fuso orario: {{value}}",
-    "device": "Fuso orario del dispositivo"
+    "clinic": "Fuso orario della clinica"
   },
   "dateFormat": {
     "heading": "Formato data e ora",

@@ -7,7 +7,7 @@ import { ANALYTICS_EVENTS } from '@/shared/analytics/analytics.constants.ts';
 import { captureAnalyticsEvent } from '@/shared/analytics/capture.ts';
 import { scheduleTokenRefresh } from '@/shared/auth/refresh-timer.ts';
 import { refreshAccessToken, settleInFlightRefresh } from '@/shared/auth/service.ts';
-import { setAccessToken } from '@/shared/auth/token.ts';
+import { getAccessToken, setAccessToken } from '@/shared/auth/token.ts';
 
 import {
   type GlobalRole,
@@ -108,6 +108,7 @@ async function liveSwitch(
 ): Promise<MeContext | undefined> {
   switchGeneration += 1;
   const generation = switchGeneration;
+  const wasSignedIn = getAccessToken() !== null;
   switchTarget = target;
   openSwitch = null;
   // Reads of the workspace being left that are still out would land, or be retried, around a
@@ -124,6 +125,8 @@ async function liveSwitch(
     // A newer switch superseded this one while the POST was in flight — discard
     // its token + context so it cannot clobber the active org.
     if (generation !== switchGeneration) return undefined;
+    // The session ended while the POST was out: its answer must not put a token back.
+    if (wasSignedIn && getAccessToken() === null) return undefined;
     const wire = switchWire.parse(res.data);
     // Again at the token flip, in the same task as it: a read the workspace being left started
     // while the POST was out must not be retried with the new token and cached under its key.
