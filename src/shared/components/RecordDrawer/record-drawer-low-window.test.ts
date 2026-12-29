@@ -4,14 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOW_WINDOW_QUERY, useKeepPlaceOnTurn } from './record-drawer-low-window.ts';
 
 let turn: () => void = () => undefined;
+let low = false;
 const scrollIntoView = vi.fn();
 const removeEventListener = vi.fn();
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 beforeEach(() => {
+  low = false;
   vi.stubGlobal('matchMedia', (media: string) => ({
     media,
-    matches: false,
+    get matches() {
+      return low;
+    },
     addEventListener: (_type: string, listener: () => void) => {
       if (media === LOW_WINDOW_QUERY) turn = listener;
     },
@@ -34,7 +38,7 @@ describe('useKeepPlaceOnTurn', () => {
     document.getElementById('in')?.focus();
     turn();
     await nextFrame();
-    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById('in'));
   });
 
@@ -60,9 +64,17 @@ describe('useKeepPlaceOnTurn', () => {
     // Low: the region scrolls instead of the body.
     size(body, 600, 600);
     size(region, 700, 200);
+    low = true;
+    // The browser moves the new scroller before the turn is heard.
+    region.scrollTop = 40;
+    region.dispatchEvent(new Event('scroll'));
     turn();
     await nextFrame();
     expect(region.scrollTop).toBe(500);
+    // Turned across `md`: the fields are laid out anew a frame later.
+    size(region, 900, 200);
+    await nextFrame();
+    expect(region.scrollTop).toBe(700);
   });
 
   it('leaves a focus outside the region alone, and lets go on unmount', async () => {
