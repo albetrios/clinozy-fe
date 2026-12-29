@@ -8,12 +8,14 @@ import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
 import {
   blockGeometry,
+  type CalendarRail,
   doubleBookedIds,
   HOUR_HEIGHT,
   laneLayout,
   nowLineTop,
   pastVeil,
-  RAIL_HOURS,
+  railHeight,
+  railHours,
   slotFromPointer,
   SOLO_LANE,
 } from '../../appointments.calendar.ts';
@@ -54,15 +56,15 @@ export function CalendarCard({ view, children, className }: CalendarCardProps) {
 }
 
 /**
- * The hour rail (H:2060): "9 am" … "9 pm" at the inline end, 10.5px muted,
+ * The hour rail (H:2060): the board's hours at the inline end, 10.5px muted,
  * each label centred on its hour line — the first sits just under the top.
  * Decorative: every block names its own time.
  */
-export function HourRail() {
+export function HourRail({ rail }: { rail: CalendarRail }) {
   const { formatDate } = useLocaleFormat();
   return (
     <div aria-hidden="true" className="relative">
-      {RAIL_HOURS.map((hour, index) => (
+      {railHours(rail).map((hour, index) => (
         <span
           key={hour}
           style={{ '--rail-top': `${index * HOUR_HEIGHT}px` } as CSSProperties}
@@ -95,6 +97,8 @@ export interface DayColumnProps {
   date: string;
   /** The column's bookings. */
   rows: readonly AppointmentRow[];
+  /** The board's hours, the same for every column of it. */
+  rail: CalendarRail;
   clock: CalendarClock;
   /** Name a same-doctor clash in the block tooltips (the Day). */
   sayClash?: boolean;
@@ -117,6 +121,7 @@ export interface DayColumnProps {
 export function DayColumn({
   date,
   rows,
+  rail,
   clock,
   sayClash = false,
   onSlot,
@@ -125,11 +130,11 @@ export function DayColumn({
   const { t } = useTranslation(APPOINTMENTS_NS);
   const lanes = laneLayout(rows);
   const clashing = sayClash ? doubleBookedIds(rows) : new Set<string>();
-  const veil = pastVeil(date, clock.today, clock.minutes);
-  const nowTop = nowLineTop(clock.minutes);
+  const veil = pastVeil(date, clock.today, clock.minutes, rail);
+  const nowTop = nowLineTop(clock.minutes, rail);
   const pressSlot = (event: MouseEvent<HTMLButtonElement>) => {
     const top = event.currentTarget.getBoundingClientRect().top;
-    onSlot?.(slotFromPointer(event.clientY - top));
+    onSlot?.(slotFromPointer(event.clientY - top, rail));
   };
 
   return (
@@ -163,12 +168,12 @@ export function DayColumn({
             key={row.id}
             appointment={row}
             variant="grid"
-            geometry={blockGeometry(row, lanes.get(row.id) ?? SOLO_LANE)}
+            geometry={blockGeometry(row, rail, lanes.get(row.id) ?? SOLO_LANE)}
             clash={clashing.has(row.id)}
           />
         ))}
       </div>
-      {date === clock.today && nowTop > 0 ? (
+      {date === clock.today && nowTop > 0 && nowTop < railHeight(rail) ? (
         <div
           aria-hidden="true"
           data-testid={APPOINTMENTS_TEST_IDS.nowLine}

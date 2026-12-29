@@ -12,7 +12,7 @@ import { useTeamDirectory } from '@/shared/hooks/useTeamDirectory/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
-import { dayLoad, RAIL_HEIGHT } from '../../appointments.calendar.ts';
+import { dayLoad, railHeight } from '../../appointments.calendar.ts';
 import {
   APPOINTMENTS_KEYS,
   APPOINTMENTS_NS,
@@ -20,6 +20,7 @@ import {
 } from '../../appointments.constants.ts';
 import { useAppointmentsNavigation } from '../../hooks/useAppointmentsNavigation/index.ts';
 import { useCalendarClock } from '../../hooks/useCalendarClock/index.ts';
+import { useCalendarRail } from '../../hooks/useCalendarRail/index.ts';
 import { useCalendarRange } from '../../hooks/useCalendarRange/index.ts';
 import { useAppointmentActions } from '../AppointmentActions/index.ts';
 import { CalendarCard, DayColumn, HourRail } from '../CalendarGrid/index.ts';
@@ -91,7 +92,8 @@ function DayStrip({
 
 /**
  * The Day view (KICKOFF §6.4 Day; H:2054–2066, H:5947–5962): the 52px hour
- * rail and one "All doctors" column from 9 am to 10 pm. From `md` a sticky
+ * rail and one "All doctors" column from 9 am to 10 pm, wider when the clinic's
+ * hours or a visit are (`useCalendarRail`). From `md` a sticky
  * header — "All doctors" · "<n> booked · <h> h" or "Free all day" · the 240px
  * doctor picker with each doctor's "<n> booked" / "free"; on a phone the
  * Doctor strip, a 44px rail and roomier blocks. An empty spot books its slot
@@ -111,6 +113,7 @@ export function AppointmentsDay() {
   const { formatNumber } = useLocaleFormat();
   const team = useTeamDirectory();
   const read = useCalendarRange('day', 'every');
+  const rail = useCalendarRail(read.rows);
   const day = navigation.anchor;
   const picked = navigation.search.doctor;
   const shown = picked ? read.rows.filter((row) => row.doctorId === picked) : read.rows;
@@ -135,7 +138,7 @@ export function AppointmentsDay() {
   return (
     <CalendarCard view="day">
       <div
-        style={{ '--rail-height': `${RAIL_HEIGHT}px` } as CSSProperties}
+        style={{ '--rail-height': `${railHeight(rail)}px` } as CSSProperties}
         className="min-h-0 flex-1 overflow-auto px-3 pb-3"
       >
         {tier === 'phone' ? (
@@ -200,10 +203,11 @@ export function AppointmentsDay() {
           </div>
         )}
         <div className="relative grid h-(--rail-height) grid-cols-[52px_minmax(170px,1fr)] max-md:grid-cols-[44px_minmax(0,1fr)]">
-          <HourRail />
+          <HourRail rail={rail} />
           <DayColumn
             date={day}
             rows={shown}
+            rail={rail}
             clock={clock}
             sayClash
             onSlot={actions.canCreate ? bookSlot : undefined}

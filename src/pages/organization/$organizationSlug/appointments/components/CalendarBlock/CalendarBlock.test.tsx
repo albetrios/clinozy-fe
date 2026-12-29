@@ -20,7 +20,7 @@ import {
   grantAppAccess,
   renderInAppointments,
 } from '../../__tests__/integration/appointments-test-router.tsx';
-import { blockGeometry } from '../../appointments.calendar.ts';
+import { BASE_RAIL, blockGeometry } from '../../appointments.calendar.ts';
 import { CalendarBlock } from './CalendarBlock.tsx';
 
 const { notifyMock } = vi.hoisted(() => ({
@@ -73,7 +73,7 @@ describe('CalendarBlock (KICKOFF §6.4 Blocks; H:2063)', () => {
         <CalendarBlock
           appointment={appointment}
           variant="grid"
-          geometry={blockGeometry(appointment)}
+          geometry={blockGeometry(appointment, BASE_RAIL)}
         />
       </div>,
     );
@@ -103,7 +103,7 @@ describe('CalendarBlock (KICKOFF §6.4 Blocks; H:2063)', () => {
       <CalendarBlock
         appointment={appointment}
         variant="grid"
-        geometry={blockGeometry(appointment)}
+        geometry={blockGeometry(appointment, BASE_RAIL)}
         clash
       />,
     );

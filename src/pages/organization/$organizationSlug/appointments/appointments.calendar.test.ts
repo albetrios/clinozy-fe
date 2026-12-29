@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BASE_RAIL,
   blockGeometry,
   type CalendarBooking,
+  calendarRail,
   dayLoad,
   doubleBooked,
   doubleBookedIds,
@@ -11,8 +13,8 @@ import {
   monthFit,
   nowLineTop,
   pastVeil,
-  RAIL_HEIGHT,
-  RAIL_HOURS,
+  railHeight,
+  railHours,
   slotFromPointer,
   weekLoad,
 } from './appointments.calendar.ts';
@@ -40,31 +42,67 @@ function booking(
 
 describe('the hour rail (H:5924)', () => {
   it('runs 9 am to 10 pm at 88px an hour, labelled 9 am … 9 pm', () => {
-    expect(RAIL_HEIGHT).toBe(1144);
-    expect(RAIL_HOURS).toHaveLength(13);
-    expect(RAIL_HOURS[0]).toBe(9);
-    expect(RAIL_HOURS.at(-1)).toBe(21);
+    expect(calendarRail([])).toEqual(BASE_RAIL);
+    expect(railHeight(BASE_RAIL)).toBe(1144);
+    const hours = railHours(BASE_RAIL);
+    expect(hours).toHaveLength(13);
+    expect(hours[0]).toBe(9);
+    expect(hours.at(-1)).toBe(21);
+  });
+
+  it('opens at the first visit and closes after the last, in whole hours (bug 31)', () => {
+    const rail = calendarRail([
+      booking('kavya', '07:30', 30),
+      booking('dev', '08:30', 60),
+    ]);
+    expect(rail).toEqual({ firstHour: 7, endHour: 22 });
+    expect(blockGeometry(booking('kavya', '07:30', 30), rail).top).toBe(44);
+    expect(blockGeometry(booking('dev', '08:30', 60), rail)).toMatchObject({
+      top: 132,
+      height: 86,
+    });
+    expect(calendarRail([booking('late', '21:45', 30)]).endHour).toBe(23);
+  });
+
+  it('shows the clinic’s own hours when they are wider, and never narrows', () => {
+    expect(calendarRail([], [{ opensAt: '06:30', closesAt: '23:00' }])).toEqual({
+      firstHour: 6,
+      endHour: 23,
+    });
+    expect(calendarRail([], [{ opensAt: '11:00', closesAt: '18:00' }])).toEqual(
+      BASE_RAIL,
+    );
+  });
+
+  it('ends at midnight, the block of a visit past it with it', () => {
+    const night = booking('night', '23:30', 60);
+    const rail = calendarRail([night]);
+    expect(rail.endHour).toBe(24);
+    const { top, height } = blockGeometry(night, rail);
+    expect(top + height).toBe(railHeight(rail));
+    const last = blockGeometry(booking('last', '23:59', 15), rail);
+    expect(last.top + last.height).toBe(railHeight(rail));
   });
 });
 
 describe('blockGeometry (H:5930)', () => {
   it('places a block by its start and sizes it by its length, less 2px', () => {
-    const geometry = blockGeometry(booking('a', '10:30', 60));
+    const geometry = blockGeometry(booking('a', '10:30', 60), BASE_RAIL);
     expect(geometry.top).toBe(132);
     expect(geometry.height).toBe(86);
     expect(geometry.oneLine).toBe(false);
   });
 
   it('keeps a short booking at least 22px tall and on one line under 40px', () => {
-    expect(blockGeometry(booking('a', '09:00', 10)).height).toBe(22);
-    expect(blockGeometry(booking('a', '09:00', 20)).oneLine).toBe(true);
+    expect(blockGeometry(booking('a', '09:00', 10), BASE_RAIL).height).toBe(22);
+    expect(blockGeometry(booking('a', '09:00', 20), BASE_RAIL).oneLine).toBe(true);
     // 25 minutes → 34.7px: still one line (the rendered threshold is 40px).
-    expect(blockGeometry(booking('a', '09:00', 25)).oneLine).toBe(true);
-    expect(blockGeometry(booking('a', '09:00', 30)).oneLine).toBe(false);
+    expect(blockGeometry(booking('a', '09:00', 25), BASE_RAIL).oneLine).toBe(true);
+    expect(blockGeometry(booking('a', '09:00', 30), BASE_RAIL).oneLine).toBe(false);
   });
 
   it('gives each lane its share of the column, 3px in from either edge', () => {
-    const geometry = blockGeometry(booking('a', '11:00', 45), {
+    const geometry = blockGeometry(booking('a', '11:00', 45), BASE_RAIL, {
       lane: 1,
       lanes: 2,
       clash: true,
@@ -211,31 +249,39 @@ describe('monthFit (H:5938)', () => {
 
 describe('nowLineTop and pastVeil (H:5925, H:5933)', () => {
   it('puts the now line at the clock’s offset below 9 am', () => {
-    expect(nowLineTop(9 * 60)).toBe(0);
-    expect(nowLineTop(10 * 60 + 30)).toBe(132);
-    expect(nowLineTop(8 * 60)).toBe(-88);
+    expect(nowLineTop(9 * 60, BASE_RAIL)).toBe(0);
+    expect(nowLineTop(10 * 60 + 30, BASE_RAIL)).toBe(132);
+    expect(nowLineTop(8 * 60, BASE_RAIL)).toBe(-88);
   });
 
   it('veils a past day whole, today down to now, a later day not at all', () => {
-    expect(pastVeil('2026-10-02', '2026-10-03', 600)).toBe('all');
-    expect(pastVeil('2026-10-03', '2026-10-03', 600)).toBe(88);
-    expect(pastVeil('2026-10-03', '2026-10-03', 480)).toBe(0);
-    expect(pastVeil('2026-10-04', '2026-10-03', 600)).toBe(0);
+    expect(pastVeil('2026-10-02', '2026-10-03', 600, BASE_RAIL)).toBe('all');
+    expect(pastVeil('2026-10-03', '2026-10-03', 600, BASE_RAIL)).toBe(88);
+    expect(pastVeil('2026-10-03', '2026-10-03', 480, BASE_RAIL)).toBe(0);
+    expect(pastVeil('2026-10-04', '2026-10-03', 600, BASE_RAIL)).toBe(0);
   });
 });
 
 describe('slotFromPointer (H:5952)', () => {
   it('rounds a press to the nearest quarter hour', () => {
-    expect(slotFromPointer(0)).toBe('09:00');
-    expect(slotFromPointer(88)).toBe('10:00');
-    expect(slotFromPointer(88 + 30)).toBe('10:15'); // 10:20 → 10:15
-    expect(slotFromPointer(88 + 38)).toBe('10:30'); // 10:26 → 10:30
-    expect(slotFromPointer(88 * 2 - 5)).toBe('11:00'); // 10:57 → 11:00
+    expect(slotFromPointer(0, BASE_RAIL)).toBe('09:00');
+    expect(slotFromPointer(88, BASE_RAIL)).toBe('10:00');
+    expect(slotFromPointer(88 + 30, BASE_RAIL)).toBe('10:15'); // 10:20 → 10:15
+    expect(slotFromPointer(88 + 38, BASE_RAIL)).toBe('10:30'); // 10:26 → 10:30
+    expect(slotFromPointer(88 * 2 - 5, BASE_RAIL)).toBe('11:00'); // 10:57 → 11:00
   });
 
   it('keeps the slot on the rail', () => {
-    expect(slotFromPointer(-20)).toBe('09:00');
-    expect(slotFromPointer(RAIL_HEIGHT)).toBe('21:45');
+    expect(slotFromPointer(-20, BASE_RAIL)).toBe('09:00');
+    expect(slotFromPointer(railHeight(BASE_RAIL), BASE_RAIL)).toBe('21:45');
+  });
+});
+
+describe('slotFromPointer on a wider board', () => {
+  it('books the time the spot shows', () => {
+    const rail = { firstHour: 7, endHour: 23 };
+    expect(slotFromPointer(44, rail)).toBe('07:30');
+    expect(slotFromPointer(railHeight(rail), rail)).toBe('22:45');
   });
 });
 
