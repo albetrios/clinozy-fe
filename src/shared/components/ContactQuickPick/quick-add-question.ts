@@ -13,8 +13,8 @@ export interface QuickAddQuestion {
   }[];
 }
 
-/** A quick add's outcome: done — nothing — or a question first. */
 // biome-ignore lint/suspicious/noConfusingVoidType: a host's plain `() => void` add is one too
+/** A quick add's outcome: done — nothing — or a question first. */
 export type QuickAddOutcome = QuickAddQuestion | undefined | void;
 
 /** Runs `done` once a quick add is: now, or after whichever answer to its question. */
