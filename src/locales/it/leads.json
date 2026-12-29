@@ -11,7 +11,7 @@
     "claimed": "Ora {{name}} è tuo · {{owner}} resta coinvolto",
     "claimedUnowned": "Ora {{name}} è tuo",
     "released": "Rilasciato al team · chiunque può prenderlo",
-    "assigned": "{{name}} ora è responsabile · notificato"
+    "assigned": "{{name}} ora è responsabile"
   },
   "list": {
     "records": "lead",

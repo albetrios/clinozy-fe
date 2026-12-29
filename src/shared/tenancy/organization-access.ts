@@ -15,6 +15,7 @@ import { deriveOrgContext, getActiveOrganizationId } from './organization-contex
 import {
   isOrganizationQuery,
   removeOrganizationQueries,
+  rereadOrganizationQueries,
 } from './organization-queries.ts';
 import { hydrateSessionContext } from './session-context.ts';
 import { switchInFlightTo } from './switch.ts';
@@ -72,10 +73,14 @@ async function followContext(
     .getState()
     .permissions.some((permission) => !held.has(permission));
   deriveOrgContext(context);
-  // What a lost permission read goes at once. With permissions only gained, everything on screen
-  // may stay and is read again behind it — nothing the member is typing closes.
-  if (lostSome) removeOrganizationQueries(organizationId);
-  else {
+  // Either way what is on screen stays while it is read again, so nothing the member is typing
+  // closes. After a loss only until the server has answered: what it refuses goes.
+  if (lostSome) {
+    rereadOrganizationQueries(
+      organizationId,
+      () => getActiveOrganizationId() === organizationId && switchInFlightTo() === null,
+    );
+  } else {
     void queryClient.invalidateQueries({
       predicate: (query) => isOrganizationQuery(query, organizationId),
     });
@@ -104,14 +109,14 @@ function readAccessAgain(): void {
 }
 
 /**
- * Read me/context and the membership list again, and when the caller's access to the clinic
- * changed, drop what was read under the old access and run the guards again.
+ * Read me/context and the membership list again. Changed permissions are followed as the fresh
+ * me/context lands ({@link followContext}); an ended membership drops all that was read in the
+ * clinic and runs the guards again.
  */
 async function recheckAccess(
   organizationId: string,
   revalidate: () => unknown,
 ): Promise<void> {
-  const before = heldPermissions();
   const [context, memberships] = await Promise.all([
     // Seeds me/context and the store — the permissions every gated control reads.
     // Dropped when a switch moved the tab on meanwhile: its answer is about the clinic left.
@@ -132,8 +137,8 @@ async function recheckAccess(
   const stillMember =
     context?.activeOrganization?.id === organizationId &&
     memberships.some((organization) => organization.id === organizationId);
-  if (stillMember && heldPermissions() === before) return;
-  // What the old role (or the ended membership) read must not be shown again.
+  if (stillMember) return;
+  // What the ended membership read must not be shown again.
   removeOrganizationQueries(organizationId);
   await revalidate();
 }
@@ -147,16 +152,17 @@ async function recheckAccess(
  * stale time, after the member could no longer open them (E-3). The first sign is a 403 that
  * questions the access itself (`missing_permission`, `not_a_member` —
  * `isOrganizationAccessRefusal`). On one, this reads me/context and the membership list again;
- * when the access changed, it drops that clinic's cached queries and calls `revalidate` — the
- * route guards, which 404 a clinic the user left and send a room the role no longer opens to
- * `/unauthorized`. A 403 the role always had changes nothing and costs nothing more for
+ * when the access changed, it calls `revalidate` — the route guards, which 404 a clinic the user
+ * left and send a room the role no longer opens to `/unauthorized`. An ended membership drops all
+ * of that clinic's cached queries; a lost permission drops what nobody shows and reads what is on
+ * screen again in place (`rereadOrganizationQueries`), so an open form keeps what was typed. A 403 the role always had changes nothing and costs nothing more for
  * {@link RECHECK_AFTER_MS}. One check at a time.
  *
  * A role changed elsewhere may bring no 403 at all — a promotion never does, and the
  * old menu then stayed until a reload. So every fresh me/context, whoever read it,
  * is followed too, and a visible tab reads one each {@link READ_EVERY_MS} and when it is shown
- * again. Changed permissions reach the store, with the same drop and guards as above; equal ones
- * change nothing.
+ * again. Changed permissions reach the store, with the same re-read and guards as above; equal
+ * ones change nothing.
  *
  * @returns A function that stops following.
  */
@@ -167,8 +173,7 @@ export function startOrganizationAccessFollow({
 }): () => void {
   const stopFollowingContext = queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated' || event.action.type !== 'success') return;
-    // A recheck compares, drops and re-runs the guards itself.
-    if (checking || event.query.queryHash !== meContextHash) return;
+    if (event.query.queryHash !== meContextHash) return;
     const context = event.query.state.data as MeContext | undefined;
     if (context) void followContext(context, revalidate).catch(() => undefined);
   });

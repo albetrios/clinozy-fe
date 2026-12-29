@@ -6,6 +6,7 @@ import i18n from '@/lib/i18n/i18n.ts';
 import * as namespaceLoader from '@/lib/i18n/load-namespace.ts';
 import { ensureNamespace } from '@/lib/i18n/load-namespace.ts';
 import { I18N_NAMESPACES } from '@/lib/i18n/namespaces.ts';
+import { deviceIsIn } from '@/tests/utils/device-time-zone.ts';
 
 import { localeFormatPrefs, useLocaleStore } from './useLocaleStore.ts';
 
@@ -55,6 +56,15 @@ describe('useLocaleStore', () => {
     await useLocaleStore.getState().setLocale('hi');
     expect(useLocaleStore.getState().formatLocale).toBe('hi-IN');
     expect(useLocaleStore.getState().currencyCode).toBe('INR');
+  });
+
+  it('English carries India: day first, Indian grouping, rupees', async () => {
+    await useLocaleStore.getState().setLocale('fr');
+    await useLocaleStore.getState().setLocale('en');
+    expect(useLocaleStore.getState()).toMatchObject({
+      formatLocale: 'en-IN',
+      currencyCode: 'INR',
+    });
   });
 
   it('changing the region snaps the currency to that region', () => {
@@ -169,6 +179,70 @@ describe('useLocaleStore — persistence contract', () => {
     expect(migrated.dateFormat).toBe('iso');
     expect(migrated.textDirection).toBe('ltr');
     expect(migrated.timeZone).toBe('Asia/Kolkata');
+  });
+
+  describe('the American start of version 7', () => {
+    const formerStart = {
+      locale: 'en',
+      formatLocale: 'en-US',
+      currencyCode: 'USD',
+      timeZone: 'auto',
+    };
+    const moved = (saved: Record<string, unknown>, version = 7) =>
+      useLocaleStore.persist.getOptions().migrate?.(saved, version);
+
+    beforeEach(() => localStorage.clear());
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each(['Asia/Kolkata', 'Asia/Calcutta'])(
+      'becomes India on a device in %s',
+      (zone) => {
+        deviceIsIn(zone);
+        expect(moved(formerStart)).toMatchObject({
+          formatLocale: 'en-IN',
+          currencyCode: 'INR',
+        });
+      },
+    );
+
+    it('becomes India where the saved time zone is Indian', () => {
+      deviceIsIn('UTC');
+      expect(moved({ ...formerStart, timeZone: 'Asia/Kolkata' })).toMatchObject({
+        formatLocale: 'en-IN',
+        timeZone: 'Asia/Kolkata',
+      });
+    });
+
+    it('stays American anywhere else', () => {
+      deviceIsIn('America/New_York');
+      expect(moved(formerStart)).toMatchObject(formerStart);
+    });
+
+    it('leaves another region, another language and a picked currency alone', () => {
+      deviceIsIn('Asia/Kolkata');
+      const british = { ...formerStart, formatLocale: 'en-GB', currencyCode: 'GBP' };
+      expect(moved(british)).toMatchObject(british);
+      const german = { ...formerStart, locale: 'de' };
+      expect(moved(german)).toMatchObject(german);
+      expect(moved({ ...formerStart, currencyCode: 'EUR' })).toMatchObject({
+        formatLocale: 'en-IN',
+        currencyCode: 'EUR',
+      });
+    });
+
+    it('never moves the United States saved by this version', () => {
+      deviceIsIn('Asia/Kolkata');
+      expect(moved(formerStart, 8)).toMatchObject(formerStart);
+    });
+  });
+
+  it('reads a saved date format that is no longer offered as the nearest one', () => {
+    const { migrate, merge } = useLocaleStore.persist.getOptions();
+    expect(migrate?.({ dateFormat: 'full' }, 7)).toMatchObject({ dateFormat: 'long' });
+    // Also in an entry of this version, where an older tab may still save one.
+    expect(merge?.({ dateFormat: 'time' }, useLocaleStore.getState()).dateFormat).toBe(
+      'auto',
+    );
   });
 
   it('rehydration re-applies the persisted locale to the document', async () => {
@@ -371,7 +445,7 @@ describe('initial locale readiness', () => {
         timeZone: 'UTC' as const,
         textDirection: 'rtl' as const,
       },
-      version: 7,
+      version: 8,
     };
     let release!: (value: typeof stored) => void;
     useLocaleStore.persist.setOptions({

@@ -762,7 +762,7 @@ describe('AppointmentForm — New (KICKOFF §6.4)', () => {
     await user.click(await slotAt(panel, '10:30'));
     const save = within(panel).getByTestId(`${NEW}-save`);
     // "Book <day>, <time>" — the day and the time each isolated in the label.
-    expect(save).toHaveTextContent(`Book ${fsi('Mon, Oct 5')}, ${fsi('10:30 AM')}`);
+    expect(save).toHaveTextContent(`Book ${fsi('Mon, 5 Oct')}, ${fsi('10:30 am')}`);
     expect(save).not.toHaveAttribute('data-incomplete');
     await user.click(save);
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());

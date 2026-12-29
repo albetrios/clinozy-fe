@@ -1,6 +1,6 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
@@ -40,11 +40,27 @@ export interface PatientRecordRouteOptions<T> {
 }
 
 /**
+ * Whether the create link at `path` (null elsewhere) is refused: the member may not create — and
+ * could not when it opened. Losing the right later keeps the form, and what was typed.
+ */
+function useCreateRefused(path: string | null, canCreate: boolean | undefined): boolean {
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  if (path === null) {
+    if (openedAt !== null) setOpenedAt(null);
+    return false;
+  }
+  if (canCreate && openedAt !== path) setOpenedAt(path);
+  return canCreate === false && openedAt !== path;
+}
+
+/**
  * Which dialog a patient-file section's URL opens over it (KICKOFF §4, D24;
  * `S:35–43`) — the dialog routes render nothing, so the section reads them
  * here: `<section>/create`, `<section>/$id` (a viewer), `<section>/$id/edit`.
  * A member without create who follows a create link lands back on the
- * section with the permission toast; an id that names no record goes back
+ * section with the permission toast; one who loses that right with the form
+ * open keeps it — the section draws it view only and says so
+ * (`useRightLostNotice`); an id that names no record goes back
  * with "<Record> not found · it may have been deleted"; one that cannot be
  * read is the section's drawer to say (`failure`). `close` returns to
  * the section, replacing the dialog's URL and keeping the hash.
@@ -84,7 +100,7 @@ export function usePatientRecordRoute<T>({
   if (isCreate) mode = 'create';
   else if (id !== undefined && record.isOpen) mode = isEdit ? 'edit' : 'view';
 
-  const refused = isCreate && canCreate === false;
+  const refused = useCreateRefused(isCreate ? pathname : null, canCreate);
   const refusedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!refused || refusedFor.current === pathname) return;

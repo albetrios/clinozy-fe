@@ -110,7 +110,12 @@ export function BranchesPage() {
   const { rows: listRows, failure } = useListLoadError(list, BRANCHES_TABLE_ID);
   const filters = useRoomFilters(BRANCH_FILTER_FIELDS);
   const { dialog, close } = useBranchesDialogRoute(
-    { rows: listRows, isPending: list.isPending, isError: failure !== null },
+    {
+      rows: listRows,
+      isPending: list.isPending,
+      isError: failure !== null,
+      isRefused: failure !== null && !failure.onRetry,
+    },
     {
       canCreate: access.canCreate,
       accessResolved: access.isResolved,

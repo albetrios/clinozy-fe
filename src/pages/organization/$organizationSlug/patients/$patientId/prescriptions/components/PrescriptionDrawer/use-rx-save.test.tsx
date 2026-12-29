@@ -8,6 +8,7 @@ import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contract
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 import { TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
 
 const { notifyMock, rxApi } = vi.hoisted(() => ({
@@ -212,12 +213,11 @@ describe('useRxSave — the Prescription drawer’s write', () => {
     await act(() => result.current.drawer.save());
 
     // The first line sent is the form's second row.
-    expect(result.current.form.getFieldState('items.1.dose').error?.message).toBe(
-      'Pick a dose',
-    );
+    const said = `${fsi('Glycolac Cream')} · Dose · M A N was not accepted. Change it and save again.`;
+    expect(result.current.form.getFieldState('items.1.dose').error?.message).toBe(said);
     expect(result.current.form.getFieldState('items.0.dose').error).toBeUndefined();
     expect(onStep).toHaveBeenCalledWith('medicines');
-    expect(notifyMock.error).toHaveBeenCalledWith('Pick a dose');
+    expect(notifyMock.error).toHaveBeenCalledWith(said);
   });
 
   it('lands a line’s timing, place and quantity on their controls', async () => {
@@ -232,14 +232,14 @@ describe('useRxSave — the Prescription drawer’s write', () => {
 
     await act(() => result.current.drawer.save());
 
-    expect(result.current.form.getFieldState('items.1.when').error?.message).toBe(
-      'Too long',
+    expect(result.current.form.getFieldState('items.1.when').error?.message).toContain(
+      'When was not accepted',
     );
-    expect(result.current.form.getFieldState('items.1.where').error?.message).toBe(
-      'Unknown place',
+    expect(result.current.form.getFieldState('items.1.where').error?.message).toContain(
+      'Where was not accepted',
     );
-    expect(result.current.form.getFieldState('items.1.qty').error?.message).toBe(
-      'At least 1',
+    expect(result.current.form.getFieldState('items.1.qty').error?.message).toContain(
+      'Qty was not accepted',
     );
   });
 

@@ -83,7 +83,10 @@ function useReportsColumns(): ColumnDef<DataTableFeatures, PatientReport>[] {
       cell: ({ row }) => (
         <span className="text-body truncate tabular-nums">{day(row.original.date)}</span>
       ),
-      meta: { track: '130px' },
+      meta: {
+        track: '130px',
+        exportValue: (original) => rowOf(original).date,
+      },
     },
   ];
 }

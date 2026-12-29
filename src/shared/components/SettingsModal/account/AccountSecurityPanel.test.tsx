@@ -329,7 +329,7 @@ describe('AccountSecurityPanel', () => {
     expect(screen.getByTestId('passkey-label')).toHaveTextContent('Synced passkey');
     expect(screen.getByTestId('passkey-row')).toHaveTextContent(/Added .*2026/);
     expect(screen.getByTestId('passkey-remove')).toHaveAccessibleName(
-      /^Remove Synced passkey, Added .*2026$/,
+      /^Remove Synced passkey, Added .*10 Feb 2026.?$/,
     );
   });
 

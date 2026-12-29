@@ -10,7 +10,7 @@ import {
   organizationPaymentReceive,
 } from '@/lib/routes/payments-builders.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
-import { appToday } from '@/shared/api/app/app-time.ts';
+import { appToday, exportedMoment } from '@/shared/api/app/app-time.ts';
 import { LEDGER_FILTER_VALUES } from '@/shared/api/app/ledger-filter-values.ts';
 import type { LedgerRow } from '@/shared/api/app/payments-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
@@ -39,7 +39,6 @@ import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useLedgerRowActions } from '@/shared/hooks/useLedgerRowActions/index.ts';
 import { ledgerRowTone, useLedgerTable } from '@/shared/hooks/useLedgerTable/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
-import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { useLedgerCount, useLedgerList } from '@/shared/hooks/usePayments/index.ts';
 import { useRequireOpenBranch } from '@/shared/hooks/useRequireOpenBranch/index.ts';
@@ -130,14 +129,13 @@ function useLedgerFilterCopy(): Readonly<Record<string, RoomFilterCopy>> {
 
 /**
  * One CSV row of an entry: its cells as the ledger words them — but When as
- * the full date and time in the member's date format, not the room's "Mon
+ * the full date and time ({@link exportedMoment}), not the room's "Mon
  * 9:10 am": a sheet outlives the day it was exported. Amount is signed rupees,
  * so a sheet sums them.
  */
 function useLedgerCsv() {
   const { t } = useTranslation(PAYMENTS_NS);
   const { t: tApp } = useTranslation(APP_NS);
-  const { formatDate } = useLocaleFormat();
   const subLine = useLedgerSubLine();
   const headers = [
     t(PAYMENTS_KEYS.columns.ref),
@@ -151,7 +149,7 @@ function useLedgerCsv() {
   const rowOf = (row: LedgerRow) => [
     displayId.payment(row.seq),
     t(ledgerWhat(row).labelKey),
-    formatDate(row.paidAt),
+    exportedMoment(row.paidAt),
     [row.partyName, subLine(row)].filter(Boolean).join(' · '),
     [...new Set(row.splits.map((split) => tApp(APP_KEYS.paymentModes[split.mode])))].join(
       ' + ',

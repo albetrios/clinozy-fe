@@ -2,7 +2,7 @@ import { type I18nLocale, localeDirection, type TextDirection } from './locales.
 
 /** BCP 47 tags for UI languages — used as default format locale. */
 const INTL_LOCALE: Record<I18nLocale, string> = {
-  en: 'en-US',
+  en: 'en-IN',
   es: 'es-ES',
   zh: 'zh-CN',
   fr: 'fr-FR',
@@ -61,7 +61,7 @@ export const FORMAT_LOCALE_TAGS = [
 
 export type FormatLocaleTag = (typeof FORMAT_LOCALE_TAGS)[number]['id'];
 
-export const DEFAULT_FORMAT_LOCALE: FormatLocaleTag = 'en-US';
+export const DEFAULT_FORMAT_LOCALE: FormatLocaleTag = 'en-IN';
 
 export function isFormatLocaleTag(value: string): value is FormatLocaleTag {
   return FORMAT_LOCALE_TAGS.some((entry) => entry.id === value);
@@ -79,21 +79,25 @@ export function normalizeFormatLocaleTag(
   return DEFAULT_FORMAT_LOCALE;
 }
 
-/** Date/time display presets — Intl + explicit part orders. */
+/** The date formats a person picks from — each one changes how a full date is written. */
 export const DATE_FORMAT_PREFERENCES = [
   'auto',
   'short',
   'medium',
   'long',
-  'full',
-  'iso',
   'date',
-  'time',
-  'datetime',
+  'iso',
 ] as const;
 
 export type DateFormatPreference = (typeof DATE_FORMAT_PREFERENCES)[number];
 export const DEFAULT_DATE_FORMAT: DateFormatPreference = 'auto';
+
+/** Formats once offered, still saved on some devices, and the one each is read as. */
+const RETIRED_DATE_FORMATS = new Map<string, DateFormatPreference>([
+  ['full', 'long'],
+  ['time', 'auto'],
+  ['datetime', 'date'],
+]);
 
 /** Clock display when time is included. */
 export const HOUR_CYCLE_PREFERENCES = ['auto', 'h12', 'h23'] as const;
@@ -158,7 +162,7 @@ export const CURRENCY_CODES = [
 ] as const;
 
 export type CurrencyCode = (typeof CURRENCY_CODES)[number]['id'];
-export const DEFAULT_CURRENCY_CODE: CurrencyCode = 'USD';
+export const DEFAULT_CURRENCY_CODE: CurrencyCode = 'INR';
 
 function isCurrencyCode(value: string): value is CurrencyCode {
   return CURRENCY_CODES.some((entry) => entry.id === value);
@@ -216,7 +220,7 @@ const REGION_CURRENCY = new Map<string, CurrencyCode>([
   ['FI', 'EUR'],
 ]);
 
-/** The currency a region transacts in (falls back to USD for unknown regions). */
+/** The currency a region transacts in (an unknown region falls back to {@link DEFAULT_CURRENCY_CODE}). */
 export function defaultCurrencyForFormatLocale(formatLocale: string): CurrencyCode {
   return REGION_CURRENCY.get(regionOf(formatLocale)) ?? DEFAULT_CURRENCY_CODE;
 }
@@ -269,7 +273,7 @@ export function normalizeDateFormatPreference(
   if (value && (DATE_FORMAT_PREFERENCES as readonly string[]).includes(value)) {
     return value as DateFormatPreference;
   }
-  return DEFAULT_DATE_FORMAT;
+  return RETIRED_DATE_FORMATS.get(value ?? '') ?? DEFAULT_DATE_FORMAT;
 }
 
 function isHourCyclePreference(value: string): value is HourCyclePreference {
@@ -414,6 +418,17 @@ export function resolvedTimeZone(preference: TimeZonePreference): string | undef
   return preference === 'auto' ? undefined : preference;
 }
 
+/** India's one time zone, by its present and its former name. */
+const INDIAN_TIME_ZONES: ReadonlySet<string> = new Set(['Asia/Kolkata', 'Asia/Calcutta']);
+
+/** Whether the device's own time zone, or the one saved on it, is India's. */
+export function isInIndia(savedTimeZone: string | undefined): boolean {
+  return (
+    INDIAN_TIME_ZONES.has(savedTimeZone ?? '') ||
+    INDIAN_TIME_ZONES.has(new Intl.DateTimeFormat().resolvedOptions().timeZone)
+  );
+}
+
 export function intlLocaleFor(formatLocale: string): string {
   return formatLocale;
 }
@@ -442,9 +457,12 @@ const NUMERIC_TIME: Intl.DateTimeFormatOptions = {
   second: '2-digit',
 };
 
-/** Resolve Intl.DateTimeFormat options for the active regional prefs. */
+/**
+ * Intl options for a date format, with its time where it has one; `'time'` is the
+ * clock time alone. `iso` gives its fields only: `formatDateValue` orders them.
+ */
 export function dateFormatOptions(
-  preference: DateFormatPreference,
+  preference: DateFormatPreference | 'time',
   hourCycle: HourCyclePreference = DEFAULT_HOUR_CYCLE,
 ): Intl.DateTimeFormatOptions {
   const hour = hourCycleOptions(hourCycle);
@@ -456,16 +474,12 @@ export function dateFormatOptions(
       return { dateStyle: 'medium', timeStyle: 'medium', ...hour };
     case 'long':
       return { dateStyle: 'long', timeStyle: 'medium', ...hour };
-    case 'full':
-      return { dateStyle: 'full', timeStyle: 'medium', ...hour };
     case 'iso':
-      return { year: 'numeric', month: '2-digit', day: '2-digit', ...hour };
+      return { ...NUMERIC_DATE, hour: '2-digit', minute: '2-digit', ...hour };
     case 'date':
       return { ...NUMERIC_DATE };
     case 'time':
       return { ...NUMERIC_TIME, ...hour };
-    case 'datetime':
-      return { ...NUMERIC_DATE, ...NUMERIC_TIME, ...hour };
     default:
       return { ...NUMERIC_DATE, ...NUMERIC_TIME, ...hour };
   }

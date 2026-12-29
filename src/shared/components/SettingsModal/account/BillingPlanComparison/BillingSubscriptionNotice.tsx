@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import type {
   BillingPaymentRetry,
@@ -90,7 +91,7 @@ export function BillingSubscriptionNotice({
     }
   };
 
-  const day = (iso: string) => formatDate(iso, PLAN_DATE);
+  const day = (iso: string) => isolateText(formatDate(iso, PLAN_DATE));
   const lines: Record<SubscriptionNoticeKind, string> = {
     renews: t(NOTICE_KEYS.renews, { date: day(subscription.currentPeriodEnd) }),
     ends: t(NOTICE_KEYS.ends, { date: day(subscription.currentPeriodEnd) }),

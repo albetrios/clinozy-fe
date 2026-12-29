@@ -7,11 +7,12 @@ import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { isNotFound } from '@/shared/errors/HttpError.ts';
 import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
+import { isReadRefused, useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 /** What a URL-driven drawer needs to know about its record. */
 export interface DialogRouteRecord<T> {
-  /** The record, once loaded. */
+  /** The record, once loaded — kept while it is read again, until the server refuses it. */
   record: T | undefined;
   /** The drawer should be open: the dialog route matched and the record exists (or is loading). */
   isOpen: boolean;
@@ -68,7 +69,10 @@ export function useDialogRouteRecord<T>({
     notifyOnError: false,
   });
   const missing = malformed || (id !== undefined && isNotFound(query.error));
-  const failure = readId === undefined || missing ? null : queryFailure(query);
+  // Read again behind an open drawer (a changed role), the record stays until the server refuses it.
+  const record = useKeptRecord(readId, query.data, isReadRefused(query.error));
+  const failure =
+    readId === undefined || missing || record !== undefined ? null : queryFailure(query);
   const reportedFor = useRef<string | null>(null);
 
   useEffect(() => {
@@ -79,9 +83,10 @@ export function useDialogRouteRecord<T>({
   }, [missing, id, recordLabel, onMissing, t]);
 
   return {
-    record: readId === undefined ? undefined : query.data,
+    record: readId === undefined ? undefined : record,
     isOpen: id !== undefined && !missing,
-    isPending: readId !== undefined && query.isPending && failure === null,
+    isPending:
+      readId !== undefined && record === undefined && query.isPending && !failure,
     failure,
   };
 }

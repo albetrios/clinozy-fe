@@ -14,6 +14,7 @@
     "refresh": "Aggiorna pagina",
     "forbidden": "Il tuo accesso in questa clinica non include questa pagina. Se ti serve, chiedi a un amministratore della clinica di aggiornare il tuo ruolo.",
     "forbiddenTitle": "Questa pagina non è disponibile per il tuo ruolo",
+    "rightLost": "Il tuo ruolo non ti permette più di salvare. Ciò che hai scritto resta qui da leggere, ma non può essere salvato.",
     "signOut": "Esci",
     "signingOut": "Disconnessione…",
     "pageNotFound": "Pagina non trovata",

@@ -120,11 +120,8 @@ export const DATE_FORMAT_LABEL_KEYS: Record<DateFormatPreference, string> = {
   short: 'dateFormat.short',
   medium: 'dateFormat.medium',
   long: 'dateFormat.long',
-  full: 'dateFormat.full',
-  iso: 'dateFormat.iso',
   date: 'dateFormat.date',
-  time: 'dateFormat.time',
-  datetime: 'dateFormat.datetime',
+  iso: 'dateFormat.iso',
 };
 
 export const HOUR_CYCLE_LABEL_KEYS: Record<HourCyclePreference, string> = {

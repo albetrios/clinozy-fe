@@ -49,6 +49,10 @@ describe('toCsv — text from a right-to-left page', () => {
       'a\nRiya S. · #12',
     );
     expect(toCsv(['a'], [['\u2068=1+1\u2069']])).toBe("a\n'=1+1");
+    // What `Intl` writes around a date or an amount in Arabic (bug 42).
+    expect(toCsv(['a'], [['\u200f29\u200f/12\u200e'], ['\u061c=1+1']])).toBe(
+      "a\n29/12\n'=1+1",
+    );
   });
 });
 

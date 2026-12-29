@@ -25,6 +25,7 @@ import {
 } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
+import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -438,7 +439,11 @@ export function PurchaseOrderDrawer(props: PurchaseOrderDrawerProps) {
   const prefill = props.mode === 'create' ? props.prefill : undefined;
   // A new order's supplier and "Reorder low stock" wait for the lists they read.
   const reads = prefill?.reorder === 'low' ? [suppliers, catalogue] : [suppliers];
-  const waiting = props.mode === 'create' && reads.some((read) => !read.data);
+  const opened = useOpenedOnce(
+    reads.every((read) => read.data !== undefined),
+    session,
+  );
+  const waiting = props.mode === 'create' && !opened;
   if ((props.mode === 'edit' && !props.order) || waiting) {
     return (
       <RecordDrawerPending

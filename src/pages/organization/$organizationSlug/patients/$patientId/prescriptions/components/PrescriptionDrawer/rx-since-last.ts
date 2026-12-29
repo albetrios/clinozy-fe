@@ -61,13 +61,12 @@ export function previousRxOf(
 export function rxChangesSince(
   lines: readonly RxFormLine[],
   previous: PrescriptionRecord | undefined,
-  dayWords: readonly string[] = [],
 ): RxChangesSince | null {
   if (!previous) return null;
   const before = new Map<string, RxFormLine>();
   for (const item of previous.items) {
     const key = keyOf(item.medicineName);
-    if (!before.has(key)) before.set(key, rxFormLineOf(item, dayWords));
+    if (!before.has(key)) before.set(key, rxFormLineOf(item));
   }
   const seen = new Set<string>();
   const changes: RxChange[] = [];

@@ -14,6 +14,7 @@
     "refresh": "Atualizar página",
     "forbidden": "Seu acesso nesta clínica não inclui esta página. Se precisar dela, peça a um administrador da clínica para atualizar sua função.",
     "forbiddenTitle": "Esta página não está disponível para a sua função",
+    "rightLost": "Sua função não permite mais salvar isto. O que você digitou continua aqui para leitura, mas não pode ser salvo.",
     "signOut": "Sair",
     "signingOut": "Saindo…",
     "pageNotFound": "Página não encontrada",

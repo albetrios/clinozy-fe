@@ -48,7 +48,7 @@ describe('useLatestUpdateWords (appointments.md:359–360)', () => {
         from: appInstant('2026-10-02', '16:30'),
       }),
       // The old slot's day and time are isolated tokens in the sentence.
-    ).toMatch(/^Moved from \u2068.+\u2069 \u20684:30\sPM\u2069$/);
+    ).toMatch(/^Moved from \u2068.+\u2069 \u20684:30\spm\u2069$/);
     expect(hint({ kind: 'moved', tone: 'butter', times: 2, from: null })).toBe(
       '✓ Moved ×2',
     );

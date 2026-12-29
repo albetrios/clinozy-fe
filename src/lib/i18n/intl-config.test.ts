@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { deviceIsIn } from '@/tests/utils/device-time-zone.ts';
 
 import {
   currencyFormatOptions,
@@ -6,6 +8,7 @@ import {
   defaultCurrencyForFormatLocale,
   defaultFormatLocaleForUi,
   intlLocaleFor,
+  isInIndia,
   normalizeCurrencyCode,
   normalizeCurrencyDisplayPreference,
   normalizeDateFormatPreference,
@@ -21,12 +24,12 @@ import {
 } from './intl-config.ts';
 
 describe('normalizeFormatLocaleTag', () => {
-  it('keeps a valid tag, maps a UI locale, then falls back to en-US', () => {
+  it('keeps a valid tag, maps a UI locale, then falls back to India', () => {
     expect(normalizeFormatLocaleTag('ja-JP')).toBe('ja-JP');
     expect(normalizeFormatLocaleTag('xx-YY', 'hi')).toBe('hi-IN');
     expect(normalizeFormatLocaleTag(undefined, 'de')).toBe('de-DE');
-    expect(normalizeFormatLocaleTag('nope', undefined)).toBe('en-US');
-    expect(normalizeFormatLocaleTag(undefined, undefined)).toBe('en-US');
+    expect(normalizeFormatLocaleTag('nope', undefined)).toBe('en-IN');
+    expect(normalizeFormatLocaleTag(undefined, undefined)).toBe('en-IN');
   });
 });
 
@@ -37,13 +40,28 @@ describe('regionOf / defaultCurrencyForFormatLocale', () => {
     expect(regionOf('en')).toBe('');
   });
 
-  it('maps regions to their transaction currency with a USD fallback', () => {
+  it('maps regions to their transaction currency with an INR fallback', () => {
     expect(defaultCurrencyForFormatLocale('en-GB')).toBe('GBP');
     expect(defaultCurrencyForFormatLocale('hi-IN')).toBe('INR');
     expect(defaultCurrencyForFormatLocale('de-DE')).toBe('EUR');
     expect(defaultCurrencyForFormatLocale('ja-JP')).toBe('JPY');
-    expect(defaultCurrencyForFormatLocale('xx-ZZ')).toBe('USD');
-    expect(defaultCurrencyForFormatLocale('en')).toBe('USD');
+    expect(defaultCurrencyForFormatLocale('xx-ZZ')).toBe('INR');
+    expect(defaultCurrencyForFormatLocale('en')).toBe('INR');
+  });
+});
+
+describe('isInIndia', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['Asia/Kolkata', undefined, true],
+    ['Asia/Calcutta', 'auto', true],
+    ['America/New_York', 'Asia/Kolkata', true],
+    ['America/New_York', 'auto', false],
+    ['Asia/Dubai', undefined, false],
+  ])('a device in %s with %s saved: %s', (device, saved, expected) => {
+    deviceIsIn(device);
+    expect(isInIndia(saved)).toBe(expected);
   });
 });
 
@@ -84,6 +102,10 @@ describe('preference normalizers', () => {
   it('accept catalog values and coerce garbage to auto/defaults', () => {
     expect(normalizeDateFormatPreference('iso')).toBe('iso');
     expect(normalizeDateFormatPreference('bogus')).toBe('auto');
+    // Formats once offered: a saved one reads as the nearest that still is.
+    expect(normalizeDateFormatPreference('full')).toBe('long');
+    expect(normalizeDateFormatPreference('time')).toBe('auto');
+    expect(normalizeDateFormatPreference('datetime')).toBe('date');
     expect(normalizeHourCyclePreference('h23')).toBe('h23');
     expect(normalizeHourCyclePreference('25h')).toBe('auto');
     expect(normalizeNumberStylePreference('compact')).toBe('compact');
@@ -91,14 +113,14 @@ describe('preference normalizers', () => {
     expect(normalizeCurrencyDisplayPreference('code')).toBe('code');
     expect(normalizeCurrencyDisplayPreference('seashells')).toBe('auto');
     expect(normalizeCurrencyCode('EUR')).toBe('EUR');
-    expect(normalizeCurrencyCode('DOGE')).toBe('USD');
-    expect(normalizeCurrencyCode(undefined)).toBe('USD');
+    expect(normalizeCurrencyCode('DOGE')).toBe('INR');
+    expect(normalizeCurrencyCode(undefined)).toBe('INR');
   });
 });
 
 describe('defaultFormatLocaleForUi / intlLocaleFor', () => {
   it('maps every UI language to its regional format locale', () => {
-    expect(defaultFormatLocaleForUi('en')).toBe('en-US');
+    expect(defaultFormatLocaleForUi('en')).toBe('en-IN');
     expect(defaultFormatLocaleForUi('hi')).toBe('hi-IN');
     expect(defaultFormatLocaleForUi('ja')).toBe('ja-JP');
     expect(intlLocaleFor('en-GB')).toBe('en-GB');
@@ -116,11 +138,12 @@ describe('dateFormatOptions', () => {
       dateStyle: 'long',
       timeStyle: 'medium',
     });
-    expect(dateFormatOptions('full').dateStyle).toBe('full');
     expect(dateFormatOptions('iso')).toEqual({
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
     });
     expect(dateFormatOptions('date')).toEqual({
       year: 'numeric',
@@ -132,7 +155,6 @@ describe('dateFormatOptions', () => {
       minute: '2-digit',
       second: '2-digit',
     });
-    expect(dateFormatOptions('datetime').year).toBe('numeric');
     // auto/unknown falls through to the numeric date+time default.
     expect(dateFormatOptions('auto').hour).toBe('2-digit');
   });

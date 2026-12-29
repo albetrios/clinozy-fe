@@ -420,7 +420,6 @@
     },
     "daysNote_one": "{{count}} day",
     "daysNote_other": "{{count}} days",
-    "dayWords": "day, days",
     "save": {
       "create": "Save prescription",
       "edit": "Save changes",
@@ -428,6 +427,7 @@
       "visit": "Approve · print · send to pharmacy",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Add a medicine",
+      "lineRefused": "{{medicine}} · {{field}} was not accepted. Change it and save again.",
       "saved": "Prescription saved",
       "savedNumber": "Prescription {{number}} saved",
       "approve": "Save & approve",
@@ -443,6 +443,7 @@
       "approved": "Approved"
     },
     "approvedNote": "Approved · an approved prescription can’t be changed",
+    "rightLost": "Your role no longer lets you write prescriptions. What you typed stays here to read, but it can’t be saved.",
     "pad": {
       "toggle": "Pad",
       "toggleHint": "Write or paste many medicines at once",

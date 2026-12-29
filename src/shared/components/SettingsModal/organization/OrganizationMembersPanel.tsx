@@ -314,7 +314,9 @@ function InvitationExpiry({
     >
       {expired
         ? t(panels.inviteExpired)
-        : t(panels.inviteExpires, { date: formatDate(invitation.expiresAt) })}
+        : t(panels.inviteExpires, {
+            date: isolateText(formatDate(invitation.expiresAt)),
+          })}
     </p>
   );
 }

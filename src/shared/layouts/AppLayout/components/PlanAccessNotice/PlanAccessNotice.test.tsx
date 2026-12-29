@@ -73,7 +73,7 @@ describe('PlanAccessNotice', () => {
     expect(notice).toHaveAttribute('data-slot', 'notice-pill');
     expect(notice).toHaveAttribute('data-state', 'grace');
     expect(notice).toHaveTextContent(
-      /^Your clinic's plan isn't active\. Clinic records turn read-only on .*2026\./,
+      /^Your clinic's plan isn't active\. Clinic records turn read-only on .*31 Oct 2026.?\./,
     );
     expect(notice).toHaveTextContent('31');
     expect(screen.getByTestId('plan-access-choose-plan')).toHaveTextContent(

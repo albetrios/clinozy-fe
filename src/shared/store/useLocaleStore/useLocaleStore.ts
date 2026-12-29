@@ -25,6 +25,7 @@ import {
   defaultFormatLocaleForUi,
   type FormatLocaleTag,
   type HourCyclePreference,
+  isInIndia,
   normalizeCurrencyCode,
   normalizeCurrencyDisplayPreference,
   normalizeDateFormatPreference,
@@ -101,6 +102,61 @@ function initialLocaleState(): Pick<
     numberStyle: DEFAULT_NUMBER_STYLE,
     currencyDisplay: DEFAULT_CURRENCY_DISPLAY,
     currencyCode: DEFAULT_CURRENCY_CODE,
+  };
+}
+
+/** The region English started in up to version 7, before India (bug 47). */
+const FORMER_START_REGION: FormatLocaleTag = 'en-US';
+
+/**
+ * Remembers that a person picked {@link FORMER_START_REGION} since. An older tab still open
+ * writes the whole entry at version 7 again, where a pick looks like the old start.
+ */
+const FORMER_START_PICKED_KEY = 'locale-preference-former-start-picked';
+
+/** Keep, or forget, that the former start region is the person's own pick. */
+function rememberRegionPick(formatLocale: FormatLocaleTag) {
+  try {
+    if (formatLocale === FORMER_START_REGION)
+      localStorage.setItem(FORMER_START_PICKED_KEY, 'true');
+    else localStorage.removeItem(FORMER_START_PICKED_KEY);
+  } catch {
+    // Storage blocked: the entry itself was not kept there either.
+  }
+}
+
+function isFormerStartPicked(): boolean {
+  try {
+    return localStorage.getItem(FORMER_START_PICKED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Up to version 7 English started in the United States with nobody picking it. On an Indian
+ * device that start moves to India; a region or a currency somebody picked stays, and so does
+ * the American start everywhere else and in a build made for the United States.
+ */
+function moveFormerStart(state: Partial<LocaleStore>): Partial<LocaleStore> {
+  const isFormerStart =
+    state.locale === 'en' && state.formatLocale === FORMER_START_REGION;
+  if (
+    !isFormerStart ||
+    isFormerStartPicked() ||
+    !isInIndia(state.timeZone) ||
+    initialLocaleState().formatLocale === FORMER_START_REGION
+  )
+    return state;
+  const formatLocale = defaultFormatLocaleForUi('en');
+  const isStartCurrency =
+    state.currencyCode === defaultCurrencyForFormatLocale(FORMER_START_REGION);
+  return {
+    ...state,
+    formatLocale,
+    ...(isStartCurrency
+      ? { currencyCode: defaultCurrencyForFormatLocale(formatLocale) }
+      : {}),
   };
 }
 
@@ -205,6 +261,7 @@ export const useLocaleStore = create<LocaleStore>()(
         // clobbering `auto` or a user pick with a region default caused silent
         // calendar day shifts once display TZ was wired into formatters.
         const formatLocale = defaultFormatLocaleForUi(locale);
+        rememberRegionPick(formatLocale);
         set({
           locale,
           savedLocale: null,
@@ -215,11 +272,13 @@ export const useLocaleStore = create<LocaleStore>()(
         preloadLocaleIdle(locale);
       },
       // Region snaps currency. Timezone is never clobbered — same posture as setLocale.
-      setFormatLocale: (formatLocale) =>
+      setFormatLocale: (formatLocale) => {
+        rememberRegionPick(formatLocale);
         set({
           formatLocale,
           currencyCode: defaultCurrencyForFormatLocale(formatLocale),
-        }),
+        });
+      },
       setDateFormat: (dateFormat) => set({ dateFormat }),
       setHourCycle: (hourCycle) => set({ hourCycle }),
       setTimeZone: (timeZone) => set({ timeZone }),
@@ -233,18 +292,23 @@ export const useLocaleStore = create<LocaleStore>()(
     }),
     {
       name: 'locale-preference',
-      version: 7,
+      version: 8,
       merge: (persisted, current) => ({
         ...current,
         ...(persisted as Partial<LocaleStore>),
+        // An older tab may save a format no longer offered into an entry of this version.
+        dateFormat: normalizeDateFormatPreference(
+          (persisted as Partial<LocaleStore> | undefined)?.dateFormat ??
+            current.dateFormat,
+        ),
         // Late storage cannot undo timeout recovery or a newer language choice.
         ...(current.isLocaleReady ? { locale: current.locale } : {}),
         isLocaleReady: current.isLocaleReady,
         recoverInitialLocale: current.recoverInitialLocale,
       }),
-      migrate: (persisted) => {
-        const state = persisted as Partial<LocaleStore> | undefined;
-        if (!state || typeof state !== 'object') {
+      migrate: (persisted, version) => {
+        const saved = persisted as Partial<LocaleStore> | undefined;
+        if (!saved || typeof saved !== 'object') {
           return {
             locale: DEFAULT_LOCALE,
             formatLocale: DEFAULT_FORMAT_LOCALE,
@@ -257,6 +321,7 @@ export const useLocaleStore = create<LocaleStore>()(
             currencyCode: DEFAULT_CURRENCY_CODE,
           };
         }
+        const state = version < 8 ? moveFormerStart(saved) : saved;
         const locale = isI18nLocale(state.locale ?? '') ? state.locale : DEFAULT_LOCALE;
         return {
           locale,

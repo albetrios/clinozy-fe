@@ -7,6 +7,7 @@ import type {
   BillingPaymentRetry,
   BillingSubscription,
 } from '@/shared/api/billing-contracts.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 
 const { resume, retry, stripe, toast } = vi.hoisted(() => ({
   resume: { mutate: vi.fn(), isPending: false },
@@ -57,7 +58,7 @@ describe('BillingSubscriptionNotice', () => {
 
   it('says when a running plan renews, as a day', () => {
     renderNotice(subscriptionFixture());
-    expect(notice()).toHaveTextContent('Your plan renews on Nov 1, 2026.');
+    expect(notice()).toHaveTextContent(`Your plan renews on ${fsi('1 Nov 2026')}.`);
     expect(screen.queryByTestId('billing-resubscribe')).not.toBeInTheDocument();
   });
 
@@ -66,7 +67,7 @@ describe('BillingSubscriptionNotice', () => {
     renderNotice(subscriptionFixture({ cancelAtPeriodEnd: true }));
     expect(notice()).toHaveAttribute('data-kind', 'ends');
     expect(notice()).toHaveTextContent(
-      'Your subscription will be canceled on Nov 1, 2026.',
+      `Your subscription will be canceled on ${fsi('1 Nov 2026')}.`,
     );
     await user.click(screen.getByTestId('billing-resubscribe'));
     expect(resume.mutate).toHaveBeenCalledWith('sub_test');
@@ -91,7 +92,7 @@ describe('BillingSubscriptionNotice', () => {
     renderNotice(
       subscriptionFixture({ status: 'trialing', trialEnd: '2026-10-20T00:00:00.000Z' }),
     );
-    expect(notice()).toHaveTextContent('Your trial ends on Oct 20, 2026.');
+    expect(notice()).toHaveTextContent(`Your trial ends on ${fsi('20 Oct 2026')}.`);
   });
 
   it('warns about a payment that failed, or has not gone through yet', () => {

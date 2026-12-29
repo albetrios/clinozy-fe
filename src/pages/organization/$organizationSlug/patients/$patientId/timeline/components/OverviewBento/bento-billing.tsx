@@ -161,7 +161,10 @@ function BillingRows({
             type: t(APP_KEYS.invoiceTypes[invoice.type], { ns: APP_NS }),
             number: isolateText(displayId.invoiceNumber(invoice.seq), 'ltr'),
           })}
-          sub={t(K.sub, { date: day(invoice.date, true), amount: money(invoice.total) })}
+          sub={t(K.sub, {
+            date: isolateText(day(invoice.date, true)),
+            amount: money(invoice.total),
+          })}
           tag={{
             label: t(APP_KEYS.invoiceStatuses[invoice.status], { ns: APP_NS }),
             tone: INVOICE_STATUS_TONES[invoice.status],

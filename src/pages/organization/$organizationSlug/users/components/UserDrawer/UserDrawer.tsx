@@ -21,6 +21,7 @@ import { resetFormInPlace } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useHoursFormat } from '@/shared/hooks/useHoursFormat/index.ts';
 import { useResendInvitation } from '@/shared/hooks/useInvitations/index.ts';
+import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import {
   type RoleDirectory,
@@ -396,8 +397,11 @@ export function UserDrawer(props: UserDrawerProps) {
   const { session, restart } = useDrawerSession(props.open);
   // The form starts from what is known: a fresh one once the access, the branches and roles (a
   // new user's defaults) or the member (an edit) arrive.
-  const ready = props.access.resolved && !branches.isPending && !roles.isPending;
-  const failure = (props.mode === 'edit' ? props.failure : null) ?? roles.failure;
+  const known =
+    props.access.resolved && !branches.isPending && !roles.isPending && !roles.failure;
+  const ready = useOpenedOnce(known, session);
+  const failure =
+    (props.mode === 'edit' ? props.failure : null) ?? (ready ? null : roles.failure);
   if (failure) {
     return (
       <RecordDrawerPending

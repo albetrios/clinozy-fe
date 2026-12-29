@@ -42,7 +42,6 @@ describe('parseRxLine — the shorthand (H:3864)', () => {
         dose: [0, 0, 1],
         when: { kind: 'meal', meal: 'after' },
         days: 10,
-        qty: 10,
       },
     });
   });
@@ -78,9 +77,9 @@ describe('parseRxLine — the shorthand (H:3864)', () => {
     }
   });
 
-  it('reads days and weeks, and multiplies them into a quantity', () => {
-    expect(parseRxLine('a 1-0-1 5d').values).toMatchObject({ days: 5, qty: 10 });
-    expect(parseRxLine('a 1-1-1 2w').values).toMatchObject({ days: 14, qty: 42 });
+  it('reads days and weeks, and leaves the count to the medicine (43)', () => {
+    expect(parseRxLine('a 1-0-1 5d').values).toEqual({ dose: [1, 0, 1], days: 5 });
+    expect(parseRxLine('a 1-1-1 2w').values).toEqual({ dose: [1, 1, 1], days: 14 });
   });
 
   it('keeps a quantity typed with the days', () => {
@@ -106,7 +105,6 @@ describe('parseRxLine — the shorthand (H:3864)', () => {
         dose: [1, 0, 0],
         when: { kind: 'meal', meal: 'after' },
         days: 3,
-        qty: 3,
       },
     });
     expect(parseRxLine('epriva 8')).toEqual({ words: ['epriva', '8'], values: {} });
@@ -143,9 +141,9 @@ describe('parseRxLine — numbers beside a listed medicine', () => {
     expect(parseRxLine('epriva x 8')).toEqual({ words: ['epriva'], values: { qty: 8 } });
     expect(parseRxLine('azithral 500 od 3 days')).toEqual({
       words: ['azithral', '500'],
-      values: { dose: [1, 0, 0], days: 3, qty: 3 },
+      values: { dose: [1, 0, 0], days: 3 },
     });
-    expect(parseRxLine('a bd 2 weeks').values).toMatchObject({ days: 14, qty: 28 });
+    expect(parseRxLine('a bd 2 weeks').values).toMatchObject({ days: 14 });
   });
 });
 

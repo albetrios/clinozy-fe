@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { copySensitiveText } from '@/lib/sensitive-clipboard.ts';
 import {
   MFA_CODE_WRONG_REASON,
@@ -462,7 +463,7 @@ function PasskeyRow({
       : SETTINGS_KEYS.security.passkeys.singleDevice,
   );
   const added = t(SETTINGS_KEYS.security.passkeys.added, {
-    date: formatDate(passkey.createdAt, { dateStyle: 'medium' }),
+    date: isolateText(formatDate(passkey.createdAt, { dateStyle: 'medium' })),
   });
 
   return (

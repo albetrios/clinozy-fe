@@ -46,12 +46,12 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('HourRail (H:2060)', () => {
-  it('labels 9 AM to 9 PM, one per 88px', async () => {
+  it('labels 9 am to 9 pm, one per 88px', async () => {
     const { container } = renderInAppointments(<HourRail />);
-    await screen.findByText('9 AM');
+    await screen.findByText('9 am');
     const labels = [...container.querySelectorAll('[aria-hidden="true"] > span')];
     expect(labels).toHaveLength(13);
-    expect(labels.at(-1)).toHaveTextContent('9 PM');
+    expect(labels.at(-1)).toHaveTextContent('9 pm');
     expect((labels[1] as HTMLElement).style.getPropertyValue('--rail-top')).toBe('88px');
   });
 });

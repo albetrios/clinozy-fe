@@ -2,6 +2,7 @@ import { type ColumnDef, useTable } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { IdPill, TonePill } from '@/shared/components/Cells/index.ts';
@@ -54,7 +55,7 @@ function usePrescriptionsColumns(): ColumnDef<DataTableFeatures, PrescriptionRec
   const directions = (prescription: PrescriptionRecord) =>
     prescription.items
       .map((item) => {
-        const line = rxFormLineOf(item, labels.dayWords);
+        const line = rxFormLineOf(item);
         return [
           labels.dose(line.dose),
           labels.when(line.when),
@@ -87,7 +88,11 @@ function usePrescriptionsColumns(): ColumnDef<DataTableFeatures, PrescriptionRec
       cell: ({ row }) => (
         <span className="text-body truncate tabular-nums">{day(row.original.date)}</span>
       ),
-      meta: { track: '110px', primary: true },
+      meta: {
+        track: '110px',
+        primary: true,
+        exportValue: (original) => rowOf(original).date,
+      },
     },
     {
       id: 'medicines',
@@ -153,7 +158,12 @@ function usePrescriptionsColumns(): ColumnDef<DataTableFeatures, PrescriptionRec
       header: t(keys.columns.updated),
       enableSorting: false,
       cell: ({ row }) => <UpdatedCell person={null} at={row.original.updatedAt} />,
-      meta: { track: '150px', defaultHidden: true, foldValue: () => null },
+      meta: {
+        track: '150px',
+        defaultHidden: true,
+        foldValue: () => null,
+        exportValue: (original) => exportedMoment(rowOf(original).updatedAt),
+      },
     },
   ];
 }

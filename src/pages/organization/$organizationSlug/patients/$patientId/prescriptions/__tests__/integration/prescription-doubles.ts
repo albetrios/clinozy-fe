@@ -44,6 +44,7 @@ export function prescriptionLine(
     timingText: null,
     bodyPart: null,
     bodyPartText: null,
+    days: null,
     qty: 8,
     remarks: null,
     ...overrides,

@@ -207,7 +207,7 @@ describe('PatientRail', () => {
     renderRail({ file: patientFile({ nextVisit: next }), actions: { onBook } });
     const upNext = await screen.findByRole('region', { name: 'Up next' });
     // The date tile names the day; the line beside it reads the time alone.
-    expect(upNext).toHaveTextContent(/11:00\sAM/);
+    expect(upNext).toHaveTextContent(/11:00\sam/);
     expect(upNext).not.toHaveTextContent('Today');
     // The service alone — no length.
     expect(upNext).toHaveTextContent('Hydrafacial');

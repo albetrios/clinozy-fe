@@ -68,7 +68,7 @@ describe('Report view (KICKOFF §6.6; S:43)', () => {
     // The sub's name and date are isolated tokens.
     expect(drawer).toHaveTextContent(`${fsi('Priya Shah')} · `);
     expect(withoutBidiMarks(drawer.textContent)).toMatch(
-      /Priya Shah · \w{3} \d{1,2}, \d{4}/,
+      /Priya Shah · \d{1,2} \w{3,4} \d{4}/,
     );
     expect(within(drawer).getByTestId('report-view-type')).toHaveTextContent('Lab');
     await user.click(within(drawer).getByTestId('report-view-step-details-trigger'));

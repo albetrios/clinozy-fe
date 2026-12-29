@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import type { BillingSubscription } from '@/shared/api/billing-contracts.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import { SettingsCard } from '@/shared/components/SettingsCard/index.ts';
@@ -36,7 +37,7 @@ export function BillingCancellationSection({
 
   if (!canManage || subscription.cancelAtPeriodEnd) return null;
 
-  const periodEnd = formatDate(subscription.currentPeriodEnd, PLAN_DATE);
+  const periodEnd = isolateText(formatDate(subscription.currentPeriodEnd, PLAN_DATE));
 
   return (
     <SettingsCard

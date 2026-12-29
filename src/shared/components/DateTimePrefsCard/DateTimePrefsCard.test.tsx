@@ -42,6 +42,19 @@ describe('DateTimePrefsCard', () => {
     expect(useLocaleStore.getState().hourCycle).toBe('h23');
   });
 
+  it('offers only formats that change something, and shows ISO as year-month-day', async () => {
+    const user = userEvent.setup();
+    renderWithQueryClient(<DateTimePrefsCard />);
+    const offered = screen
+      .getAllByTestId(/^date-format-/)
+      .map((chip) => chip.dataset.testid?.replace('date-format-', ''));
+    expect(offered).toEqual(['auto', 'short', 'medium', 'long', 'date', 'iso']);
+    await user.click(screen.getByTestId('date-format-iso'));
+    expect(screen.getByText(/2026-06-25/)).toBeInTheDocument();
+    // Its own direction inside the sentence: never 25-06-2026 on an Arabic page.
+    expect(screen.getByText(/\u20682026-06-25[^\u2069]*\u2069/)).toBeInTheDocument();
+  });
+
   it('updates format locale and timezone from the pickers', async () => {
     const user = userEvent.setup();
     renderWithQueryClient(<DateTimePrefsCard />);

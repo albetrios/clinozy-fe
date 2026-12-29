@@ -16,11 +16,11 @@ import { ArrowUpRight, Package } from '@/shared/icons/index.ts';
 
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
 import {
-  rxFormLineOf,
   type RxFormValues,
+  rxLineFor,
   type RxLineSource,
   rxLineSource,
-  rxQtyFor,
+  rxRepeatedLineOf,
   rxStoreMedicineFor,
 } from './rx-form.ts';
 import { useRxLabels } from './use-rx-labels.ts';
@@ -103,7 +103,7 @@ function useMedicineOptions(medicines: readonly RxCatalogMedicine[]) {
         key: medicine.name,
         label: medicine.name,
         sub: medicine.last
-          ? labels.directions(rxFormLineOf(medicine.last, labels.dayWords)) ||
+          ? labels.directions(rxRepeatedLineOf(medicine.last, medicine)) ||
             t(K.items.writtenBefore)
           : t(K.items.writtenBefore),
         group: t(K.items.groups.outside),
@@ -206,7 +206,6 @@ export function RxMedicineCell({
   readOnly: boolean;
 }) {
   const { t } = useTranslation(RX_NS);
-  const labels = useRxLabels();
   const optionsFor = useMedicineOptions(medicines);
   const sourceWords = useSourceWords();
   const line = row.row;
@@ -244,14 +243,12 @@ export function RxMedicineCell({
               shouldDirty: true,
             });
             if (!(medicine?.last && !line.dose && !line.when)) return;
-            const last = rxFormLineOf(medicine.last, labels.dayWords);
+            const last = rxLineFor(medicine, {});
             form.setValue(
               row.name,
               {
                 ...line,
                 ...last,
-                medicineName: medicine.name,
-                qty: rxQtyFor(last.dose, last.days) ?? last.qty,
                 remarks: line.remarks,
               },
               { shouldDirty: true },

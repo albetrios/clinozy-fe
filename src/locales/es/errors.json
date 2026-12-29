@@ -14,6 +14,7 @@
     "refresh": "Actualizar página",
     "forbidden": "Tu acceso en esta clínica no incluye esta página. Si la necesitas, pide a un administrador de la clínica que actualice tu rol.",
     "forbiddenTitle": "Esta página no está disponible para tu rol",
+    "rightLost": "Tu rol ya no te permite guardar esto. Lo que escribiste sigue aquí para leerlo, pero no se puede guardar.",
     "signOut": "Cerrar sesión",
     "signingOut": "Cerrando sesión…",
     "pageNotFound": "Página no encontrada",

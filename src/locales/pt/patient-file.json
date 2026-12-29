@@ -434,7 +434,6 @@
     "daysNote_one": "{{count}} dia",
     "daysNote_many": "{{count}} dias",
     "daysNote_other": "{{count}} dias",
-    "dayWords": "dia, dias",
     "save": {
       "create": "Salvar receita",
       "edit": "Salvar alterações",
@@ -442,6 +441,7 @@
       "visit": "Aprovar · imprimir · enviar à farmácia",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Adicione um medicamento",
+      "lineRefused": "{{medicine}} · “{{field}}” não foi aceito. Altere e salve de novo.",
       "saved": "Receita salva",
       "savedNumber": "Receita {{number}} salva",
       "approve": "Salvar e aprovar",
@@ -457,6 +457,7 @@
       "approved": "Aprovada"
     },
     "approvedNote": "Aprovada · uma receita aprovada não pode ser alterada",
+    "rightLost": "Sua função não permite mais escrever receitas. O que você digitou continua aqui para leitura, mas não pode ser salvo.",
     "pad": {
       "toggle": "Bloco",
       "toggleHint": "Escreva ou cole vários medicamentos de uma vez",

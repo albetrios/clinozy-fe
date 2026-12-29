@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { emptyRxLine } from './rx-form.ts';
-import { rxNoteBeyondDays, rxPlainLine } from './rx-plain.ts';
+import { rxPlainLine } from './rx-plain.ts';
 
 describe('rxPlainLine — a line in plain words', () => {
   it('reads a tap dose as the times of day it names', () => {
@@ -47,25 +47,7 @@ describe('rxPlainLine — a line in plain words', () => {
     expect(rxPlainLine(emptyRxLine()).doses).toEqual([]);
   });
 
-  it('reads the days in the drawer’s own day words', () => {
-    expect(
-      rxPlainLine({ ...emptyRxLine(), remarks: '5 Tage' }, ['Tag', 'Tage']).days,
-    ).toBe(5);
-  });
-});
-
-describe('rxNoteBeyondDays — the note without its days', () => {
-  it.each([
-    ['10 days', ''],
-    ['10 days, apply thin layer', 'apply thin layer'],
-    ['Apply thin layer for 5d', 'Apply thin layer for'],
-    ['Leave on 5 minutes', 'Leave on 5 minutes'],
-    ['', ''],
-  ])('%s → %s', (remarks, note) => {
-    expect(rxNoteBeyondDays(remarks)).toBe(note);
-  });
-
-  it('reads the drawer’s own day words', () => {
-    expect(rxNoteBeyondDays('7 Tage, abends', ['Tag', 'Tage'])).toBe('abends');
+  it('reads the days a note names, in any language of the website', () => {
+    expect(rxPlainLine({ ...emptyRxLine(), remarks: '5 Tage' }).days).toBe(5);
   });
 });

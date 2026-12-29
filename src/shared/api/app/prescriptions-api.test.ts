@@ -172,8 +172,10 @@ describe('the patient’s prescriptions', () => {
         timingText: null,
         bodyPart: null,
         bodyPartText: null,
+        // An older line: its days come out of its note.
+        days: 10,
         qty: 8,
-        remarks: '10 days',
+        remarks: null,
       },
       expect.objectContaining({
         medicineName: 'Clonix-B Lotion',
@@ -353,7 +355,7 @@ describe('the drawer’s reads', () => {
     });
   });
 
-  it('reads the clinic, and the branch only with branch:read', async () => {
+  it('reads the clinic and the branch’s contact, the same for every member (44)', async () => {
     const organization = one({
       id: 'org_test',
       name: 'Cresence Skin Clinic',
@@ -365,23 +367,12 @@ describe('the drawer’s reads', () => {
         ? (organization as never)
         : (one({ id: 'brn_main', phone: '+919825044120', gst_number: 'GSTIN' }) as never),
     );
-    expect(await fetchRxSheetClinic({ branchId: 'brn_main', readsBranch: true })).toEqual(
-      {
-        organization: { name: 'Cresence Skin Clinic', specialties: ['skin'] },
-        branch: { phone: '+919825044120', gstNumber: 'GSTIN' },
-      },
-    );
-    expect(api.get).toHaveBeenCalledWith('/app/branches/{branch_id}', {
+    expect(await fetchRxSheetClinic({ branchId: 'brn_main' })).toEqual({
+      organization: { name: 'Cresence Skin Clinic', specialties: ['skin'] },
+      branch: { phone: '+919825044120', gstNumber: 'GSTIN' },
+    });
+    expect(api.get).toHaveBeenCalledWith('/app/branches/{branch_id}/contact', {
       params: { branch_id: 'brn_main' },
     });
-
-    vi.mocked(api.get).mockClear();
-    expect(
-      await fetchRxSheetClinic({ branchId: 'brn_main', readsBranch: false }),
-    ).toEqual({
-      organization: { name: 'Cresence Skin Clinic', specialties: ['skin'] },
-      branch: { phone: '', gstNumber: null },
-    });
-    expect(api.get).toHaveBeenCalledTimes(1);
   });
 });

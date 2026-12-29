@@ -52,6 +52,8 @@
     "age": "उम्र:",
     "years_one": "{{count}} वर्ष",
     "years_other": "{{count}} वर्ष",
+    "days_one": "{{count}} दिन",
+    "days_other": "{{count}} दिन",
     "details": "पर्चे का विवरण",
     "date": "तारीख:",
     "number": "पर्चा #:",

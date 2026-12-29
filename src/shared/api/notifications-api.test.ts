@@ -159,6 +159,7 @@ describe('notification preferences', () => {
             channel: 'EMAIL',
             is_enabled: true,
           },
+          { notification_type: 'lead.assigned', channel: 'EMAIL', is_enabled: true },
         ],
       },
     );

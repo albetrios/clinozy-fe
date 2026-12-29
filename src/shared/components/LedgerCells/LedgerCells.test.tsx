@@ -301,10 +301,10 @@ describe('the ledger’s cells', () => {
         <LedgerWhenCell row={{ ...tea, paidAt: '2026-10-09T06:25:00Z' }} />
       </div>,
     );
-    // The viewer's locale and hour cycle: en's default reads "Today 10:19 AM".
+    // The viewer's locale and hour cycle: en's default reads "Today 10:19 am".
     // The rule's time is an isolated token beside its day word.
-    expect(await screen.findByText(`Today ${fsi('10:19 AM')}`)).toBeInTheDocument();
-    expect(screen.getByText(`Yesterday ${fsi('11:55 AM')}`)).toBeInTheDocument();
+    expect(await screen.findByText(`Today ${fsi('10:19 am')}`)).toBeInTheDocument();
+    expect(screen.getByText(`Yesterday ${fsi('11:55 am')}`)).toBeInTheDocument();
     expect(screen.getByText('Edited 1× · last ₹100 Cash → ₹150 Cash + UPI')).toHaveClass(
       'text-tone-butter-foreground',
     );

@@ -434,7 +434,6 @@
     "daysNote_one": "{{count}} jour",
     "daysNote_many": "{{count}} jours",
     "daysNote_other": "{{count}} jours",
-    "dayWords": "jour, jours",
     "save": {
       "create": "Enregistrer l’ordonnance",
       "edit": "Enregistrer les modifications",
@@ -442,6 +441,7 @@
       "visit": "Valider · imprimer · envoyer à la pharmacie",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Ajoutez un médicament",
+      "lineRefused": "{{medicine}} · « {{field}} » n’a pas été accepté. Modifiez-le et enregistrez à nouveau.",
       "saved": "Ordonnance enregistrée",
       "savedNumber": "Ordonnance {{number}} enregistrée",
       "approve": "Enregistrer et valider",
@@ -457,6 +457,7 @@
       "approved": "Validée"
     },
     "approvedNote": "Validée · une ordonnance validée ne peut pas être modifiée",
+    "rightLost": "Votre rôle ne vous permet plus de rédiger des ordonnances. Votre saisie reste lisible ici, mais ne peut pas être enregistrée.",
     "pad": {
       "toggle": "Bloc",
       "toggleHint": "Saisir ou coller plusieurs médicaments à la fois",

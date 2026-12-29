@@ -51,6 +51,7 @@
     "patientId": "患者编号：",
     "age": "年龄：",
     "years_other": "{{count}} 岁",
+    "days_other": "{{count}} 天",
     "details": "处方详情",
     "date": "日期：",
     "number": "处方号：",

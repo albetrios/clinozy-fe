@@ -415,7 +415,7 @@
         "system": "제품 및 시스템",
         "systemDescription": "업데이트, 공지, 팁.",
         "member": "팀 활동",
-        "memberDescription": "멤버 참여, 역할 변경, 초대.",
+        "memberDescription": "멤버 참여, 역할 변경, 초대, 나에게 배정된 리드.",
         "billing": "결제",
         "billingDescription": "청구서, 요금제 변경, 갱신.",
         "security": "보안",

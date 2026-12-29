@@ -29,14 +29,20 @@ import {
 /** A medicine's Browse group (H:5058): applied on the skin, or taken. */
 export type MedicineForm = 'oral' | 'topical';
 
-const TOPICAL = /lotion|shampoo|cream|gel|serum|sunscreen|spf|wash|soap|oil/i;
+/** What is put on the skin, by its name ("Clindac A Gel", "Facewash"; never "Gelusil"). */
+const TOPICAL =
+  /lotion|shampoo|cream|\bgel\b|serum|sunscreen|\bspf|wash|soap|\boil\b|ointment|\bfoam\b|cleanser|moisturi[sz]er|dusting powder|topical/i;
+
+/** A name that says it is swallowed, whatever else is in it ("Evion Soft Gel Capsules"). */
+const SWALLOWED = /\b(?:tab|tabs|tablets?|cap|caps|capsules?|soft\s?gels?)\b/i;
 
 /**
- * Topical when the name says it is put on (H:5058), oral otherwise — the
- * group the invoice's and the Rx drawer's Browse files a medicine under.
+ * Topical when the name says it is put on (H:5058), oral otherwise — the group the invoice's
+ * and the Rx drawer's Browse files a medicine under, and what decides whether days count its
+ * quantity (a tube is not counted by the day).
  */
 export function medicineForm(name: string): MedicineForm {
-  return TOPICAL.test(name) ? 'topical' : 'oral';
+  return TOPICAL.test(name) && !SWALLOWED.test(name) ? 'topical' : 'oral';
 }
 
 // ── Expiry months ──

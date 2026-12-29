@@ -10,6 +10,7 @@ import {
 } from '@/lib/routes/users-builders.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import type { TeamResult } from '@/shared/hooks/useTeam/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -52,6 +53,18 @@ interface UsersDialogOptions {
 
 /** What the hook reads of the Team — the member is found in it, so its failure is theirs. */
 type TeamState = Pick<TeamResult, 'members' | 'isPending' | 'failure'>;
+
+/**
+ * The member the drawer is open on. Only a Team that was read can say they are gone, and only a
+ * refusal has no "Try again": otherwise their drawer keeps them while the Team is read again.
+ */
+function useOpenMember(team: TeamState, membershipId: string | undefined) {
+  const listed = team.members.find((row) => row.membershipId === membershipId);
+  const teamRead = !(team.isPending || team.failure);
+  const refused = Boolean(team.failure && !team.failure.onRetry);
+  const member = useKeptRecord(membershipId, listed, refused || (teamRead && !listed));
+  return { member, teamRead };
+}
 
 /**
  * Which drawer the URL opens over the Team — the room's dialog routes render
@@ -101,12 +114,9 @@ export function useUsersDialogRoute(
   const isCreate = CREATE_PATH.test(pathname);
   const refused = isCreate && options.accessResolved && !options.canInvite;
   const membershipId = edit?.[1];
-  const member = membershipId
-    ? team.members.find((row) => row.membershipId === membershipId)
-    : undefined;
+  const { member, teamRead } = useOpenMember(team, membershipId);
   const closingHere = closing === pathname;
   const malformed = membershipId !== undefined && !PUBLIC_ID.test(membershipId);
-  const teamRead = !(team.isPending || team.failure);
   const missing =
     membershipId !== undefined && (malformed || teamRead) && !member && !closingHere;
 

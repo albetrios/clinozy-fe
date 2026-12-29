@@ -25,7 +25,7 @@ const booleanString = (defaultValue: 'true' | 'false') =>
 export const envSchemaBase = z.object({
   // --- Build-time (Vite / CI — not VITE_ prefixed) ---
   BUILD_I18N_MODE: z.enum(['single', 'multi']).optional().default('single'),
-  BUILD_I18N_LOCALE: z.string().min(1).optional().default('en-US'),
+  BUILD_I18N_LOCALE: z.string().min(1).optional().default('en-IN'),
   // The file store's origin, named in the build's CSP (plugins/csp-api-origin.ts) — never bundled.
   STORED_FILES_ORIGIN: z.string().optional(),
   // The collector the build's CSP reports to (plugins/csp-api-origin.ts) — never bundled.
@@ -117,7 +117,7 @@ export const envSchemaBase = z.object({
 export const envFieldDescriptions: Readonly<Record<string, string>> = {
   BUILD_I18N_MODE:
     'i18n build mode: single (inline one locale into JS) or multi (lazy JSON per locale).',
-  BUILD_I18N_LOCALE: 'Primary i18n build locale, BCP-47 (e.g. en-US).',
+  BUILD_I18N_LOCALE: 'Primary i18n build locale, BCP-47 (e.g. en-IN).',
   STORED_FILES_ORIGIN:
     "Origin of clinozy-be's file store, its S3 bucket (e.g. https://<bucket>.s3.<region>.amazonaws.com). Build-time CSP only: uploads go to it (connect-src) and stored images load from it (img-src). Required in production; empty elsewhere allows any https://*.amazonaws.com bucket.",
   VITE_APP_ENV:

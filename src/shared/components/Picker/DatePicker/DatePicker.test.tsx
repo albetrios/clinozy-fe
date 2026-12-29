@@ -2,8 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DATE_FORMAT_PREFERENCES } from '@/lib/i18n/intl-config.ts';
+import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 
 import { DatePicker, type DatePickerProps } from './DatePicker.tsx';
@@ -45,7 +47,7 @@ function Controlled({
   );
 }
 
-beforeEach(() => {});
+afterEach(() => useLocaleStore.setState(useLocaleStore.getInitialState(), true));
 
 describe('DatePicker', () => {
   it('opens on today, grouped Today / Coming up / month, at 32px with the date search', async () => {
@@ -102,6 +104,39 @@ describe('DatePicker', () => {
     await user.keyboard('{Enter}');
     await waitFor(() =>
       expect(screen.getByTestId('date-picker')).toHaveAccessibleName(/^Date · .*25/),
+    );
+  });
+
+  /** What typing `query` offers first, as its civil date. */
+  async function firstOffered(query: string) {
+    const { user, unmount } = renderWithClient(<Controlled />);
+    await user.click(screen.getByTestId('date-picker'));
+    await user.type(await screen.findByTestId('date-picker-search'), query);
+    const id = screen.getAllByRole('option')[0]?.dataset.testid;
+    unmount();
+    return id?.replace('date-picker-option-', '');
+  }
+
+  it.each(DATE_FORMAT_PREFERENCES)(
+    'reads 5/1 as 5 January in a new browser, with the date format %s',
+    async (dateFormat) => {
+      useLocaleStore.setState({ dateFormat });
+      for (const typed of ['5/1', '5 jan', '2027-01-05'])
+        expect(await firstOffered(typed), typed).toBe('2027-01-05');
+    },
+  );
+
+  it('reads 5/1 month first for a person who chose the United States', async () => {
+    useLocaleStore.getState().setFormatLocale('en-US');
+    expect(await firstOffered('5/1')).toBe('2026-05-01');
+  });
+
+  it('writes every day of the list in the chosen format', async () => {
+    useLocaleStore.setState({ dateFormat: 'iso' });
+    const { user } = renderWithClient(<Controlled />);
+    await user.click(screen.getByTestId('date-picker'));
+    expect(await screen.findByTestId('date-picker-option-2026-10-04')).toHaveTextContent(
+      'Tomorrow · Sun, 2026-10-04',
     );
   });
 

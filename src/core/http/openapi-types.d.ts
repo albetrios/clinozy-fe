@@ -334,6 +334,23 @@ export interface paths {
         patch: operations["patchAppBranchesBybranch_id"];
         trace?: never;
     };
+    "/api/v1/app/branches/{branch_id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get branch contact */
+        get: operations["getAppBranchesBybranch_idContact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/app/branches/{branch_id}/holidays": {
         parameters: {
             query?: never;
@@ -7426,6 +7443,42 @@ export interface operations {
             413: components["responses"]["ApiError"];
             415: components["responses"]["ApiError"];
             422: components["responses"]["ApiError"];
+            429: components["responses"]["ApiError"];
+            500: components["responses"]["ApiError"];
+        };
+    };
+    getAppBranchesBybranch_idContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: {
+                            gst_number?: string | null;
+                            id?: string;
+                            phone?: string;
+                        };
+                        meta?: {
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ApiError"];
+            401: components["responses"]["ApiError"];
+            403: components["responses"]["ApiError"];
+            404: components["responses"]["ApiError"];
             429: components["responses"]["ApiError"];
             500: components["responses"]["ApiError"];
         };
@@ -17922,6 +17975,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20234,6 +20288,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20309,6 +20364,7 @@ export interface operations {
                         /** @enum {string|null} */
                         body_part?: "face" | "scalp" | "hair" | "body" | "chest" | "back" | "underarm" | "legs" | "arms" | "other" | null;
                         body_part_text?: string | null;
+                        days?: number | null;
                         dose_afternoon?: number;
                         dose_morning?: number;
                         dose_night?: number;
@@ -20355,6 +20411,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20438,6 +20495,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20543,6 +20601,7 @@ export interface operations {
                         /** @enum {string|null} */
                         body_part?: "face" | "scalp" | "hair" | "body" | "chest" | "back" | "underarm" | "legs" | "arms" | "other" | null;
                         body_part_text?: string | null;
+                        days?: number | null;
                         dose_afternoon?: number;
                         dose_morning?: number;
                         dose_night?: number;
@@ -20589,6 +20648,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20675,6 +20735,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20761,6 +20822,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -23974,6 +24036,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -24028,6 +24091,7 @@ export interface operations {
                         /** @enum {string|null} */
                         body_part?: "face" | "scalp" | "hair" | "body" | "chest" | "back" | "underarm" | "legs" | "arms" | "other" | null;
                         body_part_text?: string | null;
+                        days?: number | null;
                         dose_afternoon?: number;
                         dose_morning?: number;
                         dose_night?: number;
@@ -24061,6 +24125,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -24121,6 +24186,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -24205,6 +24271,7 @@ export interface operations {
                         /** @enum {string|null} */
                         body_part?: "face" | "scalp" | "hair" | "body" | "chest" | "back" | "underarm" | "legs" | "arms" | "other" | null;
                         body_part_text?: string | null;
+                        days?: number | null;
                         dose_afternoon?: number;
                         dose_morning?: number;
                         dose_night?: number;
@@ -24238,6 +24305,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -24301,6 +24369,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -27527,6 +27596,7 @@ export interface operations {
                     note?: string;
                     /** @enum {string} */
                     outcome: "done" | "no_answer" | "doing_well" | "log_check_in" | "happy" | "unhappy";
+                    record_saved?: boolean;
                     result_text?: string;
                 };
             };
@@ -32193,7 +32263,7 @@ export interface operations {
                     /** Format: date-time */
                     muted_until?: string | null;
                     /** @enum {string} */
-                    notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "subscription.updated" | "webhook.delivery_failed";
+                    notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "lead.assigned" | "subscription.updated" | "webhook.delivery_failed";
                 };
             };
         };
@@ -34087,7 +34157,7 @@ export interface operations {
                         channel: "EMAIL" | "SMS" | "WEB_PUSH" | "IN_APP";
                         is_enabled: boolean;
                         /** @enum {string} */
-                        notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "subscription.updated" | "webhook.delivery_failed";
+                        notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "lead.assigned" | "subscription.updated" | "webhook.delivery_failed";
                     }[];
                 };
             };

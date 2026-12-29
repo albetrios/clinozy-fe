@@ -124,6 +124,7 @@ describe('useAppClock', () => {
     useLocaleStore.setState({
       locale: initial.locale,
       formatLocale: initial.formatLocale,
+      dateFormat: initial.dateFormat,
       hourCycle: initial.hourCycle,
       timeZone: initial.timeZone,
     });
@@ -164,6 +165,23 @@ describe('useAppClock', () => {
           plain(result.current.wallMoment(date, time)),
       };
     };
+
+    it('writes every date in the chosen format, and keeps the day words and a message’s date', () => {
+      useLocaleStore.setState({ formatLocale: 'en-IN', dateFormat: 'iso' });
+      const { result } = renderHook(() => useAppClock());
+      const clock = result.current;
+      const days = ['2026-09-24', '2025-09-24', '2026-10-05', '2026-10-06', '2026-10-04'];
+      expect(days.map((day) => plain(clock.day(day)))).toEqual([
+        '2026-09-24',
+        '2025-09-24',
+        'Today',
+        'Tomorrow',
+        'Yesterday',
+      ]);
+      expect(clock.day('2026-10-01')).toBe('Thu');
+      expect(clock.date('2026-09-24')).toBe('2026-09-24');
+      expect(clock.messageDate('2026-09-24')).toBe('24 Sept');
+    });
 
     it('reads today, yesterday, the weekday, the date and the year — 12-hour', () => {
       useLocaleStore.setState({

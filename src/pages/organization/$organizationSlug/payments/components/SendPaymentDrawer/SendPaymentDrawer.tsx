@@ -43,6 +43,7 @@ import {
   useEditingRecord,
 } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
+import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import {
@@ -593,6 +594,9 @@ function useSendBills(creating: boolean): SendBills | null {
   return failure ? { bills: null, failure } : null;
 }
 
+/** No bill to pay from, and nothing to say about it. */
+const NO_BILLS: SendBills = { bills: null, failure: null };
+
 /**
  * Send payment (KICKOFF §6.9; `payments.md:112–130, 212–224`; H:5126–5134) on clinozy-be
  * (`POST /app/payments`) and the shared record drawer, 680px, in steps whose sequence varies by
@@ -616,8 +620,11 @@ export function SendPaymentDrawer(props: SendPaymentDrawerProps) {
   const { openBranches, isPending } = useBranches();
   const { preferences } = usePreferences();
   const [today] = useState(() => appToday());
-  const bills = useSendBills(props.mode === 'create');
-  if (isPending || !bills) return null;
+  const read = useSendBills(props.mode === 'create');
+  const opened = useOpenedOnce(!isPending && read !== null, session);
+  if (!opened) return null;
+  // Read again behind the open form: no bills until they are back.
+  const bills = read ?? NO_BILLS;
 
   const wanted = props.mode === 'create' ? props.bill : undefined;
   // Opened to pay one bill: without the bills it would start as other spend.

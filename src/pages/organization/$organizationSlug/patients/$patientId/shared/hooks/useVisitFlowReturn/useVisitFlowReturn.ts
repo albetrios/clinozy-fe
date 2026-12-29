@@ -10,6 +10,7 @@ import {
 } from '@/shared/api/app/visits-contracts.ts';
 import { APP_SECTION_ROUTES } from '@/shared/app/app-home.ts';
 import { VISIT_REFERRER } from '@/shared/app/app-referrer.ts';
+import { isReadRefused, useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
 import { useTodayMoves } from '@/shared/hooks/useTodayFloor/index.ts';
 import { usePatientTreatments } from '@/shared/hooks/useTreatments/index.ts';
@@ -104,7 +105,13 @@ export function useVisitFlowReturn(): VisitFlowReturn {
   const inFlow = search.visit === 'open';
   const fromToday = search.from === VISIT_REFERRER;
   const open = useOpenVisit(inFlow ? patientId : '');
-  const visit = inFlow ? (open.data ?? null) : null;
+  // Read again while a record is being written (a changed role), the visit it is written at stays.
+  const visit =
+    useKeptRecord(
+      inFlow ? patientId : undefined,
+      open.data ?? undefined,
+      open.data === null || isReadRefused(open.error),
+    ) ?? null;
   const advanceAfter = useAdvanceAfter(patientId, visit);
 
   const backToFlow = useCallback(() => {
@@ -130,7 +137,7 @@ export function useVisitFlowReturn(): VisitFlowReturn {
   return {
     inFlow,
     visit,
-    ready: !(inFlow && open.isPending),
+    ready: visit !== null || !(inFlow && open.isPending),
     fromToday,
     backToFlow,
     leaveFlow,

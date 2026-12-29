@@ -420,7 +420,6 @@
     },
     "daysNote_one": "{{count}} Tag",
     "daysNote_other": "{{count}} Tage",
-    "dayWords": "Tag, Tage, Tagen",
     "save": {
       "create": "Rezept speichern",
       "edit": "Änderungen speichern",
@@ -428,6 +427,7 @@
       "visit": "Freigeben · drucken · an Apotheke senden",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Fügen Sie ein Medikament hinzu",
+      "lineRefused": "{{medicine}} · „{{field}}“ wurde nicht angenommen. Bitte ändern und erneut speichern.",
       "saved": "Rezept gespeichert",
       "savedNumber": "Rezept {{number}} gespeichert",
       "approve": "Speichern & freigeben",
@@ -443,6 +443,7 @@
       "approved": "Freigegeben"
     },
     "approvedNote": "Freigegeben · ein freigegebenes Rezept kann nicht geändert werden",
+    "rightLost": "Ihre Rolle erlaubt es Ihnen nicht mehr, Rezepte zu schreiben. Ihre Eingaben bleiben hier lesbar, können aber nicht gespeichert werden.",
     "pad": {
       "toggle": "Block",
       "toggleHint": "Mehrere Medikamente auf einmal schreiben oder einfügen",

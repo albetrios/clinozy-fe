@@ -42,7 +42,7 @@ describe('the cells both Offerings tables share', () => {
   it('shows when a record was last saved — no one is named (G10)', () => {
     const { container } = render(<UpdatedCell updatedAt="2026-09-24T09:20:00.000Z" />);
     // A week or more back: the date alone (the rooms' one time rule).
-    expect(screen.getByText(/Sep 24/)).toBeInTheDocument();
+    expect(screen.getByText(/24 Sept/)).toBeInTheDocument();
     expect(container.querySelector('[data-slot="avatar"]')).toBeNull();
   });
 

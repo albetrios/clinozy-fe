@@ -2,8 +2,10 @@ import { type ColumnDef, useTable } from '@tanstack/react-table';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { CHECKIN_FEEL_TONES, TONE_CLASSES } from '@/shared/app/app-tones.ts';
@@ -77,7 +79,7 @@ function treatmentFeedback(
         score: checkIn.score,
       }),
       tone: CHECKIN_FEEL_TONES[checkIn.feel],
-      title: t(keys.treatments.checkInOn, { date: formatDay(checkIn.date) }),
+      title: t(keys.treatments.checkInOn, { date: isolateText(formatDay(checkIn.date)) }),
     };
   }
   const days = CALL_IN_DAYS[treatment.aftercareCall];
@@ -99,8 +101,8 @@ function treatmentFeedback(
 function useTreatmentParts() {
   const { t } = useTranslation(PATIENT_TABLE_NS);
   const day = useTableDay();
-  return (treatment: TreatmentRecord) => {
-    const peek = treatmentDetailsPeek(treatmentFormOf(treatment), t, (date) => day(date));
+  return (treatment: TreatmentRecord, writeDay = (date: string) => day(date)) => {
+    const peek = treatmentDetailsPeek(treatmentFormOf(treatment), t, writeDay);
     const teethLabel = t(TREATMENT_KEYS.dental.teeth);
     const areas =
       treatment.template === 'dental'
@@ -229,7 +231,12 @@ function useTreatmentsColumns(): ColumnDef<DataTableFeatures, TreatmentRecord>[]
           {parts(row.original).details || '—'}
         </span>
       ),
-      meta: { track: 'minmax(200px,1.5fr)', defaultHidden: true },
+      meta: {
+        track: 'minmax(200px,1.5fr)',
+        defaultHidden: true,
+        // Its fields may name a day, which the file writes as it is kept.
+        exportValue: (original) => parts(rowOf(original), (date) => date).details || '—',
+      },
     },
     {
       id: 'feedback',
@@ -266,7 +273,10 @@ function useTreatmentsColumns(): ColumnDef<DataTableFeatures, TreatmentRecord>[]
           {clock.moment(row.original.performedAt)}
         </span>
       ),
-      meta: { track: '160px' },
+      meta: {
+        track: '160px',
+        exportValue: (original) => exportedMoment(rowOf(original).performedAt),
+      },
     },
   ];
 }

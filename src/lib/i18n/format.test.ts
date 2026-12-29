@@ -7,6 +7,12 @@ import {
   type LocaleFormatInput,
   zonedClockParts,
 } from '@/lib/i18n/format.ts';
+import {
+  DATE_FORMAT_PREFERENCES,
+  dateFormatOptions,
+  FORMAT_LOCALE_TAGS,
+} from '@/lib/i18n/intl-config.ts';
+import { withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
 
 /** Build a full prefs object; formatting keys off `formatLocale` (region). */
 function prefs(overrides: Partial<LocaleFormatInput> = {}): LocaleFormatInput {
@@ -36,7 +42,7 @@ describe('formatDateValue', () => {
 
   it('formats date-only and time-only parts', () => {
     const dateOnly = formatDateValue(sample, prefs({ dateFormat: 'date' }));
-    const timeOnly = formatDateValue(sample, prefs({ dateFormat: 'time' }));
+    const timeOnly = formatDateValue(sample, prefs(), dateFormatOptions('time'));
     expect(dateOnly).toMatch(/\d/);
     expect(timeOnly).toMatch(/\d/);
     expect(dateOnly).not.toContain(':');
@@ -45,11 +51,13 @@ describe('formatDateValue', () => {
   it('overrides display timezone when an IANA zone is selected', () => {
     const tokyo = formatDateValue(
       sample,
-      prefs({ dateFormat: 'time', hourCycle: 'h23', timeZone: 'Asia/Tokyo' }),
+      prefs({ timeZone: 'Asia/Tokyo' }),
+      dateFormatOptions('time', 'h23'),
     );
     const nyc = formatDateValue(
       sample,
-      prefs({ dateFormat: 'time', hourCycle: 'h23', timeZone: 'America/New_York' }),
+      prefs({ timeZone: 'America/New_York' }),
+      dateFormatOptions('time', 'h23'),
     );
     expect(tokyo).toMatch(/\d/);
     expect(nyc).toMatch(/\d/);
@@ -99,13 +107,14 @@ describe('formatDateValue', () => {
     const instant = new Date(2026, 5, 18, 3, 0, 0);
     const withCivil = formatDateValue(
       instant,
-      prefs({ dateFormat: 'time', hourCycle: 'h23', timeZone: 'UTC' }),
-      undefined,
+      prefs({ timeZone: 'UTC' }),
+      dateFormatOptions('time', 'h23'),
       { civilDay: true },
     );
     const absolute = formatDateValue(
       instant,
-      prefs({ dateFormat: 'time', hourCycle: 'h23', timeZone: 'UTC' }),
+      prefs({ timeZone: 'UTC' }),
+      dateFormatOptions('time', 'h23'),
     );
     // Civil noon UTC → 12:00; absolute 03:00 local may differ once TZ applied.
     expect(withCivil).not.toBe(absolute);
@@ -171,6 +180,112 @@ describe('formatDateValue', () => {
         }),
       ),
     ).toMatch(/\d/);
+  });
+});
+
+describe('formatDateValue — a chosen date format', () => {
+  const sample = '2026-06-25T14:30:45.000Z';
+  const day: Intl.DateTimeFormatOptions = {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  };
+  const chosen = (
+    overrides: Partial<LocaleFormatInput>,
+    options?: Intl.DateTimeFormatOptions,
+  ) =>
+    formatDateValue(
+      sample,
+      prefs({ formatLocale: 'en-IN', timeZone: 'UTC', hourCycle: 'h23', ...overrides }),
+      options,
+    );
+
+  it('writes a page’s full date in the chosen format, and leaves auto as the page wrote it', () => {
+    const written = DATE_FORMAT_PREFERENCES.map((dateFormat) => [
+      dateFormat,
+      chosen({ dateFormat }, day),
+    ]);
+    expect(Object.fromEntries(written)).toEqual({
+      auto: '25 Jun 2026',
+      short: '25/06/26',
+      medium: '25 Jun 2026',
+      long: '25 June 2026',
+      date: '25/06/2026',
+      iso: '2026-06-25',
+    });
+    expect(chosen({ dateFormat: 'iso' }, { dateStyle: 'medium' })).toBe('2026-06-25');
+  });
+
+  it('writes a different date and time for every offered format', () => {
+    const written = DATE_FORMAT_PREFERENCES.map((dateFormat) => chosen({ dateFormat }));
+    expect(new Set(written).size).toBe(DATE_FORMAT_PREFERENCES.length);
+    expect(chosen({ dateFormat: 'iso' })).toBe('2026-06-25, 14:30');
+    expect(chosen({ dateFormat: 'iso', hourCycle: 'h12' })).toMatch(
+      /^2026-06-25, 0?2:30\spm$/,
+    );
+  });
+
+  it('is year-month-day with the digits 0-9 in every region we offer', () => {
+    for (const { id } of FORMAT_LOCALE_TAGS)
+      expect(chosen({ dateFormat: 'iso', formatLocale: id }, day), id).toBe('2026-06-25');
+  });
+
+  it('keeps the weekday and the time a page asks for, where the region puts them', () => {
+    const iso = (formatLocale: LocaleFormatInput['formatLocale'], time = false) =>
+      chosen(
+        { dateFormat: 'iso', formatLocale },
+        {
+          weekday: 'long',
+          ...day,
+          ...(time ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
+        },
+      );
+    expect(iso('en-IN')).toBe('Thursday, 2026-06-25');
+    expect(iso('en-IN', true)).toBe('Thursday, 2026-06-25, 14:30');
+    expect(iso('ko-KR')).toBe('2026-06-25 목요일');
+    expect(iso('zh-CN')).toBe('2026-06-25星期四');
+    expect(
+      chosen(
+        { dateFormat: 'iso' },
+        { dateStyle: 'full', timeStyle: 'short', hour12: false },
+      ),
+    ).toBe('Thursday, 2026-06-25, 14:30');
+  });
+
+  it('isolates an ISO date that follows an Arabic weekday, so it never reads 25-06-2026', () => {
+    const text = chosen(
+      { dateFormat: 'iso', formatLocale: 'ar-SA' },
+      { weekday: 'long', ...day },
+    );
+    expect(text).toContain('\u20662026-06-25\u2069');
+    expect(withoutBidiMarks(text)).toBe('الخميس، 2026-06-25');
+  });
+
+  it('leaves a day and month, a month and year, a weekday and a time as the page asks', () => {
+    const shapes: Intl.DateTimeFormatOptions[] = [
+      { day: 'numeric', month: 'short' },
+      { month: 'long', year: 'numeric' },
+      { weekday: 'short' },
+      { month: 'long' },
+      dateFormatOptions('time', 'h23'),
+    ];
+    for (const shape of shapes)
+      for (const dateFormat of DATE_FORMAT_PREFERENCES)
+        expect(chosen({ dateFormat }, shape)).toBe(chosen({ dateFormat: 'auto' }, shape));
+  });
+
+  it('reads the day in the display time zone, and a civil day as it is', () => {
+    const late = '2026-06-25T20:00:00.000Z';
+    const iso = prefs({ dateFormat: 'iso', timeZone: 'Asia/Kolkata' });
+    expect(formatDateValue(late, iso, day)).toBe('2026-06-26');
+    expect(
+      formatDateValue(
+        new Date(2026, 5, 25),
+        prefs({ dateFormat: 'iso', timeZone: 'Pacific/Auckland' }),
+        day,
+        { civilDay: true },
+      ),
+    ).toBe('2026-06-25');
   });
 });
 

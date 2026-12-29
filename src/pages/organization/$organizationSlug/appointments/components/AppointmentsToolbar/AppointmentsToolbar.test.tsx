@@ -92,7 +92,7 @@ describe('AppointmentsToolbar (KICKOFF §6.4 Toolbar)', () => {
     const user = userEvent.setup();
     const { router } = renderToolbar('day', `${APPOINTMENTS_PAGE}?view=day`);
     expect(await screen.findByTestId('appointments-period-label')).toHaveTextContent(
-      'Sat, Oct 3, 2026',
+      'Sat, 3 Oct, 2026',
     );
     expect(screen.getByTestId('appointments-today')).toHaveAttribute(
       'aria-pressed',
@@ -111,7 +111,7 @@ describe('AppointmentsToolbar (KICKOFF §6.4 Toolbar)', () => {
       `${APPOINTMENTS_PAGE}?view=week&date=2026-10-14`,
     );
     expect(await screen.findByTestId('appointments-period-label')).toHaveTextContent(
-      'Oct 11 – Oct 17',
+      '11 Oct – 17 Oct',
     );
     expect(screen.getByTestId('appointments-today')).toHaveTextContent('This week');
     expect(screen.getByTestId('appointments-today')).toHaveAttribute(

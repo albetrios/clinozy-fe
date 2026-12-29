@@ -192,7 +192,8 @@ Implemented chain for `/organization/acme/…` (shell guards on `$organizationSl
    standardized error mapping turns API 404/403 into the NotFound/Unauthorized islands.
    One fetch, no guard-then-fetch waterfall. A 403 that questions the access itself
    (`missing_permission`, `not_a_member`) also makes the tab re-read me/context and the membership
-   list; when the access changed, that clinic's cache is dropped and the guards run again. A role
+   list; when the access changed, the guards run again and that clinic's cache is dropped (an ended
+   membership) or confirmed by a fresh read, open forms staying (a changed role). A role
    changed elsewhere without a 403 is followed too: a visible tab reads me/context each minute
    (`shared/tenancy/organization-access.ts`).
 

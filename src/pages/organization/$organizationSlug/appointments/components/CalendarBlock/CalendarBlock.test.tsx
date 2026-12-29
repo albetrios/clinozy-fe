@@ -84,7 +84,7 @@ describe('CalendarBlock (KICKOFF §6.4 Blocks; H:2063)', () => {
     expect(block().className).toContain('flex-wrap');
     expect(block()).toHaveTextContent('Riya Mehta');
     // The time is an isolated token; the name reads in its own direction.
-    expect(block()).toHaveTextContent(`${fsi('10:30 AM')} · 60m`);
+    expect(block()).toHaveTextContent(`${fsi('10:30 am')} · 60m`);
     expect(within(block()).getByText('Riya Mehta')).toHaveAttribute('dir', 'auto');
     expect(block()).toHaveTextContent(appointment.serviceLabel);
     expect(block()).toHaveTextContent('Scheduled');

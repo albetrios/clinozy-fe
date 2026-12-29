@@ -1,6 +1,7 @@
 import { type ColumnDef, useTable } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import { OFFER_STATE_TONES, TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
   type DataTableFeatures,
@@ -98,6 +99,11 @@ function useOfferColumns(
       meta: {
         track: 'minmax(170px,1fr)',
         foldValue: (original) => text.valid(rowOf(original)),
+        // The days alone: "Now" is only true on the day the file was made.
+        exportValue: (original) => {
+          const { startsOn, endsOn } = rowOf(original);
+          return startsOn || endsOn ? `${startsOn ?? ''} – ${endsOn ?? ''}`.trim() : null;
+        },
       },
     },
     {
@@ -122,7 +128,12 @@ function useOfferColumns(
       accessorKey: 'updatedAt',
       header: t(K.updated),
       cell: ({ row }) => <UpdatedCell updatedAt={row.original.updatedAt} />,
-      meta: { track: 'minmax(140px,.9fr)', defaultHidden: true, foldValue: () => null },
+      meta: {
+        track: 'minmax(140px,.9fr)',
+        defaultHidden: true,
+        foldValue: () => null,
+        exportValue: (original) => exportedMoment(rowOf(original).updatedAt),
+      },
     },
   ];
 }
