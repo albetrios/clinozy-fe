@@ -1,3 +1,4 @@
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -71,7 +72,11 @@ export function useBranchesDialogRoute(
   }, [navigate, organizationSlug, pathname]);
 
   const isCreate = CREATE_PATH.test(pathname);
-  const refused = isCreate && options.accessResolved && !options.canCreate;
+  const refused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: options.accessResolved ? options.canCreate : undefined,
+    close,
+  });
   const branchId = edit?.[1];
   const listed = list.rows.find((candidate) => candidate.branch.id === branchId);
   // Only a list that was read can say the branch is gone; read again, its drawer keeps it.
@@ -87,19 +92,16 @@ export function useBranchesDialogRoute(
 
   const reportedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!(refused || missing) || reportedFor.current === pathname) return;
+    if (!missing || reportedFor.current === pathname) return;
     reportedFor.current = pathname;
-    if (refused) notify.info(t(ERRORS_KEYS.api.http403, { ns: ERRORS_NS }));
-    else {
-      notify.info(
-        t(ERRORS_KEYS.route.recordNotFound, {
-          ns: ERRORS_NS,
-          record: t(BRANCHES_KEYS.record, { ns: BRANCHES_NS }),
-        }),
-      );
-    }
+    notify.info(
+      t(ERRORS_KEYS.route.recordNotFound, {
+        ns: ERRORS_NS,
+        record: t(BRANCHES_KEYS.record, { ns: BRANCHES_NS }),
+      }),
+    );
     close();
-  }, [refused, missing, pathname, close, t]);
+  }, [missing, pathname, close, t]);
 
   return {
     dialog: branchesDialog({ closingHere, isCreate, refused, branchId, missing, row }),

@@ -1,3 +1,4 @@
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -112,7 +113,11 @@ export function useUsersDialogRoute(
   }, [navigate, organizationSlug, from, role, pathname]);
 
   const isCreate = CREATE_PATH.test(pathname);
-  const refused = isCreate && options.accessResolved && !options.canInvite;
+  const refused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: options.accessResolved ? options.canInvite : undefined,
+    close,
+  });
   const membershipId = edit?.[1];
   const { member, teamRead } = useOpenMember(team, membershipId);
   const closingHere = closing === pathname;
@@ -122,19 +127,16 @@ export function useUsersDialogRoute(
 
   const reportedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!(refused || missing) || reportedFor.current === pathname) return;
+    if (!missing || reportedFor.current === pathname) return;
     reportedFor.current = pathname;
-    if (refused) notify.info(t(ERRORS_KEYS.api.http403, { ns: ERRORS_NS }));
-    else {
-      notify.info(
-        t(ERRORS_KEYS.route.recordNotFound, {
-          ns: ERRORS_NS,
-          record: t(USERS_KEYS.record, { ns: USERS_NS }),
-        }),
-      );
-    }
+    notify.info(
+      t(ERRORS_KEYS.route.recordNotFound, {
+        ns: ERRORS_NS,
+        record: t(USERS_KEYS.record, { ns: USERS_NS }),
+      }),
+    );
     close();
-  }, [refused, missing, pathname, close, t]);
+  }, [missing, pathname, close, t]);
 
   return {
     dialog: usersDialog({

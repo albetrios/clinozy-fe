@@ -1,16 +1,13 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useLocation, useParams } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import type { AppAction } from '@/shared/api/app/access-contracts.ts';
 import type { Section } from '@/shared/api/app/app-schema.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 
 /**
  * The dialog a room tab's URL opens over its list (KICKOFF §4, D24):
@@ -92,22 +89,6 @@ function recordRouteOf<T, TPrefill>(
 }
 
 /**
- * A create or tab action the member may not open: the permission toast, once
- * per link — a re-render with a new `close` never toasts again — and back to
- * the list.
- */
-function useRefusal(refused: boolean, pathname: string, close: () => void) {
-  const { t } = useTranslation(ERRORS_NS);
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!refused || refusedFor.current === pathname) return;
-    refusedFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403));
-    close();
-  }, [refused, pathname, close, t]);
-}
-
-/**
  * Which drawer a room tab's URL opens — its dialog routes render nothing, so
  * the tab page reads them here (KICKOFF §6.7–§6.8 Routes). A member without
  * the create access who follows a create link lands back on the list with the
@@ -155,11 +136,13 @@ export function useRoomDialogRoute<T, TPrefill>({
     onMissing: close,
   });
   const listRoute = id === undefined ? listRouteOf(pathname, tabActions) : null;
-  const refused =
-    listRoute !== null &&
-    access.isResolved &&
-    !createActions.every((action) => access.can(section, action));
-  useRefusal(refused, pathname, close);
+  const refused = useCreateRefusal({
+    path: listRoute ? pathname : null,
+    allowed: access.isResolved
+      ? createActions.every((action) => access.can(section, action))
+      : undefined,
+    close,
+  });
 
   if (id !== undefined) {
     return { dialog: recordRouteOf<T, TPrefill>(pathname, id, drawer), close };

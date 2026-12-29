@@ -387,7 +387,10 @@ of its dialog routes through `useRoomDialogRoute` (`shared/hooks/useRoomDialogRo
 a create with its prefill — read from the same location as the path, so the drawer's
 opening render already has it — a tab's own action route (Stock check's
 `items/check`), or a record route; a create or an action the member's access does
-not allow goes back to the list with the permission toast. A drawer opened
+not allow goes back to the list with the permission toast. Every room refuses through
+`useCreateRefusal` (`shared/hooks/useCreateRefusal/`): a member who loses the right with the
+form already open keeps it, with everything typed there, and is told that it can no longer be
+saved. A drawer opened
 from another room keeps that room behind it through a `from` search param that
 must match the allow-list in `shared/app/app-referrer.ts`; anything else
 falls back to the drawer's own parent.

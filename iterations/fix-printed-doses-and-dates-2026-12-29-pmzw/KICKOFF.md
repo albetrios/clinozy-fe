@@ -61,9 +61,9 @@ the tests the change reaches; the bugs' own steps in the browser against the run
 
 | #   | Work item                                 | Kind       | Depends on          | Skill/driver                                 | Acceptance      | Assignee | Status |
 | --- | ----------------------------------------- | ---------- | ------------------- | -------------------------------------------- | --------------- | -------- | ------ |
-| P-1 | Papers, region, date format (41, 47, 49)  | structural | —                   | fe-locale-formatting, fe-locale-preferences  | A-1, A-7, A-9   | Claude   | open   |
-| P-2 | A lost right keeps the form (45)          | structural | —                   | fe-resilient-interactions                    | A-5             | Claude   | open   |
-| P-3 | Dates in exported files (42)              | structural | P-2                 | fe-test-generation                           | A-2             | Claude   | open   |
-| P-4 | Prescription lines (43, 48, 50)           | structural | the server's days   | fe-http-forms-errors, fe-i18n-constants      | A-3, A-8, A-10  | Claude   | open   |
-| P-5 | The footer and the lead's notice (44, 46) | structural | the server's routes | fe-i18n-constants                            | A-4, A-6        | Claude   | open   |
-| P-6 | Live replay, reviews, docs, gates, close  | gate       | P-1 – P-5           | fe-before-commit-guard, fe-kickoff-iteration | every criterion | Claude   | open   |
+| P-1 | Papers, region, date format (41, 47, 49)  | structural | —                   | fe-locale-formatting, fe-locale-preferences  | A-1, A-7, A-9   | Claude   | done   |
+| P-2 | A lost right keeps the form (45)          | structural | —                   | fe-resilient-interactions                    | A-5             | Claude   | done   |
+| P-3 | Dates in exported files (42)              | structural | P-2                 | fe-test-generation                           | A-2             | Claude   | done   |
+| P-4 | Prescription lines (43, 48, 50)           | structural | the server's days   | fe-http-forms-errors, fe-i18n-constants      | A-3, A-8, A-10  | Claude   | done   |
+| P-5 | The footer and the lead's notice (44, 46) | structural | the server's routes | fe-i18n-constants                            | A-4, A-6        | Claude   | done   |
+| P-6 | Live replay, reviews, docs, gates, close  | gate       | P-1 – P-5           | fe-before-commit-guard, fe-kickoff-iteration | every criterion | Claude   | done   |

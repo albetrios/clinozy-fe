@@ -38,7 +38,7 @@ import {
 } from '../shared/components/PatientSectionTable/index.ts';
 import { useDefaultStaff } from '../shared/components/PatientStaffPicker/index.ts';
 import { usePatientRecordRoute } from '../shared/hooks/usePatientRecordRoute/index.ts';
-import { useRightLostNotice } from '../shared/hooks/useRightLostNotice/index.ts';
+import { useRightLostNotice } from '@/shared/hooks/useRightLostNotice/index.ts';
 import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import {
   useVisitFlowReturn,

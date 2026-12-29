@@ -1,13 +1,11 @@
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import type { QueryKey } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useCallback } from 'react';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 
 /** The sections whose records open as URL-driven dialogs over them (`S:35–43`). */
 export type PatientRecordSection = 'prescriptions' | 'treatments' | 'reports';
@@ -40,20 +38,6 @@ export interface PatientRecordRouteOptions<T> {
 }
 
 /**
- * Whether the create link at `path` (null elsewhere) is refused: the member may not create — and
- * could not when it opened. Losing the right later keeps the form, and what was typed.
- */
-function useCreateRefused(path: string | null, canCreate: boolean | undefined): boolean {
-  const [openedAt, setOpenedAt] = useState<string | null>(null);
-  if (path === null) {
-    if (openedAt !== null) setOpenedAt(null);
-    return false;
-  }
-  if (canCreate && openedAt !== path) setOpenedAt(path);
-  return canCreate === false && openedAt !== path;
-}
-
-/**
  * Which dialog a patient-file section's URL opens over it (KICKOFF §4, D24;
  * `S:35–43`) — the dialog routes render nothing, so the section reads them
  * here: `<section>/create`, `<section>/$id` (a viewer), `<section>/$id/edit`.
@@ -76,7 +60,6 @@ export function usePatientRecordRoute<T>({
   const { organizationSlug = '', patientId = '' } = useParams({ strict: false });
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
-  const { t } = useTranslation(ERRORS_NS);
 
   const close = useCallback(() => {
     void navigate({
@@ -100,14 +83,13 @@ export function usePatientRecordRoute<T>({
   if (isCreate) mode = 'create';
   else if (id !== undefined && record.isOpen) mode = isEdit ? 'edit' : 'view';
 
-  const refused = useCreateRefused(isCreate ? pathname : null, canCreate);
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!refused || refusedFor.current === pathname) return;
-    refusedFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403));
-    close();
-  }, [refused, pathname, close, t]);
+  const refused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: canCreate,
+    close,
+    // Each section's own drawer says it, view only.
+    saysLost: false,
+  });
 
   return {
     mode: refused ? 'none' : mode,
