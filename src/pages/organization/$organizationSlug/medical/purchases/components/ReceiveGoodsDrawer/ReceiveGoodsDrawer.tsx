@@ -1,9 +1,10 @@
-import { type ReactNode, useEffect } from 'react';
-import { useController, useForm, type UseFormReturn, useWatch } from 'react-hook-form';
+import type { ReactNode } from 'react';
+import { useController, type UseFormReturn, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
+import { GST_PERCENT_VALUES } from '@/shared/api/app/offerings-contracts.ts';
 import { SECTION_TONES, TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
   DrawerField,
@@ -20,13 +21,13 @@ import {
   type ItemsColumn,
   ItemsField,
   ItemsNumberCell,
+  ItemsPickerCell,
   ItemsReadCell,
   type ItemsRowContext,
   ItemsTextCell,
 } from '@/shared/forms/ItemsField/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
-import { useMedicineCatalogue } from '@/shared/hooks/useMedicines/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { Check, X } from '@/shared/icons/index.ts';
@@ -46,14 +47,14 @@ import {
   useMedicineOptions,
 } from '../PurchaseOrderDrawer/order-medicine.ts';
 import { OrderMedicineCell } from '../PurchaseOrderDrawer/OrderMedicineCell.tsx';
-import { ORDER_NOTE_MAX } from '../PurchaseOrderDrawer/purchase-order-form.ts';
+import { lineAtGst, ORDER_NOTE_MAX } from '../PurchaseOrderDrawer/purchase-order-form.ts';
 import {
   anyArrived,
   emptyUnexpectedLine,
   expiryProblems,
-  medicineMrpPrefills,
+  orderGstInclusive,
   overOrderedLines,
-  receiveFormOf,
+  pickedMedicineOf,
   type ReceiveFormValues,
   receiveInputOf,
   receiveLineCount,
@@ -61,9 +62,13 @@ import {
   receiveTotal,
   unexpectedProblems,
 } from './receive-form.ts';
+import { useReceiveForm } from './use-receive-form.ts';
 
 const K = MEDICAL_DRAWER_KEYS.receive;
 const F = MEDICAL_DRAWER_KEYS.purchaseOrder.fields;
+
+/** The failed save's toast, and the failed Reload's: one takes the other's place. */
+const TOAST_ID = 'receive-goods-save-failed';
 
 /** Item rows: 840px (`medical.md:334`). */
 const CONTENT_PROFILE = { fieldCount: 1, hasItems: true } as const;
@@ -149,16 +154,80 @@ interface ColumnsContext {
   readOnly: boolean;
   order: PurchaseOrderRow;
   openChild?: OpenMedicalChild;
-  /** An unexpected line is in the table: the Rate column joins it. */
+  /** An unexpected line is in the table: the Rate and GST columns join it. */
   priced: boolean;
+}
+
+type LineColumn = ItemsColumn<ReceiveFormValues, 'lines'>;
+
+/**
+ * The columns' tracks. Beside Rate and GST the others give up width, so the medicine's name keeps
+ * its room in the 840px drawer.
+ */
+const TRACKS = {
+  plain: { arrived: '64px', count: '56px', mrp: '90px', batch: '120px', expiry: '90px' },
+  priced: { arrived: '56px', count: '48px', mrp: '76px', batch: '84px', expiry: '62px' },
+} as const;
+
+/**
+ * The GST column: an unexpected line picks its rate as the purchase order's rows do, an ordered one
+ * reads the order's — "18%" inside the rate, "18% extra" on top of it, each line by its own. A new
+ * rate keeps the pack's cost while the line's price is still the one filled in.
+ */
+function useGstColumn(
+  form: UseFormReturn<ReceiveFormValues>,
+  order: PurchaseOrderRow,
+  locked: (row: LineContext) => boolean,
+): LineColumn {
+  const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  const isAllInside = order.lines.every((line) => line.gstInclusive);
+  const words = (value: string | number, inside: boolean) =>
+    t(inside ? F.gstRate : MEDICAL_DRAWER_KEYS.orderView.gstOnTopRate, { value });
+  const optionsOf = (inside: boolean) =>
+    GST_PERCENT_VALUES.map((value) => ({
+      key: String(value),
+      label: words(value, inside),
+      // No dot: the cell has room for "18% extra" only without one
+      leading: { kind: 'none' as const },
+    }));
+  return {
+    id: 'gst',
+    header: t(F.gst),
+    track: isAllInside ? '84px' : '108px',
+    cell: (row) => (
+      <PhoneCaption label={row.label}>
+        {row.row.unexpected ? (
+          <ItemsPickerCell<ReceiveFormValues>
+            {...row.bind('gst')}
+            options={optionsOf(row.row.gstInclusive)}
+            placeholder={t(F.gst)}
+            disabled={locked(row)}
+            onPick={(option) => {
+              if (!option) return;
+              const line = `lines.${row.index}` as const;
+              const refitted = lineAtGst(row.row, option.key, row.row.gstInclusive);
+              form.setValue(`${line}.rate`, refitted.rate, { shouldDirty: true });
+              form.setValue(`${line}.suggested`, refitted.suggested);
+            }}
+          />
+        ) : (
+          <ItemsReadCell>
+            <span data-testid={`${row.testId}-ordered`}>
+              {words(row.row.gst, row.row.gstInclusive)}
+            </span>
+          </ItemsReadCell>
+        )}
+      </PhoneCaption>
+    ),
+  };
 }
 
 /**
  * Arrived · Medicine · Qty · Free · Batch · Expiry (`medical.md:271–275`;
  * H:5388). An ordered line reads its medicine, counts and rate from the
  * order; an unexpected line picks its medicine (the purchase order's picker,
- * "New medicine" included) and types its counts and rate — the Rate column
- * shows while one is in the table, read-only on the ordered lines.
+ * "New medicine" included) and types its counts, rate and GST — the Rate and
+ * GST columns show while one is in the table, read-only on the ordered lines.
  */
 function useColumns({
   form,
@@ -166,10 +235,16 @@ function useColumns({
   order,
   openChild,
   priced,
-}: ColumnsContext): ItemsColumn<ReceiveFormValues, 'lines'>[] {
+}: ColumnsContext): LineColumn[] {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const formatPaise = usePaiseFormat();
-  const options = useMedicineOptions(order.supplier.id, order.supplier.name);
+  const gstInclusive = orderGstInclusive(order);
+  const options = useMedicineOptions(
+    order.supplier.id,
+    order.supplier.name,
+    gstInclusive,
+  );
+  const tracks = priced ? TRACKS.priced : TRACKS.plain;
   // A line that did not come takes no batch, expiry or figures.
   const locked = (row: LineContext) => readOnly || !row.row.arrived;
   // An unexpected line types its counts; an ordered one the packs that came, the ordered ones
@@ -188,10 +263,11 @@ function useColumns({
       </PhoneCaption>
     );
   };
-  const rate: ItemsColumn<ReceiveFormValues, 'lines'> = {
+  const gst = useGstColumn(form, order, locked);
+  const rate: LineColumn = {
     id: 'rate',
     header: t(F.rate),
-    track: '90px',
+    track: '76px',
     align: 'end',
     cell: (row) =>
       row.row.unexpected ? (
@@ -212,7 +288,7 @@ function useColumns({
     {
       id: 'arrived',
       header: t(K.arrived),
-      track: '64px',
+      track: tracks.arrived,
       cell: (row) => (
         <ArrivedCell
           form={form}
@@ -232,14 +308,21 @@ function useColumns({
             binding={row.bind('medicineId')}
             options={options}
             supplierId={order.supplier.id}
+            gstInclusive={gstInclusive}
             openChild={openChild}
             disabled={locked(row)}
             onMedicine={(medicine) => {
               const line = `lines.${row.index}` as const;
-              form.setValue(`${line}.medicineId`, medicine.id, { shouldDirty: true });
-              form.setValue(`${line}.name`, medicine.name);
-              form.setValue(`${line}.rate`, medicine.rate, { shouldDirty: true });
-              form.setValue(`${line}.mrp`, medicine.mrp, { shouldDirty: true });
+              const picked = pickedMedicineOf(medicine, form.getValues());
+              form.setValue(`${line}.medicineId`, picked.medicineId, {
+                shouldDirty: true,
+              });
+              form.setValue(`${line}.name`, picked.name);
+              form.setValue(`${line}.rate`, picked.rate, { shouldDirty: true });
+              form.setValue(`${line}.mrp`, picked.mrp, { shouldDirty: true });
+              form.setValue(`${line}.gst`, picked.gst, { shouldDirty: true });
+              form.setValue(`${line}.gstInclusive`, picked.gstInclusive);
+              form.setValue(`${line}.suggested`, picked.suggested);
             }}
           />
         ) : (
@@ -256,14 +339,26 @@ function useColumns({
           </div>
         ),
     },
-    { id: 'qty', header: t(K.qty), track: '56px', align: 'end', cell: count('qty') },
-    { id: 'free', header: t(K.free), track: '56px', align: 'end', cell: count('free') },
-    ...(priced ? [rate] : []),
+    {
+      id: 'qty',
+      header: t(K.qty),
+      track: tracks.count,
+      align: 'end',
+      cell: count('qty'),
+    },
+    {
+      id: 'free',
+      header: t(K.free),
+      track: tracks.count,
+      align: 'end',
+      cell: count('free'),
+    },
+    ...(priced ? [rate, gst] : []),
     {
       // The MRP printed on the packs — the batch they go into takes it (D8)
       id: 'mrp',
       header: t(K.mrp),
-      track: '90px',
+      track: tracks.mrp,
       align: 'end',
       cell: (row) => (
         <ItemsNumberCell
@@ -277,7 +372,7 @@ function useColumns({
     {
       id: 'batch',
       header: t(K.batch),
-      track: '120px',
+      track: tracks.batch,
       cell: (row) => (
         <ItemsTextCell
           {...row.bind('batchNo')}
@@ -290,7 +385,7 @@ function useColumns({
     {
       id: 'expiry',
       header: t(K.expiry),
-      track: '90px',
+      track: tracks.expiry,
       cell: (row) => (
         <ItemsTextCell
           {...row.bind('expiry')}
@@ -308,11 +403,11 @@ function useColumns({
  * "Enter the expiry", one not "MM/YY" with "Enter the expiry as MM/YY"
  * (AMBER: the prototype invents "12/27"); then an unexpected line's count
  * ("Enter a quantity") and rate ("Enter the rate for Epriva Tab", as the
- * purchase order asks); nothing ticked says "Tick what arrived".
+ * purchase order asks); nothing ticked says "Tick what arrived". An order
+ * changed since it was read is refused, and the toast offers "Reload".
  */
 function useReceiveSave(
-  form: UseFormReturn<ReceiveFormValues>,
-  order: PurchaseOrderRow,
+  { form, order, reload, noteRefusal }: ReturnType<typeof useReceiveForm>,
   onClose: () => void,
 ) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
@@ -324,7 +419,7 @@ function useReceiveSave(
   return useDrawerSave<ReceiveFormValues, PurchaseOrderRow>({
     form,
     fieldOrder: ['lines'],
-    toastId: 'receive-goods-save-failed',
+    toastId: TOAST_ID,
     check: (current) => {
       form.clearErrors('lines');
       if (!anyArrived(current.lines)) return { fields: [], message: t(K.tickArrived) };
@@ -360,17 +455,27 @@ function useReceiveSave(
     },
     // One section: every field is in view.
     onField: () => undefined,
-    write: () =>
-      receive.mutateAsync({ id: order.id, input: receiveInputOf(form.getValues()) }),
+    onStale: reload,
+    write: async () => {
+      try {
+        return await receive.mutateAsync({
+          id: order.id,
+          input: receiveInputOf(form.getValues(), order.updatedAt),
+        });
+      } catch (error) {
+        noteRefusal(error);
+        throw error;
+      }
+    },
     onDone: () => onClose(),
   });
 }
 
-/** One opening of the drawer on an Ordered order. */
+/** One opening of the drawer on an Ordered order: it keeps the order it opened on until "Reload". */
 function ReceiveSession({
   open,
   onClose,
-  order,
+  order: opened,
   openChild,
   testId,
 }: Omit<ReceiveGoodsDrawerProps, 'order' | 'testId'> & {
@@ -380,22 +485,10 @@ function ReceiveSession({
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const formatPaise = usePaiseFormat();
   const { readOnly } = useMedicalDrawerAccess(true);
-  const form = useForm<ReceiveFormValues>({ defaultValues: receiveFormOf(order) });
+  const session = useReceiveForm(opened, TOAST_ID);
+  const { form, order } = session;
   const lines = useWatch({ control: form.control, name: 'lines' });
-  const catalogue = useMedicineCatalogue().data;
-  // An ordered line without an MRP starts at its medicine's once the catalogue is read (F5);
-  // a cell the user already touched keeps what they typed.
-  useEffect(() => {
-    if (!catalogue) return;
-    const mrps = new Map(catalogue.map((medicine) => [medicine.id, medicine.mrp]));
-    const prefills = medicineMrpPrefills(form.getValues('lines'), (id) => mrps.get(id));
-    for (const { index, mrp } of prefills) {
-      if (!form.getFieldState(`lines.${index}.mrp`).isDirty) {
-        form.setValue(`lines.${index}.mrp`, mrp);
-      }
-    }
-  }, [catalogue, form]);
-  const { saveState, save } = useReceiveSave(form, order, onClose);
+  const { saveState, save } = useReceiveSave(session, onClose);
   const columns = useColumns({
     form,
     readOnly,
@@ -437,7 +530,7 @@ function ReceiveSession({
           name="lines"
           label={t(K.section)}
           columns={columns}
-          newRow={emptyUnexpectedLine}
+          newRow={() => emptyUnexpectedLine(orderGstInclusive(order))}
           addLabel={t(K.addUnexpected)}
           readOnly={readOnly}
           removable={(line) => line.unexpected}
@@ -466,12 +559,14 @@ function ReceiveSession({
  * bill as chips (H:5394), then one section — "Tick what arrived": each line
  * Arrived ✓ (by default) or ✗, its medicine, qty and free units, and the batch
  * and expiry it came with. "+ Add unexpected item" adds a line for what came
- * but was not ordered — its medicine, counts, rate, batch and expiry; × drops
+ * but was not ordered — its medicine, counts, rate, GST, batch and expiry; × drops
  * it (the prototype's button adds nothing, H:5388). "Mark received" adds every
  * arrived line to stock — qty + free into its batch ("NEW-430" when none is
  * typed) — and the order becomes a bill to pay, the unexpected lines on it
  * (sent without an id, MD26; a typed medicine is added by the server):
  * "Goods received · stock and free quantity added". The summary is that bill.
+ * An order a colleague changed meanwhile is refused with "Reload", which shows
+ * the new items and keeps what was typed ({@link useReceiveForm}).
  */
 export function ReceiveGoodsDrawer({ testId: id, ...props }: ReceiveGoodsDrawerProps) {
   const { session } = useDrawerSession(props.open);
