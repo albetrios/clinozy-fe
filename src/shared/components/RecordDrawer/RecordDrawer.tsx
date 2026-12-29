@@ -1,9 +1,9 @@
 import {
   type CSSProperties,
-  type FormEvent,
   type ReactNode,
   type Ref,
   type RefObject,
+  type SyntheticEvent,
   useCallback,
   useImperativeHandle,
   useState,
@@ -482,7 +482,7 @@ function useDrawerActions(
       if (!heldByNumber()) selectStep(stepId);
     },
     /** A form drawer saves by its form: held the same way, its own form only. */
-    onSubmitCapture: (event: FormEvent<HTMLElement>) => {
+    onSubmitCapture: (event: SyntheticEvent<HTMLElement>) => {
       if (!event.currentTarget.contains(event.target as Node) || !heldByNumber()) return;
       event.preventDefault();
       event.stopPropagation();

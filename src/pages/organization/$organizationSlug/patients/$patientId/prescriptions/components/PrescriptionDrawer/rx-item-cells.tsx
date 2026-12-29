@@ -346,6 +346,7 @@ function OtherDaysInput({
   const [draft, setDraft] = useState<string | null>(null);
   const typing = useTypedNumber({
     value: days,
+    restore: onDays,
     decimals: 0,
     digits: Number.POSITIVE_INFINITY,
   });
@@ -369,7 +370,6 @@ function OtherDaysInput({
           if (read.kind !== 'figure') {
             // Part of a day, or a sum: refused in words, never read as its digits joined.
             if (read.kind === 'sum') typing.refuse(read.typed, 'whole');
-            onDays(typing.before());
             return;
           }
           // The longest course, as typed: 1000 is 365, never 100.

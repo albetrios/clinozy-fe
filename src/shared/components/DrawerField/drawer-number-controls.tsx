@@ -106,6 +106,7 @@ function useTypedSum({
   // A capped field takes its maximum in place of a longer figure.
   const figure = useTypedNumber({
     value,
+    restore: onValueChange,
     decimals,
     digits: max === undefined ? digits : Number.POSITIVE_INFINITY,
   });
@@ -115,7 +116,6 @@ function useTypedSum({
     setSum(read.kind === 'sum' ? read : null);
     if (read.kind === 'figure') onValueChange(cappedText(read.text, max));
     else if (read.kind === 'sum') onValueChange(cappedText(read.result, max));
-    else if (!read.open) onValueChange(figure.before());
   };
   const close = () => setSum(null);
   const result = sum ? Number(cappedText(sum.result, max)) : null;
@@ -350,6 +350,7 @@ function useStepperFigure({
   const [draft, setDraft] = useState<string | null>(null);
   const typed = useTypedNumber({
     value,
+    restore: onValueChange,
     decimals,
     digits: Number.POSITIVE_INFINITY,
     min,
@@ -378,8 +379,7 @@ function useStepperFigure({
     } else if (read.kind === 'sum') {
       // A stepper does no sums: "10-5" is refused, not read as 105.
       typed.refuse(read.typed, decimals > 0 ? 'number' : 'whole');
-      onValueChange(typed.before());
-    } else if (!read.open) onValueChange(typed.before());
+    }
   };
   return {
     shown,

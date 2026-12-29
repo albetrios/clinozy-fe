@@ -5,7 +5,11 @@
  * stores integer paise (S:4).
  */
 
-import { evaluateAmountExpression, isAmountExpression } from './amount-expression.ts';
+import {
+  evaluateAmountExpression,
+  isAmountExpression,
+  isAmountShorthand,
+} from './amount-expression.ts';
 
 /** Paise in a rupee — the scale of a money cell. */
 export const MONEY_SCALE = 100;
@@ -90,6 +94,10 @@ export type QuantityText =
 /** Only digits — what each side of a quantity's separator may hold. */
 const DIGITS = /^\d*$/;
 
+/** "1,250" as 1250, like every money box; any other comma stays — some locales' decimal point. */
+const withoutGrouping = (text: string) =>
+  text.includes(',') && groupingOf(text) === 'grouped' ? text.replaceAll(',', '') : text;
+
 /**
  * Read a typed quantity: a count of whole units, or of parts of one to
  * `places` decimals. A lone separator in a count that takes decimals is not a
@@ -101,7 +109,7 @@ const DIGITS = /^\d*$/;
  * @returns What the text reads as.
  */
 export function readQuantityText(text: string, places: number): QuantityText {
-  const typed = text.trim();
+  const typed = withoutGrouping(text.trim());
   if (typed === '') return { kind: 'empty' };
   // At most one separator: a point, or the comma some locales write.
   const [whole = '', fraction, ...more] = typed.split(/[.,]/);
@@ -167,7 +175,12 @@ function figurePart(text: string): string {
  * `open` for a group being typed.
  */
 function plainFigure(text: string): { text: string } | 'open' | null {
-  const core = figurePart(text.replace(/([\p{L}\p{M}])\./gu, '$1')).replace(/\s/g, '');
+  const part = figurePart(text.replace(/([\p{L}\p{M}])\./gu, '$1'));
+  // Spaces may group a figure too ("1 500"); two figures side by side are no one figure.
+  const spaced = part.split(/\s+/);
+  if (spaced.length > 1 && ((spaced[0] ?? '').length > 3 || part.includes(',')))
+    return null;
+  const core = spaced.join(',');
   if (!/^[\d.,]*$/.test(core) || core.split('.').length > 2) return null;
   const grouping = core.includes(',') ? groupingOf(core) : 'grouped';
   return grouping === 'grouped' ? { text: core.replaceAll(',', '') } : grouping;
@@ -182,7 +195,11 @@ function readSum(amount: string, decimals: number, digits: number): TypedNumber 
     why,
     open,
   });
-  const parts = typed.split(/[+\-*/x×÷]/i).map(plainFigure);
+  const parts = typed.split(/[+\-*/x×÷]/i).map((part) => {
+    // A word that is no shorthand ("5 kg + 3") says nothing a sum can work with.
+    const word = part.slice(part.search(/\d\D*$/) + 1).replace(/[\s.,]/g, '');
+    return word === '' || isAmountShorthand(word) ? plainFigure(part) : null;
+  });
   if (parts.includes(null)) return refused('number', false);
   const kept = typed.replace(SUM_CHARACTERS, '');
   const value = parts.includes('open') ? null : evaluateAmountExpression(kept);

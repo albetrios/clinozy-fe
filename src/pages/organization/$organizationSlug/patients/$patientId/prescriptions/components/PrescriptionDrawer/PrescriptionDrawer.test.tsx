@@ -635,6 +635,10 @@ describe('the prescription composer (feat-prescription-composer)', () => {
     await user.type(chip('days-other'), '1.5');
     expect(chip('days-other')).toHaveValue('1.5');
     expect(chip('days-other')).toBeInvalid();
+    await user.clear(chip('days-other'));
+    await user.type(chip('days-other'), '1,5');
+    expect(chip('days-other')).toHaveValue('1,5');
+    await user.tab();
     expect(chip('qty')).toHaveValue('24');
     await user.clear(chip('days-other'));
     await user.type(chip('days-other'), '12');

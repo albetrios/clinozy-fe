@@ -209,7 +209,13 @@ export const useLocaleStore = create<LocaleStore>()(
       setLocale: async (locale) => {
         set({ isLocaleChosen: true });
         const isStale = beginLocaleApply();
-        await applyDocumentLocale(locale, get().textDirection, isStale);
+        try {
+          await applyDocumentLocale(locale, get().textDirection, isStale);
+        } catch (error) {
+          // Still in English at the start, and this pick failed too: rooms go on opening in it.
+          if (!isStale() && get().isLocaleLate) markLocaleLate(get().locale);
+          throw error;
+        }
         if (isStale()) return;
         // Language carries regional format + currency. Timezone is left alone —
         // clobbering `auto` or a user pick with a region default caused silent

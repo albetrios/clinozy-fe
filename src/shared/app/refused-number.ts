@@ -21,6 +21,7 @@ export function focusRefusedNumber(root: Element | null | undefined): boolean {
   if (!refused) return false;
   refused.focus();
   const why = refused.getAttribute(REFUSED_NUMBER_ATTRIBUTE);
-  if (why) notify.warning(why);
+  // One toast however often Save is pressed.
+  if (why) notify.warning(why, { id: REFUSED_NUMBER_ATTRIBUTE });
   return true;
 }

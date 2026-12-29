@@ -179,6 +179,9 @@ describe('readTypedNumber — nothing that changes the value is dropped', () => 
     ['1,500/- only', '1500'],
     ['2.500', '2.50'],
     ['12.', '12.'],
+    ['1 500', '1500'],
+    ['5 kg', '5'],
+    ['10 litres', '10'],
   ])('reads %s as %s', (typed, text) => {
     expect(readTypedNumber(typed, 2)).toEqual({ kind: 'figure', text });
   });
@@ -189,6 +192,9 @@ describe('readTypedNumber — nothing that changes the value is dropped', () => 
     ['1.5.5', 'number'],
     ['1e5', 'number'],
     ['1a5', 'number'],
+    ['1500 200', 'number'],
+    ['1500\t200', 'number'],
+    ['5 kg + 3', 'number'],
     ['2.509', 'places'],
   ])('refuses %s', (typed, why) => {
     expect(readTypedNumber(typed, 2)).toMatchObject({
@@ -215,6 +221,9 @@ describe('readQuantityText — the whole typed quantity, never a cleaned copy (I
     expect(readQuantityText('12', 0)).toEqual({ kind: 'figure', value: 12 });
     expect(readQuantityText(' 7 ', 0)).toEqual({ kind: 'figure', value: 7 });
     expect(readQuantityText('0.75', 3)).toEqual({ kind: 'figure', value: 0.75 });
+    expect(readQuantityText('0,75', 3)).toEqual({ kind: 'figure', value: 0.75 });
+    // Grouped as in a money box, never a part of one.
+    expect(readQuantityText('1,250', 3)).toEqual({ kind: 'figure', value: 1250 });
     expect(readQuantityText('1.25', 3)).toEqual({ kind: 'figure', value: 1.25 });
     expect(readQuantityText('0.001', 3)).toEqual({ kind: 'figure', value: 0.001 });
     expect(readQuantityText('1.000', 3)).toEqual({ kind: 'figure', value: 1 });

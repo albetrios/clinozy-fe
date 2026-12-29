@@ -16,8 +16,10 @@ import { useHoursFormat } from '@/shared/hooks/useHoursFormat/index.ts';
 import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { CheckCircle } from '@/shared/icons/index.ts';
-import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
-import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
+import {
+  useOrganizationId,
+  useOrganizationStore,
+} from '@/shared/store/useOrganizationStore/index.ts';
 
 import { SETUP_KEYS, SETUP_NS } from './setup-drawer.constants.ts';
 import {

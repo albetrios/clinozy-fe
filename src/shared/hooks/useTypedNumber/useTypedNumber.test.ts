@@ -1,12 +1,15 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTypedNumber } from './useTypedNumber.ts';
 
+const restore = vi.fn<(value: string) => void>();
 const field = (value: string) =>
-  renderHook((props) => useTypedNumber({ decimals: 2, ...props }), {
+  renderHook((props) => useTypedNumber({ decimals: 2, restore, ...props }), {
     initialProps: { value },
   });
+
+beforeEach(() => restore.mockClear());
 
 describe('useTypedNumber', () => {
   it('remembers the word typed into an empty box, so its point is no decimal point', () => {
@@ -26,23 +29,41 @@ describe('useTypedNumber', () => {
     act(() => result.current.enter('10'));
     rerender({ value: '7' });
     act(() => void result.current.read('12345678901', '7'));
-    expect(result.current.before()).toBe('10');
-
-    rerender({ value: '10' });
+    expect(restore).toHaveBeenCalledExactlyOnceWith('10');
     expect(result.current.refused).toBe('12345678901');
     expect(result.current.message).toBe('Too long · up to 10 digits before the point');
   });
 
-  it('holds what is still being typed at once, and says it when the box is left', () => {
-    const { result } = field('12');
-    act(() => void result.current.read('12+', '12'));
+  it('holds what is still being typed, and on leaving says it and gives the first value back', () => {
+    const { result, rerender } = field('700');
+    act(() => result.current.enter('700'));
+    act(() => void result.current.read('1', '700'));
+    rerender({ value: '1' });
+    act(() => void result.current.read('1,5', '1'));
     expect(result.current.reason).toBe('Enter a number');
     expect(result.current.message).toBeUndefined();
-    act(() => result.current.leave());
+    expect(restore).not.toHaveBeenCalled();
+
+    let refused = false;
+    act(() => {
+      refused = result.current.leave();
+    });
+    expect(refused).toBe(true);
+    expect(restore).toHaveBeenCalledExactlyOnceWith('700');
+    rerender({ value: '700' });
+    expect(result.current.refused).toBe('1,5');
     expect(result.current.message).toBe('Enter a number');
   });
 
-  it('lapses once the form moves on, or the control sets a value itself', () => {
+  it('keeps a refusal through a value that arrives late while the box is in use', () => {
+    const { result, rerender } = field('4200');
+    act(() => result.current.enter('4200'));
+    act(() => void result.current.read('12,', '12'));
+    rerender({ value: '12' });
+    expect(result.current.refused).toBe('12,');
+  });
+
+  it('lapses once the box is left and the form moves on, or the control sets a value', () => {
     const { result, rerender } = field('5');
     act(() => void result.current.read('1.5.5', '5'));
     expect(result.current.refused).toBe('1.5.5');

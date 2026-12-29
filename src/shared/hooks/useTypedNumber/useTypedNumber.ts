@@ -34,18 +34,20 @@ export interface TypedNumberField<TValue> {
   reason: string | undefined;
   /**
    * Read a keystroke or a paste. `shown` is what the box showed before it. A refused read is
-   * remembered here; unless it is `open`, the control gives its form
-   * {@link TypedNumberField.before} back.
+   * remembered here, and the form gets back the value from before the typing began — once the box
+   * is left when it is still `open`.
    */
   read: (typed: string, shown: string) => TypedNumber;
   /** Refuse a read the control itself cannot take. */
   refuse: (typed: string, why: NumberRefusal, open?: boolean) => void;
-  /** The form's value from before the person began typing. */
-  before: () => TValue;
-  /** The box took the focus: `value` is what a refusal goes back to. */
+  /** The box took the focus: `value` is what a refusal gives back. */
   enter: (value: TValue) => void;
-  /** The box lost the focus. A refusal stays, said now, until it is corrected. */
-  leave: () => void;
+  /**
+   * The box lost the focus. A refusal stays, said now, until it is corrected.
+   *
+   * @returns True while something is refused: whatever saves on leaving must not.
+   */
+  leave: () => boolean;
   /** The control set a value itself (a step, a quick pick): nothing is refused any more. */
   accept: () => void;
 }
@@ -58,17 +60,21 @@ export interface TypedNumberField<TValue> {
  * @remarks
  * Two things need memory between keystrokes. Letters are dropped from an empty box as they are
  * typed, so the word they began is kept and read with what follows: "Rs.500" typed key by key is
- * 500, not .500. And a refusal holds the value the form keeps meanwhile; it lapses by itself once
- * the form's value moves on from that one (a quick pick, a reset).
+ * 500, not .500. And a refusal holds the value the form keeps meanwhile; once the box is left it
+ * lapses by itself when the form's value moves on from that one (a quick pick, a reset). Never while
+ * the person is in the box: a value may answer late (an invoice's Final waits for the server).
  */
 export function useTypedNumber<TValue>({
   value,
+  restore,
   decimals,
   digits = MONEY_DIGITS,
   min = 0,
 }: {
   /** The form's value now. */
   value: TValue;
+  /** Give the form back the value from before what is refused was typed. */
+  restore: (value: TValue) => void;
   decimals: number;
   /** The most digits before the point. */
   digits?: number;
@@ -78,6 +84,7 @@ export function useTypedNumber<TValue>({
   const { t } = useTranslation(ITEMS_FIELD_NS);
   const word = useRef('');
   const entered = useRef<{ value: TValue } | null>(null);
+  const [focused, setFocused] = useState(false);
   const [refusal, setRefusal] = useState<{
     typed: string;
     why: NumberRefusal;
@@ -86,9 +93,11 @@ export function useTypedNumber<TValue>({
   } | null>(null);
   const before = () => (entered.current ? entered.current.value : value);
   // What is still being typed leaves the form as it is; the rest takes it back to the start.
-  const refuse = (typed: string, why: NumberRefusal, open = false) =>
+  const refuse = (typed: string, why: NumberRefusal, open = false) => {
     setRefusal({ typed, why, open, held: open ? value : before() });
-  const standing = refusal?.held === value ? refusal : null;
+    if (!open) restore(before());
+  };
+  const standing = focused || refusal?.held === value ? refusal : null;
   const reason = standing
     ? t(REFUSAL_KEYS[standing.why], { digits, places: decimals, min })
     : undefined;
@@ -106,14 +115,16 @@ export function useTypedNumber<TValue>({
       return read;
     },
     refuse,
-    before,
     enter: (current) => {
       // Back in a box still refusing, the value from before it stands.
       if (!standing) entered.current = { value: current };
+      setFocused(true);
     },
     leave: () => {
       word.current = '';
-      setRefusal((current) => (current?.open ? { ...current, open: false } : current));
+      setFocused(false);
+      if (standing?.open) refuse(standing.typed, standing.why);
+      return standing !== null;
     },
     accept: () => {
       word.current = '';

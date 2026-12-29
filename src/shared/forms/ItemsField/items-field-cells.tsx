@@ -143,7 +143,8 @@ export interface ItemsNumberInputProps {
   /** The validation message: a red edge, the tooltip and the spoken description. */
   error?: string;
   readOnly?: boolean;
-  onBlur?: () => void;
+  /** The cell was left; `refused` when what is in it is no value, so nothing may save on it. */
+  onBlur?: (refused: boolean) => void;
   ref?: Ref<HTMLInputElement>;
   testId?: string;
   /**
@@ -171,6 +172,7 @@ function useNumberCell({
   // A capped cell takes its maximum in place of a longer figure.
   const typing = useTypedNumber({
     value,
+    restore: onValueChange,
     decimals: places,
     digits: max === undefined ? digits : Number.POSITIVE_INFINITY,
   });
@@ -179,10 +181,7 @@ function useNumberCell({
   const change = (typed: string) => {
     const read = typing.read(typed, shown);
     setDraft(null);
-    if (read.kind === 'refused') {
-      if (!read.open) onValueChange(typing.before());
-      return;
-    }
+    if (read.kind === 'refused') return;
     // A sum (feat-write-less) stays as typed, its result taken at every keystroke.
     const text = read.kind === 'sum' ? String(read.result) : read.text;
     const next = numberFromText(text, scale, money ? 0 : places);
@@ -201,8 +200,8 @@ function useNumberCell({
     change,
     enter: () => typing.enter(value),
     leave: () => {
-      typing.leave();
       setDraft(null);
+      return typing.leave();
     },
   };
 }
@@ -264,8 +263,8 @@ export function ItemsNumberInput({
           }}
           onChange={(event) => cell.change(event.target.value)}
           onBlur={() => {
-            cell.leave();
-            onBlur?.();
+            const refused = cell.leave();
+            onBlur?.(refused);
           }}
           className={cn(CELL_INPUT_CLASS, align === 'end' && 'text-end', className)}
         />
@@ -531,7 +530,11 @@ function useQtyCell({
   };
 
   const leave = () => {
-    if (refused?.open) setRefusal({ ...refused, open: false });
+    if (refused?.open) {
+      const held = entered.current ?? value;
+      setRefusal({ ...refused, held, open: false });
+      onChange(held);
+    }
     setDraft(null);
   };
 

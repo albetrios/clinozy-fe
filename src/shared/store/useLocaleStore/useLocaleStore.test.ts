@@ -366,6 +366,9 @@ describe('initial locale readiness', () => {
     await expect(
       ensureNamespace('it', I18N_NAMESPACES.payments),
     ).resolves.toBeUndefined();
+    // Picked again by hand, it fails again: rooms still open.
+    await expect(useLocaleStore.getState().setLocale('it')).rejects.toThrow();
+    await expect(ensureNamespace('it', I18N_NAMESPACES.tasks)).resolves.toBeUndefined();
     expect(i18n.language).toBe('en');
     expect(useLocaleStore.getState().locale).toBe('it');
   });
