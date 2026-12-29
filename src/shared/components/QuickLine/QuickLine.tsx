@@ -229,13 +229,12 @@ function MatchesList<TItem>({
   const ids = quickLineTestIds(testId);
   if (state.notice) {
     return (
-      <p
-        role="status"
+      <output
         data-testid={ids.noMatch}
-        className="text-detail text-muted-foreground p-2"
+        className="text-detail text-muted-foreground block p-2"
       >
         {t(NOTICE_KEYS[state.notice])}
-      </p>
+      </output>
     );
   }
   return (

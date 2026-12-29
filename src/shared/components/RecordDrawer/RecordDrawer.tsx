@@ -11,10 +11,10 @@ import {
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
-import type { ReadOnlyReason } from '@/shared/components/DrawerFooter/index.ts';
 import {
   DrawerFooter,
   type DrawerSaveState,
+  type ReadOnlyReason,
 } from '@/shared/components/DrawerFooter/index.ts';
 import { type DrawerStep, DrawerSteps } from '@/shared/components/DrawerSteps/index.ts';
 import { useEnterAnimationProps } from '@/shared/components/LazyOverlay/index.ts';
