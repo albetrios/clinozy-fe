@@ -676,19 +676,20 @@ The contact editor is one `ContactEditor` (`shared/forms/ContactEditor/`), a chi
 lead or the lead drawer; `<c>` is `contact-editor`. Its steps are `identity` and `preferences`
 (`<c>-step-<id>`, as the drawer steps above). Rows count from 1.
 
-| Test ID                                                                 | Element                                                            | Source                        |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------- |
-| `<c>`                                                                   | The editor (`role="dialog"`, "Edit contact")                       | `shared/forms/ContactEditor/` |
-| `<c>-close` / `<c>-done`                                                | The floating × · "Done" (the only way anything is kept)            | ContactEditor                 |
-| `<c>-band` / `<c>-new-lead` / `<c>-new-appointment` / `<c>-new-patient` | The tinted band and its "+ Lead" · "+ Appointment" · "+ Patient"   | ContactEditor                 |
-| `<c>-id` / `<c>-name`                                                   | The record's ID chip (click to copy) · Name                        | ContactEditor                 |
-| `<c>-mobile-<n>` / `<c>-primary-<n>` / `<c>-whatsapp-<n>`               | A number, its "★ Primary" / "☆ Set primary", its WhatsApp checkbox | ContactEditor                 |
-| `<c>-remove-number-<n>` / `<c>-add-number`                              | "×" (two numbers or more) · "+ Add number"                         | ContactEditor                 |
-| `<c>-add-instagram` / `<c>-handle-<n>` / `<c>-add-handle`               | "+ Instagram" · a handle · "+ Add handle"                          | ContactEditor                 |
-| `<c>-channel-<channel>`                                                 | Default channel — `whatsapp`, `call`, `sms`, `instagram`           | ContactEditor                 |
-| `<c>-preferences-<slug>`                                                | A preference — `noCalls` … `textFirst`; a custom one `custom-<n>`  | ContactEditor                 |
-| `<c>-custom` / `<c>-custom-input`                                       | "+ Custom" and its "Type a preference" field                       | ContactEditor                 |
-| `<c>-linked`                                                            | "Linked to … · channels and preferences reused" with its Undo      | ContactEditor                 |
+| Test ID                                                                 | Element                                                                                                 | Source                         |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `<c>`                                                                   | The editor (`role="dialog"`, "Edit contact")                                                            | `shared/forms/ContactEditor/`  |
+| `<c>-skeleton`                                                          | While Edit contact reads the contact again before it opens                                              | `LeadDrawer/LeadContactEditor` |
+| `<c>-close` / `<c>-done`                                                | The floating × · "Done" (the only way anything is kept)                                                 | ContactEditor                  |
+| `<c>-band` / `<c>-new-lead` / `<c>-new-appointment` / `<c>-new-patient` | The tinted band and its "+ Lead" · "+ Appointment" · "+ Patient"                                        | ContactEditor                  |
+| `<c>-id` / `<c>-first-name` / `<c>-last-name`                           | The record's ID chip (click to copy) · First name · Last name                                           | ContactEditor                  |
+| `<c>-mobile-<n>` / `<c>-primary-<n>` / `<c>-whatsapp-<n>`               | A number, its "★ Primary" / "☆ Set primary", its WhatsApp checkbox                                      | ContactEditor                  |
+| `<c>-remove-number-<n>` / `<c>-add-number`                              | "×" (two numbers or more) · "+ Add number"                                                              | ContactEditor                  |
+| `<c>-add-instagram` / `<c>-handle-<n>` / `<c>-add-handle`               | "+ Instagram" · a handle · "+ Add handle"                                                               | ContactEditor                  |
+| `<c>-channel-<channel>`                                                 | Default channel — `whatsapp`, `call`, `instagram`                                                       | ContactEditor                  |
+| `<c>-preferences-<tag>`                                                 | A preference by its tag — `no_calls` … `text_before_calling`; a custom one its own (`10_to_11_am_only`) | ContactEditor                  |
+| `<c>-custom` / `<c>-custom-input`                                       | "+ Custom" and its "Type a preference" field                                                            | ContactEditor                  |
+| `<c>-linked`                                                            | "Linked to … · channels and preferences reused" with its Undo                                           | ContactEditor                  |
 
 ### Offering drawer (Offerings room, launch L-30c)
 
