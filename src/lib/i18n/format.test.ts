@@ -226,7 +226,7 @@ describe('formatDateValue — a chosen date format', () => {
   });
 
   it('is year-month-day with the digits 0-9 in every region we offer', () => {
-    for (const { id } of FORMAT_LOCALE_TAGS)
+    for (const id of FORMAT_LOCALE_TAGS)
       expect(chosen({ dateFormat: 'iso', formatLocale: id }, day), id).toBe('2026-06-25');
   });
 

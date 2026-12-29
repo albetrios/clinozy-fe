@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 
 import type { CurrencyCode } from '@/lib/i18n/intl-config.ts';
 import {
-  CURRENCY_CODE_LIST,
   CURRENCY_DISPLAY_LABEL_KEYS,
   CURRENCY_DISPLAY_PREFERENCE_LIST,
   DIRECTION_LABEL_KEYS,
@@ -15,6 +14,7 @@ import {
   NUMBER_STYLE_LABEL_KEYS,
   NUMBER_STYLE_PREFERENCE_LIST,
 } from '@/lib/i18n/locale.constants.ts';
+import { CURRENCY_CODE_LIST } from '@/lib/i18n/locale-lists.ts';
 import { DrawerChips } from '@/shared/components/DrawerField/drawer-chip-controls.tsx';
 import { FieldLabel } from '@/shared/components/FieldLabel/index.ts';
 import { Picker } from '@/shared/components/Picker/index.ts';

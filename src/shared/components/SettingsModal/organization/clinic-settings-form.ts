@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { TIME_ZONE_LIST } from '@/lib/i18n/locale.constants.ts';
+import { TIME_ZONE_LIST } from '@/lib/i18n/locale-lists.ts';
 import {
   type OfferingSpecialty,
   offeringSpecialtySchema,

@@ -1,11 +1,9 @@
 import {
-  CURRENCY_CODES,
   CURRENCY_DISPLAY_PREFERENCES,
   type CurrencyDisplayPreference,
   DATE_FORMAT_PREFERENCES,
   type DateFormatPreference,
   type FirstDayOfWeek,
-  FORMAT_LOCALE_TAGS,
   HOUR_CYCLE_PREFERENCES,
   type HourCyclePreference,
   type MeasurementSystem,
@@ -13,7 +11,6 @@ import {
   type NumberStylePreference,
   TEXT_DIRECTION_PREFERENCES,
   type TextDirectionPreference,
-  TIME_ZONE_TAGS,
 } from './intl-config.ts';
 import type { I18nLocale, TextDirection } from './locales.ts';
 import { I18N_NAMESPACES } from './namespaces.ts';
@@ -152,10 +149,6 @@ export const NUMBER_STYLE_PREFERENCE_LIST = NUMBER_STYLE_PREFERENCES;
 export const CURRENCY_DISPLAY_PREFERENCE_LIST = CURRENCY_DISPLAY_PREFERENCES;
 /** Ordered list of text-direction preference ids for the prefs UI. */
 export const TEXT_DIRECTION_PREFERENCE_LIST = TEXT_DIRECTION_PREFERENCES;
-export const FORMAT_LOCALE_LIST = FORMAT_LOCALE_TAGS;
-export const CURRENCY_CODE_LIST = CURRENCY_CODES;
-/** Catalog of selectable IANA timezone tags (plus `auto`). */
-export const TIME_ZONE_LIST = TIME_ZONE_TAGS;
 
 export const LOCALE_TEST_IDS = {
   languageCard: 'language-prefs',
