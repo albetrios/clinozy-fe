@@ -103,13 +103,17 @@ const owedOf = ({ amount, returned, sold, qty, givenBack }: ReturnLineValues) =>
   Math.round((amount * (returned + qty)) / (returned + sold)) - givenBack;
 
 /**
- * What each line refunds, paise, in the lines' order. When earlier returns of the sale gave back
- * more than their share, the excess comes off these lines in turn, never below 0.
+ * What each line refunds, paise, in the lines' order — the server's rule. What earlier returns of the
+ * sale gave back beyond its price comes off these lines in turn, never below 0. A line with packs
+ * still out settles its own rounding when they come back; until then it counts only for what it gave
+ * beyond its whole amount.
  */
 export function lineRefunds({ lines, settled }: ReturnMoney): number[] {
   const refunds = lines.map((line) => (line.qty > 0 ? Math.max(0, owedOf(line)) : 0));
-  const owed = lines.reduce((sum, line) => sum + owedOf(line), settled);
-  let excess = refunds.reduce((sum, refund) => sum + refund, 0) - owed;
+  let excess = lines.reduce((sum, line, index) => {
+    const over = line.givenBack + (refunds[index] ?? 0) - line.amount;
+    return sum + (line.qty === line.sold ? over : Math.max(0, over));
+  }, -settled);
   return refunds.map((refund) => {
     const off = Math.min(refund, Math.max(0, excess));
     excess -= off;

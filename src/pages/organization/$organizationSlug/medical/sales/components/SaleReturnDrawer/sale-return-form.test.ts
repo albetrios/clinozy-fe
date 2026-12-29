@@ -146,6 +146,25 @@ describe('Return from patient’s form (medical.md:283–295)', () => {
     expect(lineRefunds({ lines: [{ ...only, qty: 1 }], settled: 3 })).toEqual([10_000]);
   });
 
+  it('leaves a line with packs still out to settle its own rounding, so nothing is short', () => {
+    // One of three packs gave a paisa too much (30.02 of 30.01); two are still with the customer.
+    const form = saleReturnFormOf({
+      lines: [
+        line({ qty: 3, amount: 90.04, returnedQty: 1 }),
+        line({ invoiceItemId: BEYOLAIC_LINE, qty: 1, amount: 100 }),
+      ],
+      returns: [returnOf(GLYCOLAC_LINE, 1, 30.02)],
+    });
+    const [three, other] = form.lines;
+    if (!three || !other) throw new Error('expected both lines');
+    expect(lineRefunds({ ...form, lines: [three, { ...other, qty: 1 }] })).toEqual([
+      0, 10_000,
+    ]);
+    expect(lineRefunds({ ...form, lines: [{ ...three, qty: 2 }, other] })).toEqual([
+      6002, 0,
+    ]);
+  });
+
   it('knows packs given free, and sends them as Cash whatever was picked (bug 65)', () => {
     const form = saleReturnFormOf({
       lines: [line({ qty: 1, amount: 0 }), line({ invoiceItemId: BEYOLAIC_LINE })],
