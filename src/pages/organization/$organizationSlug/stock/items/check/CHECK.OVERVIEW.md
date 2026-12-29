@@ -10,7 +10,9 @@ in place with "<Record> not found" (`S:115`). Gated like the room — membership
 On clinozy-be the list is the whole item list (every page of `GET /app/stock-items`, bars while it loads,
 Retry in place when it fails, a line when there is nothing to count); "Save count" sends the differing
 counts only (`POST /app/stock-counts`, each an Adjust noted "Stock check") and says the server's
-`changed_item_count`.
+`changed_item_count`. A count equal to the figure on screen matches, however fine the balance is
+("0.67 tube" of 20 g left of 30 g); a count of 0 is a change while anything is left. Leaving with a
+count typed asks "Discard changes?" (fix-lane-eight-edge-cases, bugs 60, 61).
 
 ## Files
 

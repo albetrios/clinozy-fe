@@ -171,6 +171,30 @@ describe('PurchaseOrderView (medical.md:333–334)', () => {
     expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent('Paid ₹1,296');
   });
 
+  it('a delivery of free packs alone reads ₹0, with nothing to pay (bug 57)', async () => {
+    renderMedicalDrawer(
+      <PurchaseOrderView
+        open
+        order={purchaseOrderRow({
+          stage: 'paid',
+          apiStage: 'received',
+          total: 0,
+          paid: 0,
+          due: 0,
+          paymentStatus: 'paid',
+        })}
+        onClose={vi.fn()}
+        onPay={vi.fn()}
+      />,
+    );
+    const drawer = await screen.findByTestId(D);
+    expect(within(drawer).getByTestId(`${D}-summary`)).toHaveTextContent('Paid ₹0');
+    expect(
+      within(drawer).queryByRole('button', { name: /^Pay/ }),
+    ).not.toBeInTheDocument();
+    expect(within(drawer).getByTestId(`${D}-save`)).toHaveTextContent('Print');
+  });
+
   it('a paid order short of its total, with no credits, says what was paid of what', async () => {
     renderMedicalDrawer(
       <PurchaseOrderView open order={{ ...PAID, credited: 0 }} onClose={vi.fn()} />,

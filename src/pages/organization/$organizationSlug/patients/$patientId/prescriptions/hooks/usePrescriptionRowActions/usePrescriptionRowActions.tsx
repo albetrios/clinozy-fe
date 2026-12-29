@@ -11,6 +11,7 @@ import { appCommandNavigation } from '@/shared/app/app-command-targets.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useCreatePrescription } from '@/shared/hooks/usePrescriptions/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { Copy, Eye, PenLine, Printer, Receipt, Trash } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -47,23 +48,26 @@ export function usePrescriptionRowActions({
   const navigate = useAppNavigate();
   const { organizationSlug = '', patientId = '' } = useParams({ strict: false });
   const create = useCreatePrescription();
+  const once = useSingleFlight();
   const print = useRxPrint();
 
   // Today's copy of the lines and notes, a draft; a follow-up belongs to its own visit.
   const copy = (prescription: PrescriptionRecord) =>
-    create.mutate(
-      {
-        patientId: prescription.patientId,
-        fields: {
-          doctorId: prescription.doctorId,
-          date: appToday(),
-          items: prescription.items,
-          advice: prescription.advice,
-          labReport: prescription.labReport,
-          procedureToday: prescription.procedureToday,
+    void once(prescription.id, () =>
+      create.mutateAsync(
+        {
+          patientId: prescription.patientId,
+          fields: {
+            doctorId: prescription.doctorId,
+            date: appToday(),
+            items: prescription.items,
+            advice: prescription.advice,
+            labReport: prescription.labReport,
+            procedureToday: prescription.procedureToday,
+          },
         },
-      },
-      { onSuccess: () => notify.success(t(keys.prescriptions.copied)) },
+        { onSuccess: () => notify.success(t(keys.prescriptions.copied)) },
+      ),
     );
 
   return (prescription) => {

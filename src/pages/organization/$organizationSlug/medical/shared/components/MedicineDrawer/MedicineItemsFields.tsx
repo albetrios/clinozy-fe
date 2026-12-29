@@ -1,6 +1,7 @@
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { batchUnitsMax } from '@/shared/api/app/medicines-contracts.ts';
 import {
   type ItemsColumn,
   ItemsField,
@@ -17,6 +18,7 @@ import {
   MEDICAL_DRAWER_KEYS,
   MEDICAL_DRAWERS_NS,
 } from '../../medical-drawers.constants.ts';
+import { ExpiryCell } from '../ExpiryCell/index.ts';
 import {
   emptyBatch,
   formStock,
@@ -39,10 +41,14 @@ interface ItemsProps {
 
 /**
  * The batch rows: Batch · Expiry "MM/YY" · Qty · Rate (H:5372) · MRP (the one printed on the
- * batch, a pack's — D8). A loose-selling medicine's Qty counts units ("Units", D5).
+ * batch, a pack's — D8). A loose-selling medicine's Qty counts units ("Units", D5), up to 9999
+ * packs of them (bug 58).
  */
-function useBatchColumns(loose: boolean): ItemsColumn<MedicineFormValues, 'batches'>[] {
+function useBatchColumns(
+  unitsPerPack: number,
+): ItemsColumn<MedicineFormValues, 'batches'>[] {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
+  const loose = unitsPerPack > 1;
   return [
     {
       id: 'batch',
@@ -62,10 +68,9 @@ function useBatchColumns(loose: boolean): ItemsColumn<MedicineFormValues, 'batch
       header: t(B.expiry),
       track: '90px',
       cell: (row) => (
-        <ItemsTextCell
+        <ExpiryCell
           {...row.bind('expiry')}
           placeholder={t(B.expiryPlaceholder)}
-          maxLength={5}
           readOnly={!row.editable}
         />
       ),
@@ -73,13 +78,13 @@ function useBatchColumns(loose: boolean): ItemsColumn<MedicineFormValues, 'batch
     {
       id: 'qty',
       header: t(loose ? B.qtyUnits : B.qty),
-      track: '70px',
+      track: '84px',
       align: 'end',
       cell: (row) => (
         <ItemsNumberCell
           {...row.bind('qty')}
           placeholder={t(loose ? B.qtyUnits : B.qty)}
-          max={MEDICINE_FORM_LIMITS.level}
+          max={batchUnitsMax(unitsPerPack)}
           readOnly={!row.editable}
         />
       ),
@@ -128,7 +133,7 @@ export function MedicineBatchesField({ form, values, readOnly, testId }: ItemsPr
       control={form.control}
       name="batches"
       label={t(B.title)}
-      columns={useBatchColumns(values.unitsPerPack > 1)}
+      columns={useBatchColumns(values.unitsPerPack)}
       newRow={emptyBatch}
       addLabel={t(B.add)}
       total={[

@@ -54,7 +54,7 @@ export interface NewLeadDrawerProps {
   members: readonly DirectoryMember[];
   /** The signed-in member's membership — the owner until someone else is assigned. */
   viewerId: string | null;
-  /** Cancel, ×, the backdrop, Esc — nothing asks first (`leads.md:90`, Q-P1). */
+  /** Cancel, ×, the backdrop, Esc — after "Discard changes?" once anything is entered (D3). */
   onClose: () => void;
   /** Created: the drawer closes over the list, which picks the new lead out (D28). */
   onCreated: (lead: LeadRecord) => void;
@@ -275,8 +275,8 @@ function NewLeadPerson({
  * first; anyone can be assigned). "Create lead" checks for a name and a
  * 10-digit mobile, then creates — for the person picked (`contact_id`), or with
  * the new one (`contact`); the server's 409 names the clash — the person's open
- * lead, with "Open", or the contact a new number belongs to. Every exit closes at
- * once.
+ * lead, with "Open", or the contact a new number belongs to. Leaving with a person — half-typed
+ * in the quick add too — or a detail entered asks "Discard changes?"; as it opened, it closes at once.
  */
 export function NewLeadDrawer({
   prefill,
@@ -287,10 +287,12 @@ export function NewLeadDrawer({
   onOpenLead,
 }: NewLeadDrawerProps) {
   const { t } = useTranslation(LEADS_NS);
-  const [form, setForm] = useState(() => newLeadForm(prefill, viewerId));
+  const [opened] = useState(() => newLeadForm(prefill, viewerId));
+  const [form, setForm] = useState(opened);
   // The value the contact editor opens on: the person typed so far ("Edit" on the strip), or
   // the quick add's values ("More details") — committed to the form only by the editor's Done.
   const [editorValue, setEditorValue] = useState<ContactEditorValue | null>(null);
+  const [typingPerson, setTypingPerson] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const contactSet = hasNewLeadContact(form);
   // The membership may load after the drawer opens: until someone is assigned, it is them.
@@ -333,6 +335,7 @@ export function NewLeadDrawer({
           }))
         }
         onMoreDetails={(draft) => setEditorValue(contactValueOfDraft(draft))}
+        onTyping={setTypingPerson}
       />
     ),
   };
@@ -365,6 +368,7 @@ export function NewLeadDrawer({
         saveLabel={t(K.create)}
         onSave={() => void save()}
         saveState={saveState}
+        dirty={typingPerson || JSON.stringify(form) !== JSON.stringify(opened)}
         testId={LEADS_TEST_IDS.newLead}
       >
         {contactSet ? (

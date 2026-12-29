@@ -30,10 +30,9 @@ import {
   STOCK_DRAWERS_NS,
 } from '../../stock-drawers.constants.ts';
 import {
+  amountOf,
   exceedsStock,
   hasMeasure,
-  quantityMilliOf,
-  type QuantityMode,
   quickQuantities,
   startQuantity,
   stockAfter,
@@ -44,7 +43,12 @@ import {
   STOCK_MOVEMENT_INPUT_TYPES,
   type StockMovementInputType,
 } from '../../stock-records-contracts.ts';
-import { fromMilli, STOCK_MOVEMENT_TONES, toMilli } from '../../stock-units.ts';
+import {
+  fromMilli,
+  type QuantityMode,
+  STOCK_MOVEMENT_TONES,
+  toMilli,
+} from '../../stock-units.ts';
 import { useMovementRefusal, useMovementUndo } from './use-movement-outcome.ts';
 
 const K = STOCK_DRAWER_KEYS.movement;
@@ -97,7 +101,7 @@ const titleKey = (type: StockMovementInputType) => {
 function formFor(item: StockItemRow, type: StockMovementInputType): MovementFormValues {
   return {
     type,
-    quantity: type === 'adjust' ? String(fromMilli(item.qtyMilli)) : '1',
+    quantity: String(startQuantity('unit', item, type)),
     mode: 'unit',
     usedFor: null,
     note: '',
@@ -147,10 +151,7 @@ function MovementFields({ form, item, idPrefix, testId }: BodyProps) {
                 if (!value) return;
                 control.onChange(value);
                 // A count starts from what the shelf holds; the rest from one.
-                form.setValue(
-                  'quantity',
-                  value === 'adjust' ? String(fromMilli(item.qtyMilli)) : '1',
-                );
+                form.setValue('quantity', String(startQuantity('unit', item, value)));
                 form.setValue('mode', 'unit');
                 // Only a use says what it was for (`used_for`).
                 if (value !== 'used') form.setValue('usedFor', null);
@@ -179,7 +180,7 @@ function MovementFields({ form, item, idPrefix, testId }: BodyProps) {
                 onValueChange={control.onChange}
                 onBlur={control.onBlur}
                 suffix={values.mode === 'measure' ? measureLabel : unitLabel}
-                decimals={values.mode === 'measure' ? 2 : 3}
+                decimals={3}
                 maxLength={8}
                 data-testid={`${testId}-quantity`}
               />
@@ -225,7 +226,10 @@ function MovementFields({ form, item, idPrefix, testId }: BodyProps) {
                 onChange={(value) => {
                   if (!value) return;
                   control.onChange(value);
-                  form.setValue('quantity', String(startQuantity(value, item)));
+                  form.setValue(
+                    'quantity',
+                    String(startQuantity(value, item, values.type)),
+                  );
                 }}
                 testId={`${testId}-mode`}
               />
@@ -310,8 +314,8 @@ function MovementSession({
   const log = useLogStockMovement({ oneRecord: true, notifyOnError: false });
   const refusal = useMovementRefusal();
 
-  const qtyMilli = quantityMilliOf(values.quantity, values.mode, item);
-  const after = stockAfter(values.type, item, qtyMilli);
+  const amount = amountOf(values.quantity, values.mode, item, values.type);
+  const after = stockAfter(values.type, item, amount);
   const typeLabel = words.movementType(values.type);
   const unitOrMeasure =
     values.mode === 'measure' && item.measureUnit
@@ -322,14 +326,15 @@ function MovementSession({
   const { saveState, save } = useDrawerSave<MovementFormValues, StockMovementRecord>({
     form,
     fieldOrder: ['type', 'quantity', 'mode', 'usedFor', 'note'],
+    serverFields: { measureQuantity: 'quantity' },
     onConflict: (error) => notify.error(refusal(error)),
     toastId: 'stock-movement-save-failed',
     check: (current) => {
-      const milli = quantityMilliOf(current.quantity, current.mode, item);
-      if (current.type !== 'adjust' && milli === 0) {
+      const typedAmount = amountOf(current.quantity, current.mode, item, current.type);
+      if (current.type !== 'adjust' && typedAmount.milli === 0) {
         return { fields: ['quantity'], message: t(K.enterQuantity) };
       }
-      if (exceedsStock(current.type, item, milli)) {
+      if (exceedsStock(current.type, item, typedAmount)) {
         return {
           fields: ['quantity'],
           message: t(K.onlyInStock, { quantity: words.quantity(item, item.qtyMilli) }),
@@ -354,7 +359,7 @@ function MovementSession({
       return log.mutateAsync({
         itemId: item.id,
         type: current.type,
-        quantityMilli: quantityMilliOf(current.quantity, current.mode, item),
+        amount: amountOf(current.quantity, current.mode, item, current.type),
         usedFor: current.type === 'used' ? current.usedFor : null,
         note: [measured, current.note.trim()].filter(Boolean).join(' · ') || null,
       });
@@ -471,7 +476,7 @@ function MovementSession({
  * only) and "Notes" (Remark). The badges say the type and the stock after it
  * ("After: 2 tube · 60 g", butter at or below the minimum) — a preview; the
  * saved balance is the server's. "Save movement" posts it (`POST
- * /app/stock-items/:id/movements`; a measured figure rides in the remark) —
+ * /app/stock-items/:id/movements`; a measured figure is sent in the measure and rides in the remark) —
  * "Used saved · 2 tube left" + Undo, which reverts it as "Logged by mistake".
  * Someone having used some since is said in the room's words.
  */

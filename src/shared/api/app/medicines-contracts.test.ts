@@ -7,10 +7,13 @@ import {
 } from '@/tests/utils/medical-doubles.ts';
 
 import {
+  batchUnitsMax,
+  isPastExpiry,
   medicineForm,
   medicineInputSchema,
   medicineWire,
   quickMedicineBodyOf,
+  readExpiryMonth,
   saleUnitPaise,
   screenExpiryOf,
   toMedicineRow,
@@ -103,6 +106,86 @@ describe('the input schema', () => {
     expect(ok({ unitsPerPack: 0 })).toBe(false);
     expect(ok({ unitsPerPack: 1001 })).toBe(false);
     expect(ok({ packLabel: 'x'.repeat(31) })).toBe(false);
+  });
+});
+
+describe('a batch of a big pack (bug 58)', () => {
+  it('holds 9999 packs, whatever a pack holds; the levels stay at 9999', () => {
+    expect(batchUnitsMax(1)).toBe(9999);
+    expect(batchUnitsMax(100)).toBe(999_900);
+    const ok = (qty: number, unitsPerPack: number) =>
+      medicineInputSchema.safeParse({
+        name: 'Vitamin D3',
+        composition: null,
+        manufacturerId: 'mfr_x',
+        prescriptionOnly: false,
+        hsnCode: null,
+        packLabel: null,
+        unitsPerPack,
+        mrp: 650,
+        gstPct: 12,
+        minStock: 2,
+        maxStock: 20,
+        batches: [
+          {
+            batchNo: 'T1',
+            expiry: '12/28',
+            qty,
+            purchaseRate: null,
+            mrp: null,
+            supplierId: null,
+          },
+        ],
+        supplierRates: [],
+      }).success;
+    expect(ok(10_000, 100)).toBe(true);
+    expect(ok(999_901, 100)).toBe(false);
+    expect(ok(10_000, 1)).toBe(false);
+  });
+});
+
+describe('a typed expiry month (bug 87)', () => {
+  it.each([
+    ['06/28', '06/28'],
+    ['06/2028', '06/28'],
+    ['6/2028', '06/28'],
+    ['6/28', '06/28'],
+    ['06-2028', '06/28'],
+    ['06.2028', '06/28'],
+    [' 06 / 2028 ', '06/28'],
+    ['06 28', '06/28'],
+    ['062028', '06/28'],
+    ['0628', '06/28'],
+    ['2028-06', '06/28'],
+    ['2028/6', '06/28'],
+    ['12/2099', '12/99'],
+    ['01/2000', '01/00'],
+  ])('reads %s as %s', (typed, screen) => {
+    expect(readExpiryMonth(typed)).toBe(screen);
+  });
+
+  it.each([
+    '',
+    '06',
+    '06/',
+    '06/202',
+    '06/20281',
+    '13/28',
+    '00/28',
+    '06/1999',
+    '06/2100',
+    '1999-06',
+    '30/06/2028',
+    'June 2028',
+    '2028',
+  ])('refuses %s — never cut to another date', (typed) => {
+    expect(readExpiryMonth(typed)).toBeNull();
+  });
+
+  it('knows a month already past: a batch is good through its own month', () => {
+    expect(isPastExpiry('09/26', '2026-10-10')).toBe(true);
+    expect(isPastExpiry('10/26', '2026-10-10')).toBe(false);
+    expect(isPastExpiry('06/20', '2026-10-10')).toBe(true);
   });
 });
 

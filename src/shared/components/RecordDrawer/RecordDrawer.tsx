@@ -266,6 +266,11 @@ export interface RecordDrawerProps {
   /** Unsaved edits: every exit and the browser Back ask before discarding. */
   dirty?: boolean;
   /**
+   * The drawer moves within its own page (Day close's day is in the URL) and keeps what was typed:
+   * only a navigation to another page asks.
+   */
+  dirtyOffPageOnly?: boolean;
+  /**
    * Esc on the drawer, before it closes: an inline edit inside takes it first
    * (the contact editor's "+ Custom") by calling `event.preventDefault()`.
    */
@@ -437,6 +442,7 @@ function useDrawerActions(
   const { guardDialog, confirmDiscard } = useUnsavedChangesGuard({
     when: props.open && Boolean(props.dirty) && !props.readOnly && !saving,
     hold: props.open && saving,
+    offPageOnly: props.dirtyOffPageOnly,
   });
 
   const leave = (exit: () => void) => {

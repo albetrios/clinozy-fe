@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
+import { discardThrough, expectAsksAndKeeps } from '@/tests/utils/discard-prompt.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { InviteMemberDialog } from './InviteMemberDialog.tsx';
@@ -80,6 +81,21 @@ function InviteHarness() {
 }
 
 describe('InviteMemberDialog', () => {
+  it('asks before a typed email is lost, and starts empty the next time (bug 61)', async () => {
+    useRolesMock.mockReturnValue(rolesResult([role('rol_mem', 'Member')]));
+    const user = await open();
+    await user.type(await screen.findByTestId('invite-member-email'), 'asha@x.test');
+    const back = () => user.click(screen.getByTestId('invite-member-dialog-dismiss'));
+    await expectAsksAndKeeps(user, back);
+    expect(screen.getByTestId('invite-member-email')).toHaveValue('asha@x.test');
+    await discardThrough(user, back);
+    await waitFor(() =>
+      expect(screen.queryByTestId('invite-member-dialog')).not.toBeInTheDocument(),
+    );
+    await user.click(screen.getByTestId('invite-member-open'));
+    expect(await screen.findByTestId('invite-member-email')).toHaveValue('');
+  });
+
   it('is a child drawer stacked on Settings › Members: named, Back returns, the email focused', async () => {
     useRolesMock.mockReturnValue(
       rolesResult([role('rol_owner', 'Owner'), role('rol_mem', 'Member')]),
@@ -253,7 +269,9 @@ describe('InviteMemberDialog', () => {
     await waitFor(() => expect(inviteMutate).toHaveBeenCalledTimes(1));
     await user.click(screen.getByTestId('invite-member-submit'));
     await waitFor(() => expect(inviteMutate).toHaveBeenCalledTimes(2));
-    await user.click(screen.getByTestId('invite-member-dialog-dismiss'));
+    await discardThrough(user, () =>
+      user.click(screen.getByTestId('invite-member-dialog-dismiss')),
+    );
     await waitFor(() =>
       expect(screen.queryByTestId('invite-member-dialog')).not.toBeInTheDocument(),
     );

@@ -124,7 +124,7 @@ describe('StockMovementDrawer (clinic-stock.md:126–140, 233–245)', () => {
       input: {
         itemId: TEST_STOCK_ITEM_ID,
         type: 'received',
-        quantityMilli: 2000,
+        amount: { mode: 'unit', milli: 2000 },
         usedFor: null,
         note: null,
       },
@@ -243,7 +243,7 @@ describe('StockMovementDrawer (clinic-stock.md:126–140, 233–245)', () => {
     expect(sentInput()).toEqual({
       itemId: TEST_STOCK_ITEM_ID,
       type: 'adjust',
-      quantityMilli: 500,
+      amount: { mode: 'unit', milli: 500 },
       usedFor: null,
       note: null,
     });
@@ -296,7 +296,7 @@ describe('StockMovementDrawer (clinic-stock.md:126–140, 233–245)', () => {
     expect(sentInput()).toEqual({
       itemId: TEST_STOCK_ITEM_ID,
       type: 'used',
-      quantityMilli: 833,
+      amount: { mode: 'measure', milli: 25_000 },
       usedFor: 'LHR',
       note: '25 g · Dharti Galani',
     });
@@ -304,6 +304,42 @@ describe('StockMovementDrawer (clinic-stock.md:126–140, 233–245)', () => {
       'Used saved · 2.17 tube left',
       expect.anything(),
     );
+  });
+
+  it('uses up the rest of a tube in grams, and refuses a gram more (bug 60)', async () => {
+    const user = setup();
+    vi.mocked(logStockMovement).mockResolvedValue(savedMovement('used', -333.333333, 0));
+    const { drawer, onClose } = await openFor(
+      'used',
+      stockItemRow({ qtyMilli: 333.333333 }),
+    );
+    expect(drawer).toHaveTextContent('0.33 tube · 10 g');
+    await user.click(within(drawer).getByTestId(`${D}-mode-measure`));
+    const quantity = within(drawer).getByTestId(`${D}-quantity`);
+    await user.clear(quantity);
+    await user.type(quantity, '11');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    expect(quantity).toHaveAccessibleDescription(/0\.33 tube · 10 g/);
+    expect(logStockMovement).not.toHaveBeenCalled();
+    await user.clear(quantity);
+    await user.type(quantity, '10');
+    expect(within(drawer).getByTestId(`${D}-badges`)).toHaveTextContent(
+      'After: 0 tube · 0 g',
+    );
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(sentInput()).toMatchObject({ amount: { mode: 'measure', milli: 10_000 } });
+  });
+
+  it('Adjust counts in the measure from what the shelf holds (bug 60)', async () => {
+    const user = setup();
+    const { drawer } = await openFor('adjust', stockItemRow({ qtyMilli: 666.666667 }));
+    expect(within(drawer).getByTestId(`${D}-quantity`)).toHaveValue('0.667');
+    expect(within(drawer).getByTestId(`${D}-badges`)).toHaveTextContent(
+      'After: 0.67 tube · 20 g',
+    );
+    await user.click(within(drawer).getByTestId(`${D}-mode-measure`));
+    expect(within(drawer).getByTestId(`${D}-quantity`)).toHaveValue('20');
   });
 
   it('renders nothing without an item', () => {

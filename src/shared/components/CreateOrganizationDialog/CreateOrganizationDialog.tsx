@@ -101,7 +101,7 @@ export function CreateOrganizationDialog({
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = form;
   const { ref: registerNameRef, ...nameField } = register('name');
 
@@ -196,7 +196,12 @@ export function CreateOrganizationDialog({
   return (
     <RecordDrawer
       open={open}
-      onClose={() => setOpen(false)}
+      onClose={() => {
+        // Discarded: the drawer stays mounted, so the next opening starts empty.
+        resetFormInPlace(form, EMPTY_ORGANIZATION);
+        setOpen(false);
+      }}
+      dirty={isDirty}
       title={tLayout(LAYOUT_KEYS.app.orgCreate.title)}
       sub="Spin up a new workspace. You can invite teammates afterwards."
       content={CREATE_ORGANIZATION_PROFILE}

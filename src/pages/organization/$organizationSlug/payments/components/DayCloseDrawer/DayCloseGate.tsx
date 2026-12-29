@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
@@ -37,6 +36,9 @@ export interface DayCloseGateProps {
   /** Accept the opening (`payment:update`): without it the gate only shows the opening. */
   canAct: boolean;
   accepting: boolean;
+  /** The Recount box as typed — the drawer's, which asks before it is lost. */
+  recount: string;
+  onRecountChange: (recount: string) => void;
   /** Accept: the recount in rupees when one was typed and differs, else null (carried). */
   onAccept: (recount: number | null) => void;
 }
@@ -63,12 +65,13 @@ export function DayCloseGate({
   myName,
   canAct,
   accepting,
+  recount,
+  onRecountChange,
   onAccept,
 }: DayCloseGateProps) {
   const { t } = useTranslation(PAYMENTS_NS);
   const { t: tDrawer } = useTranslation(RECORD_DRAWER_NS);
   const formatRupees = useRupeeFormat();
-  const [recount, setRecount] = useState('');
   const typed = typedRupees(recount);
   // Compared in paise: a recount equal to the carried amount accepts it as carried.
   const recounted = typed !== null && countDifference(typed, opening.cash) !== 0;
@@ -104,7 +107,7 @@ export function DayCloseGate({
         <div className="mt-1.5 flex max-w-full flex-wrap items-center justify-center gap-2">
           <DrawerNumberInput
             value={recount}
-            onValueChange={setRecount}
+            onValueChange={onRecountChange}
             prefix={tDrawer(RECORD_DRAWER_KEYS.currency)}
             placeholder={t(K.recount)}
             aria-label={t(K.recountLabel)}

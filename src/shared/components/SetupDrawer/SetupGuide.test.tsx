@@ -22,7 +22,11 @@ const state = vi.hoisted(() => ({
   createMutateAsync: vi.fn(),
 }));
 vi.mock('@/shared/hooks/useOnboardingSetup/index.ts', () => ({
-  useChangeOnboardingSetup: () => ({ mutate: state.changeMutate, isPending: false }),
+  useChangeOnboardingSetup: () => ({
+    mutate: state.changeMutate,
+    mutateAsync: state.changeMutate,
+    isPending: false,
+  }),
 }));
 vi.mock('@/shared/hooks/useOfferings/index.ts', () => ({
   useOfferings: () => ({ data: state.offerings }),
