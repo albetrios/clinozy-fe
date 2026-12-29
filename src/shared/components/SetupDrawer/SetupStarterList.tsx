@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { paiseOfRupees, rupeesOfPaise } from '@/lib/number-text.ts';
-import { focusRefusedNumber } from '@/lib/refused-number.ts';
 import type { OfferingSpecialty } from '@/shared/api/app/app-schema.ts';
 import {
   GST_PERCENT_VALUES,
@@ -13,6 +12,7 @@ import {
   type StarterService,
   starterServicesFor,
 } from '@/shared/app/app-starter-services.ts';
+import { focusRefusedNumber } from '@/shared/app/refused-number.ts';
 import { DrawerInput } from '@/shared/components/DrawerField/index.ts';
 import { OfferingQuickCreate } from '@/shared/components/OfferingQuickCreate/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
@@ -151,6 +151,7 @@ export function SetupStarterList({
             <li
               key={row.key}
               data-testid={`setup-starter-row-${row.key}`}
+              data-ticked={(row.ticked && !row.exists) || undefined}
               data-slot="card"
               className="bg-card grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2 rounded-lg border p-2.5 md:grid-cols-[auto_minmax(0,1fr)_4.5rem_6rem_5rem]"
             >
@@ -231,8 +232,11 @@ export function SetupStarterList({
           size="sm"
           disabled={adding}
           onClick={(event) => {
-            const panel = event.currentTarget.closest('[data-testid="setup-starter"]');
-            if (!focusRefusedNumber(panel)) void add();
+            const ticked = event.currentTarget
+              .closest('[data-testid="setup-starter"]')
+              ?.querySelectorAll('[data-ticked]');
+            const held = [...(ticked ?? [])].some((row) => focusRefusedNumber(row));
+            if (!held) void add();
           }}
           data-testid="setup-starter-add"
         >

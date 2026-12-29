@@ -104,10 +104,15 @@ describe('DrawerNumberInput — sums (feat-write-less)', () => {
     await user.type(input, '12+');
     expect(screen.queryByTestId('amount-sum')).toBeNull();
     expect(screen.getByTestId('amount-value')).toHaveTextContent('12');
+    // Quiet while it is typed, but a save already stops at it.
+    expect(input).not.toBeInvalid();
+    expect(input).toHaveAttribute('data-refused-number', 'Enter a number');
     await user.type(input, '{Backspace}{Backspace}{Backspace}100-300');
     expect(screen.queryByTestId('amount-sum')).toBeNull();
+    // Left as it is, it stays in sight and says why, and the form keeps no part of it as a sum.
     await user.tab();
-    expect(input).toHaveValue('100');
+    expect(input).toHaveValue('100-300');
+    expect(input).toHaveAccessibleDescription('Enter a number');
   });
 
   it('caps a sum at the field’s maximum', async () => {
@@ -125,7 +130,7 @@ describe('DrawerNumberInput (H:1592)', () => {
     const { container } = render(<Money />);
     const input = screen.getByLabelText('Price');
     expect(screen.getByText('₹')).toBeInTheDocument();
-    await user.type(input, '1a5.0.0');
+    await user.type(input, '1a5.00');
     expect(input).toHaveValue('15.00');
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -281,6 +286,43 @@ describe('DrawerStepper (H:1593)', () => {
     await user.click(screen.getByTestId('sessions-quick-1'));
     expect(box).toHaveValue('1');
     expect(box).not.toBeInvalid();
+  });
+
+  it('says a figure under its least once it is left, and saves nothing else', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    function Minutes() {
+      const [value, setValue] = useState(30);
+      return (
+        <DrawerStepper
+          aria-label="Minutes"
+          value={value}
+          onValueChange={(next) => {
+            setValue(next);
+            onChange(next);
+          }}
+          min={5}
+          max={480}
+        />
+      );
+    }
+    render(<Minutes />);
+    const box = screen.getByRole('textbox', { name: 'Minutes' });
+    await user.click(box);
+    await user.keyboard('3');
+    expect(box).toHaveValue('3');
+    expect(box).not.toBeInvalid();
+    expect(box).toHaveAttribute('data-refused-number', 'Enter at least 5');
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard('5');
+    expect(box).not.toHaveAttribute('data-refused-number');
+    expect(onChange).toHaveBeenLastCalledWith(35);
+
+    await user.clear(box);
+    await user.keyboard('3');
+    await user.tab();
+    expect(box).toHaveValue('3');
+    expect(box).toHaveAccessibleDescription('Enter at least 5');
   });
 
   it('reads no sum: "10-5" is refused, not 105', async () => {

@@ -34,28 +34,7 @@ export function withoutCurrencyWords(text: string): string {
   return text
     .replace(/[₹₨]|रु(?:पये|पए)?\.?/gu, '')
     .replace(/(^|[^a-z])(?:rs|inr|rupees?)(?![a-z])\.?/gi, '$1')
-    .replace(/\/[-=]\s*$/, '');
-}
-
-/**
- * Keeps what a number cell can hold: digits and, when it takes `decimals`,
- * one point with at most that many digits after it. Anything else typed or
- * pasted ("₹", spaces, a second point) is dropped, and so is a point that
- * closes a word ("Amt.500"): it is no decimal point. Without `decimals` the
- * figure ends at its point — 12.5 is never 125 (bug 91).
- */
-export function sanitizeNumberText(text: string, decimals: number): string {
-  const kept = withoutCurrencyWords(text)
-    .replace(/([\p{L}\p{M}])\./gu, '$1')
-    .replace(/[^\d.]/g, '');
-  const point = kept.indexOf('.');
-  if (point === -1) return kept;
-  if (decimals === 0) return kept.slice(0, point);
-  const fraction = kept
-    .slice(point + 1)
-    .replace(/\./g, '')
-    .slice(0, decimals);
-  return `${kept.slice(0, point)}.${fraction}`;
+    .replace(/\/[-=](?!\s*\d)/g, '');
 }
 
 /** `value` rounded to `places` decimals. */
@@ -142,34 +121,97 @@ const SUM_CHARACTERS = /[^\d.+\-*/xX×÷kKlLaAcChHsS ]/g;
 const SUM_MAX_LENGTH = 40;
 
 /**
- * Why a number field refuses a figure: a part typed where only whole numbers are taken, more
- * digits before the point than it holds, or something that is no figure at all.
+ * Why a number field refuses what was typed: a part where only whole numbers are taken, more
+ * decimals or more digits than it holds, less than its least, or no figure at all.
  */
-export type NumberRefusal = 'whole' | 'long' | 'number';
+export type NumberRefusal = 'whole' | 'places' | 'long' | 'least' | 'number';
 
 /**
- * What a number field holds as typed: a plain figure, a sum and what it comes to, or a figure the
- * field cannot hold — shown as typed and refused in words, never cut to one that fits.
+ * What a number field holds as typed: a plain figure, a sum and what it comes to, or something the
+ * field cannot hold — shown as typed and refused in words, never changed to one that fits.
+ * `open` is a figure or a sum still being typed ("1,5" on the way to "1,500", "12+"): refused all
+ * the same, but not said until the field is left or saved.
  */
 export type TypedNumber =
   | { kind: 'figure'; text: string }
-  | { kind: 'sum'; typed: string; result: number | null }
-  | { kind: 'refused'; typed: string; why: NumberRefusal };
-
-/** The digits a figure's text has before its point, leading zeros aside. */
-const wholeDigits = (text: string) =>
-  (text.split('.')[0] ?? '').replace(/^0+/, '').length;
+  | { kind: 'sum'; typed: string; result: number }
+  | { kind: 'refused'; typed: string; why: NumberRefusal; open: boolean };
 
 /**
- * Read what was typed into a number field (feat-write-less, D9): a plain figure is sanitized
- * ({@link sanitizeNumberText}); a sum or a shorthand (`1500+300`, `3x500`, `1.5k`, `2L`)
- * is kept as typed and comes to its result rounded to `decimals` — or `null` while it does not
- * work out (`12+`) or comes to less than zero. A figure the field cannot hold is refused.
+ * Whether a figure's commas group its thousands or lakhs ("1,500", "1,00,000.55"): `open` while the
+ * last group is not typed in full, `null` when they group nothing ("12,5" — which may well mean
+ * 12.5, so it is never read as 125).
+ */
+function groupingOf(core: string): 'grouped' | 'open' | null {
+  const [whole = '', fraction] = core.split('.');
+  const [first, ...groups] = whole.split(',');
+  const last = groups.pop();
+  if (!first || last === undefined || fraction?.includes(',')) return null;
+  if (!groups.every((group) => group.length === 2 || group.length === 3)) return null;
+  if (last.length === 3) return 'grouped';
+  return last.length < 3 && fraction === undefined ? 'open' : null;
+}
+
+/** A text from its first digit or point to its last digit, point or comma: the words around go. */
+function figurePart(text: string): string {
+  const start = text.search(/[\d.]/);
+  let end = text.length;
+  while (end > start && !/[\d.,]/.test(text.charAt(end - 1))) end -= 1;
+  return start === -1 ? '' : text.slice(start, end);
+}
+
+/**
+ * The one figure in a text, its grouping commas taken out: words around it ("Amt. 500", "12 days",
+ * "12.5%") are no part of it, and a point that closes a word is no decimal point. `null` for what
+ * is no single figure — a letter or a second point inside it, a comma that groups nothing — and
+ * `open` for a group being typed.
+ */
+function plainFigure(text: string): { text: string } | 'open' | null {
+  const core = figurePart(text.replace(/([\p{L}\p{M}])\./gu, '$1')).replace(/\s/g, '');
+  if (!/^[\d.,]*$/.test(core) || core.split('.').length > 2) return null;
+  const grouping = core.includes(',') ? groupingOf(core) : 'grouped';
+  return grouping === 'grouped' ? { text: core.replaceAll(',', '') } : grouping;
+}
+
+/** A sum's text and its result, or why it has none. */
+function readSum(amount: string, decimals: number, digits: number): TypedNumber {
+  const typed = amount.trim().slice(0, SUM_MAX_LENGTH);
+  const refused = (why: NumberRefusal, open: boolean): TypedNumber => ({
+    kind: 'refused',
+    typed,
+    why,
+    open,
+  });
+  const parts = typed.split(/[+\-*/x×÷]/i).map(plainFigure);
+  if (parts.includes(null)) return refused('number', false);
+  const kept = typed.replace(SUM_CHARACTERS, '');
+  const value = parts.includes('open') ? null : evaluateAmountExpression(kept);
+  if (value === null || value < 0) return refused('number', true);
+  const result = roundTo(value, decimals);
+  return result >= 10 ** digits
+    ? refused('long', false)
+    : { kind: 'sum', typed: kept, result };
+}
+
+/** Why a plain figure does not fit its field, or `null` when it does. */
+function misfit(figure: string, decimals: number, digits: number): NumberRefusal | null {
+  const [whole = '', fraction] = figure.split('.');
+  if (fraction !== undefined && decimals === 0) return 'whole';
+  // Zeros past the last place change nothing: "2.500" is 2.50.
+  if (/[1-9]/.test((fraction ?? '').slice(decimals))) return 'places';
+  return whole.replace(/^0+/, '').length > digits ? 'long' : null;
+}
+
+/**
+ * Read what was typed into a number field (feat-write-less, D9): a plain figure, its currency
+ * words, spaces and grouping commas aside; or a sum or a shorthand (`1500+300`, `3x500`, `1.5k`,
+ * `2L`), kept as typed, with its result rounded to `decimals`. Anything else is refused as typed:
+ * no character that changes the value is dropped (bugs 5, 82, 91).
  *
  * @param typed - The field's raw text.
  * @param decimals - Digits the field keeps after the point; 0 takes whole numbers only.
  * @param digits - The most digits before the point.
- * @returns The figure's text, the sum as typed with its result, or why the figure is refused.
+ * @returns The figure's text, the sum as typed with its result, or why it is refused.
  */
 export function readTypedNumber(
   typed: string,
@@ -177,17 +219,16 @@ export function readTypedNumber(
   digits: number = Number.POSITIVE_INFINITY,
 ): TypedNumber {
   const amount = withoutCurrencyWords(typed);
-  if (isAmountExpression(amount)) {
-    const kept = amount.replace(SUM_CHARACTERS, '').slice(0, SUM_MAX_LENGTH);
-    const value = evaluateAmountExpression(kept);
-    const result = value === null || value < 0 ? null : roundTo(value, decimals);
-    if (result !== null && result >= 10 ** digits)
-      return { kind: 'refused', typed: kept, why: 'long' };
-    return { kind: 'sum', typed: kept, result };
-  }
-  const full = sanitizeNumberText(amount, SUM_MAX_LENGTH);
-  if (decimals === 0 && full.includes('.'))
-    return { kind: 'refused', typed: full, why: 'whole' };
-  if (wholeDigits(full) > digits) return { kind: 'refused', typed: full, why: 'long' };
-  return { kind: 'figure', text: sanitizeNumberText(amount, decimals) };
+  if (isAmountExpression(amount)) return readSum(amount, decimals, digits);
+  const figure = plainFigure(amount);
+  const shown = amount.trim().slice(0, SUM_MAX_LENGTH);
+  if (figure === null || figure === 'open')
+    return { kind: 'refused', typed: shown, why: 'number', open: figure === 'open' };
+  const why = misfit(figure.text, decimals, digits);
+  if (why) return { kind: 'refused', typed: figure.text, why, open: false };
+  const [whole = '', fraction] = figure.text.split('.');
+  return {
+    kind: 'figure',
+    text: fraction === undefined ? whole : `${whole}.${fraction.slice(0, decimals)}`,
+  };
 }

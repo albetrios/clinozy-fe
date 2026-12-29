@@ -15,7 +15,9 @@ import {
 /** Why each refusal refuses, in words. */
 const REFUSAL_KEYS: Readonly<Record<NumberRefusal, string>> = {
   whole: ITEMS_FIELD_KEYS.qtyWhole,
+  places: ITEMS_FIELD_KEYS.qtyPlaces,
   number: ITEMS_FIELD_KEYS.qtyNumber,
+  least: ITEMS_FIELD_KEYS.qtyAtLeast,
   long: ITEMS_FIELD_KEYS.numberLong,
 };
 
@@ -24,22 +26,25 @@ const WORD_MAX_LENGTH = 20;
 
 /** What {@link useTypedNumber} gives a number control. */
 export interface TypedNumberField<TValue> {
-  /** The refused figure as typed, for the box to go on showing; `null` when none is refused. */
+  /** What is refused, as typed, for the box to go on showing; `null` when nothing is. */
   refused: string | null;
-  /** Why it is refused, in words. */
+  /** Why it is refused, in words, for the box to say — not while it is still being typed. */
   message: string | undefined;
+  /** Why it is refused, for what holds a save (`refused-number.ts`) — said there at any time. */
+  reason: string | undefined;
   /**
    * Read a keystroke or a paste. `shown` is what the box showed before it. A refused read is
-   * remembered here, and the control gives its form {@link TypedNumberField.before} back.
+   * remembered here; unless it is `open`, the control gives its form
+   * {@link TypedNumberField.before} back.
    */
   read: (typed: string, shown: string) => TypedNumber;
   /** Refuse a read the control itself cannot take. */
-  refuse: (typed: string, why: NumberRefusal) => void;
+  refuse: (typed: string, why: NumberRefusal, open?: boolean) => void;
   /** The form's value from before the person began typing. */
   before: () => TValue;
   /** The box took the focus: `value` is what a refusal goes back to. */
   enter: (value: TValue) => void;
-  /** The box lost the focus. A refusal stays until the figure is corrected. */
+  /** The box lost the focus. A refusal stays, said now, until it is corrected. */
   leave: () => void;
   /** The control set a value itself (a step, a quick pick): nothing is refused any more. */
   accept: () => void;
@@ -47,25 +52,28 @@ export interface TypedNumberField<TValue> {
 
 /**
  * The typing half of every number box — the drawers' number field and stepper, the items rows'
- * cell — so all of them read, and refuse, a figure alike: what is typed is held whole or refused
- * in words, never changed in silence.
+ * cell — so all of them read, and refuse, alike: what is typed is held whole or refused in words,
+ * never changed in silence.
  *
  * @remarks
  * Two things need memory between keystrokes. Letters are dropped from an empty box as they are
  * typed, so the word they began is kept and read with what follows: "Rs.500" typed key by key is
- * 500, not .500. And a refusal holds the value from before the typing began; it lapses by itself
- * once the form's value moves on from that one (a quick pick, a reset).
+ * 500, not .500. And a refusal holds the value the form keeps meanwhile; it lapses by itself once
+ * the form's value moves on from that one (a quick pick, a reset).
  */
 export function useTypedNumber<TValue>({
   value,
   decimals,
   digits = MONEY_DIGITS,
+  min = 0,
 }: {
   /** The form's value now. */
   value: TValue;
   decimals: number;
   /** The most digits before the point. */
   digits?: number;
+  /** The least the box takes, for its words. */
+  min?: number;
 }): TypedNumberField<TValue> {
   const { t } = useTranslation(ITEMS_FIELD_NS);
   const word = useRef('');
@@ -74,20 +82,26 @@ export function useTypedNumber<TValue>({
     typed: string;
     why: NumberRefusal;
     held: TValue;
+    open: boolean;
   } | null>(null);
   const before = () => (entered.current ? entered.current.value : value);
-  const refuse = (typed: string, why: NumberRefusal) =>
-    setRefusal({ typed, why, held: before() });
+  // What is still being typed leaves the form as it is; the rest takes it back to the start.
+  const refuse = (typed: string, why: NumberRefusal, open = false) =>
+    setRefusal({ typed, why, open, held: open ? value : before() });
   const standing = refusal?.held === value ? refusal : null;
+  const reason = standing
+    ? t(REFUSAL_KEYS[standing.why], { digits, places: decimals, min })
+    : undefined;
   return {
     refused: standing?.typed ?? null,
-    message: standing ? t(REFUSAL_KEYS[standing.why], { digits }) : undefined,
+    message: standing?.open ? undefined : reason,
+    reason,
     read: (typed, shown) => {
       const text = shown === '' ? word.current + typed : typed;
       const read = readTypedNumber(text, decimals, digits);
       const nothing = read.kind === 'figure' && read.text === '' && typed !== '';
       word.current = nothing ? text.slice(-WORD_MAX_LENGTH) : '';
-      if (read.kind === 'refused') refuse(read.typed, read.why);
+      if (read.kind === 'refused') refuse(read.typed, read.why, read.open);
       else setRefusal(null);
       return read;
     },
@@ -99,6 +113,7 @@ export function useTypedNumber<TValue>({
     },
     leave: () => {
       word.current = '';
+      setRefusal((current) => (current?.open ? { ...current, open: false } : current));
     },
     accept: () => {
       word.current = '';

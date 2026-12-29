@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 
 import { APP_MODULES } from '@/core/config/app-modules.ts';
 import { isModuleEnabled } from '@/core/security/gates/require-module.ts';
-import { focusRefusedNumber } from '@/lib/refused-number.ts';
 import { OFFERING_SPECIALTY_VALUES } from '@/shared/api/app/app-schema.ts';
 import {
   CLINIC_SETTINGS_DEFAULTS,
@@ -15,6 +14,7 @@ import {
   type ClinicSettings,
 } from '@/shared/api/app/clinic-api.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
+import { focusRefusedNumber } from '@/shared/app/refused-number.ts';
 import {
   DrawerChips,
   DrawerField,

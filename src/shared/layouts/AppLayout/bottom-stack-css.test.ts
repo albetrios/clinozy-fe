@@ -69,7 +69,11 @@ describe('phone bottom stack (index.css)', () => {
     );
     // The Report a bug trigger (feat-bug-report-2026-10-13-dgnx): 16px above the capsule.
     expect(declarations("[data-slot='feedback-trigger']").replace(/\s+/g, ' ')).toContain(
-      'calc( 1rem + var(--floating-bottom-offset, 0rem) + env(safe-area-inset-bottom, 0px) )',
+      'calc( 1rem + var(--bulk-bar-lift, 0rem) + var(--floating-bottom-offset, 0rem) + env(safe-area-inset-bottom, 0px) )',
+    );
+    // Rows ticked: it steps up over the selection bar, whose ✕ is in its corner (bug 96).
+    expect(declarations(":root:has([data-slot='bulk-bar'])")).toContain(
+      '--bulk-bar-lift: 4.5rem',
     );
   });
 

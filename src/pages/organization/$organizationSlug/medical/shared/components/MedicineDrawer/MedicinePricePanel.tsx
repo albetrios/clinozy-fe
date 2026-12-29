@@ -79,7 +79,7 @@ function useSplit(values: MedicineFormValues): SplitCell[] {
 
 /**
  * The medicine drawer's price panel (`medical.md:178–179`; H:2916): the MRP
- * (₹, "incl. GST", eight characters) beside the GST rate as a segmented
+ * (₹, "incl. GST") beside the GST rate as a segmented
  * control (0% · 5% · 12% · 18%), then the live split — Before GST, the GST,
  * the best buy rate (or "Add a supplier price") and the margin in its tone —
  * as cells that fit the row from `md` and scroll sideways below it.

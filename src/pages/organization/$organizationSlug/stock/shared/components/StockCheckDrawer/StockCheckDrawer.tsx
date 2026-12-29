@@ -135,7 +135,7 @@ function CountRow({
         role="cell"
         className="flex min-w-0 flex-col gap-0.5"
       >
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 *:[[role=alert]]:order-last">
           <DrawerNumberInput
             decimals={3}
             digits={STOCK_QUANTITY_DIGITS}

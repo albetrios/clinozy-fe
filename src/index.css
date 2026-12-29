@@ -1665,9 +1665,10 @@
   inset-inline-end: 1rem;
 }
 /* The selection bar docks at the foot of a table, its ✕ at the bar's end — this corner. The
-   trigger steps up over the 44px bar while rows are ticked. */
+   trigger steps up over the 44px bar while rows are ticked — a patient file's table sits
+   lowest inside two card margins, so the lift clears that one. */
 :root:has([data-slot='bulk-bar']) {
-  --bulk-bar-lift: 3.5rem;
+  --bulk-bar-lift: 4.5rem;
 }
 /* Below `sm` the consent card spans the full width, so the two would share a
    corner and the trigger lands on top of "Accept". The consent decision is a

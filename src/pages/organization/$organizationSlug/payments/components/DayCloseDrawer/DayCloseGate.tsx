@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
-import { focusRefusedNumber } from '@/lib/refused-number.ts';
 import { cn } from '@/lib/utils.ts';
 import type { DayOpening } from '@/shared/api/app/day-close-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import { focusRefusedNumber } from '@/shared/app/refused-number.ts';
 import { DrawerNumberInput } from '@/shared/components/DrawerField/index.ts';
 import {
   RECORD_DRAWER_KEYS,
@@ -102,7 +102,7 @@ export function DayCloseGate({
         {source}
       </span>
       {canAct ? (
-        <div className="mt-1.5 flex max-w-full flex-wrap items-center justify-center gap-2">
+        <div className="mt-1.5 flex max-w-full flex-wrap items-center justify-center gap-2 *:[[role=alert]]:order-last *:[[role=alert]]:text-center">
           <DrawerNumberInput
             value={recount}
             onValueChange={onRecountChange}

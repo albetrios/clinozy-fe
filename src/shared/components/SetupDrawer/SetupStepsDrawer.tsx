@@ -16,6 +16,7 @@ import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { resetFormInPlace } from '@/shared/hooks/useEditingRecord/index.ts';
 import { ChevronLeft } from '@/shared/icons/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
+import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { SETUP_KEYS, SETUP_NS } from './setup-drawer.constants.ts';
 import {
@@ -82,6 +83,7 @@ function SetupProgress({
  * exists — from that branch, so going back shows what was saved.
  */
 function useLocationDraft(setup: OnboardingSetup, profile: ClinicProfile) {
+  const organizationId = useOrganizationId();
   const email = useAuthStore((state) => state.user?.email ?? '');
   const form = useForm<LocationFormValues>({
     defaultValues: initialLocationForm({ clinicName: profile.name, email }),
@@ -89,7 +91,7 @@ function useLocationDraft(setup: OnboardingSetup, profile: ClinicProfile) {
   const { isDirty } = useFormState({ control: form.control });
   // The branch as an edit sends it back — every field, read only once a main branch exists.
   const branches = useAppQuery({
-    queryKey: branchListKey(),
+    queryKey: branchListKey(organizationId),
     queryFn: fetchBranches,
     enabled: setup.liveChecks.main_branch,
     notifyOnError: false,

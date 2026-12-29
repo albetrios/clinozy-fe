@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as localeApplication from '@/lib/i18n/apply-document-locale.ts';
 import { applyDocumentLocale } from '@/lib/i18n/apply-document-locale.ts';
 import i18n from '@/lib/i18n/i18n.ts';
+import * as i18nResources from '@/lib/i18n/i18n-resources.ts';
 import * as namespaceLoader from '@/lib/i18n/load-namespace.ts';
 import { ensureNamespace } from '@/lib/i18n/load-namespace.ts';
 import { I18N_NAMESPACES } from '@/lib/i18n/namespaces.ts';
 
-import { localeFormatPrefs, useLocaleStore } from './useLocaleStore.ts';
+import { localeFormatPrefs, shownLocale, useLocaleStore } from './useLocaleStore.ts';
 
 describe('useLocaleStore', () => {
   beforeEach(async () => {
@@ -229,6 +230,7 @@ describe('initial locale readiness', () => {
       locale: 'ar',
       isLocaleReady: false,
       isLocaleChosen: false,
+      isLocaleLate: false,
       formatLocale: 'ja-JP',
       currencyCode: 'JPY',
       timeZone: 'Asia/Kolkata',
@@ -324,6 +326,48 @@ describe('initial locale readiness', () => {
     await vi.waitFor(() => expect(i18n.language).toBe('ar'));
     expect(document.documentElement.lang).toBe('ar');
     expect(apply).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens a room in English while the chosen language is late, then changes it with the rest', async () => {
+    const late = deferredLocale();
+    const load = i18nResources.loadLocaleNamespace;
+    vi.spyOn(i18nResources, 'loadLocaleNamespace').mockImplementation(
+      async (locale, ns) => {
+        if (locale === 'ko') await late.promise;
+        return load(locale, ns);
+      },
+    );
+    useLocaleStore.setState({ locale: 'ko', textDirection: 'auto' });
+    await useLocaleStore.getState().recoverInitialLocale();
+    expect(shownLocale(useLocaleStore.getState())).toBe('en');
+
+    // What a lazy route asks for: resolves without the late language.
+    await ensureNamespace('ko', I18N_NAMESPACES.today);
+    expect(i18n.language).toBe('en');
+    expect(i18n.hasResourceBundle('en', I18N_NAMESPACES.today)).toBe(true);
+
+    late.resolve();
+    await vi.waitFor(() => expect(i18n.language).toBe('ko'));
+    expect(i18n.hasResourceBundle('ko', I18N_NAMESPACES.today)).toBe(true);
+    expect(shownLocale(useLocaleStore.getState())).toBe('ko');
+  });
+
+  it('opens a room in English when the chosen language does not load at all', async () => {
+    const load = i18nResources.loadLocaleNamespace;
+    vi.spyOn(i18nResources, 'loadLocaleNamespace').mockImplementation(
+      async (locale, ns) => {
+        if (locale === 'it') throw new Error('chunk failed');
+        return load(locale, ns);
+      },
+    );
+    useLocaleStore.setState({ locale: 'it' });
+    hydrate();
+    await vi.waitFor(() => expect(useLocaleStore.getState().isLocaleReady).toBe(true));
+    await expect(
+      ensureNamespace('it', I18N_NAMESPACES.payments),
+    ).resolves.toBeUndefined();
+    expect(i18n.language).toBe('en');
+    expect(useLocaleStore.getState().locale).toBe('it');
   });
 
   it('gives a language picked during the start in English the last word', async () => {

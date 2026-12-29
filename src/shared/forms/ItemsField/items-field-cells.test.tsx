@@ -143,24 +143,32 @@ describe('ItemsQtyCell — the 32px stepper (H:924)', () => {
     expect(qty).toHaveAttribute('aria-invalid', 'true');
     expect(qty).toHaveAccessibleDescription('Enter a whole number');
     expect(formRef.current?.getValues('rows.0.qty')).toBe(2);
+    // It stays in sight, said and holding the save, until it is corrected.
     await user.tab();
-    expect(qty).toHaveValue('2');
+    expect(qty).toHaveValue('1.5');
     expect(qty).toHaveAccessibleDescription('Enter a whole number');
+    expect(qty).toHaveAttribute('data-refused-number', 'Enter a whole number');
 
-    // Typed key by key: "1" is a count, "1." and "1.5" are refused — never 15.
+    // Typed key by key: "1" is a count on the way, "1.5" is refused — never 15, never 1.
     await user.click(qty);
     await user.keyboard('1.5');
-    expect(formRef.current?.getValues('rows.0.qty')).toBe(1);
+    expect(formRef.current?.getValues('rows.0.qty')).toBe(2);
     await user.tab();
-    expect(qty).toHaveValue('1');
-    expect(formRef.current?.getValues('rows.0.qty')).toBe(1);
+    expect(qty).toHaveValue('1.5');
 
     for (const typed of ['0.5', '1,5']) {
       await user.click(qty);
       await user.paste(typed);
       await user.tab();
-      expect(formRef.current?.getValues('rows.0.qty')).toBe(1);
+      expect(formRef.current?.getValues('rows.0.qty')).toBe(2);
     }
+
+    // More digits than the maximum has is capped in sight, never cut to its first three.
+    await user.click(qty);
+    await user.paste('1000');
+    expect(qty).toHaveValue('999');
+    expect(formRef.current?.getValues('rows.0.qty')).toBe(999);
+    await user.tab();
 
     // A whole count is taken again, and takes the message away.
     await user.click(qty);
@@ -226,7 +234,7 @@ describe('ItemsQtyCell — the 32px stepper (H:924)', () => {
     expect(qty).not.toHaveAttribute('aria-invalid');
     await user.tab();
     expect(qty).toHaveAccessibleDescription('Enter at least 0.001');
-    expect(qty).toHaveValue('0.75');
+    expect(qty).toHaveValue('0');
     expect(formRef.current?.getValues('rows.0.qty')).toBe(0.75);
   });
 
@@ -251,8 +259,9 @@ describe('ItemsQtyCell — the 32px stepper (H:924)', () => {
 
     await user.type(qty, '0');
     expect(qty).toHaveValue('0');
+    expect(qty).toHaveAttribute('data-refused-number', 'Enter at least 1');
     await user.tab();
-    expect(qty).toHaveValue('1');
+    expect(qty).toHaveValue('0');
     expect(qty).toHaveAccessibleDescription('Enter at least 1');
     expect(formRef.current?.getValues('rows.0.qty')).toBe(1);
   });
@@ -378,9 +387,13 @@ describe('ItemsNumberInput — a number cell', () => {
     await user.type(final, '1500+300');
     expect(final).toHaveValue('1500+300');
     expect(onValue).toHaveBeenLastCalledWith(180_000);
+    // Unfinished: the last result stands, and nothing is saved until the sum works out.
     await user.type(final, '+');
-    expect(onValue).toHaveBeenLastCalledWith(150_000);
+    expect(final).toHaveValue('1500+300+');
+    expect(final).toHaveAttribute('data-refused-number', 'Enter a number');
+    expect(onValue).toHaveBeenLastCalledWith(180_000);
     await user.type(final, '{Backspace}');
+    expect(final).not.toHaveAttribute('data-refused-number');
     await user.tab();
     expect(final).toHaveValue('1800');
   });

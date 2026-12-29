@@ -109,7 +109,8 @@ entry again and starts the form over on it (`useEditingRecord`); a day closed wh
 
 **Day close** (`components/DayCloseDrawer/`, L-41) on clinozy-be (`/app/day-closes`) — the
 1040px record drawer on the canvas (full screen on a phone), no footer — its actions sit in the
-bar; the ledger behind lists only its day. The bar picks the day (today back 120 days), shows the
+bar; the ledger behind lists only its day. In a clinic of several branches the bar names the branch
+whose cash is counted on chips and moves to another (`?branch=`). It picks the day (today back 120 days), shows the
 state ("Open", "Open · auto-closes in 14 h", "Closed by Riya S.", "Force-closed"), "6 entries on
 Oct 3", yesterday's open-day chip while today shows, "Previous closes ⌄" (its chips jump to their
 day) and "Close day". The day runs **gate → working → report**: the gate accepts the opening cash

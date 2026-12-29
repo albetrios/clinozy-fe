@@ -1,9 +1,9 @@
 import { type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { focusRefusedNumber } from '@/lib/refused-number.ts';
 import { cn } from '@/lib/utils.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import { focusRefusedNumber } from '@/shared/app/refused-number.ts';
 import { DrawerChips, DrawerNumberInput } from '@/shared/components/DrawerField/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import {
@@ -148,7 +148,7 @@ function QuantityField({
       : words.unit(item.unit);
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 *:[[role=alert]]:order-last">
         <Button
           type="button"
           variant="outline"
@@ -177,7 +177,7 @@ function QuantityField({
           }}
           aria-invalid={invalid || undefined}
           // The popover's figure is its 44px big one (`clinic-stock.md:89–103`), on the drawer field's box.
-          className="h-11 flex-1"
+          className="h-11 min-w-24 flex-1"
           inputClassName="px-2 text-center text-lg font-semibold"
           data-testid={`${testId}-quantity`}
         />

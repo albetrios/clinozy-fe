@@ -121,8 +121,11 @@ const EMPTY_DRAFT: CountDraft = { recount: '', count: '', reason: '' };
  */
 function useCountDraft(key: string) {
   const [drafts, setDrafts] = useState<Readonly<Record<string, CountDraft>>>({});
-  const [errors, setErrors] = useState<DayCountErrors>({});
+  const [errorsOf, setErrorsOf] = useState<Readonly<Record<string, DayCountErrors>>>({});
   const draft = drafts[key] ?? EMPTY_DRAFT;
+  const errors = errorsOf[key] ?? {};
+  const setErrors = (next: DayCountErrors) =>
+    setErrorsOf((current) => ({ ...current, [key]: next }));
   const patch = (next: Partial<CountDraft>) => {
     setDrafts((current) => ({
       ...current,
@@ -144,7 +147,7 @@ function useCountDraft(key: string) {
     },
     setReason: (reason: string) => {
       patch({ reason });
-      setErrors((current) => ({ ...current, differenceReason: undefined }));
+      setErrors({ ...errors, differenceReason: undefined });
     },
     clear: () => {
       setDrafts((current) => ({ ...current, [key]: EMPTY_DRAFT }));

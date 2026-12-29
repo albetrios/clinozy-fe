@@ -50,7 +50,8 @@ tone — no role or presence, api-integration M41); every active member is booka
 
 The calendars (L-37) read their range (`useCalendarRange` → `fetchAppointmentRange`, the last
 range kept as the in-place skeleton while the next loads) and lay bookings out with the pure rules
-of `appointments.calendar.ts`. Day: the 9 am – 10 pm rail at 88px an hour and one "All doctors"
+of `appointments.calendar.ts`. Day: a rail of 88px an hour — 9 am to 10 pm, opened out to the branches' hours and to every
+visit (`useCalendarRail`), as the Week's is — and one "All doctors"
 column — a sticky header with the day's load and the doctor picker from `md`, the Doctor strip on
 a phone — where an empty spot books its 15-minute slot (Create only, never a past day). Week: seven
 columns, Sunday first, under day headers with each day's chair-time load; not on a phone. Month:
@@ -74,6 +75,7 @@ split overlapping bookings into lanes, show the card on hover and open the drawe
 | `hooks/useAppointmentsView/`                                | The view shown: the URL's, Week → Day on a phone with the URL replaced in place.                                                                                                                           |
 | `hooks/useAppointmentsNavigation/`                          | The room's URL moves: set a view, shift / jump the period (`shiftAnchor`), open a day, open New appointment with a prefill — params kept.                                                                  |
 | `hooks/useLatestUpdateWords/`                               | Words and tooltips for the "Latest update" pill (the moved-from slot named clinic-local).                                                                                                                  |
+| `hooks/useCalendarRail/`                                    | The hours the Day and the Week draw: 9 am to 10 pm, wider for the shown branches' hours and for any visit outside them.                                                                                    |
 | `hooks/useCalendarRange/`                                   | A calendar's bookings for the view's days around the URL's anchor (every doctor for the Day), the list-error toast, `refreshing` while it reloads.                                                         |
 | `hooks/useCalendarClock/`                                   | Today and the minutes after midnight on the clinic's clock, moving on every minute — the now line and the past veil.                                                                                       |
 | `components/AppointmentActions/`                            | `AppointmentActionsProvider` / `useAppointmentActions`: Edit / Create, the guards' clock, move (one route each) · cancel (its note for "Other") · next · open.                                             |

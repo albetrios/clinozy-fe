@@ -1,6 +1,14 @@
 import './items-field.css';
 
-import { type ReactElement, type ReactNode, type Ref, useId, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { type FieldError, type FieldValues, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -13,8 +21,8 @@ import {
   readQuantityText,
   textFromNumber,
 } from '@/lib/number-text.ts';
-import { REFUSED_NUMBER_ATTRIBUTE } from '@/lib/refused-number.ts';
 import { cn } from '@/lib/utils.ts';
+import { REFUSED_NUMBER_ATTRIBUTE } from '@/shared/app/refused-number.ts';
 import {
   Picker,
   type PickerOption,
@@ -27,7 +35,7 @@ import {
   TooltipTrigger,
 } from '@/shared/components/ui/tooltip.tsx';
 import { useTypedNumber } from '@/shared/hooks/useTypedNumber/index.ts';
-import { Minus, Plus } from '@/shared/icons/index.ts';
+import { type AppIcon, Minus, Plus } from '@/shared/icons/index.ts';
 
 import {
   ITEMS_FIELD_KEYS,
@@ -58,7 +66,8 @@ const STEPPER_INPUT_CLASS =
 
 /**
  * A cell's message as the tooltip (H:3811 `badTip`): shown from `md` up, never
- * on a phone, where the red edge and the screen's save toast carry it. Always
+ * on a phone, where the red edge and the save's toast carry it — the screen's
+ * own, or a refused number's (`refused-number.ts`). Always
  * mounted, so a message coming or going never remounts the control.
  */
 function CellMessage({
@@ -90,10 +99,23 @@ function useCellError(stored: FieldError | undefined) {
   };
 }
 
+/** What marks a control its message describes. */
+const messageProps = (message: string | undefined, id: string) =>
+  message ? { 'aria-invalid': true, 'aria-describedby': id } : {};
+
 /** The message, spoken with the control it describes (`aria-describedby`). */
-function CellMessageText({ id, message }: { id: string; message?: string }) {
+function CellMessageText({
+  id,
+  message,
+  alert = false,
+}: {
+  id: string;
+  message?: string;
+  /** Said at once: what was just typed is refused. */
+  alert?: boolean;
+}) {
   return message ? (
-    <span id={id} className="sr-only">
+    <span id={id} role={alert ? 'alert' : undefined} className="sr-only">
       {message}
     </span>
   ) : null;
@@ -144,10 +166,7 @@ function useNumberCell({
   places: number;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  // The value before a sum was opened — what the cell holds while the sum does not work out.
-  const [sumBase, setSumBase] = useState<number | null>(null);
   const scale = money ? MONEY_SCALE : 1;
-  const capped = (next: number) => (max !== undefined && next > max ? max : next);
 
   // A capped cell takes its maximum in place of a longer figure.
   const typing = useTypedNumber({
@@ -159,46 +178,31 @@ function useNumberCell({
 
   const change = (typed: string) => {
     const read = typing.read(typed, shown);
+    setDraft(null);
     if (read.kind === 'refused') {
-      setSumBase(null);
-      setDraft(null);
-      onValueChange(typing.before());
+      if (!read.open) onValueChange(typing.before());
       return;
     }
-    if (read.kind === 'sum') {
-      // A sum (feat-write-less): kept as typed, its result taken at every keystroke.
-      const base = sumBase ?? value;
-      setSumBase(base);
-      setDraft(read.typed);
-      if (read.result === null) onValueChange(base);
-      else
-        onValueChange(
-          capped(numberFromText(String(read.result), scale, money ? 0 : places)),
-        );
-      return;
-    }
-    setSumBase(null);
-    const { text } = read;
+    // A sum (feat-write-less) stays as typed, its result taken at every keystroke.
+    const text = read.kind === 'sum' ? String(read.result) : read.text;
     const next = numberFromText(text, scale, money ? 0 : places);
-    if (max !== undefined && next > max) {
-      setDraft(textFromNumber(max, scale, places));
-      onValueChange(max);
-      return;
-    }
-    setDraft(text);
-    onValueChange(next);
+    const over = max !== undefined && next > max;
+    if (over && read.kind === 'figure') setDraft(textFromNumber(max, scale, places));
+    else setDraft(read.kind === 'sum' ? read.typed : text);
+    onValueChange(over ? max : next);
   };
 
   return {
     shown,
     /** Why what was typed is refused, in words. */
     refusal: typing.message,
+    /** The same for whatever saves, also while it is still being typed. */
+    held: typing.reason,
     change,
     enter: () => typing.enter(value),
     leave: () => {
       typing.leave();
       setDraft(null);
-      setSumBase(null);
     },
   };
 }
@@ -242,7 +246,7 @@ export function ItemsNumberInput({
         <Input
           ref={ref}
           type="text"
-          {...(cell.refusal ? { [REFUSED_NUMBER_ATTRIBUTE]: '' } : {})}
+          {...(cell.held ? { [REFUSED_NUMBER_ATTRIBUTE]: cell.held } : {})}
           inputMode={places > 0 ? 'decimal' : 'numeric'}
           autoComplete="off"
           value={cell.shown}
@@ -266,7 +270,11 @@ export function ItemsNumberInput({
           className={cn(CELL_INPUT_CLASS, align === 'end' && 'text-end', className)}
         />
       </CellMessage>
-      <CellMessageText id={errorId} message={message} />
+      <CellMessageText
+        id={errorId}
+        message={message}
+        alert={cell.refusal !== undefined}
+      />
     </>
   );
 }
@@ -385,22 +393,23 @@ export function ItemsTextCell<TForm extends FieldValues>({
   );
 }
 
-/** Why a typed quantity that is not a figure is refused; an empty one is not. */
-const refusalKey: Record<Exclude<QuantityText['kind'], 'figure'>, string | null> = {
-  empty: null,
+/** Why a typed quantity that is not a figure is refused. */
+const refusalKey: Record<Exclude<QuantityText['kind'], 'figure' | 'empty'>, string> = {
   fraction: ITEMS_FIELD_KEYS.qtyWhole,
   places: ITEMS_FIELD_KEYS.qtyPlaces,
   malformed: ITEMS_FIELD_KEYS.qtyNumber,
 };
 
 /**
- * The stepper input's keyboard and length: a whole count's figures, then room
- * for the point and its decimals.
+ * What was typed in a quantity cell and cannot be its count, as typed, with why; `open` while it
+ * is still being typed ("0" on the way to "0.75"), said once the cell is left.
  */
-function qtyInputShape(max: number, decimals: number) {
-  return decimals > 0
-    ? { inputMode: 'decimal' as const, maxLength: String(max).length + decimals + 1 }
-    : { inputMode: 'numeric' as const, maxLength: String(max).length };
+interface RefusedQuantity {
+  typed: string;
+  why: string;
+  /** The count the form keeps meanwhile; the refusal lapses once the count moves on from it. */
+  held: number;
+  open: boolean;
 }
 
 /** Props of {@link ItemsQtyCell}. */
@@ -427,6 +436,119 @@ export interface ItemsQtyCellProps<
   largeOnTouch?: boolean;
 }
 
+/** "−" or "+" of a quantity cell; its keys are ↑ and ↓ in the cell, so it is no tab stop. */
+function QtyStep({
+  icon: Icon,
+  label,
+  disabled,
+  onPress,
+  testId,
+}: {
+  icon: AppIcon;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+  testId: string;
+}) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onPress}
+      data-testid={testId}
+      className={STEP_BUTTON_CLASS}
+    >
+      <Icon aria-hidden="true" className="size-3.5" />
+    </button>
+  );
+}
+
+/** What a quantity cell shows and takes: the count as typed, or as typed and refused. */
+function useQtyCell({
+  value,
+  onChange,
+  onEdit,
+  min,
+  max,
+  decimals,
+}: {
+  value: number;
+  onChange: (count: number) => void;
+  /** Typed or stepped: a stored message no longer describes the cell. */
+  onEdit: () => void;
+  min: number;
+  max: number;
+  decimals: number;
+}) {
+  const { t } = useTranslation(ITEMS_FIELD_NS);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<RefusedQuantity | null>(null);
+  const entered = useRef<number | null>(null);
+  const refused = refusal?.held === value ? refusal : null;
+
+  const step = (next: number) => {
+    onEdit();
+    setDraft(null);
+    setRefusal(null);
+    onChange(clampNumber(Number(next.toFixed(decimals)), min, max));
+  };
+
+  const type = (typed: string) => {
+    onEdit();
+    const read = readQuantityText(typed, decimals);
+    setRefusal(null);
+    setDraft(typed);
+    if (read.kind === 'empty') {
+      // An empty cell counts as the least at once: a save by keyboard never sees the old count.
+      onChange(min);
+    } else if (read.kind !== 'figure') {
+      const held = entered.current ?? value;
+      const why = t(refusalKey[read.kind], { places: decimals });
+      setRefusal({ typed, why, held, open: false });
+      onChange(held);
+    } else if (read.value < min) {
+      const why = t(ITEMS_FIELD_KEYS.qtyAtLeast, { min });
+      setRefusal({ typed, why, held: value, open: true });
+    } else {
+      // A count above the maximum is capped as it is typed (H:3811).
+      if (read.value > max) setDraft(String(max));
+      onChange(Math.min(read.value, max));
+    }
+  };
+
+  /** ↑ / ↓ step the count by one unit. */
+  const press = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    step(value + (event.key === 'ArrowUp' ? 1 : -1));
+  };
+
+  const enter = () => {
+    // Back in a cell still refusing, the count from before it stands.
+    if (!refused) entered.current = value;
+  };
+
+  const leave = () => {
+    if (refused?.open) setRefusal({ ...refused, open: false });
+    setDraft(null);
+  };
+
+  return {
+    shown: refused?.typed ?? draft ?? String(value),
+    /** Why the count is refused, once it is said. */
+    refusal: refused?.open ? undefined : refused?.why,
+    /** The same for whatever saves, also while it is still being typed. */
+    held: refused?.why,
+    step,
+    type,
+    press,
+    enter,
+    leave,
+  };
+}
+
 /**
  * The quantity stepper of a row (H:924 `qty`): one 32px box of "−" · the
  * count · "+", the buttons on `canvas` — 44px on touch with `largeOnTouch`.
@@ -434,9 +556,9 @@ export interface ItemsQtyCellProps<
  * (selected on focus), and a count left empty returns to `min` on blur — so
  * its two buttons stay out of the tab order. The typed text is read whole,
  * never cleaned up: a part where only whole units are taken ("1.5"), more
- * decimals than `decimals`, or anything that is not a figure is refused with
- * its message and leaves the count as it was — so is a figure below `min`,
- * once the cell is left.
+ * decimals than `decimals`, or anything that is not a figure stays in the cell
+ * with why and leaves the count as it was, and the drawer's save stops at the
+ * cell (`refused-number.ts`) — so does a figure below `min`.
  */
 export function ItemsQtyCell<TForm extends FieldValues>({
   control,
@@ -456,44 +578,17 @@ export function ItemsQtyCell<TForm extends FieldValues>({
     fieldState,
   } = useController({ control, name });
   const errorId = useId();
-  const [draft, setDraft] = useState<string | null>(null);
-  // Why the last thing typed was refused — until the count is typed or stepped again.
-  const [refused, setRefused] = useState<string | null>(null);
   const value = cellNumber(stored);
   const storedError = useCellError(fieldState.error);
-  const message = error ?? refused ?? storedError.message;
-
-  const step = (next: number) => {
-    storedError.edit();
-    setDraft(null);
-    setRefused(null);
-    onChange(clampNumber(Number(next.toFixed(decimals)), min, max));
-  };
-
-  const type = (typed: string) => {
-    storedError.edit();
-    const read = readQuantityText(typed, decimals);
-    setDraft(typed);
-    if (read.kind === 'figure') {
-      setRefused(null);
-      const count = Math.min(read.value, max);
-      if (count < read.value) setDraft(String(max));
-      // Below `min` is only refused on blur: "0" is where "0.75" starts.
-      if (count >= min) onChange(count);
-      return;
-    }
-    const refusal = refusalKey[read.kind];
-    setRefused(refusal ? t(refusal, { places: decimals }) : null);
-  };
-
-  const leave = () => {
-    const read = draft === null ? null : readQuantityText(draft, decimals);
-    if (read?.kind === 'empty') onChange(min);
-    else if (read?.kind === 'figure' && read.value < min)
-      setRefused(t(ITEMS_FIELD_KEYS.qtyAtLeast, { min }));
-    setDraft(null);
-    onBlur();
-  };
+  const cell = useQtyCell({
+    value,
+    onChange,
+    onEdit: storedError.edit,
+    min,
+    max,
+    decimals,
+  });
+  const message = error ?? cell.refusal ?? storedError.message;
 
   return (
     <>
@@ -502,63 +597,56 @@ export function ItemsQtyCell<TForm extends FieldValues>({
         data-touch-size={largeOnTouch ? 'large' : undefined}
         className={cn('items-stepper', STEPPER_CLASS, message && 'border-destructive')}
       >
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={t(ITEMS_FIELD_KEYS.decrease)}
+        <QtyStep
+          icon={Minus}
+          label={t(ITEMS_FIELD_KEYS.decrease)}
           disabled={readOnly || value <= min}
-          onClick={() => step(value - 1)}
-          data-testid={`${testId}-decrease`}
-          className={STEP_BUTTON_CLASS}
-        >
-          <Minus aria-hidden="true" className="size-3.5" />
-        </button>
+          onPress={() => cell.step(value - 1)}
+          testId={`${testId}-decrease`}
+        />
         <CellMessage message={message}>
           <input
             ref={ref}
             name={name}
             type="text"
             role="spinbutton"
-            {...qtyInputShape(max, decimals)}
+            inputMode={decimals > 0 ? 'decimal' : 'numeric'}
+            {...(cell.held ? { [REFUSED_NUMBER_ATTRIBUTE]: cell.held } : {})}
             autoComplete="off"
-            value={draft ?? String(value)}
+            value={cell.shown}
             readOnly={readOnly}
             aria-label={label}
             aria-valuenow={value}
             aria-valuemin={min}
             aria-valuemax={max}
-            aria-invalid={message ? true : undefined}
-            aria-describedby={message ? errorId : undefined}
+            {...messageProps(message, errorId)}
             data-testid={testId}
-            onFocus={(event) => event.currentTarget.select()}
-            onChange={(event) => type(event.target.value)}
-            onBlur={leave}
-            onKeyDown={(event) => {
-              if (readOnly) return;
-              if (event.key === 'ArrowUp') {
-                event.preventDefault();
-                step(value + 1);
-              } else if (event.key === 'ArrowDown') {
-                event.preventDefault();
-                step(value - 1);
-              }
+            onFocus={(event) => {
+              event.currentTarget.select();
+              cell.enter();
             }}
+            onChange={(event) => cell.type(event.target.value)}
+            onBlur={() => {
+              cell.leave();
+              onBlur();
+            }}
+            onKeyDown={readOnly ? undefined : cell.press}
             className={STEPPER_INPUT_CLASS}
           />
         </CellMessage>
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={t(ITEMS_FIELD_KEYS.increase)}
+        <QtyStep
+          icon={Plus}
+          label={t(ITEMS_FIELD_KEYS.increase)}
           disabled={readOnly || value >= max}
-          onClick={() => step(value + 1)}
-          data-testid={`${testId}-increase`}
-          className={STEP_BUTTON_CLASS}
-        >
-          <Plus aria-hidden="true" className="size-3.5" />
-        </button>
+          onPress={() => cell.step(value + 1)}
+          testId={`${testId}-increase`}
+        />
       </div>
-      <CellMessageText id={errorId} message={message} />
+      <CellMessageText
+        id={errorId}
+        message={message}
+        alert={cell.refusal !== undefined}
+      />
     </>
   );
 }

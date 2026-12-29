@@ -170,11 +170,11 @@ const readEditedBranch =
     { branch }: EditedBranch,
     organizationId: string | null,
   ): EditingRecordRead<EditedBranch> => ({
-    queryKey: [...branchListKey(), 'editing', branch.id],
+    queryKey: [...branchListKey(organizationId), 'editing', branch.id],
     queryFn: async () => {
       const [branches, members] = await Promise.all([
         readNow(queryClient, {
-          queryKey: branchListKey(),
+          queryKey: branchListKey(organizationId),
           queryFn: fetchBranches,
           staleTime: 0,
         }),

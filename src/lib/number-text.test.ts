@@ -10,23 +10,8 @@ import {
   readQuantityText,
   readTypedNumber,
   rupeesOfPaise,
-  sanitizeNumberText,
   textFromNumber,
 } from './number-text.ts';
-
-describe('sanitizeNumberText — what a number cell takes (H:3811)', () => {
-  it('ends a whole number at its point — 12.5 is never 125', () => {
-    expect(sanitizeNumberText('1a2.5', 0)).toBe('12');
-    expect(sanitizeNumberText('₹ 1,200', 0)).toBe('1200');
-  });
-
-  it('keeps one point and at most `decimals` digits after it', () => {
-    expect(sanitizeNumberText('180.505', 2)).toBe('180.50');
-    expect(sanitizeNumberText('1.2.3', 2)).toBe('1.23');
-    expect(sanitizeNumberText('12.', 2)).toBe('12.');
-    expect(sanitizeNumberText('.5', 2)).toBe('.5');
-  });
-});
 
 describe('readTypedNumber — money as it is written (bug 82)', () => {
   it.each([
@@ -54,7 +39,12 @@ describe('readTypedNumber — money as it is written (bug 82)', () => {
 describe('readTypedNumber — a figure the field cannot hold (bugs 5, 91)', () => {
   it('refuses a part where only whole numbers are taken, as typed', () => {
     for (const typed of ['12.5', '12.', '2.50'])
-      expect(readTypedNumber(typed, 0)).toEqual({ kind: 'refused', typed, why: 'whole' });
+      expect(readTypedNumber(typed, 0)).toEqual({
+        kind: 'refused',
+        typed,
+        why: 'whole',
+        open: false,
+      });
   });
 
   it('counts only the digits before the point, and refuses one too many', () => {
@@ -66,6 +56,7 @@ describe('readTypedNumber — a figure the field cannot hold (bugs 5, 91)', () =
       kind: 'refused',
       typed: '12345678901.5',
       why: 'long',
+      open: false,
     });
     expect(readTypedNumber('00000000001', 2, MONEY_DIGITS)).toMatchObject({
       kind: 'figure',
@@ -145,7 +136,7 @@ describe('paiseOfRupees / rupeesOfPaise — clinozy-be’s rupees and the fields
 
 describe('readTypedNumber — a figure, or a sum and its result (feat-write-less)', () => {
   it('sanitizes a plain figure as before', () => {
-    expect(readTypedNumber('₹ 12,500.755', 2)).toEqual({
+    expect(readTypedNumber('₹ 12,500.75', 2)).toEqual({
       kind: 'figure',
       text: '12500.75',
     });
@@ -167,13 +158,55 @@ describe('readTypedNumber — a figure, or a sum and its result (feat-write-less
     });
   });
 
-  it('has no result while the sum is unfinished or below zero', () => {
-    expect(readTypedNumber('1500+', 2)).toEqual({
-      kind: 'sum',
-      typed: '1500+',
-      result: null,
+  it('refuses a sum while it is unfinished or below zero — said once it is left', () => {
+    for (const typed of ['1500+', '100-300', '-75'])
+      expect(readTypedNumber(typed, 2)).toEqual({
+        kind: 'refused',
+        typed,
+        why: 'number',
+        open: true,
+      });
+  });
+});
+
+describe('readTypedNumber — nothing that changes the value is dropped', () => {
+  it.each([
+    ['1,500', '1500'],
+    ['1,00,000.55', '100000.55'],
+    ['1,234,567', '1234567'],
+    ['12.5%', '12.5'],
+    ['500 only', '500'],
+    ['1,500/- only', '1500'],
+    ['2.500', '2.50'],
+    ['12.', '12.'],
+  ])('reads %s as %s', (typed, text) => {
+    expect(readTypedNumber(typed, 2)).toEqual({ kind: 'figure', text });
+  });
+
+  it.each([
+    ['1.500,50', 'number'],
+    ['1.234.567', 'number'],
+    ['1.5.5', 'number'],
+    ['1e5', 'number'],
+    ['1a5', 'number'],
+    ['2.509', 'places'],
+  ])('refuses %s', (typed, why) => {
+    expect(readTypedNumber(typed, 2)).toMatchObject({
+      kind: 'refused',
+      why,
+      open: false,
     });
-    expect(readTypedNumber('100-300', 2)).toMatchObject({ result: null });
+  });
+
+  it('waits for a group being typed, and never reads 12,5 as 125', () => {
+    for (const typed of ['12,', '12,5', '1,00,0'])
+      expect(readTypedNumber(typed, 2)).toMatchObject({
+        kind: 'refused',
+        typed,
+        why: 'number',
+        open: true,
+      });
+    expect(readTypedNumber('12,5+300', 2)).toMatchObject({ kind: 'refused' });
   });
 });
 

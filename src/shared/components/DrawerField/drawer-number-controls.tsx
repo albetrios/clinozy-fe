@@ -2,9 +2,9 @@ import { type ComponentProps, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { clampNumber } from '@/lib/number-text.ts';
-import { REFUSED_NUMBER_ATTRIBUTE } from '@/lib/refused-number.ts';
 import { cn } from '@/lib/utils.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import { REFUSED_NUMBER_ATTRIBUTE } from '@/shared/app/refused-number.ts';
 import {
   RECORD_DRAWER_KEYS,
   RECORD_DRAWER_NS,
@@ -53,32 +53,35 @@ function cappedText(figure: number | string, max: number | undefined): string {
   return max !== undefined && Number.parseFloat(text) > max ? String(max) : text;
 }
 
-/** Why a number box refused what was typed, under the box: on its own line in a row of controls. */
+/** Why a number box refused what was typed, under the box — a wrapping row gives it a line. */
 function RefusedNumber({ id, message }: { id: string; message: string | undefined }) {
   return message ? (
-    <span
-      id={id}
-      role="alert"
-      className="text-destructive order-last w-full text-start text-xs"
-    >
+    <span id={id} role="alert" className="text-destructive w-full text-start text-xs">
       {message}
     </span>
   ) : null;
 }
 
+/** What a control says of its refusal: `message` under the box, `reason` for whatever saves. */
+interface Refusal {
+  message: string | undefined;
+  reason: string | undefined;
+}
+
 /** What marks an input whose figure is refused: for assistive tech, and for whatever saves. */
 const refusedInputProps = (
   id: string,
-  message: string | undefined,
+  { message, reason }: Refusal,
   describedBy: string | undefined,
-) =>
-  message
+) => ({
+  ...(reason ? { [REFUSED_NUMBER_ATTRIBUTE]: reason } : {}),
+  ...(message
     ? {
-        [REFUSED_NUMBER_ATTRIBUTE]: '',
         'aria-invalid': true,
         'aria-describedby': describedBy ? `${id} ${describedBy}` : id,
       }
-    : {};
+    : {}),
+});
 
 /**
  * What is typed in a number field: the figure, held whole or refused in words
@@ -93,7 +96,7 @@ function useTypedSum({
   digits,
   onValueChange,
 }: {
-  /** The form's value now — what a sum that stops working out falls back to. */
+  /** The form's value now. */
   value: string;
   decimals: number;
   max: number | undefined;
@@ -106,32 +109,21 @@ function useTypedSum({
     decimals,
     digits: max === undefined ? digits : Number.POSITIVE_INFINITY,
   });
-  const [sum, setSum] = useState<{
-    typed: string;
-    result: number | null;
-    /** The value before the sum was opened. */
-    base: string;
-  } | null>(null);
+  const [sum, setSum] = useState<{ typed: string; result: number } | null>(null);
   const type = (raw: string) => {
     const read = figure.read(raw, figure.refused ?? sum?.typed ?? value);
-    if (read.kind !== 'sum') {
-      setSum(null);
-      onValueChange(
-        read.kind === 'refused' ? figure.before() : cappedText(read.text, max),
-      );
-      return;
-    }
-    const base = sum?.base ?? value;
-    setSum({ typed: read.typed, result: read.result, base });
-    onValueChange(read.result === null ? base : cappedText(read.result, max));
+    setSum(read.kind === 'sum' ? read : null);
+    if (read.kind === 'figure') onValueChange(cappedText(read.text, max));
+    else if (read.kind === 'sum') onValueChange(cappedText(read.result, max));
+    else if (!read.open) onValueChange(figure.before());
   };
   const close = () => setSum(null);
-  const result = sum?.result == null ? null : Number(cappedText(sum.result, max));
+  const result = sum ? Number(cappedText(sum.result, max)) : null;
   return {
     /** The box's own text over the form's value: a refused figure, or the open sum. */
     typed: figure.refused ?? sum?.typed ?? null,
     result,
-    message: figure.message,
+    refusal: { message: figure.message, reason: figure.reason },
     type,
     close,
     enter: () => figure.enter(value),
@@ -150,12 +142,12 @@ function useTypedSum({
  *
  * It also does sums (feat-write-less-2026-10-14-oixr): `1500+300`, `3x500`, `4500/3`, `1.5k`,
  * `2L` — the result shows at the box's end ("= 1,800") while the sum is open, the form holds it
- * already, and leaving the field or Enter writes it into the box. While a sum does not work out
- * (`12+`, below zero) it shows no result and the form holds the value from before the sum.
+ * already, and leaving the field or Enter writes it into the box.
  *
- * A figure it cannot hold — a part where only whole numbers are taken, more digits than `digits` —
- * stays in the box with why, the form keeps the value from before, and the drawer's save stops at
- * the box (`refused-number.ts`): no digit is ever cut or merged in silence.
+ * What it cannot hold — a part where only whole numbers are taken, more digits than `digits`, a sum
+ * that does not work out (`12+`, below zero), no figure at all — stays in the box with why, the form
+ * keeps the value from before, and the drawer's save stops at the box (`refused-number.ts`). Nothing
+ * typed is ever cut or merged in silence.
  */
 export function DrawerNumberInput({
   value,
@@ -180,7 +172,7 @@ export function DrawerNumberInput({
     <>
       <div
         data-slot="number-field"
-        aria-invalid={sum.message ? true : props['aria-invalid']}
+        aria-invalid={sum.refusal.message ? true : props['aria-invalid']}
         className={cn(NUMBER_BOX_CLASS, className)}
       >
         {prefix ? (
@@ -193,7 +185,7 @@ export function DrawerNumberInput({
         ) : null}
         <input
           {...props}
-          {...refusedInputProps(refusalId, sum.message, props['aria-describedby'])}
+          {...refusedInputProps(refusalId, sum.refusal, props['aria-describedby'])}
           type="text"
           inputMode={decimals > 0 ? 'decimal' : 'numeric'}
           autoComplete="off"
@@ -232,7 +224,7 @@ export function DrawerNumberInput({
           </span>
         ) : null}
       </div>
-      <RefusedNumber id={refusalId} message={sum.message} />
+      <RefusedNumber id={refusalId} message={sum.refusal.message} />
     </>
   );
 }
@@ -356,7 +348,12 @@ function useStepperFigure({
   Pick<DrawerStepperProps, 'value' | 'onValueChange' | 'min' | 'max' | 'decimals'>
 >) {
   const [draft, setDraft] = useState<string | null>(null);
-  const typed = useTypedNumber({ value, decimals, digits: Number.POSITIVE_INFINITY });
+  const typed = useTypedNumber({
+    value,
+    decimals,
+    digits: Number.POSITIVE_INFINITY,
+    min,
+  });
   const shown = typed.refused ?? draft ?? String(value);
   const set = (next: number) => onValueChange(clampNumber(next, min, max));
   /** A step or a quick pick: the figure is a good one again, whatever was typed. */
@@ -368,29 +365,32 @@ function useStepperFigure({
   };
   const type = (raw: string) => {
     const read = typed.read(raw, shown);
+    setDraft(null);
     if (read.kind === 'figure') {
       // A figure above the maximum is capped as it is typed (H:3811).
       const text = Number(read.text) > max ? String(max) : read.text;
       setDraft(text);
-      if (text !== '' && text !== '.') set(Number(text));
-      return;
-    }
-    // A stepper does no sums: "10-5" is refused, not read as 105.
-    if (read.kind === 'sum') typed.refuse(read.typed, decimals > 0 ? 'number' : 'whole');
-    setDraft(null);
-    onValueChange(typed.before());
+      // An empty box counts as the least at once: a save by keyboard never sees the old figure.
+      if (text === '' || text === '.') set(min);
+      else if (Number(text) >= min) set(Number(text));
+      // "3" on the way to "30" where the least is 5: said once the box is left.
+      else typed.refuse(text, 'least', true);
+    } else if (read.kind === 'sum') {
+      // A stepper does no sums: "10-5" is refused, not read as 105.
+      typed.refuse(read.typed, decimals > 0 ? 'number' : 'whole');
+      onValueChange(typed.before());
+    } else if (!read.open) onValueChange(typed.before());
   };
   return {
     shown,
     /** The value the quick picks match; none while a figure is refused. */
     matched: typed.refused === null ? value : null,
-    message: typed.message,
+    refusal: { message: typed.message, reason: typed.reason },
     type,
     pick,
     enter: () => typed.enter(value),
     leave: () => {
       typed.leave();
-      if (draft === '' || draft === '.') set(min);
       setDraft(null);
     },
   };
@@ -426,8 +426,8 @@ function StepperQuickPicks({
  * typed or stepped) and its unit · "+", 36px, then optional quick picks. The
  * figure is a whole number between `min` and `max` — or takes `decimals`, where
  * the server does (a discount's percent); a point typed in a whole one is
- * refused in words and holds the drawer's save. An empty box reads as
- * `min` once it loses focus. ↑ / ↓ step it by one and Page Up / Page Down by ten
+ * refused in words and holds the drawer's save, and so is a figure under `min`.
+ * An empty box reads as `min`. ↑ / ↓ step it by one and Page Up / Page Down by ten
  * (feat-write-less-2026-10-14-oixr), within the same limits.
  */
 export function DrawerStepper({
@@ -458,7 +458,7 @@ export function DrawerStepper({
     <div className="flex min-w-0 flex-col gap-1.5">
       <div
         data-slot="stepper"
-        aria-invalid={figure.message ? true : undefined}
+        aria-invalid={figure.refusal.message ? true : undefined}
         className={cn(NUMBER_BOX_CLASS, className)}
       >
         <button
@@ -474,7 +474,7 @@ export function DrawerStepper({
         </button>
         <input
           {...props}
-          {...refusedInputProps(refusalId, figure.message, props['aria-describedby'])}
+          {...refusedInputProps(refusalId, figure.refusal, props['aria-describedby'])}
           type="text"
           inputMode={decimals > 0 ? 'decimal' : 'numeric'}
           autoComplete="off"
@@ -522,7 +522,7 @@ export function DrawerStepper({
           <Plus aria-hidden="true" className="size-4" />
         </button>
       </div>
-      <RefusedNumber id={refusalId} message={figure.message} />
+      <RefusedNumber id={refusalId} message={figure.refusal.message} />
       <StepperQuickPicks
         quick={quick}
         label={label}

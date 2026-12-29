@@ -2,7 +2,6 @@ import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { focusRefusedNumber } from '@/lib/refused-number.ts';
 import { cn } from '@/lib/utils.ts';
 import type { Branch } from '@/shared/api/app/app-schema.ts';
 import type {
@@ -10,6 +9,7 @@ import type {
   DayCloseView,
 } from '@/shared/api/app/day-close-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import { focusRefusedNumber } from '@/shared/app/refused-number.ts';
 import {
   PersonAvatar,
   shortPersonName,
