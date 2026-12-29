@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { clockTimeOptions } from '@/lib/i18n/intl-config.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 
@@ -25,26 +26,28 @@ export interface TourFormat {
 /**
  * Formatters for the tour, from the app's own locale preferences
  * (`useLocaleFormat`, `useRupeeFormat`): before sign-in that is the browser's
- * language and clock, so the sheet reads like the viewer's own day.
+ * language and clock, so the sheet reads like the viewer's own day — a wall clock, which no zone
+ * moves.
  */
 export function useTourFormat(): TourFormat {
-  const { formatDate, formatNumber } = useLocaleFormat();
+  const { formatDate, formatNumber, prefs } = useLocaleFormat();
   const money = useRupeeFormat();
-  return useMemo(
-    () => ({
-      time: (date: Date) => formatDate(date, { hour: 'numeric', minute: '2-digit' }),
+  return useMemo(() => {
+    const written = (date: Date, options: Intl.DateTimeFormatOptions) =>
+      formatDate(date, options, { wallClock: true });
+    return {
+      time: (date: Date) => written(date, clockTimeOptions(prefs.hourCycle)),
       longDate: (date: Date) =>
-        formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }),
+        written(date, { weekday: 'long', day: 'numeric', month: 'long' }),
       shortDate: (date: Date) =>
-        formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' }),
-      dayMonth: (date: Date) => formatDate(date, { day: 'numeric', month: 'long' }),
-      weekday: (date: Date) => formatDate(date, { weekday: 'long' }),
-      weekdayShort: (date: Date) => formatDate(date, { weekday: 'short' }),
+        written(date, { weekday: 'short', day: 'numeric', month: 'short' }),
+      dayMonth: (date: Date) => written(date, { day: 'numeric', month: 'long' }),
+      weekday: (date: Date) => written(date, { weekday: 'long' }),
+      weekdayShort: (date: Date) => written(date, { weekday: 'short' }),
       number: (value: number) => formatNumber(value),
       twoDigits: (value: number) => formatNumber(value, { minimumIntegerDigits: 2 }),
       money,
       bill: TOUR_BILL.consultation + TOUR_BILL.session,
-    }),
-    [formatDate, formatNumber, money],
-  );
+    };
+  }, [formatDate, formatNumber, money, prefs.hourCycle]);
 }

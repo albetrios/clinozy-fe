@@ -37,6 +37,7 @@
     "amount": "금액",
     "discount": "할인",
     "gst": "GST",
+    "gstIncluded": "{{percent}} 포함",
     "netAmount": "순금액",
     "notes": "메모",
     "noNotes": "추가 메모 없음",

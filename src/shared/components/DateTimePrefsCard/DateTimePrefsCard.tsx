@@ -7,17 +7,16 @@ import {
   LOCALE_FORMAT_SAMPLES,
   type TimeZonePreference,
 } from '@/lib/i18n/intl-config.ts';
+import { LOCALE_KEYS, LOCALE_NS } from '@/lib/i18n/locale.constants.ts';
 import {
   DATE_FORMAT_LABEL_KEYS,
   DATE_FORMAT_PREFERENCE_LIST,
   FORMAT_LOCALE_LIST,
   HOUR_CYCLE_LABEL_KEYS,
   HOUR_CYCLE_PREFERENCE_LIST,
-  LOCALE_KEYS,
-  LOCALE_NS,
   LOCALE_TEST_IDS,
   TIME_ZONE_LIST,
-} from '@/lib/i18n/locale.constants.ts';
+} from '@/lib/i18n/locale-labels.constants.ts';
 import { DrawerChips } from '@/shared/components/DrawerField/drawer-chip-controls.tsx';
 import { FieldLabel } from '@/shared/components/FieldLabel/index.ts';
 import { Picker } from '@/shared/components/Picker/index.ts';
@@ -54,7 +53,7 @@ export function DateTimePrefsCard() {
   const setTimeZone = useLocaleStore((s) => s.setTimeZone);
   const timeZoneOptions = TIME_ZONE_LIST.map((entry) => ({
     key: entry.id,
-    label: entry.id === 'auto' ? t(LOCALE_KEYS.timeZoneDevice) : entry.label,
+    label: entry.id === 'auto' ? t(LOCALE_KEYS.timeZoneClinic) : entry.label,
   }));
 
   const previews = useMemo(() => {
@@ -76,7 +75,7 @@ export function DateTimePrefsCard() {
       }),
       zoneLabel:
         timeZone === 'auto'
-          ? t(LOCALE_KEYS.timeZoneDevice)
+          ? t(LOCALE_KEYS.timeZoneClinic)
           : (TIME_ZONE_LIST.find((entry) => entry.id === timeZone)?.label ?? timeZone),
     };
   }, [

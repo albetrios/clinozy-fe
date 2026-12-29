@@ -356,9 +356,9 @@
     "openFile": "Abrir ficha",
     "saved": "Alterações de {{name}} salvas",
     "registered": "Ficha de paciente {{id}} criada para {{name}}",
-    "registeredPhotos_one": "Ficha de paciente {{id}} criada para {{name}} · {{count}} foto arquivada",
-    "registeredPhotos_many": "Ficha de paciente {{id}} criada para {{name}} · {{count}} fotos arquivadas",
-    "registeredPhotos_other": "Ficha de paciente {{id}} criada para {{name}} · {{count}} fotos arquivadas",
+    "registeredPhotos_one": "Ficha de paciente {{id}} criada para {{name}} · enviando {{count}} foto",
+    "registeredPhotos_many": "Ficha de paciente {{id}} criada para {{name}} · enviando {{count}} fotos",
+    "registeredPhotos_other": "Ficha de paciente {{id}} criada para {{name}} · enviando {{count}} fotos",
     "duplicate": "Mesmo celular de {{name}} · {{id}}",
     "useExisting": "Usar o existente",
     "summaryEmpty": "Novo paciente",
@@ -562,7 +562,8 @@
     "qtyWhole": "Insira um número inteiro",
     "qtyPlaces": "Use no máximo {{places}} casas decimais",
     "qtyAtLeast": "Insira pelo menos {{min}}",
-    "qtyNumber": "Insira um número"
+    "qtyNumber": "Insira um número",
+    "numberLong": "Longo demais · até {{digits}} dígitos antes dos decimais"
   },
   "roomToolbar": {
     "more": "Mais",

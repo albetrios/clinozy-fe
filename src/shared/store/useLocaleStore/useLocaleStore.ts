@@ -38,8 +38,13 @@ import {
   type TextDirectionPreference,
   type TimeZonePreference,
 } from '@/lib/i18n/intl-config.ts';
-import { cancelLocaleTransition, preloadLocaleIdle } from '@/lib/i18n/load-namespace.ts';
+import {
+  cancelLocaleTransition,
+  markLocaleBehindScreen,
+  preloadLocaleIdle,
+} from '@/lib/i18n/load-namespace.ts';
 import { DEFAULT_LOCALE, type I18nLocale, isI18nLocale } from '@/lib/i18n/locales.ts';
+import { APP_TIME_ZONE } from '@/shared/api/app/app-time-zone.ts';
 import { persistAcrossTabs } from '@/shared/store/persistAcrossTabs/index.ts';
 
 interface LocaleStore {
@@ -114,6 +119,7 @@ let localeApplyGeneration = 0;
 /** Claims the current apply generation; the returned predicate reports staleness. */
 function beginLocaleApply(): () => boolean {
   cancelLocaleTransition();
+  markLocaleBehindScreen(undefined);
   const generation = ++localeApplyGeneration;
   return () => generation !== localeApplyGeneration;
 }
@@ -141,11 +147,15 @@ async function applyInitialLocale(
   }
 }
 
-/** Put the saved language on the screen, unless a newer choice wins meanwhile. */
+/**
+ * Put the saved language on the screen once its copy is here, unless a newer choice wins
+ * meanwhile. Until then rooms open in the language on the screen and never wait for it.
+ */
 async function applySavedLocale() {
   const { savedLocale, locale, textDirection } = useLocaleStore.getState();
   const target = savedLocale ?? locale;
   const isStale = beginLocaleApply();
+  markLocaleBehindScreen(target);
   try {
     await applyDocumentLocale(target, textDirection, isStale);
     if (isStale()) return;
@@ -188,14 +198,20 @@ export const useLocaleStore = create<LocaleStore>()(
         applyDocumentDirection(
           resolvedTextDirection(get().textDirection, I18N_BUILD_UI_LOCALE),
         );
-        // The saved language stays saved: a slow start here must not switch every tab.
-        set((state) => ({
-          locale: I18N_BUILD_UI_LOCALE,
-          savedLocale:
-            state.savedLocale ??
-            (state.locale === I18N_BUILD_UI_LOCALE ? null : state.locale),
-          isLocaleReady: true,
-        }));
+        // The saved language stays saved: a slow start here must not switch every tab. A build
+        // with one fixed language has no other to keep.
+        set((state) => {
+          const saved = getBuildLocaleProfile()
+            ? I18N_BUILD_UI_LOCALE
+            : (state.savedLocale ?? state.locale);
+          return {
+            locale: I18N_BUILD_UI_LOCALE,
+            savedLocale: saved === I18N_BUILD_UI_LOCALE ? null : saved,
+            isLocaleReady: true,
+          };
+        });
+        // Late, not lost: it takes over as soon as its copy arrives (bug 85).
+        if (get().savedLocale) void applySavedLocale();
       },
       setLocale: async (locale) => {
         const isStale = beginLocaleApply();
@@ -316,7 +332,10 @@ export const useLocaleStore = create<LocaleStore>()(
   ),
 );
 
-/** Current regional formatting prefs (for Intl formatters). */
+/**
+ * Current regional formatting prefs (for Intl formatters). With no zone picked, instants are read in
+ * the clinic's: named here, once, so no page, card or export falls back to the computer's zone.
+ */
 export function localeFormatPrefs(
   state: Pick<
     LocaleStore,
@@ -335,7 +354,7 @@ export function localeFormatPrefs(
     formatLocale: state.formatLocale,
     dateFormat: state.dateFormat,
     hourCycle: state.hourCycle,
-    timeZone: state.timeZone,
+    timeZone: state.timeZone === 'auto' ? APP_TIME_ZONE : state.timeZone,
     numberStyle: state.numberStyle,
     currencyDisplay: state.currencyDisplay,
     currencyCode: state.currencyCode,

@@ -17,6 +17,7 @@ import type { DrawerPeekItem } from '@/shared/components/DrawerSteps/index.ts';
 import { PERSON_CARD_KEYS } from '@/shared/components/PersonCard/person-card.constants.ts';
 import type { DrawerBadge } from '@/shared/components/RecordDrawer/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
+import { useTypedTime } from '@/shared/hooks/useTypedTime/index.ts';
 
 import { PATIENT_DRAWER_KEYS, PATIENT_DRAWER_NS } from './patient-drawer.constants.ts';
 import {
@@ -231,7 +232,9 @@ export function usePatientDrawerView({
 }): PatientDrawerView {
   const { t } = useTranslation(PATIENT_DRAWER_NS);
   const { formatDate } = useLocaleFormat();
-  const labels = patientFormLabels(values, today, t, formatDate);
+  const typedTime = useTypedTime();
+  const followUpTime = values.followUpTime && typedTime(values.followUpTime);
+  const labels = patientFormLabels({ ...values, followUpTime }, today, t, formatDate);
   const storedPhone = toAppPhone(values.phone);
 
   return {

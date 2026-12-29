@@ -9,6 +9,7 @@ import {
   taskReassignCodes,
   type TaskRow,
 } from '@/shared/api/app/tasks-contracts.ts';
+import { keptTaskNote } from '@/shared/app/task-follow-on.ts';
 import { TASK_RULE_KEYS, TASK_RULES_NS } from '@/shared/app/task-rules.constants.ts';
 import type { TaskTarget } from '@/shared/app/task-targets.ts';
 import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts';
@@ -191,10 +192,6 @@ function taskDrawerHeader(
   };
 }
 
-/** Whether a typed note would be lost — a closed task takes none, so nothing of it is left to keep. */
-const isNoteUnsaved = (note: string, row: TaskRow | undefined) =>
-  note.trim() !== '' && row?.status !== 'done';
-
 /** Whether an outcome only snoozes the task ("Will call back") — the API keeps no note with that. */
 const snoozesOnly = (row: TaskRow, outcomeId: string) =>
   findTaskOutcome(row.type, outcomeId)?.write.type === 'snooze';
@@ -206,6 +203,19 @@ function PendingBody({ failure }: { failure: LoadFailure | null }) {
       {failure ? <RetryError {...failure} /> : <SkeletonRows rows={6} />}
     </div>
   );
+}
+
+/**
+ * The outcome's note: what is typed, else the one kept from an answer whose form was not saved.
+ * It is unsaved while leaving would lose it: a kept one stays kept, a closed task takes none.
+ */
+function useOutcomeNote(row: TaskRow | undefined) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const kept = row ? keptTaskNote(row.id) : '';
+  const note = typed ?? kept;
+  const isUnsaved =
+    note.trim() !== '' && note.trim() !== kept.trim() && row?.status !== 'done';
+  return { note, setNote: setTyped, isUnsaved };
 }
 
 /**
@@ -241,11 +251,12 @@ export function TaskDrawer({
   const leadChatWidth = useDevicePrefsStore((state) => state.leadChatWidth);
   // Live: a phone turned past `md` makes room for both columns.
   const viewportWidth = useViewportWidth();
-  const [note, setNote] = useState('');
+  const row = detail?.task;
+  const { note, setNote, isUnsaved } = useOutcomeNote(row);
   const leaveRef = useRef<((exit: () => void) => void) | null>(null);
   const [deleting, setDeleting] = useState(false);
   /** Lets the note go at once, so the guard is off before the drawer closes. */
-  const clearNote = () => flushSync(() => setNote(''));
+  const clearNote = () => flushSync(() => setNote(null));
   /** Runs what keeps no note — a snooze — once the member agrees to lose a typed one. */
   const withoutNote = (act: () => void) =>
     leaveRef.current?.(() => {
@@ -255,7 +266,6 @@ export function TaskDrawer({
   const refreshAfterRules = useRefreshTasksAfterRules();
   const sub = useTaskDrawerSub(detail);
   useClosesWhenResolved(detail, actions.busy, onClose);
-  const row = detail?.task;
   const gates = useTaskDrawerGates(row);
   const person = row?.person ?? null;
   const chatPerson = gates.canChat ? person : null;
@@ -299,7 +309,7 @@ export function TaskDrawer({
         }
         onDelete={gates.canDelete ? () => setDeleting(true) : undefined}
         hideFooter={!detail}
-        dirty={isNoteUnsaved(note, row)}
+        dirty={isUnsaved}
         leaveRef={leaveRef}
         dismissLabel={t(K.close)}
         flushBody
@@ -320,9 +330,9 @@ export function TaskDrawer({
                   outcomeId,
                   note,
                   now,
-                  // The note is saved with the outcome: spent before the drawer goes, so it is
-                  // not asked about on the way out.
-                  onRecorded: clearNote,
+                  // The note is saved with the outcome, or kept for its form: spent before the
+                  // drawer goes, so it is not asked about on the way out.
+                  onNoteSafe: clearNote,
                 });
               if (snoozesOnly(detail.task, outcomeId)) withoutNote(record);
               else record();

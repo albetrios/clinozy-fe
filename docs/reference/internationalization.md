@@ -29,7 +29,7 @@ flowchart LR
 - **Locales:** `src/locales/<lang>/` for every UI language (`en`, `es`, `zh`, `fr`, `de`, `ja`, `pt`, `ar`, `hi`, `ko`, `it`) — namespaces: `common`, `layout`, `auth`, `settings`, `errors`, `onboarding`, the cookie card's `consent` (loaded with the card and with Settings, off the entry bundle — `common` is inlined into it whole), the shared clinic vocabulary `app` (`src/shared/app/app.constants.ts`), the print sheets' `print` (loaded by `printDocument` in the print language, off the entry bundle) and one per clinic room: `today`, `leads`, `appointments`, `patients`, `patient-file`, `medical`, `app-stock`, `payments`, `tasks`, `offerings`, `users`. Clinic copy is authored verbatim in English from the design; the other ten locales are machine-translated drafts awaiting native review (KICKOFF Q-X1).
 - **Layout chrome:** `AuthLayout`, `AppLayout`, and `PublicLayout` use `layout.constants.ts` + `useTranslation(LAYOUT_NS)` — nav labels, skip links, auth marketing copy, footer. Prefer **logical CSS** (`ms`/`me`/`ps`/`pe`/`start`/`end`) so RTL mirrors; gated by `pnpm validate:logical`.
 - **Regional prefs:** `useLocaleStore` — language, text direction (auto/LTR/RTL), regional format locale (country), timezone, date/time format, hour cycle (12h/24h), number style, and currency display (`locale-preference` v7).
-- **Formatting:** `useLocaleFormat()` / `<FormattedDate />` — locale-ordered datetime in the chosen IANA timezone, date-only, time-only, relative time, numbers, currency. Prefer these over `toLocaleDateString` / bare `Intl.DateTimeFormat` so Appearance prefs apply app-wide (`pnpm validate:no-bare-intl`). Civil calendar days (placeholder/event `Date`s) pass `{ civilDay: true }`.
+- **Formatting:** `useLocaleFormat()` / `<FormattedDate />` — locale-ordered datetime in the clinic's timezone (or the IANA zone picked in Appearance — never the computer's), date-only, time-only, relative time, numbers, currency. Prefer these over `toLocaleDateString` / bare `Intl.DateTimeFormat` so Appearance prefs apply app-wide (`pnpm validate:no-bare-intl`). Civil calendar days (placeholder/event `Date`s) pass `{ civilDay: true }`.
 - **Language + date/time + money:** Appearance side panel (`LanguagePrefsCard` + `DateTimePrefsCard` + `MoneyPrefsCard`). Language tiles are multi-locale only; text direction + date/timezone + number/currency always available.
 - **Where the prefs live:** the Appearance drawer (`shared/components/AppearanceDialog`), opened from the Account menu's "Appearance & language" row — the mode, then the language and text direction, date-time and number cards. The old inline-end floating handle is gone (it is not in the design).
 - **RTL FOUC:** `public/locale-init.js` sets `lang`/`dir` from `locale-preference` before paint (mirrors `theme-init.js`). Static HTML keeps `lang="en" dir="ltr"` as a no-JS fallback.
@@ -42,8 +42,10 @@ flowchart LR
 Use the shared readiness path for startup, navigation, and language changes.
 Storage hydration alone does not establish translation readiness. Keep the current
 language usable while the next language loads; include namespaces requested during
-that wait before committing the switch. A failed or timed-out startup must recover
-to the bundled language without losing regional preferences or leaving a blank page.
+that wait before committing the switch. A failed or timed-out startup shows the bundled
+language instead of a blank page and never changes a saved preference: the chosen language
+stays saved (`savedLocale`), rooms open in the language on the screen (`locale`) without
+waiting for it, and the screen changes to it as soon as its copy arrives.
 Bootstrap route-title labels eagerly because manifests evaluate before route chunks.
 
 Failed or cancelled switches release pending navigation waiters. Namespace requests

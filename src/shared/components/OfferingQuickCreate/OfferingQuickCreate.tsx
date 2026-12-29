@@ -58,7 +58,7 @@ interface QuickOfferingValues {
 }
 
 /** The form's own limits (`offerings.md:116–120`, as the full drawer's). */
-const LIMITS = { name: 60, money: 7, durationMin: 480 } as const;
+const LIMITS = { name: 60, durationMin: 480 } as const;
 
 /** The contract's names the form spells differently. */
 const SERVER_FIELDS = { durationMinutes: 'durationMin' } as const;
@@ -202,7 +202,6 @@ function useStepBodies(
                 onBlur={control.onBlur}
                 prefix={t(RECORD_DRAWER_KEYS.currency)}
                 placeholder="0"
-                maxLength={LIMITS.money}
                 data-testid={`${testId}-price`}
               />
             )}

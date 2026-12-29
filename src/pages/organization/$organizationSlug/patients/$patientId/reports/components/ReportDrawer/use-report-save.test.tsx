@@ -126,20 +126,26 @@ describe('useReportSave — Upload report’s write', () => {
 
     expect(uploads.enqueue).toHaveBeenCalledWith(
       files.map((one) => one.file),
-      { onUploaded: expect.any(Function) },
+      { onUploaded: expect.any(Function), onSettled: expect.any(Function) },
     );
     expect(onDone).toHaveBeenCalledWith(report);
 
     const [, target] = uploads.enqueue.mock.lastCall as [
       File[],
-      { onUploaded: (key: string) => Promise<void> },
+      {
+        onUploaded: (key: string, file: File, order: string[]) => Promise<void>;
+      },
     ];
     invalidate.mockClear();
-    await target.onUploaded('org/reports/cbc.pdf');
+    await target.onUploaded('org/reports/cbc.pdf', files[0]?.file as File, [
+      'org/reports/cbc.pdf',
+      'org/reports/thyroid.pdf',
+    ]);
     expect(reportsApi.attachPatientReportFile).toHaveBeenCalledWith({
       patientId: TEST_PATIENT_ID,
       reportId: report.id,
       fileKey: 'org/reports/cbc.pdf',
+      pickedOrder: ['org/reports/cbc.pdf', 'org/reports/thyroid.pdf'],
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: patientReportQueryKeys.all });
   });

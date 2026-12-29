@@ -10,15 +10,33 @@ describe('query keys', () => {
       contactId: 'con_anaya0000000000000000',
     });
     expect(key).toBe('contact:con_anaya0000000000000000');
-    expect(messageQueryKeys.thread(key)).toEqual(['app', 'messages', 'thread', key]);
-    expect(messageQueryKeys.templateValues(key)).toEqual([
+    expect(messageQueryKeys.thread('org_a', key)).toEqual([
       'app',
       'messages',
+      'org_a',
+      'thread',
+      key,
+    ]);
+    expect(messageQueryKeys.templateValues('org_a', key)).toEqual([
+      'app',
+      'messages',
+      'org_a',
       'template-values',
       key,
     ]);
-    expect(messageQueryKeys.status()).toEqual(['app', 'messages', 'status']);
-    expect(messageQueryKeys.liveStatus()).toEqual(['app', 'messages', 'status', 'live']);
+    expect(messageQueryKeys.status('org_a')).toEqual([
+      'app',
+      'messages',
+      'org_a',
+      'status',
+    ]);
+    expect(messageQueryKeys.liveStatus('org_a')).toEqual([
+      'app',
+      'messages',
+      'org_a',
+      'status',
+      'live',
+    ]);
   });
 
   it('names the rooms a send can change', () => {

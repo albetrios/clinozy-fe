@@ -5,11 +5,8 @@ import { useTranslation } from 'react-i18next';
 
 import { useReplayedAnimation } from '@/lib/animations/index.ts';
 import { isMultiLocaleBuild } from '@/lib/i18n/build-runtime.ts';
-import {
-  LOCALE_KEYS,
-  LOCALE_LABEL_KEYS,
-  LOCALE_NS,
-} from '@/lib/i18n/locale.constants.ts';
+import { LOCALE_KEYS, LOCALE_NS } from '@/lib/i18n/locale.constants.ts';
+import { LOCALE_LABEL_KEYS } from '@/lib/i18n/locale-labels.constants.ts';
 import { I18N_LOCALES, isI18nLocale, LOCALE_NATIVE_LABELS } from '@/lib/i18n/locales.ts';
 import { onceAsync, useRetryableLazy } from '@/lib/lazy-module.ts';
 import { cn } from '@/lib/utils.ts';

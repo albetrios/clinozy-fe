@@ -100,8 +100,9 @@ recent payees from its expenses then "Electricity", feat-write-less D14 — Note
 never ahead, fixed on an edit — Mode, the bill photo). A bill pays as `supplier_bill` with its
 `stock_purchase_id` or `medical_purchase_order_id` and the supplier as payee; other spend as
 `expense` in its category. The photos upload through the tray and file onto the saved entry's
-`attachment_keys` one after another
-(`components/SendPaymentDrawer/send-attachments.ts`). Quick fill and "Add & another" on a new
+`attachment_keys` in the order they were picked
+(`components/SendPaymentDrawer/send-attachments.ts`) — a change of the entry, so without
+`payment:update` (a Pharmacist) the drawer has no photo field. Quick fill and "Add & another" on a new
 payment; Delete on an edit (`payment:delete`).
 
 Either drawer: a save over a newer change (`409 record_changed`) offers Reload, which reads the
@@ -111,7 +112,8 @@ entry again and starts the form over on it (`useEditingRecord`); a day closed wh
 
 **Day close** (`components/DayCloseDrawer/`, L-41) on clinozy-be (`/app/day-closes`) — the
 1040px record drawer on the canvas (full screen on a phone), no footer — its actions sit in the
-bar; the ledger behind lists only its day. The bar picks the day (today back 120 days), shows the
+bar; the ledger behind lists only its day. In a clinic of several branches the bar names the branch
+whose cash is counted on chips and moves to another (`?branch=`). It picks the day (today back 120 days), shows the
 state ("Open", "Open · auto-closes in 14 h", "Closed by Riya S.", "Force-closed"), "6 entries on
 Oct 3", yesterday's open-day chip while today shows, "Previous closes ⌄" (its chips jump to their
 day) and "Close day". The day runs **gate → working → report**: the gate accepts the opening cash

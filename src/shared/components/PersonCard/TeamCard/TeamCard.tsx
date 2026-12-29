@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateJoin, isolateText, isolateValues } from '@/lib/bidi-isolate.ts';
-import { dateFormatOptions } from '@/lib/i18n/intl-config.ts';
+import { clockTimeOptions } from '@/lib/i18n/intl-config.ts';
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
@@ -164,12 +164,7 @@ export function TeamCardContent({
   const reach = teamReach(data, t);
   const updated = data.updatedAt
     ? t(keys.updated, {
-        time: isolateText(
-          formatDate(data.updatedAt, {
-            ...dateFormatOptions('time', prefs.hourCycle),
-            second: undefined,
-          }),
-        ),
+        time: isolateText(formatDate(data.updatedAt, clockTimeOptions(prefs.hourCycle))),
       })
     : t(keys.fetching);
 

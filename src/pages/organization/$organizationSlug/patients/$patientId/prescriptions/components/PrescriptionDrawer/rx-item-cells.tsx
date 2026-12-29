@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import { REFUSED_NUMBER_ATTRIBUTE } from '@/shared/app/refused-number.ts';
 import { Input } from '@/shared/components/ui/input.tsx';
 import {
   Popover,
@@ -12,11 +13,13 @@ import {
   PopoverTrigger,
 } from '@/shared/components/ui/popover.tsx';
 import type { ItemsCellBinding } from '@/shared/forms/ItemsField/index.ts';
+import { useTypedNumber } from '@/shared/hooks/useTypedNumber/index.ts';
 import { MessageSquare, MoreHorizontal } from '@/shared/icons/index.ts';
 
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
 import {
   RX_DAY_CHIPS,
+  RX_MAX_DAYS,
   RX_MEAL_PICKS,
   RX_MORE_TIMINGS,
   RX_MOUTH_WHEN,
@@ -327,6 +330,82 @@ export interface RxDaysTrayProps {
   showLabel?: boolean;
 }
 
+/** The box for a course the segments lack: whole days up to a year, anything else refused in words. */
+function OtherDaysInput({
+  days,
+  listed,
+  onDays,
+  testId,
+}: Pick<RxDaysTrayProps, 'days' | 'onDays' | 'testId'> & {
+  /** The days are one of the segments: the box stays empty. */
+  listed: boolean;
+}) {
+  const { t } = useTranslation(RX_NS);
+  const inputId = useId();
+  const refusalId = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const typing = useTypedNumber({
+    value: days,
+    restore: onDays,
+    decimals: 0,
+    digits: Number.POSITIVE_INFINITY,
+  });
+  const other = listed || days === null ? '' : String(days);
+  const shown = typing.refused ?? draft ?? other;
+  return (
+    <>
+      <label htmlFor={inputId} className="sr-only">
+        {t(K.items.otherDays)}
+      </label>
+      <input
+        id={inputId}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        value={shown}
+        placeholder={t(K.items.otherDaysShort)}
+        onChange={(event) => {
+          const read = typing.read(event.target.value, shown);
+          setDraft(null);
+          if (read.kind !== 'figure') {
+            // Part of a day, or a sum: refused in words, never read as its digits joined.
+            if (read.kind === 'sum') typing.refuse(read.typed, 'whole');
+            return;
+          }
+          // The longest course, as typed: 1000 is 365, never 100.
+          const text = Number(read.text) > RX_MAX_DAYS ? String(RX_MAX_DAYS) : read.text;
+          setDraft(text);
+          onDays(text === '' ? null : rxTypedDays(text));
+        }}
+        onFocus={() => typing.enter(days)}
+        onBlur={() => {
+          typing.leave();
+          setDraft(null);
+        }}
+        title={typing.message}
+        aria-invalid={typing.message ? true : undefined}
+        aria-describedby={typing.message ? refusalId : undefined}
+        {...(typing.reason ? { [REFUSED_NUMBER_ATTRIBUTE]: typing.reason } : {})}
+        data-testid={`${testId}-other`}
+        data-slot="segment"
+        className={cn(
+          SEGMENT_CLASS,
+          'rx-days-other placeholder:text-muted-foreground w-10 px-0.5 text-center',
+          typing.message && 'text-destructive ring-destructive ring-1 ring-inset',
+          other
+            ? cn(TONE_CLASSES.sky.surface, 'font-semibold shadow-xs')
+            : 'rx-days-other-idle text-foreground',
+        )}
+      />
+      {typing.message ? (
+        <span id={refusalId} role="alert" className="sr-only">
+          {typing.message}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * "Days" (change-prescription-compact-line D5): the usual courses as
  * segments and a number box for any other — it shows a course the segments
@@ -342,8 +421,6 @@ export function RxDaysTray({
   showLabel = true,
 }: RxDaysTrayProps) {
   const { t } = useTranslation(RX_NS);
-  const inputId = useId();
-  const [draft, setDraft] = useState<string | null>(null);
   const listed = days !== null && (RX_DAY_CHIPS as readonly number[]).includes(days);
   const other = listed || days === null ? '' : String(days);
   const items: SegmentItem[] = RX_DAY_CHIPS.map((count) => ({
@@ -375,35 +452,7 @@ export function RxDaysTray({
       testId={testId}
       showLabel={showLabel}
       after={
-        <>
-          <label htmlFor={inputId} className="sr-only">
-            {t(K.items.otherDays)}
-          </label>
-          <input
-            id={inputId}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={3}
-            value={draft ?? other}
-            placeholder={t(K.items.otherDaysShort)}
-            onChange={(event) => {
-              const text = event.target.value.replace(/\D/g, '');
-              setDraft(text);
-              onDays(text === '' ? null : rxTypedDays(text));
-            }}
-            onBlur={() => setDraft(null)}
-            data-testid={`${testId}-other`}
-            data-slot="segment"
-            className={cn(
-              SEGMENT_CLASS,
-              'rx-days-other placeholder:text-muted-foreground w-10 px-0.5 text-center',
-              other
-                ? cn(TONE_CLASSES.sky.surface, 'font-semibold shadow-xs')
-                : 'rx-days-other-idle text-foreground',
-            )}
-          />
-        </>
+        <OtherDaysInput days={days} listed={listed} onDays={onDays} testId={testId} />
       }
     />
   );

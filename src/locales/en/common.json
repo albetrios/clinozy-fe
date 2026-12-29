@@ -42,7 +42,7 @@
   },
   "timeZone": {
     "heading": "Timezone",
-    "device": "Device timezone",
+    "clinic": "Clinic timezone",
     "preview": "Timezone: {{value}}"
   },
   "dateFormat": {

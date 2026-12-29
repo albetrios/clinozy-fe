@@ -16,10 +16,11 @@ import { contactNameOf, contactRowWire } from './contacts-contracts.ts';
 /** People one search answers with; the menu shows them all. */
 export const COMMAND_SEARCH_LIMIT = 8;
 
-/** TanStack Query keys for ⌘K's search. */
+/** TanStack Query keys for ⌘K's search, each carrying the organization. */
 export const commandSearchQueryKeys = {
   all: ['app', 'command-search'] as const,
-  search: (query: string) => [...commandSearchQueryKeys.all, query] as const,
+  search: (organizationId: string | null, query: string) =>
+    [...commandSearchQueryKeys.all, organizationId, query] as const,
 };
 
 /** Whether ⌘K searches what was typed — the contacts search's own rule (CT9). */

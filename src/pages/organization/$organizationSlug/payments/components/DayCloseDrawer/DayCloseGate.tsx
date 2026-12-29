@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils.ts';
 import type { DayOpening } from '@/shared/api/app/day-close-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import { focusRefusedNumber } from '@/shared/app/refused-number.ts';
 import { DrawerNumberInput } from '@/shared/components/DrawerField/index.ts';
 import {
   RECORD_DRAWER_KEYS,
@@ -22,9 +23,6 @@ import { countDifference, typedRupees } from './day-close-view.ts';
 
 const K = PAYMENTS_KEYS.dayClose.gate;
 const T = `${DAY_CLOSE_TEST_ID}-gate`;
-
-/** The longest recount a drawer can hold, as typed (`payments.md:189`). */
-const RECOUNT_MAX_LENGTH = 8;
 
 /** Props of {@link DayCloseGate}. */
 export interface DayCloseGateProps {
@@ -104,7 +102,7 @@ export function DayCloseGate({
         {source}
       </span>
       {canAct ? (
-        <div className="mt-1.5 flex max-w-full flex-wrap items-center justify-center gap-2">
+        <div className="mt-1.5 flex max-w-full flex-wrap items-center justify-center gap-2 *:[[role=alert]]:order-last">
           <DrawerNumberInput
             value={recount}
             onValueChange={onRecountChange}
@@ -112,7 +110,6 @@ export function DayCloseGate({
             placeholder={t(K.recount)}
             aria-label={t(K.recountLabel)}
             title={t(K.recountTitle)}
-            maxLength={RECOUNT_MAX_LENGTH}
             className="h-10 w-44"
             inputClassName="text-end text-sm font-semibold"
             data-testid={`${T}-recount`}
@@ -120,7 +117,10 @@ export function DayCloseGate({
           <Button
             type="button"
             disabled={accepting}
-            onClick={() => onAccept(recounted ? typed : null)}
+            onClick={(event) => {
+              if (!focusRefusedNumber(event.currentTarget.closest('section')))
+                onAccept(recounted ? typed : null);
+            }}
             className="text-field h-10 px-4 font-semibold"
             data-testid={`${T}-accept`}
           >

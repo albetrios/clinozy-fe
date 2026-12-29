@@ -16,7 +16,7 @@ place, with "Try again".
   server's `estimated_total` (`@/shared/hooks/usePatientReports/`). One report:
   `GET …/reports/:patient_report_id`.
 - **Writes** (all `patient:update`): `POST …/reports` (Upload report), then a `PATCH` of
-  `file_keys` per confirmed file; `DELETE …?reason=&note=` and `POST …/restore` (the toast's
+  `file_keys` per confirmed file, each at its picked place; `DELETE …?reason=&note=` and `POST …/restore` (the toast's
   Undo).
 - **Files (clinozy-be D86):** each read gives every file its upload's name and a 15-minute
   `file_url`; Report view lists them as links that open each in a new tab, and its "Download"
@@ -32,19 +32,19 @@ module (`../patient-id.sections.ts`).
 
 ## Files
 
-| File                              | Responsibility                                                                                                                                                                                       |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reports.route.tsx`               | Route marker — exports `Component` rendering `PatientReportsPage`.                                                                                                                                   |
-| `reports.manifest.ts`             | Manifest — `kind: 'layout'` (children `create`, `$reportId`), permission `organization:read`, module `app-patients`, title "Reports".                                                                |
-| `reports.constants.ts`            | The drawers' copy keys, each type's tone, the File's types and the root test ids.                                                                                                                    |
-| `PatientReportsPage.tsx`          | The section, and the dialog its URL names.                                                                                                                                                           |
-| `report-file.ts`                  | A report's file formats ("PDF, JPG"), read off its `file_keys` by the view and the table.                                                                                                            |
-| `hooks/useReportsTable/`          | The columns (580px): Report the primary, Type the phone key.                                                                                                                                         |
-| `components/ReportDeleteConfirm/` | "Delete this report?": the report's name, the delete reasons, "Report deleted" with Undo.                                                                                                            |
-| `components/ReportDrawer/`        | Upload report (560): "Report" (Type, Name) → "Details" (Date) → "Notes" (File, Note); a blank name → "Name the report"; the files go through the upload tray and attach as each is confirmed (§7.3). |
-| `components/ReportView/`          | Report view (560, sky): read-only Type, Date, File ("2 files · PDF"), Notes.                                                                                                                         |
-| `create/` · `$reportId/`          | The dialog routes (each renders nothing).                                                                                                                                                            |
-| `__tests__/integration/`          | The tests' router (`__tests__/integration/reports-test-router.tsx`) and in-memory API (`__tests__/integration/report-api-double.ts`).                                                                |
+| File                              | Responsibility                                                                                                                                                                                                                                                                            |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reports.route.tsx`               | Route marker — exports `Component` rendering `PatientReportsPage`.                                                                                                                                                                                                                        |
+| `reports.manifest.ts`             | Manifest — `kind: 'layout'` (children `create`, `$reportId`), permission `organization:read`, module `app-patients`, title "Reports".                                                                                                                                                     |
+| `reports.constants.ts`            | The drawers' copy keys, each type's tone, the File's types and the root test ids.                                                                                                                                                                                                         |
+| `PatientReportsPage.tsx`          | The section, and the dialog its URL names.                                                                                                                                                                                                                                                |
+| `report-file.ts`                  | A report's file formats ("PDF, JPG"), read off its `file_keys` by the view and the table.                                                                                                                                                                                                 |
+| `hooks/useReportsTable/`          | The columns (580px): Report the primary, Type the phone key.                                                                                                                                                                                                                              |
+| `components/ReportDeleteConfirm/` | "Delete this report?": the report's name, the delete reasons, "Report deleted" with Undo.                                                                                                                                                                                                 |
+| `components/ReportDrawer/`        | Upload report (560): "Report" (Type, Name) → "Details" (Date) → "Notes" (File, Note); a blank name → "Name the report"; the files go through the upload tray and attach as each is confirmed (§7.3): "Report saved" → "Report uploaded" once all are in, else how many files are missing. |
+| `components/ReportView/`          | Report view (560, sky): read-only Type, Date, File ("2 files · PDF"), Notes.                                                                                                                                                                                                              |
+| `create/` · `$reportId/`          | The dialog routes (each renders nothing).                                                                                                                                                                                                                                                 |
+| `__tests__/integration/`          | The tests' router (`__tests__/integration/reports-test-router.tsx`) and in-memory API (`__tests__/integration/report-api-double.ts`).                                                                                                                                                     |
 
 ## Test ids
 

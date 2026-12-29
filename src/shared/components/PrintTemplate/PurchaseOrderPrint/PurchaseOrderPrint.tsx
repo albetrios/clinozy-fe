@@ -13,6 +13,10 @@ import type {
   Supplier,
 } from '@/shared/api/app/app-schema.ts';
 import {
+  planPrintColumns,
+  type PrintColumn,
+} from '@/shared/components/PrintTemplate/print-columns.ts';
+import {
   usePrintFormat,
   usePrintTranslation,
 } from '@/shared/components/PrintTemplate/print-format.ts';
@@ -21,25 +25,29 @@ import {
   PRINT_TEMPLATE_TEST_IDS,
 } from '@/shared/components/PrintTemplate/print-template.constants.ts';
 import {
+  BILL_TABLE_WIDTH,
+  PRINT_FIGURE,
   PrintBox,
   PrintField,
   PrintFooter,
+  PrintItemsTable,
   PrintSheet,
 } from '@/shared/components/PrintTemplate/PrintTemplate.tsx';
 
 const keys = PRINT_TEMPLATE_KEYS.purchaseOrder;
 const words = PRINT_TEMPLATE_KEYS.invoice;
 
-/** Medicine Name · Batch · Expiry · Qty · Free · Rate · Amount (169.5mm); the last takes the rest. */
-const COLUMN_WIDTHS = [
-  'w-[52mm]',
-  'w-[24mm]',
-  'w-[16mm]',
-  'w-[13mm]',
-  'w-[13mm]',
-  'w-[22mm]',
-  undefined,
-] as const;
+/** Medicine Name · Batch · Expiry · Qty · Free · Rate · Amount, in millimetres; the last takes the rest. */
+const COLUMNS: readonly PrintColumn[] = [
+  { width: 52, start: 4.4, end: 1, align: 'start', wraps: true, minimum: 32 },
+  // A long batch number wraps inside its cell, clear of the expiry.
+  { width: 24, start: 0.75, end: 0.75, align: 'center', wraps: true },
+  { width: 16, start: 0, end: 0, align: 'center' },
+  { width: 13, start: 0, end: 0, align: 'center' },
+  { width: 13, start: 0, end: 0, align: 'center' },
+  { width: 22, start: 0, end: 2, align: 'end' },
+  { start: 0, end: 4.4, align: 'end' },
+];
 
 type PrintFormat = ReturnType<typeof usePrintFormat>;
 
@@ -183,89 +191,112 @@ function PurchaseItemsTable({
   format: PrintFormat;
 }) {
   const { t } = usePrintTranslation();
-  const units = items.reduce((sum, item) => sum + item.qty, 0);
-  const free = items.reduce((sum, item) => sum + item.free, 0);
   // A line is known by its position — the order's own line identity; a
   // printed order never reorders.
   const lines = items.map((item, lineIndex) => ({
-    item,
     lineIndex,
-    name: itemNames[lineIndex],
+    name: itemNames[lineIndex] ?? '',
+    batch: item.batchNo ?? '—',
+    expiry: item.expiry ?? '—',
+    quantity: format.count(item.qty),
+    free: format.count(item.free),
+    rate: format.money(item.rate),
+    amount: format.money(purchaseLineAmount(item)),
   }));
+  const totals = {
+    quantity: format.count(items.reduce((sum, item) => sum + item.qty, 0)),
+    free: format.count(items.reduce((sum, item) => sum + item.free, 0)),
+    amount: format.money(purchaseOrderTotal(items)),
+  };
+  const plan = planPrintColumns({
+    columns: COLUMNS,
+    tableWidth: BILL_TABLE_WIDTH,
+    header: [
+      t(words.medicineName),
+      t(keys.batch),
+      t(keys.expiry),
+      t(words.qty),
+      t(keys.free),
+      t(keys.rate),
+      t(words.amount),
+    ],
+    rows: [
+      ...lines.map((line) => [
+        line.name.toUpperCase(),
+        line.batch.toUpperCase(),
+        line.expiry,
+        line.quantity,
+        line.free,
+        line.rate,
+        line.amount,
+      ]),
+      ['', '', '', totals.quantity, totals.free, '', totals.amount],
+    ],
+  });
   return (
-    <div className="border-border-strong mt-[1.95mm] overflow-hidden rounded-md border">
-      <table
-        data-testid={PRINT_TEMPLATE_TEST_IDS.purchaseOrderItems}
-        className="w-full table-fixed border-separate border-spacing-0"
-      >
-        <colgroup>
-          {COLUMN_WIDTHS.map((width) => (
-            <col key={width ?? 'rest'} className={width} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr className="*:border-border-strong h-[13mm] leading-[4.23mm] font-bold *:border-b">
-            <th scope="col" className="ps-[4.4mm] text-start">
-              {t(words.medicineName)}
-            </th>
-            <th scope="col" className="text-center">
-              {t(keys.batch)}
-            </th>
-            <th scope="col" className="text-center">
-              {t(keys.expiry)}
-            </th>
-            <th scope="col" className="text-center">
-              {t(words.qty)}
-            </th>
-            <th scope="col" className="text-center">
-              {t(keys.free)}
-            </th>
-            <th scope="col" className="pe-[2mm] text-end">
-              {t(keys.rate)}
-            </th>
-            <th scope="col" className="pe-[4.4mm] text-end">
-              {t(words.amount)}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map(({ item, lineIndex, name }) => (
-            <tr
-              key={lineIndex}
-              // A rule above every line but the first; its 1px comes out of the
-              // padding so the row keeps the invoice's 7.65mm (H:443).
-              className={cn(
-                'h-[7.65mm] break-inside-avoid leading-[4.23mm] *:py-[1.7mm]',
-                lineIndex > 0 && '*:border-border *:border-t *:pt-[calc(1.7mm-1px)]',
-              )}
-            >
-              <td className="ps-[4.4mm] pe-[1mm] uppercase">{name}</td>
-              <td className="text-center uppercase">{item.batchNo ?? '—'}</td>
-              <td className="text-center">{item.expiry ?? '—'}</td>
-              <td className="text-center">{format.count(item.qty)}</td>
-              <td className="text-center">{format.count(item.free)}</td>
-              <td className="pe-[2mm] text-end">{format.money(item.rate)}</td>
-              <td className="pe-[4.4mm] text-end font-bold">
-                {format.money(purchaseLineAmount(item))}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        {/* An ordinary row group: a long order's header repeats on every page,
-            its totals print once, at the end. */}
-        <tfoot className="table-row-group">
-          <tr className="*:border-border-strong h-[8.8mm] font-bold *:border-t">
-            <td colSpan={3} />
-            <td className="text-center">{format.count(units)}</td>
-            <td className="text-center">{format.count(free)}</td>
-            <td />
-            <td className="pe-[4.4mm] text-end">
-              {format.money(purchaseOrderTotal(items))}
+    <PrintItemsTable testId={PRINT_TEMPLATE_TEST_IDS.purchaseOrderItems} plan={plan}>
+      <thead>
+        <tr className="*:border-border-strong h-[13mm] leading-[4.23mm] font-bold *:border-b">
+          <th scope="col" className="ps-[4.4mm] text-start">
+            {t(words.medicineName)}
+          </th>
+          <th scope="col" className="text-center">
+            {t(keys.batch)}
+          </th>
+          <th scope="col" className="text-center">
+            {t(keys.expiry)}
+          </th>
+          <th scope="col" className="text-center">
+            {t(words.qty)}
+          </th>
+          <th scope="col" className="text-center">
+            {t(keys.free)}
+          </th>
+          <th scope="col" className="pe-[2mm] text-end">
+            {t(keys.rate)}
+          </th>
+          <th scope="col" className="pe-[4.4mm] text-end">
+            {t(words.amount)}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((line) => (
+          <tr
+            key={line.lineIndex}
+            // A rule above every line but the first; its 1px comes out of the
+            // padding so the row keeps the invoice's 7.65mm (H:443).
+            className={cn(
+              'h-[7.65mm] break-inside-avoid leading-[4.23mm] *:py-[1.7mm]',
+              line.lineIndex > 0 && '*:border-border *:border-t *:pt-[calc(1.7mm-1px)]',
+            )}
+          >
+            <td className="ps-[4.4mm] pe-[1mm] wrap-anywhere uppercase">{line.name}</td>
+            <td className="px-[0.75mm] text-center wrap-anywhere uppercase">
+              {line.batch}
+            </td>
+            <td className={cn('text-center', PRINT_FIGURE)}>{line.expiry}</td>
+            <td className={cn('text-center', PRINT_FIGURE)}>{line.quantity}</td>
+            <td className={cn('text-center', PRINT_FIGURE)}>{line.free}</td>
+            <td className={cn('pe-[2mm] text-end', PRINT_FIGURE)}>{line.rate}</td>
+            <td className={cn('pe-[4.4mm] text-end font-bold', PRINT_FIGURE)}>
+              {line.amount}
             </td>
           </tr>
-        </tfoot>
-      </table>
-    </div>
+        ))}
+      </tbody>
+      {/* An ordinary row group: a long order's header repeats on every page,
+            its totals print once, at the end. */}
+      <tfoot className="table-row-group">
+        <tr className="*:border-border-strong h-[8.8mm] font-bold *:border-t">
+          <td colSpan={3} />
+          <td className={cn('text-center', PRINT_FIGURE)}>{totals.quantity}</td>
+          <td className={cn('text-center', PRINT_FIGURE)}>{totals.free}</td>
+          <td />
+          <td className={cn('pe-[4.4mm] text-end', PRINT_FIGURE)}>{totals.amount}</td>
+        </tr>
+      </tfoot>
+    </PrintItemsTable>
   );
 }
 
@@ -290,25 +321,25 @@ function PurchaseSummary({
     >
       <div data-testid={PRINT_TEMPLATE_TEST_IDS.purchaseOrderSummary}>
         <dl className="border-border-strong mt-[1.3mm] flex flex-col border-b-[0.3mm] pb-[1.3mm] leading-[4.23mm]">
-          <div className="flex justify-between font-bold">
+          <div className="flex justify-between gap-[3mm] font-bold">
             <dt>{t(words.totalAmount)}</dt>
-            <dd>{format.money(purchaseOrderTotal(order.items))}</dd>
+            <dd className="text-end">{format.money(purchaseOrderTotal(order.items))}</dd>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-[3mm]">
             <dt>{t(keys.paid)}</dt>
-            <dd className="font-bold">{format.money(order.paid)}</dd>
+            <dd className="text-end font-bold">{format.money(order.paid)}</dd>
           </div>
           {credited > 0 ? (
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-[3mm]">
               <dt>{t(keys.credited)}</dt>
-              <dd className="font-bold">{format.money(credited)}</dd>
+              <dd className="text-end font-bold">{format.money(credited)}</dd>
             </div>
           ) : null}
         </dl>
         <dl className="flex flex-col leading-[4.7mm] font-bold">
-          <div className="mt-[2.6mm] flex justify-between text-[3.6mm]">
+          <div className="mt-[2.6mm] flex justify-between gap-[3mm] text-[3.6mm]">
             <dt>{t(words.balanceDue)}</dt>
-            <dd>
+            <dd className="text-end">
               {format.money(purchaseOrderDue({ ...order, paid: order.paid + credited }))}
             </dd>
           </div>

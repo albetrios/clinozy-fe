@@ -244,6 +244,23 @@ describe('OfferingSuggestions — the total and the price eye', () => {
 });
 
 describe('OfferingSuggestions — a suggested row (H:2806–2812)', () => {
+  it('saves no price from a box that refuses what is in it: 4,50 is never ₹4', async () => {
+    const onChange = vi.fn();
+    const { user } = renderCard(<Card onChange={onChange} />);
+    const lhr = within(row('LHR Full Face · B4G7'));
+    expect(lhr.getByRole('group', { name: 'Quantity' })).toHaveTextContent('1');
+    expect(lhr.getByRole('button', { name: 'Less' })).toBeDisabled();
+
+    const [price] = screen.getAllByRole('textbox', { name: 'Final price' });
+    if (!price) throw new Error('no price box');
+    await user.click(price);
+    await user.keyboard('4,50');
+    await user.tab();
+    expect(price).toHaveValue('4,50');
+    expect(price).toHaveAccessibleDescription('Enter a number');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('steps the quantity, scaling a typed price; Less stops at 1', async () => {
     const onChange = vi.fn();
     const { user } = renderCard(<Card onChange={onChange} />);

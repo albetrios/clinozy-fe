@@ -143,8 +143,8 @@ export function useUserDrawerView({
   ];
   const hoursPeek: DrawerPeekItem[] = [
     { kind: 'value', label: t(K.fields.days), value: format.days(values.workingDays) },
-    { kind: 'value', label: t(K.fields.from), value: values.startsAt },
-    { kind: 'value', label: t(K.fields.to), value: values.endsAt },
+    { kind: 'value', label: t(K.fields.from), value: format.time(values.startsAt) },
+    { kind: 'value', label: t(K.fields.to), value: format.time(values.endsAt) },
     {
       kind: 'value',
       label: t(K.fields.commission),

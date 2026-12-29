@@ -354,7 +354,7 @@
     "openFile": "파일 열기",
     "saved": "{{name}} 저장됨",
     "registered": "{{name}} 님이 환자 {{id}}(으)로 등록됨",
-    "registeredPhotos_other": "{{name}} 님이 환자 {{id}}(으)로 등록됨 · 사진 {{count}}장 저장됨",
+    "registeredPhotos_other": "{{name}} 님이 환자 {{id}}(으)로 등록됨 · 사진 {{count}}장 업로드 중",
     "duplicate": "{{name}} 님과 같은 휴대폰 번호 · {{id}}",
     "useExisting": "기존 환자 사용",
     "summaryEmpty": "새 환자",
@@ -552,7 +552,8 @@
     "qtyWhole": "정수를 입력하세요",
     "qtyPlaces": "소수점 이하 {{places}}자리까지 입력하세요",
     "qtyAtLeast": "{{min}} 이상을 입력하세요",
-    "qtyNumber": "숫자를 입력하세요"
+    "qtyNumber": "숫자를 입력하세요",
+    "numberLong": "너무 깁니다 · 소수점 앞은 최대 {{digits}}자리"
   },
   "roomToolbar": {
     "more": "더보기",

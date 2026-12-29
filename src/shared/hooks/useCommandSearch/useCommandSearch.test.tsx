@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as CommandSearchApiModule from '@/shared/api/app/command-search-api.ts';
 import type { CommandSearchPerson } from '@/shared/api/app/command-search-contracts.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { useCommandSearch } from './useCommandSearch.ts';
 
@@ -73,6 +74,22 @@ afterEach(() => {
   client.clear();
 });
 
+describe('useCommandSearch — one clinic at a time (bug 71)', () => {
+  afterEach(() => act(() => useOrganizationStore.setState({ organizationId: null })));
+
+  it('asks again after a change of clinic, and shows nothing of the clinic left', async () => {
+    useOrganizationStore.setState({ organizationId: 'org_first' });
+    const { result } = renderSearch('dha');
+    await waitFor(() => expect(names(result.current.data)).toEqual(['Dharti Galani']));
+
+    act(() => useOrganizationStore.setState({ organizationId: 'org_second' }));
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isSearching).toBe(true);
+    await waitFor(() => expect(result.current.isSearching).toBe(false));
+    expect(searchSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('useCommandSearch', () => {
   it('waits out the debounce, then answers the query as typed', async () => {
     const { result, rerender } = renderSearch('');
@@ -90,7 +107,11 @@ describe('useCommandSearch', () => {
   it('searches nothing the contacts search would refuse — two letters, three digits', async () => {
     for (const query of ['dh', '982']) {
       const { result, unmount } = renderSearch(query);
-      expect(result.current).toEqual({ data: undefined, isSearching: false });
+      expect(result.current).toEqual({
+        data: undefined,
+        isSearching: false,
+        answer: 'idle',
+      });
       unmount();
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -106,7 +127,11 @@ describe('useCommandSearch', () => {
   it('searches nothing while disabled (the member can open nobody)', async () => {
     const { result } = renderSearch('dha', false);
 
-    expect(result.current).toEqual({ data: undefined, isSearching: false });
+    expect(result.current).toEqual({
+      data: undefined,
+      isSearching: false,
+      answer: 'idle',
+    });
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(searchSpy).not.toHaveBeenCalled();
   });
@@ -120,7 +145,10 @@ describe('useCommandSearch', () => {
 
     expect(result.current.isSearching).toBe(true);
     expect(names(result.current.data)).toEqual(first);
+    // The people shown answer the query before: nothing may pick them for "dhar" yet.
+    expect(result.current.answer).toBe('waiting');
     await waitFor(() => expect(result.current.isSearching).toBe(false));
+    expect(result.current.answer).toBe('answered');
     expect(searchSpy).toHaveBeenLastCalledWith('dhar');
   });
 
@@ -140,6 +168,10 @@ describe('useCommandSearch', () => {
 
     rerender({ query: 'dh', on: true });
 
-    expect(result.current).toEqual({ data: undefined, isSearching: false });
+    expect(result.current).toEqual({
+      data: undefined,
+      isSearching: false,
+      answer: 'idle',
+    });
   });
 });

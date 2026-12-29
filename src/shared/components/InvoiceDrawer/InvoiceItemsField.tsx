@@ -346,7 +346,6 @@ function useItemColumns({
           onTyped={() => form.setValue(`items.${row.index}.autoDiscount`, false)}
           decimals={2}
           max={100}
-          maxLength={6}
           readOnly={!editable}
         />
       ),

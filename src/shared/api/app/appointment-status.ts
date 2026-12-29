@@ -70,6 +70,19 @@ export function nextLiveBooking(rows: readonly AppointmentRow[]): AppointmentRow
   return next;
 }
 
+/** Whether a booking stands at another slot than before: another branch, day, start or doctor. */
+export function isOtherSlot(
+  before: Pick<AppointmentRow, 'branchId' | 'date' | 'startTime' | 'doctorId'>,
+  after: Pick<AppointmentRow, 'branchId' | 'date' | 'startTime' | 'doctorId'>,
+): boolean {
+  return (
+    before.branchId !== after.branchId ||
+    before.date !== after.date ||
+    before.startTime !== after.startTime ||
+    before.doctorId !== after.doctorId
+  );
+}
+
 /** The moves out of a status, in the popover's order (`allowedNext`). */
 export function allowedNext(status: AppointmentStatus): readonly AppointmentMove[] {
   return APPOINTMENT_FLOW[status];

@@ -1,6 +1,7 @@
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { clockHourOptions } from '@/lib/i18n/intl-config.ts';
 import { cn } from '@/lib/utils.ts';
 import type { AppointmentCalendarView } from '@/shared/api/app/appointment-views.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
@@ -10,12 +11,14 @@ import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
 import {
   blockGeometry,
+  type CalendarRail,
   doubleBookedIds,
   HOUR_HEIGHT,
   laneLayout,
   nowLineTop,
   pastVeil,
-  RAIL_HOURS,
+  railHeight,
+  railHours,
   slotFromPointer,
   SOLO_LANE,
 } from '../../appointments.calendar.ts';
@@ -59,15 +62,16 @@ export function CalendarCard({ view, failure, children, className }: CalendarCar
 }
 
 /**
- * The hour rail (H:2060): "9 am" … "9 pm" at the inline end, 10.5px muted,
- * each label centred on its hour line — the first sits just under the top.
- * Decorative: every block names its own time.
+ * The hour rail (H:2060): the board's hours — "9 am", or "09:00" on a 24-hour clock — at the
+ * inline end, 10.5px muted, each label centred on its hour line; the first sits just under the
+ * top. Decorative: every block names its own time.
  */
-export function HourRail() {
-  const { formatDate } = useLocaleFormat();
+export function HourRail({ rail }: { rail: CalendarRail }) {
+  const { formatDate, prefs } = useLocaleFormat();
+  const hourOptions = clockHourOptions(prefs.hourCycle);
   return (
     <div aria-hidden="true" className="relative">
-      {RAIL_HOURS.map((hour, index) => (
+      {railHours(rail).map((hour, index) => (
         <span
           key={hour}
           style={{ '--rail-top': `${index * HOUR_HEIGHT}px` } as CSSProperties}
@@ -76,11 +80,7 @@ export function HourRail() {
             index === 0 ? 'translate-y-px' : '-translate-y-1.5',
           )}
         >
-          {formatDate(
-            new Date(2000, 0, 1, hour),
-            { hour: 'numeric' },
-            { wallClock: true },
-          )}
+          {formatDate(new Date(2000, 0, 1, hour), hourOptions, { wallClock: true })}
         </span>
       ))}
     </div>
@@ -100,6 +100,8 @@ export interface DayColumnProps {
   date: string;
   /** The column's bookings. */
   rows: readonly AppointmentRow[];
+  /** The board's hours, the same for every column of it. */
+  rail: CalendarRail;
   clock: CalendarClock;
   /** Name a same-doctor clash in the block tooltips (the Day). */
   sayClash?: boolean;
@@ -122,6 +124,7 @@ export interface DayColumnProps {
 export function DayColumn({
   date,
   rows,
+  rail,
   clock,
   sayClash = false,
   onSlot,
@@ -130,11 +133,11 @@ export function DayColumn({
   const { t } = useTranslation(APPOINTMENTS_NS);
   const lanes = laneLayout(rows);
   const clashing = sayClash ? doubleBookedIds(rows) : new Set<string>();
-  const veil = pastVeil(date, clock.today, clock.minutes);
-  const nowTop = nowLineTop(clock.minutes);
+  const veil = pastVeil(date, clock.today, clock.minutes, rail);
+  const nowTop = nowLineTop(clock.minutes, rail);
   const pressSlot = (event: MouseEvent<HTMLButtonElement>) => {
     const top = event.currentTarget.getBoundingClientRect().top;
-    onSlot?.(slotFromPointer(event.clientY - top));
+    onSlot?.(slotFromPointer(event.clientY - top, rail));
   };
 
   return (
@@ -168,12 +171,12 @@ export function DayColumn({
             key={row.id}
             appointment={row}
             variant="grid"
-            geometry={blockGeometry(row, lanes.get(row.id) ?? SOLO_LANE)}
+            geometry={blockGeometry(row, rail, lanes.get(row.id) ?? SOLO_LANE)}
             clash={clashing.has(row.id)}
           />
         ))}
       </div>
-      {date === clock.today && nowTop > 0 ? (
+      {date === clock.today && nowTop > 0 && nowTop < railHeight(rail) ? (
         <div
           aria-hidden="true"
           data-testid={APPOINTMENTS_TEST_IDS.nowLine}
