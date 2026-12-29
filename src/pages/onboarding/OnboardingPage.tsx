@@ -994,7 +994,11 @@ export function OnboardingPage() {
        * stays on screen next to the button that failed, the raw error reaches
        * the logs, and a stable toast id replaces rather than stacks.
        */
-      const message = mapFrontendError(error);
+      // Only the wait for another tab's finish times out by itself: the connection is fine.
+      const message =
+        (error as Error | undefined)?.name === 'TimeoutError'
+          ? i18n.t(ERRORS_KEYS.api.fallback, { ns: ERRORS_NS })
+          : mapFrontendError(error);
       reportError(error, { scope: 'onboarding.finish' });
       setFinishError(message);
       notify.error(message, { id: 'onboarding-finish' });

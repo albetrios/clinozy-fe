@@ -472,7 +472,7 @@ describe('authApi.updateProfile wire mapping', () => {
       'fetch',
       vi.fn(async (_url: unknown, init: RequestInit) => {
         body = JSON.parse(init.body as string) as Record<string, unknown>;
-        return new Response(null, { status: 200 });
+        return Response.json({ data: {} });
       }),
     );
     await authApi.updateProfile(input, 'token');
@@ -536,7 +536,7 @@ describe('authApi.completeOnboarding', () => {
   });
 
   it('POSTs to the onboarding-complete route with the bearer token', async () => {
-    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+    const fetchMock = vi.fn(async () => Response.json({ data: {} }));
     vi.stubGlobal('fetch', fetchMock);
 
     await authApi.completeOnboarding('tok_123');
@@ -660,6 +660,21 @@ describe('authApi — an answer that is not one', () => {
     const error: unknown = await signIn().catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(HttpError);
     expect(mapFrontendError(error)).toBe('Something went wrong. Please try again.');
+  });
+
+  it.each([
+    ['a code sent', () => authApi.emailVerificationCodeSend('a@b.co')],
+    ['a saved profile', () => authApi.updateProfile({ name: 'A B' }, 'token')],
+    ['a deleted account', () => authApi.deleteAccount('token')],
+    ['a finished welcome', () => authApi.completeOnboarding('token')],
+  ])('never takes a network’s own page for %s', async (_case, send) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response('<html>Welcome to the Wi-Fi</html>', { status: 200 }),
+      ),
+    );
+    await expect(send()).rejects.toMatchObject({ name: 'HttpError', status: 200 });
   });
 
   // Bug 49: the server answered in English on a Hindi page, and on a Spanish one.

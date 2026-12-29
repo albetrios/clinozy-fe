@@ -593,8 +593,8 @@ export function endRefusedSession(refusal: unknown): void {
 }
 
 /**
- * The refresh got no usable answer: no response at all (offline, timed out), a throttle (429) or a
- * server fault (5xx). Unlike {@link RefreshRejectedError} it says nothing about the session, which
+ * The refresh got no usable answer: no response at all (offline, timed out), a throttle (429), a
+ * server fault (5xx) or a page that is not clinozy-be's. Unlike {@link RefreshRejectedError} it says nothing about the session, which
  * may be perfectly alive — so it never signs anyone out by itself.
  */
 class RefreshUnansweredError extends Error {}
@@ -675,7 +675,10 @@ async function fetchRefreshToken(): Promise<string> {
   if (response.status === 429 || response.status >= 500) {
     throw new RefreshUnansweredError(`Refresh failed (${response.status})`);
   }
-  const data = (await response.json()) as unknown;
+  // Not clinozy-be's answer (a network's own page), so it says nothing about the session.
+  const data = await response.json().catch((error: unknown) => {
+    throw new RefreshUnansweredError((error as Error).message);
+  });
   if (!response.ok) {
     throw new RefreshRejectedError(
       refusalMessage(data, response.status),
@@ -685,7 +688,7 @@ async function fetchRefreshToken(): Promise<string> {
 
   const token = accessTokenOf(data);
   if (typeof token !== 'string' || token.length === 0) {
-    throw new Error(`Refresh failed (${response.status})`);
+    throw new RefreshUnansweredError(`Refresh failed (${response.status})`);
   }
   return token;
 }

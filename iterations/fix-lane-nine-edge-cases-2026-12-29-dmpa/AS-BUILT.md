@@ -27,13 +27,12 @@ The evidence of each criterion is in clinozy-be's `plans/acceptance.md` of the s
 
 ## Review
 
-One adversarial review: no critical finding, one major (the email bar's button, D16) and seven minors (D17 – D19), all
-fixed with tests.
+Two adversarial reviews. The first: no critical finding, one major (the email bar's button, D16) and seven minors (D17 – D19). The second: three minors and a nit (D20). All fixed with tests.
 
 ## Summary
 
 - **Planned, not built** (deferred, user OK): —
-- **Built, not planned:** D15 – D19
+- **Built, not planned:** D15 – D20
 - **Follow-ups for the next iteration:** —
 
 ## Standing deviations

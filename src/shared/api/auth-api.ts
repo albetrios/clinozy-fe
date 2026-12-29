@@ -56,7 +56,8 @@ interface AuthAnswer {
  *
  * No answer — offline, a refused connection, none (or half a one) within the timeout — throws an
  * {@link HttpError} with status 0, as `core/http/fetch-client.ts` does, never the browser's own
- * error. A body that is not JSON (a gateway's page) reads as `null`.
+ * error. A refusal whose body is not JSON (a gateway's page) reads as `null`; a success that is not
+ * (a network's own sign-in page) is no success, and throws with its status.
  */
 async function authFetch(
   url: string,
@@ -68,25 +69,34 @@ async function authFetch(
   await settlePendingRevoke();
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeout);
+  // Never the query: the OAuth callback's holds the sign-in `code`.
+  const path = url.split('?', 1)[0] ?? '';
+  const method = rest.method ?? 'GET';
+  let foreign = false;
+  let response: Response;
+  let json: unknown;
   try {
-    const response = await fetch(url, {
+    response = await fetch(url, {
       ...rest,
       credentials: 'include',
       signal: controller.signal,
       headers: mergeAuthHeaders(rest, captchaToken, captcha !== false),
     });
-    const json = await response.json().catch((error: unknown) => {
-      if (error instanceof SyntaxError) return null;
-      throw error;
+    json = await response.json().catch((error: unknown) => {
+      if (!(error instanceof SyntaxError)) throw error;
+      foreign = true;
+      return null;
     });
-    return { response, json: json as unknown };
   } catch (error) {
-    // Never the query: the OAuth callback's holds the sign-in `code`.
-    const path = url.split('?', 1)[0] ?? '';
-    throw new HttpError((error as Error).message, 0, path, rest.method ?? 'GET');
+    throw new HttpError((error as Error).message, 0, path, method);
   } finally {
     clearTimeout(timeoutId);
   }
+  // A 204 has no body; every other success of clinozy-be's is JSON.
+  if (foreign && response.ok && response.status !== 204) {
+    throw new HttpError('Expected JSON response', response.status, path, method);
+  }
+  return { response, json };
 }
 
 /** How often a request may go out again because its token was replaced while it was on its way. */

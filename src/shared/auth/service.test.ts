@@ -484,6 +484,18 @@ describe('auth/service', () => {
       });
     });
 
+    // A firewall or a network's sign-in page answers in the server's place: the session lives.
+    it.each([200, 403])(
+      'takes a page that is not ours (%i) for no answer',
+      async (status) => {
+        (fetchMock as Mock).mockImplementation(
+          async () => new Response('<html>Welcome to the Wi-Fi</html>', { status }),
+        );
+        const error = await refreshAccessToken().catch((caught: unknown) => caught);
+        expect(isRefreshUnanswered(error)).toBe(true);
+      },
+    );
+
     it('concurrent calls share ONE /auth/refresh request', async () => {
       (fetchMock as Mock).mockResolvedValueOnce(
         mockFetchResponse({ data: { access_token: VALID_TOKEN } }),

@@ -480,6 +480,29 @@ describe('OnboardingPage', () => {
     ]);
   });
 
+  it('asks to try again when another tab holds the finish for too long', async () => {
+    const request = vi.fn(async () => {
+      throw new DOMException('signal timed out', 'TimeoutError');
+    });
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, { locks: { value: { request } } }) as Navigator,
+    );
+    try {
+      const user = userEvent.setup();
+      seedDoneStep();
+      renderWithProviders(<OnboardingPage />);
+      await user.click(await screen.findByTestId('onboarding-finish'));
+      expect(await screen.findByTestId('onboarding-finish-error')).toHaveTextContent(
+        'Something went wrong. Please try again.',
+      );
+      expect(screen.getByTestId('onboarding-finish')).toBeEnabled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(createOrganization).not.toHaveBeenCalled();
+  });
+
   // Regression (QA-V3-1): the writes land, the toast fires, the URL flips — and
   // then the destination's guard chain runs for up to three seconds with THIS
   // wizard still on screen and its button back to idle, because `submitting`

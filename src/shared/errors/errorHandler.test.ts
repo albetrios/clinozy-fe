@@ -47,14 +47,14 @@ describe('mapApiError', () => {
 
   it('returns sanitized server message for HttpError', () => {
     const err = new HttpError('Bad Request', 400, '/api/test', 'POST', {
-      message: 'Email is required',
+      error: { detail: 'Email is required' },
     });
     expect(mapApiError(err)).toBe('Email is required');
   });
 
   it('rejects server messages containing SQL keywords', () => {
     const err = new HttpError('Bad Request', 400, '/api/test', 'POST', {
-      message: 'SELECT * FROM users WHERE id = 1',
+      error: { detail: 'SELECT * FROM users WHERE id = 1' },
     });
     expect(mapApiError(err)).toBe(
       'The request was invalid. Please check your input and try again.',
@@ -72,7 +72,7 @@ describe('mapApiError', () => {
 
   it('rejects server messages longer than 200 characters', () => {
     const err = new HttpError('Bad Request', 400, '/api/test', 'POST', {
-      message: 'x'.repeat(201),
+      error: { detail: 'x'.repeat(201) },
     });
     expect(mapApiError(err)).toBe(
       'The request was invalid. Please check your input and try again.',
@@ -108,9 +108,12 @@ describe('mapApiError / apiErrorReason (clinozy-be envelope)', () => {
     expect(mapApiError(err)).toBe('Email already in use');
   });
 
-  it('falls back to a bare { message } when no envelope detail', () => {
-    const err = new HttpError('HTTP 400', 400, '/x', 'POST', { message: 'Bad input' });
-    expect(mapApiError(err)).toBe('Bad input');
+  // clinozy-be always answers in the envelope; a bare message is a gateway's.
+  it('never shows a bare { message }', () => {
+    const err = new HttpError('HTTP 404', 404, '/x', 'POST', {
+      message: 'Application not found',
+    });
+    expect(mapApiError(err)).not.toMatch(/application/i);
   });
 
   it('exposes the machine reason for branching', () => {
