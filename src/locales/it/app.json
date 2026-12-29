@@ -1,4 +1,5 @@
 {
+  "hiddenForRole": "Nascosto per il tuo ruolo",
   "sections": {
     "today": {
       "label": "Oggi",

@@ -228,7 +228,7 @@ function WhatSection({ detail }: { detail: TaskDetail }) {
       ) : null}
       {row.isWhyHidden ? (
         <p className="text-muted-foreground text-field leading-normal italic">
-          {t(TASKS_KEYS.row.whyHidden)}
+          {t(APP_KEYS.hiddenForRole, { ns: APP_NS })}
         </p>
       ) : null}
       {detail.quote ? (

@@ -281,7 +281,7 @@ function TaskCell({ row, handled }: { row: TaskRowRecord; handled: boolean }) {
       ) : null}
       {row.isWhyHidden ? (
         <span className="text-muted-foreground truncate text-xs leading-[1.3] italic">
-          {t(TASKS_KEYS.row.whyHidden)}
+          {t(APP_KEYS.hiddenForRole, { ns: APP_NS })}
         </span>
       ) : null}
       {result ? (

@@ -418,7 +418,6 @@
   "row": {
     "automation": "{{productName}} が対応できます",
     "anyone": "誰でも",
-    "whyHidden": "あなたの役割では表示されません",
     "was": "{{name}} · 以前は{{first}}",
     "result": "✓ {{result}}"
   },

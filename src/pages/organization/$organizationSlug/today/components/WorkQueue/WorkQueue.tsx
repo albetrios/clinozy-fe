@@ -226,7 +226,7 @@ function QueueCard({
       {row.why ? <p className={cn('text-xs leading-[1.4]', ink.why)}>{row.why}</p> : null}
       {row.isWhyHidden ? (
         <p className={cn('text-xs leading-[1.4] italic', ink.meta)}>
-          {tTasks(TASK_QUEUE_KEYS.whyHidden)}
+          {tTasks(APP_KEYS.hiddenForRole, { ns: APP_NS })}
         </p>
       ) : null}
       {owner ? (

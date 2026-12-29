@@ -420,7 +420,6 @@
   "row": {
     "automation": "{{productName}} può farlo",
     "anyone": "Chiunque",
-    "whyHidden": "Nascosto per il tuo ruolo",
     "was": "{{name}} · prima {{first}}",
     "result": "✓ {{result}}"
   },

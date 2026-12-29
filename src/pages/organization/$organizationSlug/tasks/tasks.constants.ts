@@ -63,8 +63,6 @@ export const TASKS_KEYS = {
     /** The pill on a rule handed to the product ("Clinozy can do this"). */
     automation: 'row.automation',
     anyone: TASK_QUEUE_KEYS.anyone,
-    /** In place of a reason the member may not read (a check-in's or a session's words). */
-    whyHidden: TASK_QUEUE_KEYS.whyHidden,
     /** "<owner> · was <first name>" after a reassign. */
     was: 'row.was',
     /** "✓ <result>" on a Done row. */

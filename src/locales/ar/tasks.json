@@ -423,7 +423,6 @@
   "row": {
     "automation": "يستطيع {{productName}} القيام بهذا",
     "anyone": "أي شخص",
-    "whyHidden": "مخفي عن دورك",
     "was": "{{name}} · كان {{first}}",
     "result": "✓ {{result}}"
   },

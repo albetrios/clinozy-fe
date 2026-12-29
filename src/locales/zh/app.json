@@ -1,4 +1,5 @@
 {
+  "hiddenForRole": "您的角色无法查看",
   "sections": {
     "today": {
       "label": "今天",

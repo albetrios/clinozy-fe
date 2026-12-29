@@ -419,7 +419,6 @@
   "row": {
     "automation": "{{productName}} kann das erledigen",
     "anyone": "Beliebig",
-    "whyHidden": "Für Ihre Rolle ausgeblendet",
     "was": "{{name}} · vorher {{first}}",
     "result": "✓ {{result}}"
   },

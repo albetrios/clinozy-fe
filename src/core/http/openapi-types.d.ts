@@ -18465,7 +18465,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -18557,7 +18557,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -18626,7 +18626,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -18747,7 +18747,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -18827,7 +18827,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;
@@ -18899,7 +18899,7 @@ export interface operations {
                             appointment_id?: string | null;
                             /** Format: date */
                             check_in_date?: string;
-                            context?: string;
+                            context?: string | null;
                             /** Format: date-time */
                             created_at?: string;
                             current_state?: string | null;

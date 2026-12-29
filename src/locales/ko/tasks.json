@@ -418,7 +418,6 @@
   "row": {
     "automation": "{{productName}}이(가) 할 수 있음",
     "anyone": "누구나",
-    "whyHidden": "내 역할에는 숨겨져 있음",
     "was": "{{name}} · 이전 {{first}}",
     "result": "✓ {{result}}"
   },
