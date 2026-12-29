@@ -60,7 +60,7 @@ its contracts beside it, and the hooks in `@/shared/hooks/usePatients/` — ever
 them. The delete confirm (a reason, Undo = restore) is
 `@/shared/components/PatientDeleteConfirm/`; it says how many bought sessions are not used yet —
 they stay with the person. New patient on a deleted patient's mobile offers "Reopen file" to who
-may delete patients (`removed_patient_id` on the contact); a new file keeps the sessions too.
+may delete patients (`removed_patient_id` on the contact), and so does the patient field's quick add; a new file keeps the sessions too.
 
 ## Files
 

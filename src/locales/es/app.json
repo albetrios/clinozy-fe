@@ -363,9 +363,10 @@
     "summaryEmpty": "Nuevo paciente",
     "knownPerson": "{{name}} ya está en tus contactos · la ficha se abre a su nombre",
     "removedFile": {
-      "mayReopen": "{{name}} tenía la ficha de paciente {{id}}, que se eliminó · una ficha nueva conserva las sesiones compradas",
+      "deleted": "{{name}} tenía la ficha de paciente {{id}}, que se eliminó · una ficha nueva conserva las sesiones compradas",
       "askToReopen": "{{name}} tenía la ficha de paciente {{id}}, que se eliminó · un propietario o administrador puede reabrirla · una ficha nueva conserva las sesiones compradas",
       "reopen": "Reabrir ficha",
+      "newFile": "Ficha nueva",
       "reopened": "Paciente {{id}} reabierto"
     },
     "person": {

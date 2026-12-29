@@ -359,9 +359,10 @@
     "summaryEmpty": "新建患者",
     "knownPerson": "{{name}} 已在您的联系人中 · 将为其建立档案",
     "removedFile": {
-      "mayReopen": "{{name}} 的患者档案 {{id}} 已被删除 · 新档案会保留已购次数",
+      "deleted": "{{name}} 的患者档案 {{id}} 已被删除 · 新档案会保留已购次数",
       "askToReopen": "{{name}} 的患者档案 {{id}} 已被删除 · 所有者或管理员可以重新打开 · 新档案会保留已购次数",
       "reopen": "重新打开档案",
+      "newFile": "新建档案",
       "reopened": "已重新打开患者 {{id}} 的档案"
     },
     "person": {

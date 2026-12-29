@@ -548,12 +548,12 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
     it('offers it back, and opens it once it is', async () => {
       const { user, router, notice, onCreated } = await typeRiya();
       expect(notice).toHaveTextContent(
-        `${RIYA_PERSON.name} had patient file #2, which was deleted`,
+        `${fsi(RIYA_PERSON.name)} had patient file ${fsi('#2')}, which was deleted`,
       );
       const reopen = within(notice).getByRole('button', { name: 'Reopen file' });
       await user.dblClick(reopen);
       await waitFor(() =>
-        expect(notifyMock.success).toHaveBeenCalledWith('Patient #2 reopened'),
+        expect(notifyMock.success).toHaveBeenCalledWith(`Patient ${fsi('#2')} reopened`),
       );
       expect(restorePatient).toHaveBeenCalledOnce();
       expect(restorePatient).toHaveBeenCalledWith(REMOVED.id, expect.any(String));
@@ -565,6 +565,65 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
       );
       expect(createPatient).not.toHaveBeenCalled();
       expect(onCreated).not.toHaveBeenCalled();
+    });
+
+    it('holds the drawer’s exits and its save while the file comes back, and never opens it once the drawer is gone', async () => {
+      const { promise, resolve } = Promise.withResolvers<PatientRecord>();
+      vi.mocked(restorePatient).mockReturnValue(promise);
+      const { user, router, notice, onClose, unmount } = await typeRiya();
+      await user.click(within(notice).getByRole('button', { name: 'Reopen file' }));
+      await waitFor(() => expect(restorePatient).toHaveBeenCalled());
+      await user.click(screen.getByTestId('patient-drawer-save'));
+      await user.keyboard('{Escape}');
+      expect(createPatient).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+
+      unmount();
+      await act(async () => resolve(REMOVED));
+      expect(notifyMock.success).not.toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe('/');
+    });
+
+    it('brings back the file of the person picked, when two on the number had one', async () => {
+      const son = {
+        ...RIYA_PERSON,
+        id: 'con_aarav0000000000000000',
+        firstName: 'Aarav',
+        name: 'Aarav Mehta',
+        removedPatientId: 'pat_aarav0000000000000000',
+        removedPatientNumber: 7,
+      };
+      vi.mocked(findContactsByPhone).mockResolvedValue([
+        { ...RIYA_PERSON, removedPatientId: REMOVED.id, removedPatientNumber: 2 },
+        son,
+      ]);
+      const user = setUser();
+      renderCreate();
+      await fillRequired(user, { first: 'Kavya', mobile: RIYA_DIGITS });
+      await user.tab();
+      await user.click(
+        await screen.findByRole('button', { name: new RegExp(RIYA_PERSON.name) }),
+      );
+      const notice = () => screen.findByTestId('patient-drawer-duplicate');
+      expect(await notice()).toHaveTextContent('#2');
+      await user.click(screen.getByRole('button', { name: /^Aarav Mehta/ }));
+      await waitFor(async () => expect(await notice()).toHaveTextContent('#7'));
+      await user.click(screen.getByRole('button', { name: 'Reopen file' }));
+      await waitFor(() =>
+        expect(restorePatient).toHaveBeenCalledWith(
+          son.removedPatientId,
+          expect.any(String),
+        ),
+      );
+      expect(restorePatient).toHaveBeenCalledOnce();
+    });
+
+    it('says neither until the member’s codes have answered', async () => {
+      useOrganizationStore.setState({ permissionsResolved: false } as never);
+      const { notice } = await typeRiya();
+      expect(notice).toHaveTextContent('which was deleted');
+      expect(notice).not.toHaveTextContent('an Owner or Admin');
+      expect(within(notice).queryByRole('button')).toBeNull();
     });
 
     it('still makes a new file when that is what is saved', async () => {

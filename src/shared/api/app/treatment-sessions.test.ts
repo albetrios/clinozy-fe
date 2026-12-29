@@ -37,7 +37,7 @@ describe('sessionNumberOf', () => {
       [
         session({ sessionNumber: 9, status: 'reversed' }),
         session({ sessionNumber: 3 }),
-        session({ name: 'Glow', offeringId: null, sessionNumber: 5 }),
+        session({ name: 'Glow', offeringId: 'off_glow', sessionNumber: 5 }),
       ],
       [],
     );
@@ -67,6 +67,19 @@ describe('sessionNumberOf', () => {
       session({ sessionNumber: 2 }),
     ];
     expect(sessionNumberOf(rows, LHR)).toBe(3);
+  });
+
+  it('counts sessions kept by name alone, once the offering is off the list or its list unread', () => {
+    const rows = doneSessionsOf(
+      [
+        session({ offeringId: null, name: 'lhr  full face', sessionNumber: 4 }),
+        session({ sessionNumber: 3 }),
+        session({ offeringId: null, name: 'Glow', sessionNumber: 9 }),
+      ],
+      null,
+    );
+    expect(sessionNumberOf(rows, LHR)).toBe(5);
+    expect(sessionNumberOf(rows, { ...LHR, offeringId: null })).toBe(5);
   });
 
   it('stops at the API’s last session', () => {

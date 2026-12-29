@@ -262,19 +262,19 @@ function ReasonDescription({
         </span>
       ) : null}
       <span className="text-body text-muted-foreground-strong text-pretty">{effect}</span>
-      {/* Always there, so words that arrive late are read out. */}
-      <output
-        data-testid={CONFIRM_TEST_IDS.warning}
-        className={cn(
-          'flex items-start gap-1.5 rounded-lg px-2.5 py-2 text-xs text-pretty empty:hidden',
-          TONE_CLASSES.butter.surface,
-        )}
-      >
+      {/* Always there, never `display: none`: words that arrive late are read out. Empty, it
+          takes no room (its gap taken back). */}
+      <output data-testid={CONFIRM_TEST_IDS.warning} className="block empty:-mt-1.5">
         {warning ? (
-          <>
+          <span
+            className={cn(
+              'flex items-start gap-1.5 rounded-lg px-2.5 py-2 text-xs text-pretty',
+              TONE_CLASSES.butter.surface,
+            )}
+          >
             <TriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
             <span className="min-w-0">{warning}</span>
-          </>
+          </span>
         ) : null}
       </output>
     </div>

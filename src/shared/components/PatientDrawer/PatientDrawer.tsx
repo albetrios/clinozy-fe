@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { useId, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -24,7 +24,7 @@ import {
   useEditingRecord,
 } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
-import { usePatient, useRestorePatient } from '@/shared/hooks/usePatients/index.ts';
+import { usePatient } from '@/shared/hooks/usePatients/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -53,6 +53,7 @@ import {
 import { PatientPersonQuestions } from './PatientPersonNotice.tsx';
 import { type PatientPersonState, usePatientPerson } from './use-patient-person.ts';
 import { type PatientSaveOutcome, usePatientSave } from './use-patient-save.ts';
+import { useRemovedFile } from './use-removed-file.ts';
 
 /** What every use of the drawer passes. */
 interface PatientDrawerBaseProps {
@@ -249,7 +250,6 @@ function useSaveOutcome(props: PatientDrawerProps, onAnother: () => void) {
 
   /** The person's deleted file is back: it opens, or the parent field takes it. */
   const reopened = (patient: PatientRecord) => {
-    notify.success(t(K.removedFile.reopened, { id: displayId.patient(patient.seq) }));
     if (props.mode === 'quick') props.onPick(patient);
     else openFile(patient.id);
   };
@@ -267,35 +267,54 @@ function useSaveOutcome(props: PatientDrawerProps, onAnother: () => void) {
 }
 
 /**
- * Someone the clinic knows without a live file: their deleted one with "Reopen file", else "already
- * in your contacts". A refused reopen (a colleague was first) reads the person again.
+ * "Reopen file" for the opening of the drawer: the deleted file comes back and `onReopened` runs —
+ * never once the drawer is gone. While it runs the drawer holds its exits and its save, as a save
+ * does; what follows waits for that hold to end, so the discard question can still be asked. A
+ * refused reopen (a colleague was first) reads the person again.
  */
+function useReopenFile(
+  onReopened: (patient: PatientRecord) => void,
+  onRefused: () => void,
+) {
+  const { restore, announce, ...removed } = useRemovedFile();
+  const [reopened, setReopened] = useState<PatientRecord | null>(null);
+  const follow = useEffectEvent((patient: PatientRecord) => {
+    announce(patient);
+    onReopened(patient);
+  });
+  useEffect(() => {
+    if (reopened) follow(reopened);
+  }, [reopened]);
+  return {
+    ...removed,
+    isReopening: restore.isPending,
+    /** Its button is spent: it runs, or is done and the person is not read again yet. */
+    isSpent: (patientId: string) =>
+      restore.variables === patientId && (restore.isPending || restore.isSuccess),
+    reopen: (patientId: string) =>
+      restore.mutate(patientId, { onSuccess: setReopened, onError: onRefused }),
+  };
+}
+
+/** Someone the clinic knows without a live file: their deleted one, else "already in your contacts". */
 function KnownPersonNotice({
   known,
-  onReopened,
-  onRefused,
+  file,
   testId,
 }: {
   known: SeenPerson;
-  onReopened: (patient: PatientRecord) => void;
-  onRefused: () => void;
+  file: ReturnType<typeof useReopenFile>;
   testId: string;
 }) {
-  const access = useAppAccess();
-  const restore = useRestorePatient({ onSuccess: onReopened });
-  const { name, removedPatientId, removedPatientNumber } = known;
-  if (!removedPatientId) return <PatientKnownPersonNotice name={name} testId={testId} />;
+  const { removedPatientId } = known;
+  if (!removedPatientId) {
+    return <PatientKnownPersonNotice name={known.name} testId={testId} />;
+  }
   return (
     <PatientRemovedFileNotice
-      name={name}
-      number={removedPatientNumber}
-      onReopen={
-        access.can('patients', 'delete')
-          ? () => restore.mutate(removedPatientId, { onError: onRefused })
-          : undefined
-      }
-      // Done too: the notice stays up until the person is read again.
-      busy={restore.isPending || restore.isSuccess}
+      text={file.sentence(known)}
+      onReopen={file.canReopen ? () => file.reopen(removedPatientId) : undefined}
+      busy={file.isReopening || file.isSpent(removedPatientId)}
       testId={testId}
     />
   );
@@ -309,12 +328,12 @@ function KnownPersonNotice({
 function MobileCheckNotice({
   person,
   action,
-  onReopened,
+  file,
   testId,
 }: {
   person: PatientPersonState;
   action: ReturnType<typeof useSaveOutcome>['existingAction'];
-  onReopened: (patient: PatientRecord) => void;
+  file: ReturnType<typeof useReopenFile>;
   testId: string;
 }) {
   const existingRecord = usePatient(person.patient?.id).data ?? null;
@@ -329,14 +348,7 @@ function MobileCheckNotice({
     );
   }
   if (person.known) {
-    return (
-      <KnownPersonNotice
-        known={person.known}
-        onReopened={onReopened}
-        onRefused={person.reload}
-        testId={testId}
-      />
-    );
+    return <KnownPersonNotice known={person.known} file={file} testId={testId} />;
   }
   return null;
 }
@@ -389,6 +401,7 @@ function PatientDrawerSession(props: SessionProps) {
     fields,
   });
   const { finish, existingAction, reopened } = useSaveOutcome(props, onAnother);
+  const file = useReopenFile(reopened, person.reload);
   const { saveState, save } = usePatientSave({
     form,
     patient: record,
@@ -424,7 +437,7 @@ function PatientDrawerSession(props: SessionProps) {
               <MobileCheckNotice
                 person={person}
                 action={existingAction}
-                onReopened={reopened}
+                file={file}
                 testId={chrome.testId}
               />
               <PatientPersonQuestions
@@ -479,7 +492,7 @@ function PatientDrawerSession(props: SessionProps) {
         stacked={chrome.stacked}
         saveLabel={chrome.saveLabel}
         onSave={() => void save(false)}
-        saveState={saveState}
+        saveState={file.isReopening ? 'saving' : saveState}
         saveAndAddLabel={t(K.save.createAnother)}
         onSaveAndAdd={chrome.create ? () => void save(true) : undefined}
         onDelete={canDelete ? () => setDeleting(true) : undefined}

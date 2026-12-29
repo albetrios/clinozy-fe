@@ -112,29 +112,29 @@ export function PatientKnownPersonNotice({
  * bought either way.
  */
 export function PatientRemovedFileNotice({
-  name,
-  number,
+  text,
   onReopen,
   busy,
   testId,
 }: {
-  name: string;
-  /** The deleted file's number. */
-  number: number | null;
+  /** The sentence (`useRemovedFile`). */
+  text: string;
   /** Absent for a member who may not bring a file back. */
   onReopen?: () => void;
   busy: boolean;
   testId: string;
 }) {
   const { t } = useTranslation(PATIENT_DRAWER_NS);
-  const keys = PATIENT_DRAWER_KEYS.removedFile;
   return (
     <MobileNotice
-      text={t(onReopen ? keys.mayReopen : keys.askToReopen, {
-        name,
-        id: number === null ? '' : displayId.patient(number),
-      })}
-      action={onReopen && { label: t(keys.reopen), onClick: onReopen, busy }}
+      text={text}
+      action={
+        onReopen && {
+          label: t(PATIENT_DRAWER_KEYS.removedFile.reopen),
+          onClick: onReopen,
+          busy,
+        }
+      }
       testId={testId}
     />
   );

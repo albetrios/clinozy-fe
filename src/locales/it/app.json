@@ -363,9 +363,10 @@
     "summaryEmpty": "Nuovo paziente",
     "knownPerson": "{{name}} è già nei tuoi contatti · la scheda si apre a suo nome",
     "removedFile": {
-      "mayReopen": "{{name}} aveva la scheda paziente {{id}}, poi eliminata · una nuova scheda conserva le sedute acquistate",
+      "deleted": "{{name}} aveva la scheda paziente {{id}}, poi eliminata · una nuova scheda conserva le sedute acquistate",
       "askToReopen": "{{name}} aveva la scheda paziente {{id}}, poi eliminata · un titolare o un amministratore può riaprirla · una nuova scheda conserva le sedute acquistate",
       "reopen": "Riapri scheda",
+      "newFile": "Nuova scheda",
       "reopened": "Paziente {{id}} riaperto"
     },
     "person": {

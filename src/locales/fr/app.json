@@ -363,9 +363,10 @@
     "summaryEmpty": "Nouveau patient",
     "knownPerson": "{{name}} est déjà dans vos contacts · le dossier s’ouvre à son nom",
     "removedFile": {
-      "mayReopen": "{{name}} avait le dossier patient {{id}}, supprimé depuis · un nouveau dossier garde les séances achetées",
+      "deleted": "{{name}} avait le dossier patient {{id}}, supprimé depuis · un nouveau dossier garde les séances achetées",
       "askToReopen": "{{name}} avait le dossier patient {{id}}, supprimé depuis · un propriétaire ou un administrateur peut le rouvrir · un nouveau dossier garde les séances achetées",
       "reopen": "Rouvrir le dossier",
+      "newFile": "Nouveau dossier",
       "reopened": "Patient {{id}} rouvert"
     },
     "person": {

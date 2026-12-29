@@ -1,4 +1,8 @@
-import { type AppointmentTreatment, offeringNamed } from './appointments-contracts.ts';
+import {
+  type AppointmentTreatment,
+  comparableName,
+  offeringNamed,
+} from './appointments-contracts.ts';
 import { TREATMENT_LIMITS, type TreatmentRecord } from './treatments-contracts.ts';
 
 /*
@@ -15,11 +19,17 @@ export interface TreatmentNamed {
   name: string;
 }
 
-/** Whether a session was of this treatment. */
+/**
+ * Whether a session was of this treatment: of its offering, or of its name alone — one recorded
+ * while the offering was off the clinic's list, or its list unread, carries no offering.
+ */
 export const isSessionOf = (
   row: TreatmentRecord,
   { offeringId, name }: TreatmentNamed,
-) => (offeringId ? row.offeringId === offeringId : offeringNamed([row], name) !== null);
+): boolean =>
+  offeringId !== null && row.offeringId !== null
+    ? row.offeringId === offeringId
+    : comparableName(row.name) === comparableName(name);
 
 /**
  * The patient's done sessions, newest first — a reversed one does not count, and one saved by its

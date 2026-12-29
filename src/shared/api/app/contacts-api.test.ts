@@ -201,6 +201,32 @@ describe('searchContacts', () => {
   });
 });
 
+describe('findContactByPhone — the person’s deleted file (bug 20)', () => {
+  it('reads it from the wire', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: [
+        contactRow({
+          removed_patient_id: 'pat_old000000000000000000',
+          removed_patient_number: 2,
+        }),
+      ],
+    } as never);
+    expect(await findContactByPhone('+919879521034')).toMatchObject({
+      patientId: null,
+      removedPatientId: 'pat_old000000000000000000',
+      removedPatientNumber: 2,
+    });
+  });
+
+  it('reads none from a server that predates it', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({ data: [contactRow()] } as never);
+    expect(await findContactByPhone('+919879521034')).toMatchObject({
+      removedPatientId: null,
+      removedPatientNumber: null,
+    });
+  });
+});
+
 describe('fetchRecentContacts', () => {
   it('reads the five people with the newest activity', async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ data: [contactRow()] } as never);

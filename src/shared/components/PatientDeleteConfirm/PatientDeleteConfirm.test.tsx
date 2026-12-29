@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as PatientPackagesApiModule from '@/shared/api/app/patient-packages-api.ts';
@@ -215,6 +216,40 @@ describe('PatientDeleteConfirm', () => {
       const dialog = await open();
       await waitFor(() => expect(listPatientBoughtOfferings).toHaveBeenCalled());
       expect(within(dialog).getByTestId('confirm-warning')).toBeEmptyDOMElement();
+    });
+
+    it('forgets one patient’s sessions for the next', async () => {
+      const user = userEvent.setup();
+      vi.mocked(listPatientBoughtOfferings).mockImplementation(async (patientId) =>
+        patientId === DHARTI ? [bought()] : [],
+      );
+      function TwoPatients() {
+        const [second, setSecond] = useState(false);
+        return (
+          <PatientDeleteConfirm
+            patient={
+              second
+                ? { id: 'pat_none00000000000000000', name: 'Nisha Rao' }
+                : { id: DHARTI, name: 'Dharti Galani' }
+            }
+            onClose={() => setSecond(true)}
+          />
+        );
+      }
+      renderWithProviders(<TwoPatients />);
+      const warning = await screen.findByTestId('confirm-warning');
+      await waitFor(() => expect(warning).toHaveTextContent('4 sessions'));
+      await user.click(screen.getByTestId('confirm-cancel'));
+      await waitFor(() =>
+        expect(screen.getByTestId('confirm-record')).toHaveTextContent('Nisha Rao'),
+      );
+      expect(screen.getByTestId('confirm-warning')).toBeEmptyDOMElement();
+      await waitFor(() =>
+        expect(listPatientBoughtOfferings).toHaveBeenLastCalledWith(
+          'pat_none00000000000000000',
+        ),
+      );
+      expect(screen.getByTestId('confirm-warning')).toBeEmptyDOMElement();
     });
 
     it('says it could not check when the read fails, without a toast, and still deletes', async () => {
