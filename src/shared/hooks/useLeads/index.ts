@@ -5,6 +5,7 @@ export {
   type LeadCreateVars,
   type LeadDeleteVars,
   type LeadInvolvedVars,
+  type LeadList,
   type LeadMoveVars,
   type LeadUpdateVars,
   useAssignLead,

@@ -24,6 +24,9 @@ when choosing how **read vs write** paths surface failures.
 | **429 on mutation**        | `RateLimitNotice` inline or above form — not a silent retry loop                        |
 | **401**                    | Never catch in component — fetch client interceptor refreshes once then `forceLogout()` |
 | **Read (panel/widget)**    | `QueryBoundary` at panel boundary — no inline `isLoading`/`isError` duplication         |
+| **Room list**              | `useRoomList` / `useListLoadError` answer a `LoadFailure`; `<RetryError {...failure} />` in the rows' place, before any skeleton |
+| **Drawer a link opens**    | `useDialogRouteRecord` answers `failure`; `RecordDrawerPending` draws it                 |
+| **Any other read**         | `queryFailure(query)` (`shared/errors/load-failure.ts`) — never `isError && !data` by hand: it stays through "Try again" |
 | **Offline**                | Online-first — show error + retry; no silent write queue                                |
 
 ---
@@ -166,4 +169,5 @@ pnpm test -- --run src/shared/forms/ src/shared/components/RateLimitNotice/ src/
 
 - Skills: `composition-patterns`, `fe-test-generation`, `fe-resource-crud`
 - Components: `QueryBoundary`, `RetryError`, `OfflineIndicator`
+- One failure shape: `docs/reference/data-mutations.md` → "One failure shape, two places"
 - Rules: `agent-os/rules/fe-api-data-patterns.mdc`, `agent-os/rules/fe-resilient-interactions.mdc`

@@ -105,7 +105,10 @@ export function renderTasksRoutes(
     history: createMemoryHistory({ initialEntries: [url] }),
   });
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, retryDelay: 1, gcTime: 0 },
+      mutations: { retry: false },
+    },
   });
   const view = render(
     <QueryClientProvider client={queryClient}>

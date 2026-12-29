@@ -165,6 +165,18 @@ describe('the feedback reads', () => {
     });
   });
 
+  it('reads a check-in whose words the role may not see', async () => {
+    const hidden = { context: null, current_state: null, next_plan: null };
+    vi.mocked(api.get).mockResolvedValue({
+      data: checkInRow(hidden),
+      meta: { request_id: 'r' },
+    });
+    await expect(fetchCheckIn(PATIENT, CHECK_IN)).resolves.toMatchObject({
+      context: null,
+      score: 3,
+    });
+  });
+
   it('reads one check-in by the patient', async () => {
     vi.mocked(api.get).mockResolvedValue({
       data: checkInRow(),

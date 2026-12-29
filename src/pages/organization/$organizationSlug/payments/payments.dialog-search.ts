@@ -9,7 +9,7 @@
  */
 import { publicIdPattern } from '@/core/types/wire.ts';
 import { matchOf, PUBLIC_ID, textOf } from '@/lib/routes/search-params.ts';
-import { CALENDAR_DATE } from '@/shared/api/app/app-list-filters.ts';
+import { calendarDateOf } from '@/shared/api/app/app-list-filters.ts';
 
 /**
  * `/payments/receive` (`S:85`): the patient and the invoice to prefill, and the
@@ -63,7 +63,7 @@ export interface DayCloseSearch {
 /** Parse Day close's params. */
 export function validateDayCloseSearch(search: Record<string, unknown>): DayCloseSearch {
   return {
-    date: matchOf(CALENDAR_DATE, search.date),
+    date: calendarDateOf(search.date),
     branch: matchOf(PUBLIC_ID, search.branch),
   };
 }

@@ -163,12 +163,16 @@ write.mutateAsync(vars, { onSuccess }))`.
   records — a list's row action, or a first step such as the contact of a new booking.
 - **Someone else saved first** (`409 record_changed`): the cached record is marked old, and the
   toast offers "Reload". An open form is never refreshed under the person's text; closing it
-  refreshes the lists.
+  refreshes the lists. A person's contact is joined instead of started over: "Reload" keeps what was
+  typed and brings the other person's changes in (`joinContactEdits`, `use-contact-save.ts`). A field
+  both changed keeps what was typed here and shows the other value under it ("Someone else saved: …",
+  `fieldsChangedByBoth`), so the next save replaces it knowingly. The booking form's name edit reads
+  the contact as it saves: a newer name is shown first, and the next Save goes ahead.
 - **A question before a save** ("Is this right?" on an expiry already past) is `useDrawerSave`'s
   `ask`: it runs after the form's checks, a toast's Retry passes it too, and nothing is sent until
   the answer calls `go`.
 - **One save at a time per form** — [`useSaveAttempt`](../../src/shared/hooks/useSaveAttempt),
-  which `useDrawerSave`, the appointment form and the lead drawers share: a new save, a success or
+  which `useDrawerSave`, the appointment form, the lead drawers and the contact editor share: a new save, a success or
   closing the form takes the old "Retry" away. A save that fails after its form closed only says how
   it ended. `notifyError` words a write whose answer was lost as unknown;
   a screen that builds its own words uses `mapWriteError`.
@@ -314,6 +318,17 @@ Pass `notifyOnError: false` only when the failure is already visible in place (a
 call site. `useCursorList` takes the same flag for cursor-paginated lists, defaulted
 the same way — which is the mirror of `useAppMutation`'s `notifyOnError`, so reads and
 writes answer the same question the same way.
+
+**One failure shape, two places.** A read that failed with nothing to show is a
+`LoadFailure` (`shared/errors/load-failure.ts`): the reason, and "Try again" unless the
+member has no access ("This page isn’t open to your role"). `RetryError` draws it. It stays,
+busy, while the read is tried again (`hasFailed`), so it goes before any skeleton.
+
+- A room's list: `useListLoadError` (or `useRoomList`) answers `{ rows, failure }`. The
+  room draws `failure` where its rows would be, never its empty text; rows already on
+  screen stay under one toast with "Retry" (none when the member has no access).
+- A drawer a link opens: `useDialogRouteRecord` answers `failure`, and
+  `RecordDrawerPending` draws it in the skeleton's place.
 
 ## Testing requirement
 

@@ -15,8 +15,11 @@ import {
   type AppointmentSlotParams,
   statusesForFilter,
 } from '@/shared/api/app/appointments-contracts.ts';
+import * as branchesApi from '@/shared/api/app/branches-api.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
+import { saveMyPreferences } from '@/shared/api/app/preferences-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { fixtureActiveBranches } from '@/tests/utils/app-shell-doubles.ts';
 import {
   APPOINTMENT_TODAY,
   appointmentRow,
@@ -24,11 +27,23 @@ import {
   DOCTOR_ARJUN,
   DOCTOR_NISHA,
   slotDay,
+  TEST_BRANCH_ID,
 } from '@/tests/utils/appointment-doubles.ts';
 
 /** A public id — `<prefix>_<21 [a-z0-9]>` — from a short readable stem (`appt_kabir0…`). */
 export const publicId = (prefix: string, stem: string) =>
   `${prefix}_${stem}${'0'.repeat(21 - stem.length)}`;
+
+/** The header's branch choice: the tests' branch, one of the two the clinic has open. */
+export async function pickTestBranch(): Promise<void> {
+  const [main, other] = await fixtureActiveBranches();
+  if (!(main && other)) throw new Error('the fixture world has two open branches');
+  vi.spyOn(branchesApi, 'fetchActiveBranches').mockResolvedValue([
+    { ...main, id: TEST_BRANCH_ID },
+    other,
+  ]);
+  await saveMyPreferences({ branchFilter: [TEST_BRANCH_ID] });
+}
 
 /** Monday 5 Oct 2026 — two days after the tests' today. */
 const APPOINTMENT_MONDAY = '2026-10-05';
@@ -195,7 +210,7 @@ const MOVED_TO: Readonly<Record<AppointmentMoveRoute, AppointmentStatus>> = {
   complete: 'completed',
   'no-show': 'no_show',
   reinstate: 'scheduled',
-  'undo-check-in': 'confirmed',
+  'undo-check-in': 'scheduled',
 };
 
 /**

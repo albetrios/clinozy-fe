@@ -84,8 +84,8 @@ Registered in `src/app/routes/routeTree.tsx` through the file's one lazy module
   close it. Each photo is read by its id (`usePatientPhotosByIds`, the viewer's query and cache).
 - **Empty / failed:** for a member who uploads, the empty album is the drop zone — the Photos art,
   "No photos in General yet", the upload line and "Choose photos"; for a reader, "No photos in
-  General yet" · "Drag photos here or upload from your computer."; a first read that fails says
-  so with Retry (and the list toast).
+  General yet" · "Drag photos here or upload from your computer."; an album
+  that cannot be read says why in its place, with "Try again".
 
 ## Files
 
@@ -103,13 +103,14 @@ Registered in `src/app/routes/routeTree.tsx` through the file's one lazy module
 | `hooks/usePhotoSelection/`              | The picks (at most eight), Esc to leave.                                                                                             |
 | `shared/photo-looks.ts`                 | Album icons and tones, body-part and stage tones, the S / M / L looks.                                                               |
 | `shared/photo-compare.ts`               | The comparison's ids (`compareIdsOf`, 2–8), order, "+N days", layouts, zoom modes, columns and the key it is remembered under.       |
+| `shared/components/PhotoUnread/`        | The drawer's shell for a photo whose read failed: why, and "Try again" (the viewer and Photo details).                               |
 | `shared/components/PhotoChrome/`        | The dark chrome's round button and zoom group (the bar's, and a comparison panel's glass pill).                                      |
 | `shared/hooks/usePhotoZoom/`            | Zoom and pan of many photos — the viewer's one, the comparison's Linked or Separate.                                                 |
 | `shared/photo-view.ts`                  | The read's params, the visit filter, day groups, the filter's visits, stepping a list.                                               |
 | `shared/components/PhotoDeleteConfirm/` | "Delete this photo?" with its reasons and Undo.                                                                                      |
 | `shared/hooks/usePhotoAccess/`          | What the member may do with the photos.                                                                                              |
 | `shared/hooks/usePhotoVisits/`          | The visits a photo can be filed under.                                                                                               |
-| `shared/hooks/useMissingPhoto/`         | "Photo not found" (or the failure) for a photo the API does not answer.                                                              |
+| `shared/hooks/useMissingPhoto/`         | "Photo not found" for a photo that is not there, and back to the section.                                                            |
 | `$imageId/`                             | The photo viewer — see its overview.                                                                                                 |
 | `__tests__/integration/`                | The tests' router (`__tests__/integration/photos-test-router.tsx`) and in-memory API (`__tests__/integration/photo-api-double.ts`).  |
 

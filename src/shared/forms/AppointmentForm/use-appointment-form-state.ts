@@ -11,6 +11,7 @@ import type {
   AppointmentStaff,
   AppointmentTreatment,
 } from '@/shared/api/app/appointments-contracts.ts';
+import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import {
   type ConsultationPromise,
   consultationPromiseOf,
@@ -42,6 +43,7 @@ import {
   rebaseDraft,
   savedDraftOf,
   type SavedSlot,
+  savedSlotOf,
   startingDoctorId,
   whoOfContact,
 } from './appointment-form-model.ts';
@@ -93,8 +95,15 @@ export interface AppointmentFormState {
   /** What checkout does with a consultation's fee at the branch — added while that loads. */
   consultationPromise: ConsultationPromise;
   branchId: string | null;
+  /** The branches it can move to — none to offer when its own is the only open one. */
+  branches: readonly BranchOption[];
   isPatient: boolean;
   saved: SavedSlot | null;
+  /**
+   * The draft's doctor cannot be booked — suspended, or no longer here: the form asks for another
+   * one. Never of a visit whose time is locked or that only reads.
+   */
+  doctorInactive: boolean;
   /** Date & time locked — checked in or later (`S:352`). */
   locked: boolean;
   /** The day's free starts, or why it is closed; undefined while it loads or nothing is asked. */
@@ -113,6 +122,7 @@ export interface AppointmentFormState {
 
 const NO_PREFILL: AppointmentFormPrefill = {};
 const NO_TREATMENTS: readonly AppointmentTreatment[] = [];
+const NO_BRANCHES: readonly BranchOption[] = [];
 
 /** Reschedule is a move: a booking that can no longer move opens as Edit. */
 function effectiveMode(
@@ -161,10 +171,6 @@ function slotQueryOf(
 const contactIdOf = (id: string | undefined) =>
   id && PUBLIC_ID.test(id) && id.startsWith('con_') ? id : undefined;
 
-/** The saved booking's slot and status. */
-const savedOf = (row: AppointmentRow | undefined): SavedSlot | null =>
-  row ? { date: row.date, time: row.startTime, status: row.status } : null;
-
 /** What a New form loads before its first draft — the person, the booking it copies. */
 function useNewFormSources(mode: AppointmentFormMode, prefill: AppointmentFormPrefill) {
   const create = mode === 'create';
@@ -181,14 +187,21 @@ function useNewFormSources(mode: AppointmentFormMode, prefill: AppointmentFormPr
 }
 
 /**
- * The branch a booking files under (`S:331`). Its default doctor is not offered: the member's
- * branch list (`GET /app/branches/my`) does not carry it (api-integration §8 G5).
+ * The branch a booking files under (`S:331`) — a saved booking's or a Copy's own until another is
+ * picked — and the open ones it can move to: another branch than its own, when there is one. Its
+ * default doctor is not offered: the member's branch list (`GET /app/branches/my`) does not carry
+ * it (api-integration §8 G5).
  */
-function useBookingBranch(row: AppointmentRow | undefined) {
+function useBookingBranch(row: AppointmentRow | undefined, picked: string | null) {
   const { openBranches } = useBranches();
   const { preferences } = usePreferences();
   return {
-    branchId: row?.branchId ?? defaultBranchId(openBranches, preferences.branchFilter),
+    branchId:
+      picked ?? row?.branchId ?? defaultBranchId(openBranches, preferences.branchFilter),
+    branches:
+      row && openBranches.some((branch) => branch.id !== row.branchId)
+        ? openBranches
+        : NO_BRANCHES,
   };
 }
 
@@ -291,7 +304,8 @@ function useDraftReads(
     step: slotStep,
     branchId,
     appointmentId: row?.id,
-    holder: row ?? copiedAsIs,
+    // The room and the machine stay with the branch it leaves.
+    holder: row?.branchId === branchId ? row : copiedAsIs,
   });
   const slots = useAppointmentSlots(query);
   return {
@@ -306,6 +320,29 @@ function useDraftReads(
     slotStep,
     setSlotStep,
   };
+}
+
+/**
+ * Whether the draft's doctor is not active: the server's word for the day asked, else — nothing asked,
+ * or a day it closed for another reason first — they are missing from the team it lists. Never of a visit that is fixed.
+ */
+function isDoctorInactive({
+  isFixed,
+  doctorId,
+  slots,
+  staff,
+  staffFetched,
+}: {
+  isFixed: boolean;
+  doctorId: string | null;
+  slots: AppointmentSlotDay | undefined;
+  staff: readonly AppointmentStaff[];
+  staffFetched: boolean;
+}): boolean {
+  if (isFixed || slots?.isOpen) return false;
+  if (slots?.closedReason === 'doctor_inactive') return true;
+  if (!doctorId || !staffFetched || staff.length === 0) return false;
+  return !staff.some((member) => member.id === doctorId);
 }
 
 /** A New form's first draft, its doctor the first one known (`startingDoctorId`). */
@@ -348,8 +385,6 @@ export function useAppointmentFormState(
   const readOnly = input.readOnly ?? false;
   const catalogs = useCatalogs();
   const sources = useNewFormSources(input.mode, prefill);
-  // An Edit keeps its booking's branch, a Copy its source's; a New one is the member's.
-  const branch = useBookingBranch(row ?? sources.source);
   const createReady = catalogs.staffFetched && sources.settled;
   const { session, change } = useDraftSession({
     ready: row !== undefined || (input.mode === 'create' && createReady),
@@ -365,9 +400,20 @@ export function useAppointmentFormState(
       }),
   });
   const draft = session?.draft ?? emptyDraft(today);
+  // An Edit starts at its booking's branch, a Copy at its source's; a New one is the member's.
+  const branch = useBookingBranch(row ?? sources.source, draft.branchId);
+  const reads = useDraftReads(draft, { row, source: sources.source }, branch.branchId);
+  const flags = bookingFlags(row, readOnly, access.can('appointments', 'edit'));
   return {
-    ...useDraftReads(draft, { row, source: sources.source }, branch.branchId),
-    ...bookingFlags(row, readOnly, access.can('appointments', 'edit')),
+    ...reads,
+    ...flags,
+    doctorInactive: isDoctorInactive({
+      isFixed: reads.locked || flags.inert,
+      doctorId: draft.doctorId,
+      slots: reads.slots,
+      staff: catalogs.staff,
+      staffFetched: catalogs.staffFetched,
+    }),
     mode,
     row,
     source: sources.source,
@@ -389,7 +435,8 @@ export function useAppointmentFormState(
           })
         : 'added',
     branchId: branch.branchId,
-    saved: savedOf(row),
+    branches: branch.branches,
+    saved: row ? savedSlotOf(row) : null,
     edit: mode === 'edit',
   };
 }

@@ -28,7 +28,7 @@ the View-as role while previewing; Owner and Admin dim nothing). The default lan
 people, else the first lane shown; a picked lane lives in the URL for the session (`?lane=`). The work
 queue (`?queue=everyone`; Mine by default — the member's tasks and the unowned ones in their
 roles' queues, the server's `scope=mine`) is the Tasks room's one task model: its open tasks by
-due time and the ones closed today, the type's pill and the outcomes the member can run, the
+due time and the ones closed today, the why line (or "Hidden for your role"), the type's pill and the outcomes the member can run, the
 shared due labels, the owner by name from the team ("Riya (you)", "Kiran P."), a role's queue
 ("Front desk", research-tasks Q3) or "Anyone"; "<n> open" counts every open task, whoever owns
 it. An outcome runs the Tasks room's plan (`useTaskOutcome`: the record writes, then the
@@ -67,8 +67,10 @@ have no field in the API and are not shown (G1). A Checkout card says "₹1,500 
 the person still owes on today's open invoices at the header's branches, one read while the
 Checkout lane is open (`hooks/useCheckoutDues/`, `payment:read`; G-P17). The role focus
 still reads the member's clinic roles from the Users room's staff profiles (fixtures until
-Users moves, G5) — it only dims lanes. A failed read toasts "Couldn’t load this list · connection dropped. Showing
-the last copy." with Retry and keeps the last copy; the first load wears the in-place skeleton.
+Users moves, G5) — it only dims lanes. A read that fails with nothing to show says why
+in its own place, with "Try again" — the lane's panel, the work queue — and what it would have
+counted reads "—", never 0 (the tiles, the pulse, "<n> open"); one that fails over the last copy
+keeps it and toasts "Couldn’t load this list …" with Retry; the first load wears the in-place skeleton.
 
 ## Files
 
@@ -87,7 +89,7 @@ the last copy." with Retry and keeps the last copy; the first load wears the in-
 | `components/LanePanel/`     | The selected lane's panel and its visit cards (`components/LanePanel/use-card-service-line.ts` words the second line); another lane crossfades its tone and cascades its cards (`components/LanePanel/lane-panel.css`).                                                                                     |
 | `components/WorkQueue/`     | The work queue aside: header, Mine · Everyone (its fill glides — `SelectionGlide`), task cards with the outcomes the member can run, or their result.                                                                                                                                                       |
 | `components/TodayBooking/`  | The shared appointment form stacked over Today for a work-queue booking follow-on (lazy chunk, warmed after paint).                                                                                                                                                                                         |
-| `hooks/useTodayFloorView/`  | The floor in the header's branches → lanes, pulse, loading; the list-error toast.                                                                                                                                                                                                                           |
+| `hooks/useTodayFloorView/`  | The floor in the header's branches → lanes, pulse, loading; each read's failure or toast.                                                                                                                                                                                                                   |
 | `hooks/useFloorActions/`    | The cards' lane actions (gated) and the name-area open; Dispense opens New sale on the Rx and its patient (`?prescription=&customer=`, Today the way back); the saved sale refreshes the floor, so the card loses Dispense.                                                                                 |
 | `hooks/useCheckoutDues/`    | Today's open bills by person — the Checkout cards' "₹n to pay" (one read while the lane is open, `payment:read`).                                                                                                                                                                                           |
 | `hooks/useWorkQueue/`       | The work queue on clinozy-be: To do and today's Done in the scope and the header's branches, "<n> open", the outcome write (no Undo), its toast, the refusal's words and the follow-on.                                                                                                                     |

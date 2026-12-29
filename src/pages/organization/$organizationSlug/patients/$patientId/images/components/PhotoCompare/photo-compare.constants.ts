@@ -3,6 +3,7 @@ export const PHOTO_COMPARE_TEST_IDS = {
   root: 'patient-photo-compare',
   stage: 'patient-photo-compare-stage',
   panel: 'patient-photo-compare-panel',
+  failed: 'patient-photo-compare-failed',
   pending: 'patient-photo-compare-pending',
   since: 'patient-photo-compare-since',
   remove: 'patient-photo-compare-remove',

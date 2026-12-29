@@ -14,7 +14,8 @@ Session · Details (hidden) · Feedback (the server's `latest_check_in`, else th
 Edit treatment; its actions are Check-in (over the section), Copy as next session, Edit and
 Reverse. Its URL-driven dialogs (L-45; `S:38–39`) render nothing — the section reads the URL
 (`../shared/hooks/usePatientRecordRoute/`) and opens the Treatment drawer over itself:
-`create/` and `$treatmentId/edit/` (show is edit).
+`create/` and `$treatmentId/edit/` (show is edit). A section or a treatment that cannot be read
+says why in its place, with "Try again".
 
 ## Data
 

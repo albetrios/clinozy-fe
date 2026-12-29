@@ -16,6 +16,15 @@ function neutralizeFormula(str: string): string {
 }
 
 /**
+ * A screen's text without the marks that isolate its data on a right-to-left page
+ * (`bidi-isolate.ts`): a spreadsheet shows them as stray characters, and a mark ahead of `=`
+ * would hide it from the formula guard.
+ */
+function withoutIsolates(str: string): string {
+  return str.replace(/[\u2066-\u2069]/g, '');
+}
+
+/**
  * Escape a single CSV field (formula triggers, then quotes/commas/line breaks). A lone carriage
  * return is a line break too: unquoted, a spreadsheet starts a new row at it, and what follows
  * (`Asha\r=HYPERLINK(...)`) becomes a cell of its own that the formula guard never saw.
@@ -31,7 +40,7 @@ function escapeField(value: unknown): string {
   )
     str = String(value);
   else str = JSON.stringify(value) ?? '';
-  str = neutralizeFormula(str);
+  str = neutralizeFormula(withoutIsolates(str));
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

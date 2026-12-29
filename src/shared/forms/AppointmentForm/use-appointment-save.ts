@@ -9,6 +9,8 @@ import type { Contact } from '@/shared/api/app/contacts-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { appPhoneProblem } from '@/shared/app/app-phone-field.ts';
 import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
+import { isHttpError } from '@/shared/errors/HttpError.ts';
+import { readValidationEntries } from '@/shared/errors/map-validation-errors.ts';
 import {
   contactFieldsOf,
   emptyContactValue,
@@ -37,6 +39,7 @@ import {
   newContactPhone,
   patchOf,
   type SavedSlot,
+  savedSlotOf,
   slotMoved,
 } from './appointment-form-model.ts';
 
@@ -49,28 +52,54 @@ export type AppointmentSaveOutcome =
 
 /** What the save checks before it asks (`appointments.md:249`; KICKOFF §6.4 Save). */
 export type AppointmentSaveProblem =
-  'who' | 'mobile' | 'mobileStart' | 'slot' | 'doctor' | 'passed' | 'branch' | null;
+  | 'who'
+  | 'mobile'
+  | 'mobileStart'
+  | 'slot'
+  | 'doctor'
+  | 'doctorInactive'
+  | 'passed'
+  | 'branch'
+  | null;
+
+/** What is missing of the person: who, or a new contact's mobile. */
+function whoProblem(draft: AppointmentDraft): AppointmentSaveProblem {
+  if (!draft.who) return 'who';
+  if (draft.who.kind !== 'new' || newContactPhone(draft)) return null;
+  // Ten digits that no Indian mobile starts with say so — not "needs 10 digits".
+  return appPhoneProblem(draft.newPhone) === 'start' ? 'mobileStart' : 'mobile';
+}
 
 /**
  * The first thing a save would refuse, checked before the request — the
  * prototype checked after "Saving…" (H:4461, §7.3): who, a new contact's
- * mobile (the contract's Lead needs one, `S:1609`), the slot, the doctor and,
- * for a new or moved slot, that it is still ahead.
+ * mobile (the contract's Lead needs one, `S:1609`), a doctor who is not
+ * active, the slot, the doctor and, for a new or moved slot, that it is still
+ * ahead.
  */
 export function saveProblem(
   mode: AppointmentFormMode,
   draft: AppointmentDraft,
   saved: SavedSlot | null,
   now: Date,
+  /**
+   * The draft's doctor cannot be booked: the saved length — only a change that keeps the visit's day,
+   * start and length still saves (none for a new booking); false for a doctor who can.
+   */
+  inactiveDoctor: { savedDurationMin: number | null } | false = false,
 ): AppointmentSaveProblem {
-  if (!draft.who) return 'who';
-  if (draft.who.kind === 'new' && !newContactPhone(draft)) {
-    // Ten digits that no Indian mobile starts with say so — not "needs 10 digits".
-    return appPhoneProblem(draft.newPhone) === 'start' ? 'mobileStart' : 'mobile';
+  const who = whoProblem(draft);
+  if (who) return who;
+  const checksSlot = mode !== 'edit' || slotMoved(draft, saved);
+  if (inactiveDoctor) {
+    const keepsTime =
+      !checksSlot &&
+      Boolean(draft.date && draft.time) &&
+      draft.durationMin === inactiveDoctor.savedDurationMin;
+    if (!keepsTime) return 'doctorInactive';
   }
   if (!(draft.date && draft.time)) return 'slot';
   if (!draft.doctorId) return 'doctor';
-  const checksSlot = mode !== 'edit' || slotMoved(draft, saved);
   if (checksSlot && Date.parse(appInstant(draft.date, draft.time)) <= now.getTime()) {
     return 'passed';
   }
@@ -84,6 +113,13 @@ const SLOT_REFUSALS = new Set([
   'slot_closed',
   'slot_outside_hours',
 ]);
+
+/** The doctor was suspended meanwhile (a `400` on the field): the grid read again says so in place. */
+const refusesDoctor = (error: unknown) =>
+  isHttpError(error) &&
+  readValidationEntries(error.data).some(({ field }) =>
+    field.endsWith('doctor_membership_id'),
+  );
 
 /** The failed save's toast — one per form. */
 const SAVE_FAILED_TOAST_ID = 'appointment-save-failed';
@@ -112,6 +148,8 @@ export interface UseAppointmentSaveOptions {
   branchId: string | null;
   /** The draft as it is now — what the failure toast's Retry saves. */
   draft: AppointmentDraft;
+  /** The draft's doctor is not active: a new time asks for another one first. */
+  doctorInactive?: boolean;
   /** A check failed: the form opens the step that holds it. */
   onProblem: (problem: Exclude<AppointmentSaveProblem, null>) => void;
   onDone: (outcome: AppointmentSaveOutcome) => void;
@@ -145,6 +183,7 @@ export function useAppointmentSave({
   source,
   branchId,
   draft: current,
+  doctorInactive = false,
   onProblem,
   onDone,
   onContactCreated,
@@ -176,7 +215,7 @@ export function useAppointmentSave({
   /** A refusal (4xx): why, in the form's words or the server's; the draft stays. */
   const refused = (error: unknown) => {
     const reason = apiErrorReason(error);
-    if (reason && SLOT_REFUSALS.has(reason)) {
+    if ((reason && SLOT_REFUSALS.has(reason)) || refusesDoctor(error)) {
       void queryClient.invalidateQueries({
         queryKey: appointmentQueryKeys.slotDays(organizationId),
       });
@@ -270,13 +309,16 @@ export function useAppointmentSave({
   };
 
   const save = async (draft: AppointmentDraft): Promise<void> => {
-    const saved = row
-      ? { date: row.date, time: row.startTime, status: row.status }
-      : null;
+    const saved = row ? savedSlotOf(row) : null;
     const creating = mode === 'create' || !row;
     const problem =
-      saveProblem(mode, draft, saved, new Date()) ??
-      (creating && !branchId ? 'branch' : null);
+      saveProblem(
+        mode,
+        draft,
+        saved,
+        new Date(),
+        doctorInactive && { savedDurationMin: row?.durationMin ?? null },
+      ) ?? (creating && !branchId ? 'branch' : null);
     if (problem) {
       onProblem(problem);
       const message = {
@@ -285,6 +327,7 @@ export function useAppointmentSave({
         mobileStart: APPOINTMENT_FORM_KEYS.who.mobileStart,
         slot: V.slot,
         doctor: V.doctor,
+        doctorInactive: APPOINTMENT_FORM_KEYS.details.doctorInactive,
         passed: V.passed,
         branch: V.branch,
       }[problem];

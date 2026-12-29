@@ -106,7 +106,7 @@ describe('AccountMenu', () => {
     const { menu } = await openMenu();
     const identity = within(menu).getByTestId('account-menu-identity');
     expect(identity).toHaveTextContent('Riya Shah');
-    expect(identity).toHaveTextContent('riya@acme.test');
+    expect(within(identity).getByText('riya@acme.test')).toHaveAttribute('dir', 'ltr');
     expect(identity).toHaveTextContent(/owner/i);
   });
 

@@ -29,6 +29,9 @@ vi.mock('@/core/security/gates/require-module.ts', () => ({
   isModuleEnabled: (key: string) => !disabled.modules.has(key),
 }));
 
+const { notifyMock } = vi.hoisted(() => ({ notifyMock: { info: vi.fn() } }));
+vi.mock('@/shared/notify/index.ts', () => ({ notify: notifyMock }));
+
 const OWNER_CODES = [...organizationPermissionSchema.options];
 /** clinozy-be's seeded Member: reads the org, its members and its roles. */
 const MEMBER_CODES: OrganizationPermission[] = [
@@ -107,6 +110,7 @@ async function expectPage(page: string) {
 
 beforeEach(() => {
   disabled.modules.clear();
+  notifyMock.info.mockReset();
   resetAppFixtures();
 });
 afterEach(() => {
@@ -177,6 +181,26 @@ describe('useRoomLanding (Q-U11)', () => {
     act(() => useUIStore.getState().setPreviewRole(null));
     await expectPage('appointments');
     expect(router.state.location.pathname).toBe('/organization/acme/appointments');
+  });
+
+  it('tells someone who followed a link to a room their role does not open (bug 97)', async () => {
+    renderLayout('medical', { codes: [...MEMBER_CODES, 'patient:read'] });
+    await expectPage('patients');
+    expect(notifyMock.info).toHaveBeenCalledExactlyOnceWith(
+      'This page isn’t open to your role',
+      { id: 'room-not-open' },
+    );
+  });
+
+  it('says nothing when a preview, not a link, closes the room they are in', async () => {
+    renderLayout('medical', {
+      codes: [...MEMBER_CODES, 'patient:read'],
+      previewRole: 'pharmacist',
+    });
+    await expectPage('medical');
+    act(() => useUIStore.getState().setPreviewRole(null));
+    await expectPage('patients');
+    expect(notifyMock.info).not.toHaveBeenCalled();
   });
 
   it('never lands on a room the deployment turns off', async () => {

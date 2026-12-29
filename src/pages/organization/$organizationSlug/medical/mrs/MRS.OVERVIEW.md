@@ -7,7 +7,8 @@ Every medical representative on clinozy-be (`GET /app/medical-reps`, `medical.md
 
 The search, filters and sort live in the URL (the room reads them in `../medical.search.ts`); the list read follows them —
 a sort keeps the rows until the new page arrives, a search or "Apply filter" shows the skeleton.
-A failed first read shows in place with Retry.
+A read that fails with nothing to show says why in the table's place, with "Try again" (no button when
+the member's role does not open it); rows on screen stay, under a toast with "Retry".
 
 ## Dialog routes
 

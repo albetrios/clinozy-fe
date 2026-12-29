@@ -22,10 +22,12 @@ import {
 } from '../../shared/patient-photos.constants.ts';
 import type { PatientImagesSearch } from '../images.search.ts';
 import { PhotoDeleteConfirm } from '../shared/components/PhotoDeleteConfirm/index.ts';
+import { PhotoUnread } from '../shared/components/PhotoUnread/index.ts';
 import { useMissingPhoto } from '../shared/hooks/useMissingPhoto/index.ts';
 import { usePhotoAccess } from '../shared/hooks/usePhotoAccess/index.ts';
 import { photoAt, photoListParamsOf, photoMatchesVisit } from '../shared/photo-view.ts';
 import { PhotoViewer } from './components/PhotoViewer/index.ts';
+import { manifest } from './image-id.manifest.ts';
 
 const K = PATIENT_PHOTOS_KEYS;
 
@@ -135,8 +137,9 @@ function useViewerPhotos(onPhoto: (id: string) => void) {
  * (the section's `?album=&appointment=`); ‹ › and ← → replace the URL with the
  * next photo. Closing goes back to the section. Edit details opens Photo
  * details; Delete the reason confirm, the viewer closing once it lands. A
- * photo that can't be read — deleted, unknown, in an album the member may not
- * open — says so and goes back to Photos.
+ * photo that is not there — deleted, unknown, in an album the member may not
+ * open — says so and goes back to Photos; one that could not be read says why,
+ * with "Try again".
  */
 export function PatientPhotoViewerPage() {
   const access = usePhotoAccess();
@@ -166,6 +169,13 @@ export function PatientPhotoViewerPage() {
           onLinkFailed={onLinkFailed}
         />
       ) : null}
+      {deleted ? null : (
+        <PhotoUnread
+          read={read}
+          testId={manifest.testId}
+          onClose={() => links.section(false)}
+        />
+      )}
       <PhotoDeleteConfirm
         photo={deleting}
         onClose={() => setDeleting(null)}

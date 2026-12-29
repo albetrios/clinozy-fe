@@ -37,7 +37,9 @@ function Probe() {
           kind: dialog.kind,
           taskId: dialog.kind === 'task' ? dialog.taskId : null,
           title: dialog.kind === 'task' ? (dialog.detail?.task.title ?? null) : null,
-          ...(dialog.kind === 'task' && dialog.isError ? { isError: true } : {}),
+          ...(dialog.kind === 'task' && dialog.failure
+            ? { failure: dialog.failure.message }
+            : {}),
           ...(dialog.kind === 'create' ? { prefill: dialog.prefill } : {}),
         })}
       </output>
@@ -45,7 +47,7 @@ function Probe() {
         Close
       </button>
       {dialog.kind === 'task' ? (
-        <button type="button" onClick={dialog.retry}>
+        <button type="button" onClick={dialog.failure?.onRetry}>
           Retry
         </button>
       ) : null}
@@ -118,9 +120,9 @@ describe('useTasksDialogRoute (D24, S:97, S:115)', () => {
     vi.mocked(fetchTask).mockRejectedValue(new Error('connection dropped'));
     const user = userEvent.setup();
     renderTasksRoutes(`${TASKS}/${TEST_TASK_ID}`, Probe);
-    await waitFor(() => expect(read()).toMatchObject({ kind: 'task', isError: true }), {
-      timeout: 5_000,
-    });
+    await waitFor(() =>
+      expect(read()).toMatchObject({ kind: 'task', failure: 'Could not load data.' }),
+    );
     vi.mocked(fetchTask).mockResolvedValue({
       task: taskRow(),
       source: null,

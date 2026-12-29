@@ -11,7 +11,7 @@ read code — and opens the task drawer over the list, so a refresh or a shared 
 An id that is no task's public id (`task_` + 21; a link from the fixture days) is never read,
 and an unknown one (a 404) leaves the list in place without a drawer, toasting "Task not
 found · it may have been deleted" (`S:115`); any other failed read keeps the drawer open with
-the error and Retry in place. Gated like the room — membership (`organization:read`) and the
+the reason and "Try again" in place. Gated like the room — membership (`organization:read`) and the
 `app-tasks` module, after `requireOrgStatus`; every action inside by the member's clinozy-be
 codes (all false under View-as: a preview reads the drawer and changes nothing).
 
@@ -24,7 +24,9 @@ button ("Open lead", "Open appointment", "Open treatment", "Open check-in", "Ope
 "Open invoice", else "Open patient" — each under its read code), "1 · What" (the why line,
 the quoted message, a closed task's result), the record's context tiles (a lead's, a visit's,
 a treatment's; staff names from the team directory), "2 · How", the outcomes the member's codes
-can run (`taskOutcomeCodes`, `taskOutcomeFitsPerson`) and their note, and a footer with
+can run (`taskOutcomeCodes`, `taskOutcomeFitsPerson`) and their note — saved with an outcome that closes the
+task; anything else that would drop a typed one (an exit, a link out, Snooze, an outcome that only
+snoozes) asks "Discard changes?" first — and a footer with
 Snooze (`task:update`), Assigned (the team who can work tasks, then the role queues;
 `taskReassignCodes` — a lead's task needs `lead:update`), "Was A → B", Delete for a task made
 by hand (`task:delete`: the reason confirm, then "<task> removed" with Undo = restore) and

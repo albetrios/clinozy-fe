@@ -88,9 +88,16 @@ export const APPOINTMENT_FORM_KEYS = {
     searchTreatments: 'appointmentForm.details.searchTreatments',
     common: 'appointmentForm.details.common',
     fromOfferings: 'appointmentForm.details.fromOfferings',
+    branch: 'appointmentForm.details.branch',
+    pickBranch: 'appointmentForm.details.pickBranch',
+    /** The booking's own branch, no longer open: its name is no longer read. */
+    branchClosed: 'appointmentForm.details.branchClosed',
+    branchClosedHint: 'appointmentForm.details.branchClosedHint',
     doctor: 'appointmentForm.details.doctor',
     pickDoctor: 'appointmentForm.details.pickDoctor',
     searchDoctors: 'appointmentForm.details.searchDoctors',
+    /** The booking's doctor is suspended or has left: under the field, in place of the times, on save. */
+    doctorInactive: 'appointmentForm.details.doctorInactive',
     length: 'appointmentForm.details.length',
     /** "<n> min" on a chip, "<n> minutes" its tooltip. */
     minutes: 'appointmentForm.details.minutes',
@@ -197,7 +204,9 @@ export const APPOINTMENT_FORM_TEST_IDS = {
   detailsNext: 'appointment-form-details-next',
   type: 'appointment-form-type',
   treatment: 'appointment-form-treatment',
+  branch: 'appointment-form-branch',
   doctor: 'appointment-form-doctor',
+  doctorInactive: 'appointment-form-doctor-inactive',
   length: 'appointment-form-length',
   reason: 'appointment-form-reason',
   notes: 'appointment-form-notes',

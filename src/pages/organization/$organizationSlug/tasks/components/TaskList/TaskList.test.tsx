@@ -45,8 +45,7 @@ function listProps(props: Partial<TaskListProps> = {}): TaskListProps {
     rows: [LATER, SOON, LATE],
     loading: false,
     refreshing: false,
-    failed: false,
-    onRetry: vi.fn(),
+    failure: null,
     now: NOW,
     handled: () => false,
     team: TEAM,
@@ -64,7 +63,6 @@ function renderList(props: Partial<TaskListProps> = {}) {
   return {
     ...view,
     onOpen: all.onOpen,
-    onRetry: all.onRetry,
     rerenderList: (patch: Partial<TaskListProps>) =>
       view.rerender(<TaskList {...listProps(patch)} />),
   };
@@ -176,10 +174,11 @@ describe('TaskList (tasks.md:18–38)', () => {
     }
   });
 
-  it('shows the error with Retry in place when the read failed with nothing to show', async () => {
-    const { onRetry } = renderList({ rows: [], failed: true });
+  it('says why in place, with "Try again", when the read failed with nothing to show', async () => {
+    const onRetry = vi.fn();
+    renderList({ rows: [], failure: { message: 'Could not load data.', onRetry } });
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.getByTestId('retry-error')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load data.');
     await userEvent.setup().click(screen.getByTestId('retry-button'));
     expect(onRetry).toHaveBeenCalledOnce();
   });

@@ -17,10 +17,11 @@ import {
 } from '@/shared/app/task-rules.constants.ts';
 import { taskFollowOnTarget, type TaskTarget } from '@/shared/app/task-targets.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
+import { type LoadFailure, unansweredFailures } from '@/shared/errors/load-failure.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useBranchHours } from '@/shared/hooks/useBranchHours/index.ts';
 import type { CursorListResult } from '@/shared/hooks/useCursorList/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
-import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import {
   useOpenTaskCount,
@@ -52,8 +53,10 @@ export interface WorkQueueEntry {
 /** What the aside shows and does. */
 export interface WorkQueue {
   entries: WorkQueueEntry[];
-  /** Every open task, whatever the scope, in the header's branches (`today.md:69`). */
-  openCount: number;
+  /** Every open task, whatever the scope, in the header's branches (`today.md:69`); null while it is not known. */
+  openCount: number | null;
+  /** The tasks could not be read and none are on screen: the reason, in the queue's place. */
+  failure: LoadFailure | null;
   /** The first load: the list wears its skeleton. */
   loading: boolean;
   record: (row: TaskRow, outcomeId: string) => void;
@@ -133,12 +136,12 @@ function outcomeWordsOf(row: TaskRow, plan: TaskOutcomePlan, tRules: TFunction):
 /**
  * Today's reads of the queue (KICKOFF §6.2): To do and today's Done in the scope and the header's
  * branches (D32, read once the preferences have loaded), every page, and "<n> open" — read only
- * with `enabled` (the member reads tasks); a failed read toasts once with Retry.
+ * with `enabled` (the member reads tasks). A failed read with no open task to show is the queue's
+ * `failure`; over the last copy it toasts once with Retry.
  */
 function useQueueReads(scope: WorkQueueScope, enabled: boolean) {
-  const { preferences, isPending: preferencesPending } = usePreferences();
-  const branchIds = preferences.branchFilter;
-  const options = { enabled: enabled && !preferencesPending, notifyOnError: false };
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
+  const options = { enabled: enabled && !branchesPending, notifyOnError: false };
   const open = useTaskList({ tab: 'open', scope, branchIds }, options);
   const done = useTaskList({ tab: 'done', scope, branchIds }, options);
   const count = useOpenTaskCount({ ...options, branchIds });
@@ -153,20 +156,24 @@ function useQueueReads(scope: WorkQueueScope, enabled: boolean) {
     refetchDone();
     void refetchCount();
   }, [refetchOpen, refetchDone, refetchCount]);
-  const openRows = useListLoadError(
+  const { rows: openRows, failure } = useListLoadError(
     {
       isError: open.isError || done.isError || count.isError,
+      error: open.error ?? done.error ?? count.error,
+      errorUpdateCount: unansweredFailures(open, done, count),
       refetch: retry,
       rows: open.rows,
-      isPending: open.isPending,
+      isPending: open.isPending || done.isPending || count.isPending,
+      isFetching: open.isFetching || done.isFetching || count.isFetching,
     },
     'today-queue',
   );
   return {
     openRows,
     doneRows: done.rows,
-    openCount: count.data ?? openRows.length,
-    loading: enabled && (open.isPending || done.isPending || count.isPending),
+    failure,
+    openCount: count.data ?? null,
+    loading: enabled && !failure && (open.isPending || done.isPending || count.isPending),
   };
 }
 
@@ -269,6 +276,7 @@ export function useWorkQueue({
   return {
     entries,
     openCount: reads.openCount,
+    failure: reads.failure,
     loading: reads.loading,
     record: (row, outcomeId) => {
       const plan = findTaskOutcome(row.type, outcomeId);

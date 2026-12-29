@@ -6,7 +6,7 @@ import {
   NEXT_ACTION_MOVES,
   nextAction,
 } from '@/shared/api/app/appointment-status.ts';
-import type { AppointmentMoveRoute } from '@/shared/api/app/appointments-contracts.ts';
+import type { AppointmentStatusRoute } from '@/shared/api/app/appointments-contracts.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import {
   useCancelAppointment,
@@ -21,7 +21,7 @@ import {
 
 /** The route each status move runs on clinozy-be — one route per move (api-integration §5.3). */
 const MOVE_ROUTES: Readonly<
-  Record<Exclude<AppointmentMove, 'cancelled' | 'reschedule'>, AppointmentMoveRoute>
+  Record<Exclude<AppointmentMove, 'cancelled' | 'reschedule'>, AppointmentStatusRoute>
 > = {
   confirmed: 'confirm',
   checked_in: 'check-in',

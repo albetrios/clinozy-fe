@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type KeyboardEvent, type ReactNode, useEffect, useId } from 'react';
-import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
+import { useForm, type UseFormReturn, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
@@ -18,6 +18,7 @@ import {
   INLINE_EDIT_ATTRIBUTE,
   type PlaceDraftReport,
   placeNameSchema,
+  rowDraftOf,
   useReportDraft,
 } from './branch-places-form.ts';
 
@@ -90,6 +91,55 @@ export interface PlaceNameRowProps {
   testId: string;
 }
 
+/** An inline row's form: its rule, its own save, and its typed text reported to the drawer. */
+function usePlaceNameForm({
+  rename,
+  initial,
+  onSubmit,
+  draftKey,
+  onDraft,
+}: Pick<PlaceNameRowProps, 'initial' | 'onSubmit' | 'draftKey' | 'onDraft'> & {
+  rename: boolean;
+}) {
+  const { t } = useTranslation(BRANCHES_NS);
+  const form: PlaceNameForm = useForm({
+    resolver: zodResolver(placeNameSchema),
+    defaultValues: { name: initial },
+  });
+  const { errors, isDirty, isSubmitting } = useFormState({ control: form.control });
+  const message = errors.name?.message;
+
+  useEffect(() => {
+    // A rename opens on the name, ready to type over.
+    if (rename) form.setFocus('name', { shouldSelect: true });
+  }, [form, rename]);
+
+  /** The row's own save; `false` when it was refused. */
+  const write = async ({ name }: { name: string }) => {
+    try {
+      await onSubmit(name, form);
+    } catch {
+      return false;
+    }
+    if (!rename) resetFormInPlace(form, { name: '' });
+    return true;
+  };
+  const submit = form.handleSubmit(async (values) => {
+    await write(values);
+  });
+  // An add row holding only spaces holds nothing.
+  const typed = useWatch({ control: form.control, name: 'name' });
+  const holdsText = isDirty && (rename || typed.trim() !== '');
+  useReportDraft(draftKey, holdsText ? rowDraftOf(form, write) : null, onDraft);
+
+  return {
+    form,
+    error: message ? t(message, { defaultValue: message }) : undefined,
+    isSubmitting,
+    submit,
+  };
+}
+
 /**
  * The inline row (as the appointment form's Name · Mobile editor, H:2748): a 36px field and its
  * button side by side, saved on its own — RHF + Zod per row (KICKOFF §5). Enter submits; a rename
@@ -111,27 +161,12 @@ export function PlaceNameRow({
   const inputId = useId();
   const errorId = drawerFieldErrorId(inputId);
   const rename = mode === 'rename';
-  const form: PlaceNameForm = useForm({
-    resolver: zodResolver(placeNameSchema),
-    defaultValues: { name: initial },
-  });
-  const { errors, isDirty, isSubmitting } = useFormState({ control: form.control });
-  useReportDraft(draftKey, isDirty, onDraft);
-  const message = errors.name?.message;
-  const error = message ? t(message, { defaultValue: message }) : undefined;
-
-  useEffect(() => {
-    // A rename opens on the name, ready to type over.
-    if (rename) form.setFocus('name', { shouldSelect: true });
-  }, [form, rename]);
-
-  const submit = form.handleSubmit(async ({ name }) => {
-    try {
-      await onSubmit(name, form);
-    } catch {
-      return;
-    }
-    if (!rename) resetFormInPlace(form, { name: '' });
+  const { form, error, isSubmitting, submit } = usePlaceNameForm({
+    rename,
+    initial,
+    onSubmit,
+    draftKey,
+    onDraft,
   });
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

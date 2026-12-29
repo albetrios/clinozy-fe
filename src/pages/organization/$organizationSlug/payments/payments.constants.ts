@@ -454,6 +454,9 @@ export const PAYMENTS_KEYS = {
   },
 } as const;
 
+/** An entry's drawer until it is read: money in or out is not known before. */
+export const PAYMENT_PENDING_TEST_ID = 'payment-drawer';
+
 /** The Day close drawer's test id — the `/payments/day-close` manifest names it. */
 export const DAY_CLOSE_TEST_ID = 'day-close-drawer';
 

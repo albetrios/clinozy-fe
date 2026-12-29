@@ -19,6 +19,7 @@ function listOf(
     rows: [...rows],
     isPending: false,
     isError: false,
+    error: null,
     isFetching: false,
     isRefreshing: false,
     hasNextPage: false,
@@ -32,7 +33,10 @@ function listOf(
 beforeEach(() => {
   loadError.mockReset();
   // The load-error hook answers the rows to show — the read's own here.
-  loadError.mockImplementation((list: CursorListResult<string>) => list.rows);
+  loadError.mockImplementation((list: CursorListResult<string>) => ({
+    rows: list.rows,
+    failure: null,
+  }));
 });
 
 describe('useRoomList', () => {
@@ -43,7 +47,7 @@ describe('useRoomList', () => {
     );
     expect(result.current.loading).toBe(true);
     rerender({ list: listOf(['a', 'b']) });
-    expect(result.current).toEqual({ rows: ['a', 'b'], loading: false });
+    expect(result.current).toEqual({ rows: ['a', 'b'], loading: false, failure: null });
     expect(loadError).toHaveBeenLastCalledWith(
       expect.objectContaining({ isError: false }),
       'medicines',
@@ -62,7 +66,7 @@ describe('useRoomList', () => {
     rerender({ list: listOf(['a'], { isRefreshing: true }), key: 'q=azel' });
     expect(result.current.loading).toBe(true);
     rerender({ list: listOf(['azelan']), key: 'q=azel' });
-    expect(result.current).toEqual({ rows: ['azelan'], loading: false });
+    expect(result.current).toEqual({ rows: ['azelan'], loading: false, failure: null });
   });
 
   it('shows the last copy the load-error hook keeps while a read fails', () => {
@@ -70,14 +74,24 @@ describe('useRoomList', () => {
       ({ list }) => useRoomList(list, 'medicines', 'q='),
       { initialProps: { list: listOf(['a', 'b']) } },
     );
-    loadError.mockImplementation((list: CursorListResult<string>) =>
-      list.isError ? ['a', 'b'] : list.rows,
-    );
+    loadError.mockImplementation((list: CursorListResult<string>) => ({
+      rows: list.isError ? ['a', 'b'] : list.rows,
+      failure: null,
+    }));
     rerender({ list: listOf([], { isError: true }) });
     expect(result.current.rows).toEqual(['a', 'b']);
     expect(loadError).toHaveBeenLastCalledWith(
       expect.objectContaining({ isError: true }),
       'medicines',
     );
+  });
+
+  it('hands over why the list has nothing to show', () => {
+    const failure = { message: 'Could not load data.', onRetry: vi.fn() };
+    loadError.mockReturnValue({ rows: [], failure });
+    const { result } = renderHook(() =>
+      useRoomList(listOf([], { isError: true }), 'medicines', 'q='),
+    );
+    expect(result.current).toEqual({ rows: [], loading: false, failure });
   });
 });

@@ -12,6 +12,7 @@ import {
   restorePatient,
 } from '@/shared/api/app/patients-api.ts';
 import type { PatientListParams } from '@/shared/api/app/patients-contracts.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { shownLocation } from '@/tests/utils/shown-location.ts';
 
@@ -414,6 +415,36 @@ describe('the Patients room (KICKOFF §6.5)', () => {
     await waitFor(() => expect(rows()).toHaveLength(4));
     expect(router.state.location.search).not.toHaveProperty('status');
     expect(router.state.location.search).not.toHaveProperty('types');
+  });
+
+  it('says inside the table that a first read failed, never "No patient matches", and tries again', async () => {
+    world.listFails = true;
+    renderPatientsRoutes(PATIENTS, PatientsPage);
+    const alert = await within(await screen.findByTestId('patients-table')).findByRole(
+      'alert',
+    );
+    expect(alert).toHaveTextContent('Could not load data.');
+    expect(screen.queryByText('No patient matches')).toBeNull();
+    expect(notifyMock.error).not.toHaveBeenCalled();
+    world.listFails = false;
+    await userEvent
+      .setup()
+      .click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says a refused read is not open to the role, with nothing to try again', async () => {
+    vi.mocked(listPatients).mockRejectedValueOnce(
+      new HttpError('HTTP 403', 403, '/api/v1/app/patients', 'GET', {
+        error: { reason: 'missing_permission' },
+      }),
+    );
+    renderPatientsRoutes(PATIENTS, PatientsPage);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This page isn’t open to your role');
+    expect(within(alert).queryByRole('button')).toBeNull();
+    expect(notifyMock.error).not.toHaveBeenCalled();
   });
 
   it('keeps the last copy on a failed read and offers Retry for 9s', async () => {

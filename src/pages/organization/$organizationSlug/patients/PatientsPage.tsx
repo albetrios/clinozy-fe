@@ -20,8 +20,10 @@ import {
 } from '@/shared/components/PatientDeleteConfirm/index.ts';
 import { PatientDrawer } from '@/shared/components/PatientDrawer/index.ts';
 import type { ContactCardActions } from '@/shared/components/PersonCard/index.ts';
+import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { RoomTableEmpty } from '@/shared/components/RoomTableEmpty/index.ts';
 import { useRoomFilters } from '@/shared/components/RoomToolbar/index.ts';
+import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { canExportRows, useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useDataTableUrlState } from '@/shared/hooks/useDataTableUrlState/index.ts';
@@ -65,13 +67,36 @@ function filterKeyOf(params: ReturnType<typeof patientListParamsOf>): string {
   ]);
 }
 
+/** What the table shows with no rows: why the list could not be read, else the room's empty state. */
+function PatientsEmpty({
+  failure,
+  ...filters
+}: {
+  failure: LoadFailure | null;
+  filtered: boolean;
+  onClearFilters: () => void;
+}) {
+  const { t } = useTranslation(PATIENTS_NS);
+  if (failure) return <RetryError {...failure} />;
+  return (
+    <RoomTableEmpty
+      {...filters}
+      tone="sage"
+      icon={<Users />}
+      title={t(PATIENTS_KEYS.empty.title)}
+      description={t(PATIENTS_KEYS.empty.description)}
+    />
+  );
+}
+
 /**
  * Patients room (KICKOFF §6.5; `patients.md`): the room toolbar — views,
  * search, Filters, saved views, Columns and "New patient" (a floating pill on
  * a phone) — over the shared table: folded columns on a tablet, rows on a
  * phone, selection and the bulk bar from `md`, row actions (New invoice · Edit · Delete),
  * infinite scroll over cursor pages. The view, search, filters and
- * sort live in the URL; the list read follows them. Its dialog route —
+ * sort live in the URL; the list read follows them, and a read that fails with
+ * nothing to show says why inside the table, with "Try again". Its dialog route —
  * `create/` — renders nothing: this page reads the URL and opens the drawer.
  */
 export function PatientsPage() {
@@ -89,7 +114,11 @@ export function PatientsPage() {
   const { dialog, close } = usePatientsDialogRoute();
 
   const list = usePatientList(params);
-  const { rows, loading } = useRoomList(list, PATIENTS_TABLE_ID, filterKeyOf(params));
+  const { rows, loading, failure } = useRoomList(
+    list,
+    PATIENTS_TABLE_ID,
+    filterKeyOf(params),
+  );
 
   const go = (navigation: AppCommandNavigation) => void navigate(navigation);
   const can = (action: 'create' | 'edit' | 'delete') =>
@@ -258,13 +287,10 @@ export function PatientsPage() {
         fetchNextPage={list.fetchNextPage}
         loading={loading}
         empty={
-          <RoomTableEmpty
+          <PatientsEmpty
+            failure={failure}
             filtered={filters.count > 0}
             onClearFilters={() => filters.apply({})}
-            tone="sage"
-            icon={<Users />}
-            title={t(PATIENTS_KEYS.empty.title)}
-            description={t(PATIENTS_KEYS.empty.description)}
           />
         }
         className="m-(--room-card-margin) flex-1"

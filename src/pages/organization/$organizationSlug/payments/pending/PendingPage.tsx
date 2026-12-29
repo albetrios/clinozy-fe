@@ -2,7 +2,6 @@ import { Outlet, useNavigate, useParams, useSearch } from '@tanstack/react-route
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import {
   organizationDayClose,
   organizationPendingCreate,
@@ -14,6 +13,7 @@ import { CREDIT_DIRECTION_TONES, CREDIT_STATUS_TONES } from '@/shared/app/app-to
 import { DataTable } from '@/shared/components/DataTable/index.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { EmptyState } from '@/shared/components/EmptyState/index.ts';
+import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import {
   type RoomFilterCopy,
@@ -42,7 +42,7 @@ import {
   type PaymentsToolbarProps,
 } from '../shared/components/PaymentsToolbar/index.ts';
 import { CreditDeleteConfirm } from './components/CreditDeleteConfirm/index.ts';
-import { CreditDrawer } from './components/CreditDrawer/index.ts';
+import { CREDIT_DRAWER_TEST_ID, CreditDrawer } from './components/CreditDrawer/index.ts';
 import {
   creditReason,
   isChangeableCredit,
@@ -101,7 +101,10 @@ function usePendingFilterCopy(): Readonly<Record<string, RoomFilterCopy>> {
   };
 }
 
-/** The drawer the URL opens over Pending: Add pending, or an open credit's Edit pending. */
+/**
+ * The drawer the URL opens over Pending: Add pending, or an open credit's Edit pending — loading,
+ * or saying why the credit could not be read, until it is.
+ */
 function PendingDrawers({
   dialog,
   onClose,
@@ -109,6 +112,7 @@ function PendingDrawers({
   dialog: PendingDialogRoute;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(PAYMENTS_NS);
   if (dialog.kind === 'create') {
     return (
       <CreditDrawer
@@ -119,7 +123,20 @@ function PendingDrawers({
       />
     );
   }
-  if (dialog.kind !== 'edit' || !dialog.credit) return null;
+  if (dialog.kind !== 'edit') return null;
+  if (!dialog.credit) {
+    return (
+      <RecordDrawerPending
+        open
+        onClose={onClose}
+        title={t(PAYMENTS_KEYS.credit.titleEdit)}
+        sub={t(PAYMENTS_KEYS.credit.subEdit)}
+        recordLabel={t(PAYMENTS_KEYS.dialog.credit)}
+        failure={dialog.failure}
+        testId={CREDIT_DRAWER_TEST_ID}
+      />
+    );
+  }
   return (
     <CreditDrawer
       open
@@ -268,12 +285,11 @@ function usePendingPrimary(
  * now"; a settled one with its state. Give back / Got it back and Use on next
  * bill settle an open one. The gates are the member's `payment:*` codes
  * (`usePaymentAccess`). A first read that fails shows the error in place, with
- * Retry. Its dialog routes render nothing: this page reads the URL and opens
+ * "Try again". Its dialog routes render nothing: this page reads the URL and opens
  * their drawers.
  */
 export function PendingPage() {
   const { t } = useTranslation(PAYMENTS_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
   const navigate = useNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const search = validatePendingSearch(useSearch({ strict: false }));
@@ -288,9 +304,8 @@ export function PendingPage() {
 
   const params = creditListParamsOf(search);
   const list = useCreditList(params);
-  const rows = useListLoadError(list, PENDING_TABLE_ID);
+  const { rows, failure } = useListLoadError(list, PENDING_TABLE_ID);
   const table = usePendingTable(rows);
-  const failed = list.isError && rows.length === 0 && !list.isPending;
 
   // Give / Take name the way through Pending's own `direction` (`S:88–89`):
   // the list behind follows it too.
@@ -340,11 +355,8 @@ export function PendingPage() {
         }
         primary={primary}
       />
-      {failed ? (
-        <RetryError
-          message={tErrors(ERRORS_KEYS.frontend.query.loadFailed)}
-          onRetry={list.refetch}
-        />
+      {failure ? (
+        <RetryError {...failure} />
       ) : (
         <DataTable
           table={table}

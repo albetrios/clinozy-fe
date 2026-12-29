@@ -13,7 +13,7 @@ import {
   DOCTOR_NISHA,
   TEST_BRANCH_ID,
 } from '@/tests/utils/appointment-doubles.ts';
-import { withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
+import { lri, withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
 
 const { notifyMock, searchContactsMock, fetchRecentContactsMock, fetchLeadMock } =
   vi.hoisted(() => ({
@@ -155,7 +155,7 @@ describe('WhoSection — the person search (H:2749–2753)', () => {
     const hits = await screen.findAllByTestId(IDS.whoHit);
     expect(searchContactsMock).toHaveBeenCalledWith('riy', 'everyone');
     expect(hits).toHaveLength(2);
-    expect(hits[0]).toHaveTextContent('Riya Mehta+91 98250 11241');
+    expect(hits[0]).toHaveTextContent(`Riya Mehta${lri('+91 98250 11241')}`);
     expect(hits[0]).not.toHaveTextContent('Use contact');
     // A patient's hit says so (its avatar carries the "P"), not their number.
     expect(hits[1]).toHaveTextContent('Riyan ShahPatient');
@@ -284,8 +284,39 @@ describe('WhoSection — the person (H:2748–2755)', () => {
     expect(onSaveContact).toHaveBeenCalledExactlyOnceWith(RIYA_PATIENT, {
       name: 'Riya Patel',
       phone: '9876500001',
+      knownName: 'Riya Mehta',
     });
     expect(screen.queryByTestId(IDS.whoEdit)).not.toBeInTheDocument();
+  });
+
+  it('takes a new name beside a saved landline, and a full mobile once the number is edited', async () => {
+    const user = userEvent.setup();
+    const who = { ...RIYA_PATIENT, phone: '+912812345678' };
+    const { onSaveContact } = renderWho({ draft: draftOf({ who }) });
+    await cardAction(user, 'Edit contact');
+    const mobile = screen.getByTestId(IDS.whoEditMobile);
+    expect(mobile).toHaveValue('28123 45678');
+    expect(mobile).not.toHaveAttribute('aria-invalid');
+
+    await user.clear(mobile);
+    await user.click(screen.getByTestId(IDS.whoEditSave));
+    expect(notifyMock.warning).toHaveBeenLastCalledWith('Mobile needs 10 digits');
+    await user.type(mobile, '2812345679');
+    await user.click(screen.getByTestId(IDS.whoEditSave));
+    expect(notifyMock.warning).toHaveBeenLastCalledWith(
+      'Not a valid mobile number — Indian mobiles start with 6, 7, 8 or 9',
+    );
+    expect(onSaveContact).not.toHaveBeenCalled();
+
+    await user.clear(mobile);
+    await user.type(mobile, '2812345678');
+    await user.type(screen.getByTestId(IDS.whoEditName), ' Patel');
+    await user.click(screen.getByTestId(IDS.whoEditSave));
+    expect(onSaveContact).toHaveBeenCalledExactlyOnceWith(who, {
+      name: 'Riya Mehta Patel',
+      phone: '2812345678',
+      knownName: 'Riya Mehta',
+    });
   });
 
   it('keeps the name and the mobile whole on a right-to-left page, in order', () => {

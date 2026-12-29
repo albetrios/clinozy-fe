@@ -5,12 +5,12 @@ import {
   APPOINTMENT_LENGTHS,
   APPOINTMENT_TYPE_MINUTES,
   APPOINTMENT_TYPE_SERVICES,
+  type AppointmentChange,
   type AppointmentCreateInput,
-  type AppointmentFields,
-  type AppointmentMoveRoute,
   type AppointmentPerson,
   type AppointmentRow,
   type AppointmentSlot,
+  type AppointmentStatusRoute,
 } from '@/shared/api/app/appointments-contracts.ts';
 import type { ContactSummary } from '@/shared/api/app/contacts-contracts.ts';
 import { toAppPhone } from '@/shared/app/app-phone.ts';
@@ -118,6 +118,8 @@ export interface AppointmentDraft {
   type: AppointmentType;
   serviceLabel: string;
   offeringId: string | null;
+  /** The branch it is booked at; null for a new one, which goes to the member's branch. */
+  branchId: string | null;
   doctorId: string | null;
   durationMin: number;
   reason: string;
@@ -132,8 +134,17 @@ export interface AppointmentDraft {
 export interface SavedSlot {
   date: string;
   time: string;
+  branchId: string | null;
   status: AppointmentStatus;
 }
+
+/** A saved booking's slot and status. */
+export const savedSlotOf = (row: AppointmentRow): SavedSlot => ({
+  date: row.date,
+  time: row.startTime,
+  branchId: row.branchId,
+  status: row.status,
+});
 
 /** The design's limits on Reason and Notes (`appointments.md:76–77`). */
 export const APPOINTMENT_FORM_LIMITS = { reason: 120, notes: 200, name: 60 } as const;
@@ -200,6 +211,7 @@ export function emptyDraft(date: string | null): AppointmentDraft {
     type: 'consultation',
     serviceLabel: APPOINTMENT_TYPE_SERVICES.consultation,
     offeringId: null,
+    branchId: null,
     doctorId: null,
     durationMin: APPOINTMENT_TYPE_MINUTES.consultation,
     reason: '',
@@ -218,6 +230,7 @@ export function draftOf(row: AppointmentRow): AppointmentDraft {
     type: row.type,
     serviceLabel: row.serviceLabel,
     offeringId: row.offeringId,
+    branchId: row.branchId,
     doctorId: row.doctorId,
     durationMin: row.durationMin,
     reason: row.reason ?? '',
@@ -237,8 +250,7 @@ export function rescheduleDraftOf(row: AppointmentRow, today: string): Appointme
   const draft = draftOf(row);
   if (row.date >= today) return draft;
   const moved = { ...draft, date: today };
-  const saved = { date: row.date, time: row.startTime, status: row.status };
-  return { ...moved, status: statusBeforePick(moved, saved) };
+  return { ...moved, status: statusBeforePick(moved, savedSlotOf(row)) };
 }
 
 /**
@@ -324,6 +336,7 @@ export type AppointmentFormChange =
   | { kind: 'newPhone'; digits: string }
   | { kind: 'type'; type: AppointmentType }
   | { kind: 'treatment'; label: string; offeringId: string | null; minutes: number }
+  | { kind: 'branch'; branchId: string }
   | { kind: 'doctor'; doctorId: string }
   | { kind: 'length'; minutes: number }
   | { kind: 'reason'; text: string }
@@ -368,13 +381,14 @@ function changeType(draft: AppointmentDraft, type: AppointmentType): Appointment
   return plainType(draft, type);
 }
 
-/** A new doctor or day: the time clears (its slot was that doctor's, that day's); the same one keeps the draft. */
+/** A new branch, doctor or day: the time clears (its slot was theirs, that day's); the same one keeps the draft. */
 function changeSlotOwner(
   draft: AppointmentDraft,
-  next: Pick<AppointmentDraft, 'doctorId'> | Pick<AppointmentDraft, 'date'>,
+  next: Partial<Pick<AppointmentDraft, 'branchId' | 'doctorId' | 'date'>>,
 ): AppointmentDraft {
-  const same =
-    'doctorId' in next ? next.doctorId === draft.doctorId : next.date === draft.date;
+  const same = (['branchId', 'doctorId', 'date'] as const).every(
+    (key) => next[key] === undefined || next[key] === draft[key],
+  );
   return same ? draft : { ...draft, ...next, time: null };
 }
 
@@ -389,8 +403,7 @@ function changeTime(
 ): AppointmentDraft {
   const next = { ...draft, time };
   if (!saved) return next;
-  const moved = next.date !== saved.date || time !== saved.time;
-  if (!moved) return { ...next, status: saved.status };
+  if (!slotMoved(next, saved)) return { ...next, status: saved.status };
   if (saved.status === 'scheduled' || saved.status === 'confirmed') {
     return { ...next, status: 'scheduled' };
   }
@@ -422,6 +435,8 @@ export function applyAppointmentChange(
         offeringId: change.offeringId,
         durationMin: snapLength(change.minutes),
       };
+    case 'branch':
+      return changeSlotOwner(draft, { branchId: change.branchId });
     case 'doctor':
       return changeSlotOwner(draft, { doctorId: change.doctorId });
     case 'length':
@@ -443,10 +458,14 @@ export function applyAppointmentChange(
 
 // ── What the form derives ──
 
-/** The draft's slot moved off the saved one (Edit, Reschedule). */
+/** The draft's slot moved off the saved one — another day, time or branch (Edit, Reschedule). */
 export function slotMoved(draft: AppointmentDraft, saved: SavedSlot | null): boolean {
   if (!saved || draft.date === null || draft.time === null) return false;
-  return draft.date !== saved.date || draft.time !== saved.time;
+  return (
+    draft.date !== saved.date ||
+    draft.time !== saved.time ||
+    draft.branchId !== saved.branchId
+  );
 }
 
 /**
@@ -463,8 +482,8 @@ export function statusBeforePick(
 }
 
 /** A draft's slot and status, as a saved booking's — `null` until its day and time are set. */
-const slotOf = ({ date, time, status }: AppointmentDraft): SavedSlot | null =>
-  date !== null && time !== null ? { date, time, status } : null;
+const slotOf = ({ date, time, branchId, status }: AppointmentDraft): SavedSlot | null =>
+  date !== null && time !== null ? { date, time, branchId, status } : null;
 
 /**
  * The Rescheduled note (Edit; H:4142): shown once a Scheduled or Confirmed
@@ -497,6 +516,7 @@ function fingerprint(draft: AppointmentDraft) {
     type: draft.type,
     serviceLabel: draft.serviceLabel,
     offeringId: draft.offeringId,
+    branchId: draft.branchId,
     doctorId: draft.doctorId,
     durationMin: draft.durationMin,
     reason: draft.reason.trim(),
@@ -537,11 +557,16 @@ export function rebaseDraft(
     take('serviceLabel');
     take('offeringId');
   }
+  if (a.branchId === b.branchId) take('branchId');
   if (a.doctorId === b.doctorId) take('doctorId');
   if (a.durationMin === b.durationMin) take('durationMin');
   if (a.reason === b.reason) take('reason');
   if (a.notes === b.notes) take('notes');
-  if (a.date === b.date && a.time === b.time) {
+  // A slot is a branch's and a doctor's: picked at another one, the same hour is an edit too.
+  const sameSlot = (['branchId', 'doctorId', 'date', 'time'] as const).every(
+    (key) => a[key] === b[key],
+  );
+  if (sameSlot) {
     take('date');
     take('time');
   }
@@ -712,18 +737,20 @@ const BOOKING_KEYS = [
 
 /**
  * An edit (`PATCH /app/appointments/:appointment_id`): the fields that changed —
- * a new doctor, date or start moves the booking (a moved Confirmed one is
- * Scheduled again, the server's rule). The status is not a field: see
- * {@link moveRouteOf}.
+ * a new branch, doctor, date or start moves the booking (a moved Confirmed one is
+ * Scheduled again, the server's rule); the room and the machine it held are the old
+ * branch's, and stay there. The status is not a field: see {@link moveRouteOf}.
  */
-export function patchOf(
-  draft: AppointmentDraft,
-  row: AppointmentRow,
-): Partial<AppointmentFields> {
+export function patchOf(draft: AppointmentDraft, row: AppointmentRow): AppointmentChange {
   const fields = bookingFields(draft);
-  const patch: Partial<AppointmentFields> = {};
+  const patch: AppointmentChange = {};
   for (const key of BOOKING_KEYS) {
     if (fields[key] !== row[key]) Object.assign(patch, { [key]: fields[key] });
+  }
+  if (draft.branchId && draft.branchId !== row.branchId) {
+    patch.branchId = draft.branchId;
+    if (row.roomId) patch.roomId = null;
+    if (row.machineId) patch.machineId = null;
   }
   if (draft.doctorId && draft.doctorId !== row.doctorId) patch.doctorId = draft.doctorId;
   if (draft.date && draft.date !== row.date) patch.date = draft.date;
@@ -740,12 +767,8 @@ export function patchOf(
 export function moveRouteOf(
   draft: AppointmentDraft,
   row: AppointmentRow,
-): AppointmentMoveRoute | null {
-  const from = statusBeforePick(draft, {
-    date: row.date,
-    time: row.startTime,
-    status: row.status,
-  });
+): AppointmentStatusRoute | null {
+  const from = statusBeforePick(draft, savedSlotOf(row));
   if (draft.status === from) return null;
   if (draft.status === 'confirmed' && from === 'scheduled') return 'confirm';
   if (draft.status === 'checked_in') return 'check-in';

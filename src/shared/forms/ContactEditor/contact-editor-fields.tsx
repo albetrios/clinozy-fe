@@ -1,17 +1,21 @@
-import { type KeyboardEvent, useId, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { copyText } from '@/lib/sensitive-clipboard.ts';
 import { cn } from '@/lib/utils.ts';
-import { CONTACT_CHANNELS } from '@/shared/api/app/contacts-contracts.ts';
+import {
+  CONTACT_CHANNELS,
+  CONTACT_PREFERENCE_TAGS_MAX,
+} from '@/shared/api/app/contacts-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
-import { formatAppPhone, toAppPhone } from '@/shared/app/app-phone.ts';
+import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
   DrawerChips,
   DrawerField,
+  drawerFieldErrorId,
   DrawerInput,
   DrawerPhoneInput,
 } from '@/shared/components/DrawerField/index.ts';
@@ -29,16 +33,20 @@ import {
   CONTACT_EDITOR_KEYS,
   CONTACT_EDITOR_NS,
 } from './contact-editor.constants.ts';
+import type { ContactOtherValues } from './contact-editor-join.ts';
 import {
   CONTACT_HANDLE_MAX,
   CONTACT_NAME_MAX,
-  CONTACT_PREFERENCE_MAX,
   CONTACT_PREFERENCE_PRESETS,
   CONTACT_REACH_MAX,
+  type ContactEditorPhone,
   type ContactEditorValue,
+  contactNumberOf,
+  type ContactProblems,
   customPreferenceLabel,
+  type CustomPreferenceProblem,
   isPresetPreference,
-  withCustomPreference,
+  preferenceLimits,
   withPrimaryPhone,
 } from './contact-editor-value.ts';
 
@@ -64,8 +72,105 @@ function ordinalsOf(rows: readonly unknown[]): number[] {
 /** What both steps read and write. */
 interface ContactStepProps {
   value: ContactEditorValue;
-  onChange: (next: ContactEditorValue) => void;
+  /** Takes the edit — `false` when it does not (a save runs), and then nothing may say it did. */
+  onChange: (next: ContactEditorValue) => boolean;
+  /** What Done refused, live: a corrected field is no longer in it. */
+  problems: ContactProblems | null;
   testId: string;
+}
+
+/** Done was refused over this step: its first problem takes the focus, once. */
+export interface ContactStepFocus {
+  focusProblem: boolean;
+  onProblemFocused: () => void;
+}
+
+/** The step's root: once Done is refused, the first field with an error in it is focused. */
+function useProblemFocus({ focusProblem, onProblemFocused }: ContactStepFocus) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusProblem) return;
+    rootRef.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"], [data-problem]')
+      ?.focus();
+    onProblemFocused();
+  }, [focusProblem, onProblemFocused]);
+  return rootRef;
+}
+
+/** An error of a field or of a whole list; a list's takes the focus itself. */
+function ProblemLine({
+  id,
+  ofList = false,
+  className,
+  children,
+}: {
+  id?: string;
+  ofList?: boolean;
+  className?: string;
+  children: string;
+}) {
+  return (
+    <p
+      id={id}
+      role="alert"
+      {...(ofList && { tabIndex: -1, 'data-problem': '' })}
+      // Focused by Done, not by the keyboard alone: underlined, whatever moved the focus here.
+      className={cn('text-destructive text-xs focus:underline', className)}
+    >
+      {children}
+    </p>
+  );
+}
+
+/** The ids that describe a field — its error, what someone else saved — or none. */
+const describedBy = (...ids: (string | false)[]): string | undefined =>
+  ids.filter(Boolean).join(' ') || undefined;
+
+/**
+ * What someone else saved in a field changed here too: said, never an error. The region stays
+ * while the line comes and goes, so a screen reader hears it.
+ */
+function OtherLine({
+  id,
+  className,
+  children,
+}: {
+  id: string;
+  className?: string;
+  children: string | undefined;
+}) {
+  return (
+    <output className="contents">
+      {children ? (
+        <span id={id} className={cn('text-muted-foreground text-xs', className)}>
+          {children}
+        </span>
+      ) : null}
+    </output>
+  );
+}
+
+/** A number as it reads: "+91 98250 11241", or its digits while it is not one yet. */
+function phoneText(row: ContactEditorPhone): string {
+  const stored = contactNumberOf(row);
+  return stored ? formatAppPhone(stored) : row.digits;
+}
+
+/** The lines of {@link ContactOtherValues}, each in its field's words. */
+function useOtherWords(others: ContactOtherValues) {
+  const { t } = useTranslation(CONTACT_EDITOR_NS);
+  const { t: tApp } = useTranslation(APP_NS);
+  const saved = (value: string | undefined) =>
+    value && t(K.other.saved, { value: isolateText(value) });
+  const { firstName, lastName, defaultChannel, primary } = others;
+  return {
+    firstName: saved(firstName),
+    lastName: lastName === '' ? t(K.other.noLastName) : saved(lastName),
+    defaultChannel: saved(defaultChannel && tApp(APP_KEYS.channels[defaultChannel])),
+    primary:
+      primary && t(K.other.primary, { value: isolateText(phoneText(primary), 'ltr') }),
+  };
 }
 
 /**
@@ -108,28 +213,81 @@ function ContactIdRow({ recordId, testId }: { recordId: string | null; testId: s
   );
 }
 
+/** Whether they are on WhatsApp on a number. */
+function WhatsAppToggle({
+  on,
+  onToggle,
+  testId,
+}: {
+  on: boolean;
+  onToggle: () => void;
+  testId: string;
+}) {
+  const { t } = useTranslation(CONTACT_EDITOR_NS);
+  const { t: tApp } = useTranslation(APP_NS);
+  return (
+    <button // NOSONAR(S6819): styled-button toggle; a native checkbox input cannot hold this chip
+      type="button"
+      role="checkbox"
+      aria-checked={on}
+      title={t(on ? K.whatsAppOn : K.whatsAppOff)}
+      onClick={onToggle}
+      data-testid={testId}
+      className={cn(
+        'flex h-9 flex-none items-center gap-1.5 rounded-lg border ps-2 pe-2.5 text-xs font-medium whitespace-nowrap transition-colors',
+        on
+          ? cn(
+              TONE_CLASSES.sage.surface,
+              'border-transparent',
+              TONE_CLASSES.sage.selected,
+            )
+          : 'bg-card text-muted-foreground',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'text-tiny flex size-4 items-center justify-center rounded-md border-[1.5px] font-bold',
+          on
+            ? 'bg-tone-sage-foreground border-tone-sage-foreground text-background'
+            : 'border-border-strong bg-card',
+        )}
+      >
+        {on ? '✓' : null}
+      </span>
+      <WhatsAppMark aria-hidden="true" className="size-3" />
+      {tApp(APP_KEYS.channels.whatsapp)}
+    </button>
+  );
+}
+
 /** One number's row (H:1972): the "+91" field, ★ Primary / ☆ Set primary, WhatsApp, ×. */
 function PhoneRow({
   value,
   index,
   onChange,
+  problems,
+  other,
   testId,
-}: ContactStepProps & { index: number }) {
+}: ContactStepProps & {
+  index: number;
+  /** The main number someone else picked, under this one. */
+  other?: string;
+}) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
-  const { t: tApp } = useTranslation(APP_NS);
+  const errorId = useId();
+  const otherId = useId();
   const row = value.phones[index];
   if (!row) return null;
   const primary = index === 0;
   const n = index + 1;
+  const problem = problems?.phones[index];
   const setPhones = (phones: ContactEditorValue['phones']) =>
     onChange({ ...value, phones });
   const makePrimary = () => {
     if (primary) return;
-    setPhones(withPrimaryPhone(value.phones, index));
-    const stored = toAppPhone(row.digits);
-    notify.success(
-      t(K.primaryChanged, { number: stored ? formatAppPhone(stored) : row.digits }),
-    );
+    if (!setPhones(withPrimaryPhone(value.phones, index))) return;
+    notify.success(t(K.primaryChanged, { number: isolateText(phoneText(row), 'ltr') }));
   };
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -143,10 +301,23 @@ function PhoneRow({
           )
         }
         aria-label={t(K.mobileAria, { n })}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={describedBy(problem ? errorId : false, other ? otherId : false)}
         placeholder="98250 11241"
         data-testid={`${testId}-mobile-${n}`}
         className="min-w-40 flex-1"
       />
+      {/* Right under its number on a phone; under the whole row where the buttons sit beside it. */}
+      {problem ? (
+        <ProblemLine id={errorId} className="basis-full sm:order-last">
+          {t(K.problems[problem])}
+        </ProblemLine>
+      ) : null}
+      {primary ? (
+        <OtherLine id={otherId} className="basis-full sm:order-last">
+          {other}
+        </OtherLine>
+      ) : null}
       {/* The row's buttons wrap together under a narrow number field. */}
       <div className="flex items-center gap-1.5">
         <button
@@ -167,44 +338,17 @@ function PhoneRow({
           </span>
           {t(primary ? K.primary : K.setPrimary)}
         </button>
-        <button // NOSONAR(S6819): styled-button toggle; a native checkbox input cannot hold this chip
-          type="button"
-          role="checkbox"
-          aria-checked={row.whatsapp}
-          title={t(row.whatsapp ? K.whatsAppOn : K.whatsAppOff)}
-          onClick={() =>
+        <WhatsAppToggle
+          on={row.whatsapp}
+          onToggle={() =>
             setPhones(
               value.phones.map((entry, at) =>
                 at === index ? { ...entry, whatsapp: !entry.whatsapp } : entry,
               ),
             )
           }
-          data-testid={`${testId}-whatsapp-${n}`}
-          className={cn(
-            'flex h-9 flex-none items-center gap-1.5 rounded-lg border ps-2 pe-2.5 text-xs font-medium whitespace-nowrap transition-colors',
-            row.whatsapp
-              ? cn(
-                  TONE_CLASSES.sage.surface,
-                  'border-transparent',
-                  TONE_CLASSES.sage.selected,
-                )
-              : 'bg-card text-muted-foreground',
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              'text-tiny flex size-4 items-center justify-center rounded-md border-[1.5px] font-bold',
-              row.whatsapp
-                ? 'bg-tone-sage-foreground border-tone-sage-foreground text-background'
-                : 'border-border-strong bg-card',
-            )}
-          >
-            {row.whatsapp ? '✓' : null}
-          </span>
-          <WhatsAppMark aria-hidden="true" className="size-3" />
-          {tApp(APP_KEYS.channels.whatsapp)}
-        </button>
+          testId={`${testId}-whatsapp-${n}`}
+        />
         {value.phones.length > 1 ? (
           <Button
             type="button"
@@ -225,15 +369,16 @@ function PhoneRow({
 }
 
 /** The Instagram rows (H:1976–1978): "@handle" ≤ 30, "×" on each, "+ Add handle". */
-function HandleRows({ value, onChange, testId }: ContactStepProps) {
+function HandleRows({ value, onChange, problems, testId }: ContactStepProps) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const { t: tApp } = useTranslation(APP_NS);
   const labelId = useId();
-  const setHandles = (instagram: string[]) => onChange({ ...value, instagram });
+  const setHandles = (instagram: ContactEditorValue['instagram']) =>
+    onChange({ ...value, instagram });
   const remove = (index: number) => {
-    const handle = value.instagram[index]?.trim();
-    setHandles(value.instagram.filter((_, at) => at !== index));
-    if (handle) notify.success(t(K.handleRemoved, { handle }));
+    const handle = value.instagram[index]?.handle.trim();
+    const removed = setHandles(value.instagram.filter((_, at) => at !== index));
+    if (removed && handle) notify.success(t(K.handleRemoved, { handle }));
   };
   return (
     <fieldset aria-labelledby={labelId} className="flex min-w-0 flex-col gap-1.5">
@@ -242,19 +387,22 @@ function HandleRows({ value, onChange, testId }: ContactStepProps) {
       </span>
       {ordinalsOf(value.instagram).map((n) => {
         const index = n - 1;
-        const handle = value.instagram[index] ?? '';
+        const handle = value.instagram[index]?.handle ?? '';
+        const errorId = problems?.handles[index] ? `${labelId}-${n}-error` : undefined;
         return (
-          <div key={n} className="flex items-center gap-1.5">
+          <div key={n} className="flex flex-wrap items-center gap-1.5">
             <DrawerInput
               capitalize={false}
               value={handle}
               maxLength={CONTACT_HANDLE_MAX}
               placeholder={t(K.handlePlaceholder)}
               aria-label={t(K.handleAria, { n: index + 1 })}
+              aria-invalid={errorId ? true : undefined}
+              aria-describedby={errorId}
               onChange={(event) =>
                 setHandles(
                   value.instagram.map((entry, at) =>
-                    at === index ? event.target.value : entry,
+                    at === index ? { ...entry, handle: event.target.value } : entry,
                   ),
                 )
               }
@@ -272,15 +420,23 @@ function HandleRows({ value, onChange, testId }: ContactStepProps) {
             >
               <X aria-hidden="true" className="size-3.5" />
             </Button>
+            {errorId ? (
+              <ProblemLine id={errorId} className="basis-full">
+                {t(K.handleEmptied)}
+              </ProblemLine>
+            ) : null}
           </div>
         );
       })}
+      {problems?.tooManyHandles ? (
+        <ProblemLine ofList>{t(K.handlesMax, { max: CONTACT_REACH_MAX })}</ProblemLine>
+      ) : null}
       {value.instagram.length < CONTACT_REACH_MAX ? (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setHandles([...value.instagram, ''])}
+          onClick={() => setHandles([...value.instagram, { handle: '' }])}
           data-testid={`${testId}-add-handle`}
           className={ADD_BUTTON}
         >
@@ -308,8 +464,17 @@ export function ContactIdentityFields({
   onChange,
   recordId,
   linked,
+  problems,
+  others,
   testId,
-}: ContactStepProps & { recordId: string | null; linked?: ContactLinkedNotice }) {
+  ...focus
+}: ContactStepProps &
+  ContactStepFocus & {
+    recordId: string | null;
+    linked?: ContactLinkedNotice;
+    /** What someone else saved in the fields changed here too. */
+    others: ContactOtherValues;
+  }) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
   const { t: tApp } = useTranslation(APP_NS);
   const { t: tErrors } = useTranslation(ERRORS_NS);
@@ -317,12 +482,21 @@ export function ContactIdentityFields({
   const lastNameId = useId();
   const mobilesId = useId();
   const channelId = useId();
+  const rootRef = useProblemFocus(focus);
+  const otherWords = useOtherWords(others);
+  const otherId = useId();
+  const nameProblem = problems?.firstName ? t(K.problems.firstName) : undefined;
   return (
     <>
-      <div className="flex flex-col gap-3 rounded-lg border p-3">
+      <div ref={rootRef} className="flex flex-col gap-3 rounded-lg border p-3">
         <ContactIdRow recordId={recordId} testId={testId} />
         <div className="grid grid-cols-2 gap-2 max-sm:grid-cols-1">
-          <DrawerField label={t(K.firstName)} htmlFor={nameId} required>
+          <DrawerField
+            label={t(K.firstName)}
+            htmlFor={nameId}
+            required
+            error={nameProblem}
+          >
             <DrawerInput
               id={nameId}
               value={value.firstName}
@@ -332,8 +506,14 @@ export function ContactIdentityFields({
               onChange={(event) => onChange({ ...value, firstName: event.target.value })}
               required
               aria-required="true"
+              aria-invalid={nameProblem ? true : undefined}
+              aria-describedby={describedBy(
+                nameProblem ? drawerFieldErrorId(nameId) : false,
+                otherWords.firstName ? `${otherId}-first` : false,
+              )}
               data-testid={`${testId}-first-name`}
             />
+            <OtherLine id={`${otherId}-first`}>{otherWords.firstName}</OtherLine>
           </DrawerField>
           <DrawerField label={t(K.lastName)} htmlFor={lastNameId}>
             <DrawerInput
@@ -343,8 +523,10 @@ export function ContactIdentityFields({
               placeholder={t(K.lastNamePlaceholder)}
               autoComplete="off"
               onChange={(event) => onChange({ ...value, lastName: event.target.value })}
+              aria-describedby={otherWords.lastName ? `${otherId}-last` : undefined}
               data-testid={`${testId}-last-name`}
             />
+            <OtherLine id={`${otherId}-last`}>{otherWords.lastName}</OtherLine>
           </DrawerField>
         </div>
         <fieldset aria-labelledby={mobilesId} className="flex min-w-0 flex-col gap-1.5">
@@ -360,9 +542,16 @@ export function ContactIdentityFields({
               value={value}
               index={n - 1}
               onChange={onChange}
+              problems={problems}
+              other={n === 1 ? otherWords.primary : undefined}
               testId={testId}
             />
           ))}
+          {problems?.tooManyPhones ? (
+            <ProblemLine ofList>
+              {t(K.numbersMax, { max: CONTACT_REACH_MAX })}
+            </ProblemLine>
+          ) : null}
           <div className="flex flex-wrap gap-1.5">
             {value.phones.length < CONTACT_REACH_MAX ? (
               <Button
@@ -386,7 +575,7 @@ export function ContactIdentityFields({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => onChange({ ...value, instagram: [''] })}
+                onClick={() => onChange({ ...value, instagram: [{ handle: '' }] })}
                 data-testid={`${testId}-add-instagram`}
                 className={cn(
                   ADD_BUTTON,
@@ -423,11 +612,18 @@ export function ContactIdentityFields({
             onChange={(channel) => {
               if (channel) onChange({ ...value, defaultChannel: channel });
             }}
+            describedBy={otherWords.defaultChannel ? `${otherId}-channel` : undefined}
             testId={`${testId}-channel`}
           />
+          <OtherLine id={`${otherId}-channel`}>{otherWords.defaultChannel}</OtherLine>
         </div>
         {value.instagram.length > 0 ? (
-          <HandleRows value={value} onChange={onChange} testId={testId} />
+          <HandleRows
+            value={value}
+            onChange={onChange}
+            problems={problems}
+            testId={testId}
+          />
         ) : null}
       </div>
       {linked ? (
@@ -458,22 +654,48 @@ function focusOnMount(node: HTMLInputElement | null) {
   node?.focus();
 }
 
+/** "+ Custom" as the editor holds it, so folding the step or pressing Done finds it. */
+export interface CustomPreferenceBox {
+  /** What is typed; `null` while the box is closed. */
+  text: string | null;
+  /** Why the words — or a thirteenth choice — were refused. */
+  problem: CustomPreferenceProblem | null;
+}
+
+/** A composition's end and a key within this many ms are one press. */
+const SAME_PRESS_MS = 100;
+
 /**
  * Step 2, "Contact preferences" (`leads.md:101`, H:1982): the twelve presets
  * and the custom ones as outline chips, then "+ Custom" — a 28px field ("Type a
- * preference", ≤ 40) that adds a tag on Enter or blur, duplicates ignored, twelve
- * at most; Esc leaves it (the editor's Esc waits while it is open — `adding`).
+ * preference") that adds its words whole on Enter, blur or Done, a preference already
+ * there only once. Words it cannot keep stay in it, with the reason underneath; so does a
+ * thirteenth preference, typed or picked. Esc leaves it (the editor's Esc waits while the
+ * field `boxId` has the focus).
  */
 export function ContactPreferenceFields({
   value,
   onChange,
-  adding,
-  onAddingChange,
+  box,
+  boxId,
+  onBoxChange,
+  onCommit,
+  problems,
   testId,
-}: ContactStepProps & { adding: boolean; onAddingChange: (adding: boolean) => void }) {
+  ...focus
+}: ContactStepProps &
+  ContactStepFocus & {
+    box: CustomPreferenceBox;
+    boxId: string;
+    onBoxChange: (box: CustomPreferenceBox) => void;
+    /** Adds the words in the box, or says why not. */
+    onCommit: () => void;
+  }) {
   const { t } = useTranslation(CONTACT_EDITOR_NS);
-  const [typed, setTyped] = useState('');
   const labelId = useId();
+  const rootRef = useProblemFocus(focus);
+  /** When an input method last ended its composition in the box. */
+  const composedAt = useRef(Number.NEGATIVE_INFINITY);
   const customs = value.preferences.filter(
     (preference) => !isPresetPreference(preference),
   );
@@ -487,24 +709,38 @@ export function ContactPreferenceFields({
   const picks = options
     .filter((option) => value.preferences.includes(option.value))
     .map((option) => option.value);
+  const problem = box.problem ?? (problems?.tooManyPreferences ? 'max' : null);
+  const boxProblem = box.text !== null && box.problem !== null;
+  const errorId = `${boxId}-error`;
 
-  const commit = () => {
-    onChange({ ...value, preferences: withCustomPreference(value.preferences, typed) });
-    setTyped('');
-    onAddingChange(false);
+  const pick = (next: string[]) => {
+    const oneMore = next.length > value.preferences.length;
+    if (oneMore && next.length > CONTACT_PREFERENCE_TAGS_MAX) {
+      onBoxChange({ ...box, problem: 'max' });
+      return;
+    }
+    onBoxChange({ ...box, problem: null });
+    onChange({ ...value, preferences: next });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
+    // An input method's own Enter and Esc end its composition, nothing else. Safari ends the
+    // composition first and sends the same key press right after, no longer marked (its engine
+    // alone has `GestureEvent`); on Android that next Enter is a press of its own.
+    const samePress =
+      'GestureEvent' in globalThis &&
+      Math.abs(event.timeStamp - composedAt.current) < SAME_PRESS_MS;
+    if (event.nativeEvent.isComposing || samePress) return;
+    // ⌘ / Ctrl Enter is the drawer's: it presses Done, which adds the words first.
+    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
-      commit();
+      onCommit();
     } else if (event.key === 'Escape') {
-      setTyped('');
-      onAddingChange(false);
+      onBoxChange({ text: null, problem: null });
     }
   };
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div ref={rootRef} className="flex flex-col gap-1.5">
       <span id={labelId} className="text-muted-foreground-strong text-xs font-medium">
         {t(K.steps.preferences)}
       </span>
@@ -515,37 +751,50 @@ export function ContactPreferenceFields({
         options={options}
         value={picks}
         // Kept picks in the chips' order; a custom one dropped is gone.
-        onChange={(next) => onChange({ ...value, preferences: next })}
+        onChange={pick}
         testId={`${testId}-preferences`}
         className="gap-1.25"
         trailing={
-          adding ? (
-            <input
-              ref={focusOnMount}
-              value={typed}
-              maxLength={CONTACT_PREFERENCE_MAX}
-              onChange={(event) => setTyped(event.target.value)}
-              onKeyDown={onKeyDown}
-              onBlur={commit}
-              placeholder={t(K.customPlaceholder)}
-              aria-label={t(K.customAria)}
-              data-testid={`${testId}-custom-input`}
-              data-slot="pill"
-              className="border-foreground bg-card placeholder:text-muted-foreground h-7 w-40 rounded-full border px-2.75 text-xs outline-none"
-            />
-          ) : (
+          box.text === null ? (
             <button
               type="button"
               data-slot="pill"
-              onClick={() => onAddingChange(true)}
+              onClick={() => onBoxChange({ text: '', problem: null })}
               data-testid={`${testId}-custom`}
               className="bg-card text-foreground-soft hover:bg-muted border-disabled h-6 rounded-full border border-dashed px-2.5 text-xs font-medium whitespace-nowrap"
             >
               {t(K.custom)}
             </button>
+          ) : (
+            <input
+              ref={focusOnMount}
+              id={boxId}
+              value={box.text}
+              // No `maxLength`: the browser would cut a longer paste without a word.
+              onChange={(event) =>
+                onBoxChange({ text: event.target.value, problem: null })
+              }
+              onCompositionEnd={(event) => {
+                composedAt.current = event.timeStamp;
+              }}
+              onKeyDown={onKeyDown}
+              onBlur={onCommit}
+              placeholder={t(K.customPlaceholder)}
+              aria-label={t(K.customAria)}
+              aria-invalid={boxProblem || undefined}
+              aria-describedby={boxProblem ? errorId : undefined}
+              data-testid={`${testId}-custom-input`}
+              data-slot="pill"
+              className="border-foreground bg-card placeholder:text-muted-foreground aria-invalid:border-destructive h-7 w-40 rounded-full border px-2.75 text-xs outline-none"
+            />
           )
         }
       />
+      {problem ? (
+        <ProblemLine id={errorId} ofList={!boxProblem}>
+          {t(K.preferenceProblems[problem], preferenceLimits(problem))}
+        </ProblemLine>
+      ) : null}
     </div>
   );
 }

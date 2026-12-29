@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateValues } from '@/lib/bidi-isolate.ts';
 import { organizationBranchEdit } from '@/lib/routes/branches-builders.ts';
 import { branchListKey, fetchBranches } from '@/shared/api/app/branches-manage-api.ts';
 import type { ClinicProfile } from '@/shared/api/app/clinic-api.ts';
@@ -122,7 +123,10 @@ export function SetupLive({
               </span>
               <span className="text-muted-foreground min-w-0 truncate text-xs">
                 {saved
-                  ? t(K.branchDetails, { hours: branchHours, email: saved.email })
+                  ? t(
+                      K.branchDetails,
+                      isolateValues({ hours: branchHours, email: saved.email }),
+                    )
                   : t(K.branchHours, { hours: branchHours })}
               </span>
             </li>
