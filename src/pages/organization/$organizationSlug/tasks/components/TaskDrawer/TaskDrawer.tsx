@@ -252,10 +252,12 @@ export function TaskDrawer({
   const [note, setNote] = useState('');
   const leaveRef = useRef<((exit: () => void) => void) | null>(null);
   const [deleting, setDeleting] = useState(false);
+  /** Lets the note go at once, so the guard is off before the drawer closes. */
+  const clearNote = () => flushSync(() => setNote(''));
   /** Runs what keeps no note — a snooze — once the member agrees to lose a typed one. */
   const withoutNote = (act: () => void) =>
     leaveRef.current?.(() => {
-      flushSync(() => setNote(''));
+      clearNote();
       act();
     });
   const refreshAfterRules = useRefreshTasksAfterRules();
@@ -328,7 +330,7 @@ export function TaskDrawer({
                   now,
                   // The note is saved with the outcome: spent before the drawer goes, so it is
                   // not asked about on the way out.
-                  onRecorded: () => flushSync(() => setNote('')),
+                  onRecorded: clearNote,
                 });
               if (snoozesOnly(detail.task, outcomeId)) withoutNote(record);
               else record();
