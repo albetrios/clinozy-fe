@@ -284,6 +284,7 @@ describe('WhoSection — the person (H:2748–2755)', () => {
     expect(onSaveContact).toHaveBeenCalledExactlyOnceWith(RIYA_PATIENT, {
       name: 'Riya Patel',
       phone: '9876500001',
+      knownName: 'Riya Mehta',
     });
     expect(screen.queryByTestId(IDS.whoEdit)).not.toBeInTheDocument();
   });
@@ -314,6 +315,7 @@ describe('WhoSection — the person (H:2748–2755)', () => {
     expect(onSaveContact).toHaveBeenCalledExactlyOnceWith(who, {
       name: 'Riya Mehta Patel',
       phone: '2812345678',
+      knownName: 'Riya Mehta',
     });
   });
 

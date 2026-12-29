@@ -164,7 +164,10 @@ write.mutateAsync(vars, { onSuccess }))`.
 - **Someone else saved first** (`409 record_changed`): the cached record is marked old, and the
   toast offers "Reload". An open form is never refreshed under the person's text; closing it
   refreshes the lists. A person's contact is joined instead of started over: "Reload" keeps what was
-  typed and brings the other person's changes in (`joinContactEdits`, `use-contact-save.ts`).
+  typed and brings the other person's changes in (`joinContactEdits`, `use-contact-save.ts`). A field
+  both changed keeps what was typed here and shows the other value under it ("Someone else saved: …",
+  `fieldsChangedByBoth`), so the next save replaces it knowingly. The booking form's name edit reads
+  the contact as it saves: a newer name is shown first, and the next Save goes ahead.
 - **A question before a save** ("Is this right?" on an expiry already past) is `useDrawerSave`'s
   `ask`: it runs after the form's checks, a toast's Retry passes it too, and nothing is sent until
   the answer calls `go`.

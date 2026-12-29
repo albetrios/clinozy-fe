@@ -1267,7 +1267,7 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
   });
 
   describe('the contact’s name, saved from the booking', () => {
-    const editPerson = async (
+    const typePerson = async (
       user: ReturnType<typeof setUser>,
       edit: { name?: string; mobile?: string },
     ) => {
@@ -1283,6 +1283,13 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
         await user.clear(within(panel).getByTestId(id));
         await user.type(within(panel).getByTestId(id), typed);
       }
+      return panel;
+    };
+    const editPerson = async (
+      user: ReturnType<typeof setUser>,
+      edit: Parameters<typeof typePerson>[1],
+    ) => {
+      const panel = await typePerson(user, edit);
       await user.click(within(panel).getByTestId(IDS.whoEditSave));
       await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
       return vi.mocked(updateContact).mock.calls[0]?.[0].fields;
@@ -1309,16 +1316,60 @@ describe('AppointmentForm — Edit (KICKOFF §6.4)', () => {
       });
     });
 
-    it('is the one typed here over a colleague’s', async () => {
+    it('typed here over a colleague’s newer one, asks first: the next Save goes ahead', async () => {
+      const user = setUser();
       savedMeanwhile('Ria', 'Mehta');
+      const panel = await typePerson(user, { name: 'Riya Patel' });
+      const name = () => within(panel).getByTestId(IDS.whoEditName);
+      const save = () => user.click(within(panel).getByTestId(IDS.whoEditSave));
+      await save();
+      await waitFor(() =>
+        expect(name()).toHaveAccessibleDescription(
+          `Someone else saved: ${fsi('Ria Mehta')}`,
+        ),
+      );
+      expect(name()).toHaveValue('Riya Patel');
+      expect(name()).toBeValid();
+      expect(updateContact).not.toHaveBeenCalled();
+
+      // They changed it again meanwhile: it is said again.
+      savedMeanwhile('Riah', 'Mehta');
+      await save();
+      await waitFor(() =>
+        expect(name()).toHaveAccessibleDescription(
+          `Someone else saved: ${fsi('Riah Mehta')}`,
+        ),
+      );
+      expect(updateContact).not.toHaveBeenCalled();
+
+      await save();
+      await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+      expect(vi.mocked(updateContact).mock.calls[0]?.[0].fields).toMatchObject({
+        firstName: 'Riya',
+        lastName: 'Patel',
+      });
+      await waitFor(() => expect(within(panel).queryByTestId(IDS.whoEdit)).toBeNull());
+    });
+
+    it('asks nothing when both typed the same name', async () => {
+      savedMeanwhile('Riya', 'Patel');
       const fields = await editPerson(setUser(), { name: 'Riya Patel' });
       expect(fields).toMatchObject({ firstName: 'Riya', lastName: 'Patel' });
     });
 
     it('keeps a first name of two words when only the last name is corrected', async () => {
       savedMeanwhile('Mary Ann', 'Smith');
-      const fields = await editPerson(setUser(), { name: 'Mary Ann Patel' });
-      expect(fields).toMatchObject({ firstName: 'Mary Ann', lastName: 'Patel' });
+      const user = setUser();
+      const panel = await typePerson(user, { name: 'Mary Ann Patel' });
+      const save = within(panel).getByTestId(IDS.whoEditSave);
+      await user.click(save);
+      await within(panel).findByText(/Someone else saved/);
+      await user.click(save);
+      await waitFor(() => expect(updateContact).toHaveBeenCalledOnce());
+      expect(vi.mocked(updateContact).mock.calls[0]?.[0].fields).toMatchObject({
+        firstName: 'Mary Ann',
+        lastName: 'Patel',
+      });
     });
   });
 

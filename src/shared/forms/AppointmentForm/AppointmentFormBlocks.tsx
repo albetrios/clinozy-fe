@@ -57,7 +57,7 @@ import { AppointmentStep } from './AppointmentStep.tsx';
 import { DateTimeStep } from './DateTimeStep.tsx';
 import type { AppointmentFormState } from './use-appointment-form-state.ts';
 import { VisitStatusSection } from './VisitStatusSection.tsx';
-import { type WhoEdit, WhoSection } from './WhoSection.tsx';
+import { type WhoEdit, type WhoNameChanged, WhoSection } from './WhoSection.tsx';
 
 const K = APPOINTMENT_FORM_KEYS;
 const IDS = APPOINTMENT_FORM_TEST_IDS;
@@ -103,11 +103,14 @@ function useWhoActions(state: AppointmentFormState) {
 
   const pickWho = (next: WhoDraft | null) => change({ kind: 'who', who: next });
 
-  const saveContact = async (who: WhoDraft, edit: WhoEdit) => {
+  const saveContact = async (
+    who: WhoDraft,
+    edit: WhoEdit,
+  ): Promise<WhoNameChanged | undefined> => {
     if (who.kind === 'new' || !who.contactId) {
       change({ kind: 'who', who: { ...who, name: edit.name } });
       if (edit.phone) change({ kind: 'newPhone', digits: edit.phone });
-      return;
+      return undefined;
     }
     const contactId = who.contactId;
     const contact = await readBeforeSaving(queryClient, {
@@ -119,6 +122,11 @@ function useWhoActions(state: AppointmentFormState) {
       notifyError(error);
       throw error;
     });
+    const named = edit.name !== edit.knownName;
+    // Someone else gave them another name since: it is shown before the typed one replaces it.
+    if (named && contact.name !== edit.knownName && contact.name !== edit.name) {
+      return { savedName: contact.name };
+    }
     const value = contactValueOf(contact);
     const [primary, ...others] = value.phones;
     // Only a number typed here replaces the main one: left alone, it goes back as just read —
@@ -128,8 +136,7 @@ function useWhoActions(state: AppointmentFormState) {
         ? [{ digits: edit.phone, whatsapp: primary?.whatsapp ?? true }, ...others]
         : value.phones;
     // The name too: untouched, it goes back as just read; typed here, it is the desk's.
-    const { firstName, lastName } =
-      edit.name === who.name.trim() ? value : splitTypedName(edit.name, value);
+    const { firstName, lastName } = named ? splitTypedName(edit.name, value) : value;
     const saved = await updateContact.mutateAsync({
       contact,
       fields: contactFieldsOf({ ...value, firstName, lastName, phones }),
@@ -138,6 +145,7 @@ function useWhoActions(state: AppointmentFormState) {
       kind: 'who',
       who: { ...who, name: saved.name, phone: saved.primaryPhone },
     });
+    return undefined;
   };
 
   return { pickWho, saveContact };
