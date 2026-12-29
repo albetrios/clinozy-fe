@@ -16,7 +16,12 @@ vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchAllMedicines: vi.fn(),
 }));
+vi.mock('../shared/medical-records-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  receivePurchaseOrder: vi.fn(),
+}));
 import { fetchAllMedicines } from '@/shared/api/app/medicines-api.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import {
   manufacturerRow,
@@ -40,12 +45,29 @@ import {
   listPurchaseOrders,
   medicalListSummary,
 } from '../shared/medical-api.ts';
+import type { PurchaseOrderRow } from '../shared/medical-contracts.ts';
+import { receivePurchaseOrder } from '../shared/medical-records-api.ts';
 import { PurchasesPage } from './PurchasesPage.tsx';
 
 // The footer (its count) shows from `md`; a phone hides it.
 vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
   useViewportTier: () => 'desktop',
   readViewportTier: () => 'desktop',
+}));
+
+const { notifyMock } = vi.hoisted(() => ({
+  notifyMock: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+    undo: vi.fn(),
+    dismiss: vi.fn(),
+  },
+}));
+vi.mock('@/shared/notify/index.ts', () => ({
+  notify: notifyMock,
+  TOAST_DURATION_MS: { default: 5200, error: 9000, undo: 10_000 },
 }));
 
 const ROOM = '/organization/acme/medical/purchases';
@@ -231,5 +253,131 @@ describe('PurchasesPage', () => {
       screen.queryByTestId('medical-purchases-row-action-receive'),
     ).not.toBeInTheDocument();
     expect(screen.getAllByTestId('medical-purchases-row-action-view')).toHaveLength(2);
+  });
+});
+
+/** A read or a receive the API refuses. */
+const refusal = (status: number, reason: string) =>
+  new HttpError(reason, status, '/app/medical-purchase-orders', 'POST', {
+    error: { reason, detail: `Refused: ${reason}` },
+  });
+
+describe('PurchasesPage — a receive refused (MS9)', () => {
+  const DRAWER = 'receive-goods-drawer';
+  const RECEIVE = `${ROOM}/${ORDERED_ID}/receive`;
+  /** #430 after a colleague's save. */
+  const CHANGED = purchaseOrderRow({
+    ...ORDERED,
+    note: 'Changed by Nisha',
+    updatedAt: '2026-10-09T09:00:00.000Z',
+  });
+
+  /** The order as each later read answers it. */
+  const readsAs = (order: PurchaseOrderRow) =>
+    vi.mocked(fetchPurchaseOrder).mockResolvedValue(order);
+
+  const pressReload = () => {
+    const call = notifyMock.error.mock.calls.find(
+      ([, options]) => options?.action?.label === 'Reload',
+    );
+    if (!call) throw new Error('no Reload was offered');
+    call[1].action.onClick();
+  };
+
+  /** Receive goods opened on #430, a batch and expiry typed, its save about to be refused. */
+  async function typeAndSave(error: HttpError, beforeSave: () => void) {
+    const user = setup();
+    vi.mocked(receivePurchaseOrder).mockRejectedValueOnce(error);
+    const { router } = renderPurchases(RECEIVE);
+    await user.type(await screen.findByTestId(`${DRAWER}-lines-batch`), 'AZ900');
+    await user.type(screen.getByTestId(`${DRAWER}-lines-expiry`), '12/27');
+    beforeSave();
+    await user.click(screen.getByTestId(`${DRAWER}-save`));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    return { user, router };
+  }
+
+  it('reads the order again behind the open form, which waits for Reload', async () => {
+    const { router } = await typeAndSave(refusal(409, 'record_changed'), () =>
+      readsAs(CHANGED),
+    );
+    await waitFor(() => expect(fetchPurchaseOrder).toHaveBeenCalledTimes(2));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(screen.getByTestId(`${DRAWER}-note`)).toHaveValue('');
+    expect(screen.getByTestId(`${DRAWER}-lines-batch`)).toHaveValue('AZ900');
+    pressReload();
+    await waitFor(() =>
+      expect(screen.getByTestId(`${DRAWER}-note`)).toHaveValue('Changed by Nisha'),
+    );
+    expect(screen.getByTestId(`${DRAWER}-lines-batch`)).toHaveValue('AZ900');
+    expect(router.state.location.pathname).toBe(RECEIVE);
+  });
+
+  it('closed without Reload, it opens again on the current order — even while that is still read', async () => {
+    let answer: ((order: PurchaseOrderRow) => void) | undefined;
+    const { user, router } = await typeAndSave(refusal(409, 'record_changed'), () =>
+      vi.mocked(fetchPurchaseOrder).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      ),
+    );
+    await user.click(screen.getByTestId(`${DRAWER}-close`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(ROOM));
+    await user.click(await screen.findByTestId('medical-purchases-row-action-receive'));
+    expect(await screen.findByTestId(`${DRAWER}-skeleton`)).toBeInTheDocument();
+    answer?.(CHANGED);
+    expect(await screen.findByTestId(`${DRAWER}-note`)).toHaveValue('Changed by Nisha');
+  });
+
+  it('an order already received shows its view, after the refusal', async () => {
+    const received = purchaseOrderRow({
+      ...ORDERED,
+      stage: 'received',
+      apiStage: 'received',
+    });
+    const { router } = await typeAndSave(refusal(409, 'transition_not_allowed'), () =>
+      readsAs(received),
+    );
+    expect(await screen.findByTestId('purchase-order-view-drawer')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`${ROOM}/${ORDERED_ID}`);
+    expect(notifyMock.error).toHaveBeenCalledWith(
+      expect.stringContaining('status changed meanwhile'),
+    );
+  });
+
+  it('a cancelled order goes back to the list, "not found", after the refusal', async () => {
+    const { router } = await typeAndSave(refusal(404, 'not_found'), () =>
+      vi.mocked(fetchPurchaseOrder).mockRejectedValue(refusal(404, 'not_found')),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe(ROOM));
+    expect(screen.queryByTestId(DRAWER)).not.toBeInTheDocument();
+    expect(notifyMock.info).toHaveBeenCalledWith(
+      expect.stringContaining('Purchase order not found'),
+    );
+  });
+
+  it('Reload onto an order received since shows its view', async () => {
+    const { router } = await typeAndSave(refusal(409, 'record_changed'), () =>
+      readsAs(CHANGED),
+    );
+    await waitFor(() => expect(fetchPurchaseOrder).toHaveBeenCalledTimes(2));
+    readsAs(purchaseOrderRow({ ...CHANGED, stage: 'received', apiStage: 'received' }));
+    pressReload();
+    expect(await screen.findByTestId('purchase-order-view-drawer')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`${ROOM}/${ORDERED_ID}`);
+  });
+
+  it('Reload onto an order cancelled since goes back to the list, said once', async () => {
+    const { router } = await typeAndSave(refusal(409, 'record_changed'), () =>
+      readsAs(CHANGED),
+    );
+    await waitFor(() => expect(fetchPurchaseOrder).toHaveBeenCalledTimes(2));
+    vi.mocked(fetchPurchaseOrder).mockRejectedValue(refusal(404, 'not_found'));
+    pressReload();
+    await waitFor(() => expect(router.state.location.pathname).toBe(ROOM));
+    expect(notifyMock.info).toHaveBeenCalledTimes(1);
+    expect(notifyMock.error).toHaveBeenCalledTimes(1);
   });
 });
