@@ -16,15 +16,18 @@ export function InvisibleTurnstileLazy(): ReactElement | null {
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is a re-run trigger, not a read
   useEffect(() => {
     let cancelled = false;
-    import('./InvisibleTurnstile.tsx')
-      .then(({ InvisibleTurnstile }) => {
+    const tryAgain = () => setAttempt((count) => count + 1);
+    async function load() {
+      try {
+        const { InvisibleTurnstile } = await import('./InvisibleTurnstile.tsx');
         if (!cancelled) setWidget(() => InvisibleTurnstile);
-      })
-      .catch(() => {
+      } catch {
         if (cancelled) return;
-        setTurnstileResetHandler(() => setAttempt((count) => count + 1));
+        setTurnstileResetHandler(tryAgain);
         setTurnstileFailed(true);
-      });
+      }
+    }
+    void load();
     return () => {
       cancelled = true;
     };
