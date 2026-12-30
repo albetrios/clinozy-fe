@@ -446,6 +446,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Ajoutez un médicament",
       "saved": "Ordonnance enregistrée",
+      "notSaved": "Ordonnance non enregistrée",
       "savedNumber": "Ordonnance {{number}} enregistrée",
       "approve": "Enregistrer et valider",
       "approvedNumber": "Ordonnance {{number}} validée"

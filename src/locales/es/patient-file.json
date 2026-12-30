@@ -446,6 +446,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Añade un medicamento",
       "saved": "Receta guardada",
+      "notSaved": "Receta no guardada",
       "savedNumber": "Receta {{number}} guardada",
       "approve": "Guardar y aprobar",
       "approvedNumber": "Receta {{number}} aprobada"

@@ -488,6 +488,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "أضِف دواءً",
       "saved": "حُفظت الوصفة",
+      "notSaved": "لم تُحفظ الوصفة",
       "savedNumber": "حُفظت الوصفة {{number}}",
       "approve": "حفظ واعتماد",
       "approvedNumber": "اعتُمدت الوصفة {{number}}"

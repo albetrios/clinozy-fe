@@ -432,6 +432,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Add a medicine",
       "saved": "Prescription saved",
+      "notSaved": "Prescription not saved",
       "savedNumber": "Prescription {{number}} saved",
       "approve": "Save & approve",
       "approvedNumber": "Prescription {{number}} approved"

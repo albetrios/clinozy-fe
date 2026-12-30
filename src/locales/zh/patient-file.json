@@ -418,6 +418,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "请添加药物",
       "saved": "处方已保存",
+      "notSaved": "处方未保存",
       "savedNumber": "处方 {{number}} 已保存",
       "approve": "保存并批准",
       "approvedNumber": "处方 {{number}} 已批准"

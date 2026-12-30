@@ -208,7 +208,11 @@ export function useRxAllergies(patient: PatientRecord): RxAllergies {
       allergies: current().allergies,
       isUnsaved: isUnsaved(live()),
       hasDraft: holdsText(live()),
-      isComposing: live().isComposing,
+      // An input method may never say it ended: without the focus, or its box, it has
+      isComposing:
+        live().isComposing &&
+        boxRef.current !== null &&
+        document.activeElement === boxRef.current,
     }),
     boxRef,
     saveTyped,

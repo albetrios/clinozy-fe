@@ -1575,6 +1575,7 @@ describe('the prescription composer (feat-prescription-composer)', () => {
       async (begun) => {
         const { user } = await openWithAmoxycillin();
         const compose = () => {
+          act(() => box().focus());
           fireEvent.compositionStart(box());
           fireEvent.input(box(), { target: { value: 'ペニ' }, isComposing: true });
         };
@@ -1607,7 +1608,31 @@ describe('the prescription composer (feat-prescription-composer)', () => {
       await answer();
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+      expect(notifyMock.error).toHaveBeenCalledExactlyOnceWith('Prescription not saved', {
+        id: 'rx-allergy-held',
+      });
     });
+
+    it.each(['folded away', 'left'])(
+      'takes the text as typed once the box it was composed in is %s',
+      async (how) => {
+        viewport.tier = 'tablet';
+        const { user, drawer } = await openWithAmoxycillin();
+        const toggle = within(drawer).getByTestId('rx-sidekick-toggle');
+        await user.click(toggle);
+        act(() => box().focus());
+        fireEvent.compositionStart(box());
+        fireEvent.input(box(), { target: { value: 'Latex' }, isComposing: true });
+        // No compositionEnd: some input methods never send it here
+        if (how === 'left') act(() => box().blur());
+        else fireEvent.click(toggle);
+        fireEvent.click(save());
+        await waitFor(() => expect(updateAllergies).toHaveBeenCalledTimes(1));
+        expect(updateAllergies.mock.lastCall?.[0]).toMatchObject({
+          allergies: { items: ['Latex'] },
+        });
+      },
+    );
 
     it('takes no allergy once the prescription is on its way', async () => {
       const { user } = await openWithAmoxycillin();

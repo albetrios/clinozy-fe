@@ -180,6 +180,8 @@ export const RX_KEYS = {
     summary: 'rx.save.summary',
     noMedicine: 'rx.save.noMedicine',
     saved: 'rx.save.saved',
+    /** A save whose drawer was gone before it was sent. */
+    notSaved: 'rx.save.notSaved',
     savedNumber: 'rx.save.savedNumber',
     /** "Prescription #500 approved". */
     approvedNumber: 'rx.save.approvedNumber',

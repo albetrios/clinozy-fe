@@ -432,6 +432,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Fügen Sie ein Medikament hinzu",
       "saved": "Rezept gespeichert",
+      "notSaved": "Rezept nicht gespeichert",
       "savedNumber": "Rezept {{number}} gespeichert",
       "approve": "Speichern & freigeben",
       "approvedNumber": "Rezept {{number}} freigegeben"
