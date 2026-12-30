@@ -38,6 +38,8 @@ export interface TeamCardData {
   name: string;
   /** Defaults to the name's initials (`User.initials` when there is one). */
   initials?: string;
+  /** Their photo — a short-lived signed link; their initials show without one. */
+  avatarUrl?: string | null;
   /** The member's own tone (`User.tone`). */
   tone: Tone;
   /** Their role(s), as shown ("Doctor", "Front desk · Admin"); empty when not known. */
@@ -107,6 +109,7 @@ function TeamHeader({ data, kind }: { data: TeamCardData; kind?: TeamCardKind })
         size="card"
         initials={data.initials ?? personInitials(data.name)}
         tone={data.tone}
+        src={data.avatarUrl}
         presence={presenceOf(data.online)}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 leading-[1.3]">

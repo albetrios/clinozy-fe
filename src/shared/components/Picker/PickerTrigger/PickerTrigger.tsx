@@ -126,7 +126,12 @@ function PickerChip<T>({ option }: { option: PickerOption<T> }) {
         data-slot="pill"
         className="bg-background text-foreground text-detail inline-flex h-7 max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-full border ps-0.75 pe-2.5 font-medium whitespace-nowrap"
       >
-        <PersonAvatar initials={leading.initials} tone={tone} size="chip" />
+        <PersonAvatar
+          initials={leading.initials}
+          tone={tone}
+          size="chip"
+          src={leading.avatarUrl}
+        />
         <span dir="auto" className="truncate">
           {option.label}
         </span>

@@ -40,8 +40,10 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
 import {
+  isPaymentReceivedRefusal,
   useBillingPlans,
   useCancelSubscription,
+  useDropUnpaidPlan,
   useResumeSubscription,
   useSelectBillingPlan,
   useSubscription,
@@ -148,6 +150,35 @@ describe('useSelectBillingPlan', () => {
     expect(notifySuccess.mock.calls[0]?.[0]).toBe('Switched to the Pro plan');
   });
 
+  const CHOICE = { planId: 'pln_pro', planName: 'Pro', billingCycle: 'yearly' } as const;
+
+  it('replaces a plan not paid yet on the picked cycle, and does not say it is on', async () => {
+    getActiveSubscription.mockResolvedValue({ id: 'sub_1', status: 'incomplete' });
+    changeSubscriptionPlan.mockResolvedValue({ id: 'sub_2', status: 'incomplete' });
+    const { result } = renderHook(() => useSelectBillingPlan(), { wrapper });
+    result.current.mutate({ ...CHOICE, nothingPaid: true });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(changeSubscriptionPlan).toHaveBeenCalledWith({
+      subscriptionId: 'sub_1',
+      planId: 'pln_pro',
+      billingCycle: 'yearly',
+      onlyIfUnpaid: true,
+    });
+    expect(notifySuccess.mock.calls[0]?.[0]).toBe(
+      'Pro chosen. Confirm the payment to start it.',
+    );
+  });
+
+  it('sends nothing when the plan seen as unpaid turns out to be paid', async () => {
+    getActiveSubscription.mockResolvedValue({ id: 'sub_1', status: 'active' });
+    const { result } = renderHook(() => useSelectBillingPlan(), { wrapper });
+    const refused = result.current.mutateAsync({ ...CHOICE, nothingPaid: true });
+
+    await expect(refused).rejects.toSatisfy(isPaymentReceivedRefusal);
+    expect(changeSubscriptionPlan).not.toHaveBeenCalled();
+  });
+
   it('refreshes everything the plan decides — me/context too, for the read-only notice', async () => {
     useOrganizationStore.setState({ organizationId: 'org_1' });
     const client = new QueryClient();
@@ -172,7 +203,7 @@ describe('useSelectBillingPlan', () => {
     });
   });
 
-  it('surfaces the error when the plan change fails', async () => {
+  it('claims nothing when the plan change fails', async () => {
     getActiveSubscription.mockResolvedValue({ id: 'sub_1', planId: 'pln_free' });
     changeSubscriptionPlan.mockRejectedValue(new Error('declined'));
     const { result } = renderHook(() => useSelectBillingPlan(), { wrapper });
@@ -184,8 +215,40 @@ describe('useSelectBillingPlan', () => {
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(notifyError).toHaveBeenCalledTimes(1);
+    // The screen words it (AccountBillingPanel), after reading the plan again.
     expect(notifySuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe('useDropUnpaidPlan', () => {
+  const DROP = { subscriptionId: 'sub_1', planName: 'Pro' };
+
+  it('drops the plan nobody paid, once for a double press', async () => {
+    getActiveSubscription.mockResolvedValue({ id: 'sub_1', status: 'incomplete' });
+    cancelSubscription.mockResolvedValue({ id: 'sub_1', status: 'canceled' });
+    const { result } = renderHook(() => useDropUnpaidPlan(), { wrapper });
+    await Promise.all([
+      result.current.mutateAsync(DROP),
+      result.current.mutateAsync(DROP),
+    ]);
+
+    expect(cancelSubscription).toHaveBeenCalledExactlyOnceWith('sub_1', {
+      onlyIfUnpaid: true,
+    });
+    expect(notifySuccess).toHaveBeenCalledExactlyOnceWith(
+      'The unpaid Pro plan was dropped. Nothing was charged.',
+      expect.anything(),
+    );
+  });
+
+  it('never ends a plan that got paid meanwhile', async () => {
+    getActiveSubscription.mockResolvedValue({ id: 'sub_1', status: 'active' });
+    const { result } = renderHook(() => useDropUnpaidPlan(), { wrapper });
+
+    await expect(result.current.mutateAsync(DROP)).rejects.toSatisfy(
+      isPaymentReceivedRefusal,
+    );
+    expect(cancelSubscription).not.toHaveBeenCalled();
   });
 });
 

@@ -3,6 +3,9 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { teamDirectoryQueryKey } from '@/shared/api/app/directory-api.ts';
+import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
 import { useRemoveUserAvatar, useUploadUserAvatar } from './useUserAvatar.ts';
@@ -73,6 +76,24 @@ describe('useUploadUserAvatar', () => {
 });
 
 describe('useRemoveUserAvatar', () => {
+  // The user is on the clinic's team too: its lists would keep the old photo (bug 32).
+  it('reads the clinic’s team lists again', async () => {
+    useOrganizationStore.setState({ organizationId: 'org_a' });
+    removeUserAvatar.mockResolvedValue(undefined);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    const { result } = renderHook(() => useRemoveUserAvatar(), { wrapper });
+    result.current.mutate();
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    for (const queryKey of [
+      teamDirectoryQueryKey('org_a'),
+      orgQueryKeys.members('org_a'),
+    ]) {
+      expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey }));
+    }
+  });
+
   it('calls the delete route', async () => {
     removeUserAvatar.mockResolvedValue(undefined);
 

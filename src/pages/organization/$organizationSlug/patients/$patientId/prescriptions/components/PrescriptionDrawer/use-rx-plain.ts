@@ -24,7 +24,7 @@ export function useRxPlainWords(): (line: RxFormLine) => RxPlainWords {
   const { t } = useTranslation(RX_NS);
   const labels = useRxLabels();
   return (line) => {
-    const plain = rxPlainLine(line, labels.dayWords);
+    const plain = rxPlainLine(line);
     const doses =
       plain.doses === 'sos'
         ? t(K.plain.sos)

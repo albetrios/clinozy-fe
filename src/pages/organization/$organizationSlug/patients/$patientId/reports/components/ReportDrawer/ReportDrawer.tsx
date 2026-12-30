@@ -3,11 +3,13 @@ import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
+import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { localDateOf } from '@/shared/api/app/app-time.ts';
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
+import { useRightLostNotice } from '@/shared/hooks/useRightLostNotice/index.ts';
 
 import {
   REPORT_KEYS,
@@ -32,6 +34,8 @@ export interface ReportDrawerProps {
   patientName: string;
   /** Today's civil date — the Date's default and its latest pick. */
   today: string;
+  /** The member lost the right to upload with the drawer open: it says so, and saves nothing. */
+  readOnly?: boolean;
   onClose: () => void;
 }
 
@@ -48,8 +52,11 @@ export function ReportDrawer({
   patientId,
   patientName,
   today,
+  readOnly = false,
   onClose,
 }: ReportDrawerProps) {
+  const { t: tErrors } = useTranslation(ERRORS_NS);
+  useRightLostNotice(!readOnly, tErrors(ERRORS_KEYS.route.rightLost));
   const { t } = useTranslation(REPORT_NS);
   const { formatDate } = useLocaleFormat();
   const form = useForm<ReportFormValues>({ defaultValues: newReportForm(today) });
@@ -86,13 +93,15 @@ export function ReportDrawer({
         },
         { kind: 'value', label: t(K.name), value: name || undefined },
       ],
-      content: <ReportTypeNameFields form={form} values={values} />,
+      content: <ReportTypeNameFields form={form} values={values} readOnly={readOnly} />,
     },
     {
       id: 'details',
       title: t(K.steps.details),
       peek: [{ kind: 'value', label: t(K.date), value: date }],
-      content: <ReportDateFields form={form} values={values} today={today} />,
+      content: (
+        <ReportDateFields form={form} values={values} readOnly={readOnly} today={today} />
+      ),
     },
     {
       id: 'notes',
@@ -106,7 +115,7 @@ export function ReportDrawer({
         },
         { kind: 'value', label: t(K.upload.note), value: note || undefined },
       ],
-      content: <ReportNotesFields form={form} values={values} />,
+      content: <ReportNotesFields form={form} values={values} readOnly={readOnly} />,
     },
   ];
 
@@ -126,6 +135,7 @@ export function ReportDrawer({
       saveLabel={t(K.upload.save)}
       onSave={() => void save()}
       saveState={saveState}
+      readOnly={readOnly}
       dirty={isDirty}
       testId={REPORT_TEST_IDS.drawer}
     />

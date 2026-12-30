@@ -33,6 +33,7 @@ import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useEditingRecord } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
+import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 import { usePatient } from '@/shared/hooks/usePatients/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
@@ -579,7 +580,8 @@ export function ReceivePaymentDrawer(props: ReceivePaymentDrawerProps) {
   const prefilled = useOpenInvoices(prefill?.patient ?? null);
   const waitingForPrefill =
     Boolean(prefill?.patient) && (prefilledPatient.isPending || !prefilled.isFetched);
-  if (isPending || waitingForPrefill) return null;
+  const opened = useOpenedOnce(!(isPending || waitingForPrefill), session);
+  if (!opened) return null;
 
   const start: SessionStart =
     props.mode === 'edit'

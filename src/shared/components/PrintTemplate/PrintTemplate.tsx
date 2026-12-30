@@ -181,7 +181,8 @@ export function PrintField({
 
 /**
  * The footer: the thank-you line, the branch phone and its GSTIN — from the
- * organization and the branch, never the design's sample clinic (H:453,
+ * organization and the branch, never the design's sample clinic; a branch without a number has no
+ * such line (H:453,
  * H:510–511). The thank-you follows the clinic's first specialty; a Medical
  * sheet thanks for "medicine needs". A purchase order goes to a supplier, not
  * a patient: its first line names the clinic it is from.
@@ -212,9 +213,11 @@ export function PrintFooter({
       )}
     >
       <p className={style.thanks}>{t(thanksKey, { clinic: organization.name })}</p>
-      <p className="text-muted-foreground leading-[3.9mm]">
-        {t(PRINT_TEMPLATE_KEYS.contact, { phone: formatAppPhone(branch.phone) })}
-      </p>
+      {branch.phone.trim() ? (
+        <p className="text-muted-foreground leading-[3.9mm]">
+          {t(PRINT_TEMPLATE_KEYS.contact, { phone: formatAppPhone(branch.phone) })}
+        </p>
+      ) : null}
       {branch.gstNumber ? (
         <p className="text-muted-foreground leading-[3.9mm]">
           {t(PRINT_TEMPLATE_KEYS.gstin, { gstin: branch.gstNumber })}

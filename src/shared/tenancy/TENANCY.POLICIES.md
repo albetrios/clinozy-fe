@@ -49,8 +49,8 @@ widening access in the UI.
 
 **Must:** a 403 whose `error.reason` questions the caller's access to the active clinic
 (`missing_permission`, `not_a_member`) makes the tab read me/context and the membership list
-again; when the access changed, that clinic's cached queries are dropped and the guards run
-again.
+again; when the access changed, the guards run again: an ended membership drops all of that
+clinic's cached queries, a changed role follows the policy below.
 **Because:** a role downgraded or a membership ended elsewhere otherwise leaves the old
 permission set and the old role's cache (patient files) on screen for the stale time.
 **Enforced by:** `organization-access.ts` (`startOrganizationAccessFollow`, started in
@@ -60,11 +60,17 @@ permission set and the old role's cache (patient files) on screen for the stale 
 
 **Must:** every fresh me/context for the active clinic is compared with the permissions the store
 holds; when they differ (and no switch is running) the store takes them and the guards run again.
-That clinic's cached queries are dropped when a permission was lost, and read again behind what is
-shown when some were only gained. A visible tab reads me/context each minute and when it is shown
+What is on screen is read again behind it either way, so an open form keeps what was typed. When a
+permission was lost, that clinic's cached queries nobody shows are dropped at once, and one on
+screen keeps its data only until the server answers a request sent after the change: a refusal, any
+other failure, a gate that closed, or ten seconds without an answer takes the data away
+(`rereadOrganizationQueries`). A host never closes an open form for data that went: it keeps what
+the form opened on (`useOpenedOnce`, `useKeptRecord`) until the server refuses that record. A visible tab reads me/context each minute and when it is shown
 again.
-**Because:** a promotion brings no 403, so the page kept the old role's menu until a reload.
-**Enforced by:** `organization-access.ts` (`startOrganizationAccessFollow`) and its tests.
+**Because:** a promotion brings no 403, so the page kept the old role's menu until a reload; and dropping every query on a loss closed the open
+form, with everything typed in it (bug 45).
+**Enforced by:** `organization-access.ts` (`startOrganizationAccessFollow`),
+`organization-queries.ts` (`rereadOrganizationQueries`) and their tests.
 
 ## `switchToPersonal` gates on `personalOrganizationId`, not the flag
 

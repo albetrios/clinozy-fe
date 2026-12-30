@@ -14,6 +14,7 @@ import {
   civilYearsBetween,
   clockMinutes,
   clockOfMinutes,
+  exportedMoment,
   localDateOf,
   workingDaysPattern,
 } from './app-time.ts';
@@ -170,5 +171,14 @@ describe('workingDaysPattern (usRange, H:3608)', () => {
 
   it('reads no days as none', () => {
     expect(workingDaysPattern([])).toEqual({ kind: 'none' });
+  });
+});
+
+describe('exportedMoment', () => {
+  it('writes the clinic’s day and time, midnight and all, and nothing without one', () => {
+    expect(exportedMoment('2026-12-29T13:00:00.000Z')).toBe('2026-12-29 18:30');
+    // The clinic's midnight is still the day before in UTC.
+    expect(exportedMoment('2026-12-31T18:30:00.000Z')).toBe('2027-01-01 00:00');
+    expect(exportedMoment(null)).toBeNull();
   });
 });

@@ -128,6 +128,11 @@ otherwise silently refresh back into; and the request goes out with
 a revoke actually observed to succeed — usually the next boot's, since the
 response rarely arrives before the page is gone.
 
+The one thing it does wait for, three seconds at most, is what the person already did: a confirmed
+removal still behind its Undo (`unsentWork.sendHeld`), and queued writes such as a role's ticks or a
+message on its way (`unsentWork.settle`). They go out while the session can still carry them. With
+none, nothing waits.
+
 **A revoke that cannot reach the server is finished at the next boot.** The
 commonest moment for an idle sign-out is a laptop waking past its deadline with
 Wi-Fi not back yet. `logout()` then records a `clinozy:logout-pending` flag (a

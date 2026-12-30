@@ -88,7 +88,7 @@ describe('AppointmentCardContent (appointments.md:149–163)', () => {
     expect(card).toHaveTextContent('Riya Mehta');
     expect(card).toHaveTextContent('#2861');
     expect(card).toHaveTextContent('Confirmed');
-    expect(withoutBidiMarks(card.textContent)).toMatch(/Tomorrow · 10:30 AM · 20 min/);
+    expect(withoutBidiMarks(card.textContent)).toMatch(/Tomorrow · 10:30 am · 20 min/);
     expect(card).toHaveTextContent('Nisha S.');
     expect(card).toHaveTextContent('Reminder sent');
   });
@@ -98,7 +98,7 @@ describe('AppointmentCardContent (appointments.md:149–163)', () => {
       booking({ moveCount: 1, rescheduledFrom: appInstant('2026-10-02', '16:30') }),
     );
     expect(withoutBidiMarks((await screen.findByTestId('card')).textContent)).toMatch(
-      /Moved from .+ 4:30\sPM/,
+      /Moved from .+ 4:30\spm/,
     );
     moved.unmount();
     renderCard(booking());
@@ -120,7 +120,7 @@ describe('AppointmentCardContent (appointments.md:149–163)', () => {
     expect(within(card).getByText('#2861')).toHaveAttribute('dir', 'ltr');
     expect(within(card).getByText('Nisha S.')).toHaveAttribute('dir', 'auto');
     // The day and the time are tokens inside the translated line.
-    expect(card).toHaveTextContent(`${fsi('Tomorrow')} · ${fsi('10:30 AM')} · 20 min`);
+    expect(card).toHaveTextContent(`${fsi('Tomorrow')} · ${fsi('10:30 am')} · 20 min`);
     expect(card).toHaveTextContent('Riya S.+91 98250 44120#2861');
   });
 

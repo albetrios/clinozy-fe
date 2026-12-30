@@ -49,9 +49,9 @@ import {
   namedRxLines,
   RX_NOTES,
   rxFieldsOf,
-  rxFormLineOf,
   rxFormOf,
   type RxFormValues,
+  rxRepeatedLineOf,
 } from './rx-form.ts';
 import {
   RxMedicinesField,
@@ -61,7 +61,6 @@ import {
 import { RxNotesFields, RxPrescriptionFields } from './rx-steps.tsx';
 import { type RxComposer, useRxComposer } from './use-rx-composer.tsx';
 import { rxSaveLabelKey, rxVisitMode, useRxDone } from './use-rx-done.tsx';
-import { useRxLabels } from './use-rx-labels.ts';
 import { useRxSave } from './use-rx-save.ts';
 
 const K = RX_KEYS;
@@ -224,7 +223,6 @@ function quickFillItems({
   last,
   kits,
   print,
-  dayWords,
   t,
 }: {
   form: UseFormReturn<RxFormValues>;
@@ -232,12 +230,10 @@ function quickFillItems({
   last: PrescriptionRecord | undefined;
   kits: readonly PrescriptionKit[];
   print: () => void;
-  /** A copied note's leading days go to the line's Days (change-prescription-writing D3). */
-  dayWords: readonly string[];
   t: TFunction;
 }): QuickFillItem[] {
   const linesOf = (lines: readonly PrescriptionItem[]) =>
-    lines.map((item) => rxFormLineOf(item, dayWords));
+    lines.map((item) => rxRepeatedLineOf(item));
   const fill = (values: Partial<RxFormValues>) =>
     resetFormInPlace(
       form,
@@ -357,7 +353,6 @@ function useRxDrawerSave({
   const { t } = useTranslation(RX_NS);
   const { atVisit, appointmentId } = rxVisitMode(visit, record);
   const printRx = useRxPrint();
-  const { daysNote } = useRxLabels();
   const { saveState, save } = useRxSave({
     form,
     prescription: record,
@@ -379,7 +374,7 @@ function useRxDrawerSave({
   });
   // The sheet as the form stands: an approved one's is its read.
   const print = () => {
-    if (record) void printRx({ ...record, ...rxFieldsOf(form.getValues(), daysNote) });
+    if (record) void printRx({ ...record, ...rxFieldsOf(form.getValues()) });
   };
   const saveLabel = t(rxSaveLabelKey({ editing: record !== null, approves, atVisit }));
   return { saveState, save, saveLabel, print };
@@ -412,7 +407,6 @@ export function PrescriptionDrawer({
   onClose,
 }: PrescriptionDrawerProps) {
   const { t } = useTranslation(RX_NS);
-  const { dayWords } = useRxLabels();
   const form = useForm<RxFormValues>({
     defaultValues: initialRxForm({
       prescription,
@@ -420,13 +414,12 @@ export function PrescriptionDrawer({
       doctorId: defaultDoctorId,
       medicines: smartNoteMedicines,
       catalog: catalog?.medicines ?? [],
-      dayWords,
     }),
   });
   const { record, reload } = useEditingRecord({
     record: prescription,
     form,
-    formOf: (read) => rxFormOf(read, dayWords),
+    formOf: rxFormOf,
     read: readPrescription,
   });
   const values = useFormValues(form);
@@ -494,7 +487,6 @@ export function PrescriptionDrawer({
           last: history[0],
           kits,
           print,
-          dayWords,
           t,
         })}
         width={1040}

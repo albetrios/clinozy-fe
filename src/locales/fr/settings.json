@@ -424,7 +424,7 @@
         "system": "Produit et système",
         "systemDescription": "Mises à jour, annonces et conseils.",
         "member": "Activité de l'équipe",
-        "memberDescription": "Arrivées, changements de rôle et invitations.",
+        "memberDescription": "Arrivées, changements de rôle, invitations et prospects qui vous sont confiés.",
         "billing": "Facturation",
         "billingDescription": "Factures, changements de forfait et renouvellements.",
         "security": "Sécurité",
@@ -492,14 +492,22 @@
         "remove": "Retirer",
         "removeTitle": "Retirer {{card}} ?",
         "removeBody": "Cette carte ne sera plus enregistrée pour cette clinique. Vous pourrez la rajouter plus tard.",
-        "removed": "{{card}} retirée"
+        "removed": "{{card}} retirée",
+        "cardEnding": "{{brand}} se terminant par {{last4}}",
+        "newCard": "La nouvelle carte",
+        "paysPlan": "{{card}} est enregistrée et paiera votre offre. Appuyez sur « Payer maintenant » pour payer tout de suite.",
+        "saved": "Votre carte est enregistrée.",
+        "savedNotDefault": "{{card}} est enregistrée, mais nous n’avons pas pu la définir pour payer votre offre.",
+        "savedPickDefault": "Votre carte est enregistrée. Appuyez sur « Définir par défaut » à côté d’elle pour payer votre offre avec."
       },
       "paymentForm": {
         "saveMethod": "Enregistrer le moyen de paiement",
         "savingMethod": "Enregistrement…",
         "confirmPayment": "Confirmer le paiement",
         "confirmingPayment": "Confirmation…",
-        "cancel": "Annuler"
+        "cancel": "Annuler",
+        "paymentNotCompleted": "Le paiement n’a pas pu être finalisé. Réessayez.",
+        "cardNotSaved": "La carte n’a pas pu être enregistrée. Réessayez."
       },
       "invoices": {
         "title": "Factures",

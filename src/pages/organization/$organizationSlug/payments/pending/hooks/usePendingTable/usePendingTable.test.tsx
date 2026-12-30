@@ -75,7 +75,7 @@ describe('usePendingTable (payments.md:45–46)', () => {
     });
     expect(fold('amount')).toBe('₹80');
     expect(fold('why')).toBe('Overpaid');
-    expect(fold('since')).toBe('Oct 10');
+    expect(fold('since')).toBe('10 Oct');
     expect(fold('state')).toMatchObject({ value: 'Open' });
     expect(fold('by')).toBeNull();
   });

@@ -2,8 +2,12 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
-import { type FormatDateMeta, formatDateValue } from '@/lib/i18n/format.ts';
-import { clockTimeOptions } from '@/lib/i18n/intl-config.ts';
+import {
+  alwaysWritesYear,
+  type FormatDateMeta,
+  formatDateValue,
+} from '@/lib/i18n/format.ts';
+import { clockTimeOptions, DEFAULT_DATE_FORMAT } from '@/lib/i18n/intl-config.ts';
 import {
   appClockTime,
   appToday,
@@ -58,8 +62,13 @@ export interface AppClock {
   time: (instant: string) => string;
   /** "4 pm" on the hour, else "12:30 pm" — a slot as a message offers it (H:5741). */
   shortTime: (instant: string) => string;
-  /** "9 Oct" — a calendar date ("9 Oct 2025" in another year). */
+  /**
+   * "9 Oct" — a calendar date ("9 Oct 2025" in another year); with a chosen date
+   * format, every date in that format.
+   */
   date: (date: string) => string;
+  /** "9 Oct" whatever date format was chosen — for a message somebody else reads. */
+  messageDate: (date: string) => string;
   /**
    * "10:40 am" — a clinic-local day and `HH:mm` as written (a booking's start,
    * a due time), in the viewer's hour cycle; no display zone moves it.
@@ -233,11 +242,15 @@ export function useAppClock({
     const civil = (date: string, options: Intl.DateTimeFormatOptions) =>
       formatDate(localDateOf(date), options, { civilDay: true });
     /** "9 Oct" — "9 Oct 2025" in another year. */
+    const shortDate = (date: string): Intl.DateTimeFormatOptions => ({
+      day: 'numeric',
+      month: 'short',
+      ...(thisYear(date) ? {} : { year: 'numeric' }),
+    });
     const dateText = (date: string) =>
       civil(date, {
-        day: 'numeric',
-        month: 'short',
-        ...(thisYear(date) ? {} : { year: 'numeric' }),
+        ...shortDate(date),
+        ...(alwaysWritesYear(prefs) ? { year: 'numeric' } : {}),
       });
     const hourCycle = clockTimeOptions(prefs.hourCycle);
     return appClockOf(
@@ -254,6 +267,13 @@ export function useAppClock({
               : hourCycle,
           ),
         date: dateText,
+        messageDate: (date) =>
+          formatDateValue(
+            localDateOf(date),
+            { ...prefs, dateFormat: DEFAULT_DATE_FORMAT },
+            shortDate(date),
+            { civilDay: true },
+          ),
         // Screen-only (lane hints, cards, due labels): one unbreakable token.
         wallTime: (date, time) =>
           keepTogether(
@@ -267,7 +287,7 @@ export function useAppClock({
         weekday: (date) => civil(date, { weekday: 'short' }),
         // The date and the time are the line's data tokens (isolated); the day
         // words keep the page's direction. The clock's own `date` stays bare —
-        // message text reads it.
+        // a cell shows it alone.
         date: (date) => isolateText(dateText(date)),
         todayTime: (time) =>
           t(APP_KEYS.clock.todayTime, { ns: APP_NS, time: isolateText(time) }),

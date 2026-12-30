@@ -219,6 +219,10 @@ describe('CommandPalette', () => {
     expect(navigateMock).toHaveBeenCalledWith(
       expect.objectContaining({ to: '.', hash: expect.stringContaining('billing') }),
     );
+    // Over the page as it is: a navigation that names no search drops the page's (bug 36).
+    const call = navigateMock.mock.lastCall?.[0] as
+      { search?: (previous: unknown) => unknown } | undefined;
+    expect(call?.search?.({ q: 'asha' })).toEqual({ q: 'asha' });
   });
 
   // Regression (F4): Organization settings has no sections on a personal workspace

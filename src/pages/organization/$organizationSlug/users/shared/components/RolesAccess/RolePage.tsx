@@ -289,6 +289,7 @@ export function RolePage(props: RolePageProps) {
                       size="chip"
                       initials={member.initials}
                       tone={member.tone}
+                      src={member.avatarUrl}
                     />
                     {member.name}
                     {also ? (

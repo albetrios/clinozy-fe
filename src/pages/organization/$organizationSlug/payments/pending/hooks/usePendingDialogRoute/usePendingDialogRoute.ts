@@ -2,12 +2,12 @@ import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPaymentsPending } from '@/lib/routes/payments-builders.ts';
 import type { CreditDirection } from '@/shared/api/app/app-schema.ts';
 import { creditQueryKeys, fetchCredit } from '@/shared/api/app/credits-api.ts';
 import type { CreditRow } from '@/shared/api/app/credits-contracts.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -62,18 +62,6 @@ function useLockedCreditBack(
   }, [label, lockedId, close]);
 }
 
-/** Once per path: a create link the member may not use goes back with the permission toast. */
-function useRefusedCreateBack(refused: boolean, pathname: string, close: () => void) {
-  const { t } = useTranslation(ERRORS_NS);
-  const shownFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!refused || shownFor.current === pathname) return;
-    shownFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403));
-    close();
-  }, [refused, pathname, close, t]);
-}
-
 /**
  * Which dialog the URL opens over Payments › Pending — its dialog routes render
  * nothing, so the page reads them here. A credit id that names no credit opens
@@ -117,8 +105,11 @@ export function usePendingDialogRoute(): PendingDialogRouteState {
   useLockedCreditBack(credit.record, settled, close);
 
   const isCreate = creditId === undefined && CREATE_PATH.test(pathname);
-  const refused = isCreate && access.resolved && !access.canCreate;
-  useRefusedCreateBack(refused, pathname, close);
+  const refused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: access.resolved ? access.canCreate : undefined,
+    close,
+  });
 
   if (creditId !== undefined) {
     if (!credit.isOpen || settled) return { dialog: { kind: 'none' }, close };

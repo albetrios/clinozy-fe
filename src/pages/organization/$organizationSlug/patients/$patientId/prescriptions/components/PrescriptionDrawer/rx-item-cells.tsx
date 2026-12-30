@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
+import { RX_MAX_DAYS } from '@/shared/api/app/rx-days.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { REFUSED_NUMBER_ATTRIBUTE } from '@/shared/app/refused-number.ts';
 import { takeTypedDigits } from '@/shared/app/typed-digits.ts';
@@ -20,7 +21,6 @@ import { MessageSquare, MoreHorizontal } from '@/shared/icons/index.ts';
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
 import {
   RX_DAY_CHIPS,
-  RX_MAX_DAYS,
   RX_MEAL_PICKS,
   RX_MORE_TIMINGS,
   RX_MOUTH_WHEN,

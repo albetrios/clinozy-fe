@@ -89,6 +89,7 @@ function NoteCard({
           size="list"
           initials={author.initials}
           tone={author.tone}
+          src={author.avatarUrl}
           className="flex-none"
         />
       ) : null}

@@ -83,9 +83,9 @@ describe('BillingInvoicesTable', () => {
     renderTable();
     // Each row reads date · total · status · action; the due date (Feb 1) went with its column.
     expect(screen.getByTestId('billing-invoices-table')).toHaveTextContent(
-      'Jan 1, 2026$12.00PaidView invoice',
+      '1 Jan 2026$12.00PaidView invoice',
     );
-    expect(screen.getByTestId('billing-invoices-table')).not.toHaveTextContent('Feb 1');
+    expect(screen.getByTestId('billing-invoices-table')).not.toHaveTextContent('1 Feb');
   });
 
   it('offers no link for an invoice with neither', () => {

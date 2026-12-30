@@ -26,6 +26,7 @@ import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
+import { isReadRefused, useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import {
   usePatientPhoto,
   useUpdatePatientPhoto,
@@ -343,8 +344,9 @@ export function PatientPhotoDetailsPage() {
       replace: true,
     });
   useMissingPhoto(imageId, read.error, close);
+  const photo = useKeptRecord(imageId, read.data, isReadRefused(read.error));
   if (!resolved) return null;
-  if (!read.data) {
+  if (!photo) {
     return (
       <PhotoUnread
         read={read}
@@ -357,8 +359,8 @@ export function PatientPhotoDetailsPage() {
   return (
     <PhotoDetailsForm
       // A reload after a stale save starts the form again from the fresh read.
-      key={read.data.updatedAt}
-      photo={read.data}
+      key={photo.updatedAt}
+      photo={photo}
       visits={visits}
       onClose={close}
       onStale={() => void read.refetch()}

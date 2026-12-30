@@ -49,6 +49,14 @@ afterEach(() => {
 });
 
 describe('TeamCardContent', () => {
+  it('shows the member’s photo when they have one', () => {
+    renderContent({ ...RIYA, avatarUrl: 'https://signed.test/riya.png' });
+    expect(screen.getByTestId('person-avatar-photo')).toHaveAttribute(
+      'src',
+      'https://signed.test/riya.png',
+    );
+  });
+
   it('shows the member in their tone, online, with the presence dot', () => {
     const { container } = render(
       <TooltipProvider>

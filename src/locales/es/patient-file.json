@@ -434,7 +434,6 @@
     "daysNote_one": "{{count}} día",
     "daysNote_many": "{{count}} días",
     "daysNote_other": "{{count}} días",
-    "dayWords": "día, días",
     "save": {
       "create": "Guardar receta",
       "edit": "Guardar cambios",
@@ -442,6 +441,7 @@
       "visit": "Aprobar · imprimir · enviar a farmacia",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Añade un medicamento",
+      "lineRefused": "{{medicine}} · No se aceptó «{{field}}». Cámbialo y guarda de nuevo.",
       "saved": "Receta guardada",
       "savedNumber": "Receta {{number}} guardada",
       "approve": "Guardar y aprobar",
@@ -457,6 +457,7 @@
       "approved": "Aprobada"
     },
     "approvedNote": "Aprobada · una receta aprobada no se puede cambiar",
+    "rightLost": "Tu rol ya no te permite escribir recetas. Lo que escribiste sigue aquí para leerlo, pero no se puede guardar.",
     "pad": {
       "toggle": "Bloc",
       "toggleHint": "Escribe o pega varios medicamentos a la vez",

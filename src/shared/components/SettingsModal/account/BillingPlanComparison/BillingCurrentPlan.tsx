@@ -96,6 +96,8 @@ export interface BillingCurrentPlanProps {
   /** The plan may not be read by this member: said instead of a plan. */
   planHidden?: boolean;
   canManage: boolean;
+  /** The notice under it says how the first payment stands: no "incomplete" pill beside it. */
+  paymentUnderWay?: boolean;
   /** "Adjust plan" / "Upgrade plan" / "View plans": opens the plan picker. */
   onOpenPlans: () => void;
 }
@@ -114,6 +116,7 @@ export function BillingCurrentPlan({
   subscription,
   planHidden = false,
   canManage,
+  paymentUnderWay = false,
   onOpenPlans,
 }: BillingCurrentPlanProps) {
   const { t } = useTranslation(BILLING_PLAN_NS);
@@ -138,7 +141,9 @@ export function BillingCurrentPlan({
   }
   // Truthiness, not `!== null`: before its data is a value a query hands over `undefined` (QA-8).
   const attentionStatus =
-    subscription && subscription.status !== 'active' ? subscription.status : null;
+    subscription && subscription.status !== 'active' && !paymentUnderWay
+      ? subscription.status
+      : null;
 
   return (
     <section

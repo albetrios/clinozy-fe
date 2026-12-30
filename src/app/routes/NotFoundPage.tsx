@@ -1,5 +1,5 @@
-import { Link, useRouter } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
+import { type MouseEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
@@ -13,11 +13,54 @@ import {
 } from '@/shared/components/RouteErrorBoundary/index.ts';
 import { ThemeModeToggle } from '@/shared/components/ThemeModeToggle/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { notifyQueryError } from '@/shared/errors/errorHandler.ts';
 import { Compass } from '@/shared/icons/index.ts';
+import {
+  leaveLostOrganization,
+  lostOrganization,
+} from '@/shared/tenancy/lost-organization.ts';
 
 /** True when this tab has a page to go back to (a link opened in a new tab has none). */
 function canGoBack(): boolean {
   return typeof window !== 'undefined' && window.history.length > 1;
+}
+
+/** One toast for a "Go home" clinozy-be did not answer, however often it is pressed. */
+const GO_HOME_FAILED_TOAST_ID = 'go-home-failed';
+
+/**
+ * "Go home". From a wrong link it is a plain link to `/`, resolved from the cache. From a clinic
+ * that was deleted, or that the person was removed from, the page first asks clinozy-be where they
+ * belong — here, so that without an answer the page stays, with a message and "Retry".
+ */
+function useGoHome() {
+  const navigate = useNavigate();
+  const [isLeaving, setIsLeaving] = useState(false);
+
+  async function leaveThenGoHome() {
+    setIsLeaving(true);
+    try {
+      await leaveLostOrganization();
+      await navigate({ to: '/' });
+    } catch (error) {
+      notifyQueryError(error, {
+        id: GO_HOME_FAILED_TOAST_ID,
+        onRetry: () => void leaveThenGoHome(),
+      });
+    } finally {
+      setIsLeaving(false);
+    }
+  }
+
+  return {
+    isLeaving,
+    onClick: (event: MouseEvent) => {
+      const opensElsewhere = event.metaKey || event.ctrlKey || event.shiftKey;
+      if (opensElsewhere || !lostOrganization()) return;
+      event.preventDefault();
+      void leaveThenGoHome();
+    },
+  };
 }
 
 /**
@@ -29,6 +72,7 @@ function canGoBack(): boolean {
 export function Component() {
   const { t } = useTranslation(ERRORS_NS);
   const router = useRouter();
+  const { isLeaving, onClick: onGoHome } = useGoHome();
   // Set the title here, not only on the `$` route's head: notFound() thrown
   // from a beforeLoad guard renders via rootRoute.notFoundComponent, where
   // no route head applies — without this the previous page's title sticks
@@ -57,7 +101,9 @@ export function Component() {
           actions={
             <>
               <Button asChild className={FALLBACK_BUTTON_CLASS}>
-                <Link to="/">{t(ERRORS_KEYS.route.goHome)}</Link>
+                <Link to="/" onClick={onGoHome} aria-busy={isLeaving}>
+                  {t(ERRORS_KEYS.route.goHome)}
+                </Link>
               </Button>
               {canGoBack() ? (
                 <Button

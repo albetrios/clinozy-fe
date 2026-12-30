@@ -5,11 +5,13 @@ import type {
   RxTiming,
 } from '@/shared/api/app/app-schema.ts';
 import { medicineForm } from '@/shared/api/app/medicines-contracts.ts';
-import type {
-  PrescriptionFields,
-  PrescriptionRecord,
-  RxCatalogMedicine,
+import {
+  type PrescriptionFields,
+  type PrescriptionRecord,
+  type RxCatalogMedicine,
+  rxNewQuantity,
 } from '@/shared/api/app/prescriptions-contracts.ts';
+import { RX_MAX_DAYS } from '@/shared/api/app/rx-days.ts';
 import {
   quickLineCount,
   withQuickLineRow,
@@ -39,8 +41,8 @@ export interface RxFormLine {
   /** Where it is applied: one of the Where list's places, `text:<typed>`, or ''. */
   where: string;
   /**
-   * For how many days; null when the line names none. The wire keeps them as the first part of
-   * `remarks` ("7 days · apply thin layer", change-prescription-writing D3).
+   * For how many days; null when the line names none. A field of its own on the wire too; an
+   * older line's come out of its note when it is read (`rx-days.ts`).
    */
   days: number | null;
   qty: number;
@@ -331,30 +333,29 @@ function whenOf(item: Pick<PrescriptionItem, 'meal' | 'timing' | 'timingText'>):
   return item.timingText ? typedValue(item.timingText) : '';
 }
 
-/** What a new line reads of a medicine: its name, the store's id, this patient's last line. */
-type RxLineMedicine = Pick<RxCatalogMedicine, 'name' | 'medicineId' | 'last'>;
+/** What a new line reads of a medicine: its name, the store's id, its form, this patient's last line. */
+type RxLineMedicine = Pick<RxCatalogMedicine, 'name' | 'medicineId' | 'last'> &
+  Partial<Pick<RxCatalogMedicine, 'form'>>;
 
-/**
- * A saved line as the row holds it: a note that starts with days ("7 days · apply thin") gives
- * them to Days and keeps the rest (D3); `dayWords` are the drawer's own ("Tage").
- */
-export function rxFormLineOf(
-  item: PrescriptionItem,
-  dayWords: readonly string[] = [],
-): RxFormLine {
+/** A medicine put on the skin — by its form, else its name's; a tube is not counted by the day. */
+export const rxIsSkinMedicine = (
+  medicine: Pick<RxLineMedicine, 'name' | 'form'>,
+): boolean => (medicine.form ?? medicineForm(medicine.name)) === 'topical';
+
+/** A saved line as the row holds it. */
+export function rxFormLineOf(item: PrescriptionItem): RxFormLine {
   const dose: RxDose | undefined = item.sos
     ? 'sos'
     : [item.doseMorning, item.doseAfternoon, item.doseNight];
-  const { days, note } = rxSplitDays(item.remarks ?? '', dayWords);
   return {
     medicineId: item.medicineId,
     medicineName: item.medicineName,
     dose: rxDoseValue(dose),
     when: whenOf(item),
     where: whereOf(item),
-    days,
+    days: item.days,
     qty: item.qty,
-    remarks: note,
+    remarks: item.remarks ?? '',
   };
 }
 
@@ -384,21 +385,8 @@ function timingFields(when: string) {
   return { meal: null, timing: null, timingText: null };
 }
 
-/** "7 days · apply thin layer": the days in the drawer's words, then the note (D3). */
-export function rxRemarksOf(
-  line: Pick<RxFormLine, 'days' | 'remarks'>,
-  daysNote: (days: number) => string,
-): string {
-  return [line.days ? daysNote(line.days) : '', line.remarks.trim()]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-/** A row as the contract holds it — the days written first into its remarks. */
-export function rxItemOf(
-  line: RxFormLine,
-  daysNote: (days: number) => string,
-): PrescriptionItem {
+/** A row as the contract holds it. */
+export function rxItemOf(line: RxFormLine): PrescriptionItem {
   const dose = rxDoseOf(line.dose);
   const taps = Array.isArray(dose) ? dose : [0, 0, 0];
   return {
@@ -410,8 +398,9 @@ export function rxItemOf(
     sos: dose === 'sos',
     ...timingFields(line.when),
     ...placeFields(line.where),
+    days: line.days,
     qty: Math.max(1, line.qty),
-    remarks: textOrNull(rxRemarksOf(line, daysNote)),
+    remarks: textOrNull(line.remarks),
   };
 }
 
@@ -443,15 +432,12 @@ export function newRxForm(date: string, doctorId: string | null): RxFormValues {
 }
 
 /** A saved prescription as the edit drawer opens it. */
-export function rxFormOf(
-  prescription: PrescriptionRecord,
-  dayWords: readonly string[] = [],
-): RxFormValues {
+export function rxFormOf(prescription: PrescriptionRecord): RxFormValues {
   return {
     date: prescription.date,
     doctorId: prescription.doctorId,
     items: prescription.items.length
-      ? prescription.items.map((item) => rxFormLineOf(item, dayWords))
+      ? prescription.items.map(rxFormLineOf)
       : [emptyRxLine()],
     advice: prescription.advice ?? '',
     labReport: prescription.labReport ?? '',
@@ -460,14 +446,11 @@ export function rxFormOf(
 }
 
 /** The write a save sends: the named lines and the notes, blanks as null. */
-export function rxFieldsOf(
-  values: RxFormValues,
-  daysNote: (days: number) => string,
-): PrescriptionFields {
+export function rxFieldsOf(values: RxFormValues): PrescriptionFields {
   return {
     doctorId: values.doctorId ?? '',
     date: values.date,
-    items: namedRxLines(values.items).map((line) => rxItemOf(line, daysNote)),
+    items: namedRxLines(values.items).map(rxItemOf),
     advice: textOrNull(values.advice),
     labReport: textOrNull(values.labReport),
     procedureToday: textOrNull(values.procedureToday),
@@ -475,65 +458,6 @@ export function rxFieldsOf(
 }
 
 // ── Quantities ──
-
-/** The letters a word starts with ("days," → "days"). */
-export const LEADING_WORD = /^[\p{L}\p{M}]+/u;
-
-/** The words a number of days is followed by: "d", "day", "days" and the drawer's own. */
-export function rxDayUnits(dayWords: readonly string[] = []): ReadonlySet<string> {
-  return new Set(
-    ['d', 'day', 'days', ...dayWords].map((word) => word.trim().toLowerCase()),
-  );
-}
-
-/** What separates a note's parts: spaces and punctuation. */
-export const isNoteSeparator = (character: string) => /[\s,;:.·–—-]/u.test(character);
-
-/** The longest a line runs: a year. */
-export const RX_MAX_DAYS = 365;
-
-/**
- * A note's leading days and the rest (D3): "10 days, apply thin" → 10 and
- * "apply thin"; "5d" → 5 and "". A note that does not start with days is kept
- * whole, with no days.
- */
-export function rxSplitDays(
-  remarks: string,
-  dayWords: readonly string[] = [],
-): { days: number | null; note: string } {
-  const number = /^\s*(\d{1,3})/.exec(remarks);
-  const after = remarks.slice(number?.[0].length ?? 0).trimStart();
-  const word = LEADING_WORD.exec(after)?.[0];
-  const days = Number(number?.[1] ?? 0);
-  if (!(
-    word &&
-    days >= 1 &&
-    days <= RX_MAX_DAYS &&
-    rxDayUnits(dayWords).has(word.toLowerCase())
-  ))
-    return { days: null, note: remarks };
-  let rest = after.slice(word.length);
-  while (rest !== '' && isNoteSeparator(rest.charAt(0))) rest = rest.slice(1);
-  return { days, note: rest.trimEnd() };
-}
-
-/**
- * The days a note names anywhere — "10 days", "5d", or a day word of the
- * drawer's own language ("10 Tage") — or null (H:4807).
- */
-export function rxDaysIn(
-  remarks: string,
-  dayWords: readonly string[] = [],
-): number | null {
-  const units = rxDayUnits(dayWords);
-  // ["10", " days, apply…"]: each number, then what follows it.
-  const parts = remarks.toLowerCase().split(/(\d+)/);
-  for (let index = 1; index < parts.length; index += 2) {
-    const word = LEADING_WORD.exec((parts[index + 1] ?? '').trimStart())?.[0];
-    if (word && units.has(word)) return Number(parts[index]);
-  }
-  return null;
-}
 
 /**
  * The quantity days and a dose call for (H:4807): days × doses a day, when
@@ -561,23 +485,51 @@ function shorthandFields(values: RxLineValues): Partial<RxFormLine> {
 }
 
 /**
+ * A copy of an earlier line for a new prescription. A tube or a bottle an older line counted like
+ * tablets (30 days × once a day = 30 tubes) is one again; a count a doctor wrote is kept.
+ */
+export function rxRepeatedLineOf(
+  item: PrescriptionItem,
+  medicine: Pick<RxLineMedicine, 'name' | 'form'> = { name: item.medicineName },
+): RxFormLine {
+  return { ...rxFormLineOf(item), qty: rxNewQuantity(item, medicine.form) };
+}
+
+/**
  * The line a picked medicine adds (H:4806 `addM`): what the quick line set,
  * else the patient's last line of it — its days too (D3); the quantity the
- * line set, else days × doses a day, else the last one's, else 1.
+ * line set, else days × doses a day (never for a tube or a bottle, D11), else
+ * the last one's, else 1.
  */
 export function rxLineFor(medicine: RxLineMedicine, values: RxLineValues): RxFormLine {
-  const last = medicine.last ? rxFormLineOf(medicine.last) : null;
+  const last = medicine.last ? rxRepeatedLineOf(medicine.last, medicine) : emptyRxLine();
   const line: RxFormLine = {
-    ...emptyRxLine(),
+    ...last,
     medicineId: medicine.medicineId,
     medicineName: medicine.name,
-    dose: last?.dose ?? '',
-    when: last?.when ?? '',
-    where: last?.where ?? '',
     ...shorthandFields(values),
-    days: values.days ?? last?.days ?? null,
+    days: values.days ?? last.days,
+    remarks: '',
   };
-  return { ...line, qty: values.qty ?? rxQtyFor(line.dose, line.days) ?? last?.qty ?? 1 };
+  const counted = rxIsSkinMedicine(medicine) ? null : rxQtyFor(line.dose, line.days);
+  return { ...line, qty: values.qty ?? counted ?? last.qty };
+}
+
+/**
+ * A line once its medicine is another one. A quantity the days counted follows what the new one is:
+ * a tube is one, a tablet is counted; a number the doctor wrote stays.
+ */
+export function rxLineOfMedicine(
+  line: RxFormLine,
+  medicine: Pick<RxLineMedicine, 'name' | 'medicineId' | 'form'>,
+): RxFormLine {
+  const counted = rxQtyFor(line.dose, line.days);
+  const wasSkin = rxIsSkinMedicine({ name: line.medicineName });
+  const isSkin = rxIsSkinMedicine(medicine);
+  let { qty } = line;
+  if (isSkin && qty === counted) qty = 1;
+  else if (!isSkin && wasSkin && qty === 1) qty = counted ?? 1;
+  return { ...line, medicineId: medicine.medicineId, medicineName: medicine.name, qty };
 }
 
 /** A line with no medicine yet: the next add fills it. */
@@ -598,17 +550,14 @@ export function initialRxForm({
   doctorId,
   medicines,
   catalog,
-  dayWords = [],
 }: {
   prescription: PrescriptionRecord | null;
   today: string;
   doctorId: string | null;
   medicines: readonly string[];
   catalog: readonly RxLineMedicine[];
-  /** The drawer's own day words: a saved note's leading days split by them too (D3). */
-  dayWords?: readonly string[];
 }): RxFormValues {
-  if (prescription) return rxFormOf(prescription, dayWords);
+  if (prescription) return rxFormOf(prescription);
   return rxFormWithMedicines(newRxForm(today, doctorId), medicines, catalog);
 }
 

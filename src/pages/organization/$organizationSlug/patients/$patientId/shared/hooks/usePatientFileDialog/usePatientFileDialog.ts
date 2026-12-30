@@ -1,14 +1,12 @@
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useCallback } from 'react';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
 import {
   isPatientFileSection,
   type PatientFileSectionSlug,
 } from '@/shared/app/patient-file-sections.ts';
-import { notify } from '@/shared/notify/index.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 
 import { validatePatientFileDialogSearch } from '../../../patient-id.dialog-search.ts';
 
@@ -18,6 +16,8 @@ export interface PatientFileDialog {
   behind: PatientFileSectionSlug;
   /** Back to that section, replacing the dialog's URL. */
   back: () => void;
+  /** Whether its form may show: one already open stays when the right behind it is taken away. */
+  isAllowed: boolean;
 }
 
 /**
@@ -34,7 +34,6 @@ export function usePatientFileDialog({
   const search = validatePatientFileDialogSearch(useSearch({ strict: false }));
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
-  const { t } = useTranslation(ERRORS_NS);
   const behind = isPatientFileSection(search.from) ? search.from : 'overview';
 
   const back = useCallback(() => {
@@ -45,13 +44,7 @@ export function usePatientFileDialog({
     });
   }, [navigate, organizationSlug, patientId, behind]);
 
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (canOpen !== false || refusedFor.current === pathname) return;
-    refusedFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403));
-    back();
-  }, [canOpen, pathname, back, t]);
+  const refused = useCreateRefusal({ path: pathname, allowed: canOpen, close: back });
 
-  return { behind, back };
+  return { behind, back, isAllowed: canOpen !== undefined && !refused };
 }

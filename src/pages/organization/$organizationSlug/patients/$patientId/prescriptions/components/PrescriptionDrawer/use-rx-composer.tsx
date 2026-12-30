@@ -26,7 +26,6 @@ import type { RxPadRefs, RxPadState } from './rx-medicines-field.tsx';
 import { RxRowAllergy } from './rx-row-allergy.tsx';
 import { RxSidekick } from './rx-sidekick.tsx';
 import { previousRxOf, rxChangesSince } from './rx-since-last.ts';
-import { useRxLabels } from './use-rx-labels.ts';
 
 /** The drawer's composer: the Pad, the sidekick, the band, the row warnings and the save. */
 export interface RxComposer {
@@ -163,7 +162,6 @@ export function useRxComposer({
   save: (sell: boolean) => void;
 }): RxComposer {
   const { t } = useTranslation(RX_NS);
-  const labels = useRxLabels();
   const [padOpen, setPadOpen] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -172,7 +170,7 @@ export function useRxComposer({
   const columns = rxComposerColumns(useViewportWidth());
 
   const matches = rxAllergyMatches(items, catalog?.medicines ?? [], allergies);
-  const changes = rxChangesSince(items, previousRxOf(history, record), labels.dayWords);
+  const changes = rxChangesSince(items, previousRxOf(history, record));
   const answers = useRxAllergyAnswers({ form, matches, writable, quickLineRef });
 
   const addLines = (lines: readonly RxFormLine[]) => {

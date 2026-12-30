@@ -3,26 +3,24 @@ import { useTranslation } from 'react-i18next';
 
 import { readNow } from '@/core/http/queryClient.ts';
 import type { AppAction } from '@/shared/api/app/access-contracts.ts';
-import { getRolePermissions } from '@/shared/api/organization-api.ts';
+import {
+  getRolePermissions,
+  type RolePermissionChange,
+} from '@/shared/api/organization-api.ts';
 import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
 import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import {
-  useReplaceRolePermissions,
   useRolePermissions,
+  useRolePermissionWrites,
 } from '@/shared/hooks/useRoles/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { USERS_KEYS, USERS_NS } from '../../../users.constants.ts';
-import {
-  type MatrixRow,
-  withBoxToggled,
-  withCodeToggled,
-  withRowToggled,
-} from './roles-matrix.ts';
+import { boxChange, codeChange, type MatrixRow, rowChange } from './roles-matrix.ts';
 
 /**
  * Why the boxes and switches can't change: Admin is always full, the viewer may not change
@@ -50,8 +48,8 @@ export interface RoleAccessWrites {
 
 /**
  * A role page's writes (KICKOFF §6.12 Roles & access; Q-U-B): every box, Row pill and switch
- * is the role's whole new code set (`PUT …/roles/:id/permissions`) — instant, rolled back with
- * the error toast when refused. "Copy access from" puts the other role's set in place. Admin
+ * sends the codes it changes (`PATCH …/roles/:id/permissions`) — instant, rolled back with
+ * the error toast when refused, and never touching a box a colleague changed meanwhile. "Copy access from" puts the other role's set in place. Admin
  * (`is_locked`), a viewer without `role:update`, and a role holding a code the viewer lacks
  * answer with the lock's toast instead; a code the viewer lacks can't be given either.
  */
@@ -62,7 +60,7 @@ export function useRoleAccessWrites(role: RoleSummary | null): RoleAccessWrites 
   const access = useAppAccess();
   const codesQuery = useRolePermissions(role?.id);
   const codes: readonly string[] | undefined = codesQuery.data;
-  const replace = useReplaceRolePermissions(role?.id);
+  const writes = useRolePermissionWrites(role?.id);
   const canGive = (code: string) => access.isResolved && access.canCode(code);
 
   let lock: RoleLock = null;
@@ -77,15 +75,15 @@ export function useRoleAccessWrites(role: RoleSummary | null): RoleAccessWrites 
     return true;
   };
 
-  /** Write the role's new set, unless it gives a code the viewer lacks. */
-  const write = (next: readonly string[]) => {
+  /** Send one change, unless it gives a code the viewer lacks. */
+  const write = (change: RolePermissionChange) => {
     if (!(role && codes) || refused()) return;
-    const added = next.filter((code) => !codes.includes(code));
-    if (added.some((code) => !canGive(code))) {
+    if (change.add.length + change.remove.length === 0) return;
+    if (change.add.some((code) => !codes.includes(code) && !canGive(code))) {
       notify.info(t(USERS_KEYS.roles.locked.notYours));
       return;
     }
-    replace.mutate({ permissions: next });
+    writes.change(change);
   };
 
   return {
@@ -94,13 +92,13 @@ export function useRoleAccessWrites(role: RoleSummary | null): RoleAccessWrites 
     codesFailure: queryFailure(codesQuery),
     canGive,
     toggleBox: (row, action) => {
-      if (codes) write(withBoxToggled(codes, row, action));
+      if (codes) write(boxChange(codes, row, action));
     },
     toggleRow: (row) => {
-      if (codes) write(withRowToggled(codes, row));
+      if (codes) write(rowChange(codes, row));
     },
     toggleCode: (code) => {
-      if (codes) write(withCodeToggled(codes, code));
+      if (codes) write(codeChange(codes, code));
     },
     copyFrom: async (source, sourceLabel, label) => {
       if (!(role && codes) || refused()) return;
@@ -119,7 +117,7 @@ export function useRoleAccessWrites(role: RoleSummary | null): RoleAccessWrites 
         return;
       }
       try {
-        await replace.mutateAsync({ permissions: next });
+        await writes.replace(next);
         notify.success(t(USERS_KEYS.roles.copied, { role: label, from: sourceLabel }));
       } catch {
         // The write raised its own error toast and put the boxes back.

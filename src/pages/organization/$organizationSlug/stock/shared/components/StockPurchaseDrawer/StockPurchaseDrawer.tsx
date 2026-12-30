@@ -28,6 +28,7 @@ import {
   useEditingRecord,
 } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
+import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
@@ -570,7 +571,8 @@ export function StockPurchaseDrawer(props: StockPurchaseDrawerProps) {
   const testId = props.testId ?? STOCK_DRAWER_TEST_IDS.purchase;
   const reorder = props.mode === 'create' && props.prefill?.reorder === 'low';
   // "Reorder low items" from the URL waits for the items it orders.
-  if ((props.mode === 'edit' && !props.purchase) || (reorder && !catalogue.data)) {
+  const opened = useOpenedOnce(!reorder || catalogue.data !== undefined, session);
+  if ((props.mode === 'edit' && !props.purchase) || !opened) {
     return (
       <RecordDrawerPending
         open={props.open}

@@ -416,7 +416,7 @@
         "system": "제품 및 시스템",
         "systemDescription": "업데이트, 공지, 팁.",
         "member": "팀 활동",
-        "memberDescription": "멤버 참여, 역할 변경, 초대.",
+        "memberDescription": "멤버 참여, 역할 변경, 초대, 나에게 배정된 리드.",
         "billing": "결제",
         "billingDescription": "청구서, 요금제 변경, 갱신.",
         "security": "보안",
@@ -484,14 +484,22 @@
         "remove": "삭제",
         "removeTitle": "{{card}}을(를) 삭제할까요?",
         "removeBody": "이 카드는 더 이상 이 클리닉에 저장되지 않습니다. 나중에 다시 추가할 수 있습니다.",
-        "removed": "{{card}}이(가) 삭제되었습니다"
+        "removed": "{{card}}이(가) 삭제되었습니다",
+        "cardEnding": "{{last4}}(으)로 끝나는 {{brand}}",
+        "newCard": "새 카드",
+        "paysPlan": "{{card}}을(를) 저장했으며 요금제 결제에 사용됩니다. 바로 결제하려면 ‘지금 결제’를 누르세요.",
+        "saved": "카드를 저장했습니다.",
+        "savedNotDefault": "{{card}}을(를) 저장했지만 요금제 결제용으로 설정하지 못했습니다.",
+        "savedPickDefault": "카드를 저장했습니다. 이 카드로 요금제를 결제하려면 옆의 ‘기본으로 설정’을 누르세요."
       },
       "paymentForm": {
         "saveMethod": "결제 수단 저장",
         "savingMethod": "저장 중…",
         "confirmPayment": "결제 확인",
         "confirmingPayment": "확인 중…",
-        "cancel": "취소"
+        "cancel": "취소",
+        "paymentNotCompleted": "결제를 완료하지 못했습니다. 다시 시도하세요.",
+        "cardNotSaved": "카드를 저장하지 못했습니다. 다시 시도하세요."
       },
       "invoices": {
         "title": "청구서",

@@ -9,6 +9,8 @@ export interface StaffChip {
   id: string;
   name: string;
   initials: string;
+  /** Their photo — a short-lived signed link; their initials show without one. */
+  avatarUrl?: string | null;
   tone: Tone;
 }
 
@@ -31,6 +33,7 @@ export function useStaffLookup(): (id: string | null | undefined) => StaffChip |
         id: member.id,
         name: member.name,
         initials: member.initials,
+        avatarUrl: member.avatarUrl,
         tone: member.tone,
       };
     },

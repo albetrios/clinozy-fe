@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { settingsHash } from '@/shared/components/SettingsModal/settings-hash-grammar.ts';
 import { isSettingsModuleEnabled } from '@/shared/components/SettingsModal/settings-modules.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
@@ -39,7 +40,9 @@ export function PlanAccessNotice() {
   const message = isReadOnly
     ? t(keys.readOnly)
     : t(keys.grace, {
-        date: graceEndsAt ? formatDate(graceEndsAt, { dateStyle: 'medium' }) : '',
+        date: graceEndsAt
+          ? isolateText(formatDate(graceEndsAt, { dateStyle: 'medium' }))
+          : '',
       });
 
   return (
@@ -61,7 +64,11 @@ export function PlanAccessNotice() {
           data-testid="plan-access-choose-plan"
           className="bg-canvas text-foreground hover:bg-border h-8 flex-none rounded-full px-3"
           onClick={() =>
-            void navigate({ to: '.', hash: settingsHash('account', 'billing') })
+            void navigate({
+              to: '.',
+              hash: settingsHash('account', 'billing'),
+              search: (previous) => previous,
+            })
           }
         >
           {t(keys.choosePlan)}

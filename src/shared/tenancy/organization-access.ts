@@ -3,9 +3,10 @@ import { hashKey } from '@tanstack/react-query';
 import { onOrganizationAccessRefused, queryClient } from '@/core/http/queryClient.ts';
 import { toOrganizationPermissions } from '@/shared/api/my-permissions-api.ts';
 import { getAccessToken } from '@/shared/auth/token.ts';
-import { isClientRefusal } from '@/shared/errors/HttpError.ts';
+import { isClientRefusal, isHttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
+import { lostOrganization } from './lost-organization.ts';
 import { fetchMeContext, type MeContext, meContextQueryKey } from './me-context.ts';
 import {
   fetchMyOrganizationSummaries,
@@ -15,6 +16,7 @@ import { deriveOrgContext, getActiveOrganizationId } from './organization-contex
 import {
   isOrganizationQuery,
   removeOrganizationQueries,
+  rereadOrganizationQueries,
 } from './organization-queries.ts';
 import { hydrateSessionContext } from './session-context.ts';
 import { switchInFlightTo } from './switch.ts';
@@ -72,10 +74,14 @@ async function followContext(
     .getState()
     .permissions.some((permission) => !held.has(permission));
   deriveOrgContext(context);
-  // What a lost permission read goes at once. With permissions only gained, everything on screen
-  // may stay and is read again behind it — nothing the member is typing closes.
-  if (lostSome) removeOrganizationQueries(organizationId);
-  else {
+  // Either way what is on screen stays while it is read again, so nothing the member is typing
+  // closes. After a loss only until the server has answered: what it refuses goes.
+  if (lostSome) {
+    rereadOrganizationQueries(
+      organizationId,
+      () => getActiveOrganizationId() === organizationId && switchInFlightTo() === null,
+    );
+  } else {
     void queryClient.invalidateQueries({
       predicate: (query) => isOrganizationQuery(query, organizationId),
     });
@@ -89,9 +95,12 @@ async function followContext(
  * one from boot on (`resolveOrganizationFromSubdomain`), and the refusal of a signed-out read
  * ends the "session" — a reload of `/login` that loses what was typed there.
  */
-function readAccessAgain(): void {
+function readAccessAgain(onClinicRefused: () => void): void {
   if (document.visibilityState !== 'visible' || getAccessToken() === null) return;
-  if (!getActiveOrganizationId() || switchInFlightTo() !== null) return;
+  const organizationId = getActiveOrganizationId();
+  if (!organizationId || switchInFlightTo() !== null) return;
+  // Known to be gone already: its 404 page waits for "Go home", and asking again changes nothing.
+  if (lostOrganization()) return;
   void queryClient
     .query({
       queryKey: meContextQueryKey,
@@ -99,19 +108,25 @@ function readAccessAgain(): void {
       staleTime: FRESH_FOR_MS,
       meta: { notifyOnError: false },
     })
-    // Missed (offline, a refusal): the next read, or the next 403, tells.
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      // clinozy-be answers 404 for a clinic that is gone or that the caller was removed from.
+      // Anything else missed (offline, a throttle): the next read, or the next 403, tells.
+      const isClinicRefused = isHttpError(error) && error.status === 404;
+      if (isClinicRefused && getActiveOrganizationId() === organizationId) {
+        onClinicRefused();
+      }
+    });
 }
 
 /**
- * Read me/context and the membership list again, and when the caller's access to the clinic
- * changed, drop what was read under the old access and run the guards again.
+ * Read me/context and the membership list again. Changed permissions are followed as the fresh
+ * me/context lands ({@link followContext}); an ended membership drops all that was read in the
+ * clinic and runs the guards again.
  */
 async function recheckAccess(
   organizationId: string,
   revalidate: () => unknown,
 ): Promise<void> {
-  const before = heldPermissions();
   const [context, memberships] = await Promise.all([
     // Seeds me/context and the store — the permissions every gated control reads.
     // Dropped when a switch moved the tab on meanwhile: its answer is about the clinic left.
@@ -132,8 +147,8 @@ async function recheckAccess(
   const stillMember =
     context?.activeOrganization?.id === organizationId &&
     memberships.some((organization) => organization.id === organizationId);
-  if (stillMember && heldPermissions() === before) return;
-  // What the old role (or the ended membership) read must not be shown again.
+  if (stillMember) return;
+  // What the ended membership read must not be shown again.
   removeOrganizationQueries(organizationId);
   await revalidate();
 }
@@ -147,15 +162,17 @@ async function recheckAccess(
  * stale time, after the member could no longer open them (E-3). The first sign is a 403 that
  * questions the access itself (`missing_permission`, `not_a_member` —
  * `isOrganizationAccessRefusal`). On one, this reads me/context and the membership list again;
- * when the access changed, it drops that clinic's cached queries and calls `revalidate` — the
- * route guards, which 404 a clinic the user left and send a room the role no longer opens to
- * `/unauthorized`. A 403 the role always had changes nothing and costs nothing more for
+ * when the access changed, it calls `revalidate` — the route guards, which 404 a clinic the user
+ * left and send a room the role no longer opens to `/unauthorized`. An ended membership drops all
+ * of that clinic's cached queries; a lost permission drops what nobody shows and reads what is on
+ * screen again in place (`rereadOrganizationQueries`), so an open form keeps what was typed. A 403 the role always had changes nothing and costs nothing more for
  * {@link RECHECK_AFTER_MS}. One check at a time.
  *
  * A role changed elsewhere may bring no 403 at all — a promotion never does, and the
  * old menu then stayed until a reload. So every fresh me/context, whoever read it,
  * is followed too, and a visible tab reads one each {@link READ_EVERY_MS} and when it is shown
- * again. Changed permissions reach the store, with the same drop and guards as above; equal ones
+ * again. That read refused with a 404 — the clinic is gone, or the caller is — is checked like
+ * a 403. Changed permissions reach the store, with the same re-read and guards as above; equal ones
  * change nothing.
  *
  * @returns A function that stops following.
@@ -167,14 +184,11 @@ export function startOrganizationAccessFollow({
 }): () => void {
   const stopFollowingContext = queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated' || event.action.type !== 'success') return;
-    // A recheck compares, drops and re-runs the guards itself.
-    if (checking || event.query.queryHash !== meContextHash) return;
+    if (event.query.queryHash !== meContextHash) return;
     const context = event.query.state.data as MeContext | undefined;
     if (context) void followContext(context, revalidate).catch(() => undefined);
   });
-  const timer = setInterval(readAccessAgain, READ_EVERY_MS);
-  document.addEventListener('visibilitychange', readAccessAgain);
-  const stopFollowingRefusals = onOrganizationAccessRefused(() => {
+  const recheck = () => {
     const organizationId = getActiveOrganizationId();
     if (!organizationId || checking) return;
     const now = Date.now();
@@ -191,12 +205,16 @@ export function startOrganizationAccessFollow({
       .finally(() => {
         checking = false;
       });
-  });
+  };
+  const readAgain = () => readAccessAgain(recheck);
+  const timer = setInterval(readAgain, READ_EVERY_MS);
+  document.addEventListener('visibilitychange', readAgain);
+  const stopFollowingRefusals = onOrganizationAccessRefused(recheck);
   return () => {
     stopFollowingRefusals();
     stopFollowingContext();
     clearInterval(timer);
-    document.removeEventListener('visibilitychange', readAccessAgain);
+    document.removeEventListener('visibilitychange', readAgain);
   };
 }
 

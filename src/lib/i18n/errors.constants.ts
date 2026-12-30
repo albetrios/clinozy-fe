@@ -23,6 +23,8 @@ export const ERRORS_KEYS = {
     forbidden: 'route.forbidden',
     /** The 403's heading — the sentence above is its line. */
     forbiddenTitle: 'route.forbiddenTitle',
+    /** The right to save the open form was taken away; the form stays, view only. */
+    rightLost: 'route.rightLost',
     signOut: 'route.signOut',
     signingOut: 'route.signingOut',
   },
@@ -111,6 +113,8 @@ export const ERRORS_KEYS = {
       subscriptionNotPastDue: 'api.reasons.subscriptionNotPastDue',
       noOpenInvoice: 'api.reasons.noOpenInvoice',
       defaultCardInUse: 'api.reasons.defaultCardInUse',
+      subscriptionPaymentReceived: 'api.reasons.subscriptionPaymentReceived',
+      billingCycleFixed: 'api.reasons.billingCycleFixed',
       accountNotActive: 'api.reasons.accountNotActive',
       loginMethodTurnedOff: 'api.reasons.loginMethodTurnedOff',
       safetyCheckNotPassed: 'api.reasons.safetyCheckNotPassed',
@@ -230,7 +234,6 @@ export const ERRORS_KEYS = {
       subscription: {
         changePlanFailed: 'frontend.hooks.subscription.changePlanFailed',
         changePlanSuccess: 'frontend.hooks.subscription.changePlanSuccess',
-        paymentSetupFailed: 'frontend.hooks.subscription.paymentSetupFailed',
         cancelSuccess: 'frontend.hooks.subscription.cancelSuccess',
         resumeSuccess: 'frontend.hooks.subscription.resumeSuccess',
       },

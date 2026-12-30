@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { AvatarStack, TextCell, TonePill } from '@/shared/components/Cells/index.ts';
 import {
@@ -195,7 +196,10 @@ export function useStockMovementColumns({
           {when(row.original)}
         </span>
       ),
-      meta: { track: '130px' },
+      meta: {
+        track: '130px',
+        exportValue: (original) => exportedMoment(rowOf(original).createdAt),
+      },
     },
     {
       id: 'by',

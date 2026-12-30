@@ -31,7 +31,7 @@ import {
   RX_TEST_IDS,
 } from '../../prescriptions.constants.ts';
 import type { RxAllergyMatch } from './rx-allergy.ts';
-import { namedRxLines, type RxFormLine, rxFormLineOf } from './rx-form.ts';
+import { namedRxLines, type RxFormLine, rxRepeatedLineOf } from './rx-form.ts';
 import { type RxChange, rxChangeCounts, type RxChangesSince } from './rx-since-last.ts';
 import { useRxLabels } from './use-rx-labels.ts';
 import { useRxPlainWords } from './use-rx-plain.ts';
@@ -458,7 +458,6 @@ function EarlierSection({
   onAdd: (lines: readonly RxFormLine[]) => void;
 }) {
   const { t } = useTranslation(RX_NS);
-  const labels = useRxLabels();
   const [position, setPosition] = useState(0);
   const index = Math.min(position, Math.max(0, earlier.length - 1));
   const prescription = earlier[index];
@@ -478,9 +477,7 @@ function EarlierSection({
   );
   const isHeld = (line: RxFormLine) =>
     written.has(line.medicineName.trim().toLowerCase());
-  const earlierLines = prescription.items.map((item) =>
-    rxFormLineOf(item, labels.dayWords),
-  );
+  const earlierLines = prescription.items.map((item) => rxRepeatedLineOf(item));
   const missing = earlierLines.filter((line) => !isHeld(line));
   // A line is its medicine — "·2" for one written twice.
   const lineKeys = occurrenceKeys(earlierLines.map((line) => line.medicineName));

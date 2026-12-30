@@ -19,6 +19,8 @@ export interface AvatarStackPerson {
   name: string;
   /** Defaults to the name's initials. */
   initials?: string;
+  /** Their photo — a short-lived signed link; their initials show without one. */
+  avatarUrl?: string | null;
   tone: Tone;
   /** The 7px presence dot on the avatar (the Leads owner chip, H:1739). */
   presence?: PersonPresence;
@@ -91,6 +93,7 @@ export function AvatarStack({
               size="chip"
               initials={person.initials ?? personInitials(person.name)}
               tone={person.tone}
+              src={person.avatarUrl}
               presence={person.presence}
             />
             {named ? (

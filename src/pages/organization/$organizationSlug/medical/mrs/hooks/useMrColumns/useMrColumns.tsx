@@ -80,6 +80,7 @@ export function useMrColumns(): ColumnDef<DataTableFeatures, MrRow>[] {
           const last = rowOf(original).lastVisitOn;
           return last ? dates.visit(last) : null;
         },
+        exportValue: (original) => rowOf(original).lastVisitOn,
       },
     },
     {
@@ -107,6 +108,7 @@ export function useMrColumns(): ColumnDef<DataTableFeatures, MrRow>[] {
             dotClassName: TONE_CLASSES[nextVisitTone(mr)].fill,
           };
         },
+        exportValue: (original) => rowOf(original).nextVisitOn,
       },
     },
     {

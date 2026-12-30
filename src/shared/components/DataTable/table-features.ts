@@ -61,6 +61,8 @@ export interface DataTableColumnMeta {
   /**
    * CSV text independent of responsive folding. `undefined` uses the folded
    * text or accessor value; `null` or an empty string explicitly leaves a blank.
+   * A column of dates always gives one — a moment through `exportedMoment`, a day as its
+   * `YYYY-MM-DD` — never the screen's words: a file is read on another day, elsewhere.
    */
   exportValue?(original: unknown): string | number | null | undefined;
   /**

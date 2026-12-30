@@ -416,7 +416,7 @@
         "system": "产品与系统",
         "systemDescription": "更新、公告和使用技巧。",
         "member": "团队动态",
-        "memberDescription": "成员加入、角色变更和邀请。",
+        "memberDescription": "成员加入、角色变更、邀请，以及分配给你的潜在客户。",
         "billing": "账单",
         "billingDescription": "发票、套餐变更和续订。",
         "security": "安全",
@@ -484,14 +484,22 @@
         "remove": "移除",
         "removeTitle": "移除 {{card}}？",
         "removeBody": "此卡将不再为该诊所保存。您以后可以重新添加。",
-        "removed": "已移除 {{card}}"
+        "removed": "已移除 {{card}}",
+        "cardEnding": "尾号 {{last4}} 的 {{brand}}",
+        "newCard": "新银行卡",
+        "paysPlan": "{{card}} 已保存，将用于支付您的套餐。点击“立即付款”可马上付款。",
+        "saved": "您的银行卡已保存。",
+        "savedNotDefault": "{{card}} 已保存，但无法设为您套餐的付款卡。",
+        "savedPickDefault": "您的银行卡已保存。点击旁边的“设为默认”，即可用它支付套餐。"
       },
       "paymentForm": {
         "saveMethod": "保存付款方式",
         "savingMethod": "保存中…",
         "confirmPayment": "确认付款",
         "confirmingPayment": "确认中…",
-        "cancel": "取消"
+        "cancel": "取消",
+        "paymentNotCompleted": "付款未能完成。请重试。",
+        "cardNotSaved": "银行卡未能保存。请重试。"
       },
       "invoices": {
         "title": "发票",

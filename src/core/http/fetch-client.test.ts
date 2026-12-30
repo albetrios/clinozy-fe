@@ -91,6 +91,26 @@ describe('fetch-client', () => {
     });
   });
 
+  describe('keepalive', () => {
+    it('leaves in the task of the call, with the token of now — a closing page has no other', async () => {
+      const token = makeJwt({ sub: 'now', exp: 9999999999 });
+      setAccessToken(token);
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+      const sending = apiClient.delete('/members/mem_x', { keepalive: true });
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(init).toMatchObject({ method: 'DELETE', keepalive: true });
+      expect((init.headers as Headers).get('Authorization')).toBe(`Bearer ${token}`);
+      await sending;
+    });
+
+    it('is asked for by the call alone', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+      await apiClient.delete('/members/mem_x');
+      expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty('keepalive');
+    });
+  });
+
   describe('apiClient.get', () => {
     it('returns parsed JSON data on 200', async () => {
       fetchMock.mockResolvedValueOnce(
@@ -290,6 +310,19 @@ describe('fetch-client', () => {
       expect(refreshAccessToken).toHaveBeenCalledTimes(2);
       expect(fetchMock).toHaveBeenCalledTimes(3);
       expect(forceLogout).toHaveBeenCalledTimes(1);
+    });
+
+    it('a 401 after a sign-out ends there: no refresh, which would race the revoke', async () => {
+      setAccessToken(makeJwt({ sub: 'signed-in', exp: 9999999999 }));
+      fetchMock.mockImplementationOnce(() => {
+        clearAccessToken();
+        return Promise.resolve(unauthorized());
+      });
+
+      await expect(apiClient.delete('/protected')).rejects.toMatchObject({ status: 401 });
+      expect(refreshAccessToken).not.toHaveBeenCalled();
+      expect(forceLogout).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     /** A JWT-shaped access token told apart by its subject. */

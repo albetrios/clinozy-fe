@@ -1,6 +1,9 @@
 import * as billingApi from '@/shared/api/billing-api.ts';
 import { billingQueryKeys } from '@/shared/api/billing-query-keys.ts';
-import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
+import {
+  useAppMutation,
+  type WriteReportOptions,
+} from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -15,12 +18,18 @@ export function useBillingPaymentMethods(enabled = true) {
   });
 }
 
-/** Makes a saved card the one the plan is charged to; the caller names the card in its toast. */
-export function useMakeDefaultPaymentMethod() {
+/**
+ * Makes a saved card the one the plan is charged to; the caller names the card in its toast, and
+ * says a failure itself with `notifyOnError: false`.
+ */
+export function useMakeDefaultPaymentMethod({
+  notifyOnError = true,
+}: Pick<WriteReportOptions, 'notifyOnError'> = {}) {
   const orgId = useOrganizationStore((s) => s.organizationId);
   return useAppMutation({
     mutationFn: (paymentMethodId: string) =>
       billingApi.makeDefaultPaymentMethod(paymentMethodId),
+    notifyOnError,
     invalidateKeys: [billingQueryKeys.paymentMethods(orgId)],
   });
 }

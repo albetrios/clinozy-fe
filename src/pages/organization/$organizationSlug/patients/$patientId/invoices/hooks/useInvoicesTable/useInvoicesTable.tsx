@@ -172,7 +172,10 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
           {day(row.original.date, true)}
         </span>
       ),
-      meta: { track: '90px' },
+      meta: {
+        track: '90px',
+        exportValue: (original) => rowOf(original).date,
+      },
     },
   ];
 }

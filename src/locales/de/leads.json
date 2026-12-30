@@ -11,7 +11,7 @@
     "claimed": "{{name}} gehört jetzt Ihnen · {{owner}} bleibt beteiligt",
     "claimedUnowned": "{{name}} gehört jetzt Ihnen",
     "released": "Für das Team freigegeben · jeder kann übernehmen",
-    "assigned": "{{name}} ist jetzt zuständig · benachrichtigt"
+    "assigned": "{{name}} ist jetzt zuständig"
   },
   "list": {
     "records": "Leads",

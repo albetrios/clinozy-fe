@@ -416,7 +416,7 @@
         "system": "製品とシステム",
         "systemDescription": "更新情報、お知らせ、ヒント。",
         "member": "チームの動き",
-        "memberDescription": "メンバーの参加、ロール変更、招待。",
+        "memberDescription": "メンバーの参加、ロール変更、招待、あなたに割り当てられたリード。",
         "billing": "請求",
         "billingDescription": "請求書、プラン変更、更新。",
         "security": "セキュリティ",
@@ -484,14 +484,22 @@
         "remove": "削除",
         "removeTitle": "{{card}} を削除しますか？",
         "removeBody": "このカードはこのクリニックに保存されなくなります。後で再度追加できます。",
-        "removed": "{{card}} を削除しました"
+        "removed": "{{card}} を削除しました",
+        "cardEnding": "末尾 {{last4}} の {{brand}}",
+        "newCard": "新しいカード",
+        "paysPlan": "{{card}} を保存しました。プランのお支払いに使われます。すぐに支払うには「今すぐ支払う」を押してください。",
+        "saved": "カードを保存しました。",
+        "savedNotDefault": "{{card}} は保存しましたが、プランのお支払い用に設定できませんでした。",
+        "savedPickDefault": "カードを保存しました。このカードでプランを支払うには、横の「デフォルトにする」を押してください。"
       },
       "paymentForm": {
         "saveMethod": "支払い方法を保存",
         "savingMethod": "保存中…",
         "confirmPayment": "支払いを確定",
         "confirmingPayment": "確定中…",
-        "cancel": "キャンセル"
+        "cancel": "キャンセル",
+        "paymentNotCompleted": "お支払いを完了できませんでした。もう一度お試しください。",
+        "cardNotSaved": "カードを保存できませんでした。もう一度お試しください。"
       },
       "invoices": {
         "title": "請求書",

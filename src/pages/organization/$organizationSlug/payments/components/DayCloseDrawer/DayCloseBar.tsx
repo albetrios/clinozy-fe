@@ -96,6 +96,7 @@ function HistoryChip({
         <PersonAvatar
           initials={item.closedBy.initials}
           tone={item.closedBy.tone}
+          src={item.closedBy.avatarUrl}
           size="chip"
         />
       ) : null}

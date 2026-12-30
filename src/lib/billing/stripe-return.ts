@@ -66,8 +66,12 @@ export function stripeReturnCleanupNavigation() {
   } as const;
 }
 
-/** Builds the URL Stripe redirects back to after confirmation: the current page with the billing settings hash. */
+/**
+ * Builds the URL Stripe redirects back to after confirmation: the current page with the billing
+ * settings hash — and never the page's search. Settings opens over a room that keeps its `?q=`, a
+ * patient's name or mobile, which must not reach Stripe; a filter lost after a bank check is the price.
+ */
 export function stripeBillingReturnUrl(): string {
   if (typeof window === 'undefined') return '#settings/account/billing';
-  return `${window.location.origin}${window.location.pathname}${window.location.search}#settings/account/billing`;
+  return `${window.location.origin}${window.location.pathname}#settings/account/billing`;
 }

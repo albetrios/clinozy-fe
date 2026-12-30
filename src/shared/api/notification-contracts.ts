@@ -30,7 +30,7 @@ export type NotificationCategory = z.infer<typeof notificationCategorySchema>;
  */
 const NOTIFICATION_TYPES_BY_CATEGORY: Record<NotificationCategory, readonly string[]> = {
   system: ['system.welcome', 'system.maintenance', 'webhook.delivery_failed'],
-  member: ['membership.invite_accepted', 'membership.invite_declined'],
+  member: ['membership.invite_accepted', 'membership.invite_declined', 'lead.assigned'],
   billing: [
     'billing.usage_threshold',
     'billing.payment_succeeded',
@@ -52,7 +52,8 @@ function categoryForNotificationType(type: string): NotificationCategory {
   const prefix = type.split('.')[0];
   if (prefix === 'security') return 'security';
   if (prefix === 'billing' || prefix === 'subscription') return 'billing';
-  if (prefix === 'membership' || prefix === 'member') return 'member';
+  if (prefix === 'membership' || prefix === 'member' || prefix === 'lead')
+    return 'member';
   return 'system';
 }
 

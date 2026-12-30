@@ -653,7 +653,7 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     await user.click(await screen.findByTestId('visit-flow-complete'));
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith(
-        'Visit completed · 1 package session used · follow-up set for Oct 26',
+        'Visit completed · 1 package session used · follow-up set for 26 Oct',
       ),
     );
     expect(moveAppointment).toHaveBeenCalledWith(

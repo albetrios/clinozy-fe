@@ -65,14 +65,15 @@ describe('desktopCategories', () => {
       preferencesWith(
         { is_enabled: true },
         (row) =>
-          row.channel === 'WEB_PUSH' && row.notification_type.startsWith('membership.'),
+          row.channel === 'WEB_PUSH' &&
+          /^(?:membership|lead)\./.test(row.notification_type),
       ),
     );
     expect(desktopCategories(chosen)).toEqual(['member', 'security']);
     const noBell = preferencesWith(
       { is_enabled: false },
       (row) =>
-        row.channel === 'IN_APP' && row.notification_type.startsWith('membership.'),
+        row.channel === 'IN_APP' && /^(?:membership|lead)\./.test(row.notification_type),
       chosen,
     );
     expect(desktopCategories(noBell)).toEqual(['security']);

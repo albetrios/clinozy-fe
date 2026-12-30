@@ -140,10 +140,15 @@ describe('BillingCancellationSection', () => {
     expect(screen.queryByTestId('billing-resume')).not.toBeInTheDocument();
   });
 
+  it('has no period end to offer for a plan that was never paid', () => {
+    renderSection(true, { ...SUB, status: 'incomplete' });
+    expect(screen.queryByTestId('billing-cancellation-card')).not.toBeInTheDocument();
+  });
+
   it('reads the end of the period as a day', () => {
     renderSection();
     expect(screen.getByTestId('billing-cancellation-card')).toHaveTextContent(
-      'Dec 1, 2026',
+      '1 Dec 2026',
     );
   });
 });

@@ -1,9 +1,10 @@
 import { type ReactNode, type Ref, type RefObject, useId } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
+import { type FieldErrors, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
 import type { RxCatalog } from '@/shared/api/app/prescriptions-contracts.ts';
+import { rxDaysIn } from '@/shared/api/app/rx-days.ts';
 import { QuickLine } from '@/shared/components/QuickLine/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import {
@@ -21,7 +22,6 @@ import { RX_KEYS, RX_NS, RX_TEST_IDS } from '../../prescriptions.constants.ts';
 import {
   emptyRxLine,
   namedRxLines,
-  rxDaysIn,
   type RxFormLine,
   type RxFormValues,
   rxIsSkinLine,
@@ -39,7 +39,6 @@ import {
 import { RxMedicineCell } from './rx-medicine-cell.tsx';
 import { type ReadableRxPadLine, withRxPadLines } from './rx-pad.ts';
 import { RxPadPanel } from './rx-pad-panel.tsx';
-import { useRxLabels } from './use-rx-labels.ts';
 import { useRxQuickLine } from './use-rx-quick-line.ts';
 
 const K = RX_KEYS;
@@ -145,6 +144,12 @@ function RxPadToggle({
   );
 }
 
+/** What the server refused of a line's trays and note — parts with no cell to mark. */
+function refusedPart(line: FieldErrors<RxFormLine> | undefined): string | undefined {
+  const parts = ['dose', 'days', 'when', 'where', 'remarks'] as const;
+  return parts.map((part) => line?.[part]?.message).find(Boolean);
+}
+
 /**
  * The item rows (change-prescription-one-line): one numbered line per
  * medicine — Medicine (its source pill) · Dose (`1 0 1`, SOS) · Days · Meal
@@ -163,13 +168,13 @@ function useRxColumns({
   oneLine: boolean;
 }) {
   const { t } = useTranslation(RX_NS);
-  const labels = useRxLabels();
+  const { errors } = useFormState({ control: form.control });
   const medicines = catalog?.medicines ?? [];
 
   const recompute = (rowName: `items.${number}`, line: RxFormLine) => {
     // A tube or a bottle is not counted by the day (D11): its quantity stays as written.
     if (rxIsSkinLine(line, medicines)) return;
-    const days = line.days ?? rxDaysIn(line.remarks, labels.dayWords);
+    const days = line.days ?? rxDaysIn(line.remarks);
     const qty = rxQtyFor(line.dose, days);
     if (qty !== null) form.setValue(`${rowName}.qty`, qty, { shouldDirty: true });
   };
@@ -181,6 +186,7 @@ function useRxColumns({
     value: RxFormLine[K],
   ) => {
     form.setValue(`${row.name}.${key}`, value as never, { shouldDirty: true });
+    form.clearErrors(`${row.name}.${key}`);
     if (key === 'days' || key === 'dose' || key === 'remarks') {
       recompute(row.name, { ...row.row, [key]: value });
     }
@@ -276,7 +282,8 @@ function useRxColumns({
     const note = row.row.remarks.trim();
     // A line without a medicine has no meal or place to pick yet.
     const folded = !oneLine && row.row.medicineName.trim() !== '';
-    if (!(folded || note)) return null;
+    const refused = refusedPart(errors.items?.[row.index]);
+    if (!(folded || note || refused)) return null;
     return (
       <div className="flex flex-col gap-1.5">
         {folded ? (
@@ -289,6 +296,15 @@ function useRxColumns({
           </div>
         ) : null}
         {note ? <RxNoteLine note={note} testId="rx-items-note-line" /> : null}
+        {refused ? (
+          <p
+            role="alert"
+            data-testid="rx-items-refused"
+            className="text-caption text-destructive"
+          >
+            {refused}
+          </p>
+        ) : null}
       </div>
     );
   };

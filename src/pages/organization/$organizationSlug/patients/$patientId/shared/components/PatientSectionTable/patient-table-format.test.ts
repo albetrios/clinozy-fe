@@ -12,6 +12,7 @@ describe('useTableDay — a record’s day as the section tables write it', () =
   });
   afterEach(() => {
     vi.useRealTimers();
+    useLocaleStore.getState().setDateFormat('auto');
     useLocaleStore.getState().setFormatLocale('en-US');
   });
 
@@ -21,6 +22,14 @@ describe('useTableDay — a record’s day as the section tables write it', () =
     expect(result.current('2026-10-04')).toBe('4 Oct 2026');
     expect(result.current('2026-10-04', true)).toBe('4 Oct');
     expect(result.current('2025-10-04', true)).toBe('4 Oct 2025');
+  });
+
+  it('writes this year’s and last year’s days alike in a chosen format', () => {
+    vi.setSystemTime(new Date('2026-10-12T06:00:00Z'));
+    useLocaleStore.getState().setDateFormat('iso');
+    const { result } = renderHook(() => useTableDay());
+    expect(result.current('2026-10-04', true)).toBe('2026-10-04');
+    expect(result.current('2025-10-04', true)).toBe('2025-10-04');
   });
 
   it('reads "this year" on the clinic’s clock — already the new year at 00:30 in India', () => {

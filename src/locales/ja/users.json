@@ -139,6 +139,7 @@
   },
   "deleteUser": {
     "title": "このユーザーを削除しますか?",
+    "pending": "{{name}} を削除しています…",
     "removed": "{{name}} を削除しました"
   },
   "leave": {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { leaveLostOrganization } from './lost-organization.ts';
 import type { MeContext, OrganizationType } from './me-context.ts';
 import { ensureMyInvitations, type MyInvitation } from './my-invitations.ts';
 import {
@@ -15,6 +16,8 @@ vi.mock('./session-context.ts', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return { ...actual, ensureSessionContext: vi.fn() };
 });
+
+vi.mock('./lost-organization.ts', () => ({ leaveLostOrganization: vi.fn() }));
 
 // No invitations unless a test says so.
 vi.mock('./my-invitations.ts', () => ({ ensureMyInvitations: vi.fn(async () => []) }));
@@ -67,6 +70,17 @@ function activeOrg(type: OrganizationType, slug: string | null) {
 describe('resolveRootRedirect (`/` → active org from me/context)', () => {
   beforeEach(() => {
     vi.mocked(ensureSessionContext).mockReset();
+  });
+
+  // Bug 33: the cached context named the deleted clinic, so `/` led back to its 404.
+  it('leaves a lost clinic before it reads where the person belongs', async () => {
+    vi.mocked(leaveLostOrganization).mockImplementationOnce(async () => {
+      vi.mocked(ensureSessionContext).mockResolvedValue(meCtx(activeOrg('TEAM', 'next')));
+    });
+    vi.mocked(ensureSessionContext).mockResolvedValue(meCtx(activeOrg('TEAM', 'gone')));
+    await expect(resolveRootRedirect()).resolves.toMatchObject({
+      params: { organizationSlug: 'next' },
+    });
   });
 
   it('redirects to onboarding when there is no active org and no memberships', async () => {

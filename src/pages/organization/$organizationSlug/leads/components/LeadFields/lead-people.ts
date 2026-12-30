@@ -14,6 +14,7 @@ export function memberPerson(member: DirectoryMember): AvatarStackPerson {
     id: member.id,
     name: member.name,
     initials: member.initials,
+    avatarUrl: member.avatarUrl,
     tone: member.tone,
   };
 }
@@ -26,6 +27,7 @@ export function teamCardDataOf(
   return {
     name: member.name,
     initials: member.initials,
+    avatarUrl: member.avatarUrl,
     tone: member.tone,
     role: '',
     updatedAt,

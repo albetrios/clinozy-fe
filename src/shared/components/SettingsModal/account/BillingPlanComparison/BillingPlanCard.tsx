@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import type { BillingCycle } from '@/shared/api/billing-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
@@ -20,7 +21,7 @@ import {
   type PlanTier,
   wholeAmountOptions,
 } from './plan-comparison.ts';
-import { highlightLabel, PLAN_DATE, planTagline } from './plan-labels.ts';
+import { cycleMoveLabel, highlightLabel, PLAN_DATE, planTagline } from './plan-labels.ts';
 import { planTierLook } from './plan-tier-look.ts';
 
 const BILLING_KEYS = SETTINGS_KEYS.panels.billing;
@@ -151,23 +152,30 @@ function PlanPriceBlock({
   );
 }
 
+/** A card's action that opens the confirm. */
+type PlanMove = Extract<
+  PlanCardAction,
+  { kind: 'choose' | 'upgrade' | 'switch' | 'cycle' }
+>;
+
 /** The label of a move button: "Switching…" while it runs, else what it does. */
 function moveLabel({
-  kind,
+  move,
   name,
   busy,
   t,
   tPlan,
 }: {
-  kind: 'choose' | 'upgrade' | 'switch';
+  move: PlanMove;
   name: string;
   busy: boolean;
   t: TFunction;
   tPlan: TFunction;
 }): string {
   if (busy) return t(BILLING_KEYS.switching);
-  if (kind === 'upgrade') return tPlan(BILLING_PLAN_KEYS.upgradeTo, { name });
-  if (kind === 'switch') return t(BILLING_KEYS.switchTo, { name });
+  if (move.kind === 'cycle') return cycleMoveLabel(move.cycle, tPlan);
+  if (move.kind === 'upgrade') return tPlan(BILLING_PLAN_KEYS.upgradeTo, { name });
+  if (move.kind === 'switch') return t(BILLING_KEYS.switchTo, { name });
   return t(BILLING_KEYS.choose, { name });
 }
 
@@ -192,6 +200,19 @@ function PlanCardControl({
   const { formatDate } = useLocaleFormat();
 
   if (action.kind === 'none') return null;
+  if (action.kind === 'chosen') {
+    return (
+      <Button
+        size="sm"
+        variant="outline"
+        className="w-full"
+        disabled
+        data-testid="plan-chosen"
+      >
+        {tPlan(PLAN_KEYS.chosenUnpaid)}
+      </Button>
+    );
+  }
   if (action.kind === 'current' || action.kind === 'freeFrom') {
     return (
       <Button
@@ -205,7 +226,9 @@ function PlanCardControl({
       >
         {action.kind === 'current'
           ? t(BILLING_KEYS.currentPlan)
-          : tPlan(PLAN_KEYS.freeFrom, { date: formatDate(action.date, PLAN_DATE) })}
+          : tPlan(PLAN_KEYS.freeFrom, {
+              date: isolateText(formatDate(action.date, PLAN_DATE)),
+            })}
       </Button>
     );
   }
@@ -213,14 +236,16 @@ function PlanCardControl({
     <Button
       size="sm"
       // A switch down is the quieter button; choosing and upgrading lead.
-      variant={action.kind === 'switch' ? 'outline' : 'default'}
+      variant={
+        action.kind === 'switch' || action.kind === 'cycle' ? 'outline' : 'default'
+      }
       className="w-full"
       isLoading={busy}
       disabled={held || busy}
       onClick={() => onAction(planId)}
       data-testid={`plan-${planId}`}
     >
-      {moveLabel({ kind: action.kind, name, busy, t, tPlan })}
+      {moveLabel({ move: action, name, busy, t, tPlan })}
     </Button>
   );
 }
@@ -253,7 +278,7 @@ export interface BillingPlanCardProps {
  * One plan in the picker, as claude.com draws one: its mark, the name and who it is for, a large
  * per-month price with its fine print, one action that says what it does, then the checklist —
  * "Includes:" on the first plan, "Everything in <previous>, plus:" on each later one. The current
- * plan carries the ink edge, as a picked chip does (`preset.md:64`).
+ * plan, or the one chosen and not paid yet, carries the ink edge, as a picked chip does (`preset.md:64`).
  */
 export function BillingPlanCard({
   tier,
@@ -268,7 +293,8 @@ export function BillingPlanCard({
   const { t } = useTranslation(BILLING_PLAN_NS);
   const format = useLocaleFormat();
   const { plan } = tier;
-  const current = action.kind === 'current';
+  const current =
+    action.kind === 'current' || action.kind === 'chosen' || action.kind === 'cycle';
 
   return (
     <article

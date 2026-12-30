@@ -26,6 +26,8 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
    * nothing to ask it answers `false` at once, so "Saving…" holds the exits from the press on.
    */
   holdBack?: () => boolean | Promise<boolean>;
+  /** The screen's own words for a field the server refused, in place of the server's; none keeps them. */
+  refusedWords?: (field: FieldPath<TValues>) => string | undefined;
   /** The client rules, checked before the write; `null` lets it through. */
   check?: (values: TValues) => DrawerSaveProblem<TValues> | null;
   /**
@@ -74,6 +76,7 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   form,
   fieldOrder,
   serverFields = {},
+  refusedWords,
   holdBack,
   check,
   ask,
@@ -95,7 +98,8 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
     const named: string[] = [];
     mapValidationErrors<TValues>(error, (name, option) => {
       const field = serverFields[name] ?? (name as FieldPath<TValues>);
-      form.setError(field, option);
+      const message = refusedWords?.(field) ?? option.message;
+      form.setError(field, { ...option, message });
       named.push(field);
     });
     // A nested name belongs to its field (`parameters.fluence` to `parameters`): that field's

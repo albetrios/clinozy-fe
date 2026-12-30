@@ -109,7 +109,8 @@ describe('UserDrawer — New user (users.md:99–124)', () => {
     const badges = within(panel).getByTestId('user-drawer-badges');
     expect(badges).toHaveTextContent('Front desk');
     expect(badges).toHaveTextContent('Mon–Sat · 10:00–19:00');
-    expect(badges).toHaveTextContent('Active');
+    // Not a member yet: no status is claimed (bug 39).
+    expect(badges).not.toHaveTextContent(/Active|Invited/);
     expect(within(panel).getByTestId(roleChip('front_desk'))).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -383,8 +384,107 @@ describe('UserDrawer — Edit user', () => {
     );
     const panel = await openEdit(invited);
     await user.click(within(panel).getByTestId('user-drawer-step-hours-trigger'));
-    expect(await within(panel).findByText('Invitation expired')).toBeInTheDocument();
+    expect(await within(panel).findByTestId('user-drawer-invitation')).toHaveTextContent(
+      'Invitation expired',
+    );
     await user.click(within(panel).getByTestId('user-drawer-resend'));
     expect(writes.resend).toHaveBeenCalledWith(invited.membershipId);
   });
+});
+
+/*
+ * Bug 39: the badge read the form's switch, so an invited person's form said "Active".
+ */
+describe('UserDrawer — the status badge says what the Team says', () => {
+  const invited = member('kavya', 'kavya@clinic.com', [PLATFORM_ROLES.front_desk], {
+    status: 'invited',
+    joinedAt: '',
+    invitation: { id: 'inv_kavya', expiresAt: '2999-01-01T00:00:00.000Z' },
+  });
+  const badges = () => screen.getByTestId('user-drawer-badges');
+
+  it('Invited, in the drawer’s header and the closed step’s peek', async () => {
+    const panel = await openEdit(teamMemberOf(invited, null));
+    expect(within(badges()).getByText('Invited')).toBeInTheDocument();
+    expect(badges()).not.toHaveTextContent('Active');
+    expect(within(panel).getByTestId('user-drawer-step-hours')).toHaveTextContent(
+      'Invited',
+    );
+    expect(await axeForDialog(panel)).toHaveNoViolations();
+  });
+
+  it('Invitation expired', async () => {
+    await openEdit(
+      teamMemberOf(
+        {
+          ...invited,
+          invitation: { id: 'inv_kavya', expiresAt: '2020-01-01T00:00:00.000Z' },
+        },
+        null,
+      ),
+    );
+    expect(within(badges()).getByText('Invitation expired')).toBeInTheDocument();
+    expect(badges()).not.toHaveTextContent('Active');
+  });
+
+  it('Active or Inactive for someone who joined, following the switch', async () => {
+    const user = userEvent.setup();
+    const panel = await openEdit(
+      teamMemberOf(
+        member('reenal', 'reenal@cresence.skin', [PLATFORM_ROLES.doctor]),
+        null,
+      ),
+    );
+    expect(within(badges()).getByText('Active')).toBeInTheDocument();
+    await user.click(within(panel).getByTestId('user-drawer-step-hours-trigger'));
+    await user.click(await within(panel).findByTestId('user-drawer-status'));
+    expect(within(badges()).getByText('Inactive')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['accepts', 'active', 'Active'],
+    ['accepts and is made inactive elsewhere', 'suspended', 'Inactive'],
+  ] as const)(
+    'follows the Team when the person %s behind the open form, and a save sends no status',
+    async (_what, status, label) => {
+      const user = userEvent.setup();
+      const onSaved = vi.fn();
+      api.updateMember.mockReset();
+      api.updateMember.mockResolvedValue(invited);
+      api.listMembers.mockResolvedValueOnce({
+        rows: [invited],
+        next: null,
+        hasMore: false,
+      });
+      api.listMembers.mockResolvedValue({
+        rows: [
+          { ...invited, status, invitation: null, joinedAt: '2026-10-10T07:30:00.000Z' },
+        ],
+        next: null,
+        hasMore: false,
+      });
+      const { queryClient } = renderWithProviders(
+        <OpenedUser membershipId={invited.id} onSaved={onSaved} />,
+      );
+      await screen.findByTestId('user-drawer-step-profile');
+      const panel = screen.getByTestId('user-drawer');
+      expect(within(badges()).getByText('Invited')).toBeInTheDocument();
+
+      await act(() => queryClient.invalidateQueries());
+      expect(await within(badges()).findByText(label)).toBeInTheDocument();
+      expect(badges()).not.toHaveTextContent('Invited');
+      await user.click(within(panel).getByTestId('user-drawer-step-hours-trigger'));
+      expect(await within(panel).findByTestId('user-drawer-status')).toBeDisabled();
+
+      await user.click(within(panel).getByTestId('user-drawer-step-profile-trigger'));
+      await user.click(await within(panel).findByTestId('user-drawer-colour-butter'));
+      await user.click(within(panel).getByTestId('user-drawer-save'));
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      expect(api.updateMember).toHaveBeenCalledWith(
+        expect.objectContaining({
+          change: { tone: 'butter', expectedUpdatedAt: invited.updatedAt },
+        }),
+      );
+    },
+  );
 });

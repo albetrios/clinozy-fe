@@ -50,16 +50,9 @@ import { SectionErrorBoundary } from '@/shared/components/WidgetErrorBoundary/in
 import { useAccessResolved, useCan } from '@/shared/hooks/useCan/index.ts';
 import { useDebouncedSearch } from '@/shared/hooks/useDebouncedValue/index.ts';
 import { useDeferredRowRemoval } from '@/shared/hooks/useDeferredRowRemoval/index.ts';
-import {
-  useResendInvitation,
-  useRevokeInvitation,
-} from '@/shared/hooks/useInvitations/index.ts';
+import { useResendInvitation } from '@/shared/hooks/useInvitations/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
-import {
-  useMembers,
-  useRemoveMember,
-  useUpdateMember,
-} from '@/shared/hooks/useMembers/index.ts';
+import { useMembers, useUpdateMember } from '@/shared/hooks/useMembers/index.ts';
 import { usePlatformRoles } from '@/shared/hooks/useTeam/index.ts';
 import { MoreHorizontal, UserPlus, Users } from '@/shared/icons/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -314,7 +307,9 @@ function InvitationExpiry({
     >
       {expired
         ? t(panels.inviteExpired)
-        : t(panels.inviteExpires, { date: formatDate(invitation.expiresAt) })}
+        : t(panels.inviteExpires, {
+            date: isolateText(formatDate(invitation.expiresAt)),
+          })}
     </p>
   );
 }
@@ -350,6 +345,7 @@ function MemberRow({
         initials={personInitials(member.name) || '?'}
         tone="stone"
         size="cell"
+        src={member.avatarUrl}
       />
       <div className="min-w-0 flex-1">
         <p dir="auto" className="text-body truncate font-medium">
@@ -573,27 +569,18 @@ function MembersManager() {
    * gap that fills itself a moment later (SET-23).
    */
   const accessResolved = useAccessResolved();
-  /**
-   * The undo toast owns the whole message sequence for a deferred removal
-   * ("Removing Jo…" → "Member removed"), so the mutation must stay quiet —
-   * otherwise one removal is confirmed twice, five seconds apart (SET-7).
-   */
-  const removeMember = useRemoveMember({ suppressSuccessToast: true });
   const organizationId = useOrganizationStore((s) => s.organizationId);
   /**
    * Removal runs through the shared row-removal hook rather than the raw
-   * `notifyDeferredCommit`: the row has to leave the list at SCHEDULE time (the
-   * mutation's own optimistic patch is five seconds away, so the toast used to
-   * say "Removing Jo…" while Jo sat in the table), undo and a failed write both
-   * have to put that row back, and an unmount inside the undo window has to
-   * cancel the pending write instead of leaking a timer at a dead panel.
+   * `notifyDeferredCommit`: the row leaves the list at SCHEDULE time, undo and a
+   * refused write both put it back, the one toast tells the whole sequence
+   * ("Removing Jo…" → "Member removed"), and closing Settings inside the undo
+   * window sends the removal at once.
    */
   const scheduleRemoval = useDeferredRowRemoval<Member>(
     orgQueryKeys.members(organizationId),
   );
   const [toRemove, setToRemove] = useState<Member | null>(null);
-  // Same contract as removal: the undo toast owns the messages (SET-7).
-  const revokeInvitation = useRevokeInvitation({ suppressSuccessToast: true });
   const [toCancel, setToCancel] = useState<InvitationTarget | null>(null);
 
   const panels = SETTINGS_KEYS.panels.members;
@@ -650,20 +637,14 @@ function MembersManager() {
           setToRemove(null);
           scheduleRemoval({
             id: member.id,
+            kind: 'member',
+            // Settings asks no reason: a removal here is "not needed" (as the Users room's default).
+            reason: 'not_needed',
             pendingMessage: t(panels.removePending, { name: member.name }),
-            // The copy the mutation would have toasted, handed to the undo
-            // toast so the whole sequence lands on one toast id.
             committedMessage: i18n.t(ERRORS_KEYS.frontend.hooks.members.removeSuccess, {
               ns: ERRORS_NS,
             }),
             toastId: `remove-member-${member.id}`,
-            // `mutateAsync`, never `mutate`: the deferred commit has to AWAIT
-            // the DELETE. `mutate` returns void, so the toast reported success
-            // before the request landed and a rejection could never reach
-            // `onCommitError` — the row stayed gone after a failed delete.
-            // Settings asks no reason: a removal here is "not needed" (as the Users room's default).
-            commit: () =>
-              removeMember.mutateAsync({ membershipId: member.id, reason: 'not_needed' }),
           });
         }}
       />
@@ -678,6 +659,8 @@ function MembersManager() {
           // revoke, which clinozy-be pairs with ending that membership.
           scheduleRemoval({
             id: member.id,
+            kind: 'invitation',
+            reason: 'not_needed',
             pendingMessage: t(panels.cancelInvitePending, {
               email: isolateText(member.email, 'ltr'),
             }),
@@ -688,7 +671,6 @@ function MembersManager() {
               },
             ),
             toastId: `cancel-invite-${member.id}`,
-            commit: () => revokeInvitation.mutateAsync(member.id),
           });
         }}
       />

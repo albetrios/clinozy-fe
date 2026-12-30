@@ -424,7 +424,7 @@
         "system": "Prodotto e sistema",
         "systemDescription": "Aggiornamenti, annunci e consigli.",
         "member": "Attività del team",
-        "memberDescription": "Nuovi membri, cambi di ruolo e inviti.",
+        "memberDescription": "Nuovi membri, cambi di ruolo, inviti e lead assegnati a te.",
         "billing": "Fatturazione",
         "billingDescription": "Fatture, cambi di piano e rinnovi.",
         "security": "Sicurezza",
@@ -492,14 +492,22 @@
         "remove": "Rimuovi",
         "removeTitle": "Rimuovere {{card}}?",
         "removeBody": "Questa carta non sarà più salvata per questa clinica. Potrai aggiungerla di nuovo.",
-        "removed": "{{card}} rimossa"
+        "removed": "{{card}} rimossa",
+        "cardEnding": "{{brand}} che termina con {{last4}}",
+        "newCard": "La nuova carta",
+        "paysPlan": "{{card}} è salvata e pagherà il tuo piano. Premi “Paga ora” per pagare subito.",
+        "saved": "La tua carta è salvata.",
+        "savedNotDefault": "{{card}} è salvata, ma non è stato possibile impostarla per pagare il tuo piano.",
+        "savedPickDefault": "La tua carta è salvata. Premi “Imposta come predefinita” accanto alla carta per pagare il piano con questa."
       },
       "paymentForm": {
         "saveMethod": "Salva metodo di pagamento",
         "savingMethod": "Salvataggio…",
         "confirmPayment": "Conferma pagamento",
         "confirmingPayment": "Conferma in corso…",
-        "cancel": "Annulla"
+        "cancel": "Annulla",
+        "paymentNotCompleted": "Non è stato possibile completare il pagamento. Riprova.",
+        "cardNotSaved": "Non è stato possibile salvare la carta. Riprova."
       },
       "invoices": {
         "title": "Fatture",

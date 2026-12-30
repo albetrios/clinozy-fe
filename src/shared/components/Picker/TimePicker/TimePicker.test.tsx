@@ -44,10 +44,10 @@ describe('TimePicker', () => {
     const user = userEvent.setup();
     const onPick = vi.fn();
     render(<Controlled initial="19:30" onPick={onPick} />);
-    expect(screen.getByTestId('time-picker')).toHaveTextContent('7:30 PM');
+    expect(screen.getByTestId('time-picker')).toHaveTextContent('7:30 pm');
     await user.click(screen.getByTestId('time-picker'));
     const tile = await screen.findByTestId('time-picker-option-23:00');
-    expect(tile).toHaveTextContent('11:00 PM');
+    expect(tile).toHaveTextContent('11:00 pm');
     await user.click(tile);
     expect(onPick).toHaveBeenCalledWith('23:00');
   });

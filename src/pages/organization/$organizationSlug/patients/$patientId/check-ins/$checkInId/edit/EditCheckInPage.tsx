@@ -35,7 +35,7 @@ export function EditCheckInPage() {
   const { patientId, file } = usePatientFileContext();
   const access = useAppAccess();
   const canEdit = access.isResolved ? access.can('patients', 'edit') : undefined;
-  const { behind, back } = usePatientFileDialog({ canOpen: canEdit });
+  const { behind, back, isAllowed } = usePatientFileDialog({ canOpen: canEdit });
   const organizationId = useOrganizationStore((state) => state.organizationId);
   const { record, failure } = useDialogRouteRecord({
     id: checkInId,
@@ -50,7 +50,7 @@ export function EditCheckInPage() {
   return (
     <>
       <Section />
-      {canEdit && failure ? (
+      {isAllowed && failure ? (
         <RecordDrawerPending
           open
           onClose={back}
@@ -61,7 +61,7 @@ export function EditCheckInPage() {
           testId={CHECK_IN_TEST_ID}
         />
       ) : null}
-      {file && canEdit && record ? (
+      {file && isAllowed && record ? (
         <CheckInDrawer
           patientId={patientId}
           patientName={patientName(file.patient)}

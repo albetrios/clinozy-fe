@@ -11,6 +11,7 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 import type { MeContext } from '@/shared/tenancy/me-context.ts';
 import { myInvitationsQueryKey } from '@/shared/tenancy/my-invitations.ts';
 import { hydrateSessionContext } from '@/shared/tenancy/session-context.ts';
+import type * as UnsentWorkModule from '@/shared/tenancy/unsent-work.ts';
 
 import { shouldAttemptAutoGoogleSignIn } from './auto-google-sign-in.ts';
 import { cancelTokenRefresh } from './refresh-timer.ts';
@@ -126,6 +127,7 @@ describe('auth/service', () => {
   let silentRefresh: AuthServiceModule['silentRefresh'];
   let forceLogout: AuthServiceModule['forceLogout'];
   let handleCrossTabLogout: AuthServiceModule['handleCrossTabLogout'];
+  let isRevokePending: AuthServiceModule['isRevokePending'];
   let logout: AuthServiceModule['logout'];
   let refreshAccessToken: AuthServiceModule['refreshAccessToken'];
   let isRefreshUnanswered: AuthServiceModule['isRefreshUnanswered'];
@@ -138,6 +140,7 @@ describe('auth/service', () => {
     silentRefresh = mod.silentRefresh;
     forceLogout = mod.forceLogout;
     handleCrossTabLogout = mod.handleCrossTabLogout;
+    isRevokePending = mod.isRevokePending;
     logout = mod.logout;
     refreshAccessToken = mod.refreshAccessToken;
     isRefreshUnanswered = mod.isRefreshUnanswered;
@@ -809,6 +812,11 @@ describe('auth/service', () => {
       expect(window.location.href).toBe('/login');
     });
 
+    const revokes = () =>
+      (fetchMock as Mock).mock.calls.filter(([url]) =>
+        String(url).includes('/auth/logout'),
+      ).length;
+
     it('revokes once for a double-clicked Sign out', async () => {
       // The menu item is a bare async onClick — two clicks in one frame both
       // get through. The second POST would go out AFTER the first cleared the
@@ -816,14 +824,10 @@ describe('auth/service', () => {
       // reuse as an attack.
       (fetchMock as Mock).mockResolvedValue(mockFetchResponse({}));
       setAccessToken(VALID_TOKEN);
-      const logoutCalls = () =>
-        (fetchMock as Mock).mock.calls.filter(([url]) =>
-          String(url).includes('/auth/logout'),
-        ).length;
 
       await Promise.all([logout(), logout()]);
 
-      expect(logoutCalls()).toBe(1);
+      expect(revokes()).toBe(1);
     });
 
     it('sends the current access token as the Authorization bearer', async () => {
@@ -911,6 +915,122 @@ describe('auth/service', () => {
       await logout();
 
       expect(localStorage.getItem(`${PRODUCT_NAMESPACE}:logout-pending`)).toBe('1');
+    });
+
+    describe('with a removal still behind its Undo', () => {
+      let unsentWork: typeof UnsentWorkModule.unsentWork;
+
+      beforeEach(async () => {
+        ({ unsentWork } = await import('@/shared/tenancy/unsent-work.ts'));
+        (fetchMock as Mock).mockResolvedValue(mockFetchResponse({}));
+        setAccessToken(VALID_TOKEN);
+      });
+      afterEach(() => {
+        delete unsentWork.sendHeld;
+        delete unsentWork.settle;
+        delete unsentWork.hurry;
+        document.body.hidden = false;
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      });
+
+      it('sends it at once and revokes the session only after its answer', async () => {
+        const answer = Promise.withResolvers<void>();
+        let tokenWhenSent: string | null = null;
+        unsentWork.sendHeld = () => {
+          tokenWhenSent = getAccessToken();
+          return answer.promise;
+        };
+        const leaving = logout();
+        expect(tokenWhenSent).toBe(VALID_TOKEN);
+        // Closed or reloaded now, the next start still ends the session.
+        expect(isRevokePending()).toBe(true);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(revokes()).toBe(0);
+        expect(getAccessToken()).toBe(VALID_TOKEN);
+        answer.resolve();
+        await leaving;
+        expect(revokes()).toBe(1);
+        expect(window.location.href).toBe('/login');
+      });
+
+      it('waits three seconds at most', async () => {
+        vi.useFakeTimers();
+        unsentWork.sendHeld = () => new Promise(() => undefined);
+        void logout();
+        await vi.advanceTimersByTimeAsync(2_999);
+        expect(revokes()).toBe(0);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(revokes()).toBe(1);
+        expect(window.location.href).toBe('/login');
+      });
+
+      it.each([
+        ['a sign-out clicked', 'logout', false],
+        ['one nobody clicked', 'idle_timeout', true],
+      ] as const)(
+        'hides the screen while it waits, after %s',
+        async (_label, reason, atOnce) => {
+          vi.useFakeTimers();
+          unsentWork.sendHeld = () => new Promise(() => undefined);
+          void logout({ reason });
+          expect(document.body.hidden).toBe(atOnce);
+          await vi.advanceTimersByTimeAsync(1_000);
+          expect(document.body.hidden).toBe(true);
+          expect(revokes()).toBe(0);
+          await vi.advanceTimersByTimeAsync(2_000);
+        },
+      );
+
+      it('does not wait offline: nothing could go out', () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        unsentWork.settle = () => new Promise(() => undefined);
+        void logout();
+        expect(window.location.href).toBe('/login');
+      });
+
+      it('lets writes that wait their turn go first, under the token', async () => {
+        const order: string[] = [];
+        unsentWork.hurry = () => order.push(`hurry ${getAccessToken() === VALID_TOKEN}`);
+        unsentWork.settle = () => {
+          order.push('settle');
+          return null;
+        };
+        await logout();
+        expect(order).toEqual(['hurry true', 'settle']);
+      });
+
+      it('lets writes still in a queue go out before the revoke — a role’s ticks', async () => {
+        const ticks = Promise.withResolvers<void>();
+        unsentWork.settle = vi.fn(() => ticks.promise);
+        const leaving = logout();
+        expect(unsentWork.settle).toHaveBeenCalledWith(3_000);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(revokes()).toBe(0);
+        expect(getAccessToken()).toBe(VALID_TOKEN);
+        ticks.resolve();
+        await leaving;
+        expect(revokes()).toBe(1);
+      });
+
+      it('is instant when nothing waits: gone in the task of the click', () => {
+        unsentWork.sendHeld = () => null;
+        unsentWork.settle = () => null;
+        void logout();
+        expect(window.location.href).toBe('/login');
+        expect(revokes()).toBe(1);
+      });
+
+      it('tries it before the token goes when another tab signed out', () => {
+        let tokenWhenSent: string | null = null;
+        unsentWork.sendHeld = () => {
+          tokenWhenSent = getAccessToken();
+          return null;
+        };
+        handleCrossTabLogout();
+        expect(tokenWhenSent).toBe(VALID_TOKEN);
+        expect(getAccessToken()).toBeNull();
+      });
     });
 
     it('still clears state even if logout endpoint fails', async () => {

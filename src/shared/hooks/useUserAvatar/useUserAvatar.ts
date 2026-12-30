@@ -1,17 +1,28 @@
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
+import { teamDirectoryQueryKey } from '@/shared/api/app/directory-api.ts';
+import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { removeUserAvatar, uploadUserAvatar } from '@/shared/api/user-avatar-api.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
 /**
- * Everything that reads the user's avatar, invalidated together.
+ * Everything that reads the user's avatar, invalidated together: their session context (the header,
+ * the account menu, Settings), and the clinic's team as the pickers, chips and members lists read it.
  *
  * @remarks
  * `avatar_url` arrives as a **short-lived signed** read URL, so the cached value is not just
  * stale after a change — it expires on its own. Invalidating me-context is what re-signs it.
  */
-const AVATAR_DEPENDENT_KEYS = [meContextQueryKey];
+function useAvatarDependentKeys() {
+  const organizationId = useOrganizationStore((state) => state.organizationId);
+  return [
+    meContextQueryKey,
+    teamDirectoryQueryKey(organizationId),
+    orgQueryKeys.members(organizationId),
+  ];
+}
 
 /**
  * Upload a new avatar through the real storage flow.
@@ -26,7 +37,7 @@ const AVATAR_DEPENDENT_KEYS = [meContextQueryKey];
 export function useUploadUserAvatar() {
   return useAppMutation({
     mutationFn: (file: File) => uploadUserAvatar(file),
-    invalidateKeys: AVATAR_DEPENDENT_KEYS,
+    invalidateKeys: useAvatarDependentKeys(),
     successMessage: i18n.t(ERRORS_KEYS.frontend.account.avatarUpdated, { ns: ERRORS_NS }),
   });
 }
@@ -35,7 +46,7 @@ export function useUploadUserAvatar() {
 export function useRemoveUserAvatar() {
   return useAppMutation({
     mutationFn: removeUserAvatar,
-    invalidateKeys: AVATAR_DEPENDENT_KEYS,
+    invalidateKeys: useAvatarDependentKeys(),
     successMessage: i18n.t(ERRORS_KEYS.frontend.account.avatarRemoved, { ns: ERRORS_NS }),
   });
 }

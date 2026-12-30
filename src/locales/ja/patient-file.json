@@ -406,7 +406,6 @@
       "procedurePlaceholder": "本日行ったこと"
     },
     "daysNote_other": "{{count}}日間",
-    "dayWords": "日, 日間",
     "save": {
       "create": "処方箋を保存",
       "edit": "変更を保存",
@@ -414,6 +413,7 @@
       "visit": "承認 · 印刷 · 薬局へ送信",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "薬を追加してください",
+      "lineRefused": "{{medicine}} ·「{{field}}」は受け付けられませんでした。変更してもう一度保存してください。",
       "saved": "処方箋を保存しました",
       "savedNumber": "処方箋 {{number}} を保存しました",
       "approve": "保存して承認",
@@ -429,6 +429,7 @@
       "approved": "承認済み"
     },
     "approvedNote": "承認済み · 承認済みの処方箋は変更できません",
+    "rightLost": "あなたのロールでは処方箋を作成できなくなりました。入力した内容はここで読めますが、保存はできません。",
     "pad": {
       "toggle": "パッド",
       "toggleHint": "複数の薬をまとめて入力・貼り付け",

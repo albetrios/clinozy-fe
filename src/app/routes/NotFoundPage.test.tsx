@@ -1,22 +1,37 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { APP_TITLE } from '@/lib/routes/page-head.ts';
 
 // Link needs a router context; the page only needs an anchor here.
+const navigateMock = vi.hoisted(() => vi.fn());
+const lost = vi.hoisted(() => ({
+  lostOrganization: vi.fn(),
+  leaveLostOrganization: vi.fn(),
+}));
+vi.mock('@/shared/tenancy/lost-organization.ts', () => lost);
 const routerHistory = vi.hoisted(() => ({ back: vi.fn() }));
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
-    <a href={to}>{children}</a>
+  Link: ({ children, to, ...props }: React.ComponentProps<'a'> & { to: string }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
   ),
+  useNavigate: () => navigateMock,
   useRouter: () => ({ history: routerHistory }),
 }));
+
+import { HttpError } from '@/shared/errors/HttpError.ts';
+import { notify } from '@/shared/notify/index.ts';
 
 import { Component as NotFoundPage } from './NotFoundPage.tsx';
 
 describe('NotFoundPage', () => {
   beforeEach(() => {
+    navigateMock.mockReset();
+    lost.lostOrganization.mockReset().mockReturnValue(null);
+    lost.leaveLostOrganization.mockReset().mockResolvedValue(undefined);
     document.title = `Dashboard · ${APP_TITLE}`; // simulate a stale previous title
   });
 
@@ -56,6 +71,45 @@ describe('NotFoundPage', () => {
     render(<NotFoundPage />);
     screen.getByTestId('not-found-back').click();
     expect(routerHistory.back).toHaveBeenCalledTimes(1);
+  });
+
+  describe('"Go home" (bug 33)', () => {
+    const goHome = () => screen.getByRole('link', { name: /go home/i });
+
+    it('is the plain link from a wrong link in a live clinic — nothing is asked', () => {
+      render(<NotFoundPage />);
+      // `fireEvent` answers false when the click was prevented.
+      expect(fireEvent.click(goHome())).toBe(true);
+      expect(lost.leaveLostOrganization).not.toHaveBeenCalled();
+      expect(navigateMock).not.toHaveBeenCalled();
+    });
+
+    it('leaves a lost clinic first, then goes home', async () => {
+      lost.lostOrganization.mockReturnValue({ id: 'org_gone' });
+      render(<NotFoundPage />);
+      expect(fireEvent.click(goHome())).toBe(false);
+      expect(goHome()).toHaveAttribute('aria-busy', 'true');
+      await waitFor(() => expect(navigateMock).toHaveBeenCalledWith({ to: '/' }));
+      expect(lost.leaveLostOrganization).toHaveBeenCalledOnce();
+      await waitFor(() => expect(goHome()).toHaveAttribute('aria-busy', 'false'));
+    });
+
+    it('stays, says so and offers Retry when there is no answer', async () => {
+      const error = vi.spyOn(notify, 'error').mockReturnValue('');
+      lost.lostOrganization.mockReturnValue({ id: 'org_gone' });
+      lost.leaveLostOrganization.mockRejectedValueOnce(
+        new HttpError('Network error', 0, '/users/me/organizations', 'GET'),
+      );
+      render(<NotFoundPage />);
+      fireEvent.click(goHome());
+      await waitFor(() => expect(error).toHaveBeenCalledOnce());
+      expect(navigateMock).not.toHaveBeenCalled();
+      const options = error.mock.lastCall?.[1];
+      expect(options?.action?.label).toBe('Try again');
+      options?.action?.onClick();
+      await waitFor(() => expect(navigateMock).toHaveBeenCalledWith({ to: '/' }));
+      error.mockRestore();
+    });
   });
 
   it('has no accessibility violations', async () => {

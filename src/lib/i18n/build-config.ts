@@ -19,7 +19,7 @@ import { DEFAULT_LOCALE, type I18nLocale, isI18nLocale } from './locales.ts';
 export type I18nBuildMode = 'single' | 'multi';
 
 const DEFAULT_BUILD_I18N_MODE: I18nBuildMode = 'single';
-const DEFAULT_BUILD_I18N_BCP47 = 'en-US';
+const DEFAULT_BUILD_I18N_BCP47 = 'en-IN';
 
 /** Frozen regional defaults shipped with a single-locale build. */
 export type LocaleBuildProfile = {
@@ -42,7 +42,7 @@ export function resolveBuildI18nMode(flag: string | undefined): I18nBuildMode {
 }
 
 /**
- * Normalize BUILD_I18N_LOCALE (BCP 47). Defaults to en-US; accepts en-us casing.
+ * Normalize BUILD_I18N_LOCALE (BCP 47). Defaults to en-IN; accepts en-in casing.
  * @internal Exported for unit tests and the Vite plugin.
  */
 export function resolveBuildI18nBcp47(flag: string | undefined): string {
@@ -54,7 +54,7 @@ export function resolveBuildI18nBcp47(flag: string | undefined): string {
 
   const language = segments[0]?.toLowerCase() ?? 'en';
   if (segments.length === 1) {
-    if (language === 'en') return 'en-US';
+    if (language === 'en') return DEFAULT_BUILD_I18N_BCP47;
     const region = language.toUpperCase();
     return `${language}-${region}`;
   }
@@ -66,7 +66,7 @@ export function resolveBuildI18nBcp47(flag: string | undefined): string {
   return `${language}-${region}`;
 }
 
-/** Map a BCP 47 tag to the closest supported UI locale (`en-US` → `en`). */
+/** Map a BCP 47 tag to the closest supported UI locale (`en-IN` → `en`). */
 export function uiLocaleFromBcp47(bcp47: string): I18nLocale {
   const primary = bcp47.split('-')[0]?.toLowerCase() ?? 'en';
   return isI18nLocale(primary) ? primary : DEFAULT_LOCALE;

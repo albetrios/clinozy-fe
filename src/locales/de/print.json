@@ -53,6 +53,8 @@
     "age": "Alter:",
     "years_one": "{{count}} Jahr",
     "years_other": "{{count}} Jahre",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
     "details": "Rezeptdetails",
     "date": "Datum:",
     "number": "Rezept-Nr.:",

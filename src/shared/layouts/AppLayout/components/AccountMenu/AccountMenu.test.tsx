@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect, useReducer } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -87,7 +88,9 @@ beforeEach(() => {
     .getState()
     .setPermissions(['organization:read', 'organization:delete']);
   // The role line reads the member's own roles off me/context.
-  meContextMock.mockReturnValue({ data: { myRoles: presetMyRoles('owner') } });
+  meContextMock.mockReturnValue({
+    data: { user: { avatarUrl: null }, myRoles: presetMyRoles('owner') },
+  });
   useThemeStore.getState().setTheme('light');
 });
 
@@ -145,6 +148,7 @@ describe('AccountMenu', () => {
   it('names a custom main role by its own name, and shows no role line without one', async () => {
     meContextMock.mockReturnValue({
       data: {
+        user: { avatarUrl: null },
         myRoles: [{ id: 'rol_x', name: 'Floor manager', tone: 'lime', isSystem: false }],
       },
     });
@@ -157,7 +161,7 @@ describe('AccountMenu', () => {
     );
     unmount();
 
-    meContextMock.mockReturnValue({ data: { myRoles: [] } });
+    meContextMock.mockReturnValue({ data: { user: { avatarUrl: null }, myRoles: [] } });
     renderWithProviders(<AccountMenu onOpenNotifications={vi.fn()} />);
     ({ menu } = await openMenu());
     expect(within(menu).getByTestId('account-menu-identity')).not.toHaveTextContent(
@@ -254,5 +258,63 @@ describe('AccountMenu — a module-gated row follows its module', () => {
     const { menu } = await openMenu();
 
     expect(within(menu).getByTestId('account-menu-billing')).toBeInTheDocument();
+  });
+});
+
+describe('AccountMenu — the user’s own photo (bug 32)', () => {
+  it('shows it in the header and the menu, and follows an upload and a removal at once', async () => {
+    const withPhoto = (avatarUrl: string | null) =>
+      meContextMock.mockReturnValue({
+        data: { user: { avatarUrl }, myRoles: presetMyRoles('owner') },
+      });
+    withPhoto('https://signed.test/riya.png');
+    // me/context answered again (the avatar write refreshes it): everything on it draws anew.
+    let answerAgain: () => void = () => undefined;
+    function Header() {
+      const [, draw] = useReducer((count: number) => count + 1, 0);
+      useEffect(() => {
+        answerAgain = draw;
+      }, []);
+      return <AccountMenu onOpenNotifications={vi.fn()} />;
+    }
+    renderWithProviders(<Header />);
+    const { menu } = await openMenu();
+    const inHeader = () =>
+      within(screen.getByTestId('user-menu-trigger')).queryByTestId(
+        'person-avatar-photo',
+      );
+    const inMenu = () => within(menu).queryByTestId('person-avatar-photo');
+    expect(inHeader()).toHaveAttribute('src', 'https://signed.test/riya.png');
+    expect(inMenu()).toHaveAttribute('src', 'https://signed.test/riya.png');
+
+    withPhoto('https://signed.test/new.png');
+    act(() => answerAgain());
+    expect(inHeader()).toHaveAttribute('src', 'https://signed.test/new.png');
+
+    withPhoto(null);
+    act(() => answerAgain());
+    expect(inHeader()).toBeNull();
+    expect(inMenu()).toBeNull();
+    expect(screen.getByTestId('user-menu-trigger')).toHaveTextContent('RS');
+  });
+});
+
+/* Bug 36: the rows named the hash only, and the router then drops the page's search. */
+describe('AccountMenu — Settings opens over the page as it is', () => {
+  it.each([
+    ['account-menu-identity', 'settings/account/profile'],
+    ['user-menu-settings', 'settings/account/profile'],
+    ['account-menu-security', 'settings/account/security'],
+    ['account-menu-billing', 'settings/account/billing'],
+    ['account-menu-devices', 'settings/account/sessions'],
+  ])('%s keeps the search', async (row, hash) => {
+    const { router } = renderWithProviders(<AccountMenu onOpenNotifications={vi.fn()} />);
+    await screen.findByTestId('user-menu-trigger');
+    const search = { q: 'asha', status: 'open' };
+    await act(() => router.navigate({ to: '.', search: search as never }));
+    const { user, menu } = await openMenu();
+    await user.click(within(menu).getByTestId(row));
+    await waitFor(() => expect(router.state.location.hash).toBe(hash));
+    expect(router.state.location.search).toEqual(search);
   });
 });

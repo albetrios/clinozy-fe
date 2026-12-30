@@ -9,6 +9,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
@@ -206,6 +207,7 @@ function useTeamColumns({
         track: '150px',
         defaultHidden: true,
         foldValue: (original) => updated(rowOf(original)),
+        exportValue: (original) => exportedMoment(rowOf(original).updatedAt),
       },
     },
   ];

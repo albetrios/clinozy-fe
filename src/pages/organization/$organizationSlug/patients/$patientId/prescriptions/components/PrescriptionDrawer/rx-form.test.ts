@@ -14,7 +14,6 @@ import {
   RX_MOUTH_WHEN,
   RX_SKIN_WHEN,
   rxCountOf,
-  rxDaysIn,
   rxDoseOf,
   rxDoubledDose,
   rxFieldsOf,
@@ -25,11 +24,11 @@ import {
   rxIsSkinLine,
   rxItemOf,
   rxLineFor,
+  rxLineOfMedicine,
   rxLineSource,
   rxQtyFor,
-  rxRemarksOf,
+  rxRepeatedLineOf,
   rxSharedDays,
-  rxSplitDays,
   rxStoreMedicineFor,
   rxToggledDose,
   rxTypedDays,
@@ -52,13 +51,12 @@ function item(fields: Partial<PrescriptionItem> = {}): PrescriptionItem {
     timingText: null,
     bodyPart: null,
     bodyPartText: null,
+    days: null,
     qty: 8,
     remarks: null,
     ...fields,
   };
 }
-
-const daysNote = (days: number) => `${days} days`;
 
 describe('a line ↔ the contract’s item', () => {
   it('turns taps, a meal and a listed place round', () => {
@@ -74,7 +72,7 @@ describe('a line ↔ the contract’s item', () => {
       qty: 8,
       remarks: '1 sun, 1 thu',
     });
-    expect(rxItemOf(line, daysNote)).toEqual(saved);
+    expect(rxItemOf(line)).toEqual(saved);
   });
 
   it('keeps SOS, a timing and a place the contract lacks as other + its name', () => {
@@ -85,7 +83,7 @@ describe('a line ↔ the contract’s item', () => {
       when: 'morning_night',
       where: 'neck',
     };
-    expect(rxItemOf(line, daysNote)).toMatchObject({
+    expect(rxItemOf(line)).toMatchObject({
       doseMorning: 0,
       doseNight: 0,
       sos: true,
@@ -94,7 +92,7 @@ describe('a line ↔ the contract’s item', () => {
       bodyPart: 'other',
       bodyPartText: 'Neck',
     });
-    expect(rxFormLineOf(rxItemOf(line, daysNote))).toMatchObject({
+    expect(rxFormLineOf(rxItemOf(line))).toMatchObject({
       dose: 'sos',
       when: 'morning_night',
       where: 'neck',
@@ -108,7 +106,7 @@ describe('a line ↔ the contract’s item', () => {
       when: typedValue('After dinner'),
       where: typedValue('Elbows'),
     };
-    const saved = rxItemOf(line, daysNote);
+    const saved = rxItemOf(line);
     expect(saved).toMatchObject({
       timingText: 'After dinner',
       bodyPart: 'other',
@@ -162,7 +160,7 @@ describe('the form', () => {
       advice: '  ',
       labReport: 'CBC',
     };
-    const input = rxFieldsOf(values, daysNote);
+    const input = rxFieldsOf(values);
     expect(input.items).toHaveLength(1);
     expect(input.items[0]).toMatchObject({
       medicineName: 'Epriva Tab',
@@ -219,14 +217,6 @@ describe('a new prescription from a smart note (AMBER A-F5)', () => {
 });
 
 describe('quantities from the note', () => {
-  it('reads days in English shorthand and in the drawer’s own words', () => {
-    expect(rxDaysIn('10 days, apply thin layer')).toBe(10);
-    expect(rxDaysIn('for 5d')).toBe(5);
-    expect(rxDaysIn('10 Tage', ['Tag', 'Tage'])).toBe(10);
-    expect(rxDaysIn('10 dosage')).toBeNull();
-    expect(rxDaysIn('avoid sun')).toBeNull();
-  });
-
   it('multiplies days by the doses a day, never for SOS or without days', () => {
     expect(rxQtyFor('1-0-1', 10)).toBe(20);
     expect(rxQtyFor('sos', 10)).toBeNull();
@@ -237,35 +227,16 @@ describe('quantities from the note', () => {
 });
 
 describe('a line’s days (change-prescription-writing D3)', () => {
-  it('splits a note’s leading days from the rest — in English and the drawer’s words', () => {
-    expect(rxSplitDays('10 days, apply thin layer')).toEqual({
+  it('keeps the days and the note each in its own field, both ways (48, 50)', () => {
+    const note = 'n'.repeat(200);
+    const saved = item({ days: 30, remarks: note });
+    const line = rxFormLineOf(saved);
+    expect(line).toMatchObject({ days: 30, remarks: note });
+    expect(rxItemOf(line)).toEqual(saved);
+    expect(rxItemOf({ ...line, days: 10, remarks: '' })).toMatchObject({
       days: 10,
-      note: 'apply thin layer',
+      remarks: null,
     });
-    expect(rxSplitDays('7 days · avoid sun')).toEqual({ days: 7, note: 'avoid sun' });
-    expect(rxSplitDays('5d')).toEqual({ days: 5, note: '' });
-    expect(rxSplitDays('10 Tage', ['Tag', 'Tage'])).toEqual({ days: 10, note: '' });
-  });
-
-  it('keeps a note that does not start with days whole', () => {
-    expect(rxSplitDays('apply for 5 days')).toEqual({
-      days: null,
-      note: 'apply for 5 days',
-    });
-    expect(rxSplitDays('2 drops')).toEqual({ days: null, note: '2 drops' });
-    expect(rxSplitDays('0 days')).toEqual({ days: null, note: '0 days' });
-    expect(rxSplitDays('')).toEqual({ days: null, note: '' });
-  });
-
-  it('opens a saved note’s days in Days and saves them back first', () => {
-    const line = rxFormLineOf(item({ remarks: '10 days · apply thin layer' }));
-    expect(line).toMatchObject({ days: 10, remarks: 'apply thin layer' });
-    expect(rxItemOf(line, daysNote).remarks).toBe('10 days · apply thin layer');
-    expect(rxRemarksOf({ days: 7, remarks: '' }, daysNote)).toBe('7 days');
-    expect(rxRemarksOf({ days: null, remarks: ' avoid sun ' }, daysNote)).toBe(
-      'avoid sun',
-    );
-    expect(rxItemOf({ ...line, days: null, remarks: '' }, daysNote).remarks).toBeNull();
   });
 
   it('reads days typed into the Days list, 1 to a year', () => {
@@ -275,6 +246,54 @@ describe('a line’s days (change-prescription-writing D3)', () => {
     expect(rxTypedDays('400')).toBeNull();
     expect(rxTypedDays('days')).toBeNull();
     expect(RX_DAY_CHIPS).toEqual([3, 5, 7, 10, 14, 30]);
+  });
+});
+
+describe('a tube is not counted by the day (43)', () => {
+  const gel = { name: 'Clindac A Gel', medicineId: 'med_gel', last: null };
+  const night = { dose: [0, 0, 1], days: 30 } as const;
+
+  it('keeps one tube for 30 days, whatever names the medicine a gel', () => {
+    expect(rxLineFor(gel, night)).toMatchObject({ days: 30, qty: 1 });
+    expect(
+      rxLineFor({ ...gel, name: 'Clindac', form: 'topical' as const }, night).qty,
+    ).toBe(1);
+  });
+
+  it('keeps a number the doctor writes, and still counts tablets', () => {
+    expect(rxLineFor(gel, { ...night, qty: 2 }).qty).toBe(2);
+    const tablet = { name: 'Dolo 650', medicineId: null, last: null };
+    expect(rxLineFor(tablet, { dose: [1, 0, 1], days: 5 }).qty).toBe(10);
+  });
+
+  it('follows the medicine when a line’s own is changed', () => {
+    const tablet = {
+      ...emptyRxLine(),
+      medicineName: 'Septran',
+      dose: '1-0-1',
+      days: 10,
+      qty: 20,
+    };
+    const cream = rxLineOfMedicine(tablet, {
+      name: 'Glycolac Cream',
+      medicineId: 'med_g',
+    });
+    expect(cream).toMatchObject({ medicineName: 'Glycolac Cream', days: 10, qty: 1 });
+    expect(rxLineOfMedicine(cream, { name: 'Septran', medicineId: null }).qty).toBe(20);
+    expect(
+      rxLineOfMedicine({ ...tablet, qty: 3 }, { name: 'Kojic Gel', medicineId: null })
+        .qty,
+    ).toBe(3);
+  });
+
+  it('picks or repeats an older line of 30 tubes as one, and a written count as written', () => {
+    const counted = item({ medicineName: 'Clindac A Gel', days: 30, qty: 30 });
+    expect(rxLineFor({ ...gel, last: counted }, {})).toMatchObject({ days: 30, qty: 1 });
+    expect(rxRepeatedLineOf(counted).qty).toBe(1);
+    expect(rxRepeatedLineOf({ ...counted, qty: 2 }).qty).toBe(2);
+    expect(rxRepeatedLineOf({ ...counted, medicineName: 'Dolo 650' }).qty).toBe(30);
+    // The saved prescription itself reads as it was saved.
+    expect(rxFormLineOf(counted).qty).toBe(30);
   });
 });
 
@@ -421,7 +440,7 @@ describe('adding a medicine', () => {
   });
 
   it('takes the last line’s days, and fills the quantity from days × doses a day', () => {
-    const lastWithDays = { ...flubolt, last: item({ remarks: '10 days', qty: 3 }) };
+    const lastWithDays = { ...flubolt, last: item({ days: 10, qty: 3 }) };
     expect(rxLineFor(lastWithDays, {})).toMatchObject({ days: 10, qty: 10, remarks: '' });
     expect(rxLineFor(flubolt, { dose: [1, 0, 1], days: 7 })).toMatchObject({
       days: 7,

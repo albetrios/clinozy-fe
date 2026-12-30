@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 
 const {
   useSubscriptionMock,
@@ -14,7 +15,8 @@ const {
   useSelectBillingPlanMock,
   cancelMutateAsync,
   navigateMock,
-  getPaymentSetupMock,
+  refreshPlanMock,
+  firstPayment,
   notifyErrorMock,
   stripe,
 } = vi.hoisted(() => ({
@@ -24,7 +26,8 @@ const {
   useSelectBillingPlanMock: vi.fn(),
   cancelMutateAsync: vi.fn(),
   navigateMock: vi.fn(),
-  getPaymentSetupMock: vi.fn(),
+  refreshPlanMock: vi.fn(),
+  firstPayment: { current: { state: 'none' } as Record<string, unknown> },
   notifyErrorMock: vi.fn(),
   /** Per-test Stripe switch — the payment step only exists when it is on. */
   stripe: { enabled: false, crash: false, cancellationCrashes: false },
@@ -45,15 +48,9 @@ vi.mock('@/shared/notify/index.ts', () => ({
 }));
 
 vi.mock('@/shared/components/StripePaymentForm/index.ts', () => ({
-  StripePaymentForm: ({ onComplete }: { onComplete?: () => void }) => {
+  StripePaymentForm: () => {
     if (stripe.crash) throw new Error('stripe elements exploded');
-    return (
-      <div data-testid="stripe-payment-form">
-        <button type="button" data-testid="stripe-payment-complete" onClick={onComplete}>
-          complete
-        </button>
-      </div>
-    );
+    return <div data-testid="stripe-payment-form" />;
   },
 }));
 
@@ -90,12 +87,21 @@ vi.mock('@/shared/hooks/useSubscription/index.ts', () => ({
     mutateAsync: cancelMutateAsync,
     isPending: false,
   }),
+  useDropUnpaidPlan: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRefreshPlan: () => refreshPlanMock,
+  isPaymentReceivedRefusal: () => false,
+  // The first payment itself: AccountBillingPanel.payment.test.tsx.
+  useFirstPayment: () => ({
+    payment: firstPayment.current,
+    settle: vi.fn(),
+    retry: vi.fn(),
+  }),
   useResumeSubscription: () => ({ mutate: vi.fn(), isPending: false }),
   useRetryOverduePayment: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock('@/shared/api/billing-api.ts', () => ({
-  getSubscriptionPaymentSetup: getPaymentSetupMock,
+  listBillingPaymentMethods: vi.fn().mockResolvedValue([]),
 }));
 
 import { AccountBillingPanel } from './AccountBillingPanel.tsx';
@@ -219,6 +225,8 @@ beforeEach(() => {
   // inherits `?payment_intent_client_secret=…` and fails for a reason that has
   // nothing to do with it (seen while mutation-checking the hash tests).
   window.history.replaceState({}, '', '/');
+  firstPayment.current = { state: 'none' };
+  refreshPlanMock.mockResolvedValue(null);
   stripe.enabled = false;
   stripe.crash = false;
   stripe.cancellationCrashes = false;
@@ -480,12 +488,12 @@ describe('AccountBillingPanel', () => {
   });
 
   /*
-   * clinozy-be's change-plan takes `plan_id` alone (400 on `billing_cycle`): a
+   * clinozy-be's change-plan refuses another cycle for a paid plan (422): a
    * subscription keeps the cycle it was created on. A Monthly · Yearly switch
    * next to "Switch to Pro" therefore priced a cycle the switch would not use —
    * the card read "/ yr" and the subscription stayed monthly.
    */
-  describe('with a subscription, its own cycle decides', () => {
+  describe('with a paid subscription, its own cycle decides', () => {
     const YEARLY_SUB = { ...SUB, billingCycle: 'yearly' as const };
 
     it('hides the cycle switch and prices every card on the subscription cycle', async () => {
@@ -602,7 +610,7 @@ describe('AccountBillingPanel', () => {
     setCanManage(true);
     renderPanel();
     expect(screen.getByTestId('billing-notice')).toHaveTextContent(
-      'Your subscription will be canceled on Dec 1, 2026.',
+      `Your subscription will be canceled on ${fsi('1 Dec 2026')}.`,
     );
     expect(screen.getByTestId('billing-resubscribe')).toBeInTheDocument();
   });
@@ -750,36 +758,7 @@ describe('AccountBillingPanel', () => {
     ).toEqual({ tab: 'billing' });
   });
 
-  it('keeps the settings hash when the in-page payment form completes', async () => {
-    // The second place the params are cleared: no redirect, the customer paid
-    // in the embedded form. Same navigation, same requirement — it must not
-    // close the modal it is rendered in.
-    stripe.enabled = true;
-    window.history.replaceState(
-      {},
-      '',
-      '/organization/acme/dashboard?payment_intent_client_secret=pi_secret#settings/account/billing',
-    );
-    useSubscriptionMock.mockReturnValue({
-      data: SUB,
-      isPending: false,
-      isLoading: false,
-      isError: false,
-    });
-    setCanManage(true);
-    const user = userEvent.setup();
-    renderPanel();
-    navigateMock.mockClear();
-
-    await user.click(await screen.findByTestId('stripe-payment-complete'));
-
-    expect(navigateMock).toHaveBeenCalledTimes(1);
-    expect(navigateMock).toHaveBeenCalledWith(
-      expect.objectContaining({ to: '.', replace: true, hash: true }),
-    );
-  });
-
-  // ── SET-13: one plan at a time, and a payment step that speaks up ─────────
+  // ── SET-13: one plan at a time ─────────
 
   it('spins only the plan that was pressed', async () => {
     // Regression: `disabled={selectPlan.isPending}` is one flag for the whole
@@ -814,38 +793,6 @@ describe('AccountBillingPanel', () => {
     expect(other).toBeDisabled();
     expect(other).not.toHaveAttribute('aria-busy', 'true');
     expect(other.querySelector('[data-slot="spinner"]')).toBeNull();
-  });
-
-  it('says so when the payment step cannot be started', async () => {
-    // The plan change SUCCEEDED and left the subscription `incomplete`; a
-    // failed payment-setup call used to be an unhandled rejection, leaving no
-    // form and no message.
-    stripe.enabled = true;
-    useSubscriptionMock.mockReturnValue({
-      data: null,
-      isPending: false,
-      isLoading: false,
-      isError: false,
-    });
-    setCanManage(true);
-    selectPlanMutateAsync.mockResolvedValue({
-      ...SUB,
-      planId: 'pln_pro',
-      status: 'incomplete',
-    });
-    getPaymentSetupMock.mockRejectedValue(new Error('stripe is down'));
-    const user = setupUser();
-    renderPanel();
-
-    await chooseAndConfirm(user, 'pln_pro');
-
-    await waitFor(() => expect(notifyErrorMock).toHaveBeenCalledTimes(1));
-    expect(screen.queryByTestId('billing-payment-card')).not.toBeInTheDocument();
-    // The plan change went through, so the confirm closes — the failure is not a dead end.
-    await waitFor(() =>
-      expect(screen.queryByTestId('plan-change-confirm')).not.toBeInTheDocument(),
-    );
-    expect(screen.getByTestId('billing-adjust-plan')).toBeEnabled();
   });
 
   it('leaves no unhandled rejection when the plan switch fails', async () => {
@@ -883,13 +830,9 @@ describe('AccountBillingPanel', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     stripe.enabled = true;
     stripe.crash = true;
-    window.history.replaceState(
-      {},
-      '',
-      '/organization/acme/dashboard?payment_intent_client_secret=pi_secret',
-    );
+    firstPayment.current = { state: 'form', clientSecret: 'pi_secret', refusal: null };
     useSubscriptionMock.mockReturnValue({
-      data: SUB,
+      data: { ...SUB, status: 'incomplete' as const },
       isPending: false,
       isLoading: false,
       isError: false,

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
-import { appToday } from '@/shared/api/app/app-time.ts';
+import { appToday, exportedMoment } from '@/shared/api/app/app-time.ts';
 import { patientName, type PatientRow } from '@/shared/api/app/patients-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import {
@@ -226,6 +226,7 @@ function usePatientColumns(
             dotClassName: TONE_CLASSES[tone].fill,
           };
         },
+        exportValue: (original) => exportedMoment(rowOf(original).followUpAt),
       },
     },
     {

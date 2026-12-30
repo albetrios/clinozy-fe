@@ -19,12 +19,14 @@ import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChoos
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import {
   usePatientPrescriptions,
   usePrescriptionAccess,
   usePrescriptionKits,
   useRxCatalog,
 } from '@/shared/hooks/usePrescriptions/index.ts';
+import { useRightLostNotice } from '@/shared/hooks/useRightLostNotice/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { validatePatientRxCreateSearch } from '../patient-id.dialog-search.ts';
@@ -50,6 +52,9 @@ import { usePrescriptionRowActions } from './hooks/usePrescriptionRowActions/ind
 import { usePrescriptionsTable } from './hooks/usePrescriptionsTable/index.ts';
 import { RX_KEYS, RX_NS, RX_TEST_IDS } from './prescriptions.constants.ts';
 import { manifest } from './prescriptions.manifest.ts';
+
+/** No earlier prescriptions to repeat. */
+const NO_PRESCRIPTIONS: readonly PrescriptionRecord[] = [];
 
 /** The print preview, once the sheet's patient, doctor, clinic and branch are read — or why not. */
 function RxPreview({
@@ -93,12 +98,57 @@ function RxDrawerUnread({
 }
 
 /**
+ * What the drawer starts from: the patient's prescriptions, the medicines, the member's kits and
+ * the default doctor. Once all have answered (and the visit, `ready`) it is `opened` for good:
+ * read again behind the form — a changed role — none of them closes it.
+ */
+function useRxDrawerData(
+  patientId: string,
+  { writes, ready }: { writes: boolean; ready: boolean },
+) {
+  const history = usePatientPrescriptions(patientId, { notifyOnError: false });
+  const failure = useSectionFailure(history, {
+    hasRows: history.data !== undefined,
+    listId: `patient-prescriptions:${patientId}`,
+  });
+  const catalog = useRxCatalog(patientId);
+  // A member's kits list for a member who writes (`patient_prescription:create`).
+  const kits = usePrescriptionKits({ enabled: writes });
+  const doctor = useDefaultStaff('doctor', history.data?.[0]?.doctorId);
+  const kitsReady = !(writes && kits.isPending);
+  const opened = useOpenedOnce(
+    history.data !== undefined && doctor.ready && ready && kitsReady,
+  );
+  return {
+    opened,
+    failure: opened ? null : failure,
+    history: history.data ?? NO_PRESCRIPTIONS,
+    catalog: catalog.data,
+    kits: kits.data ?? [],
+    doctorId: doctor.id,
+  };
+}
+
+/** Says so when the right to write the open prescription is taken away. */
+function useRxRightNotice(
+  prescription: PrescriptionRecord | null,
+  access: PrescriptionDrawerAccess,
+) {
+  const { t } = useTranslation(RX_NS);
+  // An approved prescription is final for everyone: there is no right to lose.
+  const changes = prescription?.status === 'draft' ? access.approves : undefined;
+  useRightLostNotice(prescription ? changes : access.writes, t(RX_KEYS.rightLost));
+}
+
+/**
  * New or Edit prescription, once the patient's prescriptions, the medicines, the member's kits
  * and the default doctor are read — with the patient's allergies from the file for the
  * composer's guard (feat-prescription-composer D8); a new one opened from a smart note starts with the
  * medicines it named (`?medicines=`, AMBER A-F5). Opened from the visit flow (`?visit=open`)
  * with a visit open, a new one is written at that visit and closes back to the flow. Without the
- * earlier prescriptions it says why in the drawer, with "Try again".
+ * earlier prescriptions it says why in the drawer, with "Try again". Once open it stays: what it
+ * started from may be read again behind it (a changed role), and a member who may no longer
+ * write is told so over the form, view only.
  */
 function RxDrawerHost({
   prescription,
@@ -114,36 +164,28 @@ function RxDrawerHost({
   // New prescription's route keeps the raw values (typed only); parsed here.
   const search = validatePatientRxCreateSearch(useSearch({ strict: false }));
   const [today] = useState(() => appToday());
-  const history = usePatientPrescriptions(patientId, { notifyOnError: false });
-  const failure = useSectionFailure(history, {
-    hasRows: history.data !== undefined,
-    listId: `patient-prescriptions:${patientId}`,
-  });
-  const catalog = useRxCatalog(patientId);
-  // A member's kits list for a member who writes (`patient_prescription:create`).
-  const kits = usePrescriptionKits({ enabled: access.writes });
-  const doctor = useDefaultStaff('doctor', history.data?.[0]?.doctorId);
   const flow = useVisitFlowReturn();
-  const kitsReady = !(access.writes && kits.isPending);
+  const data = useRxDrawerData(patientId, { writes: access.writes, ready: flow.ready });
   const leave = flow.visit ? flow.backToFlow : onClose;
-  if (failure) {
+  useRxRightNotice(prescription, access);
+  if (data.failure) {
     return (
       <RxDrawerUnread
         mode={prescription ? 'edit' : 'create'}
-        failure={failure}
+        failure={data.failure}
         onClose={leave}
       />
     );
   }
-  if (!(file && history.data && doctor.ready && flow.ready && kitsReady)) return null;
+  if (!(file && data.opened)) return null;
   return (
     <PrescriptionDrawer
       prescription={prescription}
       patient={{ id: patientId, name: patientName(file.patient), seq: file.patient.seq }}
-      history={history.data}
-      catalog={catalog.data}
-      kits={kits.data ?? []}
-      defaultDoctorId={doctor.id}
+      history={data.history}
+      catalog={data.catalog}
+      kits={data.kits}
+      defaultDoctorId={data.doctorId}
       access={access}
       today={today}
       medicines={prescription ? undefined : search.medicines}

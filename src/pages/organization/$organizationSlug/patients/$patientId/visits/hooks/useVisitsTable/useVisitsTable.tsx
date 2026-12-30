@@ -61,7 +61,12 @@ function useVisitsColumns(): ColumnDef<DataTableFeatures, AppointmentRow>[] {
       cell: ({ row }) => (
         <span className="text-body truncate font-medium">{when(row.original)}</span>
       ),
-      meta: { track: '180px', primary: true },
+      meta: {
+        track: '180px',
+        primary: true,
+        // A booking's day and time are the clinic's already.
+        exportValue: (original) => `${rowOf(original).date} ${rowOf(original).startTime}`,
+      },
     },
     {
       id: 'offering',
@@ -90,6 +95,7 @@ function useVisitsColumns(): ColumnDef<DataTableFeatures, AppointmentRow>[] {
                     id: doctor.id,
                     name: doctor.name,
                     initials: doctor.initials,
+                    avatarUrl: doctor.avatarUrl,
                     tone: doctor.tone,
                   }
                 : null

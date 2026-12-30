@@ -35,7 +35,7 @@ export function EditReviewPage() {
   // Reviews have their own codes (clinozy-be D83 (4)), not the file's `patient:update`.
   const reviews = useReviewAccess();
   const canEdit = reviews.resolved ? reviews.edit : undefined;
-  const { behind, back } = usePatientFileDialog({ canOpen: canEdit });
+  const { behind, back, isAllowed } = usePatientFileDialog({ canOpen: canEdit });
   const organizationId = useOrganizationStore((state) => state.organizationId);
   const { record, failure } = useDialogRouteRecord({
     id: reviewId,
@@ -50,7 +50,7 @@ export function EditReviewPage() {
   return (
     <>
       <Section />
-      {canEdit && failure ? (
+      {isAllowed && failure ? (
         <RecordDrawerPending
           open
           onClose={back}
@@ -61,7 +61,7 @@ export function EditReviewPage() {
           testId={REVIEW_TEST_ID}
         />
       ) : null}
-      {file && canEdit && record ? (
+      {file && isAllowed && record ? (
         <ReviewDrawer
           patientId={patientId}
           patientName={patientName(file.patient)}

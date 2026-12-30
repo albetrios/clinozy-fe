@@ -16,7 +16,7 @@ export interface DateOptionFormat {
   comingUp: string;
   /** "Today · Sat 3 Oct" from "Today" and "Sat 3 Oct". */
   relative: (relative: string, day: string) => string;
-  /** A civil date as "Sat 3 Oct" — with the year when `withYear`. */
+  /** A civil date as "Sat 3 Oct" — with the year when `withYear` or a date format was chosen. */
   day: (date: string, withYear: boolean) => string;
   /** A civil date's month as "Oct 2026" (the past dates' group). */
   month: (date: string) => string;

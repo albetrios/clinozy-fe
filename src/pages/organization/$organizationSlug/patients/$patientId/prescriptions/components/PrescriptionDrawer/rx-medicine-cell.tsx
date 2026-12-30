@@ -16,11 +16,12 @@ import { ArrowUpRight, Package } from '@/shared/icons/index.ts';
 
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
 import {
-  rxFormLineOf,
   type RxFormValues,
+  rxLineFor,
+  rxLineOfMedicine,
   type RxLineSource,
   rxLineSource,
-  rxQtyFor,
+  rxRepeatedLineOf,
   rxStoreMedicineFor,
 } from './rx-form.ts';
 import { useRxLabels } from './use-rx-labels.ts';
@@ -103,7 +104,7 @@ function useMedicineOptions(medicines: readonly RxCatalogMedicine[]) {
         key: medicine.name,
         label: medicine.name,
         sub: medicine.last
-          ? labels.directions(rxFormLineOf(medicine.last, labels.dayWords)) ||
+          ? labels.directions(rxRepeatedLineOf(medicine.last, medicine)) ||
             t(K.items.writtenBefore)
           : t(K.items.writtenBefore),
         group: t(K.items.groups.outside),
@@ -206,7 +207,6 @@ export function RxMedicineCell({
   readOnly: boolean;
 }) {
   const { t } = useTranslation(RX_NS);
-  const labels = useRxLabels();
   const optionsFor = useMedicineOptions(medicines);
   const sourceWords = useSourceWords();
   const line = row.row;
@@ -235,23 +235,28 @@ export function RxMedicineCell({
           onCreate={(query) => {
             const name = query.trim().slice(0, NAME_MAX_LENGTH);
             if (!name) return;
-            form.setValue(`${row.name}.medicineName`, name, { shouldDirty: true });
-            form.setValue(`${row.name}.medicineId`, null, { shouldDirty: true });
+            form.setValue(row.name, rxLineOfMedicine(line, { name, medicineId: null }), {
+              shouldDirty: true,
+            });
           }}
           onPick={(option) => {
             const medicine = option?.data;
             form.setValue(`${row.name}.medicineId`, medicine?.medicineId ?? null, {
               shouldDirty: true,
             });
-            if (!(medicine?.last && !line.dose && !line.when)) return;
-            const last = rxFormLineOf(medicine.last, labels.dayWords);
+            if (medicine && !(medicine.last && !line.dose && !line.when)) {
+              form.setValue(row.name, rxLineOfMedicine(line, medicine), {
+                shouldDirty: true,
+              });
+              return;
+            }
+            if (!medicine) return;
+            const last = rxLineFor(medicine, {});
             form.setValue(
               row.name,
               {
                 ...line,
                 ...last,
-                medicineName: medicine.name,
-                qty: rxQtyFor(last.dose, last.days) ?? last.qty,
                 remarks: line.remarks,
               },
               { shouldDirty: true },

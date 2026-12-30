@@ -36,6 +36,8 @@ const TEST_ID = REPORT_TEST_IDS.drawer;
 interface ReportStepFieldsProps {
   form: UseFormReturn<ReportFormValues>;
   values: ReportFormValues;
+  /** The member may no longer change it: what was typed stays to read. */
+  readOnly: boolean;
 }
 
 /**
@@ -43,13 +45,13 @@ interface ReportStepFieldsProps {
  * the default) · Scan (sky) · Consent (lav) · Other (stone) — and Name, "e.g.
  * CBC report", which the save asks for.
  */
-export function ReportTypeNameFields({ form, values }: ReportStepFieldsProps) {
+export function ReportTypeNameFields({ form, values, readOnly }: ReportStepFieldsProps) {
   const { t } = useTranslation(REPORT_NS);
   const ids = useId();
   const field = useDrawerFieldIds(form, ids);
   const name = field('name');
   return (
-    <DrawerStepBody readOnly={false}>
+    <DrawerStepBody readOnly={readOnly}>
       <DrawerFieldGrid>
         <DrawerField label={t(K.type)} span="full">
           <DrawerChips
@@ -91,13 +93,14 @@ export function ReportTypeNameFields({ form, values }: ReportStepFieldsProps) {
 export function ReportDateFields({
   form,
   values,
+  readOnly,
   today,
 }: ReportStepFieldsProps & { today: string }) {
   const { t } = useTranslation(REPORT_NS);
   const ids = useId();
   const date = useDrawerFieldIds(form, ids)('date');
   return (
-    <DrawerStepBody readOnly={false}>
+    <DrawerStepBody readOnly={readOnly}>
       <DrawerFieldGrid>
         <DrawerField
           label={t(K.date)}
@@ -131,7 +134,7 @@ export function ReportDateFields({
  * or browse", PDF, JPG or PNG up to 10 MB each (the tray skips a larger one
  * with its own toast) — and Note, "Optional", ≤1,000 characters.
  */
-export function ReportNotesFields({ form, values }: ReportStepFieldsProps) {
+export function ReportNotesFields({ form, values, readOnly }: ReportStepFieldsProps) {
   const { t } = useTranslation(REPORT_NS);
   const { t: tTray } = useTranslation(UPLOAD_TRAY_NS);
   const { formatNumber } = useLocaleFormat();
@@ -140,7 +143,7 @@ export function ReportNotesFields({ form, values }: ReportStepFieldsProps) {
   const files = field('files');
   const note = field('note');
   return (
-    <DrawerStepBody readOnly={false}>
+    <DrawerStepBody readOnly={readOnly}>
       <DrawerFieldGrid>
         <DrawerField label={t(K.file)} htmlFor={files.id} error={files.error} span="full">
           <DrawerFilesField

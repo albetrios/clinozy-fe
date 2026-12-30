@@ -237,7 +237,12 @@ export function AppointmentCardContent({
         </span>
         {doctor ? (
           <span className="flex items-center gap-1.5">
-            <PersonAvatar size="line" initials={doctor.initials} tone={doctor.tone} />
+            <PersonAvatar
+              size="line"
+              initials={doctor.initials}
+              tone={doctor.tone}
+              src={doctor.avatarUrl}
+            />
             <span dir="auto">{doctorName}</span>
           </span>
         ) : null}

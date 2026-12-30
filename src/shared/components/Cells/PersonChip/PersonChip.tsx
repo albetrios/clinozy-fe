@@ -16,6 +16,8 @@ export interface PersonChipProps extends Omit<ComponentProps<'span'>, 'children'
   sub?: ReactNode;
   /** Defaults to the name's initials. */
   initials?: string;
+  /** Their photo — a short-lived signed link; their initials show without one. */
+  avatarUrl?: string | null;
   /** Patients sage, leads lav, suppliers sky… — the room decides. */
   tone: Tone;
   /** Adds the 14px "P" badge (and says "Patient" to a screen reader). */
@@ -37,6 +39,7 @@ export function PersonChip({
   name,
   sub,
   initials,
+  avatarUrl,
   tone,
   patient = false,
   emphasis = false,
@@ -54,6 +57,7 @@ export function PersonChip({
       <PersonAvatar
         initials={initials ?? personInitials(name)}
         tone={tone}
+        src={avatarUrl}
         patient={patient}
       />
       <span className="flex min-w-0 flex-col text-start">

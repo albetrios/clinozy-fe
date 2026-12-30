@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import type {
@@ -101,7 +102,9 @@ function PackageCard({
         />
       </span>
       <span className="text-caption text-muted-foreground-strong flex flex-wrap items-center gap-1.5">
-        {row.validUntil ? t(K.validTill, { date: day(row.validUntil) }) : t(K.noExpiry)}
+        {row.validUntil
+          ? t(K.validTill, { date: isolateText(day(row.validUntil)) })
+          : t(K.noExpiry)}
         {row.status === 'active' ? null : (
           <TonePill tone={STATUS_TONES[row.status]} size="xs">
             {t(K.statuses[row.status])}

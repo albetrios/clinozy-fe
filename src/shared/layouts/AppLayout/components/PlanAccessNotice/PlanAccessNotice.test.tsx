@@ -73,7 +73,7 @@ describe('PlanAccessNotice', () => {
     expect(notice).toHaveAttribute('data-slot', 'notice-pill');
     expect(notice).toHaveAttribute('data-state', 'grace');
     expect(notice).toHaveTextContent(
-      /^Your clinic's plan isn't active\. Clinic records turn read-only on .*2026\./,
+      /^Your clinic's plan isn't active\. Clinic records turn read-only on .*31 Oct 2026.?\./,
     );
     expect(notice).toHaveTextContent('31');
     expect(screen.getByTestId('plan-access-choose-plan')).toHaveTextContent(
@@ -98,8 +98,13 @@ describe('PlanAccessNotice', () => {
     const user = userEvent.setup();
     givenPlanAccess({ state: 'read_only', graceEndsAt: null });
     const { router } = renderWithProviders(<PlanAccessNotice />);
+    await screen.findByTestId('plan-access-notice');
+    const search = { q: 'asha' };
+    await act(() => router.navigate({ to: '.', search: search as never }));
     await user.click(await screen.findByTestId('plan-access-choose-plan'));
     expect(router.state.location.hash).toBe('settings/account/billing');
+    // Over the page as it is: its search stays (bug 36).
+    expect(router.state.location.search).toEqual(search);
   });
 
   it.each([

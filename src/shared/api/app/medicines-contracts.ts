@@ -30,14 +30,26 @@ import {
 /** A medicine's Browse group (H:5058): applied on the skin, or taken. */
 export type MedicineForm = 'oral' | 'topical';
 
-const TOPICAL = /lotion|shampoo|cream|gel|serum|sunscreen|spf|wash|soap|oil/i;
+/** Words only a medicine put on the skin has in its name, whatever else is in it. */
+const SKIN =
+  /lotion|shampoo|cream|serum|sunscreen|wash|ointment|cleanser|moisturi[sz]er|dusting powder|topical|spf\s?\d|\bspf\b/i;
+
+/** Words a skin medicine shares with one that is swallowed ("Clindac A Gel", "Evion Soft Gel"). */
+const SKIN_UNLESS_SWALLOWED =
+  /gel(?![a-z])|\bsoap\b|\boil\b|\boint\b|\bfoam\b|\bsolution\b|\bspray\b|\bpaste\b/i;
+
+/** A name that says it is swallowed. */
+const SWALLOWED = /\b(?:tabs?|tablets?|caps?|capsules?|soft\s?gels?|oral)\b/i;
 
 /**
- * Topical when the name says it is put on (H:5058), oral otherwise — the
- * group the invoice's and the Rx drawer's Browse files a medicine under.
+ * Topical when the name says it is put on (H:5058), oral otherwise — the group the invoice's
+ * and the Rx drawer's Browse files a medicine under, and what decides whether days count its
+ * quantity (a tube is not counted by the day).
  */
 export function medicineForm(name: string): MedicineForm {
-  return TOPICAL.test(name) ? 'topical' : 'oral';
+  const onSkin =
+    SKIN.test(name) || (SKIN_UNLESS_SWALLOWED.test(name) && !SWALLOWED.test(name));
+  return onSkin ? 'topical' : 'oral';
 }
 
 // ── Expiry months ──

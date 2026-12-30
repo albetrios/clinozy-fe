@@ -1,11 +1,6 @@
-import {
-  isNoteSeparator,
-  LEADING_WORD,
-  rxDaysIn,
-  rxDayUnits,
-  rxDoseOf,
-  type RxFormLine,
-} from './rx-form.ts';
+import { rxDaysIn, rxNoteBeyondDays } from '@/shared/api/app/rx-days.ts';
+
+import { rxDoseOf, type RxFormLine } from './rx-form.ts';
 
 /*
  * "What the patient reads" (feat-prescription-composer KICKOFF §6.5): a line
@@ -34,41 +29,6 @@ export interface RxPlainLine {
 
 const TIMES: readonly RxPlainTime[] = ['morning', 'afternoon', 'night'];
 
-/** Text without the separators at its ends, its inner spaces single. */
-function trimSeparators(text: string): string {
-  let start = 0;
-  let end = text.length;
-  while (start < end && isNoteSeparator(text.charAt(start))) start += 1;
-  while (end > start && isNoteSeparator(text.charAt(end - 1))) end -= 1;
-  return text.slice(start, end).replace(/\s+/g, ' ');
-}
-
-/**
- * What a note says beyond the days it names — "10 days, apply thin layer" →
- * "apply thin layer": each number followed by a day word ("10 days", "5d", or
- * one of the drawer's own) is left out, with the separators it leaves at the
- * ends.
- */
-export function rxNoteBeyondDays(
-  remarks: string,
-  dayWords: readonly string[] = [],
-): string {
-  const units = rxDayUnits(dayWords);
-  // ["Apply for ", "10", " days, gently"]: each number, then what follows it.
-  const parts = remarks.split(/(\d+)/);
-  let kept = parts[0] ?? '';
-  for (let index = 1; index < parts.length; index += 2) {
-    const after = parts[index + 1] ?? '';
-    const lead = after.trimStart();
-    const word = LEADING_WORD.exec(lead)?.[0];
-    kept +=
-      word && units.has(word.toLowerCase())
-        ? lead.slice(word.length)
-        : `${parts[index]}${after}`;
-  }
-  return trimSeparators(kept);
-}
-
 /**
  * A timing that only repeats the doses — "1 at night" with "Night", "1 in
  * the morning" with "Morning" — says nothing more, so it is left out.
@@ -81,7 +41,6 @@ function echoesDoses(when: string, doses: RxPlainLine['doses']): boolean {
 /** A row read for the patient: its doses, timing, place, days, quantity and the rest of its note. */
 export function rxPlainLine(
   line: Pick<RxFormLine, 'dose' | 'when' | 'where' | 'days' | 'qty' | 'remarks'>,
-  dayWords: readonly string[] = [],
 ): RxPlainLine {
   const dose = rxDoseOf(line.dose);
   let doses: RxPlainLine['doses'] = [];
@@ -95,8 +54,8 @@ export function rxPlainLine(
     doses,
     when: echoesDoses(line.when, doses) ? '' : line.when,
     where: line.where,
-    days: line.days ?? rxDaysIn(line.remarks, dayWords),
+    days: line.days ?? rxDaysIn(line.remarks),
     qty: line.qty,
-    note: rxNoteBeyondDays(line.remarks, dayWords),
+    note: rxNoteBeyondDays(line.remarks),
   };
 }

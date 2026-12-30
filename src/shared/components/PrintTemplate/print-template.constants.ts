@@ -84,6 +84,8 @@ export const PRINT_TEMPLATE_KEYS = {
     patientId: 'prescription.patientId',
     age: 'prescription.age',
     years: 'prescription.years',
+    /** "7 days" before a line's note. */
+    days: 'prescription.days',
     details: 'prescription.details',
     date: 'prescription.date',
     number: 'prescription.number',

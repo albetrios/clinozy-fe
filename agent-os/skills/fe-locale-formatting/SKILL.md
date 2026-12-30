@@ -34,6 +34,19 @@ formatNumber(Math.round(value));          // not value.toLocaleString()
 formatCurrency(cents);                     // honours currencyDisplay + currencyCode
 ```
 
+## The picked date format
+
+`formatDate` writes a full date (day + month + year, or `dateStyle`) in the format the
+person picked, whatever shape the call asks for; the call's weekday and time stay, and
+`auto` keeps the call's own shape. Two things follow:
+
+- A list that drops the year of this year's dates passes it when `alwaysWritesYear(prefs)`.
+- A date inside a sentence is isolated (`isolateText`): `2026-06-25` after an Arabic word
+  reads `25-06-2026` otherwise.
+
+Text for somebody else never follows the viewer: a paper uses `usePrintFormat`, a message
+to a patient `useAppClock().messageDate`.
+
 ## The civil-day trap
 
 `formatDate` accepts an optional third argument, `meta`. Passing

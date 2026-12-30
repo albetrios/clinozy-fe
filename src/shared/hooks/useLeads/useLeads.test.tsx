@@ -502,7 +502,7 @@ describe('useClaimLead', () => {
 });
 
 describe('useAssignLead', () => {
-  it('sets the owner without a stale check: "<name> is now assigned · notified", no Undo', async () => {
+  it('sets the owner without a stale check: "<name> is now assigned", no Undo', async () => {
     const { result } = renderHook(() => useAssignLead(), { wrapper });
     await act(() =>
       result.current.mutateAsync({ lead: ANAYA, ownerId: RIYA, ownerName: 'Riya S.' }),
@@ -513,7 +513,7 @@ describe('useAssignLead', () => {
       idempotencyKey: expect.any(String),
     });
     expect(stored(ANAYA.id).ownerId).toBe(RIYA);
-    expect(notify.success).toHaveBeenCalledWith('Riya S. is now assigned · notified');
+    expect(notify.success).toHaveBeenCalledWith('Riya S. is now assigned');
     expect(notify.undo).not.toHaveBeenCalled();
   });
 

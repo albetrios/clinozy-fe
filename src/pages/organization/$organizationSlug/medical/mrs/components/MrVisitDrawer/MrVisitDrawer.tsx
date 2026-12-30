@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Controller, useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { addCivilDays, addCivilMonths, appToday } from '@/shared/api/app/app-time.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import {
@@ -262,7 +263,7 @@ function VisitSession({
     notifyOnError: false,
     successMessage: (_visit, input) =>
       input.nextVisitOn
-        ? t(K.saved, { date: dates.day(input.nextVisitOn) })
+        ? t(K.saved, { date: isolateText(dates.day(input.nextVisitOn)) })
         : t(K.savedNoReminder),
   });
   const { saveState, save } = useDrawerSave<VisitFormValues, MrVisitRow>({
@@ -298,7 +299,9 @@ function VisitSession({
       openStep={openStep}
       onOpenStepChange={setOpenStep}
       summary={
-        values.nextVisitOn ? t(K.summary, { date: dates.day(values.nextVisitOn) }) : ''
+        values.nextVisitOn
+          ? t(K.summary, { date: isolateText(dates.day(values.nextVisitOn)) })
+          : ''
       }
       saveLabel={t(K.save)}
       onSave={() => void save()}

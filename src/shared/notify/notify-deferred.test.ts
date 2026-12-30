@@ -237,6 +237,18 @@ describe('notifyDeferredCommit', () => {
     expect(onCommit).toHaveBeenCalledTimes(1);
   });
 
+  it('raises no closing toast for an action that says it was not done here', async () => {
+    const handle = notifyDeferredCommit({
+      pendingMessage: 'Removing…',
+      committedMessage: 'Member removed',
+      onCommit: () => Promise.resolve(false),
+      toastId: 'r',
+    });
+    handle.flush();
+    await vi.waitFor(() => expect(notifyDismiss).toHaveBeenCalledWith('r'));
+    expect(notifySuccess).not.toHaveBeenCalledWith('Member removed', expect.anything());
+  });
+
   it('rolls back through onCommitError when the write fails', async () => {
     const onCommitError = vi.fn();
     notifyDeferredCommit({

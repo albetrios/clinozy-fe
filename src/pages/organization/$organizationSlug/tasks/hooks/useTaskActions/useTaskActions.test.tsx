@@ -586,11 +586,11 @@ describe('useTaskActions — snooze and reassign', () => {
     expect(snoozeTask).toHaveBeenCalledWith({
       taskId: taskRow().id,
       until: appInstant('2026-10-13', '11:30'),
-      label: expect.stringMatching(/Oct.*13.*11:30/u),
+      label: expect.stringMatching(/13.*Oct.*11:30/u),
       idempotencyKey: expect.any(String),
     });
     expect(notifyMock.success).toHaveBeenCalledWith(
-      expect.stringMatching(/^Snoozed · .*Oct.*13.*11:30/u),
+      expect.stringMatching(/^Snoozed · .*13.*Oct.*11:30/u),
     );
     branchHours.clear();
   });
