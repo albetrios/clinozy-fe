@@ -245,9 +245,7 @@ export function AllergiesInput({
         statusId={statusId}
         testId={`${testId}-none`}
       />
-      <p role="status" className="sr-only">
-        {said}
-      </p>
+      <output className="sr-only">{said}</output>
     </div>
   );
 }
