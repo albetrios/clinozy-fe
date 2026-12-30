@@ -113,7 +113,7 @@ function NewItemSession({
   const values = useFormValues(form);
   const { isDirty } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>('item');
-  const onConflict = useItemConflict(form, () => setOpenStep('item'));
+  const { onConflict } = useItemConflict(form, null, () => setOpenStep('item'));
   const create = useQuickCreateStockItem({
     oneRecord: true,
     notifyOnError: false,

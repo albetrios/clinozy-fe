@@ -17,7 +17,7 @@ catalogue — `stock_vendor_id`) · Created ("Follow-up date" is not built — a
 read that fails says why in place with "Try again" (no button when the member's role does not open it); a
 later failure keeps the last copy with the rooms' list-error toast.
 
-A row opens Edit purchase; "+ New purchase" (and the empty state's) shows for those who may record one
+A row opens Edit purchase; its supplier and items named by the bill itself, also when they were deleted since; "+ New purchase" (and the empty state's) shows for those who may record one
 (`stock_item:create`). "Pay ₹1,710", while something is due, opens Payments › Send payment on the bill
 (`usePayBill`, `?bill=spur_…`; `payment:create` and `payment:read`, Q-S3); a new purchase can also be paid by
 its "Paid" when it is recorded.

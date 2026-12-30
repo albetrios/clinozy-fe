@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { numberMarksOf } from './number-marks.ts';
 import {
   cellNumber,
   clampNumber,
@@ -227,35 +228,189 @@ describe('readTypedNumber — nothing that changes the value is dropped', () => 
 
 describe('readQuantityText — the whole typed quantity, never a cleaned copy (INV-001)', () => {
   it('reads whole counts, and parts of one to the places it keeps', () => {
-    expect(readQuantityText('12', 0)).toEqual({ kind: 'figure', value: 12 });
-    expect(readQuantityText(' 7 ', 0)).toEqual({ kind: 'figure', value: 7 });
-    expect(readQuantityText('0.75', 3)).toEqual({ kind: 'figure', value: 0.75 });
-    expect(readQuantityText('0,75', 3)).toEqual({ kind: 'figure', value: 0.75 });
-    expect(readQuantityText('0,750', 3)).toEqual({ kind: 'figure', value: 0.75 });
+    expect(readQuantityText('12', 0)).toMatchObject({ kind: 'figure', value: 12 });
+    expect(readQuantityText(' 7 ', 0)).toMatchObject({ kind: 'figure', value: 7 });
+    expect(readQuantityText('0.75', 3)).toMatchObject({ kind: 'figure', value: 0.75 });
+    expect(readQuantityText('0,75', 3)).toMatchObject({ kind: 'figure', value: 0.75 });
+    expect(readQuantityText('0,750', 3)).toMatchObject({ kind: 'figure', value: 0.75 });
     // Grouped as in a money box, never a part of one.
-    expect(readQuantityText('1,250', 3)).toEqual({ kind: 'figure', value: 1250 });
-    expect(readQuantityText('1.25', 3)).toEqual({ kind: 'figure', value: 1.25 });
-    expect(readQuantityText('0.001', 3)).toEqual({ kind: 'figure', value: 0.001 });
-    expect(readQuantityText('1.000', 3)).toEqual({ kind: 'figure', value: 1 });
-    expect(readQuantityText('.5', 3)).toEqual({ kind: 'figure', value: 0.5 });
-    expect(readQuantityText('2.', 3)).toEqual({ kind: 'figure', value: 2 });
-    expect(readQuantityText('1,5', 3)).toEqual({ kind: 'figure', value: 1.5 });
+    expect(readQuantityText('1,250', 3)).toMatchObject({ kind: 'figure', value: 1250 });
+    expect(readQuantityText('1.25', 3)).toMatchObject({ kind: 'figure', value: 1.25 });
+    expect(readQuantityText('0.001', 3)).toMatchObject({ kind: 'figure', value: 0.001 });
+    expect(readQuantityText('1.000', 3)).toMatchObject({ kind: 'figure', value: 1 });
+    expect(readQuantityText('.5', 3)).toMatchObject({ kind: 'figure', value: 0.5 });
+    expect(readQuantityText('2.', 3)).toMatchObject({ kind: 'figure', value: 2 });
+    expect(readQuantityText('1,5', 3)).toMatchObject({ kind: 'figure', value: 1.5 });
   });
 
   it('never joins a part to the whole: 1.5, 0.5 and 1,5 are parts where only whole units go', () => {
-    for (const typed of ['1.5', '0.5', '1,5', '0.75', '1.', '.'])
-      expect(readQuantityText(typed, 0)).toEqual({ kind: 'fraction' });
+    for (const typed of ['1.5', '0.5', '0.75', '1.', '.'])
+      expect(readQuantityText(typed, 0)).toEqual({ kind: 'fraction', open: false });
+    // On the way to "1,500": refused all the same, said once the cell is left.
+    expect(readQuantityText('1,5', 0)).toEqual({ kind: 'fraction', open: true });
   });
 
   it('refuses more places than kept, and anything that is not a figure', () => {
-    expect(readQuantityText('0.0005', 3)).toEqual({ kind: 'places' });
-    for (const typed of ['-1', '1.2.3', '1e3', '₹5', 'abc', '1 2'])
-      expect(readQuantityText(typed, 3)).toEqual({ kind: 'malformed' });
+    expect(readQuantityText('0.0005', 3)).toEqual({
+      kind: 'places',
+      open: false,
+    });
+    for (const typed of ['-1', '1.2.3', '1e3', '₹5', 'abc', '1500 2'])
+      expect(readQuantityText(typed, 3)).toEqual({ kind: 'malformed', open: false });
   });
 
   it('reads nothing typed — or only the point that starts ".75" — as empty', () => {
     expect(readQuantityText('', 0)).toEqual({ kind: 'empty' });
     expect(readQuantityText('  ', 3)).toEqual({ kind: 'empty' });
     expect(readQuantityText('.', 3)).toEqual({ kind: 'empty' });
+  });
+});
+
+describe('readTypedNumber — in the marks of the format locale (bug 59)', () => {
+  it.each([
+    ['de-DE', '1250,50', 1250.5],
+    ['de-DE', '1.250', 1250],
+    ['de-DE', '1.250,50', 1250.5],
+    ['de-DE', '0,5', 0.5],
+    ['de-DE', '12.5', 12.5],
+    ['de-DE', '1250.50', 1250.5],
+    ['de-DE', '1.250,50 €', 1250.5],
+    ['de-DE', 'Rs. 1.500,50', 1500.5],
+    ['fr-FR', '1 250,50', 1250.5],
+    ['fr-FR', '1\u202f250,50', 1250.5],
+    ['fr-FR', '1\u00a0250,50', 1250.5],
+    ['fr-FR', '3500,50', 3500.5],
+    ['en-IN', '1,250.50', 1250.5],
+    ['en-IN', '1,00,000.55', 100_000.55],
+    ['hi-IN', '१,२५०.५०', 1250.5],
+    ['hi-IN', '१२५०', 1250],
+    ['ar-SA', '١٢٥٠', 1250],
+    ['ar-SA', '١٬٢٥٠', 1250],
+    ['ar-SA', '١٬٢٥٠٫٥٠', 1250.5],
+    ['ar-SA', '1٢5٠', 1250],
+    ['en-US', '١٬٢٥٠', 1250],
+  ])('%s %s → %d', (locale, typed, value) => {
+    const read = readTypedNumber(typed, 2, MONEY_DIGITS, numberMarksOf(locale));
+    expect(read.kind).toBe('figure');
+    expect(numberFromText(read.kind === 'figure' ? read.text : '', 1, 2)).toBe(value);
+  });
+
+  it.each([
+    ['de-DE', '1,5k', 1500],
+    ['de-DE', '1.500+300', 1800],
+    ['de-DE', '1.500,50+0,50', 1501],
+    ['de-DE', '3x500', 1500],
+    ['de-DE', '4500/3', 1500],
+    ['de-DE', '3x,5', 1.5],
+    ['en-IN', '3x.5', 1.5],
+    ['fr-FR', '1 500,50 + 300', 1800.5],
+    ['en-IN', '1,500+300', 1800],
+    ['en-IN', '2L', 200_000],
+    ['ar-SA', '١٥٠٠+٣٠٠', 1800],
+    ['hi-IN', '१.५k', 1500],
+  ])('%s works out %s', (locale, typed, result) => {
+    expect(readTypedNumber(typed, 2, MONEY_DIGITS, numberMarksOf(locale))).toMatchObject({
+      kind: 'sum',
+      result,
+    });
+  });
+
+  it('keeps what is shown while a German group is being typed, and in no other case', () => {
+    const german = numberMarksOf('de-DE');
+    expect(readTypedNumber('1.25', 2, 10, german)).toEqual({
+      kind: 'figure',
+      text: '1.25',
+      typed: '1.25',
+    });
+    expect(readTypedNumber('1.250', 2, 10, german)).toEqual({
+      kind: 'figure',
+      text: '1250',
+    });
+    expect(readTypedNumber('1.25', 2)).toEqual({ kind: 'figure', text: '1.25' });
+    // A whole box: "1.2" on the way to "1.250" is not said until it is left.
+    expect(readTypedNumber('1.2', 0, 10, german)).toMatchObject({
+      typed: '1.2',
+      why: 'whole',
+      open: true,
+    });
+  });
+
+  it.each([
+    ['fr-FR', '1.250'],
+    ['de-DE', '1,250.50'],
+    ['en-IN', '1,50'],
+    ['en-IN', '1250,500'],
+    ['en-IN', ',5'],
+    ['en-IN', '2,5'],
+    ['en-IN', '0,5'],
+    ['de-DE', '1.25+x'],
+  ])('%s %s is refused as typed, never changed', (locale, typed) => {
+    expect(readTypedNumber(typed, 2, MONEY_DIGITS, numberMarksOf(locale))).toMatchObject({
+      kind: 'refused',
+      typed,
+      why: 'number',
+    });
+  });
+
+  it('refuses a figure that does not fit in the locale’s own marks', () => {
+    expect(readTypedNumber('1.250,505', 2, 10, numberMarksOf('de-DE'))).toMatchObject({
+      typed: '1250,505',
+      why: 'places',
+    });
+  });
+});
+
+describe('readQuantityText — the same marks (bugs 53, 59, 61)', () => {
+  it.each([
+    ['en-IN', '1,000', 1000],
+    ['en-IN', '1,500', 1500],
+    ['en-IN', '2.5', 2.5],
+    ['en-IN', '0.75', 0.75],
+    ['en-IN', '2,5', 2.5],
+    ['de-DE', '1.000', 1000],
+    ['de-DE', '2,5', 2.5],
+    ['de-DE', '2.5', 2.5],
+    ['de-DE', '1,125', 1.125],
+    ['de-DE', '1.125', 1125],
+    ['fr-FR', '1 250', 1250],
+    ['fr-FR', '0,125', 0.125],
+    ['ar-SA', '٢٫٥', 2.5],
+    ['hi-IN', '२.५', 2.5],
+  ])('%s %s → %d', (locale, typed, value) => {
+    expect(readQuantityText(typed, 3, numberMarksOf(locale))).toMatchObject({
+      kind: 'figure',
+      value,
+    });
+  });
+
+  it.each(['1,00', '1,50', '12,50'])('refuses English %s in words', (typed) => {
+    expect(readQuantityText(typed, 3)).toEqual({ kind: 'malformed', open: true });
+  });
+});
+
+describe('a big number’s word is never dropped', () => {
+  it('reads लाख as a lakh', () => {
+    expect(readTypedNumber('२ लाख', 2)).toMatchObject({ kind: 'sum', result: 200_000 });
+    expect(readTypedNumber('1.5 लाख + 500', 2)).toMatchObject({ result: 150_500 });
+  });
+
+  it.each([
+    '2 करोड़',
+    '2 करोड\u093c',
+    '2 करोड',
+    '2 crore only',
+    '₹2 Crore',
+    '2 हजार',
+    '2 thousand',
+    '2 crore + 5',
+  ])('refuses %s', (typed) => {
+    expect(readTypedNumber(typed, 2)).toMatchObject({ kind: 'refused', why: 'number' });
+  });
+
+  it('waits while one is typed, and leaves units alone', () => {
+    expect(readTypedNumber('2 cro', 2)).toMatchObject({ kind: 'refused', open: true });
+    expect(readTypedNumber('2 ला', 2)).toMatchObject({ kind: 'refused', open: true });
+    for (const typed of ['5 cm', '5 tubes', '5 crates', '5 दिन'])
+      expect(readTypedNumber(typed, 2)).toMatchObject({ kind: 'figure', text: '5' });
   });
 });

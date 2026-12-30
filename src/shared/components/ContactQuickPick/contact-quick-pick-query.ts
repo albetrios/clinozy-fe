@@ -1,3 +1,4 @@
+import { foldDigits } from '@/lib/number-marks.ts';
 import { personLetter } from '@/shared/components/Cells/PersonAvatar/person-name.ts';
 
 /*
@@ -89,7 +90,7 @@ function wordsOf(query: string): { words: string[]; instagram: string } {
  * @meera.iyer, "+91 98250-11241" → · 9825011241.
  */
 export function quickAddDraftOf(typed: string): QuickAddDraft {
-  const query = typed.trim();
+  const query = foldDigits(typed).trim();
   if (query === '' || RECORD_NUMBER.test(query)) return EMPTY_QUICK_ADD_DRAFT;
   const { words, instagram } = wordsOf(query);
   const text = words.join(' ');

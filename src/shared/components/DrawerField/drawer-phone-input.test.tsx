@@ -66,3 +66,32 @@ describe('DrawerPhoneInput — the clinic mobile field (H:3761)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('DrawerPhoneInput — other digits (bug 61)', () => {
+  it.each(['٩٨٧٦٥٤٣٢١٠', '९८७६५४३२१०'])(
+    'keeps %s typed key by key and pasted',
+    async (typed) => {
+      const user = userEvent.setup();
+      render(<Mobile />);
+      const field = screen.getByRole('textbox', { name: 'Mobile' });
+      await user.type(field, typed);
+      expect(field).toHaveValue('98765 43210');
+      await user.clear(field);
+      await user.paste(typed);
+      expect(screen.getByRole('status')).toHaveTextContent('9876543210');
+    },
+  );
+});
+
+it.each(['76', '٧٦'])(
+  'types %s into the middle of a mobile where the caret is',
+  async (typed) => {
+    const user = userEvent.setup();
+    render(<Mobile initial="98543210" />);
+    await user.type(screen.getByRole('textbox', { name: 'Mobile' }), typed, {
+      initialSelectionStart: 2,
+      initialSelectionEnd: 2,
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('9876543210');
+  },
+);

@@ -126,6 +126,8 @@ export const STOCK_DRAWER_KEYS = {
     saved: 'drawers.movement.saved',
     /** `409 not_enough_stock`: someone moved some since the row was read. */
     notEnoughStock: 'drawers.movement.notEnoughStock',
+    /** `stock_changed`: the count was typed against another stock than the one there now. */
+    stockChanged: 'drawers.movement.stockChanged',
   },
   /** The Use popover (`clinic-stock.md:89–103, 205–217`). */
   use: {
@@ -231,6 +233,10 @@ export const STOCK_DRAWER_KEYS = {
     measured: 'drawers.check.measured',
     notCounted: 'drawers.check.notCounted',
     matches: 'drawers.check.matches',
+    countAgain: 'drawers.check.countAgain',
+    wasSeen: 'drawers.check.wasSeen',
+    still: 'drawers.check.still',
+    changedSince: 'drawers.check.changedSince',
     /** "1 item will change" (plural). */
     willChange: 'drawers.check.willChange',
     nothing: 'drawers.check.nothing',

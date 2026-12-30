@@ -76,6 +76,7 @@ import {
   purchaseServerFields,
   reorderLines,
   type StockPurchaseFormValues,
+  withReorderLines,
 } from './stock-purchase-form.ts';
 import {
   BillFields,
@@ -233,9 +234,13 @@ function useSteps(
   ];
 }
 
-/** "⚡ Reorder low items" — a new purchase only (`clinic-stock.md:154`). */
+/**
+ * "⚡ Reorder low items" — a new purchase only (`clinic-stock.md:154`): the low items come below the
+ * rows already typed, each once, as far as the bill's 50 rows go — said when some do not fit.
+ */
 function useReorder(
-  onFill: (lines: StockPurchaseFormValues['lines']) => void,
+  form: UseFormReturn<StockPurchaseFormValues>,
+  openItems: () => void,
 ): QuickFillItem {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
   const items = useStockItemCatalogue().data ?? [];
@@ -243,7 +248,12 @@ function useReorder(
     id: 'reorder',
     label: t(K.reorder),
     tone: 'butter',
-    onSelect: () => onFill(reorderLines(items)),
+    onSelect: () => {
+      const { lines, allFit } = withReorderLines(form.getValues('lines'), items);
+      form.setValue('lines', lines, { shouldDirty: true });
+      openItems();
+      if (!allFit) notify.info(linesProblemMessage('tooMany', t));
+    },
   };
 }
 
@@ -486,10 +496,7 @@ function PurchaseSession({
   const { isDirty } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>(reorder ? 'items' : 'bill');
   const [deleting, setDeleting] = useState(false);
-  const reorderFill = useReorder((lines) => {
-    form.setValue('lines', lines, { shouldDirty: true });
-    setOpenStep('items');
-  });
+  const reorderFill = useReorder(form, () => setOpenStep('items'));
   const askDelete = usePurchaseDelete<StockPurchaseRecord>(() => setDeleting(true));
 
   const { saveState, save } = usePurchaseSave({

@@ -387,3 +387,14 @@ describe('findContactByPhone', () => {
     await expect(findContactByPhone('+919800000000')).resolves.toBeNull();
   });
 });
+
+describe('a number searched in other digits (bug 61)', () => {
+  it('counts them as digits', () => {
+    expect(['٩٨٧', '٩٨٧٩', '९८७९', 'C-١٢'].map(isContactSearchable)).toEqual([
+      false,
+      true,
+      true,
+      true,
+    ]);
+  });
+});

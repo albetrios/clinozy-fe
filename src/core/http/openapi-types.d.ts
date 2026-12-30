@@ -5422,6 +5422,7 @@ export interface operations {
                             visit_stage_changed_at?: string | null;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             pagination: {
                                 estimated_total?: number;
                                 has_more?: boolean;
@@ -10791,6 +10792,7 @@ export interface operations {
                             updated_at?: string;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             due_total?: number;
                             pagination: {
                                 estimated_total?: number;
@@ -12920,6 +12922,7 @@ export interface operations {
                             updated_at?: string;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             pagination: {
                                 estimated_total?: number;
                                 has_more?: boolean;
@@ -18167,6 +18170,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18249,6 +18253,7 @@ export interface operations {
                     /** Format: date-time */
                     follow_up_at?: string | null;
                     has_data_consent?: boolean;
+                    has_no_known_allergies?: boolean;
                     has_photo_consent?: boolean;
                     home_branch_id: string;
                     notes?: string | null;
@@ -18278,6 +18283,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18337,6 +18343,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18419,6 +18426,7 @@ export interface operations {
                     /** Format: date-time */
                     follow_up_at?: string | null;
                     has_data_consent?: boolean;
+                    has_no_known_allergies?: boolean;
                     has_photo_consent?: boolean;
                     home_branch_id?: string;
                     notes?: string | null;
@@ -18448,6 +18456,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18622,6 +18631,7 @@ export interface operations {
                             /** @enum {string|null} */
                             followed?: "fully" | "mostly" | "partly" | "not_at_all" | null;
                             followed_note?: string | null;
+                            held_offering_ids?: string[];
                             id?: string;
                             needs_action?: boolean;
                             next_offering_ids?: string[];
@@ -21264,6 +21274,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -22443,6 +22454,7 @@ export interface operations {
                             updated_at?: string;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             pagination: {
                                 estimated_total?: number;
                                 has_more?: boolean;
@@ -24522,6 +24534,7 @@ export interface operations {
                 "application/json": {
                     lines: {
                         counted_quantity: number;
+                        expected_quantity_version?: number;
                         stock_item_id: string;
                     }[];
                 };
@@ -24727,6 +24740,7 @@ export interface operations {
                             min_quantity?: number;
                             name?: string;
                             quantity?: number;
+                            quantity_version?: number;
                             size_per_unit?: number | null;
                             stock_item_number?: number;
                             /** @enum {string} */
@@ -24808,6 +24822,7 @@ export interface operations {
                             min_quantity?: number;
                             name?: string;
                             quantity?: number;
+                            quantity_version?: number;
                             size_per_unit?: number | null;
                             stock_item_number?: number;
                             /** @enum {string} */
@@ -24868,6 +24883,7 @@ export interface operations {
                             min_quantity?: number;
                             name?: string;
                             quantity?: number;
+                            quantity_version?: number;
                             size_per_unit?: number | null;
                             stock_item_number?: number;
                             /** @enum {string} */
@@ -24941,6 +24957,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     category?: "creams_serums" | "peels" | "masks" | "consumables" | "equipment" | "other";
+                    counted_quantity?: number;
+                    expected_quantity_version?: number;
                     /** Format: date-time */
                     expected_updated_at?: string;
                     max_quantity?: number;
@@ -24978,6 +24996,7 @@ export interface operations {
                             min_quantity?: number;
                             name?: string;
                             quantity?: number;
+                            quantity_version?: number;
                             size_per_unit?: number | null;
                             stock_item_number?: number;
                             /** @enum {string} */
@@ -25094,6 +25113,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    expected_quantity_version?: number;
                     measure_quantity?: number;
                     note?: string;
                     patient_treatment_id?: string;
@@ -25321,6 +25341,7 @@ export interface operations {
                             min_quantity?: number;
                             name?: string;
                             quantity?: number;
+                            quantity_version?: number;
                             size_per_unit?: number | null;
                             stock_item_number?: number;
                             /** @enum {string} */
@@ -25439,6 +25460,7 @@ export interface operations {
                                 quantity?: number;
                                 rate?: number;
                                 stock_item_id?: string;
+                                stock_item_name?: string;
                             }[];
                             paid_amount?: number;
                             payment_ids?: string[];
@@ -25448,6 +25470,7 @@ export interface operations {
                             purchase_date?: string;
                             stock_purchase_number?: number;
                             stock_vendor_id?: string;
+                            stock_vendor_name?: string | null;
                             /** Format: date-time */
                             updated_at?: string;
                         }[];
@@ -25534,6 +25557,7 @@ export interface operations {
                                 quantity?: number;
                                 rate?: number;
                                 stock_item_id?: string;
+                                stock_item_name?: string;
                             }[];
                             paid_amount?: number;
                             payment_ids?: string[];
@@ -25543,6 +25567,7 @@ export interface operations {
                             purchase_date?: string;
                             stock_purchase_number?: number;
                             stock_vendor_id?: string;
+                            stock_vendor_name?: string | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -25594,6 +25619,7 @@ export interface operations {
                                 quantity?: number;
                                 rate?: number;
                                 stock_item_id?: string;
+                                stock_item_name?: string;
                             }[];
                             paid_amount?: number;
                             payment_ids?: string[];
@@ -25603,6 +25629,7 @@ export interface operations {
                             purchase_date?: string;
                             stock_purchase_number?: number;
                             stock_vendor_id?: string;
+                            stock_vendor_name?: string | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -25698,6 +25725,7 @@ export interface operations {
                                 quantity?: number;
                                 rate?: number;
                                 stock_item_id?: string;
+                                stock_item_name?: string;
                             }[];
                             paid_amount?: number;
                             payment_ids?: string[];
@@ -25707,6 +25735,7 @@ export interface operations {
                             purchase_date?: string;
                             stock_purchase_number?: number;
                             stock_vendor_id?: string;
+                            stock_vendor_name?: string | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -25761,6 +25790,7 @@ export interface operations {
                                 quantity?: number;
                                 rate?: number;
                                 stock_item_id?: string;
+                                stock_item_name?: string;
                             }[];
                             paid_amount?: number;
                             payment_ids?: string[];
@@ -25770,6 +25800,7 @@ export interface operations {
                             purchase_date?: string;
                             stock_purchase_number?: number;
                             stock_vendor_id?: string;
+                            stock_vendor_name?: string | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };

@@ -160,6 +160,8 @@ describe('a typed expiry month (bug 87)', () => {
     ['2028/6', '06/28'],
     ['12/2099', '12/99'],
     ['01/2000', '01/00'],
+    ['٠٦/٢٠٢٨', '06/28'],
+    ['०६/२८', '06/28'],
   ])('reads %s as %s', (typed, screen) => {
     expect(readExpiryMonth(typed)).toBe(screen);
   });

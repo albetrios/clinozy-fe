@@ -52,18 +52,19 @@ describe('the item form (clinic-stock.md:105–124)', () => {
     const form = itemFormOf(item);
     expect(form.inStock).toBe('0.667');
     const counted = (inStock: string) =>
-      stockItemChangeOf(item, itemInputOf({ ...form, inStock })).counted;
-    expect(counted(form.inStock)).toBeNull();
-    expect(counted('0.67')).toBeNull();
+      stockItemChangeOf(item, itemInputOf({ ...form, inStock }))?.counted_quantity;
+    expect(counted(form.inStock)).toBeUndefined();
+    expect(counted('0.67')).toBeUndefined();
     expect(counted('0.5')).toBe(0.5);
     expect(counted('')).toBe(0);
     // A rest too small for three decimals is kept until someone counts nothing.
     const can = stockItemRow({ qtyMilli: 0.2, sizePerUnit: 5_000_000 });
     const canForm = itemFormOf(can);
-    expect(stockItemChangeOf(can, itemInputOf(canForm)).counted).toBeNull();
-    expect(stockItemChangeOf(can, itemInputOf({ ...canForm, inStock: '' })).counted).toBe(
-      0,
-    );
+    expect(stockItemChangeOf(can, itemInputOf(canForm))).toBeNull();
+    expect(stockItemChangeOf(can, itemInputOf({ ...canForm, inStock: '' }))).toEqual({
+      counted_quantity: 0,
+      expected_quantity_version: can.qtyVersion,
+    });
   });
 
   it('keeps the levels as the API sent them — decimals too', () => {

@@ -325,7 +325,8 @@
       "enterQuantity": "Introduce una cantidad",
       "onlyInStock": "Solo hay {{quantity}} en existencia",
       "saved": "{{type}} guardado · quedan {{quantity}}",
-      "notEnoughStock": "Ya no hay tanta existencia: alguien usó parte desde entonces. Revisa la cantidad e inténtalo de nuevo."
+      "notEnoughStock": "Ya no hay tanta existencia: alguien usó parte desde entonces. Revisa la cantidad e inténtalo de nuevo.",
+      "stockChanged": "Ahora hay {{quantity}} en existencia. Cuenta de nuevo o confirma tu recuento."
     },
     "use": {
       "label": "Usar {{name}}",
@@ -411,6 +412,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "Sin contar",
       "matches": "Coincide",
+      "countAgain": "Contar de nuevo",
+      "wasSeen": "Había {{quantity}} cuando contaste",
+      "still": "Siguen siendo {{quantity}}",
+      "changedSince": "Las existencias cambiaron desde que contaste {{names}}. Cuenta de nuevo.",
       "willChange_one": "Cambiará {{count}} artículo",
       "willChange_many": "Cambiarán {{count}} de artículos",
       "willChange_other": "Cambiarán {{count}} artículos",

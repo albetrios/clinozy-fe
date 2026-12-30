@@ -114,6 +114,41 @@ describe('StockItemDrawer (clinic-stock.md:105–124, 219–231)', () => {
     expect(await axeForDialog(drawer)).toHaveNoViolations();
   });
 
+  it('holds an edit whose stock moved until In stock is counted again, however often Save is pressed (bug 51)', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    const item = stockItemRow();
+    vi.mocked(updateStockItem).mockRejectedValue(
+      new HttpError('HTTP 409', 409, '/api/v1/app/stock-items', 'PATCH', {
+        error: { type: 'conflict', reason: 'stock_changed', detail: 'The stock changed' },
+      }),
+    );
+    vi.mocked(fetchStockItem).mockResolvedValue(
+      stockItemRow({ qtyMilli: 2000, qtyVersion: 8 }),
+    );
+    renderStockDrawer(<StockItemDrawer mode="edit" item={item} open onClose={onClose} />);
+    const drawer = await screen.findByTestId(D);
+    const save = () => within(drawer).getByTestId(`${D}-save`);
+    await user.click(within(drawer).getByTestId(`${D}-step-levels-trigger`));
+    const inStock = within(drawer).getByTestId(`${D}-in-stock`);
+    await user.clear(inStock);
+    await user.type(inStock, '2.5');
+    await user.click(save());
+    expect(await within(drawer).findByTestId(`${D}-still`)).toBeInTheDocument();
+    await user.dblClick(save());
+    expect(updateStockItem).toHaveBeenCalledOnce();
+
+    vi.mocked(updateStockItem).mockResolvedValue(item);
+    await user.click(within(drawer).getByTestId(`${D}-still`));
+    expect(inStock).toHaveFocus();
+    await user.click(save());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(vi.mocked(updateStockItem).mock.lastCall?.[0]).toMatchObject({
+      input: { qtyMilli: 2500 },
+      seen: { qtyMilli: 2000, qtyVersion: 8 },
+    });
+  });
+
   it('adds an item with its contents, its opening stock and its levels', async () => {
     const user = setup();
     const onClose = vi.fn();

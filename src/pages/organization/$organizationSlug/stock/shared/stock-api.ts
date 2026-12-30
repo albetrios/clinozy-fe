@@ -294,11 +294,24 @@ export function stockPurchaseListQuery(
   };
 }
 
-/** A purchase with its vendor (null for a vendor deleted since). */
-const purchaseRowOf = (
+/**
+ * A purchase with its vendor: the name is the bill's own, so a vendor deleted since still says who
+ * sent it; the phone is the vendor list's (none for a deleted one).
+ */
+function purchaseRowOf(
   purchase: StockPurchaseRecord,
   vendors: ReadonlyMap<string, StockVendorRef>,
-): StockPurchaseRow => ({ ...purchase, vendor: vendors.get(purchase.vendorId) ?? null });
+): StockPurchaseRow {
+  const listed = vendors.get(purchase.vendorId);
+  const name = purchase.vendorName ?? listed?.name;
+  return {
+    ...purchase,
+    vendor:
+      name === undefined
+        ? null
+        : { id: purchase.vendorId, name, phone: listed?.phone ?? null },
+  };
+}
 
 /** One page of purchases, each with its vendor; `after` is the cursor. */
 export async function listStockPurchases(

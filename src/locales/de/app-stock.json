@@ -316,7 +316,8 @@
       "enterQuantity": "Geben Sie eine Menge ein",
       "onlyInStock": "Nur {{quantity}} auf Lager",
       "saved": "{{type}} gespeichert · noch {{quantity}}",
-      "notEnoughStock": "So viel ist nicht mehr auf Lager — inzwischen wurde etwas verbraucht. Prüfe den Bestand und versuche es erneut."
+      "notEnoughStock": "So viel ist nicht mehr auf Lager — inzwischen wurde etwas verbraucht. Prüfe den Bestand und versuche es erneut.",
+      "stockChanged": "Der Bestand ist jetzt {{quantity}}. Zähle neu oder bestätige deine Zählung."
     },
     "use": {
       "label": "{{name}} verbrauchen",
@@ -401,6 +402,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "Nicht gezählt",
       "matches": "Stimmt",
+      "countAgain": "Neu zählen",
+      "wasSeen": "Beim Zählen waren es {{quantity}}",
+      "still": "Weiterhin {{quantity}}",
+      "changedSince": "Der Bestand hat sich seit der Zählung geändert: {{names}}. Bitte neu zählen.",
       "willChange_one": "{{count}} Artikel ändert sich",
       "willChange_other": "{{count}} Artikel ändern sich",
       "nothing": "Noch keine Änderung",

@@ -79,6 +79,7 @@ const itemFieldsWire = {
   size_per_unit: z.number().nullable(),
   measure_unit: z.enum(MEASURE_UNIT_VALUES).nullable(),
   quantity: z.number(),
+  quantity_version: z.number().int(),
   min_quantity: z.number(),
   max_quantity: z.number(),
   usage_per_week: z.number(),
@@ -118,12 +119,14 @@ const purchaseFieldsWire = {
   id: z.string(),
   stock_purchase_number: z.number().int(),
   stock_vendor_id: z.string(),
+  stock_vendor_name: z.string().nullable(),
   bill_number: z.string().nullable(),
   purchase_date: z.string(),
   items: z.array(
     z.object({
       line_number: z.number().int(),
       stock_item_id: z.string(),
+      stock_item_name: z.string(),
       quantity: z.number(),
       rate: z.number(),
       amount: z.number(),
@@ -242,6 +245,8 @@ export interface StockItemRecord {
   measureUnit: MeasureUnit | null;
   /** In stock, ×1000 — a fraction of a thousandth left by a use in the measure is kept. */
   qtyMilli: number;
+  /** Goes up with every movement of the stock: a count sends back the one it was typed against. */
+  qtyVersion: number;
   /** The Low stock line, in units. */
   minQty: number;
   /** What a reorder fills up to, in units. */
@@ -289,6 +294,8 @@ export interface StockVendorRow extends StockVendorRecord {
 interface StockPurchaseLine {
   lineNumber: number;
   itemId: string;
+  /** The item's name as clinozy-be has it — a deleted item keeps its last one. */
+  itemName: string;
   /** Units received, ×1000. */
   qtyMilli: number;
   /** Rupees a unit. */
@@ -304,6 +311,8 @@ export interface StockPurchaseRecord {
   /** "#16" is this number (`stock_purchase_number`). */
   seq: number;
   vendorId: string;
+  /** The vendor's name as clinozy-be has it — a deleted vendor keeps their last one. */
+  vendorName: string | null;
   /** The vendor's invoice number. */
   billNo: string | null;
   /** The bill's date, `YYYY-MM-DD`. */
@@ -323,7 +332,7 @@ export interface StockPurchaseRecord {
   updatedAt: string;
 }
 
-/** One Purchases row (`clinic-stock.md:45`): the bill and its vendor, from the vendor list. */
+/** One Purchases row (`clinic-stock.md:45`): the bill and its vendor — a deleted one by name alone. */
 export interface StockPurchaseRow extends StockPurchaseRecord {
   vendor: StockVendorRef | null;
 }
@@ -416,6 +425,7 @@ export function toStockItemRecord(
     sizePerUnit: row.size_per_unit === null ? null : toMilli(row.size_per_unit),
     measureUnit: row.measure_unit,
     qtyMilli: toMilli(row.quantity),
+    qtyVersion: row.quantity_version,
     minQty: row.min_quantity,
     maxQty: row.max_quantity,
     usagePerWeekMilli: toMilli(row.usage_per_week),
@@ -461,11 +471,13 @@ export function toStockPurchaseRecord(
     id: row.id,
     seq: row.stock_purchase_number,
     vendorId: row.stock_vendor_id,
+    vendorName: row.stock_vendor_name,
     billNo: row.bill_number,
     date: row.purchase_date,
     lines: row.items.map((line) => ({
       lineNumber: line.line_number,
       itemId: line.stock_item_id,
+      itemName: line.stock_item_name,
       qtyMilli: toMilli(line.quantity),
       rate: line.rate,
       amount: line.amount,

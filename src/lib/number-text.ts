@@ -2,7 +2,9 @@
  * The text of a typed number (H:3811): what may be typed, what it stands for in
  * the field's own unit, and what the field shows at rest — the items rows'
  * cells and the drawers' number fields alike. A money field types rupees and
- * stores integer paise (S:4).
+ * stores integer paise (S:4). What a comma, a dot or a space means in a figure is
+ * the format locale's (`number-marks.ts`); the text the forms keep never is — plain
+ * digits with "." before their part.
  */
 
 import {
@@ -11,6 +13,13 @@ import {
   isAmountExpression,
   isAmountShorthand,
 } from './amount-expression.ts';
+import {
+  ENGLISH_MARKS,
+  foldDigits,
+  type NumberMarks,
+  readFigure,
+  shownFigure,
+} from './number-marks.ts';
 
 /** Paise in a rupee — the scale of a money cell. */
 export const MONEY_SCALE = 100;
@@ -37,13 +46,17 @@ export const MONEY_DIGITS = 10;
  * point that closes a word is a decimal point.
  */
 function withoutCurrencyWords(text: string): string {
-  return text
-    .replace(/[₹₨]|रु(?:पये|पए)?\.?/gu, '')
-    .replace(/(^|[^a-z])(?:rs|inr|rupees?)(?![a-z])\.?/gi, '$1')
-    .replace(/\/[-=](?!\s*\d)/g, '')
-    .replace(/([\p{L}\p{M}])\./gu, '$1')
-    .trimEnd()
-    .replace(/ only$/i, '');
+  return (
+    text
+      .replace(/[₹₨]|रु(?:पये|पए)?\.?/gu, '')
+      .replaceAll('लाख', 'lakh')
+      .replace(/(^|[^a-z])(?:rs|inr|rupees?)(?![a-z])\.?/gi, '$1')
+      .replace(/\/[-=](?!\s*\d)/g, '')
+      // The x of "3x.5" is no word: its mark begins a part.
+      .replace(/(?<=[\p{L}\p{M}])(?<!\d\s*x)[.,]/giu, '')
+      .trimEnd()
+      .replace(/ only$/i, '')
+  );
 }
 
 /** `value` rounded to `places` decimals. */
@@ -87,48 +100,64 @@ export function clampNumber(value: number, min: number, max: number): number {
  * What a quantity's typed text reads as — the whole text, never a cleaned copy
  * of it: stripping a point would make "0.75" 75 and "1.5" 15 (INV-001,
  * FIN-003). `fraction` is a part typed where only whole counts are taken,
- * `places` more decimals than the count keeps.
+ * `places` more decimals than the count keeps. `open` is one of these while a group may still be
+ * on its way ("1,50" to "1,500"): refused all the same, said once the cell is left. A figure has
+ * its stored text, for the cell to show once nothing typed next can change it (not `open`).
  */
 export type QuantityText =
   | { kind: 'empty' }
-  | { kind: 'figure'; value: number }
-  | { kind: 'fraction' }
-  | { kind: 'places' }
-  | { kind: 'malformed' };
-
-/** Only digits — what each side of a quantity's separator may hold. */
-const DIGITS = /^\d*$/;
-
-/** "1,250" as 1250, like every money box; any other comma stays — some locales' decimal point. */
-const withoutGrouping = (text: string) =>
-  text.includes(',') && groupingOf(text) === 'grouped' ? text.replaceAll(',', '') : text;
+  | { kind: 'figure'; value: number; text: string; open: boolean }
+  | { kind: 'fraction' | 'places' | 'malformed'; open: boolean };
 
 /**
  * Read a typed quantity: a count of whole units, or of parts of one to
  * `places` decimals. A lone separator in a count that takes decimals is not a
  * figure yet (".75" is being typed); anything that is not a plain figure —
- * a sign, a letter, a second separator — is malformed.
+ * a sign, a letter, a separator that is neither a group's nor a part's — is malformed. A likely
+ * decimal comma ("2,5") counts, which a money box refuses: there it is as well a half-typed 2,500.
  *
  * @param text - The field's raw text.
  * @param places - Digits the count keeps after the point; 0 for whole units.
+ * @param marks - The format locale's marks.
  * @returns What the text reads as.
  */
-export function readQuantityText(text: string, places: number): QuantityText {
-  const typed = withoutGrouping(text.trim());
+export function readQuantityText(
+  text: string,
+  places: number,
+  marks: NumberMarks = ENGLISH_MARKS,
+): QuantityText {
+  const typed = foldDigits(text).trim();
   if (typed === '') return { kind: 'empty' };
-  // At most one separator: a point, or the comma some locales write.
-  const [whole = '', fraction, ...more] = typed.split(/[.,]/);
-  if (more.length > 0 || !DIGITS.test(whole) || !DIGITS.test(fraction ?? ''))
-    return { kind: 'malformed' };
-  if (fraction === undefined) return { kind: 'figure', value: Number(whole) };
-  if (places === 0) return { kind: 'fraction' };
+  const { text: figure, open } = readFigure(typed, marks);
+  if (figure === null) return { kind: 'malformed', open };
+  const [whole = '', fraction] = figure.split('.');
+  if (fraction === undefined)
+    return { kind: 'figure', value: Number(whole), text: figure, open };
+  if (places === 0) return { kind: 'fraction', open };
   if (whole === '' && fraction === '') return { kind: 'empty' };
-  if (fraction.length > places) return { kind: 'places' };
-  return { kind: 'figure', value: Number(`${whole || '0'}.${fraction || '0'}`) };
+  if (fraction.length > places) return { kind: 'places', open };
+  const value = Number(`${whole || '0'}.${fraction || '0'}`);
+  return { kind: 'figure', value, text: figure, open };
+}
+
+/**
+ * Words a figure counts in that no shorthand reads: "2 crore" is refused, never 2. लाख is read once
+ * whole; it is here for the keys on the way to it.
+ */
+const UNREAD_WORDS = ['thousand', 'crore', 'crores', 'हज़ार', 'हजार', 'लाख', 'करोड़'].map(
+  (word) => word.normalize('NFC'),
+);
+
+/** The word a figure would lose: `whole` one typed in full, `open` one still being typed. */
+function unreadWord(text: string): 'whole' | 'open' | null {
+  const word = /\d\s*([\p{L}\p{M}]+)/u.exec(text.normalize('NFC'))?.[1]?.toLowerCase();
+  if (word === undefined) return null;
+  if (UNREAD_WORDS.includes(word)) return 'whole';
+  return UNREAD_WORDS.some((unread) => unread.startsWith(word)) ? 'open' : null;
 }
 
 /** The characters a typed sum keeps: figures, operators, the shorthands' letters and spaces. */
-const SUM_CHARACTERS = /[^\d.+\-*/xX×÷kKlLaAcChHsS ]/g;
+const SUM_CHARACTERS = /[^\d.,'’٫٬،，．+\-*/xX×÷kKlLaAcChHsS\s]/g;
 
 /** The longest sum a field keeps as typed. */
 const SUM_MAX_LENGTH = 40;
@@ -143,58 +172,46 @@ export type NumberRefusal = 'whole' | 'places' | 'long' | 'least' | 'number';
  * What a number field holds as typed: a plain figure, a sum and what it comes to, or something the
  * field cannot hold — shown as typed and refused in words, never changed to one that fits.
  * `open` is a figure or a sum still being typed ("1,5" on the way to "1,500", "12+"): refused all
- * the same, but not said until the field is left or saved.
+ * the same, but not said until the field is left or saved. A figure's own `typed` is there only
+ * while what follows may still make a group of its part (German "1.25" on the way to "1.250"): the
+ * field goes on showing it, for writing 1,25 there would change what the next key means.
  */
 export type TypedNumber =
-  | { kind: 'figure'; text: string }
+  | { kind: 'figure'; text: string; typed?: string }
   | { kind: 'sum'; typed: string; result: number }
   | { kind: 'refused'; typed: string; why: NumberRefusal; open: boolean };
 
 /**
- * Whether a figure's commas group its thousands or lakhs ("1,500", "1,00,000.55"): `open` while the
- * last group is not typed in full, `null` when they group nothing ("12,5" — which may well mean
- * 12.5, so it is never read as 125).
+ * A text from its first digit, or the mark a part begins with, to its last digit or mark: the
+ * words around go.
  */
-function groupingOf(core: string): 'grouped' | 'open' | null {
-  const [whole = '', fraction] = core.split('.');
-  const [first, ...groups] = whole.split(',');
-  const last = groups.pop();
-  // "0,750" is a part of one in some locales, and no thousand anywhere.
-  if (!first || first.startsWith('0')) return null;
-  if (last === undefined || fraction?.includes(',')) return null;
-  if (!groups.every((group) => group.length === 2 || group.length === 3)) return null;
-  if (last.length === 3) return 'grouped';
-  return last.length < 3 && fraction === undefined ? 'open' : null;
-}
-
-/** A text from its first digit or point to its last digit, point or comma: the words around go. */
 function figurePart(text: string): string {
-  const start = text.search(/[\d.]/);
+  const start = text.search(/\d|[.,٫](?=\d|$)/);
   let end = text.length;
-  while (end > start && !/[\d.,]/.test(text.charAt(end - 1))) end -= 1;
+  while (end > start && !/[\d.,٫٬،]/.test(text.charAt(end - 1))) end -= 1;
   return start === -1 ? '' : text.slice(start, end);
 }
 
 /**
- * The one figure in a text, its grouping commas taken out: words around it ("Amt. 500", "12 days",
- * "12.5%") are no part of it, and a point that closes a word is no decimal point. `null` for what
- * is no single figure — a letter or a second point inside it, a comma that groups nothing — and
- * `open` for a group being typed.
+ * The one figure in a text as it is stored, its grouping marks taken out: words around it
+ * ("Amt. 500", "12 days", "12.5%") are no part of it, and a point that closes a word is no decimal
+ * point. `text` is `null` for what is no single figure — a letter or a second point inside it, a
+ * comma that groups nothing ("12,5" may well mean 12.5, so it is never read as 125) — and `open`
+ * is true while a group is being typed.
  */
-function plainFigure(text: string): { text: string } | 'open' | null {
-  const part = figurePart(text);
-  // Spaces may group a figure too ("1 500"); two figures side by side are no one figure.
-  const spaced = part.split(/\s+/);
-  if (spaced.length > 1 && ((spaced[0] ?? '').length > 3 || part.includes(',')))
-    return null;
-  const core = spaced.join(',');
-  if (!/^[\d.,]*$/.test(core) || core.split('.').length > 2) return null;
-  const grouping = core.includes(',') ? groupingOf(core) : 'grouped';
-  return grouping === 'grouped' ? { text: core.replaceAll(',', '') } : grouping;
+function plainFigure(
+  text: string,
+  marks: NumberMarks,
+): { text: string | null; open: boolean } {
+  const read = readFigure(figurePart(text), marks);
+  return { text: read.sure ? read.text : null, open: read.open };
 }
 
 /** A sum's text and its result, or why it has none. */
-function readSum(amount: string, decimals: number, digits: number): TypedNumber {
+function readSum(
+  amount: string,
+  { decimals, digits, marks }: { decimals: number; digits: number; marks: NumberMarks },
+): TypedNumber {
   const typed = amount.trim().slice(0, SUM_MAX_LENGTH);
   const refused = (why: NumberRefusal, open: boolean): TypedNumber => ({
     kind: 'refused',
@@ -202,19 +219,29 @@ function readSum(amount: string, decimals: number, digits: number): TypedNumber 
     why,
     open,
   });
-  const parts = typed.split(/[+\-*/x×÷]/i).map((part) => {
+  let unclear = false;
+  let open = false;
+  // The sum as it is worked out: its figures as they are stored, its operators and shorthands.
+  const plain = typed.split(/([+\-*/x×÷])/i).map((part, index) => {
+    if (index % 2 === 1) return part;
     // A word that is no shorthand ("5 kg + 3") says nothing a sum can work with.
     const word = part.slice(part.search(/\d\D*$/) + 1).replace(/[\s.,]/g, '');
-    return word === '' || isAmountShorthand(word) ? plainFigure(part) : null;
+    const figure =
+      word === '' || isAmountShorthand(word)
+        ? plainFigure(part, marks)
+        : { text: null, open: false };
+    if (figure.text !== null) return `${figure.text}${word}`;
+    if (figure.open) open = true;
+    else unclear = true;
+    return '';
   });
-  if (parts.includes(null)) return refused('number', false);
-  const kept = typed.replace(SUM_CHARACTERS, '');
-  const value = parts.includes('open') ? null : evaluateAmountExpression(kept);
+  if (unclear) return refused('number', false);
+  const value = open ? null : evaluateAmountExpression(plain.join(''));
   if (value === null || value < 0) return refused('number', true);
   const result = roundTo(value, decimals);
   return result >= 10 ** digits
     ? refused('long', false)
-    : { kind: 'sum', typed: kept, result };
+    : { kind: 'sum', typed: typed.replace(SUM_CHARACTERS, ''), result };
 }
 
 /** Why a plain figure does not fit its field, or `null` when it does. */
@@ -228,32 +255,39 @@ function misfit(figure: string, decimals: number, digits: number): NumberRefusal
 
 /**
  * Read what was typed into a number field (feat-write-less, D9): a plain figure, its currency
- * words, spaces and grouping commas aside; or a sum or a shorthand (`1500+300`, `3x500`, `1.5k`,
+ * words, spaces and grouping marks aside; or a sum or a shorthand (`1500+300`, `3x500`, `1.5k`,
  * `2L`), kept as typed, with its result rounded to `decimals`. Anything else is refused as typed:
  * no character that changes the value is dropped (bugs 5, 82, 91).
  *
  * @param typed - The field's raw text.
  * @param decimals - Digits the field keeps after the point; 0 takes whole numbers only.
  * @param digits - The most digits before the point.
+ * @param marks - The format locale's marks: what a comma, a dot or a space means.
  * @returns The figure's text, the sum as typed with its result, or why it is refused.
  */
 export function readTypedNumber(
   typed: string,
   decimals: number,
   digits: number = Number.POSITIVE_INFINITY,
+  marks: NumberMarks = ENGLISH_MARKS,
 ): TypedNumber {
-  const amount = withoutCurrencyWords(typed);
-  if (isAmountExpression(amount)) return readSum(amount, decimals, digits);
-  // "2 lakh approx": a shorthand with more after it is no 2.
-  const figure = holdsAmountShorthand(amount) ? null : plainFigure(amount);
+  const amount = withoutCurrencyWords(foldDigits(typed));
+  if (isAmountExpression(amount)) return readSum(amount, { decimals, digits, marks });
   const shown = amount.trim().slice(0, SUM_MAX_LENGTH);
-  if (figure === null || figure === 'open')
-    return { kind: 'refused', typed: shown, why: 'number', open: figure === 'open' };
-  const why = misfit(figure.text, decimals, digits);
-  if (why) return { kind: 'refused', typed: figure.text, why, open: false };
-  const [whole = '', fraction] = figure.text.split('.');
-  return {
-    kind: 'figure',
-    text: fraction === undefined ? whole : `${whole}.${fraction.slice(0, decimals)}`,
-  };
+  // "2 lakh approx": a shorthand with more after it is no 2.
+  const unread = unreadWord(amount);
+  const { text, open } =
+    unread || holdsAmountShorthand(amount)
+      ? { text: null, open: unread === 'open' }
+      : plainFigure(amount, marks);
+  if (text === null) return { kind: 'refused', typed: shown, why: 'number', open };
+  const why = misfit(text, decimals, digits);
+  if (why)
+    return { kind: 'refused', typed: open ? shown : shownFigure(text, marks), why, open };
+  const [whole = '', fraction] = text.split('.');
+  const figure =
+    fraction === undefined ? whole : `${whole}.${fraction.slice(0, decimals)}`;
+  return open
+    ? { kind: 'figure', text: figure, typed: shown }
+    : { kind: 'figure', text: figure };
 }

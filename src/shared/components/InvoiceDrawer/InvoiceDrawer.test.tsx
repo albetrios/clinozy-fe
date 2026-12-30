@@ -1391,6 +1391,26 @@ describe('InvoiceDrawer — Medical sale (§6.7, §6.9)', () => {
     expect(invoice).toHaveTextContent('View only · your role can’t change this');
   });
 
+  it('bills four peels when only a package’s name has a 4 (bug 52)', async () => {
+    const [peel] = INVOICE_TEST_OFFERINGS;
+    if (!peel) throw new Error('no offering');
+    vi.mocked(fetchAllOfferings).mockResolvedValue([
+      { ...peel, id: 'off_package00000000000000', name: 'Peel package of 4' },
+      ...INVOICE_TEST_OFFERINGS,
+    ]);
+    const user = setUser();
+    signIn();
+    renderCreate({ patientId: TEST_MONEY_PATIENT_ID });
+    await quickAdd(user, 'research peel 4');
+    const row = await screen.findByTestId('invoice-drawer-items-row');
+    expect(row).toHaveTextContent('Research Peel');
+    expect(screen.getByTestId('invoice-drawer-items-qty')).toHaveValue('4');
+    await quickAdd(user, 'peel package 4');
+    const [, second] = await screen.findAllByTestId('invoice-drawer-items-row');
+    expect(second).toHaveTextContent('Peel package of 4');
+    expect(screen.getAllByTestId('invoice-drawer-items-qty')[1]).toHaveValue('1');
+  });
+
   it('adds a medicine the store lacks as a quick draft (Q-M4) — from the line and from Browse', async () => {
     const user = setUser();
     signIn();

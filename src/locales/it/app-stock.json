@@ -325,7 +325,8 @@
       "enterQuantity": "Inserisci una quantità",
       "onlyInStock": "Solo {{quantity}} in magazzino",
       "saved": "{{type}} salvato · restano {{quantity}}",
-      "notEnoughStock": "Non ce n’è più così tanto in magazzino — qualcuno ne ha usato nel frattempo. Controlla la quantità e riprova."
+      "notEnoughStock": "Non ce n’è più così tanto in magazzino — qualcuno ne ha usato nel frattempo. Controlla la quantità e riprova.",
+      "stockChanged": "Ora la giacenza è {{quantity}}. Riconta oppure conferma il conteggio."
     },
     "use": {
       "label": "Usa {{name}}",
@@ -411,6 +412,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "Non contato",
       "matches": "Corrisponde",
+      "countAgain": "Riconta",
+      "wasSeen": "Erano {{quantity}} quando hai contato",
+      "still": "Ancora {{quantity}}",
+      "changedSince": "La giacenza è cambiata da quando hai contato {{names}}. Riconta.",
       "willChange_one": "Cambierà {{count}} articolo",
       "willChange_many": "Cambieranno {{count}} di articoli",
       "willChange_other": "Cambieranno {{count}} articoli",

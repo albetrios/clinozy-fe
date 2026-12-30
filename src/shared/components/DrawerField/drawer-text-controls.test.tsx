@@ -326,3 +326,60 @@ describe('DrawerTextarea — speak instead of typing (feat-write-less)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('DrawerInput — a digits-only box takes any script’s digits (bug 61)', () => {
+  function Registered({ onSubmit }: { onSubmit: (age: string) => void }) {
+    const form = useForm({ defaultValues: { age: '' } });
+    return (
+      <>
+        <DrawerInput
+          {...form.register('age')}
+          aria-label="Age"
+          inputMode="numeric"
+          maxLength={3}
+        />
+        <button type="button" onClick={() => onSubmit(form.getValues('age'))}>
+          Read
+        </button>
+      </>
+    );
+  }
+
+  it('holds them as 0-9 as they are typed', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<Registered onSubmit={onSubmit} />);
+    await user.type(screen.getByLabelText('Age'), '٤२');
+    expect(screen.getByLabelText('Age')).toHaveValue('42');
+    await user.click(screen.getByRole('button'));
+    expect(onSubmit).toHaveBeenCalledWith('42');
+  });
+
+  it('leaves a text box’s own digits alone', async () => {
+    const user = userEvent.setup();
+    render(<DrawerInput aria-label="Name" />);
+    await user.type(screen.getByLabelText('Name'), 'Ward ٤');
+    expect(screen.getByLabelText('Name')).toHaveValue('Ward ٤');
+  });
+});
+
+it('keeps the caret when a PIN box folds a digit in the middle or drops a letter', async () => {
+  function Pin() {
+    const [pin, setPin] = useState('35');
+    return (
+      <DrawerInput
+        aria-label="PIN"
+        inputMode="numeric"
+        value={pin}
+        onChange={(event) => setPin(event.currentTarget.value.replace(/\D/g, ''))}
+      />
+    );
+  }
+  const user = userEvent.setup();
+  render(<Pin />);
+  await user.type(screen.getByLabelText('PIN'), '٩a٤', {
+    initialSelectionStart: 1,
+    initialSelectionEnd: 1,
+  });
+  expect(screen.getByLabelText('PIN')).toHaveValue('3945');
+});

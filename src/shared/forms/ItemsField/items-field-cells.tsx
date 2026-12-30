@@ -12,6 +12,7 @@ import {
 import { type FieldError, type FieldValues, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { shownFigure } from '@/lib/number-marks.ts';
 import {
   cellNumber,
   clampNumber,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/number-text.ts';
 import { cn } from '@/lib/utils.ts';
 import { REFUSED_NUMBER_ATTRIBUTE } from '@/shared/app/refused-number.ts';
+import { takeTypedDigits } from '@/shared/app/typed-digits.ts';
 import {
   Picker,
   type PickerOption,
@@ -34,6 +36,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/shared/components/ui/tooltip.tsx';
+import { useNumberMarks } from '@/shared/hooks/useNumberMarks/index.ts';
 import { useTypedNumber } from '@/shared/hooks/useTypedNumber/index.ts';
 import { type AppIcon, Minus, Plus } from '@/shared/icons/index.ts';
 
@@ -154,6 +157,20 @@ export interface ItemsNumberInputProps {
   className?: string;
 }
 
+/**
+ * A cell's half-typed text. In other marks the same text may be another figure, so a new format
+ * locale ends it: the cell shows its value again.
+ */
+function useCellDraft() {
+  const marks = useNumberMarks();
+  const [draft, setDraft] = useState<{ text: string; marks: typeof marks } | null>(null);
+  return {
+    marks,
+    draft: draft?.marks === marks ? draft.text : null,
+    setDraft: (text: string | null) => setDraft(text === null ? null : { text, marks }),
+  };
+}
+
 /** What an {@link ItemsNumberInput} shows and takes: the figure as typed, a sum, or a refusal. */
 function useNumberCell({
   value,
@@ -166,7 +183,7 @@ function useNumberCell({
   money: boolean;
   places: number;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const { marks, draft, setDraft } = useCellDraft();
   const scale = money ? MONEY_SCALE : 1;
 
   // A capped cell takes its maximum in place of a longer figure.
@@ -176,7 +193,9 @@ function useNumberCell({
     decimals: places,
     digits: max === undefined ? digits : Number.POSITIVE_INFINITY,
   });
-  const shown = typing.refused ?? draft ?? textFromNumber(value, scale, places);
+  const written = (figure: number) =>
+    shownFigure(textFromNumber(figure, scale, places), marks);
+  const shown = typing.refused ?? draft ?? written(value);
 
   const change = (typed: string) => {
     const read = typing.read(typed, shown);
@@ -186,8 +205,8 @@ function useNumberCell({
     const text = read.kind === 'sum' ? String(read.result) : read.text;
     const next = numberFromText(text, scale, money ? 0 : places);
     const over = max !== undefined && next > max;
-    if (over && read.kind === 'figure') setDraft(textFromNumber(max, scale, places));
-    else setDraft(read.kind === 'sum' ? read.typed : text);
+    if (over && read.kind === 'figure') setDraft(written(max));
+    else setDraft(read.typed ?? shownFigure(text, marks));
     onValueChange(over ? max : next);
   };
 
@@ -211,8 +230,8 @@ function useNumberCell({
  * `num`) — the invoice's Final, whose typing back-solves the discount. A
  * field uses {@link ItemsNumberCell}. Only digits (and, with `decimals`, one
  * point) are taken; what is typed stays as typed while focused ("12.",
- * "0.5"), and at rest the cell shows the value — empty for 0, under its
- * placeholder. A figure it cannot hold — a part in a whole-number cell, more
+ * "0.5"), and at rest the cell shows the value in the locale's own decimal
+ * mark — empty for 0, under its placeholder. A figure it cannot hold — a part in a whole-number cell, more
  * digits than `digits` — stays in the cell with why, the value stays as it was,
  * and the drawer's save stops at the cell (`refused-number.ts`).
  */
@@ -261,7 +280,7 @@ export function ItemsNumberInput({
             event.currentTarget.select();
             cell.enter();
           }}
-          onChange={(event) => cell.change(event.target.value)}
+          onChange={(event) => cell.change(takeTypedDigits(event.currentTarget))}
           onBlur={() => {
             const refused = cell.leave();
             onBlur?.(refused);
@@ -482,7 +501,7 @@ function useQtyCell({
   decimals: number;
 }) {
   const { t } = useTranslation(ITEMS_FIELD_NS);
-  const [draft, setDraft] = useState<string | null>(null);
+  const { marks, draft, setDraft } = useCellDraft();
   const [refusal, setRefusal] = useState<RefusedQuantity | null>(null);
   const entered = useRef<number | null>(null);
   const refused = refusal?.held === value ? refusal : null;
@@ -496,23 +515,26 @@ function useQtyCell({
 
   const type = (typed: string) => {
     onEdit();
-    const read = readQuantityText(typed, decimals);
+    const read = readQuantityText(typed, decimals, marks);
     setRefusal(null);
     setDraft(typed);
     if (read.kind === 'empty') {
       // An empty cell counts as the least at once: a save by keyboard never sees the old count.
       onChange(min);
     } else if (read.kind !== 'figure') {
-      const held = entered.current ?? value;
+      // While a group is still being typed the count stays; the rest takes it back to the start.
+      const held = read.open ? value : (entered.current ?? value);
       const why = t(refusalKey[read.kind], { places: decimals });
-      setRefusal({ typed, why, held, open: false });
-      onChange(held);
+      setRefusal({ typed, why, held, open: read.open });
+      if (!read.open) onChange(held);
     } else if (read.value < min) {
       const why = t(ITEMS_FIELD_KEYS.qtyAtLeast, { min });
       setRefusal({ typed, why, held: value, open: true });
     } else {
+      // A group once whole is written plain, as in a money box; a half-typed one stays as typed.
+      if (!read.open) setDraft(shownFigure(read.text, marks));
       // A count above the maximum is capped as it is typed (H:3811).
-      if (read.value > max) setDraft(String(max));
+      if (read.value > max) setDraft(shownFigure(String(max), marks));
       onChange(Math.min(read.value, max));
     }
   };
@@ -541,7 +563,7 @@ function useQtyCell({
   };
 
   return {
-    shown: refused?.typed ?? draft ?? String(value),
+    shown: refused?.typed ?? draft ?? shownFigure(String(value), marks),
     /** Why the count is refused, once it is said. */
     refusal: refused?.open ? undefined : refused?.why,
     /** The same for whatever saves, also while it is still being typed. */
@@ -630,7 +652,7 @@ export function ItemsQtyCell<TForm extends FieldValues>({
               event.currentTarget.select();
               cell.enter();
             }}
-            onChange={(event) => cell.type(event.target.value)}
+            onChange={(event) => cell.type(takeTypedDigits(event.currentTarget))}
             onBlur={() => {
               cell.leave();
               onBlur();

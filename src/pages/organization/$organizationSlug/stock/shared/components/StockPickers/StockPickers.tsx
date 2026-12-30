@@ -29,6 +29,18 @@ function withAdded<T extends { id: string }>(rows: readonly T[], added: readonly
   return [...rows, ...added.filter((row) => !known.has(row.id))];
 }
 
+/** A saved bill's own vendor or item: named even when it was deleted, and offered on that bill alone. */
+export interface SavedPick {
+  id: string;
+  name: string;
+}
+
+/** The options, and the saved pick last when the list no longer has it. */
+const withSaved = (options: PickerOption[], saved: SavedPick | null | undefined) =>
+  saved && !options.some((option) => option.key === saved.id)
+    ? [...options, { key: saved.id, label: saved.name }]
+    : options;
+
 /** What every stock picker field takes. */
 interface StockPickerFieldProps {
   /** The field's label: the trigger's and the list's accessible name. */
@@ -42,6 +54,8 @@ interface StockPickerFieldProps {
   'aria-describedby'?: string;
   disabled?: boolean;
   size?: 'sm' | 'md';
+  /** What the saved record names, for when it was deleted since. */
+  saved?: SavedPick | null;
   testId: string;
 }
 
@@ -57,6 +71,7 @@ export function StockVendorPicker({
   value,
   onChange,
   openChild,
+  saved,
   testId,
   size = 'md',
   ...field
@@ -78,7 +93,7 @@ export function StockVendorPicker({
     <Picker
       {...field}
       label={label}
-      options={options}
+      options={withSaved(options, saved)}
       failure={queryFailure(read)}
       value={value}
       onChange={(id) => onChange(id)}
@@ -124,6 +139,7 @@ export function StockItemPicker({
   onChange,
   openChild,
   vendorId,
+  saved,
   testId,
   size = 'sm',
   ...field
@@ -145,7 +161,7 @@ export function StockItemPicker({
     <Picker
       {...field}
       label={label}
-      options={options}
+      options={withSaved(options, saved)}
       failure={queryFailure(read)}
       value={value}
       onChange={(id) => onChange(id)}
