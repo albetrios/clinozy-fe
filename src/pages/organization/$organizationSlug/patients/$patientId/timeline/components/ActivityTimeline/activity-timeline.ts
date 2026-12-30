@@ -67,21 +67,21 @@ export function activityViewFilter(
 
 /**
  * Whether nothing of a view is hidden from the member: the server leaves out the entries of records
- * they may not read, so an empty view says "No activity yet" only then (bug 71).
+ * they may not read — a private photo's too — so an empty view says "No activity yet" only then (bug 71).
  */
 export function seesWholeView(
   view: ActivityView,
-  reads: { care: boolean; billing: boolean; tasks: boolean },
+  reads: { care: boolean; privateAlbum: boolean; billing: boolean; tasks: boolean },
 ): boolean {
   switch (view) {
     case 'clinical':
-      return reads.care;
+      return reads.care && reads.privateAlbum;
     case 'money':
       return reads.billing;
     case 'notes':
       return true;
     case 'all':
-      return reads.care && reads.billing && reads.tasks;
+      return reads.care && reads.privateAlbum && reads.billing && reads.tasks;
   }
 }
 

@@ -57,6 +57,7 @@ function renderRail(props: Partial<PatientRailProps> = {}) {
       <PatientRail
         file={FILE}
         readsVisits
+        readsMedical
         allergies={{ state: 'notAsked' }}
         actions={{}}
         className="flex"

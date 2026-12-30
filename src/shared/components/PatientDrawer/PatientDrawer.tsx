@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
-import { readsAllergies } from '@/shared/api/app/patient-allergies.ts';
+import { readsMedicalDetails } from '@/shared/api/app/patient-allergies.ts';
 import type { SeenPerson } from '@/shared/api/app/patient-person.ts';
 import { fetchPatient, patientQueryKeys } from '@/shared/api/app/patients-api.ts';
 import { patientName, type PatientRecord } from '@/shared/api/app/patients-contracts.ts';
@@ -206,7 +206,7 @@ function useAllergiesField(
       ? null
       : { canMarkNone: record.hasNoKnownAllergies !== null };
   }
-  return readsAllergies(access) ? { canMarkNone: true } : null;
+  return readsMedicalDetails(access) ? { canMarkNone: true } : null;
 }
 
 /**

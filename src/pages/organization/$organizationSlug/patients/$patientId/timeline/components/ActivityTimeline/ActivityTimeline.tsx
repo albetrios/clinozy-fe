@@ -14,6 +14,7 @@ import { type CivilDayReading, civilDayReading } from '@/shared/api/app/app-time
 import type { ContactActivityEntry } from '@/shared/api/app/contact-activities-api.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
+  passesPatientFileGate,
   type PatientFileSectionSlug,
   readsWholeCare,
 } from '@/shared/app/patient-file-sections.ts';
@@ -263,6 +264,7 @@ function useEmptyKey(view: ActivityView): string {
   const access = useAppAccess();
   const whole = seesWholeView(view, {
     care: readsWholeCare(viewable),
+    privateAlbum: passesPatientFileGate(access, 'privateAlbum'),
     billing: viewable.includes('invoices'),
     tasks: access.canCode('task:read'),
   });

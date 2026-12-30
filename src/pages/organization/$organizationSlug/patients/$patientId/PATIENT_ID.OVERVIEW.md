@@ -14,7 +14,8 @@ file's write gates are `patient_prescription:create`, `patient_treatment:create`
 billing sections also need Payments view; an Accountant (billing
 view, no Patients view — Q-F1, AMBER A-F14) is sent to `invoices/`. A member who reads the billing
 sections and none of the care ones (the Accountant) sees the rail's identity only
-(`hasShortPatientPanel`); everyone else gets each part by its own permission (bug 71). A section the member may not open goes to the first one they may, or back to
+(`hasShortPatientPanel`); everyone else gets each part by its own permission (bug 71) — the Feedback row, how the patient
+feels, with the medical details (`readsMedicalDetails`, PF26). A section the member may not open goes to the first one they may, or back to
 the list with the permission toast.
 
 ## The screen (L-42)
@@ -37,7 +38,7 @@ A column on `canvas` inside the room gutter (`PatientFileLayout.tsx`):
   (`usePreferences().patientFilePins`, default Clinical notes · Visits · Prescriptions ·
   Invoices — D26). A bottom sheet on a phone.
 - **Main card** — the rail (`components/PatientRail/`, 288px: identity; Reach — the
-  primary number, the person's other numbers and Instagram, masked; the allergies (listed, "No known allergies" or "Not asked yet" — `readsAllergies`,
+  primary number, the person's other numbers and Instagram, masked; the allergies (listed, "No known allergies" or "Not asked yet" — `readsMedicalDetails`,
   nothing for anyone else); About — gender and age,
   birthday, the language tag, address, consents; Up next — the next visit for a member who reads
   the bookings (`appointment:read`; hidden, never "Not booked", without it), what she owes for a

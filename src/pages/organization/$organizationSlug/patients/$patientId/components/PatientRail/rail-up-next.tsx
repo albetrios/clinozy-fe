@@ -225,24 +225,13 @@ function RailDue({
   );
 }
 
-/**
- * The rail's fixed bottom (H:722–726; `patient-file.md:22`): the next visit, for a member who reads
- * the bookings — the server answers anyone else none, which is not "Not booked"; what she owes or
- * "All paid · nothing due", for a member who sees billing (`money`); the Feedback row. What the
- * clinic holds to give back has no read for a patient yet (the pending credits' `left_amount`
- * would be summed here — G-P8).
- */
-export function RailUpNext({
+/** The Feedback row (H:725): how the patient feels, or their last review; opens Clinical notes. */
+function FeedbackRow({
   file,
-  readsVisits,
-  actions,
-  money,
+  onFeedback,
 }: {
   file: PatientFile;
-  readsVisits: boolean;
-  actions: RailUpNextActions;
-  /** The money card's mask — absent for a member who does not see billing. */
-  money?: RailMoney;
+  onFeedback?: () => void;
 }) {
   const { t } = useTranslation([PATIENT_RAIL_NS, APP_NS]);
   const { feedback } = file;
@@ -263,6 +252,69 @@ export function RailUpNext({
     return t(K.noFeedback);
   })();
 
+  return (
+    <button
+      type="button"
+      onClick={onFeedback}
+      disabled={!onFeedback}
+      data-testid="patient-rail-feedback"
+      data-slot="rail-feedback"
+      className="bg-card hover:bg-muted flex items-center gap-2.5 rounded-xl border py-2 ps-2 pe-2.5 text-start transition-colors disabled:pointer-events-none"
+    >
+      <span
+        className={cn(
+          'flex size-8 flex-none items-center justify-center rounded-lg',
+          worse
+            ? 'bg-tone-blush text-tone-blush-foreground'
+            : 'bg-tone-sage text-tone-sage-foreground',
+        )}
+      >
+        <MessageSquare aria-hidden="true" className="size-3.75" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
+        <span className="text-caption text-muted-foreground">{t(K.feedback)}</span>
+        <span className="text-body truncate leading-[1.3] font-semibold">
+          {feedbackValue}
+        </span>
+        <span className="text-caption text-muted-foreground truncate">
+          {feedbackCountsText(t, feedback)}
+        </span>
+      </span>
+      {onFeedback ? (
+        <ChevronRight
+          aria-hidden="true"
+          className="text-disabled size-3.5 flex-none rtl:-scale-x-100"
+        />
+      ) : null}
+    </button>
+  );
+}
+
+/**
+ * The rail's fixed bottom (H:722–726; `patient-file.md:22`): the next visit, for a member who reads
+ * the bookings — the server answers anyone else none, which is not "Not booked"; what she owes or
+ * "All paid · nothing due", for a member who sees billing (`money`); the Feedback row, for a member
+ * who reads medical details — how a patient feels is one (PF26). Nothing at all when none of them is
+ * the member's. What the clinic holds to give back has no read for a patient yet (the pending
+ * credits' `left_amount` would be summed here — G-P8).
+ */
+export function RailUpNext({
+  file,
+  readsVisits,
+  readsMedical,
+  actions,
+  money,
+}: {
+  file: PatientFile;
+  readsVisits: boolean;
+  readsMedical: boolean;
+  actions: RailUpNextActions;
+  /** The money card's mask — absent for a member who does not see billing. */
+  money?: RailMoney;
+}) {
+  const { t } = useTranslation(PATIENT_RAIL_NS);
+  // No heading over nothing.
+  if (!readsVisits && !money && !readsMedical) return null;
   return (
     <section
       aria-label={t(K.upNext)}
@@ -285,40 +337,7 @@ export function RailUpNext({
           onCollect={actions.onCollect}
         />
       ) : null}
-      <button
-        type="button"
-        onClick={actions.onFeedback}
-        disabled={!actions.onFeedback}
-        data-testid="patient-rail-feedback"
-        data-slot="rail-feedback"
-        className="bg-card hover:bg-muted flex items-center gap-2.5 rounded-xl border py-2 ps-2 pe-2.5 text-start transition-colors disabled:pointer-events-none"
-      >
-        <span
-          className={cn(
-            'flex size-8 flex-none items-center justify-center rounded-lg',
-            worse
-              ? 'bg-tone-blush text-tone-blush-foreground'
-              : 'bg-tone-sage text-tone-sage-foreground',
-          )}
-        >
-          <MessageSquare aria-hidden="true" className="size-3.75" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
-          <span className="text-caption text-muted-foreground">{t(K.feedback)}</span>
-          <span className="text-body truncate leading-[1.3] font-semibold">
-            {feedbackValue}
-          </span>
-          <span className="text-caption text-muted-foreground truncate">
-            {feedbackCountsText(t, feedback)}
-          </span>
-        </span>
-        {actions.onFeedback ? (
-          <ChevronRight
-            aria-hidden="true"
-            className="text-disabled size-3.5 flex-none rtl:-scale-x-100"
-          />
-        ) : null}
-      </button>
+      {readsMedical ? <FeedbackRow file={file} onFeedback={actions.onFeedback} /> : null}
     </section>
   );
 }

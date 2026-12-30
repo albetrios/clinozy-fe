@@ -42,16 +42,21 @@ export function patientAllergiesOf(saved: SavedAllergies): PatientAllergies {
   return stateOfItems(saved.allergies);
 }
 
-/** What a member needs one of to see a patient's allergies (clinozy-be D83 (3)). */
-const ALLERGY_READ_CODES = [
+/** What a member needs one of to see a patient's medical details (clinozy-be D83 (3)). */
+const MEDICAL_DETAIL_READ_CODES = [
   'patient:clinical_record:read',
   'patient:update',
   'patient_prescription:read',
 ];
 
-/** Whether the codes in force — a View-as preview's too, whose reads are the previewer's — see allergies. */
-export function readsAllergies(access: { canCode: (code: string) => boolean }): boolean {
-  return ALLERGY_READ_CODES.some((code) => access.canCode(code));
+/**
+ * Whether the codes in force — a View-as preview's too, whose reads are the previewer's — see a
+ * patient's medical details: the allergies, and how they feel (PF26).
+ */
+export function readsMedicalDetails(access: {
+  canCode: (code: string) => boolean;
+}): boolean {
+  return MEDICAL_DETAIL_READ_CODES.some((code) => access.canCode(code));
 }
 
 /** The allergies by name; none when nothing is listed. */

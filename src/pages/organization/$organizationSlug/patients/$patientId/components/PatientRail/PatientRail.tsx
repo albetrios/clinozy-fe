@@ -22,6 +22,8 @@ export interface PatientRailProps {
   allergies: PatientAllergies;
   /** The member reads the bookings (`appointment:read`) — without it no next visit shows. */
   readsVisits: boolean;
+  /** The member reads medical details — without it no Feedback row, how the patient feels (PF26). */
+  readsMedical: boolean;
   /** "Edit contact" — hidden without Patients edit. */
   onEditContact?: () => void;
   /** Book / Reschedule, Collect and Feedback — each hidden when the member can't. */
@@ -37,7 +39,8 @@ export interface PatientRailProps {
  * inline start of the main card, its identity fixed at the top, Reach, the
  * allergies and About scrolling between, Up next fixed at the bottom. Each part shows by
  * its own permission: the person to everyone who reads the file's care, the
- * next visit with the bookings, what she owes with billing (bug 71). The
+ * next visit with the bookings, what she owes with billing, the Feedback row with the medical
+ * details (bug 71). The
  * layout decides when it shows (D23).
  */
 export function PatientRail({
@@ -45,6 +48,7 @@ export function PatientRail({
   limited = false,
   allergies,
   readsVisits,
+  readsMedical,
   onEditContact,
   actions,
   money,
@@ -70,6 +74,7 @@ export function PatientRail({
           <RailUpNext
             file={file}
             readsVisits={readsVisits}
+            readsMedical={readsMedical}
             actions={actions}
             money={money}
           />

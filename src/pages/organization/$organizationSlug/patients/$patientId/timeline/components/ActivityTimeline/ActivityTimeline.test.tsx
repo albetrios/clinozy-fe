@@ -281,9 +281,13 @@ describe('ActivityTimeline (KICKOFF §6.6, H:4840–4864; §6 #2)', () => {
     ['marketing', 'All', false],
     ['pharmacist', 'Clinical', false],
     ['therapist', 'All', false],
-    ['therapist', 'Clinical', true],
+    // Their stream hides a private photo's entry (`patient:private_album:read`).
+    ['therapist', 'Clinical', false],
+    ['counsellor', 'Clinical', false],
+    ['counsellor', 'All', false],
+    ['counsellor', 'Billing', true],
+    ['doctor', 'Clinical', true],
     ['doctor', 'All', true],
-    ['counsellor', 'All', true],
     ['owner', 'All', true],
   ] as const)(
     'with nothing to list, a %s on %s: "No activity yet" only when nothing is hidden from them (bug 71)',

@@ -15,7 +15,7 @@ import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { cn } from '@/lib/utils.ts';
 import {
   patientAllergiesOf,
-  readsAllergies,
+  readsMedicalDetails,
 } from '@/shared/api/app/patient-allergies.ts';
 import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import {
@@ -215,6 +215,7 @@ function PatientFileBody({
   const access = useAppAccess();
   const { section, viewable, masked, toggleMasked } = usePatientFileContext();
   const go = usePatientFileNavigation();
+  const readsMedical = readsMedicalDetails(access);
 
   return (
     <>
@@ -248,10 +249,9 @@ function PatientFileBody({
             file={file}
             limited={hasShortPatientPanel(viewable)}
             readsVisits={viewable.includes('visits')}
+            readsMedical={readsMedical}
             allergies={
-              readsAllergies(access)
-                ? patientAllergiesOf(file.patient)
-                : { state: 'hidden' }
+              readsMedical ? patientAllergiesOf(file.patient) : { state: 'hidden' }
             }
             onEditContact={go.editContact}
             actions={go.railActions}

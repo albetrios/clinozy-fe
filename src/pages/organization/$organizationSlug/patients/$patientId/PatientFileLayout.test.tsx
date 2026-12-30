@@ -355,12 +355,17 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
       expect(about).toHaveTextContent(/Female · \d+ yrs/);
       expect(about).toHaveTextContent('Adajan, Surat');
       expect(within(about).getByText('Data: consent given')).toBeInTheDocument();
-      const upNext = within(rail).getByRole('region', { name: 'Up next' });
-      expect(upNext.textContent.includes('Hydrafacial')).toBe(visit);
+      expect(rail.textContent.includes('Hydrafacial')).toBe(visit);
       // A visit they may not read is not "Not booked".
-      expect(upNext).not.toHaveTextContent('Not booked');
+      expect(rail).not.toHaveTextContent('Not booked');
       expect(within(rail).queryByTestId('patient-rail-all-paid') !== null).toBe(dues);
-      expect(within(rail).getByTestId('patient-rail-feedback')).toBeInTheDocument();
+      // How the patient feels is a medical detail (PF26): not Marketing's.
+      const medical = role !== 'marketing';
+      expect(within(rail).queryByTestId('patient-rail-feedback') !== null).toBe(medical);
+      // No heading over nothing.
+      expect(within(rail).queryByRole('region', { name: 'Up next' }) !== null).toBe(
+        visit || dues || medical,
+      );
     },
   );
 
@@ -416,9 +421,7 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
     // What clinozy-be answers without `appointment:read`: no next visit, booked or not.
     served = patientFile({ nextVisit: null });
     const { rail } = await railOf('marketing');
-    expect(within(rail).getByRole('region', { name: 'Up next' })).not.toHaveTextContent(
-      /Not booked|No upcoming visit/,
-    );
+    expect(rail).not.toHaveTextContent(/Not booked|No upcoming visit/);
   });
 
   it('keeps an Accountant on the short rail: who they are, nothing else (Q-F1)', async () => {
