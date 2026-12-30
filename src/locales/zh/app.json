@@ -1613,7 +1613,9 @@
       "view": "查看方案",
       "seatsUsed": "已使用 {{used}}/{{total}} 个席位",
       "seatsUsedUnlimited": "已使用 {{used}} 个席位 · 不限",
-      "noPlanLine": "选择一个方案即可开始。"
+      "noPlanLine": "选择一个方案即可开始。",
+      "hiddenTitle": "诊所的套餐",
+      "hiddenLine": "只有拥有账单权限的人才能查看诊所的套餐。"
     },
     "notice": {
       "renews": "你的方案将于 {{date}} 续订。",
@@ -1689,5 +1691,16 @@
     "inStock": "库存 {{stock}}",
     "expired_other": "{{stock}} 已过期",
     "packEquivalent": "= {{packs}}"
+  },
+  "settingsNotes": {
+    "apiKeyNameTooLong": "请不要超过 {{max}} 个字符。",
+    "webhookUrlInvalid": "请输入以 https:// 开头的完整网址。",
+    "webhookUrlTooLong": "该网址太长。",
+    "webhookEventsRequired": "请至少选择一个事件。",
+    "alwaysSent": "始终发送，因此无法关闭：{{list}}。",
+    "setByClinic": "由您的诊所设定：{{list}}。",
+    "desktopNeedsInApp": "只有开启“应用内”时，桌面通知才有效：{{list}}。",
+    "desktopUnsupported": "此浏览器无法显示桌面通知。请在电脑的浏览器中打开本应用。",
+    "desktopOpenTab": "应用在标签页中打开时，桌面消息才会送达。"
   }
 }

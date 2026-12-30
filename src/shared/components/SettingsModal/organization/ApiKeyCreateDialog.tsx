@@ -2,15 +2,23 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { copySensitiveText } from '@/lib/sensitive-clipboard.ts';
-import { cn } from '@/lib/utils.ts';
 import type { ApiKeyWithSecret } from '@/shared/api/organization-contracts.ts';
-import { DrawerField, DrawerInput } from '@/shared/components/DrawerField/index.ts';
+import {
+  DrawerField,
+  DrawerFieldError,
+  drawerFieldErrorId,
+  DrawerInput,
+} from '@/shared/components/DrawerField/index.ts';
 import { Picker } from '@/shared/components/Picker/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import {
   SETTINGS_KEYS,
   SETTINGS_NS,
 } from '@/shared/components/SettingsModal/settings.constants.ts';
+import {
+  SETTINGS_NOTES_KEYS,
+  SETTINGS_NOTES_NS,
+} from '@/shared/components/SettingsModal/settings-notes.constants.ts';
 import { useStepUpGuard } from '@/shared/components/StepUpDialog/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { Checkbox } from '@/shared/components/ui/checkbox.tsx';
@@ -21,6 +29,8 @@ import { useCreateApiKey } from '@/shared/hooks/useApiKeys/index.ts';
 import { useAssignablePermissions } from '@/shared/hooks/useAssignablePermissions/index.ts';
 import { Copy, Plus } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
+
+import { useFormProblem } from './use-form-problem.ts';
 
 /**
  * Lifetimes offered for a new key. clinozy-be caps `expires_in_days` at 365, so
@@ -43,6 +53,12 @@ const DEFAULT_EXPIRY: ExpiryChoice = 'ninety';
  * takes the everyday 680px (`_patterns.md:28`).
  */
 const API_KEY_FORM_PROFILE = { fieldCount: 3, hasHeavyField: true } as const;
+
+/** clinozy-be's limit on a key's name (`createOrganizationApiKeyDto`). */
+const NAME_MAX_LENGTH = 255;
+
+const NAME_ID = 'apikey-name';
+const SCOPES_ID = 'apikey-scopes';
 
 function daysFor(choice: ExpiryChoice): number | null {
   return EXPIRY_CHOICES.find((option) => option.value === choice)?.days ?? null;
@@ -123,6 +139,67 @@ function SecretReveal({
   );
 }
 
+/** The permissions a key may carry, each a checkbox, with what is wrong said above them. */
+function ScopeChecklist({
+  assignable,
+  picked,
+  error,
+  onToggle,
+}: {
+  assignable: ReturnType<typeof useAssignablePermissions>;
+  picked: readonly string[];
+  error: string | undefined;
+  onToggle: (scope: string) => void;
+}) {
+  const { t } = useTranslation(SETTINGS_NS);
+  const integrations = SETTINGS_KEYS.panels.integrations;
+  return (
+    <DrawerField label={t(integrations.apiKeyScopesLabel)}>
+      <p className="text-muted-foreground text-xs">{t(integrations.apiKeyScopesHint)}</p>
+      {/* Above the list, which is taller than the screen (bug 100). */}
+      <DrawerFieldError
+        id={drawerFieldErrorId(SCOPES_ID)}
+        message={error}
+        testId="apikey-scopes-error"
+      />
+      {assignable.isPending ? (
+        <p className="text-muted-foreground text-xs">
+          {t(SETTINGS_KEYS.panels.roles.permissionsLoading)}
+        </p>
+      ) : null}
+      {assignable.isError ? (
+        <p className="text-destructive text-xs" role="alert">
+          {t(SETTINGS_KEYS.panels.roles.permissionsLoadFailed)}
+        </p>
+      ) : null}
+      <fieldset
+        id={SCOPES_ID}
+        aria-label={t(integrations.apiKeyScopesLabel)}
+        aria-describedby={error ? drawerFieldErrorId(SCOPES_ID) : undefined}
+        className="m-0 grid min-w-0 grid-cols-1 gap-2 border-0 p-0 sm:grid-cols-2"
+      >
+        {assignable.rows.map((entry) => (
+          <div key={entry.code} className="flex items-center gap-2">
+            <Checkbox
+              id={`apikey-scope-${entry.code}`}
+              checked={picked.includes(entry.code)}
+              onCheckedChange={() => onToggle(entry.code)}
+              data-testid={`apikey-scope-${entry.code}`}
+            />
+            <Label
+              htmlFor={`apikey-scope-${entry.code}`}
+              className="text-muted-foreground text-xs font-normal"
+              title={entry.code}
+            >
+              {entry.name}
+            </Label>
+          </div>
+        ))}
+      </fieldset>
+    </DrawerField>
+  );
+}
+
 /**
  * Create an organization API key, then reveal its secret exactly once — a child
  * drawer stacked on Settings (L-65), whose Back returns to the Integrations
@@ -141,10 +218,12 @@ function SecretReveal({
  *
  * Scopes are permission codes. clinozy-be refuses any the caller does not hold
  * themselves, so the picker offers the same assignable set the role editor uses
- * and requires at least one — an empty `scopes` array is a 400.
+ * and requires at least one — an empty `scopes` array is a 400. There is no most:
+ * a key may hold everything the picker offers.
  */
 export function ApiKeyCreateDialog() {
   const { t } = useTranslation(SETTINGS_NS);
+  const { t: tNotes } = useTranslation(SETTINGS_NOTES_NS);
   const integrations = SETTINGS_KEYS.panels.integrations;
   const create = useCreateApiKey();
   // A key is a credential: clinozy-be may ask for a recent step-up before it makes one.
@@ -157,7 +236,12 @@ export function ApiKeyCreateDialog() {
   const [name, setName] = useState('');
   const [scopes, setScopes] = useState<string[]>([]);
   const [expiry, setExpiry] = useState<ExpiryChoice>(DEFAULT_EXPIRY);
+  /** What the server refused, about the key as a whole. */
   const [error, setError] = useState<string | null>(null);
+  /** What one field is missing, said beside it (bug 100). */
+  const problem = useFormProblem<typeof NAME_ID | typeof SCOPES_ID>();
+  const nameError = problem.messageOf(NAME_ID);
+  const scopesError = problem.messageOf(SCOPES_ID);
   const [created, setCreated] = useState<ApiKeyWithSecret | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   // The name takes focus on open, as it did when this was a dialog.
@@ -168,11 +252,13 @@ export function ApiKeyCreateDialog() {
     setScopes([]);
     setExpiry(DEFAULT_EXPIRY);
     setError(null);
+    problem.clear();
     setCreated(null);
     setAcknowledged(false);
   }
 
   function toggleScope(scope: string) {
+    problem.clearField(SCOPES_ID);
     setScopes((previous) =>
       previous.includes(scope)
         ? previous.filter((held) => held !== scope)
@@ -182,15 +268,23 @@ export function ApiKeyCreateDialog() {
 
   function submit() {
     const trimmed = name.trim();
+    setError(null);
     if (!trimmed) {
-      setError(t(integrations.apiKeyNameRequired));
+      problem.report(NAME_ID, t(integrations.apiKeyNameRequired));
+      return;
+    }
+    if (trimmed.length > NAME_MAX_LENGTH) {
+      problem.report(
+        NAME_ID,
+        tNotes(SETTINGS_NOTES_KEYS.apiKeyNameTooLong, { max: NAME_MAX_LENGTH }),
+      );
       return;
     }
     if (scopes.length === 0) {
-      setError(t(integrations.apiKeyScopesRequired));
+      problem.report(SCOPES_ID, t(integrations.apiKeyScopesRequired));
       return;
     }
-    setError(null);
+    problem.clear();
     const input = { name: trimmed, scopes, expiresInDays: daysFor(expiry) };
     void guard(async () => setCreated(await create.mutateAsync(input)), {
       // The dialog stays open on failure, so the reason belongs IN it —
@@ -258,12 +352,22 @@ export function ApiKeyCreateDialog() {
           />
         ) : (
           <>
-            <DrawerField label={t(integrations.apiKeyNameLabel)} htmlFor="apikey-name">
+            <DrawerField
+              label={t(integrations.apiKeyNameLabel)}
+              htmlFor={NAME_ID}
+              error={nameError}
+              errorTestId="apikey-name-error"
+            >
               <DrawerInput
                 ref={nameRef}
-                id="apikey-name"
+                id={NAME_ID}
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  problem.clearField(NAME_ID);
+                }}
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? drawerFieldErrorId(NAME_ID) : undefined}
                 placeholder={t(integrations.apiKeyNamePlaceholder)}
                 data-testid="apikey-name"
               />
@@ -293,40 +397,12 @@ export function ApiKeyCreateDialog() {
               />
             </DrawerField>
 
-            <DrawerField label={t(integrations.apiKeyScopesLabel)}>
-              <p className="text-muted-foreground text-xs">
-                {t(integrations.apiKeyScopesHint)}
-              </p>
-              {assignable.isPending ? (
-                <p className="text-muted-foreground text-xs">
-                  {t(SETTINGS_KEYS.panels.roles.permissionsLoading)}
-                </p>
-              ) : null}
-              {assignable.isError ? (
-                <p className="text-destructive text-xs" role="alert">
-                  {t(SETTINGS_KEYS.panels.roles.permissionsLoadFailed)}
-                </p>
-              ) : null}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {assignable.rows.map((entry) => (
-                  <div key={entry.code} className="flex items-center gap-2">
-                    <Checkbox
-                      id={`apikey-scope-${entry.code}`}
-                      checked={scopes.includes(entry.code)}
-                      onCheckedChange={() => toggleScope(entry.code)}
-                      data-testid={`apikey-scope-${entry.code}`}
-                    />
-                    <Label
-                      htmlFor={`apikey-scope-${entry.code}`}
-                      className={cn('text-muted-foreground text-xs font-normal')}
-                      title={entry.code}
-                    >
-                      {entry.name}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </DrawerField>
+            <ScopeChecklist
+              assignable={assignable}
+              picked={scopes}
+              error={scopesError}
+              onToggle={toggleScope}
+            />
 
             <FormError message={error} data-testid="apikey-error" />
           </>

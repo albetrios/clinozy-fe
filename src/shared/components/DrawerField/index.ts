@@ -43,5 +43,10 @@ export {
   DrawerTextarea,
   type DrawerTextareaProps,
 } from './drawer-text-controls.tsx';
-export { DrawerField, DrawerFieldGrid, type DrawerFieldProps } from './DrawerField.tsx';
+export {
+  DrawerField,
+  DrawerFieldError,
+  DrawerFieldGrid,
+  type DrawerFieldProps,
+} from './DrawerField.tsx';
 export { type DrawerFieldIds, useDrawerFieldIds } from './use-drawer-field-ids.ts';

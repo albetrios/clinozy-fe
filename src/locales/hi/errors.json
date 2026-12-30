@@ -95,7 +95,6 @@
       "logoInvalidType": "कृपया एक छवि फ़ाइल चुनें।",
       "logoTooLarge": "लोगो 5 MB से कम होना चाहिए।",
       "logoReadFailed": "वह फ़ाइल पढ़ी नहीं जा सकी।",
-      "formCheck": "फ़ॉर्म जाँचें",
       "updateSuccess": "संगठन अपडेट किया गया",
       "createSuccess": "{{name}} बनाया गया",
       "createdSwitchFailed": "{{name}} बन गया, लेकिन हम उसे खोल नहीं सके. उसे संगठन स्विचर से चुनें.",

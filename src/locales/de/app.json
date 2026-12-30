@@ -1635,7 +1635,9 @@
       "view": "Tarife ansehen",
       "seatsUsed": "{{used}} von {{total}} Plätzen belegt",
       "seatsUsedUnlimited": "{{used}} Plätze belegt · ohne Limit",
-      "noPlanLine": "Wählen Sie einen Tarif, um loszulegen."
+      "noPlanLine": "Wählen Sie einen Tarif, um loszulegen.",
+      "hiddenTitle": "Der Tarif Ihrer Klinik",
+      "hiddenLine": "Nur Personen mit Zugriff auf die Abrechnung können den Tarif der Klinik sehen."
     },
     "notice": {
       "renews": "Ihr Tarif verlängert sich am {{date}}.",
@@ -1714,5 +1716,16 @@
     "expired_one": "{{stock}} abgelaufen",
     "expired_other": "{{stock}} abgelaufen",
     "packEquivalent": "= {{packs}}"
+  },
+  "settingsNotes": {
+    "apiKeyNameTooLong": "Verwenden Sie höchstens {{max}} Zeichen.",
+    "webhookUrlInvalid": "Geben Sie eine vollständige Webadresse ein, die mit https:// beginnt.",
+    "webhookUrlTooLong": "Diese Adresse ist zu lang.",
+    "webhookEventsRequired": "Wählen Sie mindestens ein Ereignis.",
+    "alwaysSent": "Wird immer gesendet und lässt sich nicht ausschalten: {{list}}.",
+    "setByClinic": "Von Ihrer Klinik festgelegt: {{list}}.",
+    "desktopNeedsInApp": "Desktop funktioniert nur, wenn „In der App“ eingeschaltet ist: {{list}}.",
+    "desktopUnsupported": "Dieser Browser kann keine Desktop-Benachrichtigungen anzeigen. Öffnen Sie die App in einem Browser auf einem Computer.",
+    "desktopOpenTab": "Desktop-Nachrichten kommen an, solange die App in einem Tab geöffnet ist."
   }
 }

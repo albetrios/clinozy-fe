@@ -106,79 +106,131 @@ export const unreadCountWireSchema = z.object({
   count: z.number().int().nonnegative(),
 });
 
-/** Delivery channels the UI models. "desktop" is web push (clinozy-be `WEB_PUSH`). */
+/** Delivery channels the UI models. "desktop" is `WEB_PUSH` on clinozy-be. */
 export type NotificationChannel = 'email' | 'inApp' | 'desktop';
 
-/** A single category × channel delivery preference (domain shape). */
-export type NotificationPreference = {
-  category: NotificationCategory;
-  channel: NotificationChannel;
-  enabled: boolean;
-};
-
 /**
- * Wire form — clinozy-be `PUT/GET /users/me/notification-preferences`. A row is
- * `{ notification_type, channel, is_enabled }` keyed by `(type, channel)`;
- * the PUT replaces the whole set. `notification_type` is enum-validated against
- * the canonical vocabulary (#964) and `channel` is UPPERCASE — so the UI's
- * category grid expands each toggle to one row per member type on write, and
- * collapses rows back to categories on read.
+ * Wire form of `GET` / `PUT /users/me/notification-preferences`: every type on every channel.
+ *
+ * `is_enabled` is what happens in the open clinic, not only what the person saved: their choice,
+ * else the clinic's rule, else the default. `is_saved` says the row is their own choice;
+ * `is_locked` that a choice cannot change it (always sent, or forced or muted by the clinic). A
+ * server that does not send the last two answers only saved choices, so that is what they default
+ * to.
  */
 export const notificationPreferenceWireSchema = z.object({
   notification_type: z.string(),
   channel: z.enum(['EMAIL', 'SMS', 'WEB_PUSH', 'IN_APP']),
   is_enabled: z.boolean(),
+  is_saved: z.boolean().default(true),
+  is_locked: z.boolean().default(false),
 });
-/** One notification preference row as clinozy-be sends it: type, channel and whether it is enabled. */
-export type NotificationPreferenceWire = z.infer<typeof notificationPreferenceWireSchema>;
+/** One preference as clinozy-be answers it: a type, a channel and what happens there. */
+export type NotificationPreferenceRow = z.output<typeof notificationPreferenceWireSchema>;
 
-/** UI channel → clinozy-be channel. SMS has no UI equivalent (send/receive skip it). */
-const CHANNEL_TO_WIRE: Record<
-  NotificationChannel,
-  NotificationPreferenceWire['channel']
-> = { email: 'EMAIL', inApp: 'IN_APP', desktop: 'WEB_PUSH' };
-const CHANNEL_FROM_WIRE: Partial<
-  Record<NotificationPreferenceWire['channel'], NotificationChannel>
-> = { EMAIL: 'email', IN_APP: 'inApp', WEB_PUSH: 'desktop' };
+/** One saved choice, as the full-replace `PUT` takes it. */
+export type NotificationChoice = Pick<
+  NotificationPreferenceRow,
+  'notification_type' | 'channel' | 'is_enabled'
+>;
 
-/**
- * Collapse wire rows to the category × channel grid. A category is enabled on a
- * channel when ANY of its member types is enabled (writes always fan the same
- * bit out to every member type, so any == all in steady state — ANY just keeps
- * a drifted set visible instead of silently off). SMS rows are ignored (no UI).
- */
-export function groupNotificationPreferences(
-  rows: NotificationPreferenceWire[],
-): NotificationPreference[] {
-  const enabledByKey = new Map<string, boolean>();
-  for (const row of rows) {
-    const channel = CHANNEL_FROM_WIRE[row.channel];
-    if (!channel) continue;
-    const category = categoryForNotificationType(row.notification_type);
-    const key = `${category}:${channel}`;
-    enabledByKey.set(key, (enabledByKey.get(key) ?? false) || row.is_enabled);
-  }
-  return [...enabledByKey.entries()].map(([key, enabled]) => {
-    const [category, channel] = key.split(':') as [
-      NotificationCategory,
-      NotificationChannel,
-    ];
-    return { category, channel, enabled };
-  });
+/** UI channel → clinozy-be channel. SMS has no UI equivalent: nothing sends it. */
+const CHANNEL_TO_WIRE: Record<NotificationChannel, NotificationPreferenceRow['channel']> =
+  { email: 'EMAIL', inApp: 'IN_APP', desktop: 'WEB_PUSH' };
+
+/** One switch of the grid: what happens, and whether the person can change it. */
+export interface NotificationCell {
+  isEnabled: boolean;
+  isLocked: boolean;
+}
+
+/** One category on one channel. */
+export interface NotificationCellKey {
+  category: NotificationCategory;
+  channel: NotificationChannel;
 }
 
 /**
- * Expand the category grid to canonical wire rows for the full-replace PUT —
- * one row per member type of each category, all carrying the toggle's bit.
+ * The rows behind one switch: the category's own types, and any newer type the server put in it.
+ * A type the server said nothing about is at its default — email and in-app are sent.
  */
-export function toNotificationPreferenceWires(
-  prefs: NotificationPreference[],
-): NotificationPreferenceWire[] {
-  return prefs.flatMap((pref) =>
-    NOTIFICATION_TYPES_BY_CATEGORY[pref.category].map((type) => ({
-      notification_type: type,
-      channel: CHANNEL_TO_WIRE[pref.channel],
-      is_enabled: pref.enabled,
-    })),
+function rowsOfCell(
+  rows: readonly NotificationPreferenceRow[],
+  { category, channel }: NotificationCellKey,
+): NotificationPreferenceRow[] {
+  const wireChannel = CHANNEL_TO_WIRE[channel];
+  const byType = new Map<string, NotificationPreferenceRow>(
+    NOTIFICATION_TYPES_BY_CATEGORY[category].map((type) => [
+      type,
+      {
+        notification_type: type,
+        channel: wireChannel,
+        is_enabled: channel !== 'desktop',
+        is_saved: false,
+        is_locked: false,
+      },
+    ]),
   );
+  for (const row of rows) {
+    if (row.channel !== wireChannel) continue;
+    if (categoryForNotificationType(row.notification_type) !== category) continue;
+    byType.set(row.notification_type, row);
+  }
+  return [...byType.values()];
+}
+
+/**
+ * What one switch of the category × channel grid shows. On when any of the category's types goes
+ * out. Locked when one of them goes out whatever the person chooses — "off" would then be untrue —
+ * or when no type is left to choose.
+ */
+export function notificationCell(
+  rows: readonly NotificationPreferenceRow[],
+  key: NotificationCellKey,
+): NotificationCell {
+  const own = rowsOfCell(rows, key);
+  return {
+    isEnabled: own.some((row) => row.is_enabled),
+    isLocked:
+      own.some((row) => row.is_locked && row.is_enabled) ||
+      own.every((row) => row.is_locked),
+  };
+}
+
+/** The categories whose new notices show a desktop message: Desktop on, and the bell gets them. */
+export function desktopCategories(
+  rows: readonly NotificationPreferenceRow[],
+): NotificationCategory[] {
+  return notificationCategorySchema.options.filter(
+    (category) =>
+      notificationCell(rows, { category, channel: 'desktop' }).isEnabled &&
+      notificationCell(rows, { category, channel: 'inApp' }).isEnabled,
+  );
+}
+
+/**
+ * The whole set of choices to save after some switches moved: what was saved before, and every free
+ * type of the moved switches. A default nobody touched is left out, so it stays a default and a
+ * later rule of the clinic still counts. A locked row is left out too: its `is_enabled` is what the
+ * clinic or the service decides, not what the person chose, and must not be saved as their choice —
+ * clinozy-be keeps the choice it holds.
+ */
+export function choicesAfter(
+  rows: readonly NotificationPreferenceRow[],
+  moved: readonly (NotificationCellKey & { enabled: boolean })[],
+): NotificationChoice[] {
+  const choices = new Map<string, NotificationChoice>();
+  const put = ({ notification_type, channel, is_enabled }: NotificationChoice) =>
+    choices.set(`${notification_type} ${channel}`, {
+      notification_type,
+      channel,
+      is_enabled,
+    });
+  for (const row of rows) if (row.is_saved && !row.is_locked) put(row);
+  for (const { enabled, ...key } of moved) {
+    for (const row of rowsOfCell(rows, key)) {
+      if (!row.is_locked) put({ ...row, is_enabled: enabled });
+    }
+  }
+  return [...choices.values()];
 }

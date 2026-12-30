@@ -133,22 +133,15 @@ describe('billing-api', () => {
     expect(sub?.status).toBe('active');
   });
 
-  // Regression: a personal workspace is forbidden from reading subscriptions
-  // (403). That must degrade to "no subscription" so the billing panel shows the
-  // no-plan state, not a dead-end "couldn't load billing" whose Retry can't win.
-  it('treats a 403 (no billing access) as no subscription', async () => {
-    getMock.mockRejectedValue(
-      new HttpError('Forbidden', 403, '/billing/subscriptions', 'GET', null),
-    );
-    await expect(getActiveSubscription()).resolves.toBeNull();
-  });
-
-  it('rethrows a non-403 subscription error', async () => {
-    getMock.mockRejectedValue(
-      new HttpError('Server error', 500, '/billing/subscriptions', 'GET', null),
-    );
-    await expect(getActiveSubscription()).rejects.toThrow();
-  });
+  // Bug 98: a refused read turned into "no subscription", which the panel calls the Free plan.
+  it.each([403, 500])(
+    'throws a %i on: a refusal is not "no subscription"',
+    async (status) => {
+      const refusal = new HttpError('No', status, '/billing/subscriptions', 'GET', null);
+      getMock.mockRejectedValue(refusal);
+      await expect(getActiveSubscription()).rejects.toBe(refusal);
+    },
+  );
 
   it('creates a subscription with plan_id and billing_cycle', async () => {
     postMock.mockResolvedValue({ data: SUB_WIRE });

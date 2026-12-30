@@ -95,7 +95,6 @@
       "logoInvalidType": "이미지 파일을 선택해 주세요.",
       "logoTooLarge": "로고는 5MB 미만이어야 합니다.",
       "logoReadFailed": "해당 파일을 읽을 수 없습니다.",
-      "formCheck": "양식을 확인하세요",
       "updateSuccess": "조직이 업데이트됨",
       "createSuccess": "{{name}} 생성됨",
       "createdSwitchFailed": "{{name}}을(를) 만들었지만 열지 못했습니다. 조직 전환기에서 선택해 주세요.",

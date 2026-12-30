@@ -95,7 +95,6 @@
       "logoInvalidType": "يُرجى اختيار ملف صورة.",
       "logoTooLarge": "يجب أن يكون الشعار أقل من 5 ميجابايت.",
       "logoReadFailed": "تعذّر قراءة ذلك الملف.",
-      "formCheck": "تحقق من النموذج",
       "updateSuccess": "تم تحديث المؤسسة",
       "createSuccess": "تم إنشاء {{name}}",
       "createdSwitchFailed": "تم إنشاء {{name}}، لكن تعذّر فتحها. اخترها من مبدّل المؤسسات.",

@@ -1657,7 +1657,9 @@
       "view": "Voir les offres",
       "seatsUsed": "{{used}} sièges utilisés sur {{total}}",
       "seatsUsedUnlimited": "{{used}} sièges utilisés · sans limite",
-      "noPlanLine": "Choisissez une offre pour commencer."
+      "noPlanLine": "Choisissez une offre pour commencer.",
+      "hiddenTitle": "L’offre de votre clinique",
+      "hiddenLine": "Seules les personnes ayant accès à la facturation peuvent voir l’offre de la clinique."
     },
     "notice": {
       "renews": "Votre offre se renouvelle le {{date}}.",
@@ -1739,5 +1741,16 @@
     "expired_many": "{{stock}} périmés",
     "expired_other": "{{stock}} périmés",
     "packEquivalent": "= {{packs}}"
+  },
+  "settingsNotes": {
+    "apiKeyNameTooLong": "Utilisez {{max}} caractères au maximum.",
+    "webhookUrlInvalid": "Saisissez une adresse web complète commençant par https://.",
+    "webhookUrlTooLong": "Cette adresse est trop longue.",
+    "webhookEventsRequired": "Choisissez au moins un événement.",
+    "alwaysSent": "Toujours envoyé, donc impossible à désactiver : {{list}}.",
+    "setByClinic": "Défini par votre clinique : {{list}}.",
+    "desktopNeedsInApp": "Bureau ne fonctionne que si « Dans l’app » est activé : {{list}}.",
+    "desktopUnsupported": "Ce navigateur ne peut pas afficher de notifications de bureau. Ouvrez l’app dans un navigateur sur un ordinateur.",
+    "desktopOpenTab": "Les messages de bureau arrivent tant que l’app est ouverte dans un onglet."
   }
 }
