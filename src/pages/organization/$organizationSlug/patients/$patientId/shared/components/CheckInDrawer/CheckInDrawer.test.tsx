@@ -244,6 +244,39 @@ describe('Visit / Aftercare check-in (KICKOFF §6.6; S:44–45)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  // Bug 65: what the plan already held is said, never skipped in silence.
+  it.each([
+    {
+      added: [HYDRAFACIAL],
+      held: ['off_peel00000000000000000'],
+      says: 'Check-in saved for Priya Shah · 1 added to suggestions · 1 already in the plan',
+    },
+    {
+      added: [],
+      held: [HYDRAFACIAL],
+      says: 'Check-in saved for Priya Shah · 1 already in the plan',
+    },
+    // An older server names nothing it held.
+    {
+      added: [HYDRAFACIAL],
+      held: undefined,
+      says: 'Check-in saved for Priya Shah · 1 added to suggestions',
+    },
+  ])('says what was added and what the plan already held: $says', async (answer) => {
+    vi.mocked(createCheckIn).mockResolvedValue(
+      checkIn({
+        id: 'chk_new',
+        nextOfferingIds: answer.added,
+        heldOfferingIds: answer.held,
+      }),
+    );
+    const { user, drawer } = await open();
+    await user.click(within(drawer).getByTestId(`${D}-feel-better`));
+    await user.click(within(drawer).getByTestId(`${D}-score-8`));
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(notifyMock.success).toHaveBeenCalledWith(answer.says));
+  });
+
   it('puts the server’s field error on the field and opens its step', async () => {
     vi.mocked(createCheckIn).mockRejectedValue(
       new HttpError('Bad request', 400, '/app/patients/x/check-ins', 'POST', {

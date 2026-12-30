@@ -18,6 +18,7 @@ import type {
   PatientCheckIn,
 } from '@/shared/api/app/feedback-contracts.ts';
 import { patientFileQueryKeys } from '@/shared/api/app/patient-file-api.ts';
+import { planQueryKeys } from '@/shared/api/app/plan-api.ts';
 import type * as TreatmentsApiModule from '@/shared/api/app/treatments-api.ts';
 import { treatmentQueryKeys } from '@/shared/api/app/treatments-api.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -157,7 +158,12 @@ describe('useFeedback', () => {
     await waitFor(() => expect(result.current.cards.data).toHaveLength(2));
     const refreshed = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
     expect(refreshed).toEqual(
-      expect.arrayContaining([patientFileQueryKeys.all, treatmentQueryKeys.all]),
+      expect.arrayContaining([
+        patientFileQueryKeys.all,
+        treatmentQueryKeys.all,
+        // The plan card and its suggestions: the next offerings land there (bug 65).
+        planQueryKeys.all,
+      ]),
     );
   });
 

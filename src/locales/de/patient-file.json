@@ -753,8 +753,8 @@
       "noName": "Benennen Sie den Befund",
       "saved": "Befund gespeichert",
       "uploaded": "Befund hochgeladen",
-      "missing_one": "{{name}} · {{count}} Datei fehlt · In der Upload-Box erneut versuchen",
-      "missing_other": "{{name}} · {{count}} Dateien fehlen · In der Upload-Box erneut versuchen",
+      "missing_one": "{{name}} · {{count}} Datei fehlt · Grund steht in der Upload-Box",
+      "missing_other": "{{name}} · {{count}} Dateien fehlen · Grund steht in der Upload-Box",
       "files_one": "{{count}} Datei",
       "files_other": "{{count}} Dateien"
     },
@@ -904,6 +904,7 @@
     "noFeel": "Wählen Sie, wie es jetzt ist",
     "saved": "Check-in für {{name}} gespeichert",
     "added": " · {{count}} zu den Vorschlägen hinzugefügt",
+    "held": " · {{count}} bereits im Plan",
     "callBack": " · Rückruf-Aufgabe für den Arzt erstellt",
     "updated": "Check-in aktualisiert",
     "record": "Check-in",

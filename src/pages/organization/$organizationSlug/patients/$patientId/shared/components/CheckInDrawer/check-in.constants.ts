@@ -49,6 +49,8 @@ export const CHECK_IN_KEYS = {
   saved: 'checkIn.saved',
   /** " · 2 added to suggestions". */
   added: 'checkIn.added',
+  /** " · 1 already in the plan" — an asked offering the plan held, so not planned twice. */
+  held: 'checkIn.held',
   /** " · doctor call-back task created". */
   callBack: 'checkIn.callBack',
   updated: 'checkIn.updated',

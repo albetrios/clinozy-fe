@@ -18574,6 +18574,7 @@ export interface operations {
                             /** @enum {string|null} */
                             followed?: "fully" | "mostly" | "partly" | "not_at_all" | null;
                             followed_note?: string | null;
+                            held_offering_ids?: string[];
                             id?: string;
                             needs_action?: boolean;
                             next_offering_ids?: string[];

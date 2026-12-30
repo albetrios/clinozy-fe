@@ -732,7 +732,7 @@
       "noName": "请为报告命名",
       "saved": "报告已保存",
       "uploaded": "报告已上传",
-      "missing_other": "{{name}} · 缺少 {{count}} 个文件 · 请在上传框中重试",
+      "missing_other": "{{name}} · 缺少 {{count}} 个文件 · 请在上传框中查看原因",
       "files_other": "{{count}} 个文件"
     },
     "view": {
@@ -876,6 +876,7 @@
     "noFeel": "请选择目前情况",
     "saved": "已为{{name}}保存回访",
     "added": " · {{count}} 项已加入建议",
+    "held": " · {{count}} 项已在计划中",
     "callBack": " · 已创建医生回电任务",
     "updated": "回访已更新",
     "record": "回访",

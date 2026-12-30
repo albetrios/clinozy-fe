@@ -12,6 +12,7 @@ import {
   type CheckInFields,
   checkInRowWire,
   checkInWire,
+  createdCheckInWire,
   type FeedbackItem,
   type FeedbackKind,
   type PatientCheckIn,
@@ -188,7 +189,8 @@ export async function fetchPreviousCheckIn(
 /**
  * Log a check-in (`POST …/check-ins`): its fields, the visit and the session it follows, its day
  * and the offerings to plan. The server words its `context` (TR9), plans the offerings (one the
- * plan holds is skipped, TR10) and — Worse or a score of 4 or less — opens the doctor call-back.
+ * plan holds is skipped and named in `heldOfferingIds`, TR10) and — Worse or a score of 4 or less —
+ * opens the doctor call-back.
  */
 export async function createCheckIn({
   patientId,
@@ -210,7 +212,8 @@ export async function createCheckIn({
     },
     idempotencyKey,
   });
-  return toPatientCheckIn(checkInWire.parse(response.data));
+  const created = createdCheckInWire.parse(response.data);
+  return { ...toPatientCheckIn(created), heldOfferingIds: created.held_offering_ids };
 }
 
 /**

@@ -753,8 +753,8 @@
       "noName": "Name the report",
       "saved": "Report saved",
       "uploaded": "Report uploaded",
-      "missing_one": "{{name}} · {{count}} file missing · Retry in the upload box",
-      "missing_other": "{{name}} · {{count}} files missing · Retry in the upload box",
+      "missing_one": "{{name}} · {{count}} file missing · See why in the upload box",
+      "missing_other": "{{name}} · {{count}} files missing · See why in the upload box",
       "files_one": "{{count}} file",
       "files_other": "{{count}} files"
     },
@@ -904,6 +904,7 @@
     "noFeel": "Pick how it is now",
     "saved": "Check-in saved for {{name}}",
     "added": " · {{count}} added to suggestions",
+    "held": " · {{count}} already in the plan",
     "callBack": " · doctor call-back task created",
     "updated": "Check-in updated",
     "record": "Check-in",

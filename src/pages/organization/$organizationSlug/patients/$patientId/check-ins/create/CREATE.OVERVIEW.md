@@ -16,7 +16,8 @@ Data: clinozy-be — the drawer saves with `POST /app/patients/{patient_id}/chec
 (`createCheckIn`, `@/shared/api/app/feedback-api.ts`; `patient:update`, an idempotency key).
 A score is required, 1–10 (Q18). The server words the check-in's `context`, puts its next
 offerings in the plan and, for Worse or a score of 4 or less, opens the doctor call-back — the
-client does neither (api-integration §5.4).
+client does neither (api-integration §5.4). An offering the plan already holds is not planned
+twice: the toast says "1 already in the plan" (`held_offering_ids`).
 
 Gated by the file layout (membership, the `app-patients` module, the org status); in-room
 Patients edit is `useAppAccess` — anyone without it who follows the link lands back on the
