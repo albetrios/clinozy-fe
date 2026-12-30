@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { PrescriptionPrintProps } from '@/shared/components/PrintTemplate/index.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
@@ -111,6 +113,13 @@ async function openEdit(member: PrescriptionsMember = { role: 'admin' }) {
   return { ...view, user, drawer };
 }
 
+/** The status of the prescription on the sheet `printDocument` was last handed. */
+const printedStatus = () => {
+  const [sheet] = (printMock.mock.lastCall ?? []) as unknown as [
+    ReactElement<PrescriptionPrintProps>?,
+  ];
+  return sheet?.props.prescription.status;
+};
 /** The newest prescription the stand-in server holds. */
 const written = () => rxWorld.prescriptions.at(-1);
 
@@ -402,15 +411,16 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
     );
   });
 
-  it('edits a draft, prints it and saves it with its updated_at, approving it', async () => {
+  it('edits a draft — no Print on it (bug 70) — and saves it with its updated_at, approving it', async () => {
     const { user, drawer, router } = await openEdit();
     expect(within(drawer).getByTestId('rx-drawer-title')).toHaveTextContent(
       'Edit prescription',
     );
     expect(within(drawer).getByTestId('rx-drawer-tag')).toHaveTextContent('#500');
     expect(within(drawer).getByTestId('rx-drawer-badges')).toHaveTextContent('Draft');
-    await user.click(within(drawer).getByTestId('rx-drawer-quick-fill-print'));
-    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+    expect(
+      within(drawer).queryByTestId('rx-drawer-quick-fill-print'),
+    ).not.toBeInTheDocument();
     await user.click(within(drawer).getByTestId('rx-drawer-save'));
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith('Prescription #500 approved'),
@@ -447,14 +457,16 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
 
   it('reads an approved prescription only — it can print, not change or go', async () => {
     rxWorld.prescriptions = [prescriptionRecord({ status: 'approved' })];
-    const { drawer } = await openEdit();
+    const { user, drawer } = await openEdit();
     expect(within(drawer).getByTestId('rx-drawer-approved')).toHaveTextContent(
       'an approved prescription can’t be changed',
     );
     expect(within(drawer).getByTestId('rx-drawer-badges')).toHaveTextContent('Approved');
     expect(within(drawer).queryByTestId('rx-drawer-save')).not.toBeInTheDocument();
     expect(within(drawer).queryByTestId('rx-drawer-delete')).not.toBeInTheDocument();
-    expect(within(drawer).getByTestId('rx-drawer-quick-fill-print')).toBeInTheDocument();
+    await user.click(within(drawer).getByTestId('rx-drawer-quick-fill-print'));
+    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+    expect(printedStatus()).toBe('approved');
   });
 
   it('reads only for a member without the Rx gate (S:37)', async () => {
@@ -522,6 +534,8 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
     );
     await user.click(save);
     await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+    // The sheet is the approved record's: never marked DRAFT (bug 70).
+    expect(printedStatus()).toBe('approved');
     expect(rxServerApi.createPrescription.mock.lastCall?.[0]).toMatchObject({
       appointmentId: 'appt_sana0000000000000000',
     });

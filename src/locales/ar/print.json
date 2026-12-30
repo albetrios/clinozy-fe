@@ -58,6 +58,8 @@
     "years_many": "{{count}} سنة",
     "years_other": "{{count}} سنة",
     "details": "تفاصيل الوصفة",
+    "draft": "مسودة",
+    "draftNote": "لم يعتمدها الطبيب بعد",
     "date": "التاريخ:",
     "number": "رقم الوصفة:",
     "doctor": "الطبيب:",

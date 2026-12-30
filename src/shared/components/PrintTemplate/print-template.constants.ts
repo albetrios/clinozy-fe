@@ -85,6 +85,9 @@ export const PRINT_TEMPLATE_KEYS = {
     age: 'prescription.age',
     years: 'prescription.years',
     details: 'prescription.details',
+    /** "DRAFT" — across and over a prescription no doctor approved (bug 70). */
+    draft: 'prescription.draft',
+    draftNote: 'prescription.draftNote',
     date: 'prescription.date',
     number: 'prescription.number',
     doctor: 'prescription.doctor',
@@ -173,7 +176,11 @@ export const PRINT_TEMPLATE_TEST_IDS = {
   /** A line's description under its name on the invoice sheet. */
   invoiceLineDescription: 'invoice-print-line-description',
   invoiceSummary: 'invoice-print-summary',
+  /** The word across a sheet that is not final. */
+  draftMark: 'print-draft-mark',
   prescription: 'prescription-print',
+  /** A draft's banner over the sheet's boxes. */
+  prescriptionDraft: 'prescription-print-draft',
   prescriptionItems: 'prescription-print-items',
   purchaseOrder: 'purchase-order-print',
   purchaseOrderItems: 'purchase-order-print-items',

@@ -92,9 +92,9 @@ beforeEach(() => {
 afterEach(() => resetPrescriptionsMember());
 
 describe('usePrescriptionRowActions (H:4753; Q19)', () => {
-  it('offers a draft’s actions — Edit and Delete, no sale — to a member who may do all', async () => {
+  it('offers a draft’s actions — Edit and Delete, no Print, no sale (bug 70) — to a member who may do all', async () => {
     const { actions } = await actionsFor(EVERYTHING, DRAFT);
-    expect(ids(actions)).toEqual(['print', 'preview', 'copy', 'edit', 'delete']);
+    expect(ids(actions)).toEqual(['preview', 'copy', 'edit', 'delete']);
   });
 
   it('offers an approved one’s — the sale, no Edit, no Delete: it is final', async () => {
@@ -102,17 +102,16 @@ describe('usePrescriptionRowActions (H:4753; Q19)', () => {
     expect(ids(actions)).toEqual(['print', 'preview', 'copy', 'sell']);
   });
 
-  it('gives a reader Print and Preview only', async () => {
-    const { actions } = await actionsFor(
-      { writes: false, approves: false, deletes: false, sells: false },
-      DRAFT,
-    );
+  it('gives a reader Print and Preview only — of a draft, Preview (bug 70)', async () => {
+    const reader = { writes: false, approves: false, deletes: false, sells: false };
+    const { actions } = await actionsFor(reader, APPROVED);
     expect(ids(actions)).toEqual(['print', 'preview']);
+    expect(ids(latest()?.(DRAFT) ?? [])).toEqual(['preview']);
   });
 
   it('prints the sheet with the clinic, previews and edits by the URL', async () => {
     const { actions, view } = await actionsFor(EVERYTHING, DRAFT);
-    select(actions, 'print');
+    select(latest()?.(APPROVED) ?? [], 'print');
     await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
     expect(rxServerApi.fetchRxSheetClinic).toHaveBeenCalled();
 

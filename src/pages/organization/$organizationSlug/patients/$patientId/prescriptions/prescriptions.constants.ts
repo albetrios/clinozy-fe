@@ -18,6 +18,7 @@ export const RX_KEYS = {
   /** "2 medicines" (plural). */
   medicines: 'rx.medicines',
   quickFill: {
+    /** An approved one's only (bug 70). */
     print: 'rx.quickFill.print',
     /** "Repeat last Rx #500". */
     repeat: 'rx.quickFill.repeat',

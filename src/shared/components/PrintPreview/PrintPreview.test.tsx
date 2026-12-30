@@ -72,6 +72,21 @@ describe('PrintPreview (KICKOFF §6.6, §6.9; patient-file.md:301–315)', () =>
     expect(wide?.style.getPropertyValue('--sheet-fit')).toBe('1');
   });
 
+  it('shows a document that may not be printed yet without its Print button (bug 70)', async () => {
+    renderWithProviders(
+      <PrintPreview
+        title="Prescription #500"
+        sheet={SHEET}
+        printable={false}
+        onClose={vi.fn()}
+        testId="invoice-preview"
+      />,
+    );
+    expect(await screen.findByTestId('sheet')).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-preview-close')).toBeInTheDocument();
+    expect(screen.queryByTestId('invoice-preview-print')).not.toBeInTheDocument();
+  });
+
   it('closes on Escape', async () => {
     const user = userEvent.setup();
     const { onClose } = renderPreview();

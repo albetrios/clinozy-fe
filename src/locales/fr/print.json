@@ -55,6 +55,8 @@
     "years_many": "{{count}} ans",
     "years_other": "{{count}} ans",
     "details": "Détails de l'ordonnance",
+    "draft": "BROUILLON",
+    "draftNote": "Pas encore validée par un médecin",
     "date": "Date :",
     "number": "Ordonnance n° :",
     "doctor": "Médecin :",

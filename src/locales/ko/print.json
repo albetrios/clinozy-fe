@@ -53,6 +53,8 @@
     "age": "나이:",
     "years_other": "{{count}}세",
     "details": "처방전 정보",
+    "draft": "초안",
+    "draftNote": "아직 의사가 승인하지 않았습니다",
     "date": "날짜:",
     "number": "처방전 번호:",
     "doctor": "의사:",
