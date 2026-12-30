@@ -219,8 +219,9 @@ export function useRxAllergyGuard({
 
   /** A typed allergy the member's role can no longer save is said once; the next save goes without it. */
   const saysLost = (): boolean => {
-    const { draft } = patientAllergies.now();
-    if (draft === '' || saidLost.current === draft) return false;
+    const { draft, isWriting } = patientAllergies.now();
+    // What is on its way may still come back to the box: it is said with that
+    if (isWriting || draft === '' || saidLost.current === draft) return false;
     saidLost.current = draft;
     notify.warning(
       t(RX_KEYS.rowAllergy.rightLost, isolateValues({ allergy: draft })),
@@ -229,14 +230,30 @@ export function useRxAllergyGuard({
     return true;
   };
 
+  /**
+   * Saves what is typed, for a member who may, and waits for what is on its way whatever the role
+   * is now: the server may still take it. False when it was not saved, and said; null when there
+   * is nothing to wait for.
+   */
+  const settling = (canWrite: boolean): Promise<boolean> | null => {
+    const { isUnsaved, isWriting } = patientAllergies.now();
+    if (canWrite) return isUnsaved ? patientAllergies.saveTyped() : null;
+    if (!isWriting) return null;
+    return patientAllergies.settle().then((isSaved) => {
+      if (!isSaved) saysLost();
+      return isSaved;
+    });
+  };
+
   const isHeld = async (): Promise<boolean> => {
     let isFresh = false;
     let hasWaited = false;
     while (!isGone.current) {
       const canWrite = latest.current.editsAllergies;
       if (canWrite ? isUnfinished(hasWaited) : saysLost()) return true;
-      if (canWrite && patientAllergies.now().isUnsaved) {
-        if (!(await patientAllergies.saveTyped())) return true;
+      const saving = settling(canWrite);
+      if (saving) {
+        if (!(await saving)) return true;
         // The save's answer is the list as the server holds it
         isFresh = true;
       } else if (latest.current.isHeldNow()) {
@@ -267,7 +284,8 @@ export function useRxAllergyGuard({
       if (checking.current || isGone.current) return true;
       // Without a medicine the save asks for one: there is nothing to check
       if (namedRxLines(form.getValues('items')).length === 0) return false;
-      if (patientAllergies.now().allergies === null) return saysLost();
+      const { allergies, isWriting } = patientAllergies.now();
+      if (allergies === null && !isWriting) return saysLost();
       checking.current = true;
       setIsChecking(true);
       return isHeld().then((held) => {

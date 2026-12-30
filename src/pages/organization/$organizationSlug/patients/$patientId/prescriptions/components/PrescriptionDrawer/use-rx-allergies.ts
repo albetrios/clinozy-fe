@@ -49,6 +49,8 @@ export interface RxAllergies {
   now: () => {
     allergies: readonly string[] | null;
     isUnsaved: boolean;
+    /** A write is under way: its allergies may land after a save that does not wait. */
+    isWriting: boolean;
     /** Text stands in the box. */
     hasDraft: boolean;
     draft: string;
@@ -62,6 +64,11 @@ export interface RxAllergies {
    * — said, and the text back in the box.
    */
   saveTyped: () => Promise<boolean>;
+  /**
+   * Waits for what is on its way, and writes nothing more. False when that was refused — said, and
+   * its text back in the box.
+   */
+  settle: () => Promise<boolean>;
   /**
    * Reads the list from the server before a save (PF24): a colleague may have written an allergy
    * since. The panel and the guard take it; without an answer, the list on screen stands.
@@ -214,6 +221,7 @@ export function useRxAllergies(patient: PatientRecord): RxAllergies {
     now: () => ({
       allergies: current().allergies,
       isUnsaved: isUnsaved(live()),
+      isWriting: live().wanted !== null,
       hasDraft: holdsText(live()),
       draft: live().draft.trim(),
       // An input method may never say it ended: without the focus, or its box, it has
@@ -224,6 +232,7 @@ export function useRxAllergies(patient: PatientRecord): RxAllergies {
     }),
     boxRef,
     saveTyped,
+    settle: async () => (await running.current) ?? true,
     readAgain,
   };
 }

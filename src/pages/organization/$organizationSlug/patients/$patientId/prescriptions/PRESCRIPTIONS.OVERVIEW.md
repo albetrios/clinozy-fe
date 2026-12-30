@@ -37,7 +37,8 @@ the Patients room's row action (feat-prescription-composer).
   When the store's medicines cannot be read it says so and holds once.
 - **A role changed with the drawer open**: a list the member may no longer see leaves it at once; an allergy typed but no
   longer theirs to write stays to read and is said once at a save, the next goes on without it; without the right to the
-  store's medicines a save says once that their contents could not be checked.
+  store's medicines a save says once that their contents could not be checked. An allergy already on its way to the
+  server is waited for whatever the role is now, and the last medicines stand while they are read again.
 - **The allergy guard**: a band under the header (`components/PrescriptionDrawer/rx-allergy-band.tsx`) on every tier, and the
   warning under each matching row (`components/PrescriptionDrawer/rx-row-allergy.tsx`, in `ItemsField`'s `rowFooter`) with
   Remove and Keep — no dialog. A save with a warning not yet answered opens Medicines, brings the warning into view
@@ -74,7 +75,8 @@ the Patients room's row action (feat-prescription-composer).
   the prescription is read, in every language of the website (`src/shared/api/app/rx-days.ts`), and never rewritten.
 - **The quantity** follows days × doses a day — in the rows, the quick line and the Pad alike — except for a skin
   medicine (`medicineForm`): a tube stays 1 unless the doctor writes a number, and an older line of 30 tubes is picked
-  or repeated as one (`rxRepeatedLineOf`: Repeat, a kit, the side panel's Add and Continue).
+  or repeated as one (`rxRepeatedLineOf`: Repeat, a kit, the side panel's Add and Continue; `rxRepeatedItems` where no
+  drawer opens: Copy prescription and a visit's one-tap kit).
 - **A part of a line the server refuses** is named by its medicine and field, under the line and in the toast
   ("Doxy 100 · Note was not accepted …"), never in the server's own words.
 - **A quantity is typed `x8`** in the quick line and the pad; a bare number stays in the medicine's name, whether the

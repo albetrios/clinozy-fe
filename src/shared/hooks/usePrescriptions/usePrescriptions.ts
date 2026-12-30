@@ -28,6 +28,7 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import type { CrudMutationOptions } from '@/shared/hooks/useCreate/index.ts';
+import { isReadRefused, useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 /** How long the kits, the store's medicines and the sheet's clinic are reused. */
@@ -128,9 +129,15 @@ export function useLoadRxMedicines() {
   };
 }
 
+/** A read that failed, or was not asked for, brings nothing. */
+const NONE: readonly never[] = [];
+
 /** The Rx drawer's medicines while they are being read. */
 export interface RxCatalogRead {
-  /** Undefined until the patient's prescriptions (and the store, when read) have answered. */
+  /**
+   * Undefined until the patient's prescriptions (and the store, when read) have answered once;
+   * the last copy stays while they are read again.
+   */
   data: RxCatalog | undefined;
   /** The store could not be read: no composition is known, only the names. */
   isStoreUnread: boolean;
@@ -151,11 +158,27 @@ export function useRxCatalog(patientId: string): RxCatalogRead {
     ...rxMedicinesQuery(organizationId),
     enabled: reads && organizationId !== null,
   });
+  // After a changed role both are read again from nothing, on a dead connection for ever: the last
+  // copy stands meanwhile. The store's goes with the right to read it.
+  const keptPrescriptions = useKeptRecord(
+    patientId,
+    prescriptions.data,
+    isReadRefused(prescriptions.error),
+  );
+  const storeData = reads ? store.data : undefined;
+  const keptStore = useKeptRecord(
+    (reads && organizationId) || undefined,
+    storeData,
+    isReadRefused(store.error),
+  );
+  const lines = prescriptions.isPending
+    ? keptPrescriptions
+    : (prescriptions.data ?? NONE);
   // Settled, not succeeded: a failed read never keeps the doctor from writing a name as typed.
-  const ready = !prescriptions.isPending && !(reads && store.isPending);
+  const medicines = reads && store.isPending ? keptStore : (storeData ?? NONE);
   const data = useMemo(
-    () => (ready ? rxCatalogOf(store.data ?? [], prescriptions.data ?? []) : undefined),
-    [ready, store.data, prescriptions.data],
+    () => (medicines && lines ? rxCatalogOf(medicines, lines) : undefined),
+    [medicines, lines],
   );
   return { data, isStoreUnread: reads && store.isError && store.data === undefined };
 }
