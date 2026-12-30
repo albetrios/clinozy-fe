@@ -17,12 +17,21 @@ const tableKeys = (section: PatientTableSection) =>
     empty: `tables.${section}.empty`,
   }) as const;
 
+/** A table a member of some branches reads in part: its empty words for theirs alone (bug 72). */
+const branchTableKeys = (section: 'visits' | 'invoices' | 'payments') =>
+  ({
+    ...tableKeys(section),
+    emptyAtYourBranch: `tables.${section}.emptyAtYourBranch`,
+  }) as const;
+
 /** The section tables' copy (H:4746–4760; `patient-file.md:34–46`), verbatim. */
 export const PATIENT_TABLE_KEYS = {
   export: 'tables.export',
   /** "3 rows exported as CSV" (plural). */
   exported: 'tables.exported',
-  visits: tableKeys('visits'),
+  /** "at your branch" — beside a sum of the reader's branches only. */
+  atYourBranch: 'atYourBranch',
+  visits: branchTableKeys('visits'),
   prescriptions: {
     ...tableKeys('prescriptions'),
     copied: 'tables.prescriptions.copied',
@@ -47,7 +56,7 @@ export const PATIENT_TABLE_KEYS = {
     deleted: 'tables.reports.deleted',
   },
   invoices: {
-    ...tableKeys('invoices'),
+    ...branchTableKeys('invoices'),
     /** "2 invoices · ₹1,500 due" (plural). */
     countDue: 'tables.invoices.countDue',
     /** "2 items" (plural). */
@@ -56,7 +65,7 @@ export const PATIENT_TABLE_KEYS = {
     nothingDue: 'tables.invoices.nothingDue',
   },
   payments: {
-    ...tableKeys('payments'),
+    ...branchTableKeys('payments'),
     /** "+ ₹2,000" — a receipt, in the sage ink. */
     received: 'tables.payments.received',
     /** "− ₹500" — a refund, in the blush ink. */

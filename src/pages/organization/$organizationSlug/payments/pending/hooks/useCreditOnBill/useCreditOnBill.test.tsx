@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n/i18n.ts';
 import { settleCredit } from '@/shared/api/app/credits-api.ts';
 import { listOpenInvoices } from '@/shared/api/app/invoices-api.ts';
+import { fetchOwnBranchesOnly } from '@/shared/api/app/own-branches-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
@@ -37,6 +38,11 @@ vi.mock('@/shared/api/app/credits-api.ts', async (importOriginal) => ({
 vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   listOpenInvoices: vi.fn(),
+}));
+
+vi.mock('@/shared/api/app/own-branches-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchOwnBranchesOnly: vi.fn(async () => false),
 }));
 
 /** CR-1: give Kavya ₹80, ₹30 left. */
@@ -122,6 +128,15 @@ describe('Use on next bill (Q-G9)', () => {
       'Nothing due for Kavya Mehta to adjust against',
     );
     expect(settleCredit).not.toHaveBeenCalled();
+  });
+
+  it('says nothing is due at their branch to someone who sees some branches (bug 72)', async () => {
+    vi.mocked(listOpenInvoices).mockResolvedValue([]);
+    vi.mocked(fetchOwnBranchesOnly).mockResolvedValueOnce(true);
+    await adjustOnBill();
+    expect(notifyMock.info).toHaveBeenCalledWith(
+      'Nothing due for Kavya Mehta at your branch to adjust against',
+    );
   });
 
   it('reads the invoices fresh, never a cached due', async () => {

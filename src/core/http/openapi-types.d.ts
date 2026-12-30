@@ -5405,6 +5405,7 @@ export interface operations {
                             visit_stage_changed_at?: string | null;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             pagination: {
                                 estimated_total?: number;
                                 has_more?: boolean;
@@ -10738,6 +10739,7 @@ export interface operations {
                             updated_at?: string;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             due_total?: number;
                             pagination: {
                                 estimated_total?: number;
@@ -12867,6 +12869,7 @@ export interface operations {
                             updated_at?: string;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             pagination: {
                                 estimated_total?: number;
                                 has_more?: boolean;
@@ -22381,6 +22384,7 @@ export interface operations {
                             updated_at?: string;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             pagination: {
                                 estimated_total?: number;
                                 has_more?: boolean;

@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "आपकी शाखा में",
   "manifest": {
     "title": "मरीज़ की फ़ाइल"
   },
@@ -68,7 +69,8 @@
       "invoice": "इनवॉइस",
       "payment": "भुगतान"
     },
-    "nothingDue": "{{name}} का कुछ भी बकाया नहीं है"
+    "nothingDue": "{{name}} का कुछ भी बकाया नहीं है",
+    "nothingDueAtYourBranch": "आपकी शाखा में {{name}} का कुछ भी बकाया नहीं है"
   },
   "section": {
     "primary": {
@@ -116,6 +118,7 @@
     "book": "बुक करें",
     "notBooked": "बुक नहीं",
     "noUpcoming": "कोई आगामी विज़िट नहीं",
+    "notBookedAtYourBranch": "आपकी शाखा में बुक नहीं",
     "feedback": "फ़ीडबैक",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{source}} पर {{rating}}★",
@@ -128,7 +131,8 @@
     "showAmount": "राशि दिखाएँ",
     "hideAmount": "राशि छिपाएँ",
     "collect": "वसूलें",
-    "allPaid": "सब भुगतान हो गया · कुछ बकाया नहीं"
+    "allPaid": "सब भुगतान हो गया · कुछ बकाया नहीं",
+    "nothingDueAtYourBranch": "आपकी शाखा में कुछ बकाया नहीं"
   },
   "photos": {
     "albums": {
@@ -962,7 +966,8 @@
       "records": "अपॉइंटमेंट",
       "count_one": "{{count}} अपॉइंटमेंट",
       "count_other": "{{count}} अपॉइंटमेंट",
-      "empty": "अभी कोई अपॉइंटमेंट नहीं"
+      "empty": "अभी कोई अपॉइंटमेंट नहीं",
+      "emptyAtYourBranch": "आपकी शाखा में कोई अपॉइंटमेंट नहीं"
     },
     "prescriptions": {
       "records": "प्रिस्क्रिप्शन",
@@ -997,6 +1002,7 @@
       "count_one": "{{count}} इनवॉइस",
       "count_other": "{{count}} इनवॉइस",
       "empty": "अभी कोई इनवॉइस नहीं",
+      "emptyAtYourBranch": "आपकी शाखा में कोई इनवॉइस नहीं",
       "countDue_one": "{{count}} इनवॉइस · {{due}} बाकी",
       "countDue_other": "{{count}} इनवॉइस · {{due}} बाकी",
       "itemCount_one": "{{count}} आइटम",
@@ -1009,6 +1015,7 @@
       "count_one": "{{count}} लेनदेन",
       "count_other": "{{count}} लेनदेन",
       "empty": "अभी कोई भुगतान नहीं",
+      "emptyAtYourBranch": "आपकी शाखा में कोई भुगतान नहीं",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1074,7 +1081,8 @@
       "nothing": "अभी तक कुछ पहचाना नहीं गया"
     },
     "visits": {
-      "empty": "अभी कोई विज़िट नहीं"
+      "empty": "अभी कोई विज़िट नहीं",
+      "emptyAtYourBranch": "आपकी शाखा में कोई विज़िट नहीं"
     },
     "photos": {
       "upload": "अपलोड करें",

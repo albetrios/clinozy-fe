@@ -49,6 +49,7 @@ export const TIMELINE_KEYS = {
     book: 'rail.book',
     reschedule: 'rail.reschedule',
     empty: 'timeline.visits.empty',
+    emptyAtYourBranch: 'timeline.visits.emptyAtYourBranch',
   },
   photos: {
     upload: 'timeline.photos.upload',
@@ -104,6 +105,9 @@ export const TIMELINE_KEYS = {
     sub: 'timeline.billing.sub',
     collect: 'timeline.billing.collect',
     empty: 'tables.invoices.empty',
+    emptyAtYourBranch: 'tables.invoices.emptyAtYourBranch',
+    /** Under the sums: they are over the reader's branches only (bug 72). */
+    atYourBranch: 'atYourBranch',
   },
   reports: {
     new: 'section.primary.reports',

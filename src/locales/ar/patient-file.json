@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "في فرعك",
   "manifest": {
     "title": "ملف المريض"
   },
@@ -68,7 +69,8 @@
       "invoice": "فاتورة",
       "payment": "دفعة"
     },
-    "nothingDue": "لا مستحقات على {{name}}"
+    "nothingDue": "لا مستحقات على {{name}}",
+    "nothingDueAtYourBranch": "لا مستحقات على {{name}} في فرعك"
   },
   "section": {
     "primary": {
@@ -128,6 +130,7 @@
     "book": "حجز",
     "notBooked": "غير محجوز",
     "noUpcoming": "لا زيارة قادمة",
+    "notBookedAtYourBranch": "غير محجوز في فرعك",
     "feedback": "الملاحظات",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ على {{source}}",
@@ -148,7 +151,8 @@
     "showAmount": "إظهار المبلغ",
     "hideAmount": "إخفاء المبلغ",
     "collect": "تحصيل",
-    "allPaid": "تم دفع الكل · لا مستحقات"
+    "allPaid": "تم دفع الكل · لا مستحقات",
+    "nothingDueAtYourBranch": "لا مستحقات في فرعك"
   },
   "photos": {
     "albums": {
@@ -1082,7 +1086,8 @@
       "count_few": "{{count}} مواعيد",
       "count_many": "{{count}} موعد",
       "count_other": "{{count}} موعد",
-      "empty": "لا مواعيد بعد"
+      "empty": "لا مواعيد بعد",
+      "emptyAtYourBranch": "لا مواعيد في فرعك"
     },
     "prescriptions": {
       "records": "الوصفات",
@@ -1137,6 +1142,7 @@
       "count_many": "{{count}} فاتورة",
       "count_other": "{{count}} فاتورة",
       "empty": "لا فواتير بعد",
+      "emptyAtYourBranch": "لا فواتير في فرعك",
       "countDue_zero": "{{count}} فاتورة · {{due}} مستحق",
       "countDue_one": "فاتورة واحدة · {{due}} مستحق",
       "countDue_two": "فاتورتان · {{due}} مستحق",
@@ -1161,6 +1167,7 @@
       "count_many": "{{count}} معاملة",
       "count_other": "{{count}} معاملة",
       "empty": "لا مدفوعات بعد",
+      "emptyAtYourBranch": "لا مدفوعات في فرعك",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1230,7 +1237,8 @@
       "nothing": "لم يتم التعرّف على شيء بعد"
     },
     "visits": {
-      "empty": "لا زيارات بعد"
+      "empty": "لا زيارات بعد",
+      "emptyAtYourBranch": "لا زيارات في فرعك"
     },
     "photos": {
       "upload": "رفع",

@@ -39,6 +39,10 @@ const { notifyMock } = vi.hoisted(() => ({
     dismiss: vi.fn(),
   },
 }));
+vi.mock('@/shared/api/app/own-branches-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchOwnBranchesOnly: async () => false,
+}));
 vi.mock('@/shared/notify/index.ts', () => ({ notify: notifyMock }));
 
 const viewport = vi.hoisted(() => ({ tier: 'desktop' as ViewportTier }));

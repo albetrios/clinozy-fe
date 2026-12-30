@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "담당 지점 기준",
   "manifest": {
     "title": "환자 파일"
   },
@@ -68,7 +69,8 @@
       "invoice": "청구서",
       "payment": "결제"
     },
-    "nothingDue": "{{name}}님의 미납 금액이 없습니다"
+    "nothingDue": "{{name}}님의 미납 금액이 없습니다",
+    "nothingDueAtYourBranch": "담당 지점에 {{name}}님의 미납 금액이 없습니다"
   },
   "section": {
     "primary": {
@@ -113,6 +115,7 @@
     "book": "예약",
     "notBooked": "예약 없음",
     "noUpcoming": "예정된 방문 없음",
+    "notBookedAtYourBranch": "담당 지점에 예약 없음",
     "feedback": "피드백",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{source}} {{rating}}★",
@@ -123,7 +126,8 @@
     "showAmount": "금액 보기",
     "hideAmount": "금액 숨기기",
     "collect": "수납",
-    "allPaid": "모두 결제됨 · 미납 없음"
+    "allPaid": "모두 결제됨 · 미납 없음",
+    "nothingDueAtYourBranch": "담당 지점에 미납 없음"
   },
   "photos": {
     "albums": {
@@ -932,7 +936,8 @@
     "visits": {
       "records": "예약",
       "count_other": "예약 {{count}}건",
-      "empty": "아직 예약이 없습니다"
+      "empty": "아직 예약이 없습니다",
+      "emptyAtYourBranch": "담당 지점에 예약이 없습니다"
     },
     "prescriptions": {
       "records": "처방",
@@ -962,6 +967,7 @@
       "records": "청구서",
       "count_other": "청구서 {{count}}건",
       "empty": "아직 청구서가 없습니다",
+      "emptyAtYourBranch": "담당 지점에 청구서가 없습니다",
       "countDue_other": "청구서 {{count}}건 · 미수 {{due}}",
       "itemCount_other": "{{count}}개 항목",
       "due": "미수 {{amount}}",
@@ -971,6 +977,7 @@
       "records": "거래",
       "count_other": "거래 {{count}}건",
       "empty": "아직 결제가 없습니다",
+      "emptyAtYourBranch": "담당 지점에 결제가 없습니다",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1035,7 +1042,8 @@
       "nothing": "아직 인식된 항목이 없습니다"
     },
     "visits": {
-      "empty": "아직 방문이 없습니다"
+      "empty": "아직 방문이 없습니다",
+      "emptyAtYourBranch": "담당 지점에 방문이 없습니다"
     },
     "photos": {
       "upload": "업로드",

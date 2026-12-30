@@ -11,6 +11,7 @@ import {
   invoiceQueryKeys,
   listOpenInvoices,
 } from '@/shared/api/app/invoices-api.ts';
+import { fetchOwnBranchesOnly } from '@/shared/api/app/own-branches-api.ts';
 import { fetchPatient } from '@/shared/api/app/patients-api.ts';
 import {
   fetchPayment,
@@ -81,6 +82,11 @@ vi.mock('@/shared/api/app/contacts-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   searchContacts: vi.fn(),
   fetchRecentContacts: vi.fn(),
+}));
+
+vi.mock('@/shared/api/app/own-branches-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchOwnBranchesOnly: vi.fn(async () => false),
 }));
 
 const D = 'receive-drawer';
@@ -516,6 +522,26 @@ describe('ReceivePaymentDrawer — new (payments.md:95–110)', () => {
           }),
         ),
       );
+    },
+  );
+
+  it.each([
+    ['who sees some branches', true, 'Nothing due at your branch'],
+    ['who sees every branch', false, 'Nothing due'],
+  ])(
+    'a patient with no open invoice, for someone %s (bug 72)',
+    async (_who, own, words) => {
+      vi.mocked(listOpenInvoices).mockResolvedValue([]);
+      vi.mocked(fetchOwnBranchesOnly).mockResolvedValueOnce(own);
+      renderWithProviders(
+        <ReceivePaymentDrawer
+          open
+          mode="create"
+          prefill={{ patient: TEST_MONEY_PATIENT_ID }}
+          onClose={vi.fn()}
+        />,
+      );
+      expect((await screen.findByTestId(`${D}-invoice`)).textContent).toBe(words);
     },
   );
 

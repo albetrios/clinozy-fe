@@ -17,4 +17,6 @@ export const PATIENT_FILE_ACTIONS_KEYS = {
   },
   /** "Nothing due for Dharti Galani" — Payment when the server says she owes nothing. */
   nothingDue: 'addActions.nothingDue',
+  /** The due is over the reader's branches only (bug 72). */
+  nothingDueAtYourBranch: 'addActions.nothingDueAtYourBranch',
 } as const;

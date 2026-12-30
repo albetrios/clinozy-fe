@@ -56,6 +56,11 @@ was typed. A save answered after the next file opened is still saved for its own
 the open file as it is (`@/shared/hooks/useIsStillAt/`); picked photos go to the patient they were
 picked for.
 
+What the file says of her whole record — "All paid", "Not booked", "No invoices yet" and the like — is
+for a member who sees every branch. Where clinozy-be answers `meta.covers_every_branch: false`, it reads
+"at your branch" (`useOwnBranchesOnly`, `ownBranchesOnly` on the invoices' reads; bug 72), and never
+that another branch has something. An answer without the field reads as before.
+
 The file's money mask (Q-F4) is one flag held by the layout — masked by default, never
 persisted, reset per patient — handed down with the file through
 `shared/patient-file-context.ts`: the Activity column and the Overview's timeline mask the

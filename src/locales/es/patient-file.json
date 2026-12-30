@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "en tu sucursal",
   "manifest": {
     "title": "Ficha del paciente"
   },
@@ -68,7 +69,8 @@
       "invoice": "Factura",
       "payment": "Pago"
     },
-    "nothingDue": "Nada pendiente para {{name}}"
+    "nothingDue": "Nada pendiente para {{name}}",
+    "nothingDueAtYourBranch": "Nada pendiente para {{name}} en tu sucursal"
   },
   "section": {
     "primary": {
@@ -119,6 +121,7 @@
     "book": "Reservar",
     "notBooked": "Sin reservar",
     "noUpcoming": "Sin visitas próximas",
+    "notBookedAtYourBranch": "Sin reservar en tu sucursal",
     "feedback": "Opiniones",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ en {{source}}",
@@ -133,7 +136,8 @@
     "showAmount": "Mostrar importe",
     "hideAmount": "Ocultar importe",
     "collect": "Cobrar",
-    "allPaid": "Todo pagado · nada pendiente"
+    "allPaid": "Todo pagado · nada pendiente",
+    "nothingDueAtYourBranch": "Nada pendiente en tu sucursal"
   },
   "photos": {
     "albums": {
@@ -992,7 +996,8 @@
       "count_one": "{{count}} cita",
       "count_many": "{{count}} citas",
       "count_other": "{{count}} citas",
-      "empty": "Aún no hay citas"
+      "empty": "Aún no hay citas",
+      "emptyAtYourBranch": "No hay citas en tu sucursal"
     },
     "prescriptions": {
       "records": "recetas",
@@ -1032,6 +1037,7 @@
       "count_many": "{{count}} facturas",
       "count_other": "{{count}} facturas",
       "empty": "Aún no hay facturas",
+      "emptyAtYourBranch": "No hay facturas en tu sucursal",
       "countDue_one": "{{count}} factura · {{due}} pendiente",
       "countDue_many": "{{count}} facturas · {{due}} pendiente",
       "countDue_other": "{{count}} facturas · {{due}} pendiente",
@@ -1047,6 +1053,7 @@
       "count_many": "{{count}} movimientos",
       "count_other": "{{count}} movimientos",
       "empty": "Aún no hay pagos",
+      "emptyAtYourBranch": "No hay pagos en tu sucursal",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1113,7 +1120,8 @@
       "nothing": "Aún no se reconoce nada"
     },
     "visits": {
-      "empty": "Aún no hay visitas"
+      "empty": "Aún no hay visitas",
+      "emptyAtYourBranch": "No hay visitas en tu sucursal"
     },
     "photos": {
       "upload": "Subir",

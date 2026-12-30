@@ -38,7 +38,7 @@ const keys = PATIENT_TABLE_KEYS;
 /**
  * The footer's "2 invoices · ₹4,800 due" — the server's count and due over all her invoices
  * (`estimated_total`, `meta.due_total`), never summed here; the rows on screen count once every
- * page is in. Nothing until the totals have answered (or failed), so the line never changes under
+ * page is in — "· at your branch" when the due is over the reader's branches only. Nothing until the totals have answered (or failed), so the line never changes under
  * the reader.
  */
 function useCountLabel({
@@ -58,9 +58,9 @@ function useCountLabel({
   const count = totals.data?.count ?? (complete ? loaded : null);
   if (count === null) return undefined;
   const due = totals.data?.due ?? 0;
-  return due > 0
-    ? t(keys.invoices.countDue, { count, due: formatRupees(due) })
-    : t(keys.invoices.count, { count });
+  if (due <= 0) return t(keys.invoices.count, { count });
+  const line = t(keys.invoices.countDue, { count, due: formatRupees(due) });
+  return totals.data?.ownBranchesOnly ? `${line} · ${t(keys.atYourBranch)}` : line;
 }
 
 /**
@@ -110,6 +110,11 @@ export function PatientInvoicesPage() {
         table={table}
         loading={invoices.isPending}
         failure={failure}
+        emptyTitle={
+          invoices.firstPage?.ownBranchesOnly
+            ? t(keys.invoices.emptyAtYourBranch)
+            : undefined
+        }
         countLabel={countLabel}
         minWidth={1120}
         onRowClick={row.open}

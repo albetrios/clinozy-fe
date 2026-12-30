@@ -163,6 +163,7 @@ describe('the lists', () => {
       rows: [invoiceRecord()],
       next: 'cur_2',
       total: 5,
+      ownBranchesOnly: false,
       totals: { due: 14289.95, paid: 4004 },
     });
   });
@@ -211,6 +212,24 @@ describe('the lists', () => {
       count: 4,
     });
   });
+
+  it.each([
+    [false, true],
+    [true, undefined],
+    [undefined, undefined],
+  ])(
+    'marks totals over the reader’s branches only: covers_every_branch %s (bug 72)',
+    async (covers, own) => {
+      answer({
+        '/app/invoices': () =>
+          page([], {}, { due_total: 0, paid_total: 0, covers_every_branch: covers }),
+      });
+      const totals = await fetchInvoiceTotals({ patientId: TEST_MONEY_PATIENT_ID });
+      expect(totals?.ownBranchesOnly).toBe(own);
+      const list = await listInvoices({ patientId: TEST_MONEY_PATIENT_ID });
+      expect(list.ownBranchesOnly).toBe(own ?? false);
+    },
+  );
 
   it('reads one day’s open invoices at the header’s branches (Today’s checkout)', async () => {
     answer({ '/app/invoices': () => page([invoiceWire()]) });

@@ -134,6 +134,7 @@ function useBillingReads(patientId: string) {
     read,
     ready: !(isPending || failure),
     totals: totals.data ?? null,
+    ownBranchesOnly: invoices.firstPage?.ownBranchesOnly ?? false,
     rows: invoices.rows.slice(0, LISTED),
   };
 }
@@ -181,7 +182,8 @@ function BillingRows({
  * /app/invoices?patient_id=`, the Invoices section's first page) — "Clinic invoice #1042",
  * "24 Sep · ₹ ••••", the server's status — each opening the invoice; "Collect payment" while
  * she owes; the server's count beside the title. Its reads load in place with bars, say in
- * place why they failed, and say "No invoices yet".
+ * place why they failed, and say "No invoices yet". Over the reader's branches only, the sums are
+ * marked "at your branch" and none reads "No invoices at your branch" (bug 72).
  */
 export function BillingBentoCard({
   onOpen,
@@ -192,7 +194,7 @@ export function BillingBentoCard({
   const { t } = useTranslation(TIMELINE_NS);
   const { patientId, masked, toggleMasked } = usePatientFileContext();
   const formatRupees = useRupeeFormat();
-  const { read, ready, totals, rows } = useBillingReads(patientId);
+  const { read, ready, totals, ownBranchesOnly, rows } = useBillingReads(patientId);
   const title = t(TIMELINE_KEYS.cards.billing);
   const testId = TIMELINE_TEST_IDS.card('billing');
   const money = (rupees: number) => (masked ? t(K.masked) : formatRupees(rupees));
@@ -228,6 +230,9 @@ export function BillingBentoCard({
           />
         </div>
       ) : null}
+      {shown && ownBranchesOnly ? (
+        <span className="text-caption text-muted-foreground">{t(K.atYourBranch)}</span>
+      ) : null}
       {ready && rows.length > 0 ? (
         <BillingRows rows={rows} money={money} onInvoice={onInvoice} testId={testId} />
       ) : null}
@@ -245,7 +250,7 @@ export function BillingBentoCard({
         read={read}
         empty={!ready || rows.length === 0}
         label={title}
-        emptyTitle={t(K.empty)}
+        emptyTitle={t(ownBranchesOnly ? K.emptyAtYourBranch : K.empty)}
         section="invoices"
         emptyAction={onNew}
         testId={testId}

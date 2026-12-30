@@ -725,6 +725,8 @@ export interface InvoiceTotals {
    * 10,000), on the totals read alone; absent when the answer leaves it out.
    */
   count?: number;
+  /** Over the reader's branches only: what is due elsewhere is not in it, nor told. */
+  ownBranchesOnly?: boolean;
 }
 
 /** A page of invoices: the rows, the next cursor, the API's estimated count and the totals. */
@@ -733,6 +735,8 @@ export interface InvoicePage {
   next: string | null;
   total: number | null;
   totals: InvoiceTotals | null;
+  /** The list is over the reader's branches only: empty, it is not "No invoices yet". */
+  ownBranchesOnly: boolean;
 }
 
 /** A patient's earlier invoice the drawer offers to repeat ("⚡ Repeat #785"). */

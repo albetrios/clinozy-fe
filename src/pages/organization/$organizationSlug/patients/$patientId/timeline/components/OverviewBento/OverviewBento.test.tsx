@@ -48,6 +48,10 @@ import { OverviewBento } from './OverviewBento.tsx';
 import type * as SmartNoteModule from './smart-note.ts';
 import { loadSmartNoteReading } from './smart-note.ts';
 
+vi.mock('@/shared/api/app/own-branches-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchOwnBranchesOnly: async () => false,
+}));
 vi.mock('./smart-note.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof SmartNoteModule>();
   return { ...actual, loadSmartNoteReading: vi.fn(actual.loadSmartNoteReading) };

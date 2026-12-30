@@ -171,9 +171,12 @@ export function usePatientFileActions(): PatientFileActions {
       run: () => {
         if (totals.data?.due === 0) {
           notify.info(
-            t(PATIENT_FILE_ACTIONS_KEYS.nothingDue, {
-              name: file ? patientName(file.patient) : '',
-            }),
+            t(
+              totals.data.ownBranchesOnly
+                ? PATIENT_FILE_ACTIONS_KEYS.nothingDueAtYourBranch
+                : PATIENT_FILE_ACTIONS_KEYS.nothingDue,
+              { name: file ? patientName(file.patient) : '' },
+            ),
           );
           return;
         }

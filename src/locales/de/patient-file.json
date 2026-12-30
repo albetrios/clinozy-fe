@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "in Ihrer Filiale",
   "manifest": {
     "title": "Patientenakte"
   },
@@ -68,7 +69,8 @@
       "invoice": "Rechnung",
       "payment": "Zahlung"
     },
-    "nothingDue": "Für {{name}} ist nichts offen"
+    "nothingDue": "Für {{name}} ist nichts offen",
+    "nothingDueAtYourBranch": "Für {{name}} ist in Ihrer Filiale nichts offen"
   },
   "section": {
     "primary": {
@@ -116,6 +118,7 @@
     "book": "Buchen",
     "notBooked": "Nicht gebucht",
     "noUpcoming": "Kein anstehender Besuch",
+    "notBookedAtYourBranch": "In Ihrer Filiale nicht gebucht",
     "feedback": "Feedback",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ auf {{source}}",
@@ -128,7 +131,8 @@
     "showAmount": "Betrag anzeigen",
     "hideAmount": "Betrag ausblenden",
     "collect": "Kassieren",
-    "allPaid": "Alles bezahlt · nichts offen"
+    "allPaid": "Alles bezahlt · nichts offen",
+    "nothingDueAtYourBranch": "In Ihrer Filiale nichts offen"
   },
   "photos": {
     "albums": {
@@ -962,7 +966,8 @@
       "records": "Termine",
       "count_one": "{{count}} Termin",
       "count_other": "{{count}} Termine",
-      "empty": "Noch keine Termine"
+      "empty": "Noch keine Termine",
+      "emptyAtYourBranch": "Keine Termine in Ihrer Filiale"
     },
     "prescriptions": {
       "records": "Rezepte",
@@ -997,6 +1002,7 @@
       "count_one": "{{count}} Rechnung",
       "count_other": "{{count}} Rechnungen",
       "empty": "Noch keine Rechnungen",
+      "emptyAtYourBranch": "Keine Rechnungen in Ihrer Filiale",
       "countDue_one": "{{count}} Rechnung · {{due}} offen",
       "countDue_other": "{{count}} Rechnungen · {{due}} offen",
       "itemCount_one": "{{count}} Position",
@@ -1009,6 +1015,7 @@
       "count_one": "{{count}} Buchung",
       "count_other": "{{count}} Buchungen",
       "empty": "Noch keine Zahlungen",
+      "emptyAtYourBranch": "Keine Zahlungen in Ihrer Filiale",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1074,7 +1081,8 @@
       "nothing": "Noch nichts erkannt"
     },
     "visits": {
-      "empty": "Noch keine Besuche"
+      "empty": "Noch keine Besuche",
+      "emptyAtYourBranch": "Keine Besuche in Ihrer Filiale"
     },
     "photos": {
       "upload": "Hochladen",

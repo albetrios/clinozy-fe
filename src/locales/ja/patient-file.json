@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "担当店舗内",
   "manifest": {
     "title": "患者ファイル"
   },
@@ -68,7 +69,8 @@
       "invoice": "請求書",
       "payment": "支払い"
     },
-    "nothingDue": "{{name}}さんの未払いはありません"
+    "nothingDue": "{{name}}さんの未払いはありません",
+    "nothingDueAtYourBranch": "担当店舗での{{name}}さんの未払いはありません"
   },
   "section": {
     "primary": {
@@ -113,6 +115,7 @@
     "book": "予約",
     "notBooked": "未予約",
     "noUpcoming": "今後の来院なし",
+    "notBookedAtYourBranch": "担当店舗での予約なし",
     "feedback": "フィードバック",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{source}}で{{rating}}★",
@@ -123,7 +126,8 @@
     "showAmount": "金額を表示",
     "hideAmount": "金額を隠す",
     "collect": "集金",
-    "allPaid": "支払い済み · 未払いなし"
+    "allPaid": "支払い済み · 未払いなし",
+    "nothingDueAtYourBranch": "担当店舗での未払いなし"
   },
   "photos": {
     "albums": {
@@ -932,7 +936,8 @@
     "visits": {
       "records": "予約",
       "count_other": "{{count}} 件の予約",
-      "empty": "予約はまだありません"
+      "empty": "予約はまだありません",
+      "emptyAtYourBranch": "担当店舗での予約はありません"
     },
     "prescriptions": {
       "records": "処方",
@@ -962,6 +967,7 @@
       "records": "請求書",
       "count_other": "{{count}} 件の請求書",
       "empty": "請求書はまだありません",
+      "emptyAtYourBranch": "担当店舗での請求書はありません",
       "countDue_other": "{{count}} 件の請求書 · 未払い {{due}}",
       "itemCount_other": "{{count}} 品目",
       "due": "未払い {{amount}}",
@@ -971,6 +977,7 @@
       "records": "取引",
       "count_other": "{{count}} 件の取引",
       "empty": "支払いはまだありません",
+      "emptyAtYourBranch": "担当店舗での支払いはありません",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1035,7 +1042,8 @@
       "nothing": "まだ何も認識されていません"
     },
     "visits": {
-      "empty": "来院はまだありません"
+      "empty": "来院はまだありません",
+      "emptyAtYourBranch": "担当店舗での来院はありません"
     },
     "photos": {
       "upload": "アップロード",

@@ -12,6 +12,7 @@ import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { useInvoiceTotals } from '@/shared/hooks/useInvoices/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
+import { useOwnBranchesOnly } from '@/shared/hooks/useOwnBranchesOnly/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import {
   Calendar,
@@ -74,17 +75,32 @@ function CardButton({
   );
 }
 
-/** The next visit (H:723): a 44px date tile, when and what, Reschedule — or "Not booked" and Book. */
+/**
+ * The next visit (H:723): a 44px date tile, when and what, Reschedule — or "Not booked" and Book.
+ * The booking's own read says no word of branches, so with none the bookings' list is asked whether
+ * it is over the reader's branches only: then "Not booked at your branch" (bug 72).
+ */
 function NextVisitCard({
   visit,
+  contactId,
   onBook,
 }: {
   visit: PatientNextVisit | null;
+  contactId: string;
   onBook?: RailUpNextActions['onBook'];
 }) {
   const { t } = useTranslation(PATIENT_RAIL_NS);
   const { formatDate } = useLocaleFormat();
   const when = useVisitWhen();
+  const { ownBranchesOnly, isPending } = useOwnBranchesOnly(
+    visit ? null : { list: 'appointments', contactId },
+  );
+  if (isPending) return <SkeletonBar shape="field" className="h-15 rounded-xl" />;
+  const none = {
+    title: t(ownBranchesOnly ? K.notBookedAtYourBranch : K.notBooked),
+    sub: ownBranchesOnly ? null : t(K.noUpcoming),
+  };
+  const sub = visit ? visit.serviceLabel : none.sub;
   const date = visit ? localDateOf(visit.date) : null;
   return (
     <div
@@ -109,13 +125,18 @@ function NextVisitCard({
         {/* A moment alone on its line reads in its own direction (today's bare time too). */}
         <span
           dir="auto"
-          className="text-body truncate [text-align:match-parent] font-semibold"
+          className={cn(
+            'text-body [text-align:match-parent] font-semibold',
+            sub && 'truncate',
+          )}
         >
-          {visit ? when(visit) : t(K.notBooked)}
+          {visit ? when(visit) : none.title}
         </span>
-        <span dir="auto" className="text-muted-foreground truncate text-xs">
-          {visit ? visit.serviceLabel : t(K.noUpcoming)}
-        </span>
+        {sub ? (
+          <span dir="auto" className="text-muted-foreground truncate text-xs">
+            {sub}
+          </span>
+        ) : null}
       </span>
       {onBook ? (
         <CardButton onClick={() => onBook(visit)} testId="patient-rail-book">
@@ -129,7 +150,8 @@ function NextVisitCard({
 /**
  * What she owes (H:724), the server's over every invoice of hers (`meta.due_total`; one cached
  * read shared with the Billing card): "₹ ••••" with its eye while the file is masked, and
- * Collect; "All paid · nothing due" when nothing is. A bar while it loads; nothing when the read
+ * Collect; "All paid · nothing due" when nothing is — for a member of some branches "Nothing due at
+ * your branch", and the amount marked as theirs (bug 72). A bar while it loads; nothing when the read
  * fails — the file's Invoices and Billing card say so, with Retry.
  */
 function RailDue({
@@ -146,7 +168,7 @@ function RailDue({
   const totals = useInvoiceTotals({ patientId });
   if (totals.isPending) return <SkeletonBar shape="field" className="h-14 rounded-xl" />;
   if (!totals.data) return null;
-  const { due } = totals.data;
+  const { due, ownBranchesOnly = false } = totals.data;
   if (due <= 0) {
     return (
       <div
@@ -154,7 +176,7 @@ function RailDue({
         className="text-tone-sage-foreground flex items-center gap-1.5 px-1 text-xs"
       >
         <span aria-hidden="true" className="bg-success size-1.5 rounded-full" />
-        {t(K.allPaid)}
+        {t(ownBranchesOnly ? K.nothingDueAtYourBranch : K.allPaid)}
       </div>
     );
   }
@@ -169,7 +191,7 @@ function RailDue({
       <span className="bg-tone-blush text-tone-blush-foreground flex size-11 flex-none items-center justify-center rounded-lg">
         <Wallet aria-hidden="true" className="size-4" />
       </span>
-      <span className="flex min-w-0 flex-1 items-center gap-1">
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1">
         <span
           dir="auto"
           data-testid="patient-rail-due"
@@ -188,6 +210,11 @@ function RailDue({
         >
           <Eyes aria-hidden="true" className="size-3.5" />
         </button>
+        {ownBranchesOnly ? (
+          <span className="text-caption text-muted-foreground basis-full">
+            {t(K.atYourBranch)}
+          </span>
+        ) : null}
       </span>
       {onCollect ? (
         <CardButton primary onClick={onCollect} testId="patient-rail-collect">
@@ -245,7 +272,11 @@ export function RailUpNext({
         {t(K.upNext)}
       </span>
       {readsVisits ? (
-        <NextVisitCard visit={file.nextVisit} onBook={actions.onBook} />
+        <NextVisitCard
+          visit={file.nextVisit}
+          contactId={file.patient.contactId}
+          onBook={actions.onBook}
+        />
       ) : null}
       {money ? (
         <RailDue

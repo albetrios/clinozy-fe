@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "na sua unidade",
   "manifest": {
     "title": "Ficha do paciente"
   },
@@ -68,7 +69,8 @@
       "invoice": "Fatura",
       "payment": "Pagamento"
     },
-    "nothingDue": "Nada pendente para {{name}}"
+    "nothingDue": "Nada pendente para {{name}}",
+    "nothingDueAtYourBranch": "Nada pendente para {{name}} na sua unidade"
   },
   "section": {
     "primary": {
@@ -119,6 +121,7 @@
     "book": "Agendar",
     "notBooked": "Não agendado",
     "noUpcoming": "Nenhuma visita futura",
+    "notBookedAtYourBranch": "Não agendado na sua unidade",
     "feedback": "Feedback",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ no {{source}}",
@@ -133,7 +136,8 @@
     "showAmount": "Mostrar valor",
     "hideAmount": "Ocultar valor",
     "collect": "Receber",
-    "allPaid": "Tudo pago · nada pendente"
+    "allPaid": "Tudo pago · nada pendente",
+    "nothingDueAtYourBranch": "Nada pendente na sua unidade"
   },
   "photos": {
     "albums": {
@@ -992,7 +996,8 @@
       "count_one": "{{count}} consulta",
       "count_many": "{{count}} consultas",
       "count_other": "{{count}} consultas",
-      "empty": "Nenhuma consulta ainda"
+      "empty": "Nenhuma consulta ainda",
+      "emptyAtYourBranch": "Nenhuma consulta na sua unidade"
     },
     "prescriptions": {
       "records": "receitas",
@@ -1032,6 +1037,7 @@
       "count_many": "{{count}} faturas",
       "count_other": "{{count}} faturas",
       "empty": "Nenhuma fatura ainda",
+      "emptyAtYourBranch": "Nenhuma fatura na sua unidade",
       "countDue_one": "{{count}} fatura · {{due}} pendente",
       "countDue_many": "{{count}} faturas · {{due}} pendente",
       "countDue_other": "{{count}} faturas · {{due}} pendente",
@@ -1047,6 +1053,7 @@
       "count_many": "{{count}} movimentos",
       "count_other": "{{count}} movimentos",
       "empty": "Nenhum pagamento ainda",
+      "emptyAtYourBranch": "Nenhum pagamento na sua unidade",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1113,7 +1120,8 @@
       "nothing": "Nada reconhecido ainda"
     },
     "visits": {
-      "empty": "Nenhuma visita ainda"
+      "empty": "Nenhuma visita ainda",
+      "emptyAtYourBranch": "Nenhuma visita na sua unidade"
     },
     "photos": {
       "upload": "Enviar",

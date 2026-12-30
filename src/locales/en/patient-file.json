@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "at your branch",
   "manifest": {
     "title": "Patient file"
   },
@@ -68,7 +69,8 @@
       "invoice": "Invoice",
       "payment": "Payment"
     },
-    "nothingDue": "Nothing due for {{name}}"
+    "nothingDue": "Nothing due for {{name}}",
+    "nothingDueAtYourBranch": "Nothing due for {{name}} at your branch"
   },
   "section": {
     "primary": {
@@ -116,6 +118,7 @@
     "book": "Book",
     "notBooked": "Not booked",
     "noUpcoming": "No upcoming visit",
+    "notBookedAtYourBranch": "Not booked at your branch",
     "feedback": "Feedback",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ on {{source}}",
@@ -128,7 +131,8 @@
     "showAmount": "Show amount",
     "hideAmount": "Hide amount",
     "collect": "Collect",
-    "allPaid": "All paid · nothing due"
+    "allPaid": "All paid · nothing due",
+    "nothingDueAtYourBranch": "Nothing due at your branch"
   },
   "photos": {
     "albums": {
@@ -962,7 +966,8 @@
       "records": "appointments",
       "count_one": "{{count}} appointment",
       "count_other": "{{count}} appointments",
-      "empty": "No appointments yet"
+      "empty": "No appointments yet",
+      "emptyAtYourBranch": "No appointments at your branch"
     },
     "prescriptions": {
       "records": "prescriptions",
@@ -997,6 +1002,7 @@
       "count_one": "{{count}} invoice",
       "count_other": "{{count}} invoices",
       "empty": "No invoices yet",
+      "emptyAtYourBranch": "No invoices at your branch",
       "countDue_one": "{{count}} invoice · {{due}} due",
       "countDue_other": "{{count}} invoices · {{due}} due",
       "itemCount_one": "{{count}} item",
@@ -1009,6 +1015,7 @@
       "count_one": "{{count}} transaction",
       "count_other": "{{count}} transactions",
       "empty": "No payments yet",
+      "emptyAtYourBranch": "No payments at your branch",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1074,7 +1081,8 @@
       "nothing": "Nothing recognised yet"
     },
     "visits": {
-      "empty": "No visits yet"
+      "empty": "No visits yet",
+      "emptyAtYourBranch": "No visits at your branch"
     },
     "photos": {
       "upload": "Upload",

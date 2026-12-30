@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "您所在分店",
   "manifest": {
     "title": "患者档案"
   },
@@ -68,7 +69,8 @@
       "invoice": "发票",
       "payment": "付款"
     },
-    "nothingDue": "{{name}} 没有待付款项"
+    "nothingDue": "{{name}} 没有待付款项",
+    "nothingDueAtYourBranch": "{{name}} 在您所在分店没有待付款项"
   },
   "section": {
     "primary": {
@@ -113,6 +115,7 @@
     "book": "预约",
     "notBooked": "未预约",
     "noUpcoming": "暂无即将到来的就诊",
+    "notBookedAtYourBranch": "在您所在分店未预约",
     "feedback": "反馈",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{source}} 上 {{rating}}★",
@@ -123,7 +126,8 @@
     "showAmount": "显示金额",
     "hideAmount": "隐藏金额",
     "collect": "收款",
-    "allPaid": "已全部付清 · 无欠款"
+    "allPaid": "已全部付清 · 无欠款",
+    "nothingDueAtYourBranch": "您所在分店无欠款"
   },
   "photos": {
     "albums": {
@@ -932,7 +936,8 @@
     "visits": {
       "records": "预约",
       "count_other": "{{count}} 个预约",
-      "empty": "暂无预约"
+      "empty": "暂无预约",
+      "emptyAtYourBranch": "您所在分店暂无预约"
     },
     "prescriptions": {
       "records": "处方",
@@ -962,6 +967,7 @@
       "records": "账单",
       "count_other": "{{count}} 张账单",
       "empty": "暂无账单",
+      "emptyAtYourBranch": "您所在分店暂无账单",
       "countDue_other": "{{count}} 张账单 · 待付 {{due}}",
       "itemCount_other": "{{count}} 项",
       "due": "待付 {{amount}}",
@@ -971,6 +977,7 @@
       "records": "收支记录",
       "count_other": "{{count}} 笔收支",
       "empty": "暂无付款",
+      "emptyAtYourBranch": "您所在分店暂无付款",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1035,7 +1042,8 @@
       "nothing": "尚未识别到内容"
     },
     "visits": {
-      "empty": "暂无就诊"
+      "empty": "暂无就诊",
+      "emptyAtYourBranch": "您所在分店暂无就诊"
     },
     "photos": {
       "upload": "上传",

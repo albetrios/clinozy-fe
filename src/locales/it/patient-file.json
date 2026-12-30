@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "nella tua sede",
   "manifest": {
     "title": "Cartella paziente"
   },
@@ -68,7 +69,8 @@
       "invoice": "Fattura",
       "payment": "Pagamento"
     },
-    "nothingDue": "Niente da saldare per {{name}}"
+    "nothingDue": "Niente da saldare per {{name}}",
+    "nothingDueAtYourBranch": "Niente da saldare per {{name}} nella tua sede"
   },
   "section": {
     "primary": {
@@ -119,6 +121,7 @@
     "book": "Prenota",
     "notBooked": "Non prenotato",
     "noUpcoming": "Nessuna visita in programma",
+    "notBookedAtYourBranch": "Non prenotato nella tua sede",
     "feedback": "Feedback",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ su {{source}}",
@@ -133,7 +136,8 @@
     "showAmount": "Mostra importo",
     "hideAmount": "Nascondi importo",
     "collect": "Incassa",
-    "allPaid": "Tutto pagato · niente da saldare"
+    "allPaid": "Tutto pagato · niente da saldare",
+    "nothingDueAtYourBranch": "Niente da saldare nella tua sede"
   },
   "photos": {
     "albums": {
@@ -992,7 +996,8 @@
       "count_one": "{{count}} appuntamento",
       "count_many": "{{count}} appuntamenti",
       "count_other": "{{count}} appuntamenti",
-      "empty": "Ancora nessun appuntamento"
+      "empty": "Ancora nessun appuntamento",
+      "emptyAtYourBranch": "Nessun appuntamento nella tua sede"
     },
     "prescriptions": {
       "records": "prescrizioni",
@@ -1032,6 +1037,7 @@
       "count_many": "{{count}} fatture",
       "count_other": "{{count}} fatture",
       "empty": "Ancora nessuna fattura",
+      "emptyAtYourBranch": "Nessuna fattura nella tua sede",
       "countDue_one": "{{count}} fattura · {{due}} da pagare",
       "countDue_many": "{{count}} fatture · {{due}} da pagare",
       "countDue_other": "{{count}} fatture · {{due}} da pagare",
@@ -1047,6 +1053,7 @@
       "count_many": "{{count}} movimenti",
       "count_other": "{{count}} movimenti",
       "empty": "Ancora nessun pagamento",
+      "emptyAtYourBranch": "Nessun pagamento nella tua sede",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1113,7 +1120,8 @@
       "nothing": "Ancora nulla di riconosciuto"
     },
     "visits": {
-      "empty": "Ancora nessuna visita"
+      "empty": "Ancora nessuna visita",
+      "emptyAtYourBranch": "Nessuna visita nella tua sede"
     },
     "photos": {
       "upload": "Carica",

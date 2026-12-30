@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "sur votre site",
   "manifest": {
     "title": "Dossier patient"
   },
@@ -68,7 +69,8 @@
       "invoice": "Facture",
       "payment": "Paiement"
     },
-    "nothingDue": "Rien à régler pour {{name}}"
+    "nothingDue": "Rien à régler pour {{name}}",
+    "nothingDueAtYourBranch": "Rien à régler pour {{name}} sur votre site"
   },
   "section": {
     "primary": {
@@ -119,6 +121,7 @@
     "book": "Réserver",
     "notBooked": "Non réservé",
     "noUpcoming": "Aucune visite à venir",
+    "notBookedAtYourBranch": "Non réservé sur votre site",
     "feedback": "Avis",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ sur {{source}}",
@@ -133,7 +136,8 @@
     "showAmount": "Afficher le montant",
     "hideAmount": "Masquer le montant",
     "collect": "Encaisser",
-    "allPaid": "Tout est réglé · rien à payer"
+    "allPaid": "Tout est réglé · rien à payer",
+    "nothingDueAtYourBranch": "Rien à payer sur votre site"
   },
   "photos": {
     "albums": {
@@ -992,7 +996,8 @@
       "count_one": "{{count}} rendez-vous",
       "count_many": "{{count}} rendez-vous",
       "count_other": "{{count}} rendez-vous",
-      "empty": "Aucun rendez-vous pour le moment"
+      "empty": "Aucun rendez-vous pour le moment",
+      "emptyAtYourBranch": "Aucun rendez-vous sur votre site"
     },
     "prescriptions": {
       "records": "ordonnances",
@@ -1032,6 +1037,7 @@
       "count_many": "{{count}} factures",
       "count_other": "{{count}} factures",
       "empty": "Aucune facture pour le moment",
+      "emptyAtYourBranch": "Aucune facture sur votre site",
       "countDue_one": "{{count}} facture · {{due}} dû",
       "countDue_many": "{{count}} factures · {{due}} dû",
       "countDue_other": "{{count}} factures · {{due}} dû",
@@ -1047,6 +1053,7 @@
       "count_many": "{{count}} opérations",
       "count_other": "{{count}} opérations",
       "empty": "Aucun paiement pour le moment",
+      "emptyAtYourBranch": "Aucun paiement sur votre site",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1113,7 +1120,8 @@
       "nothing": "Rien de reconnu pour le moment"
     },
     "visits": {
-      "empty": "Aucune visite pour le moment"
+      "empty": "Aucune visite pour le moment",
+      "emptyAtYourBranch": "Aucune visite sur votre site"
     },
     "photos": {
       "upload": "Importer",
