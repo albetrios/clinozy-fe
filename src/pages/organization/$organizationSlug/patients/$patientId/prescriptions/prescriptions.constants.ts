@@ -300,6 +300,8 @@ export const RX_KEYS = {
     reading: 'rx.rowAllergy.reading',
     /** A save held once, the store's medicines unreadable: only their names were checked. */
     unchecked: 'rx.rowAllergy.unchecked',
+    /** A save stopped by an allergy typed after its press. */
+    finishTyping: 'rx.rowAllergy.finishTyping',
   },
 } as const;
 

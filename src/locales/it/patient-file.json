@@ -563,7 +563,8 @@
       "undo": "Annulla",
       "held": "{{medicine}} corrisponde a un’allergia: prima tienilo o rimuovilo",
       "reading": "I farmaci sono ancora in caricamento per controllare le allergie. Riprova tra un momento.",
-      "unchecked": "Non ancora salvato: non è stato possibile confrontare la composizione dei farmaci con le allergie del paziente. Salva di nuovo per continuare."
+      "unchecked": "Non ancora salvato: non è stato possibile confrontare la composizione dei farmaci con le allergie del paziente. Salva di nuovo per continuare.",
+      "finishTyping": "Finisci di scrivere l’allergia, poi salva di nuovo."
     },
     "allDays": {
       "label": "Tutti i farmaci"

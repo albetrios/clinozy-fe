@@ -1,6 +1,7 @@
 import {
   type ClipboardEvent,
   type KeyboardEvent,
+  type RefObject,
   useLayoutEffect,
   useRef,
   useState,
@@ -34,6 +35,8 @@ const K = ALLERGIES_KEYS;
 export interface AllergiesEntry {
   allergies: PatientAllergies;
   draft: string;
+  /** An input method is still composing the text: it is no word yet. */
+  isComposing?: boolean;
 }
 
 /** Props of {@link AllergiesInput}. */
@@ -48,6 +51,8 @@ export interface AllergiesInputProps {
   canMarkNone?: boolean;
   /** The server's word on the field; the limits are said here. */
   error?: string;
+  /** The text box, for a caller that sends the focus to it. */
+  boxRef?: RefObject<HTMLInputElement | null>;
   /** The parts are `-chip`, `-remove-<n>`, `-input`, `-add`, `-none`. */
   testId: string;
 }
@@ -115,11 +120,13 @@ export function AllergiesInput({
   onChange,
   canMarkNone = true,
   error,
+  boxRef,
   testId,
 }: AllergiesInputProps) {
   const { t } = useTranslation(ALLERGIES_NS);
   const problemOf = useAllergyProblem();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const ownRef = useRef<HTMLInputElement>(null);
+  const inputRef = boxRef ?? ownRef;
   const listRef = useRef<HTMLUListElement>(null);
   /** The chip removed last: its neighbour takes the focus once it is gone. */
   const removedAt = useRef<number | null>(null);
@@ -133,7 +140,7 @@ export function AllergiesInput({
     removedAt.current = null;
     const buttons = listRef.current?.querySelectorAll('button') ?? [];
     (buttons[Math.min(index, buttons.length - 1)] ?? inputRef.current)?.focus();
-  }, [items.length]);
+  }, [items.length, inputRef]);
 
   if (allergies.state === 'hidden') return null;
 
@@ -199,7 +206,7 @@ export function AllergiesInput({
             const text = event.currentTarget.value;
             // An input method's own comma waits for its word (`onCompositionEnd`)
             if ((event.nativeEvent as InputEvent).isComposing) {
-              onChange({ allergies, draft: text });
+              onChange({ allergies, draft: text, isComposing: true });
             } else {
               type(text);
             }

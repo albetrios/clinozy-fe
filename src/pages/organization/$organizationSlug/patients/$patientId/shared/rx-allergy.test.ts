@@ -350,15 +350,65 @@ describe('allergies as people write them (bug 66, review)', () => {
     ).toBe(false);
   });
 
-  it('matches nothing by ordinary words alone', () => {
-    for (const allergy of [
-      'Cream',
-      'Acid',
-      'Skin lotion',
-      'Local ointment',
-      'With soap',
-    ]) {
+  it('matches nothing by words that name neither a product nor what is in it', () => {
+    for (const allergy of ['Acid', 'Skin', 'Skin rash', 'Local', 'With', 'Hydroxy']) {
       expect(allergyStems(allergy), allergy).toEqual([]);
     }
+  });
+
+  it.each([
+    // The fruit acids, by each name they go by.
+    ['Alpha hydroxy acid', 'Glycolic acid 6%'],
+    ['Alpha-hydroxy acids', 'Lactic acid lotion'],
+    ['α-hydroxy acid', 'Mandelic peel'],
+    ['AHA', 'Citric acid'],
+    ['AHAs', 'Malic acid'],
+    ['Fruit acids', 'Tartaric acid'],
+    // Short words that name an allergen.
+    ['Tar', 'Coal tar shampoo'],
+    ['Coal tar', 'Tar ointment'],
+    ['Tar', 'Coal-tar lotion'],
+    ['Hair dye', 'Black dye kit'],
+    ['Dyes', 'Hair dye'],
+    // A product or a place on the body, when the allergy says nothing else.
+    ['Shampoo', 'Ketoconazole shampoo'],
+    ['Soap', 'Sulfur soap'],
+    ['Allergic to soap', 'Neem soap'],
+    ['Severe reaction to powder', 'Dusting powder'],
+    ['With soap', 'Neem soap'],
+    ['Skin lotion', 'Calamine lotion'],
+    ['Face wash', 'Neem face wash'],
+    ['Hair', 'Hair serum'],
+    ['Acne', 'Anti acne gel'],
+    // A final "s", and the Greek letter.
+    ['Sulphurs', 'Cotrimoxazole DS'],
+    ['Sulfurs', 'Sulphur soap'],
+    ['β-lactam', 'Amoxicillin 500'],
+    ['β lactams', 'Ampicillin'],
+  ])('an allergy written "%s" warns on %s too', (allergy, medicineName) => {
+    expect(warns(allergy, medicineName)).toBe(true);
+  });
+
+  it.each([
+    ['Alpha hydroxy acid', 'Hydroxyzine 25'],
+    ['Alpha hydroxy acid', 'Hydroxychloroquine 200'],
+    ['Alpha hydroxy acid', 'Hyaluronic acid serum'],
+    ['Alpha hydroxy acid', 'Alpha lipoic capsule'],
+    ['Tar', 'Tartaric acid'],
+    ['Tar', 'Metoprolol tartrate'],
+    ['Coal tar', 'Tartrazine tablet'],
+    ['Hair dye', 'Hair serum'],
+    ['Hair dye', 'Dyed cotton pad'],
+    ['Hair dye', 'Dye-free lotion'],
+    ['Hair dye', 'Dye free lotion'],
+    ['Hair dye', 'Dydrogesterone'],
+    ['Urea cream', 'Clotrimazole cream'],
+    ['Minoxidil hair lotion', 'Hair lotion'],
+    ['Salicylic acid face wash', 'Neem face wash'],
+    ['Glycolic peel', 'Lactic peel'],
+    ['Acne cream with adapalene', 'Acne cream'],
+    ['β-lactam', 'Betamethasone cream'],
+  ])('an allergy written "%s" does not warn on %s either', (allergy, medicineName) => {
+    expect(warns(allergy, medicineName)).toBe(false);
   });
 });

@@ -147,6 +147,7 @@ function AllergiesSection({
             value={allergies.entry}
             onChange={allergies.onChange}
             canMarkNone={allergies.canMarkNone}
+            boxRef={allergies.boxRef}
             testId={`${ID}-allergy`}
           />
         </fieldset>
