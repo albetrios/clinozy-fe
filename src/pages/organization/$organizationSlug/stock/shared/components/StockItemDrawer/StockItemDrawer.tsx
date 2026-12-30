@@ -220,6 +220,64 @@ function useItemDelete(record: StockItemRecord | null, ask: () => void) {
   };
 }
 
+/** The save of the drawer: a new item, or the changes of one with its count. */
+function useItemSave({
+  form,
+  record,
+  reload,
+  conflict: { onConflict, told, uncounted, forgetTold },
+  onField,
+  onClose,
+}: {
+  form: UseFormReturn<StockItemFormValues>;
+  record: StockItemRow | null;
+  reload: () => Promise<unknown>;
+  conflict: ReturnType<typeof useItemConflict>;
+  onField: (field: Parameters<typeof stepOfField>[0]) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation(STOCK_DRAWERS_NS);
+  const create = useCreateStockItem({
+    oneRecord: true,
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  const update = useUpdateStockItem({ notifyOnError: false, successMessage: t(K.saved) });
+  return useDrawerSave<StockItemFormValues, StockItemRecord>({
+    form,
+    serverFields: ITEM_SERVER_FIELDS,
+    onConflict,
+    onStale: record
+      ? () => {
+          forgetTold();
+          void reload();
+        }
+      : undefined,
+    fieldOrder: [
+      'name',
+      'category',
+      'unit',
+      'contents',
+      'measure',
+      'inStock',
+      'usage',
+      'minQty',
+      'maxQty',
+      'vendorId',
+    ],
+    check: () => (uncounted ? { fields: ['inStock'], message: uncounted } : null),
+    toastId: 'stock-item-save-failed',
+    onField,
+    write: () => {
+      const input = itemInputOf(form.getValues());
+      return record
+        ? update.mutateAsync({ record, input, seen: told?.now })
+        : create.mutateAsync(input);
+    },
+    onDone: onClose,
+  });
+}
+
 /** One opening of the drawer: the form, its steps and its save. */
 function ItemSession({
   open,
@@ -251,50 +309,18 @@ function ItemSession({
   const [openStep, setOpenStep] = useState<string>('item');
   const [deleting, setDeleting] = useState(false);
   const askDelete = useItemDelete(record, () => setDeleting(true));
-  const { onConflict, told, countNow, uncounted, forgetTold } = useItemConflict(
+  const conflict = useItemConflict(form, record, (field) =>
+    setOpenStep(stepOfField(field)),
+  );
+  const { told, countNow, uncounted } = conflict;
+
+  const { saveState, save } = useItemSave({
     form,
     record,
-    (field) => setOpenStep(stepOfField(field)),
-  );
-
-  const create = useCreateStockItem({
-    oneRecord: true,
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const update = useUpdateStockItem({ notifyOnError: false, successMessage: t(K.saved) });
-  const { saveState, save } = useDrawerSave<StockItemFormValues, StockItemRecord>({
-    form,
-    serverFields: ITEM_SERVER_FIELDS,
-    onConflict,
-    onStale: record
-      ? () => {
-          forgetTold();
-          void reload();
-        }
-      : undefined,
-    fieldOrder: [
-      'name',
-      'category',
-      'unit',
-      'contents',
-      'measure',
-      'inStock',
-      'usage',
-      'minQty',
-      'maxQty',
-      'vendorId',
-    ],
-    check: () => (uncounted ? { fields: ['inStock'], message: uncounted } : null),
-    toastId: 'stock-item-save-failed',
+    reload,
+    conflict,
     onField: (field) => setOpenStep(stepOfField(field)),
-    write: () => {
-      const input = itemInputOf(form.getValues());
-      return record
-        ? update.mutateAsync({ record, input, seen: told?.now })
-        : create.mutateAsync(input);
-    },
-    onDone: () => onClose(),
+    onClose,
   });
 
   const steps = useSteps(
