@@ -25,8 +25,10 @@ describe('notificationQueryKeys', () => {
     );
   });
 
-  it('keeps preferences user-scoped (org-free) — they live under /users/me', () => {
-    expect(notificationQueryKeys.preferences()).toEqual(['notifications', 'preferences']);
+  it('scopes the preferences too: what a choice comes to depends on the org’s rules', () => {
+    expect(notificationQueryKeys.preferences('org_a')).not.toEqual(
+      notificationQueryKeys.preferences('org_b'),
+    );
   });
 
   it('exposes a bare prefix that still matches every scoped key for invalidation', () => {

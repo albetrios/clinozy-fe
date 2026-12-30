@@ -1657,7 +1657,9 @@
       "view": "Ver planes",
       "seatsUsed": "{{used}} de {{total}} asientos en uso",
       "seatsUsedUnlimited": "{{used}} asientos en uso · sin límite",
-      "noPlanLine": "Elige un plan para empezar."
+      "noPlanLine": "Elige un plan para empezar.",
+      "hiddenTitle": "El plan de tu clínica",
+      "hiddenLine": "Solo las personas con acceso a la facturación pueden ver el plan de la clínica."
     },
     "notice": {
       "renews": "Tu plan se renueva el {{date}}.",
@@ -1739,5 +1741,16 @@
     "expired_many": "{{stock}} caducados",
     "expired_other": "{{stock}} caducados",
     "packEquivalent": "= {{packs}}"
+  },
+  "settingsNotes": {
+    "apiKeyNameTooLong": "Usa {{max}} caracteres o menos.",
+    "webhookUrlInvalid": "Escribe una dirección web completa que empiece por https://.",
+    "webhookUrlTooLong": "Esa dirección es demasiado larga.",
+    "webhookEventsRequired": "Elige al menos un evento.",
+    "alwaysSent": "Se envía siempre, así que no se puede desactivar: {{list}}.",
+    "setByClinic": "Lo ha fijado tu clínica: {{list}}.",
+    "desktopNeedsInApp": "Escritorio solo funciona con «En la app» activado: {{list}}.",
+    "desktopUnsupported": "Este navegador no puede mostrar notificaciones de escritorio. Abre la app en un navegador de un ordenador.",
+    "desktopOpenTab": "Los mensajes de escritorio llegan mientras la app está abierta en una pestaña."
   }
 }

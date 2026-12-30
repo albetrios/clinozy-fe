@@ -13,6 +13,7 @@ vi.mock('@/core/http/fetch-client.ts', () => ({
 import {
   getNotificationPreferences,
   getUnreadCount,
+  listLatestNotifications,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -95,92 +96,52 @@ describe('notifications-api', () => {
   });
 });
 
-describe('notification preferences', () => {
-  it('maps the clinozy-be wire shape (notification_type/IN_APP/is_enabled) to the domain', async () => {
+describe('the newest notices', () => {
+  it('reads one page, however long the inbox is', async () => {
     getMock.mockResolvedValue({
-      data: [{ notification_type: 'member', channel: 'IN_APP', is_enabled: true }],
+      data: [],
+      meta: { pagination: { has_more: true, next: 'more' } },
     });
-    const prefs = await getNotificationPreferences();
-    expect(prefs).toEqual([{ category: 'member', channel: 'inApp', enabled: true }]);
+    await expect(listLatestNotifications({ mayRefresh: false })).resolves.toEqual([]);
+    expect(getMock).toHaveBeenCalledTimes(1);
+    expect(getMock).toHaveBeenCalledWith(
+      expect.stringMatching(/notifications\?limit=20$/),
+      { neverRefresh: true },
+    );
   });
+});
 
-  it('collapses canonical typed rows into the category grid (SMS ignored, ANY wins)', async () => {
-    // Since #964 the backend keys rows by canonical dotted types. Rows collapse
-    // to category × channel; a category is on when ANY member type is on; SMS
-    // has no UI column and is skipped.
+describe('notification preferences', () => {
+  it('reads a server that says what is saved and locked, and one that does not', async () => {
+    const row = {
+      notification_type: 'security.alert',
+      channel: 'EMAIL',
+      is_enabled: true,
+    };
     getMock.mockResolvedValue({
-      data: [
-        { notification_type: 'security.alert', channel: 'SMS', is_enabled: true },
-        {
-          notification_type: 'billing.payment_failed',
-          channel: 'EMAIL',
-          is_enabled: true,
-        },
-        {
-          notification_type: 'billing.usage_threshold',
-          channel: 'EMAIL',
-          is_enabled: false,
-        },
-        { notification_type: 'system.welcome', channel: 'IN_APP', is_enabled: false },
-      ],
+      data: [{ ...row, is_saved: false, is_locked: true }, row],
     });
-    const prefs = await getNotificationPreferences();
-    expect(prefs).toEqual([
-      { category: 'billing', channel: 'email', enabled: true },
-      { category: 'system', channel: 'inApp', enabled: false },
+    await expect(getNotificationPreferences()).resolves.toEqual([
+      { ...row, is_saved: false, is_locked: true },
+      { ...row, is_saved: true, is_locked: false },
     ]);
   });
 
-  it('fans a category toggle out to every canonical member type on PUT (was a 400)', async () => {
-    // Regression: the PUT once sent the bare category slug, which the enum-
-    // validated notification_type now rejects. Each category × channel toggle
-    // must expand to one row per canonical member type.
+  it('replaces the saved choices and answers every preference', async () => {
+    const choice = {
+      notification_type: 'billing.payment_failed',
+      channel: 'EMAIL' as const,
+      is_enabled: false,
+    };
     putMock.mockResolvedValue({
-      data: [
-        { notification_type: 'security.alert', channel: 'WEB_PUSH', is_enabled: false },
-      ],
+      data: [{ ...choice, is_saved: true, is_locked: false }],
     });
-    const result = await updateNotificationPreferences([
-      { category: 'security', channel: 'desktop', enabled: false },
-      { category: 'member', channel: 'email', enabled: true },
+    await expect(updateNotificationPreferences([choice])).resolves.toEqual([
+      { ...choice, is_saved: true, is_locked: false },
     ]);
     expect(putMock).toHaveBeenCalledWith(
       expect.stringContaining('/users/me/notification-preferences'),
-      {
-        preferences: [
-          { notification_type: 'security.alert', channel: 'WEB_PUSH', is_enabled: false },
-          {
-            notification_type: 'membership.invite_accepted',
-            channel: 'EMAIL',
-            is_enabled: true,
-          },
-          {
-            notification_type: 'membership.invite_declined',
-            channel: 'EMAIL',
-            is_enabled: true,
-          },
-          { notification_type: 'lead.assigned', channel: 'EMAIL', is_enabled: true },
-        ],
-      },
+      { preferences: [choice] },
     );
-    expect(result).toEqual([
-      { category: 'security', channel: 'desktop', enabled: false },
-    ]);
-  });
-
-  it('expands a multi-type category (billing) to all four canonical types', async () => {
-    putMock.mockResolvedValue({ data: [] });
-    await updateNotificationPreferences([
-      { category: 'billing', channel: 'email', enabled: true },
-    ]);
-    const body = putMock.mock.calls[0]?.[1] as {
-      preferences: { notification_type: string }[];
-    };
-    expect(body.preferences.map((p) => p.notification_type).sort()).toEqual([
-      'billing.payment_failed',
-      'billing.payment_succeeded',
-      'billing.usage_threshold',
-      'subscription.updated',
-    ]);
   });
 });

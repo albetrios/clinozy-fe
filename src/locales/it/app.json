@@ -1657,7 +1657,9 @@
       "view": "Vedi i piani",
       "seatsUsed": "{{used}} di {{total}} postazioni in uso",
       "seatsUsedUnlimited": "{{used}} postazioni in uso · nessun limite",
-      "noPlanLine": "Scegli un piano per iniziare."
+      "noPlanLine": "Scegli un piano per iniziare.",
+      "hiddenTitle": "Il piano della tua clinica",
+      "hiddenLine": "Solo chi ha accesso alla fatturazione può vedere il piano della clinica."
     },
     "notice": {
       "renews": "Il tuo piano si rinnova il {{date}}.",
@@ -1739,5 +1741,16 @@
     "expired_many": "{{stock}} scaduti",
     "expired_other": "{{stock}} scaduti",
     "packEquivalent": "= {{packs}}"
+  },
+  "settingsNotes": {
+    "apiKeyNameTooLong": "Usa al massimo {{max}} caratteri.",
+    "webhookUrlInvalid": "Inserisci un indirizzo web completo che inizi con https://.",
+    "webhookUrlTooLong": "Questo indirizzo è troppo lungo.",
+    "webhookEventsRequired": "Scegli almeno un evento.",
+    "alwaysSent": "Viene sempre inviato, quindi non si può disattivare: {{list}}.",
+    "setByClinic": "Deciso dalla tua clinica: {{list}}.",
+    "desktopNeedsInApp": "Desktop funziona solo con «Nell’app» attivo: {{list}}.",
+    "desktopUnsupported": "Questo browser non può mostrare notifiche desktop. Apri l’app in un browser su un computer.",
+    "desktopOpenTab": "I messaggi desktop arrivano mentre l’app è aperta in una scheda."
   }
 }

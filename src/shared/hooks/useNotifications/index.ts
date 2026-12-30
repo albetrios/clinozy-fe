@@ -1,4 +1,5 @@
 export {
+  useLatestNotifications,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotificationPreferences,

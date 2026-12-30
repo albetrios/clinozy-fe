@@ -43,6 +43,9 @@ export function useCreateApiKey() {
       expiresInDays: number | null;
     }) => orgApi.createApiKey(input),
     invalidateKeys: [orgQueryKeys.apiKeys(orgId)],
+    // The create drawer shows the reason itself, in view (bug 100); a toast would cover it on a
+    // phone and say the same thing twice.
+    notifyOnError: false,
     successMessage: i18n.t(ERRORS_KEYS.frontend.hooks.apiKeys.createSuccess, {
       ns: ERRORS_NS,
     }),

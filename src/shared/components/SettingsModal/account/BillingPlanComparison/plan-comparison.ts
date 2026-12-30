@@ -234,14 +234,20 @@ export function freePlanOf(sorted: readonly BillingPlan[]): BillingPlan | null {
   return cheapest && isFreePlan(cheapest) ? cheapest : null;
 }
 
-/** The plan the workspace is on: its subscription's, else Free. */
+/**
+ * The plan the workspace is on: its subscription's, else Free. `null` when the member may not read
+ * it (`planHidden`) — a missing subscription then says nothing.
+ */
 export function currentPlanOf({
   sorted,
   subscriptionPlanId,
+  planHidden = false,
 }: {
   sorted: readonly BillingPlan[];
   subscriptionPlanId: string | null;
+  planHidden?: boolean;
 }): BillingPlan | null {
+  if (planHidden) return null;
   if (subscriptionPlanId !== null) {
     return sorted.find((plan) => plan.id === subscriptionPlanId) ?? null;
   }

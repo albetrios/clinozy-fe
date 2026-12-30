@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
-import type {
-  NotificationCategory,
-  NotificationChannel,
-  NotificationPreference,
+import {
+  choicesAfter,
+  type NotificationCategory,
+  type NotificationChannel,
+  type NotificationPreferenceRow,
 } from '@/shared/api/notification-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { PanelSkeleton } from '@/shared/components/PanelSkeleton/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SettingsCard } from '@/shared/components/SettingsCard/index.ts';
 import { Switch } from '@/shared/components/ui/switch.tsx';
+import { useDesktopPermission } from '@/shared/hooks/useDesktopPermission/index.ts';
 import {
   useNotificationPreferences,
   useUpdateNotificationPreferences,
@@ -21,44 +23,14 @@ import { requestDesktopPermission } from '@/shared/notifications/desktop.ts';
 
 import { SETTINGS_KEYS, SETTINGS_NS } from '../settings.constants.ts';
 import { SettingsSectionHeader } from '../SettingsPanelShell.tsx';
-
-/**
- * Category and channel rows carry translation KEYS, not English. The labels are
- * resolved at render, so switching locale re-renders them like everything else —
- * a module-level string would have stayed English forever (X-9).
- */
-const CATEGORIES: {
-  id: NotificationCategory;
-  labelKey: string;
-  descriptionKey: string;
-}[] = [
-  {
-    id: 'system',
-    labelKey: SETTINGS_KEYS.panels.notifications.categories.system,
-    descriptionKey: SETTINGS_KEYS.panels.notifications.categories.systemDescription,
-  },
-  {
-    id: 'member',
-    labelKey: SETTINGS_KEYS.panels.notifications.categories.member,
-    descriptionKey: SETTINGS_KEYS.panels.notifications.categories.memberDescription,
-  },
-  {
-    id: 'billing',
-    labelKey: SETTINGS_KEYS.panels.notifications.categories.billing,
-    descriptionKey: SETTINGS_KEYS.panels.notifications.categories.billingDescription,
-  },
-  {
-    id: 'security',
-    labelKey: SETTINGS_KEYS.panels.notifications.categories.security,
-    descriptionKey: SETTINGS_KEYS.panels.notifications.categories.securityDescription,
-  },
-];
-
-const CHANNELS: { id: NotificationChannel; labelKey: string }[] = [
-  { id: 'email', labelKey: SETTINGS_KEYS.panels.notifications.channels.email },
-  { id: 'inApp', labelKey: SETTINGS_KEYS.panels.notifications.channels.inApp },
-  { id: 'desktop', labelKey: SETTINGS_KEYS.panels.notifications.channels.desktop },
-];
+import {
+  movedSwitches,
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CHANNELS,
+  prefKey,
+  switchViews,
+} from './notification-switches.ts';
+import { NotificationSwitchNotes } from './NotificationSwitchNotes.tsx';
 
 /**
  * The matrix's grid, as Roles & access draws its own (H:1133): the kind of
@@ -71,27 +43,6 @@ const CHANNELS: { id: NotificationChannel; labelKey: string }[] = [
  * `columnheader`, `rowheader` and `cell` below are deliberate.
  */
 const MATRIX_GRID = 'grid grid-cols-[minmax(200px,1fr)_repeat(3,72px)] items-center';
-
-function prefKey(category: NotificationCategory, channel: NotificationChannel): string {
-  return `${category}:${channel}`;
-}
-
-/** Merge the server matrix with local edits into a full set for full-replace. */
-function buildMatrix(
-  base: NotificationPreference[],
-  overrides: Record<string, boolean>,
-): NotificationPreference[] {
-  const map = new Map<string, NotificationPreference>();
-  for (const p of base) map.set(prefKey(p.category, p.channel), { ...p });
-  for (const [key, enabled] of Object.entries(overrides)) {
-    const [category, channel] = key.split(':') as [
-      NotificationCategory,
-      NotificationChannel,
-    ];
-    map.set(key, { category, channel, enabled });
-  }
-  return [...map.values()];
-}
 
 /**
  * Put one key back the way it was before the failed edit. `undefined` means the
@@ -121,7 +72,9 @@ function withoutCommitted(
 
 /**
  * Notifications preferences — a category × channel (email / in-app / desktop)
- * grid backed by the preferences API (FE-30, full-replace on each change).
+ * grid backed by the preferences API (FE-30, full-replace on each change). Each
+ * switch shows what really happens in the open clinic, not only what was saved
+ * (bug 41); one that cannot be moved says why under the grid.
  * Local edits are kept as overrides over the server matrix (derived during
  * render — no prop→state effect). Enabling **desktop** first asks for the OS
  * permission (FE-64); if it isn't granted the toggle stays off and a hint shows.
@@ -136,8 +89,10 @@ export function AccountNotificationsPanel() {
     refetch,
   } = useNotificationPreferences();
   const update = useUpdateNotificationPreferences();
+  const permission = useDesktopPermission();
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [desktopDenied, setDesktopDenied] = useState(false);
+  const notesId = useId();
   // Synchronous twin of `update.isPending` — see applyToggle.
   const savingRef = useRef(false);
   // The latest committed values, readable AFTER an await. Everything captured
@@ -145,7 +100,7 @@ export function AccountNotificationsPanel() {
   // opened, and this API is a FULL REPLACE: a matrix built from that snapshot
   // rewrites every other preference back to how it looked before the prompt.
   const overridesRef = useRef<Record<string, boolean>>({});
-  const serverPrefsRef = useRef<NotificationPreference[]>(serverPrefs);
+  const serverPrefsRef = useRef<NotificationPreferenceRow[]>(serverPrefs);
   useEffect(() => {
     serverPrefsRef.current = serverPrefs;
   }, [serverPrefs]);
@@ -156,16 +111,7 @@ export function AccountNotificationsPanel() {
     setOverrides(next);
   }
 
-  function isEnabled(
-    category: NotificationCategory,
-    channel: NotificationChannel,
-  ): boolean {
-    const override = overrides[prefKey(category, channel)];
-    if (override !== undefined) return override;
-    return serverPrefs.some(
-      (p) => p.category === category && p.channel === channel && p.enabled,
-    );
-  }
+  const views = switchViews({ rows: serverPrefs, overrides, permission });
 
   async function applyToggle(
     category: NotificationCategory,
@@ -213,7 +159,9 @@ export function AccountNotificationsPanel() {
       const committedKeys = Object.keys(nextOverrides);
 
       commitOverrides(nextOverrides);
-      update.mutate(buildMatrix(serverPrefsRef.current, nextOverrides), {
+      // Built from what the server holds, never from what the switches show: Desktop reads off
+      // in a browser without permission, and must not be saved off for the others.
+      update.mutate(choicesAfter(serverPrefsRef.current, movedSwitches(nextOverrides)), {
         onSuccess: () => {
           savingRef.current = false;
           // The hook seeded the query cache with the SAVED matrix, so these
@@ -296,7 +244,7 @@ export function AccountNotificationsPanel() {
                   >
                     {t(panel.kind)}
                   </span>
-                  {CHANNELS.map((ch) => (
+                  {NOTIFICATION_CHANNELS.map((ch) => (
                     <span // NOSONAR(S6819): grid ARIA table, see the note above MATRIX_GRID
                       key={ch.id}
                       role="columnheader"
@@ -307,7 +255,7 @@ export function AccountNotificationsPanel() {
                     </span>
                   ))}
                 </div>
-                {CATEGORIES.map((cat) => {
+                {NOTIFICATION_CATEGORIES.map((cat) => {
                   const look = NOTIFICATION_CATEGORY_LOOK[cat.id];
                   return (
                     <div // NOSONAR(S6819): grid ARIA table, see the note above MATRIX_GRID
@@ -342,32 +290,38 @@ export function AccountNotificationsPanel() {
                           </span>
                         </span>
                       </span>
-                      {CHANNELS.map((ch) => (
-                        <span // NOSONAR(S6819): grid ARIA table, see the note above MATRIX_GRID
-                          key={ch.id}
-                          role="cell"
-                          className="flex justify-center"
-                        >
-                          <Switch
-                            checked={isEnabled(cat.id, ch.id)}
-                            onCheckedChange={(value) =>
-                              handleToggle(cat.id, ch.id, value)
-                            }
-                            // The whole grid, not just this switch: the API is a
-                            // full replace, so a second edit mid-save has no
-                            // payload of its own to send.
-                            disabled={update.isPending}
-                            aria-label={`${t(cat.labelKey)} — ${t(ch.labelKey)}`}
-                            data-testid={`notify-${cat.id}-${ch.id}`}
-                          />
-                        </span>
-                      ))}
+                      {NOTIFICATION_CHANNELS.map((ch) => {
+                        const view = views.get(prefKey(cat.id, ch.id));
+                        const hold = view?.hold ?? null;
+                        return (
+                          <span // NOSONAR(S6819): grid ARIA table, see the note above MATRIX_GRID
+                            key={ch.id}
+                            role="cell"
+                            className="flex justify-center"
+                          >
+                            <Switch
+                              checked={view?.checked ?? false}
+                              onCheckedChange={(value) =>
+                                handleToggle(cat.id, ch.id, value)
+                              }
+                              // The whole grid, not just this switch: the API is a
+                              // full replace, so a second edit mid-save has no
+                              // payload of its own to send.
+                              disabled={update.isPending || hold !== null}
+                              aria-describedby={hold ? `${notesId}-${hold}` : undefined}
+                              aria-label={`${t(cat.labelKey)} — ${t(ch.labelKey)}`}
+                              data-testid={`notify-${cat.id}-${ch.id}`}
+                            />
+                          </span>
+                        );
+                      })}
                     </div>
                   );
                 })}
               </div>
             </div>
-            {desktopDenied ? (
+            <NotificationSwitchNotes id={notesId} views={views} />
+            {desktopDenied && permission !== 'granted' ? (
               <output className="text-muted-foreground block text-xs leading-[1.45]">
                 {t(panel.desktopDenied)}
               </output>

@@ -3,6 +3,7 @@ import {
   isValidElement,
   type ReactElement,
   type ReactNode,
+  type Ref,
   useId,
 } from 'react';
 
@@ -39,6 +40,35 @@ export interface DrawerFieldProps {
   children: ReactNode;
   className?: string;
   testId?: string;
+}
+
+/**
+ * A field's error line. {@link DrawerField} draws it under the control; a control that is taller
+ * than the screen (a checklist) draws it above itself instead, where the person sees it.
+ */
+export function DrawerFieldError({
+  id,
+  message,
+  testId,
+  ref,
+}: {
+  id?: string;
+  message?: string;
+  testId?: string;
+  ref?: Ref<HTMLParagraphElement>;
+}) {
+  if (!message) return null;
+  return (
+    <p
+      ref={ref}
+      id={id}
+      role="alert"
+      data-testid={testId}
+      className="text-destructive scroll-my-14 text-xs"
+    >
+      {message}
+    </p>
+  );
 }
 
 /**
@@ -88,16 +118,11 @@ export function DrawerField({
         </div>
       ) : null}
       {children}
-      {error ? (
-        <p
-          id={htmlFor ? drawerFieldErrorId(htmlFor) : undefined}
-          role="alert"
-          data-testid={errorTestId}
-          className="text-destructive text-xs"
-        >
-          {error}
-        </p>
-      ) : null}
+      <DrawerFieldError
+        id={htmlFor ? drawerFieldErrorId(htmlFor) : undefined}
+        message={error}
+        testId={errorTestId}
+      />
     </div>
   );
 }

@@ -92,7 +92,7 @@ describe('WebhookFormDialog — create', () => {
 
     await user.type(url, 's');
     expect(screen.queryByTestId('webhook-url-error')).not.toBeInTheDocument();
-    expect(url).toHaveAttribute('aria-invalid', 'false');
+    expect(url).not.toHaveAttribute('aria-invalid');
   });
 
   it('asks before a changed webhook is lost; events put back are no change (bug 61)', async () => {
@@ -145,7 +145,11 @@ describe('WebhookFormDialog — create', () => {
     await user.click(screen.getByTestId('webhook-save'));
 
     expect(createMutate).not.toHaveBeenCalled();
-    expect(screen.getByTestId('webhook-error')).toHaveTextContent(/https/i);
+    const url = screen.getByTestId('webhook-url');
+    expect(url).toHaveAccessibleDescription(
+      'Enter a full web address that starts with https://.',
+    );
+    expect(url).toHaveFocus();
   });
 
   it('requires at least one event', async () => {
@@ -156,7 +160,29 @@ describe('WebhookFormDialog — create', () => {
     await user.click(screen.getByTestId('webhook-save'));
 
     expect(createMutate).not.toHaveBeenCalled();
-    expect(screen.getByTestId('webhook-error')).toBeInTheDocument();
+    // Above the events and in view (bug 100), and again on the next press.
+    const problem = screen.getByTestId('webhook-events-required');
+    expect(problem).toHaveTextContent('Choose at least one event.');
+    expect(screen.getByRole('group', { name: 'Events' })).toHaveAccessibleDescription(
+      'Choose at least one event.',
+    );
+    const event = screen.getByTestId('webhook-event-membership.created');
+    expect(event).toHaveFocus();
+    screen.getByTestId('webhook-url').focus();
+    await user.click(screen.getByTestId('webhook-save'));
+    expect(event).toHaveFocus();
+
+    await user.click(event);
+    expect(screen.queryByTestId('webhook-events-required')).not.toBeInTheDocument();
+  });
+
+  it('says a URL is too long under it', async () => {
+    const user = userEvent.setup();
+    await renderForm(null);
+    await user.click(screen.getByTestId('webhook-url'));
+    await user.paste(`https://new.test/${'a'.repeat(2048)}`);
+    await user.click(screen.getByTestId('webhook-save'));
+    expect(screen.getByTestId('webhook-url-error')).toHaveTextContent('too long');
   });
 });
 

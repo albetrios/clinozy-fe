@@ -1635,7 +1635,9 @@
       "view": "View plans",
       "seatsUsed": "{{used}} of {{total}} seats used",
       "seatsUsedUnlimited": "{{used}} seats used · no limit",
-      "noPlanLine": "Choose a plan to get started."
+      "noPlanLine": "Choose a plan to get started.",
+      "hiddenTitle": "Your clinic’s plan",
+      "hiddenLine": "Only people with billing access can see the clinic’s plan."
     },
     "notice": {
       "renews": "Your plan renews on {{date}}.",
@@ -1714,5 +1716,16 @@
     "expired_one": "{{stock}} expired",
     "expired_other": "{{stock}} expired",
     "packEquivalent": "= {{packs}}"
+  },
+  "settingsNotes": {
+    "apiKeyNameTooLong": "Use {{max}} characters or fewer.",
+    "webhookUrlInvalid": "Enter a full web address that starts with https://.",
+    "webhookUrlTooLong": "That address is too long.",
+    "webhookEventsRequired": "Choose at least one event.",
+    "alwaysSent": "Always sent, so it can’t be turned off: {{list}}.",
+    "setByClinic": "Set by your clinic: {{list}}.",
+    "desktopNeedsInApp": "Desktop works only while In-app is on: {{list}}.",
+    "desktopUnsupported": "This browser can’t show desktop notifications. Open the app in a browser on a computer.",
+    "desktopOpenTab": "Desktop messages arrive while the app is open in a tab."
   }
 }

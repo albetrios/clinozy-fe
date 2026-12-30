@@ -37,6 +37,9 @@ const ORG_SCOPED: ReadonlyArray<
   ['billingQueryKeys.paymentMethods', billingQueryKeys.paymentMethods],
   ['notificationQueryKeys.list', notificationQueryKeys.list],
   ['notificationQueryKeys.unreadCount', notificationQueryKeys.unreadCount],
+  ['notificationQueryKeys.latest', notificationQueryKeys.latest],
+  // The choices are the person's, but the answer counts the open clinic's rules.
+  ['notificationQueryKeys.preferences', notificationQueryKeys.preferences],
   ['webhooksQueryKey', webhooksQueryKey],
   ['branchListKey', branchListKey],
   ['commandSearchQueryKeys.search', (id) => commandSearchQueryKeys.search(id, 'asha')],
@@ -52,14 +55,10 @@ const ORG_SCOPED: ReadonlyArray<
  * Factories that are intentionally org-FREE, with the reason. These are NOT
  * tenant data:
  * - billing plans: a global price catalog, identical for every tenant.
- * - notification preferences: per-USER, served from `/users/me/...`.
  */
 const NOT_ORG_SCOPED: ReadonlyArray<
   readonly [name: string, factory: () => readonly unknown[]]
-> = [
-  ['billingQueryKeys.plans', billingQueryKeys.plans],
-  ['notificationQueryKeys.preferences', notificationQueryKeys.preferences],
-];
+> = [['billingQueryKeys.plans', billingQueryKeys.plans]];
 
 describe('cross-tenant query-key isolation (security)', () => {
   it.each(ORG_SCOPED)('%s embeds the org id', (_name, factory) => {

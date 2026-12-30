@@ -31,6 +31,13 @@ vi.mock('@/shared/hooks/useNotifications/index.ts', () => ({
   useMarkAllNotificationsRead: () => ({ mutate: markAllMutate, isPending: false }),
 }));
 
+const { useDesktopNotificationsMock } = vi.hoisted(() => ({
+  useDesktopNotificationsMock: vi.fn(),
+}));
+vi.mock('@/shared/hooks/useDesktopNotifications/index.ts', () => ({
+  useDesktopNotifications: useDesktopNotificationsMock,
+}));
+
 import { NotificationCenter } from './NotificationCenter.tsx';
 
 const ITEM = {
@@ -154,6 +161,42 @@ describe('NotificationCenter — what a notice opens', () => {
     expect(markReadMutate).toHaveBeenCalledWith('ntf_x', expect.anything());
     expect(navigateMock).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+});
+
+describe('NotificationCenter — a clicked desktop message (bug 42)', () => {
+  /** Mounts the bell and clicks the message of a notice with this link. */
+  function clickMessage(href: string | null) {
+    const onOpenChange = vi.fn();
+    render(<NotificationCenter onOpenChange={onOpenChange} />);
+    const options = useDesktopNotificationsMock.mock.lastCall?.[0] as
+      { onOpen: (item: unknown) => void } | undefined;
+    act(() => options?.onOpen({ ...ITEM, href }));
+    expect(markReadMutate).toHaveBeenCalledWith('ntf_x', expect.anything());
+    return onOpenChange;
+  }
+
+  it('opens the page the notice links to', () => {
+    clickMessage(`${CLINIC_PAGE}?tab=files`);
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: CLINIC_PAGE,
+      search: { tab: 'files' },
+      hash: undefined,
+    });
+  });
+
+  it('opens Settings on its panel', () => {
+    clickMessage('/settings/members');
+    expect(navigateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ to: '.', hash: 'settings/organization/members' }),
+    );
+  });
+
+  it('opens the inbox for a notice that links nowhere', async () => {
+    const onOpenChange = clickMessage(null);
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    expect(await screen.findByTestId('notification-ntf_x')).toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 });
 
