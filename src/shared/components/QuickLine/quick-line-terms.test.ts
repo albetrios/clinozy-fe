@@ -256,6 +256,7 @@ describe('a rate grouped by an ordinary space', () => {
 
   it.each([
     ['peel @1 250', { rate: 125_000 }],
+    ['peel @₹ 1 250', { rate: 125_000 }],
     ['peel 3 @1 250,50', { rate: 125_050, qty: 3 }],
     ['peel @₹1 250 000 x100', { rate: 125_000_000, qty: 100 }],
     ['peel @१ २५०', { rate: 125_000 }],

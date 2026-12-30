@@ -432,6 +432,41 @@ describe('StockMovementDrawer (clinic-stock.md:126–140, 233–245)', () => {
     });
   });
 
+  it('after a refusal, the chips fill in the stock now — never the page’s older copy (bug 51)', async () => {
+    const user = setup();
+    vi.mocked(logStockMovement).mockRejectedValueOnce(
+      new HttpError('HTTP 409', 409, '/api/v1/app/stock-items', 'POST', {
+        error: { type: 'conflict', reason: 'stock_changed', detail: 'The stock changed' },
+      }),
+    );
+    // A colleague received 20; the filtered list behind the drawer dropped the item, so it stays at 3.
+    vi.mocked(fetchStockItem).mockResolvedValue(
+      stockItemRow({ qtyMilli: 23_000, qtyVersion: 8 }),
+    );
+    const { drawer } = await openFor('adjust');
+    const quantity = () => within(drawer).getByTestId(`${D}-quantity`);
+    await user.clear(quantity());
+    await user.type(quantity(), '1');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    expect(await within(drawer).findByTestId(`${D}-still`)).toBeInTheDocument();
+    expect(drawer).toHaveTextContent(fsi('23 tube · 690 g'));
+
+    await user.click(within(drawer).getByTestId(`${D}-mode-measure`));
+    expect(quantity()).toHaveValue('690');
+    await user.click(within(drawer).getByTestId(`${D}-type-used`));
+    await user.click(within(drawer).getByTestId(`${D}-type-adjust`));
+    expect(quantity()).toHaveValue('23');
+    vi.mocked(logStockMovement).mockResolvedValue(savedMovement('adjust', -1000, 22_000));
+    await user.clear(quantity());
+    await user.type(quantity(), '22');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(logStockMovement).toHaveBeenCalledTimes(2));
+    expect(sentInput()).toMatchObject({
+      amount: { mode: 'unit', milli: 22_000 },
+      seenVersion: 8,
+    });
+  });
+
   it('renders nothing without an item', () => {
     renderStockDrawer(
       <StockMovementDrawer item={null} type="used" open onClose={vi.fn()} />,

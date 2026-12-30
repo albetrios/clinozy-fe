@@ -170,6 +170,8 @@ function CountRow({
   const { counted, moved } = readCount(item, entry);
   const text = entry?.kind === 'typed' ? entry.text : '';
   const countBox = useRef<HTMLInputElement>(null);
+  /** ✓ starts the box over: a figure it was refusing goes, even when the count stays the same. */
+  const [matched, setMatched] = useState(0);
   const system = words.quantity(item, item.qtyMilli);
   const setEntry = (next: CountEntry) =>
     form.setValue(`counts.${item.id}`, next, { shouldDirty: true });
@@ -229,6 +231,7 @@ function CountRow({
             suffix={words.unit(item.unit)}
             className="h-8 min-w-0 flex-1 max-md:h-10"
             inputClassName="text-body px-2 text-end font-medium"
+            key={matched}
             ref={countBox}
             data-item-id={item.id}
             data-testid={`${testId}-count`}
@@ -238,7 +241,10 @@ function CountRow({
             variant="outline"
             aria-label={t(K.same)}
             title={t(K.same)}
-            onClick={() => setEntry({ kind: 'same' })}
+            onClick={() => {
+              setEntry({ kind: 'same' });
+              setMatched((times) => times + 1);
+            }}
             className="size-8 shrink-0 rounded-lg p-0 text-sm max-md:size-10"
             data-testid={`${testId}-same`}
           >

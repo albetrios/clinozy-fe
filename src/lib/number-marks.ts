@@ -5,6 +5,8 @@
  * through `readFigure`, and what a box shows (`shownFigure`) always reads back as the same figure.
  */
 
+import { figureParts } from './i18n/figure-parts.ts';
+
 /** One decimal digit of any script. */
 const ANY_DIGIT = /\p{Nd}/u;
 
@@ -49,13 +51,7 @@ const marksByLocale = new Map<string, NumberMarks>();
 
 /** The marks `Intl` writes a locale's plain figures and its money with. */
 function marksFromIntl(formatLocale: string): NumberMarks {
-  // In 0–9 digits: an Arabic keyboard types "." and "," as the locale writes them there.
-  const parts = [{}, { style: 'currency', currency: 'EUR' } as const].flatMap((shape) =>
-    new Intl.NumberFormat(formatLocale, {
-      ...shape,
-      numberingSystem: 'latn',
-    }).formatToParts(1_234_567.5),
-  );
+  const parts = figureParts(formatLocale);
   const marks = (type: 'decimal' | 'group') => [
     ...new Set(
       parts.filter((part) => part.type === type).map(({ value }) => plainMarks(value)),

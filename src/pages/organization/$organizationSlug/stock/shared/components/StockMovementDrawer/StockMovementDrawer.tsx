@@ -336,20 +336,21 @@ function NotesFields({ form, idPrefix, testId }: TypedStepProps) {
  * What a count is typed against, and the stock now (bug 51). The row is read again every minute and
  * `told` is a refusal's own read; the newer of them is the stock now.
  */
-function useCountedStock(form: UseFormReturn<MovementFormValues>, item: StockItemRow) {
+function useCountedStock(form: UseFormReturn<MovementFormValues>, row: StockItemRow) {
   const type = useWatch({ control: form.control, name: 'type' });
   /** The item when the drawer opened — the stock now with every figure typed since. */
-  const [seen, setSeen] = useState(item);
-  const [told, setTold] = useState(item);
-  const now = told.qtyVersion > item.qtyVersion ? told : item;
+  const [seen, setSeen] = useState(row);
+  const [told, setTold] = useState(row);
+  const item = told.qtyVersion > row.qtyVersion ? told : row;
   return {
     seen,
-    now,
+    /** The item as it is now. */
+    item,
     /** The stock moved since the count was typed: it holds every save. */
-    moved: type === 'adjust' && now.qtyVersion !== seen.qtyVersion,
+    moved: type === 'adjust' && item.qtyVersion !== seen.qtyVersion,
     /** The count is the person's own against the stock now: typed again, or confirmed. */
     countNow: () => {
-      setSeen(now);
+      setSeen(item);
       form.clearErrors('quantity');
     },
     setTold,
@@ -360,7 +361,7 @@ function useCountedStock(form: UseFormReturn<MovementFormValues>, item: StockIte
 function MovementSession({
   open,
   onClose,
-  item,
+  item: row,
   type,
   undo,
   testId,
@@ -373,7 +374,7 @@ function MovementSession({
   const { t } = useTranslation(STOCK_DRAWERS_NS);
   const words = useStockWords();
   const idPrefix = `stock-movement-${useId().replace(/:/g, '')}`;
-  const form = useForm<MovementFormValues>({ defaultValues: formFor(item, type) });
+  const form = useForm<MovementFormValues>({ defaultValues: formFor(row, type) });
   const values = useFormValues(form);
   const { isDirty } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>('movement');
@@ -382,7 +383,8 @@ function MovementSession({
   const queryClient = useQueryClient();
   const organizationId = useOrganizationStore((state) => state.organizationId);
 
-  const { now, moved, seen, countNow, setTold } = useCountedStock(form, item);
+  // From here on the item is the stock now, never the page's older copy of it
+  const { item, moved, seen, countNow, setTold } = useCountedStock(form, row);
   const stockNow = (current: StockItemRow) =>
     t(K.stockChanged, { quantity: words.quantity(current, current.qtyMilli) });
 
@@ -423,7 +425,7 @@ function MovementSession({
     check: (current) => {
       const typedAmount = amountOf(current.quantity, current.mode, item, current.type);
       if (moved) {
-        return { fields: ['quantity'], message: stockNow(now) };
+        return { fields: ['quantity'], message: stockNow(item) };
       }
       if (current.type !== 'adjust' && typedAmount.milli === 0) {
         return { fields: ['quantity'], message: t(K.enterQuantity) };

@@ -61,7 +61,7 @@ const joinGroups = (text: string) =>
  * price of 1 and 250 pieces. A quantity goes before such a price, or after it as `x100`.
  */
 const SPACED_PRICE =
-  /(?<!\S)@₹?(?!0)\p{Nd}{1,3}(?:\s+\p{Nd}{3}){1,3}(?![\p{L}\p{Nd}%])/gu;
+  /(?<!\S)@(?:₹\s*)?(?!0)\p{Nd}{1,3}(?:\s+\p{Nd}{3}){1,3}(?![\p{L}\p{Nd}%])/gu;
 const joinPrice = (text: string, marks: NumberMarks) =>
   marks.groups.includes(' ')
     ? text.replace(SPACED_PRICE, (price) => price.replace(/\s+/g, ''))

@@ -249,23 +249,23 @@ describe('StockCheckDrawer (clinic-stock.md:73–85, 159–172, 261–273)', () 
     renderStockDrawer(<StockCheckDrawer open onClose={vi.fn()} />);
     await waitFor(() => expect(rows()).toHaveLength(1));
     const row = rowOf('Soframycin');
-    const count = within(row).getByTestId(`${D}-count`);
+    const count = () => within(row).getByTestId(`${D}-count`);
     const matches = () => {
       expect(within(row).getByTestId(`${D}-difference`)).toHaveTextContent('Matches');
       expect(row).toHaveTextContent('= 20 g');
       expect(screen.getByTestId(`${D}-save`)).toBeDisabled();
     };
-    await user.type(count, '0.67');
+    await user.type(count(), '0.67');
     matches();
-    await user.clear(count);
+    await user.clear(count());
     await user.click(within(row).getByTestId(`${D}-same`));
-    expect(count).toHaveValue('0.667');
+    expect(count()).toHaveValue('0.667');
     matches();
-    await user.clear(count);
+    await user.clear(count());
     await user.click(screen.getByTestId(`${D}-fill-rest`));
     matches();
-    await user.clear(count);
-    await user.type(count, '0.5');
+    await user.clear(count());
+    await user.type(count(), '0.5');
     expect(within(row).getByTestId(`${D}-difference`)).toHaveTextContent('−0.17 tube');
   });
 
@@ -368,6 +368,18 @@ describe('StockCheckDrawer (clinic-stock.md:73–85, 159–172, 261–273)', () 
         'Count again',
       ),
     );
+  });
+
+  it('✓ takes the place of a figure the box refuses, also when the count is the same', async () => {
+    const user = setup();
+    await openCheck();
+    const box = () => within(rowOf('Gauze')).getByTestId(`${D}-count`);
+    await user.type(box(), '14.1.2');
+    await user.tab();
+    expect(rowOf('Gauze')).toHaveTextContent('Enter a number');
+    await user.click(within(rowOf('Gauze')).getByTestId(`${D}-same`));
+    expect(box()).toHaveValue('14');
+    expect(rowOf('Gauze')).not.toHaveTextContent('Enter a number');
   });
 
   it('keeps the other counts when a counted item was deleted, so the next save works (bug 60)', async () => {
