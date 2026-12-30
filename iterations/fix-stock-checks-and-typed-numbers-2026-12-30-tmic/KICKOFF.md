@@ -59,8 +59,8 @@ None from the brief.
 
 | #   | Work item                                                 | Kind       | Depends on       | Skill/driver                                 | Acceptance            | Assignee | Status |
 | --- | --------------------------------------------------------- | ---------- | ---------------- | -------------------------------------------- | --------------------- | -------- | ------ |
-| L-1 | Numbers read as the format writes them; other digits      | structural | —                | fe-locale-formatting, fe-test-generation     | A-6, A-12, A-14       | Claude   | todo   |
-| L-2 | The quick line's quantity                                 | structural | L-1              | fe-test-generation                           | A-5                   | Claude   | todo   |
-| L-3 | Stock check, Adjust and Edit item against the figure seen | structural | clinozy-be row 1 | fe-resilient-interactions, fe-i18n-constants | A-1 – A-4, A-10, A-13 | Claude   | todo   |
-| L-4 | A purchase's names; Reorder adds                          | structural | clinozy-be row 2 | fe-resilient-interactions                    | A-7, A-8              | Claude   | todo   |
-| L-5 | Live replay, reviews, docs, gates, close                  | gate       | L-1 – L-4        | fe-before-commit-guard, fe-kickoff-iteration | A-1 – A-14            | Claude   | todo   |
+| L-1 | Numbers read as the format writes them; other digits      | structural | —                | fe-locale-formatting, fe-test-generation     | A-6, A-12, A-14       | Claude   | done   |
+| L-2 | The quick line's quantity                                 | structural | L-1              | fe-test-generation                           | A-5                   | Claude   | done   |
+| L-3 | Stock check, Adjust and Edit item against the figure seen | structural | clinozy-be row 1 | fe-resilient-interactions, fe-i18n-constants | A-1 – A-4, A-10, A-13 | Claude   | done   |
+| L-4 | A purchase's names; Reorder adds                          | structural | clinozy-be row 2 | fe-resilient-interactions                    | A-7, A-8              | Claude   | done   |
+| L-5 | Live replay, reviews, docs, gates, close                  | gate       | L-1 – L-4        | fe-before-commit-guard, fe-kickoff-iteration | A-1 – A-14            | Claude   | done   |
