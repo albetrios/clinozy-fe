@@ -40,6 +40,8 @@ const ORDINARY_WORDS: ReadonlySet<string> = new Set([
   'acids',
   'after',
   'applying',
+  'chemical',
+  'chemicals',
   'containing',
   'contains',
   'during',
@@ -62,55 +64,51 @@ const ORDINARY_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * What a product is, and what it is for: ordinary words too ("Urea cream" is about urea) — but read
- * when the allergy says nothing else ("Soap", "Face wash").
+ * What a product is, and what it is for, in the singular: ordinary words too ("Urea cream" is about
+ * urea) — but read when the allergy says nothing else, and then all of them together ("Soap", "Face
+ * wash").
  */
 const PRODUCT_WORDS: ReadonlySet<string> = new Set([
   'acne',
   'body',
   'capsule',
-  'capsules',
   'cream',
-  'creams',
-  'drops',
+  'drop',
+  'ear',
+  'eye',
   'face',
   'facial',
   'feet',
   'foot',
-  'gels',
+  'gel',
   'hair',
   'hand',
-  'hands',
   'injection',
-  'injections',
+  'lip',
   'liquid',
   'lotion',
-  'lotions',
   'mask',
-  'masks',
   'nail',
-  'nails',
+  'oil',
   'ointment',
-  'ointments',
   'peel',
-  'peels',
   'powder',
-  'powders',
   'scalp',
   'serum',
-  'serums',
   'shampoo',
-  'shampoos',
   'soap',
-  'soaps',
   'solution',
   'spray',
-  'sprays',
   'suspension',
   'syrup',
   'wash',
-  'washes',
 ]);
+
+/** The {@link PRODUCT_WORDS} word a word is, its plural too ("soaps", "washes"); null for any other. */
+const productWordOf = (word: string): string | null =>
+  [word, word.replace(/s$/, ''), word.replace(/es$/, '')].find((one) =>
+    PRODUCT_WORDS.has(one),
+  ) ?? null;
 
 /** What the allergy did ("Paracetamol – rash"): words that name no medicine either. */
 const REACTION_WORDS: ReadonlySet<string> = new Set([
@@ -352,6 +350,10 @@ const SULFATE_START = /^sul(?:f|ph)ate/;
 /** Whether a word starts with a stem — "sulfa" is not read in "sulfate", nor a sulfate in "sulfa-test". */
 function startsWithStem(word: string, stem: string): boolean {
   if (SHORT_WORDS.has(stem)) return shortWordOf(word) === stem;
+  // "Gel" and "oil" are not "gelatin" and "oily"; the short family stems ("cef") do start words
+  if (stem.length < STEM_MIN && PRODUCT_WORDS.has(stem)) {
+    return productWordOf(word) === stem;
+  }
   if (SULFATE.test(stem)) return SULFATE.test(word) && word.startsWith(stem);
   return word.startsWith(stem) && (!SULFATE_START.test(word) || SULFATE_START.test(stem));
 }
@@ -361,7 +363,7 @@ const namesAllergen = (word: string): boolean =>
   isReadable(word) &&
   !GENERIC_WORDS.has(word) &&
   !ORDINARY_WORDS.has(word) &&
-  !PRODUCT_WORDS.has(word) &&
+  productWordOf(word) === null &&
   !REACTION_WORDS.has(word) &&
   !LOOSE_PARTS.has(word);
 
@@ -380,9 +382,9 @@ const WRITTEN_CLASSES: readonly { written: RegExp; reads: readonly string[] }[] 
     reads: ['sulfa', 'sulfur', 'sulphur'],
   },
   {
-    // The fruit acids of the peels.
+    // The fruit acids of the peels — not citric and tartaric, which salts and syrups hold.
     written: /\balpha[\s-]*hydroxy|\bahas?\b|\bfruit[\s-]*acids?\b/,
-    reads: ['aha', 'glycolic', 'lactic', 'mandelic', 'citric', 'malic', 'tartaric'],
+    reads: ['aha', 'glycolic', 'lactic', 'mandelic', 'malic'],
   },
   // "Hydroxy" reads nothing alone, so the other peel acid by its class too.
   { written: /\bbeta[\s-]*hydroxy|\bbhas?\b/, reads: ['salicylic'] },
@@ -392,6 +394,19 @@ const WRITTEN_CLASSES: readonly { written: RegExp; reads: readonly string[] }[] 
 const STEROIDAL =
   /^(?!.*\bnon[\s-]*steroid).*\bsteroid(?:al)?s?[\s-]+anti[\s-]*inflammator(?:y|ies)\b/;
 
+/**
+ * A text as the guard reads it: the Greek letters in words, "hydroxy" with the word it belongs to
+ * ("Hydroxy urea" is no urea; "hydroxy acid" is a class), and the lactic acid bacillus, no acid.
+ */
+function readText(text: string): string {
+  return text
+    .toLowerCase()
+    .replaceAll('α', 'alpha')
+    .replaceAll('β', 'beta')
+    .replace(/\bhydroxy[\s-]+(?!acids?\b)(?=\p{L})/gu, 'hydroxy')
+    .replace(/\blactic[\s-]+acid[\s-]+bacill(?:us|i)\b/g, 'lactobacillus');
+}
+
 /** What an allergy's class names read as ({@link WRITTEN_CLASSES}). */
 function classReadings(allergy: string): string[] {
   const text = allergy.replace(/\p{Pd}/gu, '-').replace(STEROIDAL, '');
@@ -400,18 +415,29 @@ function classReadings(allergy: string): string[] {
   );
 }
 
+/** What one allergy is read by, and whether a medicine must hold all of it or any. */
+interface AllergyReading {
+  stems: string[];
+  holdsAll: boolean;
+}
+
 /**
- * The stems one allergy reads: its classes as people write them, its own words, a dashed word's parts too
- * ("paracetamol-rash" → "paracetamol") but for the loose ones — "anti-inflammatory"
- * must not read every "anti…" — and every member of a family one of them names. When nothing
- * of it names an allergen, the product it is about ("Soap").
+ * How one allergy is read: its classes as people write them, its own words, a dashed word's parts
+ * too ("paracetamol-rash" → "paracetamol") but for the loose ones — "anti-inflammatory" must not
+ * read every "anti…" — and every member of a family one of them names. When nothing of it names an
+ * allergen, the product it is about ("Soap"): all its words, so "Face cream" is not every cream.
  */
-export function allergyStems(allergy: string): string[] {
-  const text = allergy.toLowerCase().replaceAll('α', 'alpha').replaceAll('β', 'beta');
+function readAllergy(allergy: string): AllergyReading {
+  const text = readText(allergy);
   const { joined, parts } = dashedReadings(text);
   const words = [...wordsOf(text), ...joined, ...parts].map(shortWordOf);
-  const named = [...classReadings(text), ...words.filter(namesAllergen)];
-  const own = named.length > 0 ? named : words.filter((word) => PRODUCT_WORDS.has(word));
+  const own = [...classReadings(text), ...words.filter(namesAllergen)];
+  if (own.length === 0) {
+    const products = words.flatMap((word) => productWordOf(word) ?? []);
+    // "Gel" or "Oil" alone says too little
+    const saysEnough = products.some((word) => word.length >= STEM_MIN);
+    return { stems: saysEnough ? [...new Set(products)] : [], holdsAll: true };
+  }
   const stems = new Set(own);
   for (const word of own) {
     for (const family of DRUG_FAMILIES) {
@@ -421,8 +447,11 @@ export function allergyStems(allergy: string): string[] {
       if (isNamed) for (const member of family.members) stems.add(member);
     }
   }
-  return [...stems];
+  return { stems: [...stems], holdsAll: false };
 }
+
+/** The stems one allergy is read by. */
+export const allergyStems = (allergy: string): string[] => readAllergy(allergy).stems;
 
 /** One line the guard names: its medicine and the allergies it matches. */
 export interface RxAllergyMatch {
@@ -432,9 +461,13 @@ export interface RxAllergyMatch {
   allergies: string[];
 }
 
-/** Whether one of the words starts with one of the stems. */
-function holdsStem(words: readonly string[], stems: readonly string[]): boolean {
-  return stems.some((stem) => words.some((word) => startsWithStem(word, stem)));
+/** Whether a medicine's words hold what an allergy is read by: one of its stems, or all of them. */
+function holdsAllergy(
+  words: readonly string[],
+  { stems, holdsAll }: AllergyReading,
+): boolean {
+  const isHeld = (stem: string) => words.some((word) => startsWithStem(word, stem));
+  return holdsAll ? stems.every(isHeld) : stems.some(isHeld);
 }
 
 /** "Dye-free lotion", "tar free": the short word is what the product does not hold. */
@@ -464,16 +497,16 @@ export function rxAllergyMatches(
 ): RxAllergyMatch[] {
   if (!allergies || allergies.length === 0) return [];
   const read = allergies
-    .map((allergy) => ({ allergy, stems: allergyStems(allergy) }))
-    .filter((entry) => entry.stems.length > 0);
+    .map((allergy) => ({ allergy, reading: readAllergy(allergy) }))
+    .filter((entry) => entry.reading.stems.length > 0);
   const matches: RxAllergyMatch[] = [];
   lines.forEach((line, index) => {
     if (line.medicineName.trim() === '') return;
-    const text = lineText(line, catalog);
+    const text = readText(lineText(line, catalog));
     const { joined, parts } = dashedReadings(text);
     const words = [...wordsOf(text), ...joined, ...parts];
     const hit = read
-      .filter((entry) => holdsStem(words, entry.stems))
+      .filter((entry) => holdsAllergy(words, entry.reading))
       .map((entry) => entry.allergy);
     if (hit.length > 0)
       matches.push({ index, medicineName: line.medicineName.trim(), allergies: hit });
