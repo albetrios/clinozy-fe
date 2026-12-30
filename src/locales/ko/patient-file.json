@@ -1040,6 +1040,7 @@
     "photos": {
       "upload": "업로드",
       "empty": "아직 사진이 없습니다 · 첫 사진을 업로드하세요",
+      "emptyPartly": "볼 수 있는 사진이 없습니다",
       "add": "사진 추가",
       "drop": "여기에 사진을 놓거나 클릭해 업로드",
       "dropBody": "JPG 또는 PNG, 10MB까지 · 붙여넣기도 됩니다"
@@ -1067,6 +1068,7 @@
       "filtersLabel": "활동 필터",
       "notes": "메모",
       "empty": "아직 활동이 없습니다",
+      "emptyPartly": "볼 수 있는 활동이 없습니다",
       "masked": "₹ ••••"
     },
     "billing": {

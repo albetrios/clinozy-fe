@@ -1079,6 +1079,7 @@
     "photos": {
       "upload": "Hochladen",
       "empty": "Noch keine Fotos · laden Sie das erste hoch",
+      "emptyPartly": "Keine Fotos, die Sie sehen können",
       "add": "Fotos hinzufügen",
       "drop": "Fotos hierher ziehen oder zum Hochladen klicken",
       "dropBody": "JPG oder PNG bis 10 MB · Einfügen geht auch"
@@ -1106,6 +1107,7 @@
       "filtersLabel": "Aktivitätsfilter",
       "notes": "Notizen",
       "empty": "Noch keine Aktivität",
+      "emptyPartly": "Keine Aktivität, die Sie sehen können",
       "masked": "₹ ••••"
     },
     "billing": {

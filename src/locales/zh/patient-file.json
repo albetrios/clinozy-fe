@@ -1040,6 +1040,7 @@
     "photos": {
       "upload": "上传",
       "empty": "暂无照片 · 上传第一张",
+      "emptyPartly": "没有您可查看的照片",
       "add": "添加照片",
       "drop": "将照片拖到这里或点击上传",
       "dropBody": "JPG 或 PNG，最大 10 MB · 也可以粘贴"
@@ -1067,6 +1068,7 @@
       "filtersLabel": "动态筛选",
       "notes": "备注",
       "empty": "暂无动态",
+      "emptyPartly": "没有您可查看的动态",
       "masked": "₹ ••••"
     },
     "billing": {

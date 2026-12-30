@@ -4,9 +4,11 @@ import { cn } from '@/lib/utils.ts';
 import type { PatientPhotoAlbum } from '@/shared/api/app/patient-images-contracts.ts';
 import { photoName } from '@/shared/api/app/patient-images-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
 import { PersonAvatar, shortPersonName } from '@/shared/components/Cells/index.ts';
 import { DrawerInput } from '@/shared/components/DrawerField/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import {
   CONTACT_NOTE_MAX,
@@ -107,7 +109,8 @@ function PhotosDropZone({ onClick, testId }: { onClick: () => void; testId: stri
  * uploads it is an upload target too (change-patient-overview-photos): "Upload"
  * in the head, an "Add photos" tile before the thumbnails, files dropped on the
  * card or an image pasted on the Overview filed in General, and — with no photo
- * yet — the card one drop zone. A reader keeps "No photos yet · upload the first".
+ * yet — the card one drop zone. A reader keeps "No photos yet · upload the first" — or, where the
+ * Private album is not theirs to see, "No photos you can see".
  */
 export function PhotosBentoCard({
   onOpen,
@@ -122,6 +125,7 @@ export function PhotosBentoCard({
   const { t } = useTranslation(TIMELINE_NS);
   const { patientId, photos: uploads } = usePatientFileContext();
   // The server leaves the Private album out for a member who may not open it.
+  const privateAlbum = passesPatientFileGate(useAppAccess(), 'privateAlbum');
   const photos = usePatientPhotos(patientId, { limit: THUMBS });
   const onLinkFailed = useFreshPhotoLinks(patientId);
   const toGeneral = onUpload
@@ -196,7 +200,11 @@ export function PhotosBentoCard({
             read={{ ...photos, failure }}
             empty={rows.length === 0}
             label={title}
-            emptyTitle={t(TIMELINE_KEYS.photos.empty)}
+            emptyTitle={t(
+              privateAlbum
+                ? TIMELINE_KEYS.photos.empty
+                : TIMELINE_KEYS.photos.emptyPartly,
+            )}
             section="images"
             testId={testId}
           />

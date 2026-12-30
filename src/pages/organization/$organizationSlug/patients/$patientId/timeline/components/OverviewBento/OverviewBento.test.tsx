@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
+import type { Role } from '@/shared/api/app/app-schema.ts';
 import type {
   ClinicalNote,
   ClinicalNoteKind,
@@ -17,11 +18,13 @@ import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import {
   PATIENT_FILE_SECTIONS,
   type PatientFileSectionSlug,
+  viewablePatientFileSections,
 } from '@/shared/app/patient-file-sections.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { clearDrafts } from '@/shared/hooks/useKeptDraft/index.ts';
 import { resetOutboxes } from '@/shared/hooks/useThread/index.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
+import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 import {
   APPOINTMENT_TODAY,
   appointmentRow,
@@ -356,7 +359,7 @@ async function openBento({
   photos,
 }: {
   photos?: PatientPhotoUploads;
-  role?: 'admin' | 'owner' | 'doctor';
+  role?: Role;
   codes?: readonly OrganizationPermission[];
   viewable?: readonly PatientFileSectionSlug[];
   nextVisit?: boolean;
@@ -544,6 +547,70 @@ describe('OverviewBento (KICKOFF §6.6 Overview, H:769–779)', () => {
     expect(listPatientTreatments).not.toHaveBeenCalled();
     expect(listPatientPhotos).not.toHaveBeenCalled();
     expect(listPatientReports).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'owner',
+      'clinical visits treatments packages prescriptions photos reports billing notes',
+    ],
+    [
+      'admin',
+      'clinical visits treatments packages prescriptions photos reports billing notes',
+    ],
+    [
+      'doctor',
+      'clinical visits treatments packages prescriptions photos reports billing notes',
+    ],
+    [
+      'therapist',
+      'clinical visits treatments packages prescriptions photos reports notes',
+    ],
+    ['front_desk', 'visits treatments packages billing notes'],
+    [
+      'counsellor',
+      'clinical visits treatments packages prescriptions photos reports billing notes',
+    ],
+    ['pharmacist', 'visits packages prescriptions billing notes'],
+    ['accountant', 'packages billing'],
+    ['marketing', 'packages notes'],
+  ] as const)(
+    'shows a %s the cards their codes read, no other (bug 71)',
+    async (role, cards) => {
+      const codes: readonly string[] = PRESET_CODES[role];
+      await openBento({
+        role,
+        viewable: viewablePatientFileSections({
+          patients: codes.includes('patient:read'),
+          billing: codes.includes('payment:read'),
+          canCode: (code) => codes.includes(code),
+        }),
+      });
+      await card('packages');
+      const shown = [
+        ...screen.getByTestId('overview-bento').querySelectorAll('[data-testid]'),
+      ]
+        .map(
+          (node) =>
+            /^overview-card-([a-z]+)$/.exec(node.getAttribute('data-testid') ?? '')?.[1],
+        )
+        .filter(Boolean);
+      expect(shown).toEqual(cards.split(' '));
+    },
+  );
+
+  it('does not say "No photos yet" where the Private album is not theirs to see (bug 71)', async () => {
+    vi.mocked(listPatientPhotos).mockResolvedValue({
+      rows: [],
+      next: null,
+      hasMore: false,
+      total: 0,
+      albumCounts: { general: 0, lhr: 0, private: null },
+    });
+    await openBento({ codes: READS_ONLY });
+    const photos = await card('photos');
+    expect(await within(photos).findByText('No photos you can see')).toBeInTheDocument();
+    expect(within(photos).queryByText(/No photos yet/)).not.toBeInTheDocument();
   });
 
   it('leaves the clinical writes and the composer out for a member who may not', async () => {

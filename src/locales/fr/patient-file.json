@@ -1118,6 +1118,7 @@
     "photos": {
       "upload": "Importer",
       "empty": "Aucune photo pour le moment · importez la première",
+      "emptyPartly": "Aucune photo que vous puissiez voir",
       "add": "Ajouter des photos",
       "drop": "Déposez les photos ici ou cliquez pour importer",
       "dropBody": "JPG ou PNG jusqu’à 10 Mo · le collage fonctionne aussi"
@@ -1145,6 +1146,7 @@
       "filtersLabel": "Filtres d’activité",
       "notes": "Notes",
       "empty": "Aucune activité pour le moment",
+      "emptyPartly": "Aucune activité que vous puissiez voir",
       "masked": "₹ ••••"
     },
     "billing": {

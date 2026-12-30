@@ -8,7 +8,11 @@ import type {
   ContactActivityEntry,
   ContactActivityFilter,
 } from '@/shared/api/app/contact-activities-api.ts';
-import { PATIENT_FILE_SECTIONS } from '@/shared/app/patient-file-sections.ts';
+import {
+  PATIENT_FILE_SECTIONS,
+  viewablePatientFileSections,
+} from '@/shared/app/patient-file-sections.ts';
+import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 import { DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
 import {
   patientFile,
@@ -268,4 +272,37 @@ describe('ActivityTimeline (KICKOFF §6.6, H:4840–4864; §6 #2)', () => {
     await waitFor(() => expect(screen.queryByTestId('overview-activity')).toBeNull());
     expect(listContactActivities).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['front_desk', 'All', false],
+    ['front_desk', 'Clinical', false],
+    ['front_desk', 'Billing', true],
+    ['front_desk', 'Notes', true],
+    ['marketing', 'All', false],
+    ['pharmacist', 'Clinical', false],
+    ['therapist', 'All', false],
+    ['therapist', 'Clinical', true],
+    ['doctor', 'All', true],
+    ['counsellor', 'All', true],
+    ['owner', 'All', true],
+  ] as const)(
+    'with nothing to list, a %s on %s: "No activity yet" only when nothing is hidden from them (bug 71)',
+    async (role, view, whole) => {
+      // The server leaves out the entries of records the member may not read, and says nothing of it.
+      server.entries = [];
+      const codes: readonly string[] = PRESET_CODES[role];
+      const { user } = renderTimeline({
+        role,
+        viewable: viewablePatientFileSections({
+          patients: codes.includes('patient:read'),
+          billing: codes.includes('payment:read'),
+          canCode: (code) => codes.includes(code),
+        }),
+      });
+      await user.click(await screen.findByRole('tab', { name: view }));
+      expect(
+        await screen.findByText(whole ? 'No activity yet' : 'No activity you can see'),
+      ).toBeInTheDocument();
+    },
+  );
 });

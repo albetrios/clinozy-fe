@@ -53,6 +53,8 @@ export const TIMELINE_KEYS = {
   photos: {
     upload: 'timeline.photos.upload',
     empty: 'timeline.photos.empty',
+    /** The Private album is not theirs to see. */
+    emptyPartly: 'timeline.photos.emptyPartly',
     /** "Add photos" — the card's first tile. */
     add: 'timeline.photos.add',
     /** The empty card's drop zone: "Drop photos here or click to upload" over its line. */
@@ -137,6 +139,8 @@ export const TIMELINE_KEYS = {
     masked: 'timeline.activity.masked',
     loadMore: 'feedback.loadMore',
     empty: 'timeline.activity.empty',
+    /** Some of the stream is not theirs to read. */
+    emptyPartly: 'timeline.activity.emptyPartly',
   },
 } as const;
 

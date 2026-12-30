@@ -1079,6 +1079,7 @@
     "photos": {
       "upload": "Upload",
       "empty": "No photos yet · upload the first",
+      "emptyPartly": "No photos you can see",
       "add": "Add photos",
       "drop": "Drop photos here or click to upload",
       "dropBody": "JPG or PNG up to 10 MB · paste works too"
@@ -1106,6 +1107,7 @@
       "filtersLabel": "Activity filters",
       "notes": "Notes",
       "empty": "No activity yet",
+      "emptyPartly": "No activity you can see",
       "masked": "₹ ••••"
     },
     "billing": {

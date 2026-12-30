@@ -13,7 +13,10 @@ import { cn } from '@/lib/utils.ts';
 import { type CivilDayReading, civilDayReading } from '@/shared/api/app/app-time.ts';
 import type { ContactActivityEntry } from '@/shared/api/app/contact-activities-api.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
-import type { PatientFileSectionSlug } from '@/shared/app/patient-file-sections.ts';
+import {
+  type PatientFileSectionSlug,
+  readsWholeCare,
+} from '@/shared/app/patient-file-sections.ts';
 import { PersonAvatar, shortPersonName } from '@/shared/components/Cells/index.ts';
 import { EmptyState } from '@/shared/components/EmptyState/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
@@ -23,6 +26,7 @@ import {
 } from '@/shared/components/RoomToolbar/RoomTabs/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import {
@@ -50,6 +54,7 @@ import {
   activityViewFilter,
   activityViews,
   maskedBody,
+  seesWholeView,
 } from './activity-timeline.ts';
 
 const K = TIMELINE_KEYS.activity;
@@ -252,6 +257,18 @@ function ActivityRowView({
   );
 }
 
+/** What an empty view says: nothing yet — or nothing the member may see, where some is hidden. */
+function useEmptyKey(view: ActivityView): string {
+  const { viewable } = usePatientFileContext();
+  const access = useAppAccess();
+  const whole = seesWholeView(view, {
+    care: readsWholeCare(viewable),
+    billing: viewable.includes('invoices'),
+    tasks: access.canCode('task:read'),
+  });
+  return whole ? K.empty : K.emptyPartly;
+}
+
 /**
  * The Overview's activity timeline (KICKOFF §6.6, D19; H:4840–4864; §6 #2): a
  * card after the bento — the person's activity on clinozy-be, not a feed of
@@ -259,7 +276,8 @@ function ActivityRowView({
  * their days, a page at a time ("Load more"), each opening its record. The
  * tabs are the stream's own filters — All, Clinical, Billing (billing view
  * only), Notes. The conversation is the Activity column's. Nothing for a member
- * who may not read the stream (`contact_activity:read`).
+ * who may not read the stream (`contact_activity:read`); an empty view says "No activity you can
+ * see" to one the server keeps some of its records from (`seesWholeView`).
  */
 export function ActivityTimeline() {
   const { t } = useTranslation(TIMELINE_NS);
@@ -275,6 +293,7 @@ export function ActivityTimeline() {
   const views = activityViews({ billing });
   const [view, setView] = useState<ActivityView>('all');
   const active = views.includes(view) ? view : 'all';
+  const emptyKey = useEmptyKey(active);
   const stream = useContactActivities(
     file?.patient.contactId,
     activityViewFilter(active, { billing }),
@@ -363,7 +382,7 @@ export function ActivityTimeline() {
       ) : null}
       {stream.isSuccess && rows.length === 0 ? (
         // The compact look in the timeline's sage (change-empty-states C8).
-        <EmptyState variant="compact" tone="sage" icon={<Clock />} title={t(K.empty)} />
+        <EmptyState variant="compact" tone="sage" icon={<Clock />} title={t(emptyKey)} />
       ) : null}
     </section>
   );

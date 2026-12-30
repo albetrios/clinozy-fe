@@ -1118,6 +1118,7 @@
     "photos": {
       "upload": "Enviar",
       "empty": "Nenhuma foto ainda · envie a primeira",
+      "emptyPartly": "Nenhuma foto que você possa ver",
       "add": "Adicionar fotos",
       "drop": "Solte as fotos aqui ou clique para carregar",
       "dropBody": "JPG ou PNG até 10 MB · também pode colar"
@@ -1145,6 +1146,7 @@
       "filtersLabel": "Filtros de atividade",
       "notes": "Notas",
       "empty": "Nenhuma atividade ainda",
+      "emptyPartly": "Nenhuma atividade que você possa ver",
       "masked": "₹ ••••"
     },
     "billing": {
