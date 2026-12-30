@@ -54,7 +54,14 @@ const FILE = patientFile({
 function renderRail(props: Partial<PatientRailProps> = {}) {
   return renderWithProviders(
     <TooltipProvider>
-      <PatientRail file={FILE} readsVisits actions={{}} className="flex" {...props} />
+      <PatientRail
+        file={FILE}
+        readsVisits
+        allergies={{ state: 'notAsked' }}
+        actions={{}}
+        className="flex"
+        {...props}
+      />
     </TooltipProvider>,
   );
 }

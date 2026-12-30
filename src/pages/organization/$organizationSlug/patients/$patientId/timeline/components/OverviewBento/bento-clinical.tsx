@@ -1,7 +1,13 @@
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
+import type { PatientAllergies } from '@/shared/api/app/patient-allergies.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import {
+  ALLERGIES_KEYS,
+  ALLERGIES_NS,
+  AllergiesRead,
+} from '@/shared/components/AllergiesInput/index.ts';
 import { TonePill } from '@/shared/components/Cells/index.ts';
 import { DrawerInput } from '@/shared/components/DrawerField/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
@@ -87,7 +93,7 @@ function ClinicalGroups({ lists }: { lists: ClinicalLists }) {
 
 /**
  * The Clinical card (the Overview's first row, full width; H:770, H:4989): the smart note — its
- * input and "Add", for a member who edits the patient — over the four lists
+ * input and "Add", for a member who edits the patient — and the allergies over the four lists
  * as panels: Complaints · Diagnosis · Suggested · Later, each its chips (the
  * patient's clinical notes, api-integration §5.4) or "Nothing added yet". Bars while the
  * notes load; a failed read says why with "Try again", and the smart note waits
@@ -95,15 +101,18 @@ function ClinicalGroups({ lists }: { lists: ClinicalLists }) {
  */
 export function ClinicalBentoCard({
   lists,
+  allergies,
   smart,
   onOpen,
 }: {
   lists: ClinicalLists;
+  /** What the file says of allergies, over the lists (bug 69). */
+  allergies: PatientAllergies;
   /** The smart note; none for a member who only reads the patient. */
   smart: SmartNote | null;
   onOpen: (() => void) | null;
 }) {
-  const { t } = useTranslation(TIMELINE_NS);
+  const { t } = useTranslation([TIMELINE_NS, ALLERGIES_NS]);
   if (!lists.readable) return null;
   const title = t(TIMELINE_KEYS.cards.clinical);
   const loaded = !(lists.isLoading || lists.failure);
@@ -137,6 +146,17 @@ export function ClinicalBentoCard({
           </Button>
         </form>
       ) : null}
+      {allergies.state === 'hidden' ? null : (
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <span className="text-caption text-muted-foreground-strong font-medium">
+            {t(ALLERGIES_KEYS.label, { ns: ALLERGIES_NS })}
+          </span>
+          <AllergiesRead
+            allergies={allergies}
+            testId={`${TIMELINE_TEST_IDS.card('clinical')}-allergies`}
+          />
+        </div>
+      )}
       {lists.isLoading ? <SkeletonRows rows={2} label={title} /> : null}
       {lists.failure ? <RetryError {...lists.failure} /> : null}
       {loaded ? <ClinicalGroups lists={lists} /> : null}

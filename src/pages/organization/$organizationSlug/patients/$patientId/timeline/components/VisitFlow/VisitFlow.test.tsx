@@ -538,6 +538,25 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
       expect(createPrescription).not.toHaveBeenCalled();
     });
 
+    it('leaves the next patient’s file as it is when the check is answered late (bug 62)', async () => {
+      const { user, router, kit } = await openWithKit(['Sulfa drugs']);
+      let answer: (() => void) | undefined;
+      vi.mocked(listRxMedicines).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = () => resolve(world.medicines);
+          }),
+      );
+      await user.click(kit);
+      await waitFor(() => expect(answer).toBeDefined());
+      const next = patientFileUrl('pat_bharat000000000000000', '/timeline');
+      await act(() => router.navigate({ href: next }));
+      await act(async () => answer?.());
+      await waitFor(() => expect(notifyMock.warning).toHaveBeenCalled());
+      expect(router.state.location.pathname).toBe(next);
+      expect(createPrescription).not.toHaveBeenCalled();
+    });
+
     it.each(['the store', 'the file'])(
       'never saves blind when %s cannot be read',
       async (what) => {

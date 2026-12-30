@@ -37,7 +37,8 @@ A column on `canvas` inside the room gutter (`PatientFileLayout.tsx`):
   (`usePreferences().patientFilePins`, default Clinical notes · Visits · Prescriptions ·
   Invoices — D26). A bottom sheet on a phone.
 - **Main card** — the rail (`components/PatientRail/`, 288px: identity; Reach — the
-  primary number, the person's other numbers and Instagram, masked; About — gender and age,
+  primary number, the person's other numbers and Instagram, masked; the allergies (listed, "No known allergies" or "Not asked yet" — `readsAllergies`,
+  nothing for anyone else); About — gender and age,
   birthday, the language tag, address, consents; Up next — the next visit for a member who reads
   the bookings (`appointment:read`; hidden, never "Not booked", without it), what she owes for a
   member who sees billing (the server's `meta.due_total`, masked with the file, its eye, and

@@ -13,6 +13,10 @@ import { organizationPatientSection } from '@/lib/routes/patient-file-builders.t
 import { organizationPatients } from '@/lib/routes/patients-builders.ts';
 import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { cn } from '@/lib/utils.ts';
+import {
+  patientAllergiesOf,
+  readsAllergies,
+} from '@/shared/api/app/patient-allergies.ts';
 import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import {
   hasShortPatientPanel,
@@ -208,6 +212,7 @@ function PatientFileBody({
   const phone = useViewportTier() === 'phone';
   const { preferences, update } = usePreferences();
   const { items } = usePatientFileActions();
+  const access = useAppAccess();
   const { section, viewable, masked, toggleMasked } = usePatientFileContext();
   const go = usePatientFileNavigation();
 
@@ -243,6 +248,11 @@ function PatientFileBody({
             file={file}
             limited={hasShortPatientPanel(viewable)}
             readsVisits={viewable.includes('visits')}
+            allergies={
+              readsAllergies(access)
+                ? patientAllergiesOf(file.patient)
+                : { state: 'hidden' }
+            }
             onEditContact={go.editContact}
             actions={go.railActions}
             // What she owes — for a member who sees billing (Q-F1), masked with the file.

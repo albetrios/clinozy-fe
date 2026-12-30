@@ -1,5 +1,4 @@
 import { useParams } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateValues } from '@/lib/bidi-isolate.ts';
@@ -32,6 +31,7 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useMoveAppointment } from '@/shared/hooks/useAppointments/index.ts';
 import { useInvoiceList } from '@/shared/hooks/useInvoices/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
@@ -401,18 +401,6 @@ function useOncePerTap() {
     });
 }
 
-/** Whether the flow is still on screen, for what an answer opens. */
-function useIsOnScreen(): () => boolean {
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  return () => mounted.current;
-}
-
 /**
  * Prescription and Treatment: a kit's Rx in one tap and "Write prescription" (the Rx gate), "⚡
  * Repeat" and "New treatment" (the treatments gate) — the treatment waiting for the checks
@@ -435,7 +423,7 @@ function useRecordActions({
   const createNext = useCreateNextTreatment();
   const once = useOncePerTap();
   const checkAllergies = useRxAllergyCheck();
-  const isOnScreen = useIsOnScreen();
+  const isStillAt = useIsStillAt();
   const doctor = useDefaultStaff('doctor', visit.booking.doctorId);
   const { appointmentId } = visit;
   // The drawers keep the flow open behind them and close back to it.
@@ -471,7 +459,7 @@ function useRecordActions({
           )
         : t(K.rx.unchecked, isolateValues({ name: kit.name })),
     );
-    if (!isOnScreen()) return;
+    if (!isStillAt()) return;
     await navigate({
       ...organizationPrescriptionCreate(organizationSlug, patientId),
       search: { ...inFlow, kit: kit.id },

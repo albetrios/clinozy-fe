@@ -8,6 +8,7 @@ import {
 } from '@/lib/routes/patient-file-builders.ts';
 import { cn } from '@/lib/utils.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
+import { patientAllergiesOf } from '@/shared/api/app/patient-allergies.ts';
 import type { PatientPhotoAlbum } from '@/shared/api/app/patient-images-contracts.ts';
 import { appCommandNavigation } from '@/shared/app/app-command-targets.ts';
 import type { PatientFileSectionSlug } from '@/shared/app/patient-file-sections.ts';
@@ -235,6 +236,7 @@ export function OverviewBento() {
     <div data-testid={TIMELINE_TEST_IDS.bento} className="flex flex-col gap-3">
       <ClinicalBentoCard
         lists={lists}
+        allergies={file ? patientAllergiesOf(file.patient) : { state: 'hidden' }}
         smart={links.can('patients', 'edit') ? smart : null}
         onOpen={links.open('overview')}
       />

@@ -1,9 +1,11 @@
 import { cn } from '@/lib/utils.ts';
+import type { PatientAllergies } from '@/shared/api/app/patient-allergies.ts';
 import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 
 import { PATIENT_RAIL_TEST_ID } from './patient-rail.constants.ts';
 import { RailAbout } from './rail-about.tsx';
+import { RailAllergies } from './rail-allergies.tsx';
 import { RailIdentity } from './rail-identity.tsx';
 import { RailReach } from './rail-reach.tsx';
 import { type RailMoney, RailUpNext, type RailUpNextActions } from './rail-up-next.tsx';
@@ -16,6 +18,8 @@ export interface PatientRailProps {
    * Accountant, Q-F1, AMBER A-F14): Reach, About and Up next hide.
    */
   limited?: boolean;
+  /** Their allergies as the member may see them — `hidden` draws nothing. */
+  allergies: PatientAllergies;
   /** The member reads the bookings (`appointment:read`) — without it no next visit shows. */
   readsVisits: boolean;
   /** "Edit contact" — hidden without Patients edit. */
@@ -30,8 +34,8 @@ export interface PatientRailProps {
 
 /**
  * The patient file's rail (KICKOFF §6.6 Rail; H:712–727): 288px at the
- * inline start of the main card, its identity fixed at the top, Reach and
- * About scrolling between, Up next fixed at the bottom. Each part shows by
+ * inline start of the main card, its identity fixed at the top, Reach, the
+ * allergies and About scrolling between, Up next fixed at the bottom. Each part shows by
  * its own permission: the person to everyone who reads the file's care, the
  * next visit with the bookings, what she owes with billing (bug 71). The
  * layout decides when it shows (D23).
@@ -39,6 +43,7 @@ export interface PatientRailProps {
 export function PatientRail({
   file,
   limited = false,
+  allergies,
   readsVisits,
   onEditContact,
   actions,
@@ -59,6 +64,7 @@ export function PatientRail({
         <>
           <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
             <RailReach file={file} />
+            <RailAllergies allergies={allergies} />
             <RailAbout file={file} />
           </div>
           <RailUpNext

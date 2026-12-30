@@ -32,6 +32,7 @@ import {
 } from '@/tests/utils/appointment-doubles.ts';
 import {
   patientFile,
+  patientRecord,
   TEST_CONTACT_ID,
   TEST_PATIENT_ID,
 } from '@/tests/utils/patient-doubles.ts';
@@ -361,7 +362,9 @@ async function openBento({
   masked = true,
   toggleMasked,
   photos,
+  allergies = [],
 }: {
+  allergies?: string[];
   photos?: PatientPhotoUploads;
   role?: Role;
   codes?: readonly OrganizationPermission[];
@@ -385,6 +388,7 @@ async function openBento({
       ...(photos ? { photos } : {}),
       section: 'timeline',
       file: patientFile({
+        patient: patientRecord({ allergies }),
         nextVisit: nextVisit
           ? {
               appointmentId: 'appt_next0000000000000000',
@@ -602,6 +606,13 @@ describe('OverviewBento (KICKOFF §6.6 Overview, H:769–779)', () => {
       expect(shown).toEqual(cards.split(' '));
     },
   );
+
+  it('says the allergies on the Clinical card (bug 69)', async () => {
+    await openBento({ allergies: ['Penicillin'] });
+    expect(
+      within(await card('clinical')).getByTestId('overview-card-clinical-allergies-chip'),
+    ).toHaveTextContent('Penicillin');
+  });
 
   it('does not say "No photos yet" where the Private album is not theirs to see (bug 71)', async () => {
     vi.mocked(listPatientPhotos).mockResolvedValue({

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
+import { readsAllergies } from '@/shared/api/app/patient-allergies.ts';
 import type { SeenPerson } from '@/shared/api/app/patient-person.ts';
 import { fetchPatient, patientQueryKeys } from '@/shared/api/app/patients-api.ts';
 import { patientName, type PatientRecord } from '@/shared/api/app/patients-contracts.ts';
@@ -192,13 +193,6 @@ function useDrawerAccess(editing: boolean) {
   };
 }
 
-/** What a member needs one of to see a patient's allergies (clinozy-be D83 (3)). */
-const ALLERGY_READ_CODES = [
-  'patient:clinical_record:read',
-  'patient:update',
-  'patient_prescription:read',
-];
-
 /**
  * The Allergies field, or null for a member who may not see them — an edit's read says so, a new
  * patient goes by the member's codes. "No known allergies" is off where the read did not carry it.
@@ -212,9 +206,7 @@ function useAllergiesField(
       ? null
       : { canMarkNone: record.hasNoKnownAllergies !== null };
   }
-  return ALLERGY_READ_CODES.some((code) => access.canCode(code))
-    ? { canMarkNone: true }
-    : null;
+  return readsAllergies(access) ? { canMarkNone: true } : null;
 }
 
 /**

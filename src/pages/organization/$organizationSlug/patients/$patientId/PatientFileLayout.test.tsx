@@ -17,7 +17,11 @@ import { useUIStore } from '@/shared/store/useUIStore/index.ts';
 import { findMyMembershipId } from '@/shared/tenancy/my-membership.ts';
 import { PRESET_CODES, previewPreset } from '@/tests/utils/app-preset-codes.ts';
 import { DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
-import { patientFile, TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
+import {
+  patientFile,
+  patientRecord,
+  TEST_PATIENT_ID,
+} from '@/tests/utils/patient-doubles.ts';
 
 import {
   patientFileUrl,
@@ -359,6 +363,54 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
       expect(within(rail).getByTestId('patient-rail-feedback')).toBeInTheDocument();
     },
   );
+
+  it.each([
+    ['owner', true],
+    ['doctor', true],
+    ['therapist', true],
+    ['counsellor', true],
+    ['front_desk', true],
+    ['pharmacist', true],
+    ['marketing', false],
+    ['accountant', false],
+  ] as const)(
+    'shows a %s the allergies in the rail: %s (bug 69)',
+    async (role, shown) => {
+      // The server answers null to who may not see them; here the cached read still holds them.
+      served = patientFile({
+        patient: patientRecord({ allergies: ['Penicillin', 'Latex'] }),
+      });
+      const { rail } = await railOf(role);
+      const region = within(rail).queryByRole('region', { name: 'Allergies' });
+      expect(region !== null).toBe(shown);
+      if (shown) {
+        expect(
+          within(region!)
+            .getAllByTestId('patient-rail-allergies-chip')
+            .map((c) => c.textContent),
+        ).toEqual(['Penicillin', 'Latex']);
+      } else expect(rail).not.toHaveTextContent('Penicillin');
+    },
+  );
+
+  it.each([
+    [{ allergies: [], hasNoKnownAllergies: true }, 'No known allergies'],
+    [{ allergies: [], hasNoKnownAllergies: false }, 'Not asked yet'],
+  ])('says %j in the rail as "%s" (bug 69)', async (saved, words) => {
+    served = patientFile({ patient: patientRecord(saved) });
+    const { rail } = await railOf('front_desk');
+    expect(within(rail).getByRole('region', { name: 'Allergies' })).toHaveTextContent(
+      words,
+    );
+  });
+
+  it('draws nothing of allergies the server hides (bug 69)', async () => {
+    served = patientFile({
+      patient: patientRecord({ allergies: null, hasNoKnownAllergies: null }),
+    });
+    const { rail } = await railOf('doctor');
+    expect(rail).not.toHaveTextContent(/Allergies|Not asked yet|No known/);
+  });
 
   it('never says "Not booked" to a member the server refuses the bookings (bug 71)', async () => {
     // What clinozy-be answers without `appointment:read`: no next visit, booked or not.
