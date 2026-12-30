@@ -9,6 +9,8 @@ vi.mock('@/shared/notify/index.ts', () => ({ notify: { info: notifyInfoMock } })
 
 import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
 import { clearAccessToken, setAccessToken } from '@/shared/auth/token.ts';
+import { AppError } from '@/shared/errors/AppError.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import {
@@ -296,6 +298,78 @@ describe('useUploadQueueStore', () => {
       ['organization-files/org_a/a.jpg'],
     );
     expect(row('a.jpg').status).toBe('done');
+  });
+
+  // Bug 67: the reason is kept, and Retry is only for a failure that can pass.
+  it('keeps why a file was refused, ignores Retry for it, and carries on with the others', async () => {
+    const refused = new AppError(
+      'UPLOAD_CONTENT_MISMATCH',
+      400,
+      'UPLOAD_CONTENT_MISMATCH',
+    );
+    const onUploaded = vi.fn();
+    const onSettled = vi.fn();
+    useUploadQueueStore.getState().add(
+      ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'].map((name) => photo(name)),
+      { onUploaded, onSettled },
+      'org_a',
+    );
+    upload(0).fail(refused);
+    await flush();
+    expect(row('a.jpg')).toMatchObject({
+      status: 'failed',
+      failure: { error: refused, canRetry: false },
+    });
+    // Its slot went to the file that waited.
+    expect(row('d.jpg').status).toBe('uploading');
+    useUploadQueueStore.getState().retry(row('a.jpg').id);
+    expect(row('a.jpg').status).toBe('failed');
+
+    for (const [index, key] of [
+      [1, 'b'],
+      [2, 'c'],
+      [3, 'd'],
+    ] as const) {
+      upload(index).succeed(key);
+    }
+    await flush();
+    expect(uploadFileMock).toHaveBeenCalledTimes(4);
+    expect(onUploaded).toHaveBeenCalledTimes(3);
+    expect(onSettled.mock.calls).toEqual([
+      [{ total: 4, uploaded: 3, failed: 1, removed: 0 }],
+    ]);
+  });
+
+  it('after a lost connection Retry succeeds and attaches the file once', async () => {
+    const onUploaded = vi.fn();
+    useUploadQueueStore.getState().add([photo('a.jpg')], { onUploaded }, 'org_a');
+    upload(0).fail(
+      new AppError('UPLOAD_STORAGE_UNREACHABLE', 0, 'UPLOAD_STORAGE_UNREACHABLE'),
+    );
+    await flush();
+    expect(row('a.jpg').failure?.canRetry).toBe(true);
+
+    useUploadQueueStore.getState().retry(row('a.jpg').id);
+    expect(row('a.jpg').failure).toBeNull();
+    upload(1).succeed('organization-files/org_a/a.jpg');
+    await flush();
+    expect(row('a.jpg').status).toBe('done');
+    expect(onUploaded).toHaveBeenCalledOnce();
+  });
+
+  it('a record that refuses the file for good offers no Retry', async () => {
+    const gone = new HttpError('x', 404, '/app/patients/x/images', 'POST');
+    const onUploaded = vi.fn().mockRejectedValue(gone);
+    useUploadQueueStore.getState().add([photo('a.jpg')], { onUploaded }, 'org_a');
+    upload(0).succeed('organization-files/org_a/a.jpg');
+    await flush();
+    expect(row('a.jpg')).toMatchObject({
+      failedStep: 'attach',
+      failure: { error: gone, canRetry: false },
+    });
+    useUploadQueueStore.getState().retry(row('a.jpg').id);
+    await flush();
+    expect(onUploaded).toHaveBeenCalledOnce();
   });
 
   it('hands each file the batch’s keys so far in picked order, and settles once a rest', async () => {

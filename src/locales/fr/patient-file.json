@@ -318,7 +318,9 @@
     "medicines_other": "{{count}} médicaments",
     "quickFill": {
       "print": "Imprimer l’ordonnance",
-      "repeat": "Reprendre la dernière ordonnance {{number}}"
+      "repeat": "Reprendre la dernière ordonnance {{number}}",
+      "adviceAdded": "Notes ajoutées",
+      "nothingNew": "Rien de nouveau à ajouter : ces médicaments sont déjà dans cette ordonnance"
     },
     "steps": {
       "prescription": "Ordonnance",
@@ -461,6 +463,12 @@
       "approved": "Validée"
     },
     "approvedNote": "Validée · une ordonnance validée ne peut pas être modifiée",
+    "limit": {
+      "full": "Une ordonnance contient au plus {{max}} médicaments.",
+      "notAdded_one": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’a pas été ajouté.",
+      "notAdded_many": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’ont pas été ajoutés.",
+      "notAdded_other": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’ont pas été ajoutés."
+    },
     "pad": {
       "toggle": "Bloc",
       "toggleHint": "Saisir ou coller plusieurs médicaments à la fois",
@@ -490,7 +498,6 @@
     "sidekick": {
       "label": "Contrôle Rx",
       "allergies": "Allergies",
-      "noAllergies": "Aucune allergie enregistrée",
       "matches": "{{medicine}} correspond à {{allergies}}",
       "since": "Depuis l’ordonnance {{number}} · {{date}}",
       "first": "Première ordonnance de ce patient",
@@ -507,6 +514,7 @@
       "reads": "Ce que lit le patient",
       "readsEmpty": "Les médicaments s’affichent ici en mots simples dès leur ajout",
       "summary": {
+        "notAsked": "Allergies pas encore demandées",
         "allergy_one": "{{count}} allergie concernée",
         "allergy_many": "{{count}} allergies concernées",
         "allergy_other": "{{count}} allergies concernées",
@@ -552,7 +560,8 @@
       "removeLabel": "Retirer {{medicine}}",
       "kept": "Gardé en connaissance de cause malgré l’allergie à {{allergies}}",
       "undo": "Annuler",
-      "held": "{{medicine}} correspond à une allergie — gardez-le ou retirez-le d’abord"
+      "held": "{{medicine}} correspond à une allergie — gardez-le ou retirez-le d’abord",
+      "reading": "Les médicaments sont encore en cours de chargement pour vérifier les allergies. Réessayez dans un instant."
     },
     "allDays": {
       "label": "Tous les médicaments"
@@ -770,9 +779,9 @@
       "noName": "Nommez le compte rendu",
       "saved": "Compte rendu enregistré",
       "uploaded": "Compte rendu importé",
-      "missing_one": "{{name}} · {{count}} fichier manquant · Réessayez dans la fenêtre des importations",
-      "missing_many": "{{name}} · {{count}} de fichiers manquants · Réessayez dans la fenêtre des importations",
-      "missing_other": "{{name}} · {{count}} fichiers manquants · Réessayez dans la fenêtre des importations",
+      "missing_one": "{{name}} · {{count}} fichier manquant · Voyez pourquoi dans la fenêtre des importations",
+      "missing_many": "{{name}} · {{count}} de fichiers manquants · Voyez pourquoi dans la fenêtre des importations",
+      "missing_other": "{{name}} · {{count}} fichiers manquants · Voyez pourquoi dans la fenêtre des importations",
       "files_one": "{{count}} fichier",
       "files_many": "{{count}} de fichiers",
       "files_other": "{{count}} fichiers"
@@ -928,6 +937,7 @@
     "noFeel": "Choisissez où en est le patient",
     "saved": "Suivi enregistré pour {{name}}",
     "added": " · {{count}} ajoutés aux suggestions",
+    "held": " · {{count}} déjà dans le plan",
     "callBack": " · tâche de rappel du médecin créée",
     "updated": "Suivi mis à jour",
     "record": "Suivi",
@@ -1005,7 +1015,9 @@
       "count_many": "{{count}} ordonnances",
       "count_other": "{{count}} ordonnances",
       "empty": "Aucune ordonnance pour le moment",
-      "copied": "Ordonnance copiée"
+      "copied": "Ordonnance copiée",
+      "copiedAllergy": "Ordonnance copiée en brouillon. {{medicine}} correspond à l’allergie du patient ({{allergies}}).",
+      "copiedUnchecked": "Ordonnance copiée en brouillon. Ses médicaments n’ont pas pu être vérifiés avec les allergies du patient."
     },
     "treatments": {
       "records": "soins",
@@ -1203,7 +1215,9 @@
       "kit": "⚡ {{name}}",
       "write": "Rédiger une ordonnance",
       "empty": "En un geste depuis un kit, ou rédigez-en une",
-      "prescribed": "{{name}} prescrit"
+      "prescribed": "{{name}} prescrit",
+      "allergy": "{{name}} n’est pas encore enregistré : {{medicine}} correspond à l’allergie du patient ({{allergies}}).",
+      "unchecked": "{{name}} n’est pas encore enregistré : ses médicaments n’ont pas pu être vérifiés avec les allergies du patient."
     },
     "treatment": {
       "repeat": "⚡ Répéter · {{name}} · séance {{session}}",

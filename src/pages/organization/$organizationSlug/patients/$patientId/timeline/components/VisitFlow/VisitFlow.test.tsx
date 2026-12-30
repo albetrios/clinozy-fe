@@ -10,11 +10,14 @@ import type { ClinicalNote } from '@/shared/api/app/clinical-notes-contracts.ts'
 import { listInvoices } from '@/shared/api/app/invoices-api.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
+import { fetchPatientFile } from '@/shared/api/app/patient-file-api.ts';
+import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import { listPatientBoughtOfferings } from '@/shared/api/app/patient-packages-api.ts';
 import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
 import {
   approvePrescription,
   createPrescription,
+  listRxMedicines,
 } from '@/shared/api/app/prescriptions-api.ts';
 import type {
   PrescriptionKit,
@@ -38,9 +41,11 @@ import {
   appointmentRow,
   DOCTOR_NISHA,
 } from '@/tests/utils/appointment-doubles.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 import {
   patientFile,
+  patientRecord,
   TEST_CONTACT_ID,
   TEST_PATIENT_ID,
 } from '@/tests/utils/patient-doubles.ts';
@@ -81,6 +86,9 @@ const world = vi.hoisted(() => ({
   openInvoices: [] as InvoiceRecord[],
   offerings: [] as OfferingRecord[],
   failNotes: false,
+  /** The file as the server holds it now, and the medical store's medicines. */
+  file: null as PatientFile | null,
+  medicines: [] as Awaited<ReturnType<typeof listRxMedicines>>,
 }));
 vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -133,13 +141,14 @@ vi.mock('@/shared/api/app/patient-file-api.ts', async (importOriginal) => {
   const { patientFile: file } = await import('@/tests/utils/patient-doubles.ts');
   return {
     ...(await importOriginal<object>()),
-    fetchPatientFile: vi.fn(async () => file()),
+    fetchPatientFile: vi.fn(async () => world.file ?? file()),
   };
 });
 vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   listPatientPrescriptions: vi.fn(async () => world.prescriptions),
   listPrescriptionKits: vi.fn(async () => world.kits),
+  listRxMedicines: vi.fn(async () => world.medicines),
   createPrescription: vi.fn(
     async ({
       patientId,
@@ -341,19 +350,21 @@ async function openFlow({
   codes,
   visit = visitOf(),
   viewable = PATIENT_FILE_SECTIONS,
+  file = patientFile(),
 }: {
   role?: Role;
   /** Exactly these codes instead of the `role` preset's. */
   codes?: readonly OrganizationPermission[];
   visit?: VisitRecord;
   viewable?: readonly PatientFileSectionSlug[];
+  file?: ReturnType<typeof patientFile>;
 } = {}) {
   world.visit = visit;
   const user = userEvent.setup();
   const view = renderInPatientFile(<VisitFlow visit={visit} />, {
     role,
     codes,
-    file: patientFile(),
+    file,
     section: 'timeline',
     viewable,
   });
@@ -390,6 +401,8 @@ beforeEach(() => {
     openInvoices: [],
     offerings: [CONSULTATION],
     failNotes: false,
+    file: null,
+    medicines: [],
   });
 });
 afterEach(() => {
@@ -446,6 +459,120 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     // The share goes (§6 #26).
     expect(screen.queryByText('Share Rx, invoice & photos')).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it.each([
+    [{ allergies: ['Penicillin', 'Latex'] }, 'Penicillin · Latex'],
+    [{ allergies: [], hasNoKnownAllergies: true }, 'No known allergies'],
+    [{ allergies: [] }, 'Not asked yet'],
+    [{ allergies: null, hasNoKnownAllergies: null }, 'Asked at every visit'],
+  ])('says %j beside the allergies check (bug 69)', async (saved, words) => {
+    await openFlow({ file: patientFile({ patient: patientRecord(saved) }) });
+    expect(await screen.findByTestId('visit-flow-check-allergies')).toHaveTextContent(
+      words,
+    );
+  });
+
+  describe('a kit for an allergic patient (bug 69, PF22)', () => {
+    /** Bactrim names no sulfa: only the store's composition does. */
+    const SULFA_KIT: PrescriptionKit = {
+      ...HAIR_FALL_KIT,
+      id: 'rxk_infection0000000000000',
+      name: 'Infection kit',
+      items: HAIR_FALL_KIT.items.map((item) => ({ ...item, medicineName: 'Bactrim' })),
+    };
+    const BACTRIM = {
+      id: 'med_bactrim0000000000000000',
+      name: 'Bactrim',
+      composition: 'Sulfamethoxazole 400 mg + Trimethoprim 80 mg',
+      stock: 3,
+    };
+    const fileWith = (allergies: string[] | null) =>
+      patientFile({ patient: patientRecord({ allergies }) });
+    const createUrl = patientFileUrl(TEST_PATIENT_ID, '/prescriptions/create');
+
+    /** The flow on `opened`'s read, the server holding `now`, and the kit's chip. */
+    async function openWithKit(now: string[] | null, opened = now) {
+      world.kits = [SULFA_KIT];
+      world.medicines = [BACTRIM] as typeof world.medicines;
+      world.file = fileWith(now);
+      const view = await openFlow({ role: 'doctor', file: fileWith(opened) });
+      return { ...view, kit: await screen.findByTestId('visit-flow-kit') };
+    }
+
+    it('opens the drawer with the kit instead of saving, and says why — once on a double tap', async () => {
+      const { user, router, kit } = await openWithKit(['Sulfa drugs']);
+      const opened = vi.spyOn(router, 'navigate');
+      await user.dblClick(kit);
+      await waitFor(() => expect(router.state.location.pathname).toBe(createUrl));
+      expect(router.state.location.search).toEqual({ visit: 'open', kit: SULFA_KIT.id });
+      expect(opened).toHaveBeenCalledTimes(1);
+      expect(createPrescription).not.toHaveBeenCalled();
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `${fsi('Infection kit')} is not saved yet: ${fsi('Bactrim')} matches the patient’s allergy to ${fsi('Sulfa drugs')}.`,
+      );
+    });
+
+    it('sees an allergy a colleague wrote after the file was opened', async () => {
+      const { user, router, kit } = await openWithKit(['Sulfa drugs'], []);
+      await user.click(kit);
+      await waitFor(() => expect(router.state.location.pathname).toBe(createUrl));
+      expect(createPrescription).not.toHaveBeenCalled();
+    });
+
+    it('waits for the store’s medicines before it decides', async () => {
+      const { user, router, kit } = await openWithKit(['Sulfa drugs']);
+      let answer: (() => void) | undefined;
+      vi.mocked(listRxMedicines).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = () => resolve(world.medicines);
+          }),
+      );
+      await user.click(kit);
+      await waitFor(() => expect(answer).toBeDefined());
+      expect(createPrescription).not.toHaveBeenCalled();
+      expect(router.state.location.pathname).not.toBe(createUrl);
+      await act(async () => answer?.());
+      await waitFor(() => expect(router.state.location.pathname).toBe(createUrl));
+      expect(createPrescription).not.toHaveBeenCalled();
+    });
+
+    it.each(['the store', 'the file'])(
+      'never saves blind when %s cannot be read',
+      async (what) => {
+        const { user, router, kit } = await openWithKit(['Sulfa drugs']);
+        if (what === 'the store') {
+          vi.mocked(listRxMedicines).mockRejectedValueOnce(
+            new TypeError('Failed to fetch'),
+          );
+        } else {
+          vi.mocked(fetchPatientFile).mockRejectedValueOnce(
+            new TypeError('Failed to fetch'),
+          );
+        }
+        await user.click(kit);
+        await waitFor(() => expect(router.state.location.pathname).toBe(createUrl));
+        expect(createPrescription).not.toHaveBeenCalled();
+        expect(notifyMock.warning).toHaveBeenCalledWith(
+          `${fsi('Infection kit')} is not saved yet: its medicines could not be checked against the patient’s allergies.`,
+        );
+      },
+    );
+
+    it.each([
+      ['another allergy', ['Latex']],
+      ['no allergy', []],
+      ['allergies the member may not see', null],
+    ])('saves in one tap with %s, once on a double tap', async (_, allergies) => {
+      const { user, router, kit } = await openWithKit(allergies);
+      await user.dblClick(kit);
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledWith('Infection kit prescribed'),
+      );
+      expect(createPrescription).toHaveBeenCalledTimes(1);
+      expect(router.state.location.pathname).not.toBe(createUrl);
+    });
   });
 
   it('holds the treatment until the checks are done, then repeats the last session and moves the visit on', async () => {

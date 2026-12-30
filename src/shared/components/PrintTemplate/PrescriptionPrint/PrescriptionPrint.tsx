@@ -11,6 +11,7 @@ import type {
   User,
 } from '@/shared/api/app/app-schema.ts';
 import { civilYearsBetween } from '@/shared/api/app/app-time.ts';
+import type { PrescriptionStatus } from '@/shared/api/app/prescriptions-contracts.ts';
 import {
   usePrintFormat,
   usePrintTranslation,
@@ -92,12 +93,11 @@ function where(item: PrescriptionItem, t: TFunction): string {
 
 /** What the prescription sheet prints from. */
 export interface PrescriptionPrintProps {
-  /** The prescription. */
-  /** The fields the sheet prints. */
+  /** The fields the sheet prints; its status — a draft's sheet says DRAFT. */
   prescription: Pick<
     Prescription,
     'seq' | 'date' | 'items' | 'labReport' | 'procedureToday' | 'advice' | 'followUpDate'
-  >;
+  > & { status: PrescriptionStatus };
   /** Its patient: name, patient code and date of birth (the age on the Rx's date). */
   patient: Pick<Patient, 'firstName' | 'lastName' | 'seq' | 'dateOfBirth'>;
   /** The prescribing doctor. */
@@ -112,7 +112,8 @@ export interface PrescriptionPrintProps {
  * The A4 prescription (KICKOFF §6.6, §6.13; H:455–514): the patient and the
  * prescription's details, the medicines with dosage, when, where, quantity and
  * remark, the lab reports, today's procedures, the advice, the follow-up date,
- * a space for the doctor's signature, and the clinic's footer. Presentational —
+ * a space for the doctor's signature, and the clinic's footer. One no doctor
+ * approved says DRAFT over its boxes and across the sheet (bug 70). Presentational —
  * the caller passes every record; nothing is fetched here.
  */
 export function PrescriptionPrint({
@@ -129,10 +130,24 @@ export function PrescriptionPrint({
     : null;
   const infoBoxClassName = 'min-h-[27.2mm] pt-[2.45mm]';
   const noteBoxClassName = 'min-h-[24.9mm] pt-[2.28mm]';
+  const draft = prescription.status !== 'approved';
   const noteClassName = 'mt-[2.9mm] ps-[1mm] leading-[3.9mm] wrap-anywhere';
 
   return (
-    <PrintSheet kind="prescription" testId={PRINT_TEMPLATE_TEST_IDS.prescription}>
+    <PrintSheet
+      kind="prescription"
+      testId={PRINT_TEMPLATE_TEST_IDS.prescription}
+      mark={draft ? t(keys.draft) : undefined}
+    >
+      {draft ? (
+        <p
+          data-testid={PRINT_TEMPLATE_TEST_IDS.prescriptionDraft}
+          className="border-foreground text-foreground mb-[4.4mm] flex items-center justify-center gap-[3mm] rounded-md border-[0.6mm] py-[1.6mm] print:border-[black]! print:text-[black]!"
+        >
+          <strong className="text-[6mm] leading-[7mm]">{t(keys.draft)}</strong>
+          <span className="font-bold">{t(keys.draftNote)}</span>
+        </p>
+      ) : null}
       <div className="grid grid-cols-[86.9mm_86.7mm] gap-x-[4.5mm]">
         <PrintBox
           title={t(PRINT_TEMPLATE_KEYS.patientInformation)}

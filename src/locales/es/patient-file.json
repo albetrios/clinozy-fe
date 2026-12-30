@@ -318,7 +318,9 @@
     "medicines_other": "{{count}} medicamentos",
     "quickFill": {
       "print": "Imprimir receta",
-      "repeat": "Repetir última receta {{number}}"
+      "repeat": "Repetir última receta {{number}}",
+      "adviceAdded": "Notas añadidas",
+      "nothingNew": "Nada nuevo que añadir: estos medicamentos ya están en esta receta"
     },
     "steps": {
       "prescription": "Receta",
@@ -461,6 +463,12 @@
       "approved": "Aprobada"
     },
     "approvedNote": "Aprobada · una receta aprobada no se puede cambiar",
+    "limit": {
+      "full": "Una receta admite como máximo {{max}} medicamentos.",
+      "notAdded_one": "Una receta admite como máximo {{max}} medicamentos. No se añadió {{count}}.",
+      "notAdded_many": "Una receta admite como máximo {{max}} medicamentos. No se añadieron {{count}}.",
+      "notAdded_other": "Una receta admite como máximo {{max}} medicamentos. No se añadieron {{count}}."
+    },
     "pad": {
       "toggle": "Bloc",
       "toggleHint": "Escribe o pega varios medicamentos a la vez",
@@ -490,7 +498,6 @@
     "sidekick": {
       "label": "Revisión Rx",
       "allergies": "Alergias",
-      "noAllergies": "Sin alergias registradas",
       "matches": "{{medicine}} coincide con {{allergies}}",
       "since": "Desde la Rx {{number}} · {{date}}",
       "first": "Primera receta de este paciente",
@@ -507,6 +514,7 @@
       "reads": "Lo que lee el paciente",
       "readsEmpty": "Los medicamentos aparecen aquí en palabras sencillas al añadirlos",
       "summary": {
+        "notAsked": "Aún no se ha preguntado por alergias",
         "allergy_one": "{{count}} coincidencia de alergia",
         "allergy_many": "{{count}} coincidencias de alergia",
         "allergy_other": "{{count}} coincidencias de alergia",
@@ -552,7 +560,8 @@
       "removeLabel": "Quitar {{medicine}}",
       "kept": "Mantenido a sabiendas pese a la alergia a {{allergies}}",
       "undo": "Deshacer",
-      "held": "{{medicine}} coincide con una alergia: mantenlo o quítalo primero"
+      "held": "{{medicine}} coincide con una alergia: mantenlo o quítalo primero",
+      "reading": "Aún se están cargando los medicamentos para comprobar las alergias. Inténtalo de nuevo en un momento."
     },
     "allDays": {
       "label": "Todos los medicamentos"
@@ -770,9 +779,9 @@
       "noName": "Ponle nombre al informe",
       "saved": "Informe guardado",
       "uploaded": "Informe subido",
-      "missing_one": "{{name}} · falta {{count}} archivo · Reintenta en el cuadro de subidas",
-      "missing_many": "{{name}} · faltan {{count}} archivos · Reintenta en el cuadro de subidas",
-      "missing_other": "{{name}} · faltan {{count}} archivos · Reintenta en el cuadro de subidas",
+      "missing_one": "{{name}} · falta {{count}} archivo · Mira el motivo en el cuadro de subidas",
+      "missing_many": "{{name}} · faltan {{count}} archivos · Mira el motivo en el cuadro de subidas",
+      "missing_other": "{{name}} · faltan {{count}} archivos · Mira el motivo en el cuadro de subidas",
       "files_one": "{{count}} archivo",
       "files_many": "{{count}} archivos",
       "files_other": "{{count}} archivos"
@@ -928,6 +937,7 @@
     "noFeel": "Elige cómo está ahora",
     "saved": "Seguimiento guardado para {{name}}",
     "added": " · {{count}} añadidos a las sugerencias",
+    "held": " · {{count}} ya en el plan",
     "callBack": " · tarea de llamada del médico creada",
     "updated": "Seguimiento actualizado",
     "record": "Seguimiento",
@@ -1005,7 +1015,9 @@
       "count_many": "{{count}} recetas",
       "count_other": "{{count}} recetas",
       "empty": "Aún no hay recetas",
-      "copied": "Receta copiada"
+      "copied": "Receta copiada",
+      "copiedAllergy": "Receta copiada como borrador. {{medicine}} coincide con la alergia del paciente a {{allergies}}.",
+      "copiedUnchecked": "Receta copiada como borrador. No se pudieron comprobar sus medicamentos con las alergias del paciente."
     },
     "treatments": {
       "records": "tratamientos",
@@ -1203,7 +1215,9 @@
       "kit": "⚡ {{name}}",
       "write": "Escribir receta",
       "empty": "Con un toque desde un kit, o escribe una",
-      "prescribed": "{{name}} recetado"
+      "prescribed": "{{name}} recetado",
+      "allergy": "{{name}} aún no se ha guardado: {{medicine}} coincide con la alergia del paciente a {{allergies}}.",
+      "unchecked": "{{name}} aún no se ha guardado: no se pudieron comprobar sus medicamentos con las alergias del paciente."
     },
     "treatment": {
       "repeat": "⚡ Repetir · {{name}} · sesión {{session}}",

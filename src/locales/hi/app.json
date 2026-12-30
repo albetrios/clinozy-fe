@@ -317,6 +317,8 @@
       "ageYears": "उम्र (वर्ष)",
       "agePlaceholder": "जैसे 34",
       "ageHint": "लगभग · हर साल बढ़ती है",
+      "ageFromDate": "जन्म तिथि से · उम्र न बदलें तो जन्म तिथि बनी रहेगी",
+      "ageStays": "तारीख चुनने तक उम्र {{age}} बनी रहेगी",
       "types": "मरीज़ का प्रकार",
       "typesHint": "कितने भी चुनें",
       "status": "स्थिति",
@@ -1740,6 +1742,25 @@
     "expired_one": "{{stock}} एक्सपायर्ड",
     "expired_other": "{{stock}} एक्सपायर्ड",
     "packEquivalent": "= {{packs}}"
+  },
+  "allergies": {
+    "label": "एलर्जी",
+    "placeholder": "जैसे पेनिसिलिन",
+    "add": "जोड़ें",
+    "remove": "{{name}} हटाएं",
+    "noneKnown": "कोई ज्ञात एलर्जी नहीं",
+    "notAsked": "अभी तक पूछा नहीं गया",
+    "removeFirst": "इसे चुनने के लिए पहले एलर्जी हटाएं",
+    "changed": "इस बीच किसी और ने इस मरीज़ की जानकारी बदल दी। सूची देखें, फिर दोबारा कोशिश करें।",
+    "problems": {
+      "tooLong": "हर एलर्जी अधिकतम {{max}} अक्षरों में लिखें",
+      "tooMany": "अधिकतम {{max}} एलर्जी"
+    },
+    "said": {
+      "added": "{{names}} जोड़ा गया",
+      "removed": "{{name}} हटाया गया",
+      "already": "यह पहले से सूची में है"
+    }
   },
   "settingsNotes": {
     "apiKeyNameTooLong": "{{max}} या उससे कम अक्षर रखें।",

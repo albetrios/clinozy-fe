@@ -60,9 +60,10 @@ export interface QuickLineProps<TItem, TValues> {
   matches: (words: readonly string[]) => readonly QuickLineItem<TItem>[];
   /** The name to add "as typed" when the list lacks it, or null. */
   typedName?: (words: readonly string[]) => string | null;
-  onPick: (item: TItem, values: TValues) => void;
-  /** Adds a name the list does not have, with what the line set. */
-  onCreate?: (name: string, values: TValues) => void;
+  /** Adds the item; `false` when it was not added (no room): the line keeps what was typed. */
+  onPick: (item: TItem, values: TValues) => unknown;
+  /** Adds a name the list does not have, with what the line set; `false` as for `onPick`. */
+  onCreate?: (name: string, values: TValues) => unknown;
   /** The chips under the line ("Often prescribed"): each adds its item. */
   frequent?: { label: string; items: readonly QuickLineItem<TItem>[] };
   /** The Browse button and its panel; none without it. */

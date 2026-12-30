@@ -296,7 +296,9 @@
     "medicines_other": "약 {{count}}개",
     "quickFill": {
       "print": "처방전 인쇄",
-      "repeat": "지난 처방전 {{number}} 반복"
+      "repeat": "지난 처방전 {{number}} 반복",
+      "adviceAdded": "메모를 추가했습니다",
+      "nothingNew": "새로 추가할 약이 없습니다. 모두 이 처방전에 있습니다"
     },
     "steps": {
       "prescription": "처방전",
@@ -433,6 +435,10 @@
       "approved": "승인됨"
     },
     "approvedNote": "승인됨 · 승인된 처방전은 변경할 수 없습니다",
+    "limit": {
+      "full": "처방전 하나에는 약을 최대 {{max}}개까지 넣을 수 있습니다.",
+      "notAdded_other": "처방전 하나에는 약을 최대 {{max}}개까지 넣을 수 있습니다. {{count}}개는 추가되지 않았습니다."
+    },
     "pad": {
       "toggle": "패드",
       "toggleHint": "여러 약을 한 번에 쓰거나 붙여넣기",
@@ -456,7 +462,6 @@
     "sidekick": {
       "label": "Rx 확인",
       "allergies": "알레르기",
-      "noAllergies": "기록된 알레르기 없음",
       "matches": "{{medicine}} — {{allergies}}에 해당",
       "since": "처방전 {{number}} 이후 · {{date}}",
       "first": "이 환자의 첫 처방전",
@@ -473,6 +478,7 @@
       "reads": "환자가 읽는 내용",
       "readsEmpty": "약을 추가하면 쉬운 말로 여기에 표시됩니다",
       "summary": {
+        "notAsked": "알레르기 아직 묻지 않음",
         "allergy_other": "알레르기 해당 {{count}}건",
         "changes_other": "처방전 {{number}} 이후 변경 {{count}}건",
         "noChanges": "처방전 {{number}}과(와) 같음",
@@ -512,7 +518,8 @@
       "removeLabel": "{{medicine}} 제거",
       "kept": "{{allergies}} 알레르기를 알고도 유지함",
       "undo": "되돌리기",
-      "held": "{{medicine}}이(가) 알레르기에 해당합니다 — 먼저 유지하거나 제거하세요"
+      "held": "{{medicine}}이(가) 알레르기에 해당합니다 — 먼저 유지하거나 제거하세요",
+      "reading": "알레르기를 확인하기 위해 약을 불러오는 중입니다. 잠시 후 다시 시도하세요."
     },
     "allDays": {
       "label": "모든 약"
@@ -730,7 +737,7 @@
       "noName": "검사 결과의 이름을 입력하세요",
       "saved": "검사 결과를 저장했습니다",
       "uploaded": "검사 결과를 업로드했습니다",
-      "missing_other": "{{name}} · 파일 {{count}}개 누락 · 업로드 창에서 다시 시도하세요",
+      "missing_other": "{{name}} · 파일 {{count}}개 누락 · 업로드 창에서 이유를 확인하세요",
       "files_other": "파일 {{count}}개"
     },
     "view": {
@@ -874,6 +881,7 @@
     "noFeel": "지금 상태를 선택하세요",
     "saved": "{{name}} 님의 체크인을 저장했습니다",
     "added": " · 제안에 {{count}}개 추가",
+    "held": " · {{count}}개는 이미 플랜에 있음",
     "callBack": " · 의사 회신 전화 작업 생성",
     "updated": "체크인을 업데이트했습니다",
     "record": "체크인",
@@ -943,7 +951,9 @@
       "records": "처방",
       "count_other": "처방 {{count}}건",
       "empty": "아직 처방이 없습니다",
-      "copied": "처방을 복사했습니다"
+      "copied": "처방을 복사했습니다",
+      "copiedAllergy": "처방전을 초안으로 복사했습니다. {{medicine}}이(가) 환자의 알레르기({{allergies}})와 일치합니다.",
+      "copiedUnchecked": "처방전을 초안으로 복사했습니다. 약을 환자의 알레르기와 대조하지 못했습니다."
     },
     "treatments": {
       "records": "시술",
@@ -1123,7 +1133,9 @@
       "kit": "⚡ {{name}}",
       "write": "처방전 작성",
       "empty": "키트에서 한 번에, 또는 직접 작성",
-      "prescribed": "{{name}} 처방됨"
+      "prescribed": "{{name}} 처방됨",
+      "allergy": "{{name}}이(가) 아직 저장되지 않았습니다. {{medicine}}이(가) 환자의 알레르기({{allergies}})와 일치합니다.",
+      "unchecked": "{{name}}이(가) 아직 저장되지 않았습니다. 약을 환자의 알레르기와 대조하지 못했습니다."
     },
     "treatment": {
       "repeat": "⚡ 반복 · {{name}} · {{session}}회차",

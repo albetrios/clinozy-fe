@@ -21,6 +21,11 @@ import type {
   ContactProfile,
   ContactSummary,
 } from './contacts-contracts.ts';
+import {
+  allergyChangeOf,
+  allergyCreateOf,
+  type PatientAllergies,
+} from './patient-allergies.ts';
 import type { KnownPerson } from './patient-person.ts';
 
 /*
@@ -59,6 +64,8 @@ const patientFieldsWire = {
   // Null to a caller without patient:clinical_record:read, patient:update or
   // patient_prescription:read (clinozy-be D83 (3)) — "not visible to you", not "none".
   allergies: z.array(z.string()).nullable(),
+  // Null where `allergies` is; an older server's answer has no such field.
+  has_no_known_allergies: z.boolean().nullable().optional(),
   contraindications: z.array(z.string()).nullable(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -101,6 +108,12 @@ interface PatientFileFields {
    * Accountant and Marketing), which is not "none recorded" (`[]`).
    */
   allergies: string[] | null;
+  /**
+   * Somebody asked, and there is none — `false` with an empty list is "not asked yet"
+   * (`patientAllergiesOf` reads the two together). Null when hidden, or when the server's answer
+   * had no such field: it is never sent then.
+   */
+  hasNoKnownAllergies: boolean | null;
   /** As {@link PatientFileFields.allergies}: `null` = not visible to the caller. */
   contraindications: string[] | null;
   createdAt: string;
@@ -160,6 +173,7 @@ function toFileFields(row: z.output<typeof patientRowWire>): PatientFileFields {
     notes: row.notes,
     leadId: row.lead_id,
     allergies: row.allergies,
+    hasNoKnownAllergies: row.has_no_known_allergies ?? null,
     contraindications: row.contraindications,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -282,6 +296,8 @@ export interface PatientFields {
   followUpAt: string | null;
   notes: string | null;
   consents: PatientConsent[];
+  /** Sent only when they changed, and never for a member who may not see them. */
+  allergies: PatientAllergies;
 }
 
 /**
@@ -314,7 +330,7 @@ function personBodyOf(
   };
 }
 
-/** The file's part of the drawer's fields as the patient routes take it. */
+/** The file's part of the drawer's fields as the patient routes take it, all but the allergies. */
 function fileBodyOf(fields: PatientFields) {
   return {
     home_branch_id: fields.homeBranchId,
@@ -336,8 +352,9 @@ export function patientCreateBodyOf(
   fields: PatientFields,
   person: PatientPersonInput,
 ): ApiPatientCreate {
+  const file = { ...fileBodyOf(fields), ...allergyCreateOf(fields.allergies) };
   if (person !== 'new' && 'contactId' in person) {
-    return { contact_id: person.contactId, ...fileBodyOf(fields) };
+    return { contact_id: person.contactId, ...file };
   }
   const phones = [fields.phone, fields.phone2]
     .filter((phone): phone is string => Boolean(phone))
@@ -345,7 +362,7 @@ export function patientCreateBodyOf(
   const household = person === 'new' ? {} : { household_contact_id: person.householdOf };
   return {
     contact: { ...personBodyOf(fields, phones), ...household },
-    ...fileBodyOf(fields),
+    ...file,
   };
 }
 
@@ -393,17 +410,20 @@ export function patientChangeOf(
   record: PatientRecord,
   fields: PatientFields,
 ): { file: ApiPatientChange | null; person: ApiContactChange | null } {
-  const file = fileBodyOf(fields);
-  const fileChanged = anyChanged([
-    [file.home_branch_id, record.homeBranchId],
-    [file.types.join(), record.types.join()],
-    [file.status, record.status],
-    [file.conversion, record.conversion],
-    [file.follow_up_at, record.followUpAt],
-    [file.notes, record.notes],
-    [file.has_data_consent, record.consents.includes('data')],
-    [file.has_photo_consent, record.consents.includes('photos')],
-  ]);
+  const allergies = allergyChangeOf(record, fields.allergies);
+  const file = { ...fileBodyOf(fields), ...allergies };
+  const fileChanged =
+    allergies !== null ||
+    anyChanged([
+      [file.home_branch_id, record.homeBranchId],
+      [file.types.join(), record.types.join()],
+      [file.status, record.status],
+      [file.conversion, record.conversion],
+      [file.follow_up_at, record.followUpAt],
+      [file.notes, record.notes],
+      [file.has_data_consent, record.consents.includes('data')],
+      [file.has_photo_consent, record.consents.includes('photos')],
+    ]);
   const birthChanged = birthChangeOf(record, fields);
   // An unchanged birth is left out, so a saved approximate date never moves with the day of the edit
   const person = personBodyOf(fields, editedPhones(record, fields), {
@@ -448,9 +468,14 @@ function personChangeFrom(
       .join();
   const samePhones =
     current.phone === fields.phone && listed(current.phones) === listed(phones);
+  // The birth nobody changed keeps the age the drawer read: it counts up by itself on a birthday
+  const isSameBirth =
+    current.dateOfBirth === record.dateOfBirth &&
+    current.dateOfBirthIsApproximate === record.dateOfBirthIsApproximate;
+  const age = isSameBirth ? record.age : current.age;
   // The numbers are settled above; the rest is compared with the person as they are.
   const rest = patientChangeOf(
-    { ...current, phone: fields.phone, phone2: fields.phone2 },
+    { ...current, age, phone: fields.phone, phone2: fields.phone2 },
     fields,
   ).person;
   if (rest) return { ...rest, phones };

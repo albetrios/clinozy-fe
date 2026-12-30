@@ -317,6 +317,8 @@
       "ageYears": "Age (years)",
       "agePlaceholder": "e.g. 34",
       "ageHint": "approx. · counts up each year",
+      "ageFromDate": "From the birth date · it stays unless you change the age",
+      "ageStays": "Age {{age}} stays until you pick a date",
       "types": "Patient type",
       "typesHint": "pick any",
       "status": "Status",
@@ -1740,6 +1742,25 @@
     "expired_one": "{{stock}} expired",
     "expired_other": "{{stock}} expired",
     "packEquivalent": "= {{packs}}"
+  },
+  "allergies": {
+    "label": "Allergies",
+    "placeholder": "e.g. Penicillin",
+    "add": "Add",
+    "remove": "Remove {{name}}",
+    "noneKnown": "No known allergies",
+    "notAsked": "Not asked yet",
+    "removeFirst": "To choose this, remove the allergies first",
+    "changed": "Someone else changed this patient meanwhile. Check the list, then try again.",
+    "problems": {
+      "tooLong": "Keep each allergy to {{max}} characters or fewer",
+      "tooMany": "Up to {{max}} allergies"
+    },
+    "said": {
+      "added": "{{names}} added",
+      "removed": "{{name}} removed",
+      "already": "That is already on the list"
+    }
   },
   "settingsNotes": {
     "apiKeyNameTooLong": "Use {{max}} characters or fewer.",

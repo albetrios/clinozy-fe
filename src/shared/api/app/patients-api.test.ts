@@ -7,15 +7,18 @@ import { api } from '@/core/http/api.ts';
 
 import { appInstant } from './app-time.ts';
 import { contactWire, toContact } from './contacts-contracts.ts';
+import { NOT_ASKED_ALLERGIES, type PatientAllergies } from './patient-allergies.ts';
 import type { PersonAnswers, SentPersonChange } from './patient-person.ts';
 import {
   createPatient,
   deletePatient,
   fetchPatient,
+  fetchPatientAllergies,
   listPatients,
   patientListQuery,
   restorePatient,
   updatePatient,
+  updatePatientAllergies,
 } from './patients-api.ts';
 import type { PatientFields } from './patients-contracts.ts';
 
@@ -44,6 +47,7 @@ const patientWireRow = (patch: Record<string, unknown> = {}) => ({
   has_data_consent: true,
   has_photo_consent: false,
   allergies: [],
+  has_no_known_allergies: false,
   contraindications: [],
   created_at: '2026-09-20T05:00:00.000Z',
   updated_at: '2026-10-01T08:00:00.000Z',
@@ -109,6 +113,7 @@ const priyaFields = (patch: Partial<PatientFields> = {}): PatientFields => ({
   followUpAt: null,
   notes: null,
   consents: ['data', 'marketing'],
+  allergies: NOT_ASKED_ALLERGIES,
   ...patch,
 });
 
@@ -754,6 +759,159 @@ describe('updatePatient', () => {
 
     expect(api.patch).not.toHaveBeenCalled();
     expect(saved.id).toBe(PATIENT_ID);
+  });
+});
+
+describe('a patient’s allergies (bug 69)', () => {
+  const READ_AT = '2026-10-01T08:00:00.000Z';
+  const LANDED = '2026-10-03T04:31:00.000Z';
+  const listed = (...items: string[]): PatientAllergies => ({ state: 'listed', items });
+
+  /** Priya as read, then as she stands at every later read. */
+  async function readPriya(
+    asRead: Record<string, unknown> = {},
+    now: Record<string, unknown> = asRead,
+  ) {
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({ data: patientWireRow(asRead) } as never)
+      .mockResolvedValueOnce({ data: contactWithPhones() } as never);
+    const record = await fetchPatient(PATIENT_ID);
+    vi.mocked(api.get).mockImplementation((async (path: string) =>
+      path.startsWith('/app/patients')
+        ? { data: patientWireRow(now) }
+        : { data: contactWithPhones() }) as never);
+    vi.mocked(api.patch).mockResolvedValue({ data: {} } as never);
+    return record;
+  }
+  const bodies = () =>
+    vi
+      .mocked(api.patch)
+      .mock.calls.map(([, init]) => (init as { body: Record<string, unknown> }).body);
+
+  it('reads a server without the mark, and still saves a list there', async () => {
+    const record = await readPriya({ has_no_known_allergies: undefined });
+    expect(record.hasNoKnownAllergies).toBeNull();
+    await updatePatient({
+      record,
+      fields: priyaFields({ allergies: listed('Latex') }),
+      idempotencyKey: 'key',
+    });
+    expect(bodies()[0]).toMatchObject({ allergies: ['Latex'] });
+    expect(bodies()[0]).not.toHaveProperty('has_no_known_allergies');
+  });
+
+  it('never sends them with another field, nor for a member who may not see them', async () => {
+    const record = await readPriya({ allergies: ['Latex'] });
+    await updatePatient({
+      record,
+      fields: priyaFields({ status: 'vip', allergies: listed('Latex') }),
+      idempotencyKey: 'key',
+    });
+    const hidden = await readPriya({ allergies: null, has_no_known_allergies: null });
+    await updatePatient({
+      record: hidden,
+      fields: priyaFields({ status: 'vip', allergies: { state: 'hidden' } }),
+      idempotencyKey: 'key',
+    });
+    expect(bodies()).toHaveLength(2);
+    for (const body of bodies()) {
+      expect(body).toMatchObject({ status: 'vip' });
+      expect(body).not.toHaveProperty('allergies');
+      expect(body).not.toHaveProperty('has_no_known_allergies');
+    }
+  });
+
+  it('neither repeats nor undoes a drawer save whose answer was lost', async () => {
+    const record = await readPriya({}, { allergies: ['Latex'], updated_at: LANDED });
+    const first = priyaFields({ allergies: listed('Latex') });
+    await updatePatient({ record, fields: first, sent: [first], idempotencyKey: 'key' });
+    expect(api.patch).not.toHaveBeenCalled();
+
+    await updatePatient({
+      record,
+      fields: priyaFields({ allergies: listed('Latex', 'Iodine') }),
+      sent: [first],
+      idempotencyKey: 'key',
+    });
+    expect(bodies()[0]).toMatchObject({
+      allergies: ['Latex', 'Iodine'],
+      expected_updated_at: LANDED,
+    });
+  });
+
+  it('sends a new file’s allergies, and leaves the word out when nobody asked', async () => {
+    await readPriya();
+    vi.mocked(api.post).mockResolvedValue({ data: patientWireRow() } as never);
+    const create = (allergies: PatientAllergies) =>
+      createPatient({
+        fields: priyaFields({ allergies }),
+        person: 'new',
+        idempotencyKey: 'key',
+      });
+    await create(listed('Latex'));
+    await create({ state: 'noneKnown' });
+    await create(NOT_ASKED_ALLERGIES);
+    const [some, none, unasked] = vi
+      .mocked(api.post)
+      .mock.calls.map(([, init]) => (init as { body: Record<string, unknown> }).body);
+    expect(some).toMatchObject({ allergies: ['Latex'] });
+    expect(some).not.toHaveProperty('has_no_known_allergies');
+    expect(none).toMatchObject({ has_no_known_allergies: true });
+    expect(none).not.toHaveProperty('allergies');
+    expect(unasked).not.toHaveProperty('allergies');
+    expect(unasked).not.toHaveProperty('has_no_known_allergies');
+  });
+
+  it('reads the allergies alone in one request', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: patientWireRow({ allergies: ['Latex'], updated_at: LANDED }),
+    } as never);
+    expect(await fetchPatientAllergies(PATIENT_ID)).toEqual({
+      allergies: ['Latex'],
+      hasNoKnownAllergies: false,
+      updatedAt: LANDED,
+    });
+    expect(api.get).toHaveBeenCalledTimes(1);
+  });
+
+  describe('updatePatientAllergies — the allergies alone, as the Rx check panel writes them', () => {
+    it('sends them alone, over the file as read', async () => {
+      const record = await readPriya();
+      await updatePatientAllergies({
+        record,
+        allergies: listed('Latex'),
+        idempotencyKey: 'key',
+      });
+      expect(api.patch).toHaveBeenCalledTimes(1);
+      expect(api.patch).toHaveBeenCalledWith('/app/patients/{patient_id}', {
+        params: { patient_id: PATIENT_ID },
+        body: { allergies: ['Latex'], expected_updated_at: READ_AT },
+        idempotencyKey: `key:allergies:${READ_AT}`,
+      });
+    });
+
+    it('sends nothing again when its lost try had landed', async () => {
+      const record = await readPriya({}, { allergies: ['Latex'], updated_at: LANDED });
+      const saved = await updatePatientAllergies({
+        record,
+        allergies: listed('Latex'),
+        sent: [listed('Latex')],
+        idempotencyKey: 'key',
+      });
+      expect(api.patch).not.toHaveBeenCalled();
+      expect(saved.allergies).toEqual(['Latex']);
+    });
+
+    it('lets the server refuse it over a colleague’s change', async () => {
+      const record = await readPriya({}, { allergies: ['Iodine'], updated_at: LANDED });
+      await updatePatientAllergies({
+        record,
+        allergies: listed('Latex'),
+        sent: [listed('Latex')],
+        idempotencyKey: 'key',
+      });
+      expect(bodies()[0]).toEqual({ allergies: ['Latex'], expected_updated_at: READ_AT });
+    });
   });
 });
 

@@ -296,7 +296,9 @@
     "medicines_other": "薬{{count}}件",
     "quickFill": {
       "print": "処方箋を印刷",
-      "repeat": "前回の処方箋 {{number}} を繰り返す"
+      "repeat": "前回の処方箋 {{number}} を繰り返す",
+      "adviceAdded": "メモを追加しました",
+      "nothingNew": "新しく追加する薬はありません。すべてこの処方箋に入っています"
     },
     "steps": {
       "prescription": "処方箋",
@@ -433,6 +435,10 @@
       "approved": "承認済み"
     },
     "approvedNote": "承認済み · 承認済みの処方箋は変更できません",
+    "limit": {
+      "full": "1枚の処方箋に入れられる薬は{{max}}件までです。",
+      "notAdded_other": "1枚の処方箋に入れられる薬は{{max}}件までです。{{count}}件は追加されませんでした。"
+    },
     "pad": {
       "toggle": "パッド",
       "toggleHint": "複数の薬をまとめて入力・貼り付け",
@@ -456,7 +462,6 @@
     "sidekick": {
       "label": "Rx チェック",
       "allergies": "アレルギー",
-      "noAllergies": "アレルギーの記録なし",
       "matches": "{{medicine}} は {{allergies}} に該当",
       "since": "処方箋 {{number}} 以降 · {{date}}",
       "first": "この患者の最初の処方箋",
@@ -473,6 +478,7 @@
       "reads": "患者が読む内容",
       "readsEmpty": "薬を追加すると、わかりやすい言葉でここに表示されます",
       "summary": {
+        "notAsked": "アレルギーは未確認",
         "allergy_other": "アレルギー該当{{count}}件",
         "changes_other": "処方箋 {{number}} から{{count}}件の変更",
         "noChanges": "処方箋 {{number}} と同じ",
@@ -512,7 +518,8 @@
       "removeLabel": "{{medicine}} を削除",
       "kept": "{{allergies}} アレルギーを承知の上で残しました",
       "undo": "元に戻す",
-      "held": "{{medicine}} がアレルギーに該当します — 先に残すか削除してください"
+      "held": "{{medicine}} がアレルギーに該当します — 先に残すか削除してください",
+      "reading": "アレルギーを確認するため薬を読み込んでいます。少し待ってからもう一度お試しください。"
     },
     "allDays": {
       "label": "すべての薬"
@@ -730,7 +737,7 @@
       "noName": "報告の名前を入力してください",
       "saved": "検査報告を保存しました",
       "uploaded": "検査報告をアップロードしました",
-      "missing_other": "{{name}} · ファイル{{count}}件が未アップロード · アップロード欄で再試行してください",
+      "missing_other": "{{name}} · ファイル{{count}}件が未アップロード · 理由はアップロード欄で確認できます",
       "files_other": "ファイル{{count}}件"
     },
     "view": {
@@ -874,6 +881,7 @@
     "noFeel": "現在の状態を選んでください",
     "saved": "{{name}} さんの経過確認を保存しました",
     "added": " · 提案に{{count}}件追加",
+    "held": " · {{count}}件はすでにプランにあります",
     "callBack": " · 医師の折り返しタスクを作成",
     "updated": "経過確認を更新しました",
     "record": "経過確認",
@@ -943,7 +951,9 @@
       "records": "処方",
       "count_other": "{{count}} 件の処方",
       "empty": "処方はまだありません",
-      "copied": "処方をコピーしました"
+      "copied": "処方をコピーしました",
+      "copiedAllergy": "処方箋を下書きとしてコピーしました。{{medicine}}が患者のアレルギー（{{allergies}}）に該当します。",
+      "copiedUnchecked": "処方箋を下書きとしてコピーしました。薬を患者のアレルギーと照合できませんでした。"
     },
     "treatments": {
       "records": "施術",
@@ -1123,7 +1133,9 @@
       "kit": "⚡ {{name}}",
       "write": "処方箋を書く",
       "empty": "キットからワンタップで、または手動で作成",
-      "prescribed": "{{name}} を処方しました"
+      "prescribed": "{{name}} を処方しました",
+      "allergy": "{{name}}はまだ保存されていません：{{medicine}}が患者のアレルギー（{{allergies}}）に該当します。",
+      "unchecked": "{{name}}はまだ保存されていません：薬を患者のアレルギーと照合できませんでした。"
     },
     "treatment": {
       "repeat": "⚡ 繰り返す · {{name}} · {{session}}回目",

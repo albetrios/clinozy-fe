@@ -37,6 +37,7 @@ import {
 import { usePatientDrawerView } from './patient-drawer-view.ts';
 import {
   emptyPatientForm,
+  isPatientFormChanged,
   PATIENT_QUICK_FILLS,
   type PatientDrawerPrefill,
   patientFormName,
@@ -117,8 +118,8 @@ const PATIENT_TONE = 'sage';
 
 const K = PATIENT_DRAWER_KEYS;
 
-/** Seventeen fields, chip groups and an upload among them: the everyday 680px. */
-const CONTENT_PROFILE = { fieldCount: 17, hasHeavyField: true } as const;
+/** Eighteen fields, chip groups and an upload among them: the everyday 680px. */
+const CONTENT_PROFILE = { fieldCount: 18, hasHeavyField: true } as const;
 
 /** What an opening starts from: the URL's or the picker's prefill, never after "add another". */
 function sessionPrefill(
@@ -189,6 +190,31 @@ function useDrawerAccess(editing: boolean) {
       access.can('patients', 'edit') &&
       access.canCode('patient:clinical_record:read'),
   };
+}
+
+/** What a member needs one of to see a patient's allergies (clinozy-be D83 (3)). */
+const ALLERGY_READ_CODES = [
+  'patient:clinical_record:read',
+  'patient:update',
+  'patient_prescription:read',
+];
+
+/**
+ * The Allergies field, or null for a member who may not see them — an edit's read says so, a new
+ * patient goes by the member's codes. "No known allergies" is off where the read did not carry it.
+ */
+function useAllergiesField(
+  record: PatientRecord | null,
+): { canMarkNone: boolean } | null {
+  const access = useAppAccess();
+  if (record) {
+    return record.allergies === null
+      ? null
+      : { canMarkNone: record.hasNoKnownAllergies !== null };
+  }
+  return ALLERGY_READ_CODES.some((code) => access.canCode(code))
+    ? { canMarkNone: true }
+    : null;
 }
 
 /**
@@ -384,11 +410,12 @@ function PatientDrawerSession(props: SessionProps) {
     read: readPatient,
   });
   const values = useFormValues(form);
-  const { isDirty } = useFormState({ control: form.control });
+  const { defaultValues } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>('contact');
   const [photos, setPhotos] = useState<PickedFile[]>([]);
   const [deleting, setDeleting] = useState(false);
 
+  const allergiesField = useAllergiesField(record);
   const startingBranchId = defaultBranchId(openBranches, preferences.branchFilter);
   const homeBranchId = values.homeBranchId ?? startingBranchId;
   const view = usePatientDrawerView({
@@ -396,6 +423,7 @@ function PatientDrawerSession(props: SessionProps) {
     today,
     branches: openBranches,
     homeBranchId,
+    showsAllergies: allergiesField !== null,
   });
   const input = (from: PatientFormValues) =>
     patientInputOf(from, { defaultBranchId: startingBranchId });
@@ -475,6 +503,7 @@ function PatientDrawerSession(props: SessionProps) {
           photos={photos}
           onPhotosChange={setPhotos}
           canFilePhotos={canFilePhotos}
+          allergiesField={allergiesField}
         />
       ),
     },
@@ -505,7 +534,7 @@ function PatientDrawerSession(props: SessionProps) {
         saveAndAddLabel={t(K.save.createAnother)}
         onSaveAndAdd={chrome.create ? () => void save(true) : undefined}
         onDelete={canDelete ? () => setDeleting(true) : undefined}
-        dirty={isDirty || photos.length > 0}
+        dirty={isPatientFormChanged(values, defaultValues) || photos.length > 0}
         testId={chrome.testId}
       />
       <DrawerDeleteConfirm

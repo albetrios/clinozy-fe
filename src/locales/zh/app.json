@@ -316,6 +316,8 @@
       "ageYears": "年龄（岁）",
       "agePlaceholder": "例如 34",
       "ageHint": "约 · 每年自动增长",
+      "ageFromDate": "根据出生日期计算 · 不改年龄，出生日期就不变",
+      "ageStays": "选择日期之前，年龄 {{age}} 保持不变",
       "types": "患者类型",
       "typesHint": "可多选",
       "status": "状态",
@@ -1715,6 +1717,25 @@
     "inStock": "库存 {{stock}}",
     "expired_other": "{{stock}} 已过期",
     "packEquivalent": "= {{packs}}"
+  },
+  "allergies": {
+    "label": "过敏",
+    "placeholder": "例如：青霉素",
+    "add": "添加",
+    "remove": "移除 {{name}}",
+    "noneKnown": "无已知过敏",
+    "notAsked": "尚未询问",
+    "removeFirst": "要选择此项，请先移除过敏记录",
+    "changed": "其他人刚刚更改了此患者的信息。请查看列表后重试。",
+    "problems": {
+      "tooLong": "每项过敏最多 {{max}} 个字符",
+      "tooMany": "最多 {{max}} 项过敏"
+    },
+    "said": {
+      "added": "已添加 {{names}}",
+      "removed": "已移除 {{name}}",
+      "already": "列表中已有此项"
+    }
   },
   "settingsNotes": {
     "apiKeyNameTooLong": "请不要超过 {{max}} 个字符。",

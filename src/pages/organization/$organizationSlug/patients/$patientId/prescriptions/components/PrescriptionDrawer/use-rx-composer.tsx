@@ -3,6 +3,7 @@ import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { isolateValues } from '@/lib/bidi-isolate.ts';
+import type { PatientRecord } from '@/shared/api/app/patients-contracts.ts';
 import type {
   PrescriptionRecord,
   RxCatalog,
@@ -12,20 +13,23 @@ import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useViewportWidth } from '@/shared/hooks/useViewportWidth/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
+import { type RxAllergyMatch, rxAllergyMatches } from '../../../shared/rx-allergy.ts';
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
-import { type RxAllergyMatch, rxAllergyMatches } from './rx-allergy.ts';
 import { RxAllergyBand } from './rx-allergy-band.tsx';
 import { rxComposerColumns } from './rx-composer-columns.ts';
 import {
   emptyRxLine,
+  missingRxLines,
+  namedRxLines,
   type RxFormLine,
   type RxFormValues,
-  withRxLine,
 } from './rx-form.ts';
 import type { RxPadRefs, RxPadState } from './rx-medicines-field.tsx';
 import { RxRowAllergy } from './rx-row-allergy.tsx';
 import { RxSidekick } from './rx-sidekick.tsx';
 import { previousRxOf, rxChangesSince } from './rx-since-last.ts';
+import { useRxAddLines } from './use-rx-add-lines.ts';
+import { useRxAllergies } from './use-rx-allergies.ts';
 import { useRxLabels } from './use-rx-labels.ts';
 
 /** The drawer's composer: the Pad, the sidekick, the band, the row warnings and the save. */
@@ -40,6 +44,12 @@ export interface RxComposer {
   /** The quick line takes the focus on open. */
   focusesLine: boolean;
   matches: RxAllergyMatch[];
+  /** The patient's saved allergies, as the Pad reads them; null when hidden. */
+  allergies: readonly string[] | null;
+  /** An allergy typed or on its way in the sidekick: closing the drawer would lose it. */
+  hasUnsavedAllergy: boolean;
+  /** The save waits for the allergy still typed, or for the allergies' last read. */
+  isCheckingAllergies: boolean;
   /** The allergy band under the header; undefined without allergies on file. */
   band: ReactNode | undefined;
   /** The sidekick column from `xl`. */
@@ -50,7 +60,15 @@ export interface RxComposer {
   card: ReactNode;
   /** The allergy warning under a matching row (change-prescription-writing D7). */
   rowFooter: (row: ItemsRowContext<RxFormValues, 'items'>) => ReactNode;
-  /** The save — held, and pointed at the row, while a warning is not yet answered (D7). */
+  /**
+   * Quick fill's "Repeat last Rx" and kits: adds the medicines not written yet after the typed
+   * lines, and the advice when none is typed — and says what it added.
+   */
+  fill: (from: { lines: readonly RxFormLine[]; advice?: string | null }) => void;
+  /**
+   * The save — an allergy still typed is saved first (bug 69), else the allergies are read again
+   * (PF24) — held, and pointed at the row, while a warning is not yet answered (D7).
+   */
   save: (sell: boolean) => void;
   /** The drawer's Esc: an open Pad holding the focus closes first. */
   onEscapeKeyDown: (event: KeyboardEvent) => void;
@@ -59,8 +77,17 @@ export interface RxComposer {
 /** A Keep is remembered by the medicine's name: a changed medicine is warned again. */
 const keepKey = (name: string) => name.trim().toLowerCase();
 
+/** The allergies each medicine was kept despite, by {@link keepKey}. */
+type KeptMedicines = ReadonlyMap<string, readonly string[]>;
+
+/** Kept knowingly despite every allergy it matches — one written since warns again (bug 69). */
+const isKept = (kept: KeptMedicines, match: RxAllergyMatch) => {
+  const known = kept.get(keepKey(match.medicineName));
+  return known !== undefined && match.allergies.every((name) => known.includes(name));
+};
+
 /**
- * The allergy answers (D7): Keep per medicine name, Remove drops the line, and
+ * The allergy answers (D7): Keep per medicine and the allergies it matched, Remove drops the line, and
  * a held save that brings the first unanswered warning into view — its focus
  * asked for once, so a warning added later never takes it unasked.
  */
@@ -75,18 +102,18 @@ function useRxAllergyAnswers({
   writable: boolean;
   quickLineRef: RefObject<HTMLInputElement | null>;
 }) {
-  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  const [kept, setKept] = useState<KeptMedicines>(() => new Map());
   // A held save rings the first unanswered warning from then on, and asks for the focus once.
   const [held, setHeld] = useState(false);
   const [focusPending, setFocusPending] = useState(false);
-  const unanswered = writable
-    ? matches.filter((match) => !kept.has(keepKey(match.medicineName)))
-    : [];
-  const keep = (name: string, next: boolean) =>
+  const unansweredOf = (among: readonly RxAllergyMatch[]) =>
+    writable ? among.filter((match) => !isKept(kept, match)) : [];
+  const unanswered = unansweredOf(matches);
+  const keep = ({ medicineName, allergies }: RxAllergyMatch, next: boolean) =>
     setKept((current) => {
-      const updated = new Set(current);
-      if (next) updated.add(keepKey(name));
-      else updated.delete(keepKey(name));
+      const updated = new Map(current);
+      if (next) updated.set(keepKey(medicineName), allergies);
+      else updated.delete(keepKey(medicineName));
       return updated;
     });
   const remove = (index: number) => {
@@ -103,18 +130,18 @@ function useRxAllergyAnswers({
     return (
       <RxRowAllergy
         match={match}
-        kept={kept.has(keepKey(match.medicineName))}
+        kept={isKept(kept, match)}
         readOnly={!writable}
         emphasized={held && first}
         focusNow={focusPending && first}
         onFocused={() => setFocusPending(false)}
-        onKeep={(next) => keep(match.medicineName, next)}
+        onKeep={(next) => keep(match, next)}
         onRemove={() => remove(match.index)}
       />
     );
   };
   return {
-    unanswered,
+    unansweredOf,
     rowFooter,
     hold: () => {
       setHeld(true);
@@ -139,8 +166,9 @@ export function useRxComposer({
   record,
   history,
   catalog,
-  allergies,
+  patient,
   writable,
+  editsAllergies,
   focusLine,
   openMedicines,
   save,
@@ -153,9 +181,12 @@ export function useRxComposer({
   /** The patient's prescriptions, newest first. */
   history: readonly PrescriptionRecord[];
   catalog: RxCatalog | undefined;
-  allergies: readonly string[] | null;
+  /** The patient as the file reads them: their allergies are the guard's, and written here. */
+  patient: PatientRecord;
   /** The drawer saves (a new one, or a draft an approver changes). */
   writable: boolean;
+  /** The member may edit the patient (`patient:update`). */
+  editsAllergies: boolean;
   /** The quick line takes the focus on open — a new prescription opening on Medicines. */
   focusLine: boolean;
   /** Opens the Medicines step — a held save shows its warning there. */
@@ -171,43 +202,77 @@ export function useRxComposer({
   const desktop = useViewportTier() === 'desktop';
   const columns = rxComposerColumns(useViewportWidth());
 
-  const matches = rxAllergyMatches(items, catalog?.medicines ?? [], allergies);
+  const patientAllergies = useRxAllergies(patient);
+  const { allergies } = patientAllergies;
+  const matchesOf = (lines: readonly RxFormLine[], list: readonly string[] | null) =>
+    rxAllergyMatches(lines, catalog?.medicines ?? [], list);
+  const matches = matchesOf(items, allergies);
   const changes = rxChangesSince(items, previousRxOf(history, record), labels.dayWords);
   const answers = useRxAllergyAnswers({ form, matches, writable, quickLineRef });
 
-  const addLines = (lines: readonly RxFormLine[]) => {
-    if (lines.length === 0) return;
-    form.setValue(
-      'items',
-      lines.reduce((current, line) => withRxLine(current, line), form.getValues('items')),
-      { shouldDirty: true },
-    );
-  };
+  const { addLines } = useRxAddLines(form);
   const onContinue = (line: RxFormLine) => {
-    addLines([line]);
+    if (addLines([line]).length === 0) return;
     notify.success(
       t(RX_KEYS.sidekick.continued, isolateValues({ name: line.medicineName })),
     );
   };
-  const onAddEarlier = (lines: readonly RxFormLine[]) => {
-    addLines(lines);
-    const [only] = lines;
+  const addAndSay = (lines: readonly RxFormLine[]) => {
+    const added = addLines(lines);
+    const [only] = added;
+    if (!only) return;
     notify.success(
-      lines.length === 1 && only
+      added.length === 1
         ? t(RX_KEYS.quick.added, isolateValues({ name: only.medicineName }))
-        : t(RX_KEYS.pad.added, { count: lines.length }),
+        : t(RX_KEYS.pad.added, { count: added.length }),
     );
   };
+  const fill: RxComposer['fill'] = ({ lines, advice }) => {
+    const missing = missingRxLines(form.getValues('items'), lines);
+    const fillsAdvice = Boolean(advice?.trim()) && form.getValues('advice').trim() === '';
+    if (fillsAdvice) form.setValue('advice', advice ?? '', { shouldDirty: true });
+    if (missing.length > 0) addAndSay(missing);
+    else if (fillsAdvice) notify.success(t(RX_KEYS.quickFill.adviceAdded));
+    else notify.info(t(RX_KEYS.quickFill.nothingNew));
+  };
+  /**
+   * A warning not yet answered holds the save (D7): no dialog — the row's own warning. So does a
+   * store still being read, whose compositions could name an allergy (PF22).
+   */
+  const saveUnlessHeld = (sell: boolean, list: readonly string[] | null) => {
+    if (!catalog && list?.length) {
+      notify.info(t(RX_KEYS.rowAllergy.reading));
+      return;
+    }
+    const [first] = answers.unansweredOf(matchesOf(form.getValues('items'), list));
+    if (!first) {
+      save(sell);
+      return;
+    }
+    openMedicines();
+    answers.hold();
+    notify.warning(
+      t(RX_KEYS.rowAllergy.held, isolateValues({ medicine: first.medicineName })),
+      { id: 'rx-allergy-held' },
+    );
+  };
+  /** Whether a newer list could still hold this save: medicines to check, and nothing holds it yet. */
+  const asksAgain = () =>
+    allergies !== null &&
+    namedRxLines(form.getValues('items')).length > 0 &&
+    (catalog !== undefined || allergies.length === 0) &&
+    answers.unansweredOf(matches).length === 0;
   const sidekick = (layout: 'column' | 'card') => (
     <RxSidekick
-      allergies={allergies}
+      allergies={patientAllergies}
+      editsAllergies={editsAllergies && writable}
       matches={matches}
       changes={changes}
       earlier={history.filter((prescription) => prescription.id !== record?.id)}
       lines={items}
       readOnly={!writable}
       onContinue={onContinue}
-      onAddEarlier={onAddEarlier}
+      onAddEarlier={addAndSay}
       layout={layout}
     />
   );
@@ -219,6 +284,9 @@ export function useRxComposer({
     initialFocusRef: focusLine && writable ? quickLineRef : undefined,
     focusesLine: focusLine && writable,
     matches,
+    allergies,
+    hasUnsavedAllergy: patientAllergies.isUnsaved,
+    isCheckingAllergies: patientAllergies.isBusy,
     band:
       allergies && allergies.length > 0 ? (
         <RxAllergyBand allergies={allergies} matches={matches} />
@@ -227,19 +295,18 @@ export function useRxComposer({
     panelWidth: desktop ? columns.panel : undefined,
     card: desktop ? null : sidekick('card'),
     rowFooter: answers.rowFooter,
+    fill,
     save: (sell) => {
-      const [first] = answers.unanswered;
-      if (!first) {
-        save(sell);
-        return;
+      if (patientAllergies.isBusy) return;
+      if (patientAllergies.isUnsaved) {
+        void patientAllergies.saveTyped().then((list) => {
+          if (list) saveUnlessHeld(sell, list);
+        });
+      } else if (asksAgain()) {
+        void patientAllergies.readAgain().then((list) => saveUnlessHeld(sell, list));
+      } else {
+        saveUnlessHeld(sell, allergies);
       }
-      // A warning not yet answered holds the save (D7): no dialog — the row's own warning.
-      openMedicines();
-      answers.hold();
-      notify.warning(
-        t(RX_KEYS.rowAllergy.held, isolateValues({ medicine: first.medicineName })),
-        { id: 'rx-allergy-held' },
-      );
     },
     onEscapeKeyDown: (event) => {
       if (padOpen && panelRef.current?.contains(document.activeElement)) {

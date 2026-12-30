@@ -7,6 +7,7 @@ import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
 import { contactQueryKeys, findContactsByPhone } from '@/shared/api/app/contacts-api.ts';
 import { leadQueryKeys } from '@/shared/api/app/leads-api.ts';
 import { MEDICAL_ROOM_QUERY_KEY } from '@/shared/api/app/medicines-api.ts';
+import type { PatientAllergies } from '@/shared/api/app/patient-allergies.ts';
 import type { SentPersonChange } from '@/shared/api/app/patient-person.ts';
 import {
   createPatient,
@@ -16,6 +17,7 @@ import {
   patientQueryKeys,
   restorePatient,
   updatePatient,
+  updatePatientAllergies,
 } from '@/shared/api/app/patients-api.ts';
 import type {
   PatientFields,
@@ -142,6 +144,21 @@ export function useCreatePatient(
   });
 }
 
+/** Run a write whose failure refreshes every patient read too: a part of it may be in. */
+function useRefreshOnFailure() {
+  const queryClient = useQueryClient();
+  return async <TData>(write: () => Promise<TData>): Promise<TData> => {
+    try {
+      return await write();
+    } catch (error) {
+      for (const queryKey of PATIENT_WRITE_KEYS) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+      throw error;
+    }
+  };
+}
+
 /** What a patient save sends: the record as read and the drawer's fields. */
 export interface PatientUpdateVars {
   record: PatientRecord;
@@ -157,22 +174,45 @@ export interface PatientUpdateVars {
 export function useUpdatePatient(
   options: CrudMutationOptions<PatientRecord, PatientUpdateVars> = {},
 ) {
-  const queryClient = useQueryClient();
+  const refreshing = useRefreshOnFailure();
   const withSent = useSentSoFar<PatientFields>();
   return useAppMutation<PatientRecord, PatientUpdateVars>({
-    mutationFn: async (vars, action) => {
+    mutationFn: (vars, action) => {
       const { id, updatedAt, contactUpdatedAt } = vars.record;
-      try {
-        return await withSent(`${id}|${updatedAt}|${contactUpdatedAt}`, (sent) =>
+      return refreshing(() =>
+        withSent(`${id}|${updatedAt}|${contactUpdatedAt}`, (sent) =>
           updatePatient({ ...vars, ...action, sent }),
-        );
-      } catch (error) {
-        for (const queryKey of PATIENT_WRITE_KEYS) {
-          void queryClient.invalidateQueries({ queryKey });
-        }
-        throw error;
-      }
+        ),
+      );
     },
+    invalidateKeys: PATIENT_WRITE_KEYS,
+    ...options,
+  });
+}
+
+/** What an allergies save sends: the record as read, and the allergies as they should be. */
+export interface PatientAllergiesVars {
+  record: PatientRecord;
+  allergies: PatientAllergies;
+}
+
+/**
+ * Save a patient's allergies alone — the Rx check panel's add and remove. Not optimistic: a warning
+ * must not come or go before the server holds it. Refused when someone saved the file meanwhile
+ * (`409 record_changed`), our own cut save excepted; a failed save refreshes the reads too.
+ */
+export function useUpdatePatientAllergies(
+  options: CrudMutationOptions<PatientRecord, PatientAllergiesVars> = {},
+) {
+  const refreshing = useRefreshOnFailure();
+  const withSent = useSentSoFar<PatientAllergies>();
+  return useAppMutation<PatientRecord, PatientAllergiesVars>({
+    mutationFn: (vars, action) =>
+      refreshing(() =>
+        withSent(`${vars.record.id}|${vars.record.updatedAt}`, (sent) =>
+          updatePatientAllergies({ ...vars, ...action, sent }),
+        ),
+      ),
     invalidateKeys: PATIENT_WRITE_KEYS,
     ...options,
   });

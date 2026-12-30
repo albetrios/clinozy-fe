@@ -11,6 +11,7 @@ vi.mock('@/shared/api/app/patients-api.ts', async (importOriginal) => ({
   updatePatient: vi.fn(),
   deletePatient: vi.fn(),
   restorePatient: vi.fn(),
+  updatePatientAllergies: vi.fn(),
 }));
 vi.mock('@/shared/api/app/contacts-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -22,6 +23,7 @@ vi.mock('@/shared/notify/index.ts', () => ({
 import { appointmentQueryKeys } from '@/shared/api/app/appointments-api.ts';
 import { contactQueryKeys, findContactsByPhone } from '@/shared/api/app/contacts-api.ts';
 import { MEDICAL_ROOM_QUERY_KEY } from '@/shared/api/app/medicines-api.ts';
+import type { PatientAllergies } from '@/shared/api/app/patient-allergies.ts';
 import {
   createPatient,
   deletePatient,
@@ -30,6 +32,7 @@ import {
   patientQueryKeys,
   restorePatient,
   updatePatient,
+  updatePatientAllergies,
 } from '@/shared/api/app/patients-api.ts';
 import type { PatientFields } from '@/shared/api/app/patients-contracts.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -50,6 +53,7 @@ import {
   usePeopleByPhone,
   useRestorePatient,
   useUpdatePatient,
+  useUpdatePatientAllergies,
 } from './usePatients.ts';
 
 const FIELDS: PatientFields = {
@@ -207,6 +211,36 @@ describe('writes', () => {
       sent: [],
       idempotencyKey: expect.any(String),
     });
+  });
+
+  it('saves the allergies alone, a retry knowing what the lost try sent (bug 69)', async () => {
+    const record = patientRecord();
+    const allergies: PatientAllergies = { state: 'listed', items: ['Latex'] };
+    const keys: string[] = [];
+    vi.mocked(updatePatientAllergies)
+      .mockImplementationOnce(async ({ allergies: typed, sent, idempotencyKey }) => {
+        expect(sent).toEqual([]);
+        keys.push(idempotencyKey);
+        sent?.push(typed);
+        throw new Error('offline');
+      })
+      .mockImplementationOnce(async ({ sent, idempotencyKey }) => {
+        expect(sent).toEqual([allergies]);
+        keys.push(idempotencyKey);
+        return record;
+      });
+    const { result } = renderHook(
+      () => useUpdatePatientAllergies({ notifyOnError: false }),
+      { wrapper },
+    );
+    await act(() =>
+      expect(result.current.mutateAsync({ record, allergies })).rejects.toThrow(
+        'offline',
+      ),
+    );
+    await act(() => result.current.mutateAsync({ record, allergies }));
+    expect(updatePatientAllergies).toHaveBeenCalledTimes(2);
+    expect(keys[1]).toBe(keys[0]);
   });
 
   it('takes a deleted patient out of every list at once, and puts them back with restore', async () => {

@@ -25,6 +25,11 @@ import {
   PATIENT_TYPE_TONES,
 } from '@/shared/app/app-tones.ts';
 import {
+  ALLERGIES_KEYS,
+  ALLERGIES_NS,
+  AllergiesInput,
+} from '@/shared/components/AllergiesInput/index.ts';
+import {
   DrawerChips,
   DrawerField,
   DrawerFieldGrid,
@@ -46,11 +51,15 @@ import { TimePicker } from '@/shared/components/Picker/TimePicker/index.ts';
 
 import { PATIENT_DRAWER_KEYS, PATIENT_DRAWER_NS } from './patient-drawer.constants.ts';
 import {
+  birthModeSwitch,
   FOLLOW_UP_HOUR,
   followUpPresets,
+  isInvalidPatientAge,
   PATIENT_BIRTH_MODES,
   PATIENT_FORM_LIMITS,
   type PatientFormValues,
+  pickedBirthDate,
+  standingBirthDate,
 } from './patient-form.ts';
 import { PatientPhotosField } from './PatientDrawerParts.tsx';
 
@@ -255,7 +264,10 @@ export function PatientContactFields({
   );
 }
 
-/** The Birth date field's hint: "Age 28" under a picked date, the typed age's note in Age mode. */
+/**
+ * The Birth date field's hint: "Age 28" under a picked date, or that a typed age stays until one is
+ * picked; in Age mode where the age comes from — the birth date, or the desk ("approx.").
+ */
 function birthHintOf({
   values,
   today,
@@ -265,8 +277,13 @@ function birthHintOf({
   today: string;
   t: TFunction;
 }): string | undefined {
-  if (values.birthMode === 'age') return t(K.ageHint);
-  if (!values.dateOfBirth) return undefined;
+  if (values.birthMode === 'age') {
+    return t(standingBirthDate(values) === null ? K.ageHint : K.ageFromDate);
+  }
+  if (!values.dateOfBirth) {
+    const age = values.age.trim();
+    return age && !isInvalidPatientAge(values) ? t(K.ageStays, { age }) : undefined;
+  }
   return t(K.age, { age: civilYearsBetween(values.dateOfBirth, today) });
 }
 
@@ -286,6 +303,12 @@ function PatientBirthField({
   const birth = field('dateOfBirth');
   const age = field('age');
   const byAge = values.birthMode === 'age';
+  const fill = (next: Partial<PatientFormValues>) => {
+    for (const [name, value] of Object.entries(next)) {
+      form.setValue(name as keyof PatientFormValues, value, { shouldDirty: true });
+    }
+    form.clearErrors(['dateOfBirth', 'age']);
+  };
   return (
     <DrawerField
       span="third"
@@ -295,21 +318,17 @@ function PatientBirthField({
       error={byAge ? age.error : birth.error}
     >
       <div className="flex flex-col gap-2">
-        <Controller
-          control={form.control}
-          name="birthMode"
-          render={({ field: control }) => (
-            <DrawerChips
-              label={t(K.birthMode)}
-              options={PATIENT_BIRTH_MODES.map((mode) => ({
-                value: mode,
-                label: t(K.birthModes[mode]),
-              }))}
-              value={control.value}
-              onChange={(mode) => control.onChange(mode ?? 'date')}
-              testId={`${testId}-birth-mode`}
-            />
-          )}
+        <DrawerChips
+          label={t(K.birthMode)}
+          options={PATIENT_BIRTH_MODES.map((mode) => ({
+            value: mode,
+            label: t(K.birthModes[mode]),
+          }))}
+          value={values.birthMode}
+          onChange={(mode) => {
+            if (mode) fill(birthModeSwitch(form.getValues(), mode));
+          }}
+          testId={`${testId}-birth-mode`}
         />
         {byAge ? (
           <DrawerInput
@@ -329,7 +348,7 @@ function PatientBirthField({
               <CalendarPicker
                 {...birth.control}
                 value={control.value}
-                onChange={control.onChange}
+                onChange={(date) => fill(pickedBirthDate(date, today))}
                 label={t(K.birthDate)}
                 max={today}
                 today={today}
@@ -339,6 +358,34 @@ function PatientBirthField({
           />
         )}
       </div>
+    </DrawerField>
+  );
+}
+
+/** The Allergies field: the shared input on the form, the typed text kept in it too. */
+function PatientAllergiesField({
+  form,
+  values,
+  idPrefix,
+  testId,
+  canMarkNone,
+}: Omit<PatientFieldsProps, 'readOnly'> & { canMarkNone: boolean }) {
+  const { t } = useTranslation(ALLERGIES_NS);
+  const { id, error } = useDrawerFieldIds(form, idPrefix)('allergies');
+  return (
+    <DrawerField label={t(ALLERGIES_KEYS.label)} htmlFor={id}>
+      <AllergiesInput
+        id={id}
+        value={{ allergies: values.allergies, draft: values.allergyDraft }}
+        onChange={({ allergies, draft }) => {
+          form.setValue('allergies', allergies, { shouldDirty: true });
+          form.setValue('allergyDraft', draft, { shouldDirty: true });
+          form.clearErrors('allergies');
+        }}
+        canMarkNone={canMarkNone}
+        error={error}
+        testId={`${testId}-allergies`}
+      />
     </DrawerField>
   );
 }
@@ -409,7 +456,7 @@ function FollowUpField({
 
 /**
  * Step 2, "Clinic, referral & follow-up" (KICKOFF §6.5): Clinic — Patient
- * type, Status, Conversion; Referral & follow-up — Referred by, Referrer type,
+ * type, Status, Conversion, Allergies (bug 69); Referral & follow-up — Referred by, Referrer type,
  * Follow-up, Notes, then Consent and First photos (Q-P2).
  */
 export function PatientClinicFields({
@@ -422,12 +469,15 @@ export function PatientClinicFields({
   photos,
   onPhotosChange,
   canFilePhotos,
+  allergiesField,
 }: PatientFieldsProps & {
   today: string;
   photos: readonly PickedFile[];
   onPhotosChange: (files: PickedFile[]) => void;
   /** Offer First photos: a new patient, by a member who may file them. */
   canFilePhotos: boolean;
+  /** The Allergies field; null for a member who may not see them. */
+  allergiesField: { canMarkNone: boolean } | null;
 }) {
   const { t } = useTranslation(PATIENT_DRAWER_NS);
   const { t: tApp } = useTranslation(APP_NS);
@@ -501,6 +551,15 @@ export function PatientClinicFields({
             )}
           />
         </DrawerField>
+        {allergiesField ? (
+          <PatientAllergiesField
+            form={form}
+            values={values}
+            idPrefix={idPrefix}
+            testId={testId}
+            {...allergiesField}
+          />
+        ) : null}
       </DrawerFieldGrid>
 
       <DrawerFieldGrid title={t(PATIENT_DRAWER_KEYS.groups.referral)}>

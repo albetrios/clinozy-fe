@@ -318,6 +318,8 @@
       "ageYears": "Idade (anos)",
       "agePlaceholder": "ex. 34",
       "ageHint": "aprox. · aumenta a cada ano",
+      "ageFromDate": "Pela data de nascimento · ela fica se você não mudar a idade",
+      "ageStays": "A idade {{age}} fica até você escolher uma data",
       "types": "Tipo de paciente",
       "typesHint": "escolha quantos quiser",
       "status": "Status",
@@ -1765,6 +1767,25 @@
     "expired_many": "{{stock}} vencidos",
     "expired_other": "{{stock}} vencidos",
     "packEquivalent": "= {{packs}}"
+  },
+  "allergies": {
+    "label": "Alergias",
+    "placeholder": "ex.: penicilina",
+    "add": "Adicionar",
+    "remove": "Remover {{name}}",
+    "noneKnown": "Nenhuma alergia conhecida",
+    "notAsked": "Ainda não perguntado",
+    "removeFirst": "Para escolher isto, remova primeiro as alergias",
+    "changed": "Outra pessoa alterou este paciente nesse meio-tempo. Confira a lista e tente novamente.",
+    "problems": {
+      "tooLong": "Use no máximo {{max}} caracteres por alergia",
+      "tooMany": "No máximo {{max}} alergias"
+    },
+    "said": {
+      "added": "{{names}}: adicionado",
+      "removed": "{{name}}: removido",
+      "already": "Isso já está na lista"
+    }
   },
   "settingsNotes": {
     "apiKeyNameTooLong": "Use no máximo {{max}} caracteres.",

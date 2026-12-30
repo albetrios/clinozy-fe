@@ -316,6 +316,8 @@
       "ageYears": "年齢（歳）",
       "agePlaceholder": "例：34",
       "ageHint": "推定 · 毎年増えます",
+      "ageFromDate": "生年月日から計算 · 年齢を変えなければ生年月日はそのままです",
+      "ageStays": "日付を選ぶまで年齢{{age}}歳のままです",
       "types": "患者の種別",
       "typesHint": "複数選択可",
       "status": "ステータス",
@@ -1715,6 +1717,25 @@
     "inStock": "在庫 {{stock}}",
     "expired_other": "{{stock}} 期限切れ",
     "packEquivalent": "= {{packs}}"
+  },
+  "allergies": {
+    "label": "アレルギー",
+    "placeholder": "例：ペニシリン",
+    "add": "追加",
+    "remove": "{{name}}を削除",
+    "noneKnown": "既知のアレルギーなし",
+    "notAsked": "まだ確認していません",
+    "removeFirst": "これを選ぶには、先にアレルギーを削除してください",
+    "changed": "その間に他の人がこの患者の情報を変更しました。リストを確認して、もう一度お試しください。",
+    "problems": {
+      "tooLong": "アレルギーは1件{{max}}文字以内で入力してください",
+      "tooMany": "アレルギーは{{max}}件までです"
+    },
+    "said": {
+      "added": "{{names}}を追加しました",
+      "removed": "{{name}}を削除しました",
+      "already": "すでにリストにあります"
+    }
   },
   "settingsNotes": {
     "apiKeyNameTooLong": "{{max}}文字以内で入力してください。",

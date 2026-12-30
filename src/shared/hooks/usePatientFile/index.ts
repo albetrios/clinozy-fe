@@ -1,1 +1,1 @@
-export { usePatientFile } from './usePatientFile.ts';
+export { useLoadPatientFile, usePatientFile } from './usePatientFile.ts';

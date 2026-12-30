@@ -164,6 +164,13 @@ export const ERRORS_KEYS = {
       storageRejected: 'frontend.upload.storageRejected',
       notConfirmed: 'frontend.upload.notConfirmed',
       invalidFileName: 'frontend.upload.invalidFileName',
+      contentMismatch: 'frontend.upload.contentMismatch',
+      empty: 'frontend.upload.empty',
+      nameEnding: 'frontend.upload.nameEnding',
+      recordChanged: 'frontend.upload.recordChanged',
+      tooLarge: 'frontend.upload.tooLarge',
+      tooManyWaiting: 'frontend.upload.tooManyWaiting',
+      typeNotAllowed: 'frontend.upload.typeNotAllowed',
     },
     viewAs: {
       readOnly: 'frontend.viewAs.readOnly',

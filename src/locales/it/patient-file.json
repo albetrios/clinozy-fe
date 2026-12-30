@@ -318,7 +318,9 @@
     "medicines_other": "{{count}} farmaci",
     "quickFill": {
       "print": "Stampa prescrizione",
-      "repeat": "Ripeti l’ultima prescrizione {{number}}"
+      "repeat": "Ripeti l’ultima prescrizione {{number}}",
+      "adviceAdded": "Note aggiunte",
+      "nothingNew": "Niente di nuovo da aggiungere: questi farmaci sono già in questa prescrizione"
     },
     "steps": {
       "prescription": "Prescrizione",
@@ -461,6 +463,12 @@
       "approved": "Approvata"
     },
     "approvedNote": "Approvata · una prescrizione approvata non può essere modificata",
+    "limit": {
+      "full": "Una prescrizione contiene al massimo {{max}} farmaci.",
+      "notAdded_one": "Una prescrizione contiene al massimo {{max}} farmaci. {{count}} non è stato aggiunto.",
+      "notAdded_many": "Una prescrizione contiene al massimo {{max}} farmaci. {{count}} non sono stati aggiunti.",
+      "notAdded_other": "Una prescrizione contiene al massimo {{max}} farmaci. {{count}} non sono stati aggiunti."
+    },
     "pad": {
       "toggle": "Blocco",
       "toggleHint": "Scrivi o incolla più farmaci insieme",
@@ -490,7 +498,6 @@
     "sidekick": {
       "label": "Controllo Rx",
       "allergies": "Allergie",
-      "noAllergies": "Nessuna allergia registrata",
       "matches": "{{medicine}} corrisponde a {{allergies}}",
       "since": "Dalla ricetta {{number}} · {{date}}",
       "first": "Prima ricetta di questo paziente",
@@ -507,6 +514,7 @@
       "reads": "Cosa legge il paziente",
       "readsEmpty": "I farmaci appaiono qui in parole semplici man mano che li aggiungi",
       "summary": {
+        "notAsked": "Allergie non ancora chieste",
         "allergy_one": "{{count}} corrispondenza con allergie",
         "allergy_many": "{{count}} corrispondenze con allergie",
         "allergy_other": "{{count}} corrispondenze con allergie",
@@ -552,7 +560,8 @@
       "removeLabel": "Rimuovi {{medicine}}",
       "kept": "Tenuto consapevolmente nonostante l’allergia a {{allergies}}",
       "undo": "Annulla",
-      "held": "{{medicine}} corrisponde a un’allergia: prima tienilo o rimuovilo"
+      "held": "{{medicine}} corrisponde a un’allergia: prima tienilo o rimuovilo",
+      "reading": "I farmaci sono ancora in caricamento per controllare le allergie. Riprova tra un momento."
     },
     "allDays": {
       "label": "Tutti i farmaci"
@@ -770,9 +779,9 @@
       "noName": "Dai un nome al referto",
       "saved": "Referto salvato",
       "uploaded": "Referto caricato",
-      "missing_one": "{{name}} · manca {{count}} file · Riprova nel riquadro dei caricamenti",
-      "missing_many": "{{name}} · mancano {{count}} di file · Riprova nel riquadro dei caricamenti",
-      "missing_other": "{{name}} · mancano {{count}} file · Riprova nel riquadro dei caricamenti",
+      "missing_one": "{{name}} · manca {{count}} file · Vedi il motivo nel riquadro dei caricamenti",
+      "missing_many": "{{name}} · mancano {{count}} di file · Vedi il motivo nel riquadro dei caricamenti",
+      "missing_other": "{{name}} · mancano {{count}} file · Vedi il motivo nel riquadro dei caricamenti",
       "files_one": "{{count}} file",
       "files_many": "{{count}} di file",
       "files_other": "{{count}} file"
@@ -928,6 +937,7 @@
     "noFeel": "Scegli come va ora",
     "saved": "Controllo salvato per {{name}}",
     "added": " · {{count}} aggiunti ai suggerimenti",
+    "held": " · {{count}} già nel piano",
     "callBack": " · attività di richiamata del medico creata",
     "updated": "Controllo aggiornato",
     "record": "Controllo",
@@ -1005,7 +1015,9 @@
       "count_many": "{{count}} prescrizioni",
       "count_other": "{{count}} prescrizioni",
       "empty": "Ancora nessuna prescrizione",
-      "copied": "Prescrizione copiata"
+      "copied": "Prescrizione copiata",
+      "copiedAllergy": "Ricetta copiata come bozza. {{medicine}} corrisponde all’allergia del paziente a {{allergies}}.",
+      "copiedUnchecked": "Ricetta copiata come bozza. Non è stato possibile confrontare i farmaci con le allergie del paziente."
     },
     "treatments": {
       "records": "trattamenti",
@@ -1203,7 +1215,9 @@
       "kit": "⚡ {{name}}",
       "write": "Scrivi prescrizione",
       "empty": "Con un tocco da un kit, o scrivine una",
-      "prescribed": "{{name}} prescritto"
+      "prescribed": "{{name}} prescritto",
+      "allergy": "{{name}} non è ancora salvato: {{medicine}} corrisponde all’allergia del paziente a {{allergies}}.",
+      "unchecked": "{{name}} non è ancora salvato: non è stato possibile confrontare i farmaci con le allergie del paziente."
     },
     "treatment": {
       "repeat": "⚡ Ripeti · {{name}} · seduta {{session}}",

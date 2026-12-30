@@ -8,6 +8,7 @@ import { ageBandQueryOf } from './app-list-filters.ts';
 import type { DeleteReason } from './app-schema.ts';
 import { appToday } from './app-time.ts';
 import { fetchContact, fetchContactsByIds } from './contacts-api.ts';
+import { allergyChangeOf, type PatientAllergies } from './patient-allergies.ts';
 import {
   holdsSentChange,
   type KnownPerson,
@@ -106,6 +107,27 @@ export async function fetchPatient(patientId: string): Promise<PatientRecord> {
   });
   const patient = patientWire.parse(response.data);
   return toPatientRecord(patient, await fetchContact(patient.contact_id));
+}
+
+/** A patient's allergies as the server holds them now, and the file's `updated_at` they go with. */
+export type PatientAllergiesRead = Pick<
+  PatientRecord,
+  'allergies' | 'hasNoKnownAllergies' | 'updatedAt'
+>;
+
+/** A patient's allergies alone, in one request — what a prescription's save checks last (PF24). */
+export async function fetchPatientAllergies(
+  patientId: string,
+): Promise<PatientAllergiesRead> {
+  const response = await api.get('/app/patients/{patient_id}', {
+    params: { patient_id: patientId },
+  });
+  const patient = patientWire.parse(response.data);
+  return {
+    allergies: patient.allergies,
+    hasNoKnownAllergies: patient.has_no_known_allergies ?? null,
+    updatedAt: patient.updated_at,
+  };
 }
 
 /**
@@ -207,6 +229,44 @@ export async function updatePatient({
       params: { patient_id: record.id },
       body: { ...file.change, expected_updated_at: file.expected },
       idempotencyKey: `${idempotencyKey}:patient:${file.expected}`,
+    });
+  }
+  return fetchPatient(record.id);
+}
+
+/**
+ * A patient's allergies alone (the Rx check panel), over the file as read: `409 record_changed` when
+ * a colleague saved it since. After a try that failed, the patient is read again first: allergies
+ * that try did save are not sent twice, nor taken for a colleague's.
+ */
+export async function updatePatientAllergies({
+  record,
+  allergies,
+  sent = [],
+  idempotencyKey,
+}: {
+  record: PatientRecord;
+  allergies: PatientAllergies;
+  /** What this save has sent so far, its failed tries too; added to. */
+  sent?: PatientAllergies[];
+  idempotencyKey: string;
+}): Promise<PatientRecord> {
+  const current = sent.length > 0 ? await fetchPatient(record.id) : record;
+  const isOwn =
+    current.updatedAt !== record.updatedAt &&
+    sent.some(
+      (earlier) =>
+        allergyChangeOf(record, earlier) !== null &&
+        allergyChangeOf(current, earlier) === null,
+    );
+  const from = isOwn ? current : record;
+  const change = allergyChangeOf(from, allergies);
+  sent.push(allergies);
+  if (change) {
+    await api.patch('/app/patients/{patient_id}', {
+      params: { patient_id: record.id },
+      body: { ...change, expected_updated_at: from.updatedAt },
+      idempotencyKey: `${idempotencyKey}:allergies:${from.updatedAt}`,
     });
   }
   return fetchPatient(record.id);

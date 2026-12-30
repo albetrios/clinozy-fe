@@ -53,6 +53,8 @@
     "age": "年龄：",
     "years_other": "{{count}} 岁",
     "details": "处方详情",
+    "draft": "草稿",
+    "draftNote": "尚未经医生批准",
     "date": "日期：",
     "number": "处方号：",
     "doctor": "医生：",

@@ -54,6 +54,8 @@
     "years_one": "{{count}} Jahr",
     "years_other": "{{count}} Jahre",
     "details": "Rezeptdetails",
+    "draft": "ENTWURF",
+    "draftNote": "Noch nicht von einem Arzt freigegeben",
     "date": "Datum:",
     "number": "Rezept-Nr.:",
     "doctor": "Arzt:",

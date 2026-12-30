@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { isolateValues } from '@/lib/bidi-isolate.ts';
 import { TriangleAlert } from '@/shared/icons/index.ts';
 
+import type { RxAllergyMatch } from '../../../shared/rx-allergy.ts';
 import { RX_KEYS, RX_NS, RX_TEST_IDS } from '../../prescriptions.constants.ts';
-import type { RxAllergyMatch } from './rx-allergy.ts';
 
 const K = RX_KEYS;
 

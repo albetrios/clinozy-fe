@@ -75,7 +75,7 @@ activity. The
   session used and the Rx's follow-up when there was one) — the booking's own routes — then five
   open step cards, the first unfinished one current: **Check-in & safety** (three ticking checks,
   each a `safety_check` clinical note at the visit; optimistic, an untick deletes the note with
-  reason `not_needed`), **Prescription** (the member's one-tap kits saving an Rx at the visit,
+  reason `not_needed`), **Prescription** (the member's one-tap kits saving an Rx at the visit — one that matches an allergy, or cannot be checked, opens New prescription instead —
   approved for an approver — Q19 — and "Write prescription") and **Treatment** ("⚡ Repeat" the
   last session, on its package while it has a session left, else on another active purchase of the
   same offering — a renewed package, a treatment paid ahead — the one that ends first

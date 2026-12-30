@@ -63,6 +63,9 @@ export interface ItemsFieldProps<
    * `newRow()` instead (Invoice and Rx keep one row, H:4807, H:5059).
    */
   minRows?: number;
+  /** The most rows "+ <add label>" makes; past it `onMaxRows` says why instead. */
+  maxRows?: number;
+  onMaxRows?: () => void;
   /**
    * What the × on a kept row clears it to, when that is not a new row:
    * Receive's last Mode · Amount row goes back to UPI while "+ Split" adds the
@@ -527,6 +530,11 @@ export function ItemsField<
     if (fields.length <= minRows && blankRow) update(index, blankRow());
     else remove(index);
   };
+  const addRow = () => {
+    if (!newRow) return;
+    if (fields.length >= (props.maxRows ?? Number.POSITIVE_INFINITY)) props.onMaxRows?.();
+    else append(newRow());
+  };
 
   return (
     <TooltipProvider>
@@ -578,7 +586,7 @@ export function ItemsField<
             </div>
           )}
           <ItemsFooter
-            onAdd={readOnly || !newRow ? undefined : () => append(newRow())}
+            onAdd={readOnly || !newRow ? undefined : addRow}
             addLabel={props.addLabel}
             addRef={addRef}
             total={props.total}

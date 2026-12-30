@@ -307,7 +307,9 @@
     "medicines_other": "{{count}} medicines",
     "quickFill": {
       "print": "Print prescription",
-      "repeat": "Repeat last Rx {{number}}"
+      "repeat": "Repeat last Rx {{number}}",
+      "adviceAdded": "Notes added",
+      "nothingNew": "Nothing new to add — these medicines are already in this prescription"
     },
     "steps": {
       "prescription": "Prescription",
@@ -447,6 +449,11 @@
       "approved": "Approved"
     },
     "approvedNote": "Approved · an approved prescription can’t be changed",
+    "limit": {
+      "full": "{{max}} medicines is the most one prescription holds.",
+      "notAdded_one": "{{max}} medicines is the most one prescription holds. {{count}} was not added.",
+      "notAdded_other": "{{max}} medicines is the most one prescription holds. {{count}} were not added."
+    },
     "pad": {
       "toggle": "Pad",
       "toggleHint": "Write or paste many medicines at once",
@@ -473,7 +480,6 @@
     "sidekick": {
       "label": "Rx check",
       "allergies": "Allergies",
-      "noAllergies": "No allergies recorded",
       "matches": "{{medicine}} matches {{allergies}}",
       "since": "Since Rx {{number}} · {{date}}",
       "first": "First prescription for this patient",
@@ -490,6 +496,7 @@
       "reads": "What the patient reads",
       "readsEmpty": "Medicines show here in plain words as you add them",
       "summary": {
+        "notAsked": "Allergies not asked yet",
         "allergy_one": "{{count}} allergy match",
         "allergy_other": "{{count}} allergy matches",
         "changes_one": "{{count}} change since Rx {{number}}",
@@ -532,7 +539,8 @@
       "removeLabel": "Remove {{medicine}}",
       "kept": "Kept knowingly despite the {{allergies}} allergy",
       "undo": "Undo",
-      "held": "{{medicine}} matches an allergy — keep it or remove it first"
+      "held": "{{medicine}} matches an allergy — keep it or remove it first",
+      "reading": "Still reading the medicines to check the allergies. Try again in a moment."
     },
     "allDays": {
       "label": "All medicines"
@@ -750,8 +758,8 @@
       "noName": "Name the report",
       "saved": "Report saved",
       "uploaded": "Report uploaded",
-      "missing_one": "{{name}} · {{count}} file missing · Retry in the upload box",
-      "missing_other": "{{name}} · {{count}} files missing · Retry in the upload box",
+      "missing_one": "{{name}} · {{count}} file missing · See why in the upload box",
+      "missing_other": "{{name}} · {{count}} files missing · See why in the upload box",
       "files_one": "{{count}} file",
       "files_other": "{{count}} files"
     },
@@ -901,6 +909,7 @@
     "noFeel": "Pick how it is now",
     "saved": "Check-in saved for {{name}}",
     "added": " · {{count}} added to suggestions",
+    "held": " · {{count}} already in the plan",
     "callBack": " · doctor call-back task created",
     "updated": "Check-in updated",
     "record": "Check-in",
@@ -974,7 +983,9 @@
       "count_one": "{{count}} prescription",
       "count_other": "{{count}} prescriptions",
       "empty": "No prescriptions yet",
-      "copied": "Prescription copied"
+      "copied": "Prescription copied",
+      "copiedAllergy": "Prescription copied as a draft. {{medicine}} matches the patient’s allergy to {{allergies}}.",
+      "copiedUnchecked": "Prescription copied as a draft. Its medicines could not be checked against the patient’s allergies."
     },
     "treatments": {
       "records": "treatments",
@@ -1163,7 +1174,9 @@
       "kit": "⚡ {{name}}",
       "write": "Write prescription",
       "empty": "One tap from a kit, or write one",
-      "prescribed": "{{name}} prescribed"
+      "prescribed": "{{name}} prescribed",
+      "allergy": "{{name}} is not saved yet: {{medicine}} matches the patient’s allergy to {{allergies}}.",
+      "unchecked": "{{name}} is not saved yet: its medicines could not be checked against the patient’s allergies."
     },
     "treatment": {
       "repeat": "⚡ Repeat · {{name}} · session {{session}}",

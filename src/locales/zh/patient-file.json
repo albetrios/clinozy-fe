@@ -296,7 +296,9 @@
     "medicines_other": "{{count}} 种药",
     "quickFill": {
       "print": "打印处方",
-      "repeat": "重复上次处方 {{number}}"
+      "repeat": "重复上次处方 {{number}}",
+      "adviceAdded": "已添加备注",
+      "nothingNew": "没有新药物可添加，这些药物已在本处方中"
     },
     "steps": {
       "prescription": "处方",
@@ -433,6 +435,10 @@
       "approved": "已批准"
     },
     "approvedNote": "已批准 · 已批准的处方无法更改",
+    "limit": {
+      "full": "一张处方最多可开 {{max}} 种药。",
+      "notAdded_other": "一张处方最多可开 {{max}} 种药。有 {{count}} 种未添加。"
+    },
     "pad": {
       "toggle": "便签",
       "toggleHint": "一次写入或粘贴多种药物",
@@ -456,7 +462,6 @@
     "sidekick": {
       "label": "Rx 核对",
       "allergies": "过敏",
-      "noAllergies": "未记录过敏",
       "matches": "{{medicine}} 与 {{allergies}} 相符",
       "since": "自处方 {{number}} 起 · {{date}}",
       "first": "该患者的第一张处方",
@@ -473,6 +478,7 @@
       "reads": "患者看到的内容",
       "readsEmpty": "添加药物后，这里会用简单的话显示",
       "summary": {
+        "notAsked": "尚未询问过敏",
         "allergy_other": "{{count}} 项过敏相符",
         "changes_other": "自处方 {{number}} 起 {{count}} 处变化",
         "noChanges": "与处方 {{number}} 相同",
@@ -512,7 +518,8 @@
       "removeLabel": "移除 {{medicine}}",
       "kept": "已知情保留，尽管对 {{allergies}} 过敏",
       "undo": "撤销",
-      "held": "{{medicine}} 与过敏相符 — 请先保留或移除"
+      "held": "{{medicine}} 与过敏相符 — 请先保留或移除",
+      "reading": "仍在读取药品以核对过敏。请稍后重试。"
     },
     "allDays": {
       "label": "全部药品"
@@ -730,7 +737,7 @@
       "noName": "请为报告命名",
       "saved": "报告已保存",
       "uploaded": "报告已上传",
-      "missing_other": "{{name}} · 缺少 {{count}} 个文件 · 请在上传框中重试",
+      "missing_other": "{{name}} · 缺少 {{count}} 个文件 · 请在上传框中查看原因",
       "files_other": "{{count}} 个文件"
     },
     "view": {
@@ -874,6 +881,7 @@
     "noFeel": "请选择目前情况",
     "saved": "已为{{name}}保存回访",
     "added": " · {{count}} 项已加入建议",
+    "held": " · {{count}} 项已在计划中",
     "callBack": " · 已创建医生回电任务",
     "updated": "回访已更新",
     "record": "回访",
@@ -943,7 +951,9 @@
       "records": "处方",
       "count_other": "{{count}} 张处方",
       "empty": "暂无处方",
-      "copied": "已复制处方"
+      "copied": "已复制处方",
+      "copiedAllergy": "处方已复制为草稿。{{medicine}} 与患者的过敏（{{allergies}}）相符。",
+      "copiedUnchecked": "处方已复制为草稿。无法将其中的药品与患者的过敏进行核对。"
     },
     "treatments": {
       "records": "治疗",
@@ -1123,7 +1133,9 @@
       "kit": "⚡ {{name}}",
       "write": "开处方",
       "empty": "从套装一键开具，或手动开具",
-      "prescribed": "已开具 {{name}}"
+      "prescribed": "已开具 {{name}}",
+      "allergy": "{{name}} 尚未保存：{{medicine}} 与患者的过敏（{{allergies}}）相符。",
+      "unchecked": "{{name}} 尚未保存：无法将其中的药品与患者的过敏进行核对。"
     },
     "treatment": {
       "repeat": "⚡ 重复 · {{name}} · 第 {{session}} 次",

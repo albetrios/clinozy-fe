@@ -35,6 +35,9 @@ export const PATIENT_TABLE_KEYS = {
   prescriptions: {
     ...tableKeys('prescriptions'),
     copied: 'tables.prescriptions.copied',
+    /** The copy's toast when a medicine matches an allergy, or none could be checked (bug 69). */
+    copiedAllergy: 'tables.prescriptions.copiedAllergy',
+    copiedUnchecked: 'tables.prescriptions.copiedUnchecked',
   },
   treatments: {
     ...tableKeys('treatments'),

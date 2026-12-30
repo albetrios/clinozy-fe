@@ -75,7 +75,7 @@ const IMAGE_TYPES: ReadonlySet<string> = new Set(PATIENT_PHOTO_CONTENT_TYPES);
  * album as it lands (`POST /app/patients/:patient_id/images`, named as its
  * file), under no visit, taken today (the server's default), and the photos
  * refresh. Once every photo of a batch is filed: "2 photos uploaded to General" — a
- * failed one stays in the tray with Retry, and nothing is claimed before it.
+ * failed one stays in the tray with its reason, and nothing is claimed before it.
  * A drop with no JPG or PNG in it says "Drop image files". The tray outlives
  * the screen, so the filing does not depend on the file staying open.
  */

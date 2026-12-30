@@ -9,6 +9,10 @@ import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { localDateOf } from '@/shared/api/app/app-time.ts';
 import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import {
+  AllergiesInput,
+  AllergiesRead,
+} from '@/shared/components/AllergiesInput/index.ts';
 import { TonePill } from '@/shared/components/Cells/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
@@ -24,15 +28,21 @@ import {
 } from '@/shared/icons/index.ts';
 
 import { useStaffMember } from '../../../shared/components/PatientStaffPicker/index.ts';
+import type { RxAllergyMatch } from '../../../shared/rx-allergy.ts';
 import {
   RX_KEYS,
   RX_NS,
   RX_STATUS_TONES,
   RX_TEST_IDS,
 } from '../../prescriptions.constants.ts';
-import type { RxAllergyMatch } from './rx-allergy.ts';
-import { namedRxLines, type RxFormLine, rxFormLineOf } from './rx-form.ts';
+import {
+  missingRxLines,
+  namedRxLines,
+  type RxFormLine,
+  rxFormLineOf,
+} from './rx-form.ts';
 import { type RxChange, rxChangeCounts, type RxChangesSince } from './rx-since-last.ts';
+import type { RxAllergies } from './use-rx-allergies.ts';
 import { useRxLabels } from './use-rx-labels.ts';
 import { useRxPlainWords } from './use-rx-plain.ts';
 
@@ -49,8 +59,10 @@ const CHANGE_TONES: Readonly<Record<RxChange['kind'], Tone>> = {
 
 /** Props of {@link RxSidekick}. */
 export interface RxSidekickProps {
-  /** The patient's allergies; null when the member may not see them (no section). */
-  allergies: readonly string[] | null;
+  /** The patient's allergies; hidden from a member who may not see them (no section). */
+  allergies: RxAllergies;
+  /** Allergies can be added and removed here: a prescription being written, by a member who edits patients. */
+  editsAllergies: boolean;
   matches: readonly RxAllergyMatch[];
   /** The lines against the previous prescription; null for the patient's first. */
   changes: RxChangesSince | null;
@@ -105,53 +117,51 @@ function SidekickSection({
   );
 }
 
-/** The allergies: each as a danger pill, the matching lines under them — or "No allergies recorded". */
+/**
+ * The allergies — the list, "No known allergies" or "Not asked yet" — written here by a member who
+ * may (bug 69), and the matching lines under them.
+ */
 function AllergiesSection({
   allergies,
+  editable,
   matches,
 }: {
-  allergies: readonly string[];
+  allergies: RxAllergies;
+  editable: boolean;
   matches: readonly RxAllergyMatch[];
 }) {
   const { t } = useTranslation(RX_NS);
+  const inputId = useId();
+  if (allergies.entry.allergies.state === 'hidden') return null;
   return (
     <SidekickSection id="allergies" title={t(K.sidekick.allergies)}>
-      {allergies.length === 0 ? (
-        <p className="text-detail text-muted-foreground flex items-center gap-1.5">
-          <ShieldCheck aria-hidden="true" className="size-3.5" />
-          {t(K.sidekick.noAllergies)}
-        </p>
+      {editable ? (
+        <AllergiesInput
+          id={inputId}
+          inputLabel={t(K.sidekick.allergies)}
+          value={allergies.entry}
+          onChange={allergies.onChange}
+          canMarkNone={allergies.canMarkNone}
+          testId={`${ID}-allergy`}
+        />
       ) : (
-        <>
-          <ul className="flex flex-wrap gap-1.5">
-            {allergies.map((allergy) => (
-              <li
-                key={allergy}
-                data-slot="pill"
-                className="bg-destructive/10 text-destructive text-caption inline-flex h-6 items-center gap-1 rounded-full px-2.5 font-medium"
-              >
-                <TriangleAlert aria-hidden="true" className="size-3" />
-                {allergy}
-              </li>
-            ))}
-          </ul>
-          {matches.map((match) => (
-            <p
-              key={`${match.index}:${match.medicineName}`}
-              data-testid={`${ID}-allergy-match`}
-              className="text-detail text-destructive font-medium"
-            >
-              {t(
-                K.sidekick.matches,
-                isolateValues({
-                  medicine: match.medicineName,
-                  allergies: match.allergies.join(', '),
-                }),
-              )}
-            </p>
-          ))}
-        </>
+        <AllergiesRead allergies={allergies.entry.allergies} testId={`${ID}-allergy`} />
       )}
+      {matches.map((match) => (
+        <p
+          key={`${match.index}:${match.medicineName}`}
+          data-testid={`${ID}-allergy-match`}
+          className="text-detail text-destructive font-medium"
+        >
+          {t(
+            K.sidekick.matches,
+            isolateValues({
+              medicine: match.medicineName,
+              allergies: match.allergies.join(', '),
+            }),
+          )}
+        </p>
+      ))}
     </SidekickSection>
   );
 }
@@ -473,15 +483,11 @@ function EarlierSection({
       </SidekickSection>
     );
   }
-  const written = new Set(
-    namedRxLines(lines).map((line) => line.medicineName.trim().toLowerCase()),
-  );
-  const isHeld = (line: RxFormLine) =>
-    written.has(line.medicineName.trim().toLowerCase());
   const earlierLines = prescription.items.map((item) =>
     rxFormLineOf(item, labels.dayWords),
   );
-  const missing = earlierLines.filter((line) => !isHeld(line));
+  const missing = missingRxLines(lines, earlierLines);
+  const isHeld = (line: RxFormLine) => !missing.includes(line);
   // A line is its medicine — "·2" for one written twice.
   const lineKeys = occurrenceKeys(earlierLines.map((line) => line.medicineName));
   return (
@@ -581,15 +587,17 @@ function ReadsSection({ lines }: { lines: readonly RxFormLine[] }) {
   );
 }
 
-/** The folded card's one line: "1 allergy match · 3 changes since Rx #12". */
+/** The folded card's one line: "1 allergy match · 3 changes since Rx #12", "Allergies not asked yet · …". */
 function useSidekickSummary({
   matches,
   changes,
-}: Pick<RxSidekickProps, 'matches' | 'changes'>) {
+  isUnasked,
+}: Pick<RxSidekickProps, 'matches' | 'changes'> & { isUnasked: boolean }) {
   const { t } = useTranslation(RX_NS);
   const parts: string[] = [];
   if (matches.length > 0)
     parts.push(t(K.sidekick.summary.allergy, { count: matches.length }));
+  if (isUnasked) parts.push(t(K.sidekick.summary.notAsked));
   if (changes) {
     const counts = rxChangeCounts(changes.changes);
     const moved = counts.new + counts.changed + counts.stopped;
@@ -619,12 +627,15 @@ export function RxSidekick(props: RxSidekickProps) {
   const { t } = useTranslation(RX_NS);
   const [open, setOpen] = useState(false);
   const bodyId = useId();
-  const summary = useSidekickSummary({ matches, changes });
+  const isUnasked = allergies.entry.allergies.state === 'notAsked';
+  const summary = useSidekickSummary({ matches, changes, isUnasked });
   const body = (
     <div id={bodyId} className="flex flex-col gap-5">
-      {allergies === null ? null : (
-        <AllergiesSection allergies={allergies} matches={matches} />
-      )}
+      <AllergiesSection
+        allergies={allergies}
+        editable={props.editsAllergies}
+        matches={matches}
+      />
       <SinceLastSection changes={changes} readOnly={readOnly} onContinue={onContinue} />
       <EarlierSection
         earlier={props.earlier}
@@ -673,7 +684,13 @@ export function RxSidekick(props: RxSidekickProps) {
             className="text-destructive size-4 flex-none"
           />
         ) : (
-          <ShieldCheck aria-hidden="true" className="text-success size-4 flex-none" />
+          <ShieldCheck
+            aria-hidden="true"
+            className={cn(
+              'size-4 flex-none',
+              isUnasked ? 'text-muted-foreground' : 'text-success',
+            )}
+          />
         )}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-detail font-semibold">{t(K.sidekick.label)}</span>
