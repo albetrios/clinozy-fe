@@ -422,6 +422,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "약을 추가하세요",
       "saved": "처방전을 저장했습니다",
+      "notSaved": "처방전이 저장되지 않았습니다",
       "savedNumber": "처방전 {{number}}을(를) 저장했습니다",
       "approve": "저장 후 승인",
       "approvedNumber": "처방전 {{number}}을(를) 승인했습니다"

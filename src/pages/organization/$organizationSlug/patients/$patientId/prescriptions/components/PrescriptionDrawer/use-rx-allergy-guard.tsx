@@ -193,7 +193,7 @@ export function useRxAllergyGuard({
     latestIsHeldNow.current = isHeldNow;
   });
 
-  // A check can outlive its drawer (the app navigated away): then nothing is sent.
+  // A check can outlive its drawer (the app navigated away): then nothing is sent, and it says so.
   const isGone = useRef(false);
   useEffect(() => {
     isGone.current = false;
@@ -231,6 +231,7 @@ export function useRxAllergyGuard({
       }
       hasWaited = true;
     }
+    notify.error(t(RX_KEYS.save.notSaved), HELD_TOAST);
     return true;
   };
 

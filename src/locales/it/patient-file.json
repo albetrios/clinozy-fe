@@ -450,6 +450,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Aggiungi un farmaco",
       "saved": "Prescrizione salvata",
+      "notSaved": "Ricetta non salvata",
       "savedNumber": "Prescrizione {{number}} salvata",
       "approve": "Salva e approva",
       "approvedNumber": "Prescrizione {{number}} approvata"

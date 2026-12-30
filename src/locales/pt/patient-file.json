@@ -450,6 +450,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Adicione um medicamento",
       "saved": "Receita salva",
+      "notSaved": "Receita não salva",
       "savedNumber": "Receita {{number}} salva",
       "approve": "Salvar e aprovar",
       "approvedNumber": "Receita {{number}} aprovada"
