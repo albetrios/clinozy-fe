@@ -316,6 +316,8 @@
       "ageYears": "年龄（岁）",
       "agePlaceholder": "例如 34",
       "ageHint": "约 · 每年自动增长",
+      "ageFromDate": "根据出生日期计算 · 不改年龄，出生日期就不变",
+      "ageStays": "选择日期之前，年龄 {{age}} 保持不变",
       "types": "患者类型",
       "typesHint": "可多选",
       "status": "状态",

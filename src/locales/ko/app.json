@@ -316,6 +316,8 @@
       "ageYears": "나이(세)",
       "agePlaceholder": "예: 34",
       "ageHint": "추정 · 매년 늘어남",
+      "ageFromDate": "생년월일로 계산 · 나이를 바꾸지 않으면 생년월일이 그대로 유지됩니다",
+      "ageStays": "날짜를 선택할 때까지 나이 {{age}}세가 유지됩니다",
       "types": "환자 유형",
       "typesHint": "여러 개 선택 가능",
       "status": "상태",

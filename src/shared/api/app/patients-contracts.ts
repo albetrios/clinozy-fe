@@ -448,9 +448,14 @@ function personChangeFrom(
       .join();
   const samePhones =
     current.phone === fields.phone && listed(current.phones) === listed(phones);
+  // The birth nobody changed keeps the age the drawer read: it counts up by itself on a birthday
+  const isSameBirth =
+    current.dateOfBirth === record.dateOfBirth &&
+    current.dateOfBirthIsApproximate === record.dateOfBirthIsApproximate;
+  const age = isSameBirth ? record.age : current.age;
   // The numbers are settled above; the rest is compared with the person as they are.
   const rest = patientChangeOf(
-    { ...current, phone: fields.phone, phone2: fields.phone2 },
+    { ...current, age, phone: fields.phone, phone2: fields.phone2 },
     fields,
   ).person;
   if (rest) return { ...rest, phones };

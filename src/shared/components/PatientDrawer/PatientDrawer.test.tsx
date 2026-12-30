@@ -18,9 +18,10 @@ import {
   restorePatient,
   updatePatient,
 } from '@/shared/api/app/patients-api.ts';
-import type {
-  PatientFields,
-  PatientRecord,
+import {
+  patientChangeOf,
+  type PatientFields,
+  type PatientRecord,
 } from '@/shared/api/app/patients-contracts.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
@@ -987,13 +988,17 @@ describe('PatientDrawer — First photos need patient:update and the clinical re
 });
 
 describe('PatientDrawer — Edit patient', () => {
-  function renderEdit(onSaved = vi.fn(), patient: PatientRecord = DHARTI) {
+  function renderEdit(
+    onSaved = vi.fn(),
+    patient: PatientRecord = DHARTI,
+    onClose = vi.fn(),
+  ) {
     renderWithProviders(
       <PatientDrawer
         mode="edit"
         open
         patient={patient}
-        onClose={vi.fn()}
+        onClose={onClose}
         onSaved={onSaved}
       />,
     );
@@ -1124,6 +1129,160 @@ describe('PatientDrawer — Edit patient', () => {
     expect(vi.mocked(updatePatient).mock.lastCall?.[0].record).toMatchObject({
       lastName: 'Mehta',
       updatedAt: NOW.toISOString(),
+    });
+  });
+
+  describe('the Birth date · Age chips (bug 63)', () => {
+    const chip = (mode: 'date' | 'age') =>
+      screen.getByTestId(`patient-drawer-birth-mode-${mode}`);
+    /** The person's change the last save sends. */
+    const lastPersonChange = () => {
+      const call = vi.mocked(updatePatient).mock.lastCall?.[0];
+      if (!call) throw new Error('nothing was saved');
+      return patientChangeOf(call.record, call.fields).person;
+    };
+
+    it('fills the age from the birth date, and closes or saves without touching it', async () => {
+      const user = setUser();
+      asRole('admin');
+      const onClose = vi.fn();
+      const onSaved = renderEdit(vi.fn(), DHARTI, onClose);
+      const panel = await drawer();
+      await user.click(chip('age'));
+      expect(within(panel).getByTestId('patient-drawer-age')).toHaveValue('30');
+      expect(
+        within(panel).getByText(
+          'From the birth date · it stays unless you change the age',
+        ),
+      ).toBeVisible();
+      expect(within(panel).queryByText(/approx\./)).not.toBeInTheDocument();
+      // Nothing would be lost: no "Discard changes?"
+      await user.click(within(panel).getByTestId('patient-drawer-close'));
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      await user.type(within(panel).getByTestId('patient-drawer-address'), ' West');
+      await user.click(within(panel).getByTestId('patient-drawer-save'));
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(lastPersonChange()).toMatchObject({ address: 'Adajan, Surat West' });
+      expect(lastPersonChange()).not.toHaveProperty('date_of_birth');
+      expect(lastPersonChange()).not.toHaveProperty('age');
+    });
+
+    it('saves another typed age as the age, and an emptied box as no birth', async () => {
+      const user = setUser();
+      asRole('admin');
+      const onSaved = renderEdit();
+      const panel = await drawer();
+      await user.click(chip('age'));
+      const age = within(panel).getByTestId('patient-drawer-age');
+      await user.clear(age);
+      await user.type(age, '25');
+      expect(within(panel).getByText('approx. · counts up each year')).toBeVisible();
+      await user.click(within(panel).getByTestId('patient-drawer-save'));
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(lastPersonChange()).toMatchObject({ age: 25 });
+    });
+
+    it('keeps a typed age behind the Birth date chip and says so; emptying it clears', async () => {
+      const user = setUser();
+      asRole('admin');
+      const onSaved = renderEdit(vi.fn(), {
+        ...DHARTI,
+        dateOfBirth: '1985-10-03',
+        dateOfBirthIsApproximate: true,
+        age: 41,
+      });
+      const panel = await drawer();
+      await user.click(chip('date'));
+      expect(within(panel).getByTestId('patient-drawer-birth-date')).toHaveTextContent(
+        'Pick a date',
+      );
+      expect(within(panel).getByText('Age 41 stays until you pick a date')).toBeVisible();
+      await user.click(chip('age'));
+      const age = within(panel).getByTestId('patient-drawer-age');
+      expect(age).toHaveValue('41');
+      await user.clear(age);
+      await user.click(within(panel).getByTestId('patient-drawer-save'));
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(lastPersonChange()).toMatchObject({ date_of_birth: null });
+    });
+
+    it('makes a picked date the birth in place of a typed age', async () => {
+      const user = setUser();
+      asRole('admin');
+      const onSaved = renderEdit(vi.fn(), {
+        ...DHARTI,
+        dateOfBirth: '1985-10-03',
+        dateOfBirthIsApproximate: true,
+        age: 41,
+      });
+      const panel = await drawer();
+      await user.click(chip('date'));
+      await user.click(within(panel).getByTestId('patient-drawer-birth-date'));
+      const day = (await screen.findAllByRole('button')).find(
+        (button) => button.hasAttribute('data-day') && button.textContent?.trim() === '2',
+      );
+      if (!day) throw new Error('no day 2');
+      await user.click(day);
+      await user.click(within(panel).getByTestId('patient-drawer-save'));
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(lastPersonChange()).toMatchObject({ date_of_birth: '2026-10-02' });
+      expect(lastPersonChange()).not.toHaveProperty('age');
+    });
+
+    it('opens the Age box on a bad age left behind the Birth date chip', async () => {
+      const user = setUser();
+      asRole('admin');
+      renderCreate();
+      await fillRequired(user);
+      await user.click(chip('age'));
+      await user.type(screen.getByTestId('patient-drawer-age'), '340');
+      await user.click(chip('date'));
+      await user.click(screen.getByTestId('patient-drawer-save'));
+      expect(await screen.findByTestId('patient-drawer-age')).toHaveValue('340');
+      expect(screen.getByText('Enter an age from 0 to 120')).toBeVisible();
+      expect(createPatient).not.toHaveBeenCalled();
+    });
+
+    it('shows a colleague’s new birth in its own mode after a stale save’s Reload', async () => {
+      const user = setUser();
+      asRole('admin');
+      renderEdit();
+      const panel = await drawer();
+      await user.click(chip('age'));
+      const age = within(panel).getByTestId('patient-drawer-age');
+      await user.clear(age);
+      await user.type(age, '25');
+      // A colleague replaced the birth date with an age meanwhile.
+      saved.set(DHARTI.id, {
+        ...DHARTI,
+        dateOfBirth: '1985-10-03',
+        dateOfBirthIsApproximate: true,
+        age: 41,
+        contactUpdatedAt: NOW.toISOString(),
+      });
+      vi.mocked(updatePatient).mockRejectedValueOnce(
+        new HttpError('Conflict', 409, `/app/contacts/${DHARTI.contactId}`, 'PATCH', {
+          error: { reason: 'record_changed', detail: 'Someone saved this meanwhile' },
+        }),
+      );
+      await user.click(within(panel).getByTestId('patient-drawer-save'));
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalledTimes(1));
+      const [, options] = notifyMock.error.mock.calls[0] as [
+        string,
+        { action: { onClick: () => void } },
+      ];
+      options.action.onClick();
+      await waitFor(() =>
+        expect(within(panel).getByTestId('patient-drawer-age')).toHaveValue('41'),
+      );
+      await user.click(within(panel).getByTestId('patient-drawer-save'));
+      await waitFor(() => expect(updatePatient).toHaveBeenCalledTimes(2));
+      // Their birth stands, and the next save starts from it
+      expect(lastPersonChange()).toBeNull();
+      expect(vi.mocked(updatePatient).mock.lastCall?.[0].record.contactUpdatedAt).toBe(
+        NOW.toISOString(),
+      );
     });
   });
 

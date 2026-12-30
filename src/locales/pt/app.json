@@ -318,6 +318,8 @@
       "ageYears": "Idade (anos)",
       "agePlaceholder": "ex. 34",
       "ageHint": "aprox. · aumenta a cada ano",
+      "ageFromDate": "Pela data de nascimento · ela fica se você não mudar a idade",
+      "ageStays": "A idade {{age}} fica até você escolher uma data",
       "types": "Tipo de paciente",
       "typesHint": "escolha quantos quiser",
       "status": "Status",

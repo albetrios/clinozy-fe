@@ -26,6 +26,7 @@ import {
   missingPatientFields,
   patientFormName,
   type PatientFormValues,
+  standingBirthDate,
 } from './patient-form.ts';
 
 const K = PATIENT_DRAWER_KEYS;
@@ -92,9 +93,9 @@ function patientFormLabels(
   formatDate: FormatDate,
 ): PatientFormLabels {
   const { gender, conversion, referralSource } = values;
-  const dateOfBirth = values.birthMode === 'date' ? values.dateOfBirth : null;
+  const dateOfBirth = standingBirthDate(values);
   const typedAge =
-    values.birthMode === 'age' && !isInvalidPatientAge(values) ? values.age.trim() : '';
+    dateOfBirth === null && !isInvalidPatientAge(values) ? values.age.trim() : '';
   return {
     name: patientFormName(values),
     types: values.types.map((type) => t(APP_KEYS.patients.types[type])),

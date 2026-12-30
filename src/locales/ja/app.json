@@ -316,6 +316,8 @@
       "ageYears": "年齢（歳）",
       "agePlaceholder": "例：34",
       "ageHint": "推定 · 毎年増えます",
+      "ageFromDate": "生年月日から計算 · 年齢を変えなければ生年月日はそのままです",
+      "ageStays": "日付を選ぶまで年齢{{age}}歳のままです",
       "types": "患者の種別",
       "typesHint": "複数選択可",
       "status": "ステータス",

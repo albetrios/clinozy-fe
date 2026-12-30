@@ -82,7 +82,6 @@ describe('the patient form', () => {
       gender: 'female',
       birthMode: 'date',
       dateOfBirth: '1995-10-27',
-      age: '',
       types: ['aesthetic'],
       status: 'regular',
       conversion: 'converted',

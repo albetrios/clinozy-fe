@@ -46,11 +46,15 @@ import { TimePicker } from '@/shared/components/Picker/TimePicker/index.ts';
 
 import { PATIENT_DRAWER_KEYS, PATIENT_DRAWER_NS } from './patient-drawer.constants.ts';
 import {
+  birthModeSwitch,
   FOLLOW_UP_HOUR,
   followUpPresets,
+  isInvalidPatientAge,
   PATIENT_BIRTH_MODES,
   PATIENT_FORM_LIMITS,
   type PatientFormValues,
+  pickedBirthDate,
+  standingBirthDate,
 } from './patient-form.ts';
 import { PatientPhotosField } from './PatientDrawerParts.tsx';
 
@@ -255,7 +259,10 @@ export function PatientContactFields({
   );
 }
 
-/** The Birth date field's hint: "Age 28" under a picked date, the typed age's note in Age mode. */
+/**
+ * The Birth date field's hint: "Age 28" under a picked date, or that a typed age stays until one is
+ * picked; in Age mode where the age comes from — the birth date, or the desk ("approx.").
+ */
 function birthHintOf({
   values,
   today,
@@ -265,8 +272,13 @@ function birthHintOf({
   today: string;
   t: TFunction;
 }): string | undefined {
-  if (values.birthMode === 'age') return t(K.ageHint);
-  if (!values.dateOfBirth) return undefined;
+  if (values.birthMode === 'age') {
+    return t(standingBirthDate(values) === null ? K.ageHint : K.ageFromDate);
+  }
+  if (!values.dateOfBirth) {
+    const age = values.age.trim();
+    return age && !isInvalidPatientAge(values) ? t(K.ageStays, { age }) : undefined;
+  }
   return t(K.age, { age: civilYearsBetween(values.dateOfBirth, today) });
 }
 
@@ -286,6 +298,12 @@ function PatientBirthField({
   const birth = field('dateOfBirth');
   const age = field('age');
   const byAge = values.birthMode === 'age';
+  const fill = (next: Partial<PatientFormValues>) => {
+    for (const [name, value] of Object.entries(next)) {
+      form.setValue(name as keyof PatientFormValues, value, { shouldDirty: true });
+    }
+    form.clearErrors(['dateOfBirth', 'age']);
+  };
   return (
     <DrawerField
       span="third"
@@ -295,21 +313,17 @@ function PatientBirthField({
       error={byAge ? age.error : birth.error}
     >
       <div className="flex flex-col gap-2">
-        <Controller
-          control={form.control}
-          name="birthMode"
-          render={({ field: control }) => (
-            <DrawerChips
-              label={t(K.birthMode)}
-              options={PATIENT_BIRTH_MODES.map((mode) => ({
-                value: mode,
-                label: t(K.birthModes[mode]),
-              }))}
-              value={control.value}
-              onChange={(mode) => control.onChange(mode ?? 'date')}
-              testId={`${testId}-birth-mode`}
-            />
-          )}
+        <DrawerChips
+          label={t(K.birthMode)}
+          options={PATIENT_BIRTH_MODES.map((mode) => ({
+            value: mode,
+            label: t(K.birthModes[mode]),
+          }))}
+          value={values.birthMode}
+          onChange={(mode) => {
+            if (mode) fill(birthModeSwitch(form.getValues(), mode));
+          }}
+          testId={`${testId}-birth-mode`}
         />
         {byAge ? (
           <DrawerInput
@@ -329,7 +343,7 @@ function PatientBirthField({
               <CalendarPicker
                 {...birth.control}
                 value={control.value}
-                onChange={control.onChange}
+                onChange={(date) => fill(pickedBirthDate(date, today))}
                 label={t(K.birthDate)}
                 max={today}
                 today={today}

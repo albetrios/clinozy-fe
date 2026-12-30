@@ -38,6 +38,7 @@ const FIELD_STEPS: Readonly<Record<keyof PatientFormValues, PatientDrawerStepId>
   birthMode: 'contact',
   dateOfBirth: 'contact',
   age: 'contact',
+  workedOutAge: 'contact',
   types: 'clinic',
   status: 'clinic',
   conversion: 'clinic',
@@ -155,8 +156,14 @@ export function usePatientSave({
       notifyError(error);
     },
     onStale,
-    onField: (field: FieldPath<PatientFormValues>) =>
-      onStep(FIELD_STEPS[field as keyof PatientFormValues] ?? 'contact'),
+    onField: (field: FieldPath<PatientFormValues>) => {
+      // The birth's error shows on its own box
+      if (field === 'age') form.setValue('birthMode', 'age', { shouldDirty: true });
+      if (field === 'dateOfBirth') {
+        form.setValue('birthMode', 'date', { shouldDirty: true });
+      }
+      onStep(FIELD_STEPS[field as keyof PatientFormValues] ?? 'contact');
+    },
     write: async () => {
       if (patient) {
         const saved = await update.mutateAsync({ record: patient, fields: input() });

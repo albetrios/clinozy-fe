@@ -50,6 +50,10 @@ export const PATIENT_DRAWER_KEYS = {
     ageYears: 'patientDrawer.fields.ageYears',
     agePlaceholder: 'patientDrawer.fields.agePlaceholder',
     ageHint: 'patientDrawer.fields.ageHint',
+    /** Under an Age box filled from the birth date: untouched, it changes nothing. */
+    ageFromDate: 'patientDrawer.fields.ageFromDate',
+    /** Under an empty Birth date box: the typed age stands until a date is picked. */
+    ageStays: 'patientDrawer.fields.ageStays',
     /** "Age 28" — the Birth date's hint once a date is set. */
     age: 'patientDrawer.fields.age',
     types: 'patientDrawer.fields.types',

@@ -37,6 +37,7 @@ import {
 import { usePatientDrawerView } from './patient-drawer-view.ts';
 import {
   emptyPatientForm,
+  isPatientFormChanged,
   PATIENT_QUICK_FILLS,
   type PatientDrawerPrefill,
   patientFormName,
@@ -384,7 +385,7 @@ function PatientDrawerSession(props: SessionProps) {
     read: readPatient,
   });
   const values = useFormValues(form);
-  const { isDirty } = useFormState({ control: form.control });
+  const { defaultValues } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<string>('contact');
   const [photos, setPhotos] = useState<PickedFile[]>([]);
   const [deleting, setDeleting] = useState(false);
@@ -505,7 +506,7 @@ function PatientDrawerSession(props: SessionProps) {
         saveAndAddLabel={t(K.save.createAnother)}
         onSaveAndAdd={chrome.create ? () => void save(true) : undefined}
         onDelete={canDelete ? () => setDeleting(true) : undefined}
-        dirty={isDirty || photos.length > 0}
+        dirty={isPatientFormChanged(values, defaultValues) || photos.length > 0}
         testId={chrome.testId}
       />
       <DrawerDeleteConfirm

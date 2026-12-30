@@ -317,6 +317,8 @@
       "ageYears": "Age (years)",
       "agePlaceholder": "e.g. 34",
       "ageHint": "approx. · counts up each year",
+      "ageFromDate": "From the birth date · it stays unless you change the age",
+      "ageStays": "Age {{age}} stays until you pick a date",
       "types": "Patient type",
       "typesHint": "pick any",
       "status": "Status",

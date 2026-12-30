@@ -317,6 +317,8 @@
       "ageYears": "Alter (Jahre)",
       "agePlaceholder": "z. B. 34",
       "ageHint": "ca. · zählt jedes Jahr hoch",
+      "ageFromDate": "Aus dem Geburtsdatum · es bleibt, solange Sie das Alter nicht ändern",
+      "ageStays": "Alter {{age}} bleibt, bis Sie ein Datum wählen",
       "types": "Patiententyp",
       "typesHint": "beliebig viele",
       "status": "Status",

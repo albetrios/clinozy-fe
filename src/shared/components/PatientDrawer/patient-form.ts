@@ -12,6 +12,7 @@ import {
   appClockTime,
   appInstant,
   appToday,
+  civilYearsBetween,
 } from '@/shared/api/app/app-time.ts';
 import type {
   PatientConsent,
@@ -37,12 +38,14 @@ export interface PatientFormValues {
   /** Picked in the Home branch chips; `null` keeps the default branch. */
   homeBranchId: string | null;
   gender: Gender | null;
-  /** Whether the desk picks a birth date or types an age (`date` · `age`). */
+  /** Which box shows, the birth date's or the age's (`date` · `age`) — never a change by itself. */
   birthMode: PatientBirthMode;
-  /** `YYYY-MM-DD` — the Birth date mode's value. */
+  /** `YYYY-MM-DD` — the real birth date, kept while the age shows. */
   dateOfBirth: string | null;
-  /** The Age mode's whole years, as typed (`34`); empty clears the birth. */
+  /** The Age box's whole years: typed (`34`), or worked out from the birth date; empty clears the birth. */
   age: string;
+  /** The age as it was worked out from the birth date: the Age box still holding it changes nothing. */
+  workedOutAge: string;
   types: PatientType[];
   status: PatientStatus;
   conversion: PatientConversion | null;
@@ -120,6 +123,7 @@ export function emptyPatientForm(prefill: PatientDrawerPrefill = {}): PatientFor
     birthMode: 'date',
     dateOfBirth: null,
     age: '',
+    workedOutAge: '',
     types: [...(prefill.types ?? NEW_PATIENT_TYPES)],
     status: 'new',
     conversion: null,
@@ -130,6 +134,41 @@ export function emptyPatientForm(prefill: PatientDrawerPrefill = {}): PatientFor
     notes: prefill.notes?.slice(0, PATIENT_FORM_LIMITS.notes) ?? '',
     consents: [],
   };
+}
+
+/** The birth date picked in the calendar: the real birth, in place of any typed age. */
+export function pickedBirthDate(
+  dateOfBirth: string,
+  today: string,
+): Pick<PatientFormValues, 'dateOfBirth' | 'age' | 'workedOutAge'> {
+  const age = String(civilYearsBetween(dateOfBirth, today));
+  return { dateOfBirth, age, workedOutAge: age };
+}
+
+/** A saved birth as the form holds it: a real date with its age, or the typed age alone. */
+function savedBirthOf(
+  patient: PatientRecord,
+): Pick<PatientFormValues, 'birthMode' | 'dateOfBirth' | 'age' | 'workedOutAge'> {
+  // An age the desk typed opens as that age, counted up to today; a real date as the date
+  if (patient.dateOfBirthIsApproximate) {
+    const age = patient.age === null ? '' : String(patient.age);
+    return { birthMode: 'age', dateOfBirth: null, age, workedOutAge: '' };
+  }
+  return patient.dateOfBirth
+    ? { birthMode: 'date', ...pickedBirthDate(patient.dateOfBirth, appToday()) }
+    : { birthMode: 'date', dateOfBirth: null, age: '', workedOutAge: '' };
+}
+
+/**
+ * A press on the Birth date · Age chips: the other box shows with what it holds, and an age emptied
+ * beside a birth date is worked out from it again. Nothing typed in either box is lost.
+ */
+export function birthModeSwitch(
+  values: Pick<PatientFormValues, 'dateOfBirth' | 'age' | 'workedOutAge'>,
+  birthMode: PatientBirthMode,
+): Pick<PatientFormValues, 'birthMode' | 'age'> {
+  const isEmptied = values.dateOfBirth !== null && values.age.trim() === '';
+  return { birthMode, age: isEmptied ? values.workedOutAge : values.age };
 }
 
 /** A saved patient's form, for Edit patient. */
@@ -143,11 +182,7 @@ export function patientFormOf(patient: PatientRecord): PatientFormValues {
     address: patient.address ?? '',
     homeBranchId: patient.homeBranchId,
     gender: patient.gender,
-    // An age the desk typed opens as that age, counted up to today; a real date as the date
-    birthMode: patient.dateOfBirthIsApproximate ? 'age' : 'date',
-    dateOfBirth: patient.dateOfBirthIsApproximate ? null : patient.dateOfBirth,
-    age:
-      patient.dateOfBirthIsApproximate && patient.age !== null ? String(patient.age) : '',
+    ...savedBirthOf(patient),
     types: [...patient.types],
     status: patient.status,
     conversion: patient.conversion,
@@ -162,14 +197,35 @@ export function patientFormOf(patient: PatientRecord): PatientFormValues {
 
 const textOrNull = (value: string) => value.trim() || null;
 
+/** What the birth is read from: the two boxes, and which one shows. */
+type PatientBirthValues = Pick<
+  PatientFormValues,
+  'birthMode' | 'dateOfBirth' | 'age' | 'workedOutAge'
+>;
+
 /**
- * The birth a form saves: the picked date in Birth date mode; in Age mode the typed whole years
- * (the server stores today minus them, flagged approximate) — or nothing when the age is empty.
+ * The birth date that stands: the one shown, or the one behind an Age box that still holds its age
+ * — as it was filled, or as it is today when a birthday came while the form was open.
+ */
+export function standingBirthDate(values: PatientBirthValues): string | null {
+  const { birthMode, dateOfBirth, workedOutAge } = values;
+  if (dateOfBirth === null || birthMode === 'date') return dateOfBirth;
+  const age = values.age.trim();
+  const isItsAge =
+    age === workedOutAge || age === String(civilYearsBetween(dateOfBirth, appToday()));
+  return isItsAge ? dateOfBirth : null;
+}
+
+/**
+ * The birth a form saves: the birth date that stands ({@link standingBirthDate}), else the typed
+ * whole years (the server stores today minus them, flagged approximate) — also behind the Birth
+ * date chip, until a date is picked — or nothing when the age is empty.
  */
 function birthInputOf(
   values: PatientFormValues,
 ): Pick<PatientFields, 'dateOfBirth' | 'age'> {
-  if (values.birthMode === 'date') return { dateOfBirth: values.dateOfBirth, age: null };
+  const dateOfBirth = standingBirthDate(values);
+  if (dateOfBirth !== null) return { dateOfBirth, age: null };
   const age = values.age.trim();
   return age === ''
     ? { dateOfBirth: null, age: null }
@@ -230,13 +286,26 @@ export function invalidPatientPhones(
   );
 }
 
-/** Whether the Age mode holds an age the API refuses — anything but a whole number from 0 to 120. */
-export function isInvalidPatientAge(
-  values: Pick<PatientFormValues, 'birthMode' | 'age'>,
-): boolean {
+/** Whether the form would save an age the API refuses — anything but a whole number from 0 to 120. */
+export function isInvalidPatientAge(values: PatientBirthValues): boolean {
   const age = values.age.trim();
-  if (values.birthMode !== 'age' || age === '') return false;
+  if (age === '' || standingBirthDate(values) !== null) return false;
   return !/^\d{1,3}$/.test(age) || Number(age) > PATIENT_AGE_MAX;
+}
+
+/**
+ * Whether the form holds anything its start does not — what "Discard changes?" asks about. The
+ * Birth date · Age chips only choose the box shown, so a press alone is no change.
+ */
+export function isPatientFormChanged(
+  values: PatientFormValues,
+  start: Partial<Record<keyof PatientFormValues, unknown>> = {},
+): boolean {
+  return Object.entries(values).some(
+    ([field, value]) =>
+      field !== 'birthMode' &&
+      JSON.stringify(value) !== JSON.stringify(start[field as keyof PatientFormValues]),
+  );
 }
 
 /** A patient's display name from the form: First and Last, as typed. */
