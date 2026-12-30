@@ -385,6 +385,141 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
     });
   });
 
+  describe('30 medicines at most (bug 64)', () => {
+    const MOST = '30 medicines is the most one prescription holds.';
+    const LIMIT_TOAST = { id: 'rx-limit' };
+    const named = (count: number, name: string) =>
+      Array.from({ length: count }, (_, index) =>
+        prescriptionLine({ medicineName: `${name} ${String.fromCharCode(65 + index)}` }),
+      );
+    const chip = (drawer: HTMLElement, id: string) =>
+      within(drawer).getByTestId(`rx-drawer-quick-fill-${id}`);
+    const rowCount = (drawer: HTMLElement) =>
+      within(drawer).getAllByTestId('rx-items-row').length;
+    const quickLine = (drawer: HTMLElement) =>
+      within(drawer).getByRole('combobox', { name: 'Quick add' });
+
+    /** New prescription holding `count` medicines; its last Rx has six others and an advice. */
+    async function openHolding(count: number) {
+      resetRxWorld({
+        prescriptions: [
+          prescriptionRecord({ status: 'approved', items: named(6, 'Old') }),
+        ],
+        kits: [{ id: 'rxk_big', name: 'Big kit', items: named(count, 'Mine') }],
+      });
+      const view = await openNew();
+      await view.user.click(chip(view.drawer, 'kit-rxk_big'));
+      expect(rowCount(view.drawer)).toBe(count);
+      for (const fn of Object.values(notifyMock)) fn.mockClear();
+      return view;
+    }
+
+    it('adds what fits of Repeat to 28 typed, in order, and says 4 were not added', async () => {
+      const { user, drawer } = await openHolding(28);
+      await user.click(chip(drawer, 'repeat'));
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith('2 medicines added');
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `${MOST} 4 were not added.`,
+        LIMIT_TOAST,
+      );
+      await user.click(within(drawer).getByTestId('rx-drawer-save'));
+      await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalled());
+      const names = rxServerApi.createPrescription.mock.lastCall?.[0].fields.items.map(
+        (item) => item.medicineName,
+      );
+      expect(names).toEqual(
+        [...named(28, 'Mine'), ...named(2, 'Old')].map((item) => item.medicineName),
+      );
+    });
+
+    it('adds nothing at the limit, also on a double click, and says so', async () => {
+      const { user, drawer } = await openHolding(30);
+      await user.dblClick(chip(drawer, 'repeat'));
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.warning).toHaveBeenCalledWith(
+        `${MOST} 6 were not added.`,
+        LIMIT_TOAST,
+      );
+      expect(notifyMock.success).not.toHaveBeenCalledWith(
+        expect.stringMatching(/medicines? added/),
+      );
+    });
+
+    it('keeps the quick line’s text at 30 and adds nothing', async () => {
+      const { user, drawer } = await openHolding(30);
+      await user.type(quickLine(drawer), 'doxy bd 5d{Enter}');
+      expect(rowCount(drawer)).toBe(30);
+      expect(quickLine(drawer)).toHaveValue('doxy bd 5d');
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `${MOST} 1 was not added.`,
+        LIMIT_TOAST,
+      );
+      expect(notifyMock.success).not.toHaveBeenCalled();
+    });
+
+    it('stops "+ Add medicine" at 30 rows', async () => {
+      const { user, drawer } = await openHolding(29);
+      const add = within(drawer).getByTestId('rx-items-add');
+      await user.click(add);
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.warning).not.toHaveBeenCalled();
+      await user.click(add);
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(MOST, LIMIT_TOAST);
+    });
+
+    it('holds the side panel’s Add all and + Add to it', async () => {
+      const { user, drawer } = await openHolding(29);
+      await user.click(within(drawer).getByTestId('rx-sidekick-earlier-add-all'));
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith(`${fsi('Old A')} added`);
+      expect(notifyMock.warning).toHaveBeenLastCalledWith(
+        `${MOST} 5 were not added.`,
+        LIMIT_TOAST,
+      );
+      await user.click(
+        within(drawer).getAllByTestId('rx-sidekick-earlier-add')[0] as HTMLElement,
+      );
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.warning).toHaveBeenLastCalledWith(
+        `${MOST} 1 was not added.`,
+        LIMIT_TOAST,
+      );
+    });
+
+    it('keeps in the Pad the lines that did not fit', async () => {
+      const { user, drawer } = await openHolding(29);
+      await user.click(within(drawer).getByTestId('rx-pad-toggle'));
+      const pad = within(drawer).getByRole('textbox', { name: 'Rx Pad' });
+      await waitFor(() => expect(pad).toHaveFocus());
+      await user.paste('doxy bd 5d\nkojic gel face\nlevocet hs');
+      await user.keyboard('{Control>}{Enter}{/Control}');
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith('1 medicine added');
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `${MOST} 2 were not added.`,
+        LIMIT_TOAST,
+      );
+      expect(pad).toHaveValue('kojic gel face\nlevocet hs');
+    });
+
+    it('counts and keeps the Pad’s lines past the thirtieth too', async () => {
+      const { user, drawer } = await openNew();
+      await user.click(within(drawer).getByTestId('rx-pad-toggle'));
+      const pad = within(drawer).getByRole('textbox', { name: 'Rx Pad' });
+      await waitFor(() => expect(pad).toHaveFocus());
+      const names = named(33, 'Pasted').map((item) => item.medicineName);
+      await user.paste(names.join('\n'));
+      await user.keyboard('{Control>}{Enter}{/Control}');
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `${MOST} 3 were not added.`,
+        LIMIT_TOAST,
+      );
+      expect(pad).toHaveValue(names.slice(30).join('\n'));
+    });
+  });
+
   it('shows the server’s field errors on the line it names and opens Medicines', async () => {
     rxServerApi.createPrescription.mockRejectedValueOnce(
       new HttpError('Invalid', 400, '/app/patients/…/prescriptions', 'POST', {

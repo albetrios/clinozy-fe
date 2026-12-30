@@ -1,6 +1,6 @@
 import type { RxCatalogMedicine } from '@/shared/api/app/prescriptions-contracts.ts';
 
-import { type RxFormLine, rxLineFor, withRxLine } from './rx-form.ts';
+import { RX_LINES_MAX, type RxFormLine, rxLineFor } from './rx-form.ts';
 import {
   matchRxMedicines,
   parseRxLine,
@@ -17,7 +17,7 @@ import {
  */
 
 /** The most lines one Pad reads — a prescription holds at most 30 (the API's cap). */
-export const RX_PAD_LINES_MAX = 30;
+export const RX_PAD_LINES_MAX = RX_LINES_MAX;
 
 /** The most characters the Pad holds. */
 export const RX_PAD_TEXT_MAX = 4000;
@@ -48,8 +48,8 @@ export type RxPadLine =
 /** What the whole Pad reads as. */
 export interface RxPad {
   lines: RxPadLine[];
-  /** Non-blank lines past {@link RX_PAD_LINES_MAX}, left unread. */
-  overflow: number;
+  /** The non-blank lines past {@link RX_PAD_LINES_MAX}, left unread. */
+  unread: string[];
 }
 
 /** A list's mark at the start of a line: "-", "*", "•", "·", "1.", "2)", "(3)". */
@@ -104,7 +104,7 @@ function readLine(text: string, catalog: readonly RxCatalogMedicine[]): RxPadLin
  * Read the Pad: each non-blank line, cleaned (`cleanRxPadLine`), as the
  * quick line reads it — the best match, else the name as typed, else
  * unreadable. Blank lines are skipped; lines past {@link RX_PAD_LINES_MAX}
- * are counted, not read.
+ * are kept, not read.
  */
 export function readRxPad(text: string, catalog: readonly RxCatalogMedicine[]): RxPad {
   const written = text
@@ -113,7 +113,7 @@ export function readRxPad(text: string, catalog: readonly RxCatalogMedicine[]): 
     .filter((line) => line !== '');
   return {
     lines: written.slice(0, RX_PAD_LINES_MAX).map((line) => readLine(line, catalog)),
-    overflow: Math.max(0, written.length - RX_PAD_LINES_MAX),
+    unread: written.slice(RX_PAD_LINES_MAX),
   };
 }
 
@@ -137,16 +137,8 @@ export function rxPadMedicine(
 }
 
 /**
- * The form's lines with the Pad's added, in order — each as the quick line
- * adds one (`rxLineFor`: what the line set, else the patient's last line of
- * it), filling a blank row first (`withRxLine`).
+ * The form's line of a Pad line, as the quick line writes one (`rxLineFor`): what the line set,
+ * else the patient's last line of it.
  */
-export function withRxPadLines(
-  items: readonly RxFormLine[],
-  lines: readonly ReadableRxPadLine[],
-): RxFormLine[] {
-  return lines.reduce<RxFormLine[]>(
-    (current, line) => withRxLine(current, rxLineFor(rxPadMedicine(line), line.values)),
-    [...items],
-  );
-}
+export const rxPadFormLine = (line: ReadableRxPadLine): RxFormLine =>
+  rxLineFor(rxPadMedicine(line), line.values);

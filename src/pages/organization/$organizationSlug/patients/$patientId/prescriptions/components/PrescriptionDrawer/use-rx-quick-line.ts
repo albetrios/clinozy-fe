@@ -22,7 +22,6 @@ import {
   type RxFormValues,
   rxLineFor,
   steppedRxLines,
-  withRxLine,
 } from './rx-form.ts';
 import {
   browseRxMedicines,
@@ -32,6 +31,7 @@ import {
   type RxLineValues,
   typedRxName,
 } from './rx-quick-line.ts';
+import { useRxAddLines } from './use-rx-add-lines.ts';
 import { useRxLabels } from './use-rx-labels.ts';
 
 const K = RX_KEYS;
@@ -117,11 +117,12 @@ export function useRxQuickLine(
     };
   };
 
-  const setItems = (next: RxFormValues['items']) =>
-    form.setValue('items', next, { shouldDirty: true });
+  const { addLines } = useRxAddLines(form);
   const add = (medicine: RxCatalogMedicine, values: RxLineValues) => {
-    setItems(withRxLine(form.getValues('items'), rxLineFor(medicine, values)));
+    // Not added: the prescription is full, and the line keeps what was typed.
+    if (addLines([rxLineFor(medicine, values)]).length === 0) return false;
     notify.success(t(K.quick.added, { name: medicine.name }));
+    return true;
   };
 
   return {
@@ -142,8 +143,16 @@ export function useRxQuickLine(
         browseRxMedicines(medicines, group as RxBrowseGroup, words).map(toItem),
       count: (item) => rxCountOf(items, item.data.name),
       added: medicines.filter((medicine) => rxCountOf(items, medicine.name) > 0).length,
-      onStep: (item, step) =>
-        setItems(steppedRxLines(form.getValues('items'), item.data, step)),
+      onStep: (item, step) => {
+        const current = form.getValues('items');
+        if (step === 1 && rxCountOf(current, item.data.name) === 0) {
+          addLines([rxLineFor(item.data, {})]);
+          return;
+        }
+        form.setValue('items', steppedRxLines(current, item.data, step), {
+          shouldDirty: true,
+        });
+      },
       newItem: {
         placeholder: t(K.quick.newMedicine),
         onAdd: (name) => add(typedMedicine(name), {}),

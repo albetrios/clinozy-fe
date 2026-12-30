@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { RxCatalogMedicine } from '@/shared/api/app/prescriptions-contracts.ts';
 
-import { emptyRxLine } from './rx-form.ts';
+import { emptyRxLine, withRxLines } from './rx-form.ts';
 import {
   cleanRxPadLine,
   readableRxPadLines,
   readRxPad,
   RX_PAD_LINES_MAX,
-  withRxPadLines,
+  rxPadFormLine,
 } from './rx-pad.ts';
 
 function medicine(
@@ -61,7 +61,7 @@ describe('readRxPad — a whole prescription at once', () => {
       '1. Tab. flu 0-0-1 af 10d\n- keto scalp\nminox scalp hs\n',
       CATALOG,
     );
-    expect(pad.overflow).toBe(0);
+    expect(pad.unread).toEqual([]);
     expect(pad.lines.map((line) => line.kind)).toEqual(['found', 'found', 'found']);
     const [flu, keto, minox] = pad.lines;
     expect(flu).toMatchObject({
@@ -107,22 +107,25 @@ describe('readRxPad — a whole prescription at once', () => {
     expect(readRxPad('flu od\r\nketo scalp', CATALOG).lines).toHaveLength(2);
   });
 
-  it(`reads at most ${RX_PAD_LINES_MAX} lines and counts the rest`, () => {
+  it(`reads at most ${RX_PAD_LINES_MAX} lines and keeps the rest`, () => {
     const text = Array.from({ length: RX_PAD_LINES_MAX + 4 }, () => 'flu od').join('\n');
     const pad = readRxPad(text, CATALOG);
     expect(pad.lines).toHaveLength(RX_PAD_LINES_MAX);
-    expect(pad.overflow).toBe(4);
+    expect(pad.unread).toHaveLength(4);
   });
 
   it('reads nothing from an empty pad', () => {
-    expect(readRxPad('', CATALOG)).toEqual({ lines: [], overflow: 0 });
+    expect(readRxPad('', CATALOG)).toEqual({ lines: [], unread: [] });
   });
 });
 
-describe('withRxPadLines — adding the Pad to the form', () => {
+describe('rxPadFormLine — adding the Pad to the form', () => {
   it('fills the blank row first, then appends, as the quick line adds', () => {
     const pad = readRxPad('flu 0-0-1 af 10d\nkojic gel face', CATALOG);
-    const lines = withRxPadLines([emptyRxLine()], readableRxPadLines(pad));
+    const lines = withRxLines(
+      [emptyRxLine()],
+      readableRxPadLines(pad).map(rxPadFormLine),
+    );
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatchObject({
       medicineName: 'Flubolt 400',
@@ -161,7 +164,7 @@ describe('withRxPadLines — adding the Pad to the form', () => {
       },
     } as RxCatalogMedicine;
     const pad = readRxPad('flu', [last]);
-    const [line] = withRxPadLines([], readableRxPadLines(pad));
+    const [line] = withRxLines([], readableRxPadLines(pad).map(rxPadFormLine));
     expect(line).toMatchObject({ dose: '1-0-1', when: 'after', qty: 6 });
   });
 });

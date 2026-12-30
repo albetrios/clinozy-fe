@@ -459,6 +459,12 @@
       "approved": "Approvata"
     },
     "approvedNote": "Approvata · una prescrizione approvata non può essere modificata",
+    "limit": {
+      "full": "Una prescrizione contiene al massimo {{max}} farmaci.",
+      "notAdded_one": "Una prescrizione contiene al massimo {{max}} farmaci. {{count}} non è stato aggiunto.",
+      "notAdded_many": "Una prescrizione contiene al massimo {{max}} farmaci. {{count}} non sono stati aggiunti.",
+      "notAdded_other": "Una prescrizione contiene al massimo {{max}} farmaci. {{count}} non sono stati aggiunti."
+    },
     "pad": {
       "toggle": "Blocco",
       "toggleHint": "Scrivi o incolla più farmaci insieme",

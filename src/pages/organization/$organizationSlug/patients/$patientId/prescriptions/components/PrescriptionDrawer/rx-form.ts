@@ -546,6 +546,9 @@ export function rxQtyFor(dose: string, days: number | null): number | null {
 
 // ── Adding a medicine ──
 
+/** The most medicines one prescription holds — clinozy-be's `PATIENT_PRESCRIPTION_ITEMS_MAX`. */
+export const RX_LINES_MAX = 30;
+
 /** What a line is added with: the parsed shorthand's place and timing as values. */
 function shorthandFields(values: RxLineValues): Partial<RxFormLine> {
   const fields: Partial<RxFormLine> = {};

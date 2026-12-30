@@ -21,12 +21,12 @@ import {
   missingRxLines,
   type RxFormLine,
   type RxFormValues,
-  withRxLines,
 } from './rx-form.ts';
 import type { RxPadRefs, RxPadState } from './rx-medicines-field.tsx';
 import { RxRowAllergy } from './rx-row-allergy.tsx';
 import { RxSidekick } from './rx-sidekick.tsx';
 import { previousRxOf, rxChangesSince } from './rx-since-last.ts';
+import { useRxAddLines } from './use-rx-add-lines.ts';
 import { useRxLabels } from './use-rx-labels.ts';
 
 /** The drawer's composer: the Pad, the sidekick, the band, the row warnings and the save. */
@@ -181,25 +181,21 @@ export function useRxComposer({
   const changes = rxChangesSince(items, previousRxOf(history, record), labels.dayWords);
   const answers = useRxAllergyAnswers({ form, matches, writable, quickLineRef });
 
-  const addLines = (lines: readonly RxFormLine[]) => {
-    if (lines.length === 0) return;
-    form.setValue('items', withRxLines(form.getValues('items'), lines), {
-      shouldDirty: true,
-    });
-  };
+  const { addLines } = useRxAddLines(form);
   const onContinue = (line: RxFormLine) => {
-    addLines([line]);
+    if (addLines([line]).length === 0) return;
     notify.success(
       t(RX_KEYS.sidekick.continued, isolateValues({ name: line.medicineName })),
     );
   };
   const addAndSay = (lines: readonly RxFormLine[]) => {
-    addLines(lines);
-    const [only] = lines;
+    const added = addLines(lines);
+    const [only] = added;
+    if (!only) return;
     notify.success(
-      lines.length === 1 && only
+      added.length === 1
         ? t(RX_KEYS.quick.added, isolateValues({ name: only.medicineName }))
-        : t(RX_KEYS.pad.added, { count: lines.length }),
+        : t(RX_KEYS.pad.added, { count: added.length }),
     );
   };
   const fill: RxComposer['fill'] = ({ lines, advice }) => {

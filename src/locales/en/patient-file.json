@@ -445,6 +445,11 @@
       "approved": "Approved"
     },
     "approvedNote": "Approved · an approved prescription can’t be changed",
+    "limit": {
+      "full": "{{max}} medicines is the most one prescription holds.",
+      "notAdded_one": "{{max}} medicines is the most one prescription holds. {{count}} was not added.",
+      "notAdded_other": "{{max}} medicines is the most one prescription holds. {{count}} were not added."
+    },
     "pad": {
       "toggle": "Pad",
       "toggleHint": "Write or paste many medicines at once",

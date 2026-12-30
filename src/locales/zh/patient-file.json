@@ -431,6 +431,10 @@
       "approved": "已批准"
     },
     "approvedNote": "已批准 · 已批准的处方无法更改",
+    "limit": {
+      "full": "一张处方最多可开 {{max}} 种药。",
+      "notAdded_other": "一张处方最多可开 {{max}} 种药。有 {{count}} 种未添加。"
+    },
     "pad": {
       "toggle": "便签",
       "toggleHint": "一次写入或粘贴多种药物",
