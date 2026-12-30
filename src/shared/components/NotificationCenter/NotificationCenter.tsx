@@ -18,6 +18,7 @@ import {
   PopoverTrigger,
 } from '@/shared/components/ui/popover.tsx';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
+import { useDesktopNotifications } from '@/shared/hooks/useDesktopNotifications/index.ts';
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
@@ -270,6 +271,7 @@ function NotificationInbox({
  * locale-formatted time. A click marks an unread row read and opens what the notice links to
  * ({@link notificationLinkTarget}): a page as a router link, or Settings on one panel over this
  * page — the bell closes, unless the page opens in a new tab. Data: useNotifications.
+ * The shell mounts it once, so it also raises the desktop messages ({@link useDesktopNotifications}).
  */
 export function NotificationCenter({
   open: openProp,
@@ -325,6 +327,22 @@ export function NotificationCenter({
     setOpen(false);
     void navigate({ to: '.', hash, search: (previous) => previous });
   }
+
+  /** A clicked desktop message opens what its row would; a notice with no link opens the inbox. */
+  function openFromDesktop(item: Notification) {
+    markItemRead(item);
+    const target = notificationLinkTarget({
+      href: item.href,
+      origin: window.location.origin,
+      organizationSlug: organizationSlug ?? null,
+    });
+    if (target?.kind === 'settings') openSettings(target.hash);
+    else if (target) {
+      setOpen(false);
+      void navigate(pageLinkLocation(target.href));
+    } else setOpen(true);
+  }
+  useDesktopNotifications({ onOpen: openFromDesktop });
 
   const rowActions: RowActions = {
     onFollow: (item, event) => {

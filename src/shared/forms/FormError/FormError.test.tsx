@@ -1,9 +1,28 @@
 import { render, screen } from '@testing-library/react';
+import { afterEach, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { FormError } from './FormError.tsx';
 
 describe('FormError', () => {
+  const { scrollIntoView } = Element.prototype;
+  afterEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  it('brings itself into view when it appears and when it says something new (bug 100)', () => {
+    const reveal = vi.fn();
+    Element.prototype.scrollIntoView = reveal;
+    const { rerender } = render(<FormError message={null} />);
+    expect(reveal).not.toHaveBeenCalled();
+    rerender(<FormError message="Too many" />);
+    expect(reveal).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    rerender(<FormError message="Too many" className="mt-2" />);
+    expect(reveal).toHaveBeenCalledTimes(1);
+    rerender(<FormError message="Too long" />);
+    expect(reveal).toHaveBeenCalledTimes(2);
+  });
+
   it('returns null when message is null/undefined', () => {
     const { container } = render(<FormError message={null} />);
     expect(container.firstChild).toBeNull();

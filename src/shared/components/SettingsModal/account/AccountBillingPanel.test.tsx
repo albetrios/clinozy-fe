@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -188,16 +189,33 @@ async function chooseAndConfirm(user: ReturnType<typeof setupUser>, planId: stri
   return confirm;
 }
 
-function setCanManage(value: boolean) {
+/** Who opens Billing: the kind of organization, and what they may do there. */
+function openAs(organizationType: 'TEAM' | 'PERSONAL', permissions: string[]) {
   useAuthStore.setState({
     user: { id: 'u', email: 'a@b.test', role: 'user' },
     isAuthenticated: true,
   });
   useOrganizationStore.setState({
-    organizationType: value ? 'TEAM' : 'PERSONAL',
-    permissions: value ? ['subscription:manage'] : [],
-  });
+    organizationType,
+    permissions,
+    permissionsResolved: true,
+  } as never);
 }
+
+function setCanManage(value: boolean) {
+  if (value) openAs('TEAM', ['subscription:read', 'subscription:manage']);
+  else openAs('PERSONAL', []);
+}
+
+/** A query that is never asked: no `subscription:read`. */
+const NEVER_ASKED = {
+  data: undefined,
+  error: null,
+  isPending: true,
+  isLoading: false,
+  isError: false,
+  fetchStatus: 'idle' as const,
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -212,6 +230,8 @@ beforeEach(() => {
   stripe.crash = false;
   stripe.cancellationCrashes = false;
   useOrganizationStore.getState().clearOrganization();
+  // A member who may read the plan and not change it, unless a test says otherwise.
+  openAs('TEAM', ['subscription:read']);
   useBillingPlansMock.mockReturnValue({
     data: PLANS,
     isPending: false,
@@ -237,28 +257,68 @@ describe('AccountBillingPanel', () => {
   });
 
   /*
-   * The regression this pins: billing is an ACCOUNT section, so a personal
-   * workspace reaches it — but `subscription:read` is granted to TEAM owners
-   * only, so `useSubscription` is permanently disabled there. A disabled
-   * TanStack query sits at pending + fetchStatus 'idle' for ever, and with the
-   * subscription boundary on the OUTSIDE and no `idle` branch that rendered
-   * nothing at all: the plan list, which needs no permission and was fetching
-   * fine, disappeared with it. The panel looked broken.
+   * Billing is an ACCOUNT section, so everybody reaches it, and the price list needs no
+   * permission. What the page says about the clinic's own plan depends on who may read it
+   * (bug 98: a front desk in a clinic on Pro read "Free plan · Free for ever · 1 seat").
    */
-  it('still renders the plans when the subscription may not be read', async () => {
-    useSubscriptionMock.mockReturnValue({
-      data: undefined,
-      isPending: true,
-      isLoading: false,
-      isError: false,
-      fetchStatus: 'idle' as const,
+  describe('who may see the plan', () => {
+    const REFUSED = {
+      ...NEVER_ASKED,
+      error: new HttpError('No', 403, '/x', 'GET', null),
+      isPending: false,
+      isError: true,
+    };
+
+    it.each([
+      ['without billing access', [], NEVER_ASKED],
+      ['who may manage but not read', ['subscription:manage'], NEVER_ASKED],
+      ['whose access was just taken away', ['subscription:read'], REFUSED],
+    ])(
+      'tells staff %s, and names no plan as theirs',
+      async (_who, permissions, query) => {
+        useSubscriptionMock.mockReturnValue(query);
+        openAs('TEAM', permissions);
+        const user = setupUser();
+        renderPanel();
+
+        expect(screen.getByRole('heading', { name: 'Your clinic’s plan' })).toBeVisible();
+        expect(screen.getByTestId('billing-plan-line')).toHaveTextContent(
+          'Only people with billing access can see the clinic’s plan.',
+        );
+        expect(screen.getByTestId('billing-summary')).not.toHaveTextContent(/free/i);
+        expect(screen.getByTestId('billing-adjust-plan')).toHaveTextContent('View plans');
+
+        const picker = await openPicker(user);
+        expect(within(picker).getByTestId('plan-options')).toHaveTextContent('Pro');
+        expect(within(picker).queryByText('Current plan')).not.toBeInTheDocument();
+        expect(picker.querySelector('[data-current]')).toBeNull();
+        expect(within(picker).queryByText('Next step up')).not.toBeInTheDocument();
+        expect(within(picker).queryByTestId('plan-pln_pro')).not.toBeInTheDocument();
+        expect(
+          within(picker).queryByTestId('billing-cycle-toggle'),
+        ).not.toBeInTheDocument();
+      },
+    );
+
+    it('still says Free in a personal workspace, whose plan nobody may read', async () => {
+      useSubscriptionMock.mockReturnValue(NEVER_ASKED);
+      openAs('PERSONAL', []);
+      const user = setupUser();
+      renderPanel();
+      expect(screen.queryByTestId('query-skeleton')).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Free plan' })).toBeInTheDocument();
+      await openPicker(user);
+      expect(screen.getByTestId('plan-current')).toHaveTextContent('Current plan');
     });
-    const user = setupUser();
-    renderPanel();
-    expect(screen.queryByTestId('query-skeleton')).not.toBeInTheDocument();
-    expect(screen.getByTestId('billing-summary')).toBeInTheDocument();
-    await openPicker(user);
-    expect(screen.getByTestId('plan-options')).toBeInTheDocument();
+
+    it('says neither until it knows who this is', () => {
+      useSubscriptionMock.mockReturnValue(NEVER_ASKED);
+      openAs('TEAM', []);
+      useOrganizationStore.setState({ permissionsResolved: false });
+      renderPanel();
+      expect(screen.getByTestId('billing-access-loading')).toBeInTheDocument();
+      expect(screen.queryByTestId('billing-summary')).not.toBeInTheDocument();
+    });
   });
 
   it('opens on the plan, and the plans side by side behind its one button', async () => {

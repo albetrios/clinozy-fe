@@ -1616,7 +1616,9 @@
       "view": "プランを見る",
       "seatsUsed": "{{total}} 席中 {{used}} 席を使用中",
       "seatsUsedUnlimited": "{{used}} 席を使用中 · 上限なし",
-      "noPlanLine": "プランを選んで始めましょう。"
+      "noPlanLine": "プランを選んで始めましょう。",
+      "hiddenTitle": "クリニックのプラン",
+      "hiddenLine": "クリニックのプランは、請求へのアクセス権がある人だけが見られます。"
     },
     "notice": {
       "renews": "プランは {{date}} に更新されます。",
@@ -1713,5 +1715,16 @@
     "inStock": "在庫 {{stock}}",
     "expired_other": "{{stock}} 期限切れ",
     "packEquivalent": "= {{packs}}"
+  },
+  "settingsNotes": {
+    "apiKeyNameTooLong": "{{max}}文字以内で入力してください。",
+    "webhookUrlInvalid": "https:// で始まる完全なWebアドレスを入力してください。",
+    "webhookUrlTooLong": "アドレスが長すぎます。",
+    "webhookEventsRequired": "イベントを1つ以上選んでください。",
+    "alwaysSent": "常に送信されるため、オフにできません：{{list}}。",
+    "setByClinic": "クリニックが設定しています：{{list}}。",
+    "desktopNeedsInApp": "デスクトップは「アプリ内」がオンのときだけ使えます：{{list}}。",
+    "desktopUnsupported": "このブラウザはデスクトップ通知を表示できません。パソコンのブラウザでアプリを開いてください。",
+    "desktopOpenTab": "デスクトップのメッセージは、アプリをタブで開いている間に届きます。"
   }
 }

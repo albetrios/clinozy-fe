@@ -36,6 +36,7 @@ vi.mock('@/shared/notify/index.ts', () => ({
 
 import {
   useApiKeys,
+  useCreateApiKey,
   useRenameApiKey,
   useRevokeApiKey,
   useTurnOnApiKey,
@@ -94,6 +95,20 @@ describe('useApiKeys', () => {
     const { result } = renderHook(() => useApiKeys(), { wrapper });
     await waitFor(() => expect(result.current.isFetching).toBe(false));
     expect(listApiKeys).not.toHaveBeenCalled();
+  });
+});
+
+describe('useCreateApiKey', () => {
+  it('leaves a refusal to the drawer, which says it in view — no toast (bug 100)', async () => {
+    createApiKey.mockRejectedValue(new Error('boom'));
+    const { result } = renderHook(() => useCreateApiKey(), { wrapper });
+    result.current.mutate({
+      name: 'New',
+      scopes: ['organization:read'],
+      expiresInDays: 90,
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(notifyError).not.toHaveBeenCalled();
   });
 });
 

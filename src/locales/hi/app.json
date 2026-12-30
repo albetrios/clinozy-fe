@@ -1638,7 +1638,9 @@
       "view": "प्लान देखें",
       "seatsUsed": "{{total}} में से {{used}} सीटें उपयोग में",
       "seatsUsedUnlimited": "{{used}} सीटें उपयोग में · कोई सीमा नहीं",
-      "noPlanLine": "शुरू करने के लिए एक प्लान चुनें।"
+      "noPlanLine": "शुरू करने के लिए एक प्लान चुनें।",
+      "hiddenTitle": "आपके क्लिनिक का प्लान",
+      "hiddenLine": "क्लिनिक का प्लान केवल बिलिंग की पहुँच वाले लोग देख सकते हैं।"
     },
     "notice": {
       "renews": "आपका प्लान {{date}} को नवीनीकृत होगा।",
@@ -1738,5 +1740,16 @@
     "expired_one": "{{stock}} एक्सपायर्ड",
     "expired_other": "{{stock}} एक्सपायर्ड",
     "packEquivalent": "= {{packs}}"
+  },
+  "settingsNotes": {
+    "apiKeyNameTooLong": "{{max}} या उससे कम अक्षर रखें।",
+    "webhookUrlInvalid": "https:// से शुरू होने वाला पूरा वेब पता लिखें।",
+    "webhookUrlTooLong": "यह पता बहुत लंबा है।",
+    "webhookEventsRequired": "कम से कम एक घटना चुनें।",
+    "alwaysSent": "हमेशा भेजा जाता है, इसलिए बंद नहीं हो सकता: {{list}}।",
+    "setByClinic": "आपके क्लिनिक ने तय किया है: {{list}}।",
+    "desktopNeedsInApp": "डेस्कटॉप तभी काम करता है जब “ऐप में” चालू हो: {{list}}।",
+    "desktopUnsupported": "यह ब्राउज़र डेस्कटॉप सूचनाएँ नहीं दिखा सकता। ऐप को कंप्यूटर के ब्राउज़र में खोलें।",
+    "desktopOpenTab": "डेस्कटॉप संदेश तब आते हैं जब ऐप किसी टैब में खुला हो।"
   }
 }

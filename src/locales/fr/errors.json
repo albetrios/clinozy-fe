@@ -101,7 +101,6 @@
       "logoInvalidType": "Veuillez choisir un fichier image.",
       "logoTooLarge": "Le logo doit faire moins de 5 Mo.",
       "logoReadFailed": "Impossible de lire ce fichier.",
-      "formCheck": "Vérifiez le formulaire",
       "updateSuccess": "Organisation mise à jour",
       "createSuccess": "{{name}} créé",
       "createdSwitchFailed": "{{name}} a été créée, mais nous n'avons pas pu l'ouvrir. Sélectionnez-la dans le sélecteur d'organisations.",

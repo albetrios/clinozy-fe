@@ -23,7 +23,6 @@ import {
   billingSubscriptionWireSchema,
 } from '@/shared/api/billing-contracts.ts';
 import { fetchAllPages } from '@/shared/api/fetch-all-pages.ts';
-import { isHttpError } from '@/shared/errors/HttpError.ts';
 
 const BILLING_API = `${API_BASE_PATH}/billing`;
 
@@ -156,22 +155,14 @@ async function listSubscriptions(): Promise<BillingSubscription[]> {
 }
 
 /**
- * First non-terminal subscription for the active organization, if any.
+ * First non-terminal subscription for the active organization; `null` when it has none.
  *
- * A personal workspace (and any context without billing access) is **forbidden**
- * from reading subscriptions — the backend answers `403`. That means "no active
- * subscription", not a failure: treat it as `null` so the billing panel renders
- * the no-plan state instead of a dead-end "couldn't load billing" error whose
- * Retry can never succeed.
+ * A caller without `subscription:read` is refused (403), and the refusal is thrown on: "may not be
+ * read" is not "has none", which reads as the Free plan (bug 98). The billing panel tells the two
+ * apart.
  */
 export async function getActiveSubscription(): Promise<BillingSubscription | null> {
-  let subscriptions: BillingSubscription[];
-  try {
-    subscriptions = await listSubscriptions();
-  } catch (error) {
-    if (isHttpError(error) && error.status === 403) return null;
-    throw error;
-  }
+  const subscriptions = await listSubscriptions();
   return (
     subscriptions.find(
       (subscription) => !TERMINAL_SUBSCRIPTION_STATUSES.has(subscription.status),

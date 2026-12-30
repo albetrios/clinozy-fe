@@ -22,6 +22,8 @@ export interface BillingPlanPickerProps {
   onClose: () => void;
   plans: readonly BillingPlan[];
   subscription: BillingSubscription | null;
+  /** The plan may not be read by this member: no plan is marked as the current one. */
+  planHidden?: boolean;
   canManage: boolean;
   billingCycle: BillingCycle;
   /** The unpaid plan cannot be paid as it stands, so it can be chosen again. */
@@ -42,6 +44,7 @@ export function BillingPlanPicker({
   onClose,
   plans,
   subscription,
+  planHidden = false,
   canManage,
   billingCycle,
   canChooseAgain,
@@ -70,6 +73,7 @@ export function BillingPlanPicker({
         <BillingPlanComparison
           plans={plans}
           subscription={subscription}
+          planHidden={planHidden}
           canManage={canManage}
           billingCycle={billingCycle}
           canChooseAgain={canChooseAgain}

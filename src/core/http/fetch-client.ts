@@ -477,6 +477,9 @@ export function setWriteHold(hold: WriteHold | null): () => void {
  * Per-call options. `idempotencyKey` is the caller's key for ONE user action: pass the same key
  * when the user retries that action, so clinozy-be replays its first answer instead of acting twice
  * (a create that landed but lost its response is not made again). Omitted, the call mints its own.
+ * `neverRefresh` is for a read that runs while nobody looks at the tab: its 401 is thrown on, unless
+ * this tab got a newer token meanwhile. A refresh there would take the session's one live token from
+ * the tab in use, and switch the session back to this tab's clinic.
  * `signal` cancels the request (G-4) — the fetch in flight, a retry's wait and any replay: the
  * call then rejects with the signal's reason, never retried and never a status-0 error.
  * `keepalive` lets the request outlive its page: the browser finishes it after the tab closed or
@@ -484,6 +487,7 @@ export function setWriteHold(hold: WriteHold | null): () => void {
  */
 export interface RequestOptions {
   skip401?: boolean;
+  neverRefresh?: boolean;
   idempotencyKey?: string;
   signal?: AbortSignal;
   keepalive?: boolean;
@@ -590,6 +594,7 @@ async function request<T>(
     ) {
       return run({ ...state, attempt: 0, rotationReplays: state.rotationReplays + 1 });
     }
+    if (options?.neverRefresh) throw await parseErrorResponse(response, url, method);
     if (state.refreshes >= MAX_REFRESHES_PER_REQUEST) {
       // A token refreshed and replayed twice is still rejected: the session is
       // genuinely dead (revoked / logout-all / expiry). Never refresh-loop — clear

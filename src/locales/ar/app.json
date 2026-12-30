@@ -1726,7 +1726,9 @@
       "view": "عرض الخطط",
       "seatsUsed": "{{used}} من {{total}} مقاعد مستخدمة",
       "seatsUsedUnlimited": "{{used}} مقاعد مستخدمة · بلا حد",
-      "noPlanLine": "اختر خطة للبدء."
+      "noPlanLine": "اختر خطة للبدء.",
+      "hiddenTitle": "خطة عيادتك",
+      "hiddenLine": "لا يرى خطة العيادة إلا من لديهم صلاحية الفوترة."
     },
     "notice": {
       "renews": "تتجدد خطتك في {{date}}.",
@@ -1838,5 +1840,16 @@
     "expired_many": "{{stock}} منتهية الصلاحية",
     "expired_other": "{{stock}} منتهية الصلاحية",
     "packEquivalent": "= {{packs}}"
+  },
+  "settingsNotes": {
+    "apiKeyNameTooLong": "استخدم {{max}} حرفًا أو أقل.",
+    "webhookUrlInvalid": "أدخل عنوان ويب كاملًا يبدأ بـ https://.",
+    "webhookUrlTooLong": "هذا العنوان طويل جدًا.",
+    "webhookEventsRequired": "اختر حدثًا واحدًا على الأقل.",
+    "alwaysSent": "تُرسل دائمًا، لذلك لا يمكن إيقافها: {{list}}.",
+    "setByClinic": "حددتها عيادتك: {{list}}.",
+    "desktopNeedsInApp": "يعمل سطح المكتب فقط عند تشغيل «داخل التطبيق»: {{list}}.",
+    "desktopUnsupported": "لا يستطيع هذا المتصفح عرض إشعارات سطح المكتب. افتح التطبيق في متصفح على حاسوب.",
+    "desktopOpenTab": "تصل رسائل سطح المكتب ما دام التطبيق مفتوحًا في علامة تبويب."
   }
 }

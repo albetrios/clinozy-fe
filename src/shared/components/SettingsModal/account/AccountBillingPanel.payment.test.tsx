@@ -167,6 +167,7 @@ beforeEach(() => {
     organizationId: `org_${'a'.repeat(21)}`,
     organizationType: 'TEAM',
     permissions: ['subscription:read', 'subscription:manage'],
+    permissionsResolved: true,
   });
 });
 
