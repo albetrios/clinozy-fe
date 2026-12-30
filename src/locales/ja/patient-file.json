@@ -422,7 +422,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "薬を追加してください",
       "saved": "処方箋を保存しました",
-      "notSaved": "処方箋は保存されていません",
+      "notSaved": "{{name}}さんの処方箋は保存されていません",
       "savedNumber": "処方箋 {{number}} を保存しました",
       "approve": "保存して承認",
       "approvedNumber": "処方箋 {{number}} を承認しました"

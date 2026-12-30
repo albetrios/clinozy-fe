@@ -10,7 +10,7 @@ import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { isolateValues } from '@/lib/bidi-isolate.ts';
-import type { PatientRecord } from '@/shared/api/app/patients-contracts.ts';
+import { patientName, type PatientRecord } from '@/shared/api/app/patients-contracts.ts';
 import type { RxCatalog } from '@/shared/api/app/prescriptions-contracts.ts';
 import type { ItemsRowContext } from '@/shared/forms/ItemsField/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -193,7 +193,8 @@ export function useRxAllergyGuard({
     latestIsHeldNow.current = isHeldNow;
   });
 
-  // A check can outlive its drawer (the app navigated away): then nothing is sent, and it says so.
+  // A check can outlive its drawer (the app navigated away): then nothing is sent, and it
+  // says whose: another patient's file may be open.
   const isGone = useRef(false);
   useEffect(() => {
     isGone.current = false;
@@ -231,7 +232,10 @@ export function useRxAllergyGuard({
       }
       hasWaited = true;
     }
-    notify.error(t(RX_KEYS.save.notSaved), HELD_TOAST);
+    notify.error(
+      t(RX_KEYS.save.notSaved, isolateValues({ name: patientName(patient) })),
+      HELD_TOAST,
+    );
     return true;
   };
 

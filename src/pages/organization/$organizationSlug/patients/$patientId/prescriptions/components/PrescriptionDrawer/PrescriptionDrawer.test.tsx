@@ -1608,9 +1608,11 @@ describe('the prescription composer (feat-prescription-composer)', () => {
       await answer();
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
-      expect(notifyMock.error).toHaveBeenCalledExactlyOnceWith('Prescription not saved', {
-        id: 'rx-allergy-held',
-      });
+      // Read over another patient's file by then: it names whose.
+      expect(notifyMock.error).toHaveBeenCalledExactlyOnceWith(
+        `Prescription for ${fsi('Priya Shah')} not saved`,
+        { id: 'rx-allergy-held' },
+      );
     });
 
     it.each(['folded away', 'left'])(

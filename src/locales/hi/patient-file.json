@@ -436,7 +436,7 @@
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "कोई दवा जोड़ें",
       "saved": "पर्चा सहेजा गया",
-      "notSaved": "पर्चा सेव नहीं हुआ",
+      "notSaved": "{{name}} का पर्चा सेव नहीं हुआ",
       "savedNumber": "पर्चा {{number}} सहेजा गया",
       "approve": "सहेजें और स्वीकृत करें",
       "approvedNumber": "पर्चा {{number}} स्वीकृत किया गया"
