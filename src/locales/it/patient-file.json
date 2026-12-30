@@ -924,6 +924,7 @@
     "noFeel": "Scegli come va ora",
     "saved": "Controllo salvato per {{name}}",
     "added": " · {{count}} aggiunti ai suggerimenti",
+    "held": " · {{count}} già nel piano",
     "callBack": " · attività di richiamata del medico creata",
     "updated": "Controllo aggiornato",
     "record": "Controllo",

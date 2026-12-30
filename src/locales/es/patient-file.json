@@ -924,6 +924,7 @@
     "noFeel": "Elige cómo está ahora",
     "saved": "Seguimiento guardado para {{name}}",
     "added": " · {{count}} añadidos a las sugerencias",
+    "held": " · {{count}} ya en el plan",
     "callBack": " · tarea de llamada del médico creada",
     "updated": "Seguimiento actualizado",
     "record": "Seguimiento",

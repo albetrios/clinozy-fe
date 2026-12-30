@@ -56,14 +56,16 @@ export interface CheckInDrawerProps {
 
 /**
  * "Check-in saved for Dharti Galani · 2 added to suggestions · doctor call-back task created" —
- * from the server's answer: the offerings it planned (one the plan held is skipped, TR10) and
- * whether it needs action, which is when it opened the call-back (TR4).
+ * from the server's answer: the offerings it planned, those the plan already held (" · 1 already in
+ * the plan", TR10) and whether it needs action, which is when it opened the call-back (TR4).
  */
 function savedMessage(t: TFunction, patientName: string, saved: PatientCheckIn): string {
   const added = saved.nextOfferingIds.length;
+  const held = saved.heldOfferingIds?.length ?? 0;
   return [
     t(K.saved, { name: patientName }),
     added > 0 ? t(K.added, { count: added }) : '',
+    held > 0 ? t(K.held, { count: held }) : '',
     saved.needsAction ? t(K.callBack) : '',
   ].join('');
 }
@@ -81,8 +83,8 @@ const readCheckIn = (checkIn: PatientCheckIn, organizationId: string | null) => 
  * otherwise; steps "How is it now" → "What they followed" → "Next plan of
  * action", each peeking its values. No feel → "Pick how it is now", no
  * score → "Pick the patient’s score"; else "Check-in saved for Dharti Galani"
- * with " · 2 added to suggestions" and " · doctor call-back task created" when
- * the server set them off, or "Check-in updated".
+ * with " · 2 added to suggestions", " · 1 already in the plan" and " · doctor
+ * call-back task created" when the server set them off, or "Check-in updated".
  */
 export function CheckInDrawer({
   patientId,

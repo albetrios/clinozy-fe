@@ -924,6 +924,7 @@
     "noFeel": "Escolha como está agora",
     "saved": "Acompanhamento salvo para {{name}}",
     "added": " · {{count}} adicionados às sugestões",
+    "held": " · {{count}} já no plano",
     "callBack": " · tarefa de retorno do médico criada",
     "updated": "Acompanhamento atualizado",
     "record": "Acompanhamento",

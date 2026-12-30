@@ -897,6 +897,7 @@
     "noFeel": "Pick how it is now",
     "saved": "Check-in saved for {{name}}",
     "added": " · {{count}} added to suggestions",
+    "held": " · {{count}} already in the plan",
     "callBack": " · doctor call-back task created",
     "updated": "Check-in updated",
     "record": "Check-in",

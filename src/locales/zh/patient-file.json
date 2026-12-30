@@ -870,6 +870,7 @@
     "noFeel": "请选择目前情况",
     "saved": "已为{{name}}保存回访",
     "added": " · {{count}} 项已加入建议",
+    "held": " · {{count}} 项已在计划中",
     "callBack": " · 已创建医生回电任务",
     "updated": "回访已更新",
     "record": "回访",
