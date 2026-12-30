@@ -15,6 +15,7 @@ const TYPES = [
   'membership.invite_declined',
   'subscription.updated',
   'webhook.delivery_failed',
+  'lead.assigned',
 ];
 
 /**
