@@ -10,6 +10,7 @@ import {
 } from '@/lib/routes/users-builders.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import type { TeamResult } from '@/shared/hooks/useTeam/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -71,6 +72,7 @@ export function useUsersDialogRoute(
   const { organizationSlug = '' } = useParams({ strict: false });
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { t } = useTranslation([ERRORS_NS, USERS_NS]);
   const edit = EDIT_PATH.exec(pathname);
 
@@ -80,6 +82,7 @@ export function useUsersDialogRoute(
   const [closing, setClosing] = useState<string | null>(null);
   if (closing !== null && closing !== pathname) setClosing(null);
   const close = useCallback(() => {
+    if (!isStillAt()) return;
     setClosing(pathname);
     if (from === 'roles') {
       void navigate({
@@ -96,7 +99,7 @@ export function useUsersDialogRoute(
       hash: true,
       replace: true,
     });
-  }, [navigate, organizationSlug, from, role, pathname]);
+  }, [isStillAt, navigate, organizationSlug, from, role, pathname]);
 
   const isCreate = CREATE_PATH.test(pathname);
   const refused = isCreate && options.accessResolved && !options.canInvite;

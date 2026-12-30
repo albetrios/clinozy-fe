@@ -30,6 +30,7 @@ import {
   TEST_MONEY_CONTACT_ID,
   TEST_MONEY_PATIENT_ID,
 } from '@/tests/utils/payments-doubles.ts';
+import { renderTurning } from '@/tests/utils/render-turning.tsx';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { ReceivePaymentDrawer } from './ReceivePaymentDrawer.tsx';
@@ -517,6 +518,26 @@ describe('ReceivePaymentDrawer — new (payments.md:95–110)', () => {
       );
     },
   );
+
+  it('starts empty for another patient, both already read (bug 62)', async () => {
+    const user = setUser();
+    const receiveFrom = (patient: typeof KAVYA) => (
+      <ReceivePaymentDrawer
+        open
+        mode="create"
+        prefill={{ patient: patient.id }}
+        onClose={vi.fn()}
+      />
+    );
+    const { turnTo } = renderTurning(ROHAN, receiveFrom);
+    await waitFor(() => expect(part('patient')).toHaveTextContent('Rohan Iyer'));
+    turnTo(KAVYA);
+    await waitFor(() => expect(part('patient')).toHaveTextContent('Kavya Mehta'));
+    await user.type(part('note'), 'Kavya paid half');
+    turnTo(ROHAN);
+    await waitFor(() => expect(part('patient')).toHaveTextContent('Rohan Iyer'));
+    expect(part('note')).toHaveValue('');
+  });
 
   it('says so when the invoice was paid meanwhile (409 more_than_due), keeping the drawer', async () => {
     const user = setUser();

@@ -359,7 +359,10 @@ export function PatientFileLayout() {
           className="group/file bg-canvas flex min-h-0 flex-1 flex-col"
           style={{ '--lead-chat-w': `${leadChatWidth}px` } as CSSProperties}
         >
-          {query.data ? <PatientFileBody file={query.data} activity={activity} /> : null}
+          {query.data ? (
+            // A new body per patient: nothing typed for one is left over for the next (bug 62).
+            <PatientFileBody key={patientId} file={query.data} activity={activity} />
+          ) : null}
           {failure ? <FileFailure failure={failure} /> : null}
           {query.data || failure ? null : <FileSkeleton />}
           <input {...photoUpload.inputProps} />

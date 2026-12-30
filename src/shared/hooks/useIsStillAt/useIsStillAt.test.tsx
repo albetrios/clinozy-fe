@@ -1,0 +1,52 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { act, render, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { useIsStillAt } from './useIsStillAt.ts';
+
+const ASHA = '/patients/pat_asha';
+
+/** The question as each render asked it, on a router that renders one page for every path. */
+async function questions(within?: string) {
+  const asked: (() => boolean)[] = [];
+  function Probe() {
+    asked.push(useIsStillAt(within));
+    return null;
+  }
+  const router = createRouter({
+    routeTree: createRootRoute({ component: Probe, notFoundComponent: () => null }),
+    history: createMemoryHistory({ initialEntries: [`${ASHA}/edit`] }),
+  });
+  render(<RouterProvider router={router} />);
+  await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+  const go = (href: string) => act(() => router.navigate({ href }));
+  return { asked, go };
+}
+
+describe('useIsStillAt (bug 62)', () => {
+  it('holds on the page it was asked on — its search may change — and no longer after it', async () => {
+    const { asked, go } = await questions();
+    const [first] = asked;
+    expect(first?.()).toBe(true);
+    await go(`${ASHA}/edit?step=clinic`);
+    expect(first?.()).toBe(true);
+    await go('/patients/pat_bharat/edit');
+    expect(first?.()).toBe(false);
+    // The page's own render asks about itself, though the component never unmounted.
+    expect(asked.at(-1)?.()).toBe(true);
+  });
+
+  it('holds everywhere under a given path, and not beside it', async () => {
+    const { asked, go } = await questions(ASHA);
+    const [first] = asked;
+    await go(`${ASHA}/notes`);
+    expect(first?.()).toBe(true);
+    await go('/patients/pat_ashabhai/notes');
+    expect(first?.()).toBe(false);
+  });
+});

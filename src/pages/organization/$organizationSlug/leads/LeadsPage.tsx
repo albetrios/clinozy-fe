@@ -23,6 +23,7 @@ import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import {
   LEAD_TOASTS_KEYS,
   useAssignLead,
@@ -170,6 +171,7 @@ export function LeadsPage() {
   const [pane, setPane] = useState<LeadDrawerPane>('chat');
   const access = useAppAccess();
   const navigate = useAppNavigate();
+  const isStillAt = useIsStillAt();
   const { organizationSlug = '', leadId } = useParams({ strict: false });
   const pathname = useLocation({ select: (location) => location.pathname });
   const claim = useClaimLead();
@@ -256,12 +258,14 @@ export function LeadsPage() {
     };
   };
 
-  const closeDrawer = () =>
+  const closeDrawer = () => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationLeads(organizationSlug),
       search: withoutPrefill,
       hash: true,
     });
+  };
   const drawerLead = dialog.kind === 'lead' ? dialog.lead : undefined;
   const drawer = drawerLead
     ? (() => {

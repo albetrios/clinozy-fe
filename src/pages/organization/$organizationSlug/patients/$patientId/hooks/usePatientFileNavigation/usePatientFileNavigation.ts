@@ -18,6 +18,7 @@ import {
 import type { ChatHistoryTarget } from '@/shared/components/ChatColumn/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { useOpenVisit, useStartVisit } from '@/shared/hooks/useVisits/index.ts';
 
@@ -90,6 +91,9 @@ export function usePatientFileNavigation(): PatientFileNavigation {
   const money = usePaymentAccess();
   const actions = usePatientFileActions();
   const openVisit = useOpenVisit(patientId).data ?? null;
+  const isInFile = useIsStillAt(
+    `/organization/${organizationSlug}/patients/${patientId}`,
+  );
   const flowShowing = section === PATIENT_FILE_DEFAULT_SECTION && search.visit === 'open';
   const toFlow = () =>
     void navigate({
@@ -153,7 +157,9 @@ export function usePatientFileNavigation(): PatientFileNavigation {
         viewable.includes(PATIENT_FILE_DEFAULT_SECTION) &&
         !openVisit &&
         can('appointments', 'edit'),
-      onStarted: toFlow,
+      onStarted: () => {
+        if (isInFile()) toFlow();
+      },
       openBooking: (appointmentId) =>
         void navigate({
           ...organizationAppointment(organizationSlug, appointmentId),

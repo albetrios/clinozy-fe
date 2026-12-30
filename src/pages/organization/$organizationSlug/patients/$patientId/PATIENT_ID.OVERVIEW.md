@@ -48,6 +48,12 @@ A column on `canvas` inside the room gutter (`PatientFileLayout.tsx`):
   (`useUIStore.fileActivityOpen`); with none, open from `md` and closed on a phone, where
   it replaces the main card (`hooks/usePatientFileActivity/`).
 
+The file's body is mounted once per patient (`key={patientId}`): another patient's file starts with
+empty boxes and drawers, also when both files are already read, while one patient's sections keep what
+was typed. A save answered after the next file opened is still saved for its own patient, and leaves
+the open file as it is (`@/shared/hooks/useIsStillAt/`); picked photos go to the patient they were
+picked for.
+
 The file's money mask (Q-F4) is one flag held by the layout — masked by default, never
 persisted, reset per patient — handed down with the file through
 `shared/patient-file-context.ts`: the Activity column and the Overview's timeline mask the

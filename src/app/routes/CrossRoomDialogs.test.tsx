@@ -6,7 +6,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,29 +18,37 @@ import { useCrossRoomDialog } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import { CrossRoomDialogs } from './CrossRoomDialogs.tsx';
 import { handOverToReferrer } from './dialog-routes.ts';
 
-const { gate, notifyMock, probe } = vi.hoisted(() => ({
-  gate: vi.fn<(manifest: { path: string }) => Promise<void>>(),
-  notifyMock: { info: vi.fn() },
-  /** A room's drawer host: what it reads of the drawer route, and its way out. */
-  probe: (room: string) =>
-    function RoomProbe() {
-      const dialog = useCrossRoomDialog();
-      return (
-        <>
-          <output data-testid={`probe-${room}`}>
-            {JSON.stringify({
-              pathname: dialog?.pathname,
-              search: dialog?.search,
-              params: dialog?.params,
-            })}
-          </output>
-          <button type="button" onClick={() => dialog?.close()}>
-            Close {room}
-          </button>
-        </>
-      );
-    },
-}));
+const { gate, late, notifyMock, probe } = vi.hoisted(() => {
+  /** The ways out saves hold while they wait for the server. */
+  const late = { closes: [] as (() => void)[] };
+  return {
+    late,
+    gate: vi.fn<(manifest: { path: string }) => Promise<void>>(),
+    notifyMock: { info: vi.fn() },
+    /** A room's drawer host: what it reads of the drawer route, and its way out. */
+    probe: (room: string) =>
+      function RoomProbe() {
+        const dialog = useCrossRoomDialog();
+        return (
+          <>
+            <output data-testid={`probe-${room}`}>
+              {JSON.stringify({
+                pathname: dialog?.pathname,
+                search: dialog?.search,
+                params: dialog?.params,
+              })}
+            </output>
+            <button type="button" onClick={() => dialog?.close()}>
+              Close {room}
+            </button>
+            <button type="button" onClick={() => late.closes.push(() => dialog?.close())}>
+              Save {room}
+            </button>
+          </>
+        );
+      },
+  };
+});
 
 vi.mock('@/core/security/gateway.ts', () => ({
   gatewayFromManifest: (manifest: { path: string }) => () => gate(manifest),
@@ -143,6 +151,7 @@ function renderShell(
 beforeEach(() => {
   gate.mockReset().mockResolvedValue(undefined);
   notifyMock.info.mockReset();
+  late.closes = [];
 });
 
 describe('CrossRoomDialogs (KICKOFF §4, A-P1)', () => {
@@ -181,6 +190,19 @@ describe('CrossRoomDialogs (KICKOFF §4, A-P1)', () => {
     expect(router.state.location.search).toEqual({ lane: 'checkout' });
     expect(router.history.location.href).toBe(`${TODAY}?lane=checkout`);
     expect(mounted).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the next drawer open when the last one’s save is answered late (bug 62)', async () => {
+    const { router } = renderShell(TODAY);
+    await screen.findByTestId('today-page');
+    fireEvent.click(screen.getByRole('button', { name: 'New invoice' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save invoices' }));
+    await act(() => router.navigate({ href: TODAY }));
+    fireEvent.click(screen.getByRole('button', { name: 'New appointment' }));
+    await screen.findByTestId('probe-appointments', undefined, { timeout: 3000 });
+    const [close] = late.closes;
+    await act(async () => close?.());
+    expect(screen.getByTestId('probe-appointments')).toBeInTheDocument();
   });
 
   it('loads the room’s host before it renders — never suspending through use() outside the router', async () => {

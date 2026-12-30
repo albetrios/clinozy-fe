@@ -24,6 +24,7 @@ import {
   type DialogRouteRecord,
   useDialogRouteRecord,
 } from '@/shared/hooks/useDialogRouteRecord/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -96,6 +97,7 @@ export function useInvoicesDialogRoute(): InvoicesDialogRouteState {
   });
   const { organizationSlug = '', invoiceId } = params;
   const navigate = useAppNavigate();
+  const isStillAt = useIsStillAt();
   const { t } = useTranslation([INVOICE_DRAWER_NS, ERRORS_NS]);
   const access = useAppAccess();
   const organizationId = useOrganizationStore((state) => state.organizationId);
@@ -110,6 +112,7 @@ export function useInvoicesDialogRoute(): InvoicesDialogRouteState {
       crossRoom.close();
       return;
     }
+    if (!isStillAt()) return;
     if (from) {
       void navigate({ href: referrerHref(organizationSlug, from), replace: true });
       return;
@@ -119,7 +122,7 @@ export function useInvoicesDialogRoute(): InvoicesDialogRouteState {
       hash: true,
       replace: true,
     });
-  }, [crossRoom, from, navigate, organizationSlug]);
+  }, [crossRoom, from, isStillAt, navigate, organizationSlug]);
 
   // Moving between the preview and the edit keeps the room to go back to —
   // and, over that room's page, the page (`useAppNavigate`).

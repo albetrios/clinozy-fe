@@ -7,6 +7,7 @@ import { organizationPrescriptionCreate } from '@/lib/routes/patient-file-builde
 import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
 import { reportError } from '@/shared/errors/errorHandler.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { readDraft, useKeptDraft } from '@/shared/hooks/useKeptDraft/index.ts';
 import { useRxCatalog } from '@/shared/hooks/usePrescriptions/index.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -49,6 +50,7 @@ export interface SmartNote {
 export function useSmartNote(lists: ClinicalLists): SmartNote {
   const { t } = useTranslation(TIMELINE_NS);
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId } = usePatientFileContext();
   const access = useAppAccess();
@@ -99,7 +101,7 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
         notify.success(t(TIMELINE_KEYS.clinical.added, { count: count - refused }));
       }
     });
-    if (found.medicines.length > 0) {
+    if (found.medicines.length > 0 && isStillAt()) {
       void navigate({
         ...organizationPrescriptionCreate(organizationSlug, patientId),
         search: { medicines: found.medicines },

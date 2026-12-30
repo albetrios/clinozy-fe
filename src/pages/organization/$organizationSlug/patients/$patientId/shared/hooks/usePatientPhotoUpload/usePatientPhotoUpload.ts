@@ -85,7 +85,9 @@ export function usePatientPhotoUpload(patientId: string): PatientPhotoUpload {
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
-  const pickedAlbum = useRef<PatientPhotoAlbum>('general');
+  // Where the photos go is settled as the picker or camera opens: chosen after another patient's
+  // file opened, they are still the first patient's.
+  const sendPicked = useRef<((files: FileList) => void) | null>(null);
 
   const upload = useCallback(
     (files: FileList | readonly File[], album: PatientPhotoAlbum) => {
@@ -114,25 +116,28 @@ export function usePatientPhotoUpload(patientId: string): PatientPhotoUpload {
     [enqueue, patientId, queryClient, t],
   );
 
-  const pick = useCallback((album: PatientPhotoAlbum) => {
-    pickedAlbum.current = album;
-    inputRef.current?.click();
-  }, []);
-
-  const capture = useCallback((album: PatientPhotoAlbum) => {
-    pickedAlbum.current = album;
-    cameraRef.current?.click();
-  }, []);
-
-  const onChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const { files } = event.currentTarget;
-      if (files && files.length > 0) upload(files, pickedAlbum.current);
-      // The same file can be picked again.
-      event.currentTarget.value = '';
+  const pick = useCallback(
+    (album: PatientPhotoAlbum) => {
+      sendPicked.current = (files) => upload(files, album);
+      inputRef.current?.click();
     },
     [upload],
   );
+
+  const capture = useCallback(
+    (album: PatientPhotoAlbum) => {
+      sendPicked.current = (files) => upload(files, album);
+      cameraRef.current?.click();
+    },
+    [upload],
+  );
+
+  const onChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    const { files } = event.currentTarget;
+    if (files && files.length > 0) sendPicked.current?.(files);
+    // The same file can be picked again.
+    event.currentTarget.value = '';
+  }, []);
 
   return useMemo(() => {
     const accept = PATIENT_PHOTO_CONTENT_TYPES.join(',');

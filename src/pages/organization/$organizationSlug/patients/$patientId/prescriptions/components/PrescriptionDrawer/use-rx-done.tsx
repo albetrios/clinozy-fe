@@ -5,6 +5,7 @@ import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
 import { appCommandNavigation } from '@/shared/app/app-command-targets.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
@@ -66,6 +67,7 @@ export function useRxDone({
 }) {
   const { t } = useTranslation(RX_NS);
   const navigate = useAppNavigate();
+  const isStillAt = useIsStillAt();
   const { organizationSlug = '' } = useParams({ strict: false });
   return (saved: PrescriptionRecord, sell: boolean) => {
     const number = displayId.prescription(saved.seq);
@@ -80,6 +82,7 @@ export function useRxDone({
       onClose();
       return;
     }
+    if (!isStillAt()) return;
     // New sale reads the prescription among its patient's: the patient rides along (`customer`).
     void navigate(
       appCommandNavigation('newSale', {

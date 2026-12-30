@@ -10,6 +10,7 @@ import type { TaskDetail } from '@/shared/api/app/tasks-contracts.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -63,19 +64,21 @@ export function useTasksDialogRoute(): TasksDialogRouteState {
   const pathname = useLocation({ select: (location) => location.pathname });
   const search: Record<string, unknown> = useSearch({ strict: false });
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { t } = useTranslation(TASKS_NS);
   const { t: tErrors } = useTranslation(ERRORS_NS);
   const access = useAppAccess();
   const organizationId = useOrganizationStore((state) => state.organizationId);
 
   const close = useCallback(() => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationTasks(organizationSlug),
       search: (current: Record<string, unknown>) => validateTasksSearch(current),
       hash: true,
       replace: true,
     });
-  }, [navigate, organizationSlug]);
+  }, [isStillAt, navigate, organizationSlug]);
 
   // The record and quote reads follow the member's codes: read only once they are known.
   const drawer = useDialogRouteRecord({

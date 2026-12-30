@@ -15,6 +15,7 @@ import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -91,6 +92,7 @@ export function useAppointmentsDialogRoute(): AppointmentsDialogRouteState {
   });
   const { organizationSlug = '', appointmentId } = params;
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { t } = useTranslation([APPOINTMENTS_NS, ERRORS_NS]);
   const access = useAppAccess();
   const organizationId = useOrganizationStore((state) => state.organizationId);
@@ -101,6 +103,7 @@ export function useAppointmentsDialogRoute(): AppointmentsDialogRouteState {
         crossRoom.close();
         return;
       }
+      if (!isStillAt()) return;
       void navigate({
         ...organizationAppointments(organizationSlug),
         // The page's own params only: the drawer's (`time`, `who`, `mode` …) close with it.
@@ -112,7 +115,7 @@ export function useAppointmentsDialogRoute(): AppointmentsDialogRouteState {
         replace: true,
       });
     },
-    [crossRoom, navigate, organizationSlug],
+    [crossRoom, isStillAt, navigate, organizationSlug],
   );
   const leaveDeadLink = useCallback(() => backToPage(), [backToPage]);
 
@@ -147,12 +150,13 @@ export function useAppointmentsDialogRoute(): AppointmentsDialogRouteState {
   const close = useCallback(
     (options?: { date?: string }) => {
       if (from && !crossRoom) {
+        if (!isStillAt()) return;
         void navigate({ href: referrerHref(organizationSlug, from) });
         return;
       }
       backToPage(options?.date);
     },
-    [crossRoom, from, navigate, organizationSlug, backToPage],
+    [crossRoom, from, isStillAt, navigate, organizationSlug, backToPage],
   );
 
   if (appointmentId !== undefined) {

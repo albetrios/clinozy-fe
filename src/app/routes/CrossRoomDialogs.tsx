@@ -87,9 +87,12 @@ function CrossRoomDialogHost({ dialog }: { dialog: CrossRoomDialogLocation }) {
   const { t } = useTranslation(ERRORS_NS);
   const [passed, setPassed] = useState(false);
 
-  // Back to the page as it stands — its search and hash, the drawer's name dropped.
+  // Back to the page as it stands — its search and hash, the drawer's name dropped. A save
+  // answered after this drawer was left closes nothing: another one may be open by then.
   const close = useCallback(() => {
     const { pathname, search, hash } = router.state.location;
+    const open = crossRoomDialogOf(search, dialog.params.organizationSlug ?? '');
+    if (open?.href !== dialog.href) return;
     const page = defaultStringifySearch(withoutCrossRoomDialog(search));
     const fragment = hash ? `#${hash}` : '';
     void router.navigate({
@@ -97,7 +100,7 @@ function CrossRoomDialogHost({ dialog }: { dialog: CrossRoomDialogLocation }) {
       replace: true,
       resetScroll: false,
     });
-  }, [router]);
+  }, [router, dialog]);
 
   useEffect(() => {
     let live = true;

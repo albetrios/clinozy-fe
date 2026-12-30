@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -324,6 +324,18 @@ describe('the Tasks room on clinozy-be (KICKOFF §6.10)', () => {
         note: null,
       }),
     );
+  });
+
+  it('starts New task empty for another person, the drawer open (bug 62)', async () => {
+    const user = userEvent.setup();
+    const forPerson = (contact: string) => `${TASKS}/create?contact=${contact}`;
+    const { router } = renderTasksRoutes(
+      forPerson('con_asha00000000000000000'),
+      TasksPage,
+    );
+    await user.type(await screen.findByLabelText('Title'), 'Call Asha');
+    await act(() => router.navigate({ href: forPerson('con_bharat000000000000000') }));
+    expect(screen.getByLabelText('Title')).toHaveValue('');
   });
 
   it('offers no Undo of a new task without `task:delete` (no way back on the API, Q7)', async () => {

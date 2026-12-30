@@ -8,6 +8,7 @@ import {
   isPatientFileSection,
   type PatientFileSectionSlug,
 } from '@/shared/app/patient-file-sections.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { validatePatientFileDialogSearch } from '../../../patient-id.dialog-search.ts';
@@ -34,16 +35,18 @@ export function usePatientFileDialog({
   const search = validatePatientFileDialogSearch(useSearch({ strict: false }));
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { t } = useTranslation(ERRORS_NS);
   const behind = isPatientFileSection(search.from) ? search.from : 'overview';
 
   const back = useCallback(() => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationPatientSection(organizationSlug, patientId, behind),
       hash: true,
       replace: true,
     });
-  }, [navigate, organizationSlug, patientId, behind]);
+  }, [isStillAt, navigate, organizationSlug, patientId, behind]);
 
   const refusedFor = useRef<string | null>(null);
   useEffect(() => {
