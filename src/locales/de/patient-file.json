@@ -538,7 +538,8 @@
       "undo": "Rückgängig",
       "held": "{{medicine}} passt zu einer Allergie — erst behalten oder entfernen",
       "reading": "Die Medikamente werden für die Allergieprüfung noch geladen. Versuchen Sie es gleich noch einmal.",
-      "unchecked": "Noch nicht gespeichert: Die Inhaltsstoffe der Medikamente konnten nicht mit den Allergien des Patienten abgeglichen werden. Speichern Sie erneut, um fortzufahren."
+      "unchecked": "Noch nicht gespeichert: Die Inhaltsstoffe der Medikamente konnten nicht mit den Allergien des Patienten abgeglichen werden. Speichern Sie erneut, um fortzufahren.",
+      "finishTyping": "Schreiben Sie die Allergie zu Ende und speichern Sie dann erneut."
     },
     "allDays": {
       "label": "Alle Medikamente"

@@ -559,7 +559,8 @@
       "undo": "Desfazer",
       "held": "{{medicine}} corresponde a uma alergia — mantenha ou remova primeiro",
       "reading": "Os medicamentos ainda estão carregando para verificar as alergias. Tente novamente em instantes.",
-      "unchecked": "Ainda não foi salvo: não foi possível comparar a composição dos medicamentos com as alergias do paciente. Salve de novo para continuar."
+      "unchecked": "Ainda não foi salvo: não foi possível comparar a composição dos medicamentos com as alergias do paciente. Salve de novo para continuar.",
+      "finishTyping": "Termine de escrever a alergia e salve de novo."
     },
     "allDays": {
       "label": "Todos os medicamentos"

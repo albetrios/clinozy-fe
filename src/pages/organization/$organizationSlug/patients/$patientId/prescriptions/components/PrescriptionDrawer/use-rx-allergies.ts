@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -34,9 +34,6 @@ const FAILED_TOAST = { id: 'rx-allergies-failed' };
 /** The longest a save waits for {@link RxAllergies.readAgain}: the check never blocks it. */
 const READ_AT_MOST_MS = 3000;
 
-/** Text typed while a save waits is saved once the typing pauses this long: never a part of a word. */
-const TYPING_PAUSE_MS = 700;
-
 /** The patient's allergies as the Rx check panel reads and writes them. */
 export interface RxAllergies {
   /** The saved list the guard reads; null when the member may not see it. */
@@ -49,12 +46,21 @@ export interface RxAllergies {
   /** Something typed or on its way that the file does not hold yet. */
   isUnsaved: boolean;
   /** The same as they stand this moment, for a save that has waited: a render may be behind. */
-  now: () => { allergies: readonly string[] | null; isUnsaved: boolean };
+  now: () => {
+    allergies: readonly string[] | null;
+    isUnsaved: boolean;
+    /** Text stands in the box. */
+    hasDraft: boolean;
+    /** An input method is still composing it: it is no word yet. */
+    isComposing: boolean;
+  };
+  /** The text box, for a save that sends the person back to it. */
+  boxRef: RefObject<HTMLInputElement | null>;
   /**
    * Saves what is still typed, and waits for what is on its way. False when it could not be saved
-   * — said, and the text back in the box. `afterTyping`: the person may still be typing.
+   * — said, and the text back in the box.
    */
-  saveTyped: (options: { afterTyping: boolean }) => Promise<boolean>;
+  saveTyped: () => Promise<boolean>;
   /**
    * Reads the list from the server before a save (PF24): a colleague may have written an allergy
    * since. The panel and the guard take it; without an answer, the list on screen stands.
@@ -69,9 +75,10 @@ interface PanelState {
   /** The allergies its running writes work towards; null when none runs. */
   wanted: PatientAllergies | null;
   draft: string;
+  isComposing: boolean;
 }
 
-const START: PanelState = { own: null, wanted: null, draft: '' };
+const START: PanelState = { own: null, wanted: null, draft: '', isComposing: false };
 
 /** The newer of the file's read and the panel's own last save or read of the same patient. */
 function newerOf(read: PatientRecord, own: PatientRecord | null): PatientRecord {
@@ -80,10 +87,9 @@ function newerOf(read: PatientRecord, own: PatientRecord | null): PatientRecord 
   return isOwnNewer ? own : read;
 }
 
-const isUnsaved = ({ wanted, draft }: PanelState) =>
-  wanted !== null || draft.trim() !== '';
+const holdsText = ({ draft }: PanelState) => draft.trim() !== '';
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const isUnsaved = (state: PanelState) => state.wanted !== null || holdsText(state);
 
 /**
  * The panel's state, and the same this moment (`live`): what a save finds after a wait, when the
@@ -123,7 +129,7 @@ export function useRxAllergies(patient: PatientRecord): RxAllergies {
   const { state, live, current, set } = usePanelState(patient);
   /** The run of writes under way: whether everything wanted was saved. */
   const running = useRef<Promise<boolean> | null>(null);
-  const typedAt = useRef(Number.NEGATIVE_INFINITY);
+  const boxRef = useRef<HTMLInputElement>(null);
 
   const shown = newerOf(patient, state.own);
   const allergies = state.wanted ?? patientAllergiesOf(shown);
@@ -162,12 +168,7 @@ export function useRxAllergies(patient: PatientRecord): RxAllergies {
     return isSaved;
   };
 
-  const saveTyped: RxAllergies['saveTyped'] = async ({ afterTyping }) => {
-    let left = typedAt.current + TYPING_PAUSE_MS - performance.now();
-    while (afterTyping && left > 0) {
-      await pause(left);
-      left = typedAt.current + TYPING_PAUSE_MS - performance.now();
-    }
+  const saveTyped: RxAllergies['saveTyped'] = async () => {
     const { wanted, draft } = live();
     const over = wanted ?? patientAllergiesOf(current());
     const problem = problemOf(over, draft);
@@ -198,13 +199,18 @@ export function useRxAllergies(patient: PatientRecord): RxAllergies {
     allergies: shown.allergies,
     entry: { allergies, draft: state.draft },
     onChange: (next) => {
-      if (next.draft !== live().draft) typedAt.current = performance.now();
-      set({ draft: next.draft });
+      set({ draft: next.draft, isComposing: next.isComposing ?? false });
       if (next.allergies !== allergies) void write(next.allergies);
     },
     canMarkNone: shown.hasNoKnownAllergies !== null,
     isUnsaved: isUnsaved(state),
-    now: () => ({ allergies: current().allergies, isUnsaved: isUnsaved(live()) }),
+    now: () => ({
+      allergies: current().allergies,
+      isUnsaved: isUnsaved(live()),
+      hasDraft: holdsText(live()),
+      isComposing: live().isComposing,
+    }),
+    boxRef,
     saveTyped,
     readAgain,
   };

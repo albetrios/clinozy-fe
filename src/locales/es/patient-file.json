@@ -559,7 +559,8 @@
       "undo": "Deshacer",
       "held": "{{medicine}} coincide con una alergia: mantenlo o quítalo primero",
       "reading": "Aún se están cargando los medicamentos para comprobar las alergias. Inténtalo de nuevo en un momento.",
-      "unchecked": "Aún no se ha guardado: no se pudo comprobar la composición de los medicamentos con las alergias del paciente. Guarda de nuevo para continuar."
+      "unchecked": "Aún no se ha guardado: no se pudo comprobar la composición de los medicamentos con las alergias del paciente. Guarda de nuevo para continuar.",
+      "finishTyping": "Termina de escribir la alergia y guarda de nuevo."
     },
     "allDays": {
       "label": "Todos los medicamentos"

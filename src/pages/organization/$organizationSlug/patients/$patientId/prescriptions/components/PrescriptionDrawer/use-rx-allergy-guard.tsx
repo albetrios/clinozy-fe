@@ -1,4 +1,11 @@
-import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -119,8 +126,8 @@ export interface RxAllergyGuard {
  * The allergy guard (feat-prescription-composer D8, change-prescription-writing D7, bug 69). No
  * prescription goes for an allergic patient without its warning shown (PF22, PF24): a save first
  * saves an allergy still typed, else reads the patient's again, then holds on a match not yet
- * answered. After each wait it looks again, for what was typed meanwhile, before it lets go. It
- * only warns: Keep answers, a read without an answer goes on, and medicines the store could not
+ * answered. After each wait it looks again: an allergy added meanwhile is saved and checked,
+ * text still being typed stops the save, for the person to finish. It only warns: Keep answers, a read without an answer goes on, and medicines the store could not
  * read hold a save once.
  */
 export function useRxAllergyGuard({
@@ -186,13 +193,32 @@ export function useRxAllergyGuard({
     latestIsHeldNow.current = isHeldNow;
   });
 
+  // A check can outlive its drawer (the app navigated away): then nothing is sent.
+  const isGone = useRef(false);
+  useEffect(() => {
+    isGone.current = false;
+    return () => {
+      isGone.current = true;
+    };
+  }, []);
+
+  /** Text typed since the press may be half a word: it is never stored, the person ends it. */
+  const askToFinish = () => {
+    patientAllergies.boxRef.current?.focus();
+    notify.warning(t(RX_KEYS.rowAllergy.finishTyping), HELD_TOAST);
+  };
+
   const isHeld = async (): Promise<boolean> => {
     let isFresh = false;
     let hasWaited = false;
-    for (;;) {
-      if (patientAllergies.now().isUnsaved) {
-        const isSaved = await patientAllergies.saveTyped({ afterTyping: hasWaited });
-        if (!isSaved) return true;
+    while (!isGone.current) {
+      const { isUnsaved, hasDraft, isComposing } = patientAllergies.now();
+      if (isComposing || (hasWaited && hasDraft)) {
+        askToFinish();
+        return true;
+      }
+      if (isUnsaved) {
+        if (!(await patientAllergies.saveTyped())) return true;
         // The save's answer is the list as the server holds it
         isFresh = true;
       } else if (latestIsHeldNow.current()) {
@@ -205,6 +231,7 @@ export function useRxAllergyGuard({
       }
       hasWaited = true;
     }
+    return true;
   };
 
   return {
@@ -215,7 +242,7 @@ export function useRxAllergyGuard({
     isChecking,
     holdBack: () => {
       // A second press while the first one's check runs
-      if (checking.current) return true;
+      if (checking.current || isGone.current) return true;
       const isHidden = patientAllergies.now().allergies === null;
       // Without a medicine the save asks for one: there is nothing to check
       if (isHidden || namedRxLines(form.getValues('items')).length === 0) return false;

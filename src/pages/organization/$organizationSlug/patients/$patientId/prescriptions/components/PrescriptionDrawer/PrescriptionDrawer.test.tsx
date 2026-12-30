@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1515,31 +1515,97 @@ describe('the prescription composer (feat-prescription-composer)', () => {
       return view;
     }
 
-    it.each([
-      ['added', 'Penicillin{Enter}'],
-      ['only typed', 'Penicillin'],
-    ])('holds on an allergy %s while the save reads them again', async (_, typed) => {
+    it('holds on an allergy added while the save reads them again', async () => {
       const { user } = await openWithAmoxycillin();
       const answer = holdNext(readAllergies, () => AS_READ);
       await user.click(save());
-      await user.type(box(), typed);
+      await user.type(box(), 'Penicillin{Enter}');
       await answer();
       expect(await rowWarning()).toHaveTextContent('Penicillin');
-      expect(updateAllergies.mock.lastCall?.[0]).toMatchObject({
-        allergies: { state: 'listed', items: ['Penicillin'] },
-      });
       expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
     });
 
-    it('holds on an allergy typed while the one before it is being saved', async () => {
+    const FINISH = ['Finish the allergy, then save again.', { id: 'rx-allergy-held' }];
+
+    it.each(['Peni', 'Penicillin'])(
+      'stops on "%s" typed after the press, stores nothing and keeps the text; the next press saves it',
+      async (typed) => {
+        const { user } = await openWithAmoxycillin();
+        const answer = holdNext(readAllergies, () => AS_READ);
+        await user.click(save());
+        await user.type(box(), typed);
+        // However long the typing pauses
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        await answer();
+        await waitFor(() =>
+          expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(...FINISH),
+        );
+        expect(updateAllergies).not.toHaveBeenCalled();
+        expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+        expect(box()).toHaveValue(typed);
+        expect(box()).toHaveFocus();
+
+        const rest = 'Penicillin'.slice(typed.length);
+        if (rest) await user.type(box(), rest);
+        await user.click(save());
+        expect(await rowWarning()).toHaveTextContent('Penicillin');
+        expect(updateAllergies).toHaveBeenCalledTimes(1);
+        expect(updateAllergies.mock.lastCall?.[0]).toMatchObject({
+          allergies: { items: ['Penicillin'] },
+        });
+        expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stops on text typed while the one before the press is being saved', async () => {
       const { user } = await openWithAmoxycillin();
       await user.type(box(), 'Latex');
       const answer = holdNext(updateAllergies, written as never);
       await user.click(save());
-      await user.type(box(), 'Penicillin');
+      await user.type(box(), 'Peni');
       await answer();
-      expect(await rowWarning()).toHaveTextContent('Penicillin');
-      expect(updateAllergies).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(notifyMock.warning).toHaveBeenCalledWith(...FINISH));
+      expect(updateAllergies).toHaveBeenCalledTimes(1);
+      expect(box()).toHaveValue('Peni');
+      expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+    });
+
+    it.each(['before', 'after'])(
+      'never stores a word an input method is composing, begun %s the press',
+      async (begun) => {
+        const { user } = await openWithAmoxycillin();
+        const compose = () => {
+          fireEvent.compositionStart(box());
+          fireEvent.input(box(), { target: { value: 'ペニ' }, isComposing: true });
+        };
+        const answer =
+          begun === 'after' ? holdNext(readAllergies, () => AS_READ) : undefined;
+        if (begun === 'before') compose();
+        fireEvent.click(save());
+        if (begun === 'after') compose();
+        await answer?.();
+        await waitFor(() => expect(notifyMock.warning).toHaveBeenCalledWith(...FINISH));
+        expect(updateAllergies).not.toHaveBeenCalled();
+        expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+
+        fireEvent.input(box(), { target: { value: 'ペニシリン' }, isComposing: true });
+        fireEvent.compositionEnd(box());
+        await user.click(save());
+        await waitFor(() =>
+          expect(updateAllergies.mock.lastCall?.[0]).toMatchObject({
+            allergies: { items: ['ペニシリン'] },
+          }),
+        );
+      },
+    );
+
+    it('sends nothing once the drawer is gone', async () => {
+      const { user, unmount } = await openWithAmoxycillin();
+      const answer = holdNext(readAllergies, () => AS_READ);
+      await user.click(save());
+      unmount();
+      await answer();
+      await new Promise((resolve) => setTimeout(resolve, 50));
       expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
     });
 
