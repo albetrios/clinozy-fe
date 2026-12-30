@@ -89,7 +89,7 @@ export function isClientRefusal(error: unknown): error is HttpError {
  * Whether the server is still running an earlier request sent with the same idempotency key
  * (`409`, code `conflict_in_flight`): that request has not answered yet and may still land.
  */
-function isStillInFlight(error: unknown): boolean {
+export function isStillInFlight(error: unknown): boolean {
   if (!isHttpError(error) || error.status !== 409) return false;
   const body = error.data as { error?: { code?: unknown } } | null | undefined;
   return body?.error?.code === 'conflict_in_flight';

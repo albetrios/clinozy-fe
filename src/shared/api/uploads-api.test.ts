@@ -7,6 +7,7 @@ vi.mock('@/core/http/fetch-client.ts', () => ({
 
 import { clearAccessToken, setAccessToken } from '@/shared/auth/token.ts';
 import { FRONTEND_ERROR_CODES } from '@/shared/errors/frontend-error-codes.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 
 import { uploadFile } from './uploads-api.ts';
 
@@ -349,6 +350,96 @@ describe('uploadFile', () => {
       }),
     ).rejects.toMatchObject({ code: 'UPLOAD_INVALID_FILE_NAME' });
     expect(postMock).not.toHaveBeenCalled();
+  });
+
+  // Bug 67: clinozy-be names the field it refused; the file is refused in our own words, so the
+  // tray and Settings read the same in every language.
+  describe('a refused file says why', () => {
+    const validation = (field: string) =>
+      new HttpError('Bad request', 400, '/uploads', 'POST', {
+        error: { type: 'validation_error', errors: [{ field, message: 'In English' }] },
+      });
+    const sized = (size: number) => {
+      const file = new File(['x'], 'face.jpg', { type: 'image/jpeg' });
+      Object.defineProperty(file, 'size', { value: size });
+      return file;
+    };
+    const send = (file: File) =>
+      uploadFile({ file, purpose: 'organization-file', organizationId: 'org_a' });
+
+    it.each([
+      ['file_name', 2048, 'UPLOAD_NAME_ENDING'],
+      ['content_type', 2048, 'UPLOAD_TYPE_NOT_ALLOWED'],
+      ['body.content_type', 2048, 'UPLOAD_TYPE_NOT_ALLOWED'],
+      ['file_size', 0, 'UPLOAD_EMPTY'],
+      ['file_size', 11 * 1024 * 1024, 'UPLOAD_TOO_LARGE'],
+      ['body.file_size', 11 * 1024 * 1024, 'UPLOAD_TOO_LARGE'],
+      // The server's cap on uploads under way is refused on the same field.
+      ['file_size', 2048, 'UPLOAD_TOO_MANY_WAITING'],
+    ])('%s of a %i-byte file → %s', async (field, size, code) => {
+      postMock.mockRejectedValueOnce(validation(field));
+      await expect(send(sized(size))).rejects.toMatchObject({ code });
+      expect(storageWrites).toHaveLength(0);
+    });
+
+    it('a text file named .jpg is refused at the confirm for what is in it', async () => {
+      postMock
+        .mockResolvedValueOnce({ data: PRESIGN })
+        .mockRejectedValueOnce(validation('file'));
+      await expect(send(sized(2048))).rejects.toMatchObject({
+        code: 'UPLOAD_CONTENT_MISMATCH',
+      });
+    });
+
+    it.each([
+      ['no longer waiting', validation('status')],
+      ['gone', new HttpError('x', 404, '/uploads/upl_x/confirm', 'POST')],
+      ['changed meanwhile', new HttpError('x', 409, '/uploads/upl_x/confirm', 'POST')],
+    ])('an upload %s at the confirm can be sent again', async (_name, error) => {
+      postMock.mockResolvedValueOnce({ data: PRESIGN }).mockRejectedValueOnce(error);
+      await expect(send(sized(2048))).rejects.toMatchObject({
+        code: 'UPLOAD_NOT_CONFIRMED',
+      });
+    });
+
+    it.each([0, 401, 403, 429, 503])('keeps a %i as it came', async (status) => {
+      const error = new HttpError('x', status, '/uploads', 'POST');
+      postMock.mockRejectedValueOnce(error);
+      await expect(send(sized(2048))).rejects.toBe(error);
+      postMock.mockResolvedValueOnce({ data: PRESIGN }).mockRejectedValueOnce(error);
+      await expect(send(sized(2048))).rejects.toBe(error);
+    });
+
+    it('a second try after a failed confirm starts a new upload, never confirms the old one', async () => {
+      const second = {
+        ...PRESIGN,
+        id: 'upl_second',
+        key: 'organization-files/second.jpg',
+      };
+      postMock
+        .mockResolvedValueOnce({ data: PRESIGN })
+        .mockRejectedValueOnce(validation('status'))
+        .mockResolvedValueOnce({ data: second })
+        .mockResolvedValueOnce({ data: { id: second.id, status: 'UPLOADED' } });
+      await expect(send(sized(2048))).rejects.toMatchObject({
+        code: 'UPLOAD_NOT_CONFIRMED',
+      });
+      await expect(send(sized(2048))).resolves.toEqual({ key: second.key });
+      const paths = postMock.mock.calls.map(([path]) =>
+        String(path).replace(/^.*\/uploads/, ''),
+      );
+      expect(paths).toEqual(['', '/upl_x/confirm', '', '/upl_second/confirm']);
+      expect(storageWrites).toHaveLength(2);
+    });
+
+    it('sends a Windows .jfif photo as the JPG it is', async () => {
+      confirmsAs('UPLOADED');
+      await send(new File(['x'], 'WhatsApp face.jfif', { type: 'image/jpeg' }));
+      expect(postMock.mock.calls[0]?.[1]).toMatchObject({
+        file_name: 'WhatsApp face.jfif',
+        content_type: 'image/jpeg',
+      });
+    });
   });
 
   // S3 browser POST uploads take the policy fields as a multipart form, and the file MUST be

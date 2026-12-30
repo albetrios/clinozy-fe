@@ -80,7 +80,7 @@ const STACK_RE = /\.\w{2,4}:\d+/;
  * Sanitize a server-provided error message.
  * Rejects messages that look like leaked internals (SQL, stack traces, file paths).
  */
-function sanitizeServerMessage(message: string, status: number): string {
+export function sanitizeServerMessage(message: string, status: number): string {
   const fallback = statusFallbackMessage(status);
 
   if (message.length > 200) return fallback;

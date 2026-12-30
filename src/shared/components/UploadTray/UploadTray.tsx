@@ -8,6 +8,7 @@ import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { Progress } from '@/shared/components/ui/progress.tsx';
 import { SectionErrorBoundary } from '@/shared/components/WidgetErrorBoundary/index.ts';
+import { uploadFailureMessage } from '@/shared/errors/upload-failure.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import {
   Camera,
@@ -86,17 +87,19 @@ function UploadTrayRow({ row }: { row: UploadRow }) {
       </span>
       {failed ? (
         <span className="flex items-center">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            data-testid="upload-tray-retry"
-            aria-label={t(KEYS.retry, { name: row.name })}
-            className={CONTROL_CLASS}
-            onClick={() => retry(row.id)}
-          >
-            <RotateCw className="size-3.5" aria-hidden />
-          </Button>
+          {row.failure?.canRetry ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              data-testid="upload-tray-retry"
+              aria-label={t(KEYS.retry, { name: row.name })}
+              className={CONTROL_CLASS}
+              onClick={() => retry(row.id)}
+            >
+              <RotateCw className="size-3.5" aria-hidden />
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="ghost"
@@ -121,6 +124,16 @@ function UploadTrayRow({ row }: { row: UploadRow }) {
           )}
         </span>
       )}
+      {row.failure ? (
+        // Under the name and the buttons, so most reasons fit two lines on a phone; a longer
+        // one keeps wrapping — a reason cut short helps nobody.
+        <span
+          data-testid="upload-tray-reason"
+          className="text-caption text-muted-foreground-strong col-span-2 col-start-2 wrap-break-word"
+        >
+          {uploadFailureMessage(row.failure)}
+        </span>
+      ) : null}
     </li>
   );
 }
@@ -142,6 +155,21 @@ function UploadTrayPanel() {
       <output className="sr-only" data-testid="upload-tray-status">
         {summary}
       </output>
+      {/* Each failed file's reason, read out once as it is added — never again when the count
+          above or another row changes. */}
+      <div
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-atomic="false"
+        className="sr-only"
+        data-testid="upload-tray-failures"
+      >
+        {rows.map((row) =>
+          row.failure ? (
+            <p key={row.id}>{`${row.name}: ${uploadFailureMessage(row.failure)}`}</p>
+          ) : null,
+        )}
+      </div>
       {rows.length > 0 ? (
         // A dismissable-layer branch, like the toasts: a press on the tray (Retry, Remove,
         // the toggle) is never an open drawer's outside press. While a modal is open,
@@ -210,7 +238,8 @@ function UploadTrayPanel() {
  * Fixed at the bottom inline-end corner, 320 × max 320px: "Uploading <left> of <total>…",
  * then a row per file — a camera or file tile, the name over a 4px bar, "<n>%" turning into
  * "✓ <size>"; a finished row leaves after 1,400ms and the tray closes when empty. A failed
- * row names the step that failed and offers Retry and Remove; the header collapses the list.
+ * row names the step that failed and why, and offers Remove — and Retry when trying again can
+ * help, never for a refused file (bug 67); the header collapses the list.
  * Above the page (z 95, as designed) and under toasts, the top layer — but beneath an open
  * modal (`index.css`), whose footer owns the same corner: the tray waits behind the scrim with
  * its rows intact, and Retry / Remove return when the modal closes. Contained by a silent

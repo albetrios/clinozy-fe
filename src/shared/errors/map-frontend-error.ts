@@ -44,6 +44,15 @@ const CODE_TO_AUTH_KEY: Record<string, string> = {
   [FRONTEND_ERROR_CODES.UPLOAD_NOT_CONFIRMED]: ERRORS_KEYS.frontend.upload.notConfirmed,
   [FRONTEND_ERROR_CODES.UPLOAD_INVALID_FILE_NAME]:
     ERRORS_KEYS.frontend.upload.invalidFileName,
+  [FRONTEND_ERROR_CODES.UPLOAD_CONTENT_MISMATCH]:
+    ERRORS_KEYS.frontend.upload.contentMismatch,
+  [FRONTEND_ERROR_CODES.UPLOAD_EMPTY]: ERRORS_KEYS.frontend.upload.empty,
+  [FRONTEND_ERROR_CODES.UPLOAD_NAME_ENDING]: ERRORS_KEYS.frontend.upload.nameEnding,
+  [FRONTEND_ERROR_CODES.UPLOAD_TOO_LARGE]: ERRORS_KEYS.frontend.upload.tooLarge,
+  [FRONTEND_ERROR_CODES.UPLOAD_TOO_MANY_WAITING]:
+    ERRORS_KEYS.frontend.upload.tooManyWaiting,
+  [FRONTEND_ERROR_CODES.UPLOAD_TYPE_NOT_ALLOWED]:
+    ERRORS_KEYS.frontend.upload.typeNotAllowed,
   // A clinic write held while View-as previews a role (`startViewAsWriteHold`): never sent.
   [FRONTEND_ERROR_CODES.VIEW_AS_READ_ONLY]: ERRORS_KEYS.frontend.viewAs.readOnly,
   // A write a clinic switch overtook (`core/http/fetch-client.ts`, `uploads-api.ts`): it was

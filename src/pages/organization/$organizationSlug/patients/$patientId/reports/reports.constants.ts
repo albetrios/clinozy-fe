@@ -43,7 +43,7 @@ export const REPORT_KEYS = {
     saved: 'report.upload.saved',
     /** Every picked file is in the report. */
     uploaded: 'report.upload.uploaded',
-    /** "CBC · 2 files missing · Retry in the upload box" (plural). */
+    /** "CBC · 2 files missing · See why in the upload box" (plural). */
     missing: 'report.upload.missing',
   },
   view: {

@@ -31,7 +31,7 @@ const REPORT_ID = 'prep_cbc000000000000000000';
 const TOAST = { id: `report-files:${REPORT_ID}` };
 
 /** Each upload in flight, by its file's name. */
-let uploads: Map<string, { land: () => void; refuse: () => void }>;
+let uploads: Map<string, { land: () => void; interrupt: () => void }>;
 /** The report's files on the server, and how often it was saved. */
 let fileKeys: string[];
 let version: number;
@@ -61,9 +61,9 @@ async function land(...names: string[]) {
     await flush();
   }
 }
-async function refuse(...names: string[]) {
+async function interrupt(...names: string[]) {
   for (const name of names) {
-    uploads.get(name)?.refuse();
+    uploads.get(name)?.interrupt();
     await flush();
   }
 }
@@ -124,7 +124,7 @@ beforeEach(() => {
       new Promise((resolve, reject) => {
         uploads.set(file.name, {
           land: () => resolve({ key: `org/${file.name}` }),
-          refuse: () => reject(new HttpError('HTTP 403', 403, '/uploads', 'POST')),
+          interrupt: () => reject(new HttpError('HTTP 503', 503, '/uploads', 'POST')),
         });
       }),
   );
@@ -156,7 +156,7 @@ describe('a new report’s files, through the real tray', () => {
 
   it('puts a failed first page first when it is retried last', async () => {
     await saveReport('p1.pdf', 'p2.pdf', 'p3.pdf');
-    await refuse('p1.pdf');
+    await interrupt('p1.pdf');
     await land('p3.pdf', 'p2.pdf');
     await retry('p1.pdf');
     await land('p1.pdf');
@@ -176,11 +176,14 @@ describe('a new report’s files, through the real tray', () => {
 
   it('says once how many files are missing, then "Report uploaded" when a retry lands them', async () => {
     await saveReport('p1.pdf', 'p2.pdf', 'p3.pdf');
-    await refuse('p1.pdf', 'p2.pdf');
+    await interrupt('p1.pdf', 'p2.pdf');
     expect(notifyMock.warning).not.toHaveBeenCalled();
     await land('p3.pdf');
     expect(notifyMock.warning.mock.calls).toEqual([
-      [expect.stringMatching(/CBC.* · 2 files missing · Retry in the upload box/), TOAST],
+      [
+        expect.stringMatching(/CBC.* · 2 files missing · See why in the upload box/),
+        TOAST,
+      ],
     ]);
     expect(notifyMock.success).toHaveBeenCalledOnce();
 
@@ -193,7 +196,7 @@ describe('a new report’s files, through the real tray', () => {
 
   it('never claims "Report uploaded" for a file the user gave up on', async () => {
     await saveReport('p1.pdf', 'p2.pdf');
-    await refuse('p1.pdf');
+    await interrupt('p1.pdf');
     useUploadQueueStore.getState().dismiss(rowOf('p1.pdf').id);
     await land('p2.pdf');
     expect(fileKeys).toEqual(['org/p2.pdf']);
@@ -210,7 +213,7 @@ describe('a new report’s files, through the real tray', () => {
     await saveReport('p1.pdf', 'p2.pdf');
     await land('p1.pdf');
     act(() => useOrganizationStore.setState({ organizationId: 'org_other' }));
-    await refuse('p2.pdf');
+    await interrupt('p2.pdf');
     expect(notifyMock.success.mock.calls).toEqual([['Report saved', TOAST]]);
     expect(notifyMock.warning).not.toHaveBeenCalled();
   });

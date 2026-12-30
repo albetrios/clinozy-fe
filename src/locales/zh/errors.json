@@ -133,7 +133,13 @@
       "storageUnreachable": "无法将文件发送到存储。请检查网络连接后重试；如果仍然失败，请联系支持团队。",
       "storageRejected": "存储拒绝了该文件。请重新上传。",
       "notConfirmed": "上传后无法验证该文件。请重新上传。",
-      "invalidFileName": "请重命名文件后重试：文件名不能包含斜杠、“..”或控制字符。"
+      "invalidFileName": "请重命名文件后重试：文件名不能包含斜杠、“..”或控制字符。",
+      "contentMismatch": "文件内容与文件名不符。请重新保存，然后选择新文件。",
+      "empty": "该文件是空的。请选择其他文件。",
+      "nameEnding": "文件名的后缀与文件不符。请重命名（例如改为 .jpg），然后重新选择。",
+      "tooLarge": "文件太大。请选择较小的文件。",
+      "tooManyWaiting": "等待中的上传太多。请等几分钟后重试。",
+      "typeNotAllowed": "无法上传此类文件。请选择 JPG、PNG 或 PDF。"
     },
     "viewAs": {
       "readOnly": "预览为只读，因此未保存任何内容。请退出预览后再进行更改。"

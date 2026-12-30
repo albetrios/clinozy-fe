@@ -766,9 +766,9 @@
       "noName": "Dê um nome ao relatório",
       "saved": "Relatório salvo",
       "uploaded": "Relatório enviado",
-      "missing_one": "{{name}} · falta {{count}} arquivo · Tente novamente na caixa de envios",
-      "missing_many": "{{name}} · faltam {{count}} de arquivos · Tente novamente na caixa de envios",
-      "missing_other": "{{name}} · faltam {{count}} arquivos · Tente novamente na caixa de envios",
+      "missing_one": "{{name}} · falta {{count}} arquivo · Veja o motivo na caixa de envios",
+      "missing_many": "{{name}} · faltam {{count}} de arquivos · Veja o motivo na caixa de envios",
+      "missing_other": "{{name}} · faltam {{count}} arquivos · Veja o motivo na caixa de envios",
       "files_one": "{{count}} arquivo",
       "files_many": "{{count}} de arquivos",
       "files_other": "{{count}} arquivos"
