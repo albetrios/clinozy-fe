@@ -263,6 +263,22 @@ describe('another patient’s file starts empty (bug 62)', () => {
     expect(await box('patient-notes-input')).toHaveValue('Asked for a discount');
   });
 
+  it.each([
+    ['the smart note', '/timeline', 'overview-smart-note'],
+    ['a Clinical notes box', '/overview', 'clinical-card-complaints-input'],
+  ])(
+    'keeps %s typed for one patient on their own file, and only there',
+    async (_name, section, id) => {
+      const { user, go } = await openBoth(section);
+      await go(bharat(section));
+      await user.type(await box(id), 'Dark spots');
+      await go(asha(section));
+      expect(await box(id)).toHaveValue('');
+      await go(bharat(section));
+      expect(await box(id)).toHaveValue('Dark spots');
+    },
+  );
+
   it('mounts a new body per patient, and the same one across one patient’s sections', async () => {
     const { go } = await openBoth('/visits');
     const body = screen.getByTestId('patient-rail');
