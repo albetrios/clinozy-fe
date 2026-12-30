@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -30,6 +30,7 @@ import {
   appointmentRow,
   DOCTOR_NISHA,
 } from '@/tests/utils/appointment-doubles.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 import {
   patientFile,
   patientRecord,
@@ -403,6 +404,7 @@ async function openBento({
   await screen.findByTestId('access-resolved');
   return { user, ...view };
 }
+type BentoRouter = Awaited<ReturnType<typeof openBento>>['router'];
 const card = (name: string) => screen.findByTestId(`overview-card-${name}`);
 const path = (router: ReturnType<typeof renderInPatientFile>['router']) =>
   shownLocation(router).pathname;
@@ -715,6 +717,66 @@ describe('OverviewBento (KICKOFF §6.6 Overview, H:769–779)', () => {
       expect(notifyMock.success).toHaveBeenCalledWith('1 item added from your note'),
     );
     expect(within(clinical).getByText('Acne')).toBeInTheDocument();
+  });
+
+  describe('a smart note read after the person left (bug 62)', () => {
+    /** "Add" pressed while the language's words load; `load` lets them come, or fail. */
+    async function addAndLeave(user: UserEvent, router: BentoRouter, typed: string) {
+      let answer: () => void = () => undefined;
+      const real = vi.mocked(loadSmartNoteReading).getMockImplementation();
+      vi.mocked(loadSmartNoteReading).mockImplementationOnce(async (locale) => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return (await real?.(locale)) as Awaited<ReturnType<typeof loadSmartNoteReading>>;
+      });
+      const input = await screen.findByTestId('overview-smart-note');
+      await user.type(input, `${typed}{Enter}`);
+      await act(() => router.navigate({ href: `${FILE}/visits` }));
+      await act(async () => answer());
+      return input;
+    }
+
+    it('gives the medicines back to the note, counts what was saved, and says so', async () => {
+      const { user, router } = await openBento();
+      const input = await addAndLeave(user, router, 'hair fall, flubolt 400');
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledWith('1 item added from your note'),
+      );
+      expect(notifyMock.info).toHaveBeenCalledExactlyOnceWith(
+        `The medicines are kept in ${fsi('Priya Shah')}’s smart note`,
+      );
+      expect(input).toHaveValue('Flubolt 400');
+      expect(path(router)).toBe(`${FILE}/visits`);
+    });
+
+    it('claims nothing added when the note named medicines alone', async () => {
+      const { user, router } = await openBento();
+      const input = await addAndLeave(user, router, 'flubolt 400');
+      await waitFor(() => expect(notifyMock.info).toHaveBeenCalled());
+      expect(notifyMock.success).not.toHaveBeenCalled();
+      expect(input).toHaveValue('Flubolt 400');
+    });
+
+    it('does the same from the failure’s Retry, on the note as it stands then', async () => {
+      const { user, router } = await openBento();
+      vi.mocked(loadSmartNoteReading).mockRejectedValueOnce(new Error('offline'));
+      const input = await screen.findByTestId('overview-smart-note');
+      await user.type(input, 'flubolt 400{Enter}');
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+      await user.type(input, ', hair fall');
+      await act(() => router.navigate({ href: `${FILE}/visits` }));
+      const [, options] = notifyMock.error.mock.calls[0] as [
+        string,
+        { action: { onClick: () => void } },
+      ];
+      await act(async () => options.action.onClick());
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledWith('1 item added from your note'),
+      );
+      expect(input).toHaveValue('Flubolt 400');
+      expect(path(router)).toBe(`${FILE}/visits`);
+    });
   });
 
   it('opens New prescription with a line for each medicine a smart note names', async () => {

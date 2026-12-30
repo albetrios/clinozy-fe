@@ -7,6 +7,7 @@ import {
 import { act, render, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { runForForm } from './form-left.ts';
 import { useIsStillAt } from './useIsStillAt.ts';
 
 const ASHA = '/patients/pat_asha';
@@ -39,6 +40,18 @@ describe('useIsStillAt (bug 62)', () => {
     expect(first?.()).toBe(false);
     // The page's own render asks about itself, though the component never unmounted.
     expect(asked.at(-1)?.()).toBe(true);
+  });
+
+  it('is over for a save whose form has gone, though the address is the same again', async () => {
+    const { asked, go } = await questions();
+    const [first] = asked;
+    await go('/patients');
+    await go(`${ASHA}/edit?step=clinic#settings`);
+    const told: (boolean | undefined)[] = [];
+    runForForm(false, () => told.push(first?.()));
+    runForForm(true, () => told.push(first?.()));
+    expect(told).toEqual([false, true]);
+    expect(first?.()).toBe(true);
   });
 
   it('holds everywhere under a given path, and not beside it', async () => {

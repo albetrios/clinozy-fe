@@ -147,7 +147,10 @@ write.mutateAsync(vars, { onSuccess }))`.
 They also run when the screen that started the write is gone. A late answer still says what was saved
 and files what belongs to the record, but its "close" must not move the page opened since: a way out
 that a save takes asks [`useIsStillAt`](../../src/shared/hooks/useIsStillAt) first — every dialog
-route's `close` does (fix-patient-file-edge-cases, bug 62). A drawer that stays open while its URL
+route's `close` does (fix-patient-file-edge-cases, bug 62). A save whose form has gone is never still
+there, even when the same address is open again: the form's `done({ run })` tells `useIsStillAt` so.
+What was typed must not go with a move that is not made — the smart note gives its medicines back —
+and words read over another page name whose they are. A drawer that stays open while its URL
 moves to another record names the record in `useDrawerSession(open, subject)`, so it starts empty.
 
 ## A failed save: known, unknown, and never twice

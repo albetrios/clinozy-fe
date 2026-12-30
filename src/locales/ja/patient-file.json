@@ -1053,7 +1053,8 @@
       "smartExample": "2か月前から抜け毛、PRPを提案",
       "add": "追加",
       "added_other": "メモから{{count}}件を追加しました",
-      "nothing": "まだ何も認識されていません"
+      "nothing": "まだ何も認識されていません",
+      "medicinesKept": "薬は{{name}}さんのスマートメモに残っています"
     },
     "visits": {
       "empty": "来院はまだありません",

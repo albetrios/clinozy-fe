@@ -49,7 +49,8 @@ activity. The
   §5.4); case and accents fold, a short word must stand alone, Chinese, Japanese and Korean
   match anywhere. The Rx catalogue's medicines it names open New prescription with a line each
   (`prescriptions/create?medicines=`, AMBER A-F5) — never an Rx saved silently, the Rx gate
-  deciding. "Added" is said once the chips are saved; a refused one's words come back into the box, and
+  deciding. "Added" is said once the chips are saved; a refused one's words come back into the box —
+  so do the medicines when the person left before the note was read — and
   the half-typed note is kept while another section is open. "Nothing recognised yet" otherwise; words that cannot load say so, with a Retry.
   The placeholder's example is the locale's own (`timeline.clinical.smartExample`).
 - **Activity timeline** (H:4840–4864, AMBER A-F7; §6 #2): no feed of its own — the person's

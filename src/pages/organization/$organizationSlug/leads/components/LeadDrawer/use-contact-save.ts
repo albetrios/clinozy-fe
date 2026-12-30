@@ -17,6 +17,7 @@ import {
   contactValueOf,
 } from '@/shared/forms/ContactEditor/index.ts';
 import { useUpdateContact } from '@/shared/hooks/useContacts/index.ts';
+import { isFormLeft } from '@/shared/hooks/useIsStillAt/index.ts';
 import { useSaveAttempt } from '@/shared/hooks/useSaveAttempt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
@@ -133,8 +134,11 @@ export function useContactSave({
       // Opened again before the refetch lands, the editor starts from what was just saved.
       queryClient.setQueryData(contactQueryKeys.one(organizationId, saved.id), saved);
       failed.current = false;
-      attempt.done();
-      onClose();
+      attempt.done({
+        run: () => {
+          if (!isFormLeft()) onClose();
+        },
+      });
     } catch (error) {
       failed.current = true;
       // Known to be old from here on, however the form is left; not read under the open typing.

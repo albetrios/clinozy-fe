@@ -1053,7 +1053,8 @@
       "smartExample": "2개월째 탈모, PRP 권유",
       "add": "추가",
       "added_other": "메모에서 {{count}}개 항목을 추가했습니다",
-      "nothing": "아직 인식된 항목이 없습니다"
+      "nothing": "아직 인식된 항목이 없습니다",
+      "medicinesKept": "약은 {{name}} 님의 스마트 메모에 남아 있습니다"
     },
     "visits": {
       "empty": "아직 방문이 없습니다",

@@ -2,13 +2,19 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateValues } from '@/lib/bidi-isolate.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPrescriptionCreate } from '@/lib/routes/patient-file-builders.ts';
+import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
 import { reportError } from '@/shared/errors/errorHandler.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
-import { readDraft, useKeptDraft } from '@/shared/hooks/useKeptDraft/index.ts';
+import {
+  giveBackDraft,
+  readDraft,
+  useKeptDraft,
+} from '@/shared/hooks/useKeptDraft/index.ts';
 import { useRxCatalog } from '@/shared/hooks/usePrescriptions/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
@@ -44,7 +50,8 @@ export interface SmartNote {
  * prescription with a line each — never an Rx saved silently, the Rx gate
  * deciding (`S:35`; AMBER A-F5); nothing → "Nothing recognised yet". The
  * language's words load while the note is typed; if they cannot, "Add" says
- * so with a Retry rather than claim it recognised nothing. The text is the
+ * so with a Retry rather than claim it recognised nothing. Read after the person left the page, its
+ * medicines stay in the note, and it says so (bug 62). The text is the
  * patient's, kept while another section is open.
  */
 export function useSmartNote(lists: ClinicalLists): SmartNote {
@@ -52,7 +59,7 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
   const navigate = useNavigate();
   const isStillAt = useIsStillAt();
   const { organizationSlug = '' } = useParams({ strict: false });
-  const { patientId } = usePatientFileContext();
+  const { patientId, file } = usePatientFileContext();
   const access = useAppAccess();
   const locale = useLocaleStore((state) => state.locale);
   const writesRx = access.isResolved && passesPatientFileGate(access, 'prescriptions');
@@ -70,7 +77,8 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
   const apply = async () => {
     if (applying.current) return;
     applying.current = true;
-    const typed = note;
+    // As it stands now: a failure's Retry may come after more was typed.
+    const typed = readDraft(draftKey);
     let reading: SmartNoteReading;
     try {
       reading = await loadSmartNoteReading(locale);
@@ -93,18 +101,32 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
       notify.info(t(TIMELINE_KEYS.clinical.nothing));
       return;
     }
+    const { medicines } = found;
+    // Left meanwhile: New prescription must not open over another page, so its medicines stay.
+    const keepsMedicines = medicines.length > 0 && !isStillAt();
     // What was typed while the words loaded stays.
-    if (readDraft(draftKey) === typed) setNote('');
+    if (readDraft(draftKey) === typed) {
+      setNote('');
+      if (keepsMedicines) giveBackDraft(draftKey, medicines.join(', '));
+    }
+    const added = keepsMedicines ? found.chips.length : count;
     // "Added" is said once it is true; the words of a refused one come back into the box.
     void lists.addAll(found.chips).then((refused) => {
-      if (count > refused) {
-        notify.success(t(TIMELINE_KEYS.clinical.added, { count: count - refused }));
+      if (added > refused) {
+        notify.success(t(TIMELINE_KEYS.clinical.added, { count: added - refused }));
       }
     });
-    if (found.medicines.length > 0 && isStillAt()) {
+    if (keepsMedicines) {
+      notify.info(
+        t(
+          TIMELINE_KEYS.clinical.medicinesKept,
+          isolateValues({ name: file ? patientName(file.patient) : '' }),
+        ),
+      );
+    } else if (medicines.length > 0) {
       void navigate({
         ...organizationPrescriptionCreate(organizationSlug, patientId),
-        search: { medicines: found.medicines },
+        search: { medicines },
       });
     }
   };

@@ -1093,7 +1093,8 @@
       "add": "Add",
       "added_one": "{{count}} item added from your note",
       "added_other": "{{count}} items added from your note",
-      "nothing": "Nothing recognised yet"
+      "nothing": "Nothing recognised yet",
+      "medicinesKept": "The medicines are kept in {{name}}’s smart note"
     },
     "visits": {
       "empty": "No visits yet",

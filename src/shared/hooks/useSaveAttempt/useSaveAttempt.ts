@@ -14,6 +14,7 @@ import {
   isOutcomeUnknown,
   isRecordChanged,
 } from '@/shared/errors/HttpError.ts';
+import { runForForm } from '@/shared/hooks/useIsStillAt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 /**
@@ -48,9 +49,10 @@ export interface SaveAttempt {
   begin: () => boolean;
   /**
    * The save went through. The state stays "saving" for a form that closes on the outcome;
-   * `staysOpen` frees one that does not (the lead drawer).
+   * `staysOpen` frees one that does not (the lead drawer). `run` is what the outcome closes, moves
+   * and says: when the form has gone meanwhile, `useIsStillAt` holds its moves back (bug 62).
    */
-  done: (options?: { staysOpen?: boolean }) => void;
+  done: (options?: { staysOpen?: boolean; run?: () => void }) => void;
   /**
    * The save failed. `true` when it has been said here; `false` for a plain refusal (4xx), which
    * the form words itself.
@@ -108,11 +110,12 @@ export function useSaveAttempt(toastId: string): SaveAttempt {
     return true;
   };
 
-  const done = ({ staysOpen = false }: { staysOpen?: boolean } = {}) => {
+  const done: SaveAttempt['done'] = ({ staysOpen = false, run } = {}) => {
     running.current = false;
     if (staysOpen) setSaveState('idle');
     failedBefore.current = false;
     maybeSaved.current = false;
+    if (run) runForForm(mounted.current, run);
   };
 
   const sayStale = (error: unknown, { onStale, conflictWords }: SaveFailure) => {

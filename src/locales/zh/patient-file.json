@@ -1053,7 +1053,8 @@
       "smartExample": "脱发2个月，建议PRP",
       "add": "添加",
       "added_other": "已从备注中添加 {{count}} 项",
-      "nothing": "尚未识别到内容"
+      "nothing": "尚未识别到内容",
+      "medicinesKept": "药品仍保留在 {{name}} 的智能备注中"
     },
     "visits": {
       "empty": "暂无就诊",

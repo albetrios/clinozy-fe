@@ -1133,7 +1133,8 @@
       "added_one": "{{count}} item adicionado da sua nota",
       "added_many": "{{count}} de itens adicionados da sua nota",
       "added_other": "{{count}} itens adicionados da sua nota",
-      "nothing": "Nada reconhecido ainda"
+      "nothing": "Nada reconhecido ainda",
+      "medicinesKept": "Os medicamentos continuam na nota inteligente de {{name}}"
     },
     "visits": {
       "empty": "Nenhuma visita ainda",

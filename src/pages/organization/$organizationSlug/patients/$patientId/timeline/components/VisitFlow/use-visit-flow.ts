@@ -11,6 +11,7 @@ import {
   type PatientPackageRow,
   purchaseToSpend,
 } from '@/shared/api/app/patient-packages-contracts.ts';
+import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import type {
   PrescriptionKit,
   PrescriptionRecord,
@@ -418,7 +419,7 @@ function useRecordActions({
   const { t } = useTranslation(VISIT_FLOW_NS);
   const navigate = useAppNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
-  const { patientId } = usePatientFileContext();
+  const { patientId, file } = usePatientFileContext();
   const createRx = useCreatePrescription();
   const createNext = useCreateNextTreatment();
   const once = useOncePerTap();
@@ -458,6 +459,8 @@ function useRecordActions({
             }),
           )
         : t(K.rx.unchecked, isolateValues({ name: kit.name })),
+      // Read over another page, "the patient" would be the one open there.
+      ...(isStillAt() || !file ? [] : [{ description: patientName(file.patient) }]),
     );
     if (!isStillAt()) return;
     await navigate({

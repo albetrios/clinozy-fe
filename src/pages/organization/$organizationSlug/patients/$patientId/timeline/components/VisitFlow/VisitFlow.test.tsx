@@ -553,6 +553,11 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
       await act(() => router.navigate({ href: next }));
       await act(async () => answer?.());
       await waitFor(() => expect(notifyMock.warning).toHaveBeenCalled());
+      // "The patient" of the words is the one left, not the one open now.
+      expect(notifyMock.warning).toHaveBeenLastCalledWith(
+        expect.stringContaining('is not saved yet'),
+        { description: 'Priya Shah' },
+      );
       expect(router.state.location.pathname).toBe(next);
       expect(createPrescription).not.toHaveBeenCalled();
     });

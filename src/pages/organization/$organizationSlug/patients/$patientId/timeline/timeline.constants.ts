@@ -39,6 +39,8 @@ export const TIMELINE_KEYS = {
     /** The placeholder's example in the UI language — one the note reads (L-64). */
     smartExample: 'timeline.clinical.smartExample',
     add: 'timeline.clinical.add',
+    /** Read after the person left: its medicines are back in the note. */
+    medicinesKept: 'timeline.clinical.medicinesKept',
     /** "Nothing added yet" — an empty list's panel (the chip cards' own words). */
     empty: 'clinical.empty',
     /** "3 items added from your note" (plural). */

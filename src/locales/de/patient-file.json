@@ -1093,7 +1093,8 @@
       "add": "Hinzufügen",
       "added_one": "{{count}} Eintrag aus Ihrer Notiz hinzugefügt",
       "added_other": "{{count}} Einträge aus Ihrer Notiz hinzugefügt",
-      "nothing": "Noch nichts erkannt"
+      "nothing": "Noch nichts erkannt",
+      "medicinesKept": "Die Medikamente bleiben in der smarten Notiz von {{name}}"
     },
     "visits": {
       "empty": "Noch keine Besuche",

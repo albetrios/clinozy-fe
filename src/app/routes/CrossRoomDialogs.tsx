@@ -26,6 +26,7 @@ import {
   type CrossRoomDialog,
   CrossRoomDialogContext,
 } from '@/shared/hooks/useCrossRoomDialog/index.ts';
+import { isFormLeft } from '@/shared/hooks/useIsStillAt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { localizedRoute } from './localized-route.ts';
@@ -100,6 +101,7 @@ function CrossRoomDialogHost({ dialog }: { dialog: CrossRoomDialogLocation }) {
   // Back to the page as it stands — its search and hash, the drawer's name dropped. A save
   // answered after this drawer was left closes nothing: another one may be open by then.
   const close = useCallback(() => {
+    if (isFormLeft()) return;
     const { pathname, search, hash } = router.state.location;
     const open = crossRoomDialogOf(search, dialog.params.organizationSlug ?? '');
     if (open?.href !== dialog.href) return;
