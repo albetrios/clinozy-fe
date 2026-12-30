@@ -1,4 +1,3 @@
-import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +10,7 @@ import {
 } from '@/lib/routes/users-builders.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import type { TeamResult } from '@/shared/hooks/useTeam/index.ts';
 import { notify } from '@/shared/notify/index.ts';

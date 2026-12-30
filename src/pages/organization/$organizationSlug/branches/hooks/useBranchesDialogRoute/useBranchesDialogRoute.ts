@@ -1,10 +1,10 @@
-import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationBranches } from '@/lib/routes/branches-builders.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 

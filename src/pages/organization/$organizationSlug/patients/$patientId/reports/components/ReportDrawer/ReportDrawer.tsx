@@ -9,8 +9,8 @@ import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
-
 import { useRightLostNotice } from '@/shared/hooks/useRightLostNotice/index.ts';
+
 import {
   REPORT_KEYS,
   REPORT_NS,

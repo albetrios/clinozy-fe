@@ -25,6 +25,7 @@ import { useBookableTreatments } from '@/shared/hooks/useAppointments/index.ts';
 import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
 import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
+import { useRightLostNotice } from '@/shared/hooks/useRightLostNotice/index.ts';
 import { usePatientTreatments } from '@/shared/hooks/useTreatments/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -38,7 +39,6 @@ import {
 } from '../shared/components/PatientSectionTable/index.ts';
 import { useDefaultStaff } from '../shared/components/PatientStaffPicker/index.ts';
 import { usePatientRecordRoute } from '../shared/hooks/usePatientRecordRoute/index.ts';
-import { useRightLostNotice } from '@/shared/hooks/useRightLostNotice/index.ts';
 import { useSectionFailure } from '../shared/hooks/useSectionFailure/index.ts';
 import {
   useVisitFlowReturn,

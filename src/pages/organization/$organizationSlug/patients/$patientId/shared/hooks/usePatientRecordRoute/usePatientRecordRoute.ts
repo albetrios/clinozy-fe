@@ -1,10 +1,10 @@
-import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import type { QueryKey } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 
 /** The sections whose records open as URL-driven dialogs over them (`S:35–43`). */
