@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { isolateText } from '@/lib/bidi-isolate.ts';
-import { isolateJoin } from '@/lib/bidi-isolate.ts';
+import { isolateJoin, isolateText } from '@/lib/bidi-isolate.ts';
 import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
 import {
   canSpendSession,
