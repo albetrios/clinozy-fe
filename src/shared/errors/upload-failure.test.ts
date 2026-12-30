@@ -33,6 +33,7 @@ describe('uploadFailureOf', () => {
     ['a busy server', refusal(503)],
     ['a session renewed since', refusal(401)],
     ['a first send still running', refusal(409, { code: 'conflict_in_flight' })],
+    ['a record changed at the same time', refusal(409, { reason: 'record_changed' })],
     ['a preview that can be left', refusal(403, { reason: CODES.VIEW_AS_READ_ONLY })],
     ['storage out of reach', ours(CODES.UPLOAD_STORAGE_UNREACHABLE, 0)],
     ['an expired upload link', ours(CODES.UPLOAD_STORAGE_REJECTED, 403)],
@@ -56,6 +57,7 @@ describe('uploadFailureOf', () => {
     ['a missing right', refusal(403)],
     ['a record that is gone', refusal(404)],
     ['a conflict', refusal(409)],
+    ['a photo filed already', refusal(409, { reason: 'image_exists' })],
     ['a 413', refusal(413)],
     ['a 415', refusal(415)],
     ['a 422', refusal(422)],
@@ -85,6 +87,15 @@ describe('uploadFailureMessage', () => {
     expect(uploadFailureMessage(uploadFailureOf(new Error('boom')))).toBe(
       'Something went wrong. Please try again.',
     );
+  });
+
+  it('says a record changed at the same time as something to try again, never to reload', async () => {
+    const changed = uploadFailureOf(refusal(409, { reason: 'record_changed' }));
+    expect(uploadFailureMessage(changed)).toBe(
+      'Somebody changed this record at the same time. Try again.',
+    );
+    await i18n.changeLanguage('hi');
+    expect(uploadFailureMessage(changed)).toBe(hindiErrors.frontend.upload.recordChanged);
   });
 
   it('never leaks a server’s insides', () => {

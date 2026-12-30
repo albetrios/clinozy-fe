@@ -137,6 +137,7 @@
       "contentMismatch": "O conteúdo não corresponde ao nome do arquivo. Salve-o novamente e escolha o novo arquivo.",
       "empty": "Este arquivo está vazio. Escolha outro.",
       "nameEnding": "O final do nome não corresponde ao arquivo. Renomeie-o, por exemplo para .jpg, e escolha-o novamente.",
+      "recordChanged": "Alguém alterou este registro ao mesmo tempo. Tente novamente.",
       "tooLarge": "Este arquivo é grande demais. Escolha um menor.",
       "tooManyWaiting": "Há envios demais em espera. Aguarde alguns minutos e tente novamente.",
       "typeNotAllowed": "Este tipo de arquivo não pode ser enviado. Escolha um JPG, PNG ou PDF."

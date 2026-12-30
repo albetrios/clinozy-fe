@@ -137,6 +137,7 @@
       "contentMismatch": "The file’s content doesn’t match its name. Save it again and choose the new file.",
       "empty": "This file is empty. Choose another one.",
       "nameEnding": "The name has the wrong ending. Rename it, such as to .jpg, and choose it again.",
+      "recordChanged": "Somebody changed this record at the same time. Try again.",
       "tooLarge": "This file is too large. Choose a smaller one.",
       "tooManyWaiting": "Too many uploads are waiting. Wait a few minutes, then try again.",
       "typeNotAllowed": "This kind of file can’t be uploaded. Choose a JPG, PNG or PDF."

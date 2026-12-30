@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/core/http/api.ts';
+import { ATTACH_ATTEMPTS } from '@/shared/api/app/attach-record-file.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { useUploadQueueStore } from '@/shared/store/useUploadQueueStore/index.ts';
@@ -232,5 +233,29 @@ describe('a new report’s files, through the real tray', () => {
       expect.stringContaining('1 file missing'),
       TOAST,
     );
+  });
+
+  // Bug 67: the attach reads the report again, so another try can go through — without the bytes.
+  it('one Retry attaches a stored file once after every automatic try met a changed report', async () => {
+    const save = vi.mocked(api.patch).getMockImplementation();
+    if (!save) throw new Error('no save to fall back to');
+    vi.mocked(api.patch).mockImplementation(async () => {
+      version += 1;
+      throw new HttpError('HTTP 409', 409, '/x', 'PATCH', {
+        error: { reason: 'record_changed' },
+      });
+    });
+    await saveReport('p1.pdf');
+    await land('p1.pdf');
+    expect(api.patch).toHaveBeenCalledTimes(ATTACH_ATTEMPTS);
+    expect(rowOf('p1.pdf').failure?.canRetry).toBe(true);
+    expect(fileKeys).toEqual([]);
+
+    vi.mocked(api.patch).mockClear().mockImplementation(save);
+    await retry('p1.pdf');
+    expect(fileKeys).toEqual(['org/p1.pdf']);
+    expect(api.patch).toHaveBeenCalledOnce();
+    expect(uploadFileMock).toHaveBeenCalledOnce();
+    expect(rowOf('p1.pdf').status).toBe('done');
   });
 });

@@ -137,6 +137,7 @@
       "contentMismatch": "文件内容与文件名不符。请重新保存，然后选择新文件。",
       "empty": "该文件是空的。请选择其他文件。",
       "nameEnding": "文件名的后缀与文件不符。请重命名（例如改为 .jpg），然后重新选择。",
+      "recordChanged": "有人同时修改了这条记录。请重试。",
       "tooLarge": "文件太大。请选择较小的文件。",
       "tooManyWaiting": "等待中的上传太多。请等几分钟后重试。",
       "typeNotAllowed": "无法上传此类文件。请选择 JPG、PNG 或 PDF。"

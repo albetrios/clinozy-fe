@@ -9,6 +9,7 @@ import {
   apiErrorReason,
   isClientRefusal,
   isHttpError,
+  isRecordChanged,
   isStillInFlight,
 } from './HttpError.ts';
 import {
@@ -49,7 +50,9 @@ function canPass(error: unknown): boolean {
   if (reason === FRONTEND_ERROR_CODES.WORKSPACE_SWITCHED) return false;
   // A preview of a role: leaving it is all the file waits for.
   if (reason === FRONTEND_ERROR_CODES.VIEW_AS_READ_ONLY) return true;
-  if (!isClientRefusal(error) || isStillInFlight(error)) return true;
+  // The attach reads the record again, so a change made at the same time passes too.
+  if (isStillInFlight(error) || isRecordChanged(error)) return true;
+  if (!isClientRefusal(error)) return true;
   return PASSING_REFUSALS.has(error.status);
 }
 
@@ -70,6 +73,10 @@ export function uploadFailureOf(error: unknown): UploadFailure {
  * attach the file twice.
  */
 export function uploadFailureMessage({ error, language }: UploadFailure): string {
+  // Not the drawers' "Reload …": there is nothing to reload here, Retry does it.
+  if (isRecordChanged(error)) {
+    return i18n.t(ERRORS_KEYS.frontend.upload.recordChanged, { ns: ERRORS_NS });
+  }
   const known = resolveKnownFrontendError(error) ?? resolveForeignError(error);
   if (known) return known;
   if (!isHttpError(error)) return i18n.t(ERRORS_KEYS.api.fallback, { ns: ERRORS_NS });

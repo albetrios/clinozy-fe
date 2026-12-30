@@ -137,6 +137,7 @@
       "contentMismatch": "Inhalt und Name der Datei passen nicht zusammen. Speichern Sie sie neu und wählen Sie die neue Datei.",
       "empty": "Diese Datei ist leer. Wählen Sie eine andere.",
       "nameEnding": "Die Endung des Namens passt nicht zur Datei. Ändern Sie sie, etwa in .jpg, und wählen Sie die Datei erneut.",
+      "recordChanged": "Jemand hat diesen Eintrag gleichzeitig geändert. Versuchen Sie es erneut.",
       "tooLarge": "Diese Datei ist zu groß. Wählen Sie eine kleinere.",
       "tooManyWaiting": "Zu viele Uploads warten noch. Warten Sie ein paar Minuten und versuchen Sie es dann erneut.",
       "typeNotAllowed": "Diese Art von Datei kann nicht hochgeladen werden. Wählen Sie JPG, PNG oder PDF."

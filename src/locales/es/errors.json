@@ -137,6 +137,7 @@
       "contentMismatch": "El contenido no coincide con el nombre del archivo. Guárdalo de nuevo y elige el nuevo.",
       "empty": "Este archivo está vacío. Elige otro.",
       "nameEnding": "El final del nombre no coincide con el archivo. Cámbialo, por ejemplo a .jpg, y vuelve a elegirlo.",
+      "recordChanged": "Alguien cambió este registro al mismo tiempo. Inténtalo de nuevo.",
       "tooLarge": "Este archivo es demasiado grande. Elige uno más pequeño.",
       "tooManyWaiting": "Hay demasiadas subidas en espera. Espera unos minutos e inténtalo de nuevo.",
       "typeNotAllowed": "Este tipo de archivo no se puede subir. Elige un JPG, PNG o PDF."
