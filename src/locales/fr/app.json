@@ -1768,6 +1768,24 @@
     "expired_other": "{{stock}} périmés",
     "packEquivalent": "= {{packs}}"
   },
+  "allergies": {
+    "label": "Allergies",
+    "placeholder": "ex. : pénicilline",
+    "add": "Ajouter",
+    "remove": "Retirer {{name}}",
+    "noneKnown": "Aucune allergie connue",
+    "notAsked": "Pas encore demandé",
+    "removeFirst": "Pour choisir ceci, retirez d’abord les allergies",
+    "problems": {
+      "tooLong": "{{max}} caractères au plus par allergie",
+      "tooMany": "{{max}} allergies au plus"
+    },
+    "said": {
+      "added": "{{names}} : ajouté",
+      "removed": "{{name}} : retiré",
+      "already": "C’est déjà dans la liste"
+    }
+  },
   "settingsNotes": {
     "apiKeyNameTooLong": "Utilisez {{max}} caractères au maximum.",
     "webhookUrlInvalid": "Saisissez une adresse web complète commençant par https://.",

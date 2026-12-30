@@ -1743,6 +1743,24 @@
     "expired_other": "{{stock}} एक्सपायर्ड",
     "packEquivalent": "= {{packs}}"
   },
+  "allergies": {
+    "label": "एलर्जी",
+    "placeholder": "जैसे पेनिसिलिन",
+    "add": "जोड़ें",
+    "remove": "{{name}} हटाएं",
+    "noneKnown": "कोई ज्ञात एलर्जी नहीं",
+    "notAsked": "अभी तक पूछा नहीं गया",
+    "removeFirst": "इसे चुनने के लिए पहले एलर्जी हटाएं",
+    "problems": {
+      "tooLong": "हर एलर्जी अधिकतम {{max}} अक्षरों में लिखें",
+      "tooMany": "अधिकतम {{max}} एलर्जी"
+    },
+    "said": {
+      "added": "{{names}} जोड़ा गया",
+      "removed": "{{name}} हटाया गया",
+      "already": "यह पहले से सूची में है"
+    }
+  },
   "settingsNotes": {
     "apiKeyNameTooLong": "{{max}} या उससे कम अक्षर रखें।",
     "webhookUrlInvalid": "https:// से शुरू होने वाला पूरा वेब पता लिखें।",

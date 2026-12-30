@@ -122,6 +122,7 @@ describe('the patient form', () => {
       gender: null,
       dateOfBirth: null,
       age: null,
+      allergies: { state: 'notAsked' },
       types: ['lhr'],
       status: 'new',
       conversion: null,

@@ -11,6 +11,7 @@ import type {
   PatientPersonInput,
   PatientRecord,
 } from '@/shared/api/app/patients-contracts.ts';
+import { useAllergyProblem } from '@/shared/components/AllergiesInput/index.ts';
 import { notifyError } from '@/shared/errors/errorHandler.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useCreatePatient, useUpdatePatient } from '@/shared/hooks/usePatients/index.ts';
@@ -48,6 +49,8 @@ const FIELD_STEPS: Readonly<Record<keyof PatientFormValues, PatientDrawerStepId>
   followUpTime: 'clinic',
   notes: 'clinic',
   consents: 'clinic',
+  allergies: 'clinic',
+  allergyDraft: 'clinic',
 };
 
 /** The form fields in the drawer's order, for "the first field the server named". */
@@ -59,6 +62,7 @@ const FIELD_ORDER = Object.keys(FIELD_STEPS) as (keyof PatientFormValues)[];
  */
 const SERVER_FIELDS: Readonly<Record<string, keyof PatientFormValues>> = {
   followUpAt: 'followUpDate',
+  hasNoKnownAllergies: 'allergies',
   'contact.firstName': 'firstName',
   'contact.lastName': 'lastName',
   'contact.phones': 'phone',
@@ -131,6 +135,7 @@ export function usePatientSave({
   const { t } = useTranslation(PATIENT_DRAWER_NS);
   const create = useCreatePatient({ oneRecord: true, notifyOnError: false });
   const update = useUpdatePatient({ notifyOnError: false });
+  const allergyProblemOf = useAllergyProblem();
   const { enqueue } = useUploadQueue();
   const queryClient = useQueryClient();
 
@@ -147,6 +152,8 @@ export function usePatientSave({
       if (isInvalidPatientAge(values)) {
         return { fields: ['age'], message: t(PATIENT_DRAWER_KEYS.ageInvalid) };
       }
+      const allergyProblem = allergyProblemOf(values.allergies, values.allergyDraft);
+      if (allergyProblem) return { fields: ['allergies'], message: allergyProblem };
       const open = personProblem?.();
       return open ? { fields: ['phone'], message: open } : null;
     },

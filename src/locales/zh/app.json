@@ -1718,6 +1718,24 @@
     "expired_other": "{{stock}} 已过期",
     "packEquivalent": "= {{packs}}"
   },
+  "allergies": {
+    "label": "过敏",
+    "placeholder": "例如：青霉素",
+    "add": "添加",
+    "remove": "移除 {{name}}",
+    "noneKnown": "无已知过敏",
+    "notAsked": "尚未询问",
+    "removeFirst": "要选择此项，请先移除过敏记录",
+    "problems": {
+      "tooLong": "每项过敏最多 {{max}} 个字符",
+      "tooMany": "最多 {{max}} 项过敏"
+    },
+    "said": {
+      "added": "已添加 {{names}}",
+      "removed": "已移除 {{name}}",
+      "already": "列表中已有此项"
+    }
+  },
   "settingsNotes": {
     "apiKeyNameTooLong": "请不要超过 {{max}} 个字符。",
     "webhookUrlInvalid": "请输入以 https:// 开头的完整网址。",

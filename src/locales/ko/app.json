@@ -1718,6 +1718,24 @@
     "expired_other": "{{stock}} 기한 만료",
     "packEquivalent": "= {{packs}}"
   },
+  "allergies": {
+    "label": "알레르기",
+    "placeholder": "예: 페니실린",
+    "add": "추가",
+    "remove": "{{name}} 삭제",
+    "noneKnown": "알려진 알레르기 없음",
+    "notAsked": "아직 묻지 않음",
+    "removeFirst": "이 항목을 선택하려면 먼저 알레르기를 삭제하세요",
+    "problems": {
+      "tooLong": "알레르기는 하나당 {{max}}자 이내로 입력하세요",
+      "tooMany": "알레르기는 최대 {{max}}개입니다"
+    },
+    "said": {
+      "added": "{{names}} 추가됨",
+      "removed": "{{name}} 삭제됨",
+      "already": "이미 목록에 있습니다"
+    }
+  },
   "settingsNotes": {
     "apiKeyNameTooLong": "{{max}}자 이하로 입력하세요.",
     "webhookUrlInvalid": "https://로 시작하는 전체 웹 주소를 입력하세요.",

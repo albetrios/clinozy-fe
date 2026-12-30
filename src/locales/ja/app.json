@@ -1718,6 +1718,24 @@
     "expired_other": "{{stock}} 期限切れ",
     "packEquivalent": "= {{packs}}"
   },
+  "allergies": {
+    "label": "アレルギー",
+    "placeholder": "例：ペニシリン",
+    "add": "追加",
+    "remove": "{{name}}を削除",
+    "noneKnown": "既知のアレルギーなし",
+    "notAsked": "まだ確認していません",
+    "removeFirst": "これを選ぶには、先にアレルギーを削除してください",
+    "problems": {
+      "tooLong": "アレルギーは1件{{max}}文字以内で入力してください",
+      "tooMany": "アレルギーは{{max}}件までです"
+    },
+    "said": {
+      "added": "{{names}}を追加しました",
+      "removed": "{{name}}を削除しました",
+      "already": "すでにリストにあります"
+    }
+  },
   "settingsNotes": {
     "apiKeyNameTooLong": "{{max}}文字以内で入力してください。",
     "webhookUrlInvalid": "https:// で始まる完全なWebアドレスを入力してください。",

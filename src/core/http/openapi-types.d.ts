@@ -18113,6 +18113,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18195,6 +18196,7 @@ export interface operations {
                     /** Format: date-time */
                     follow_up_at?: string | null;
                     has_data_consent?: boolean;
+                    has_no_known_allergies?: boolean;
                     has_photo_consent?: boolean;
                     home_branch_id: string;
                     notes?: string | null;
@@ -18224,6 +18226,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18283,6 +18286,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18365,6 +18369,7 @@ export interface operations {
                     /** Format: date-time */
                     follow_up_at?: string | null;
                     has_data_consent?: boolean;
+                    has_no_known_allergies?: boolean;
                     has_photo_consent?: boolean;
                     home_branch_id?: string;
                     notes?: string | null;
@@ -18394,6 +18399,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -21202,6 +21208,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;

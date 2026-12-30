@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { isolateJoin } from '@/lib/bidi-isolate.ts';
 import { civilYearsBetween, localDateOf } from '@/shared/api/app/app-time.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
+import { addAllergies } from '@/shared/api/app/patient-allergies.ts';
 import { APP_KEYS } from '@/shared/app/app.constants.ts';
 import { formatAppPhone, toAppPhone } from '@/shared/app/app-phone.ts';
 import { formatAppPhoneDigits } from '@/shared/app/app-phone-field.ts';
@@ -13,6 +14,10 @@ import {
   PATIENT_STATUS_TONES,
   PATIENT_TYPE_TONES,
 } from '@/shared/app/app-tones.ts';
+import {
+  ALLERGIES_KEYS,
+  useAllergyProblem,
+} from '@/shared/components/AllergiesInput/index.ts';
 import type { DrawerPeekItem } from '@/shared/components/DrawerSteps/index.ts';
 import { PERSON_CARD_KEYS } from '@/shared/components/PersonCard/person-card.constants.ts';
 import type { DrawerBadge } from '@/shared/components/RecordDrawer/index.ts';
@@ -59,7 +64,8 @@ export interface PatientDrawerView {
   badges: DrawerBadge[];
   /** `problems`: the save's own mobile rule, so the step never reads done on "123". */
   contact: { peek: DrawerPeekItem[]; missing: string[]; problems: string[] };
-  clinic: { peek: DrawerPeekItem[] };
+  /** `problems`: an allergy typed past a limit, which the save stops on. */
+  clinic: { peek: DrawerPeekItem[]; problems: string[] };
 }
 
 function formatFollowUp(values: PatientFormValues, formatDate: FormatDate) {
@@ -152,9 +158,28 @@ function contactPeekOf(
   ];
 }
 
+/** The allergies, a typed one included: each a pill, "No known allergies", or not filled. */
+function allergiesPeekOf(values: PatientFormValues, t: TFunction): DrawerPeekItem {
+  const { allergies } = addAllergies(values.allergies, values.allergyDraft);
+  const label = t(ALLERGIES_KEYS.label);
+  if (allergies.state === 'listed') {
+    return {
+      kind: 'multi',
+      label,
+      values: allergies.items.map((name) => ({ label: name, tone: 'blush' })),
+    };
+  }
+  return {
+    kind: 'value',
+    label,
+    value: allergies.state === 'noneKnown' ? t(ALLERGIES_KEYS.noneKnown) : undefined,
+  };
+}
+
 function clinicPeekOf(
   values: PatientFormValues,
   labels: PatientFormLabels,
+  showsAllergies: boolean,
   t: TFunction,
 ): DrawerPeekItem[] {
   return [
@@ -178,6 +203,7 @@ function clinicPeekOf(
       value: labels.conversion,
       tone: values.conversion ? PATIENT_CONVERSION_TONES[values.conversion] : undefined,
     },
+    ...(showsAllergies ? [allergiesPeekOf(values, t)] : []),
     { kind: 'value', label: t(K.fields.referredBy), value: values.referredByName.trim() },
     { kind: 'value', label: t(K.fields.referrerType), value: labels.referrer },
     { kind: 'value', label: t(K.fields.followUp), value: labels.followUp },
@@ -225,15 +251,19 @@ export function usePatientDrawerView({
   today,
   branches,
   homeBranchId,
+  showsAllergies,
 }: {
   values: PatientFormValues;
   today: string;
   branches: readonly BranchOption[];
   homeBranchId: string | null;
+  /** The member may see the patient's allergies. */
+  showsAllergies: boolean;
 }): PatientDrawerView {
   const { t } = useTranslation(PATIENT_DRAWER_NS);
   const { formatDate } = useLocaleFormat();
   const typedTime = useTypedTime();
+  const allergyProblem = useAllergyProblem()(values.allergies, values.allergyDraft);
   const followUpTime = values.followUpTime && typedTime(values.followUpTime);
   const labels = patientFormLabels({ ...values, followUpTime }, today, t, formatDate);
   const storedPhone = toAppPhone(values.phone);
@@ -262,6 +292,9 @@ export function usePatientDrawerView({
       ),
       problems: invalidPatientPhones(values).length > 0 ? [t(K.mobileInvalid)] : [],
     },
-    clinic: { peek: clinicPeekOf(values, labels, t) },
+    clinic: {
+      peek: clinicPeekOf(values, labels, showsAllergies, t),
+      problems: allergyProblem ? [allergyProblem] : [],
+    },
   };
 }

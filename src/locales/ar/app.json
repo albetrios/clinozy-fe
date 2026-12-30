@@ -1843,6 +1843,24 @@
     "expired_other": "{{stock}} منتهية الصلاحية",
     "packEquivalent": "= {{packs}}"
   },
+  "allergies": {
+    "label": "الحساسية",
+    "placeholder": "مثال: البنسلين",
+    "add": "إضافة",
+    "remove": "إزالة {{name}}",
+    "noneKnown": "لا توجد حساسية معروفة",
+    "notAsked": "لم يُسأل بعد",
+    "removeFirst": "لاختيار هذا، أزل أنواع الحساسية أولًا",
+    "problems": {
+      "tooLong": "اكتب كل حساسية في {{max}} حرفًا أو أقل",
+      "tooMany": "{{max}} نوع حساسية كحد أقصى"
+    },
+    "said": {
+      "added": "تمت إضافة {{names}}",
+      "removed": "تمت إزالة {{name}}",
+      "already": "هذا موجود في القائمة بالفعل"
+    }
+  },
   "settingsNotes": {
     "apiKeyNameTooLong": "استخدم {{max}} حرفًا أو أقل.",
     "webhookUrlInvalid": "أدخل عنوان ويب كاملًا يبدأ بـ https://.",

@@ -415,6 +415,7 @@ describe('PatientDrawer — New patient (KICKOFF §6.5)', () => {
         gender: null,
         dateOfBirth: null,
         age: null,
+        allergies: { state: 'notAsked' },
         types: ['aesthetic', 'lhr'],
         status: 'new',
         conversion: null,
@@ -1283,6 +1284,149 @@ describe('PatientDrawer — Edit patient', () => {
       expect(vi.mocked(updatePatient).mock.lastCall?.[0].record.contactUpdatedAt).toBe(
         NOW.toISOString(),
       );
+    });
+  });
+
+  describe('Allergies (bug 69)', () => {
+    const openClinic = async (user: ReturnType<typeof setUser>) => {
+      await user.click(await screen.findByTestId('patient-drawer-step-clinic-trigger'));
+      return screen.findByTestId('patient-drawer-allergies-input');
+    };
+    const lastFileChange = () => {
+      const call = vi.mocked(updatePatient).mock.lastCall?.[0];
+      if (!call) throw new Error('nothing was saved');
+      return patientChangeOf(call.record, call.fields).file;
+    };
+
+    it('saves an allergy typed but not added yet', async () => {
+      const user = setUser();
+      asRole('admin');
+      const onSaved = renderEdit();
+      const input = await openClinic(user);
+      expect(screen.getByText('Not asked yet')).toBeVisible();
+      await user.type(input, 'Latex{Enter}Iodine');
+      await user.click(screen.getByTestId('patient-drawer-save'));
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(lastFileChange()).toMatchObject({ allergies: ['Latex', 'Iodine'] });
+    });
+
+    it('asks before typed text is discarded', async () => {
+      const user = setUser();
+      asRole('admin');
+      const onClose = vi.fn();
+      renderEdit(vi.fn(), DHARTI, onClose);
+      await user.type(await openClinic(user), 'Lat');
+      await user.click(screen.getByTestId('patient-drawer-close'));
+      expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(
+        'Discard changes?',
+      );
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('stops a save on an allergy past the limit, on its step', async () => {
+      const user = setUser();
+      asRole('admin');
+      renderEdit();
+      const input = await openClinic(user);
+      fireEvent.change(input, { target: { value: 'x'.repeat(121) } });
+      await user.click(screen.getByTestId('patient-drawer-step-contact-trigger'));
+      await user.click(screen.getByTestId('patient-drawer-save'));
+      expect(await screen.findByTestId('patient-drawer-allergies-input')).toBeInvalid();
+      expect(notifyMock.warning).toHaveBeenCalledWith(
+        'Keep each allergy to 120 characters or fewer',
+      );
+      expect(updatePatient).not.toHaveBeenCalled();
+    });
+
+    it('shows a colleague’s allergies after a stale save’s Reload', async () => {
+      const user = setUser();
+      asRole('admin');
+      renderEdit();
+      await user.type(await openClinic(user), 'Latex{Enter}Io');
+      saved.set(DHARTI.id, {
+        ...DHARTI,
+        allergies: ['Penicillin'],
+        updatedAt: NOW.toISOString(),
+      });
+      vi.mocked(updatePatient).mockRejectedValueOnce(
+        new HttpError('Conflict', 409, `/app/patients/${DHARTI.id}`, 'PATCH', {
+          error: { reason: 'record_changed', detail: 'Someone saved this meanwhile' },
+        }),
+      );
+      await user.click(screen.getByTestId('patient-drawer-save'));
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalledTimes(1));
+      const [, options] = notifyMock.error.mock.calls[0] as [
+        string,
+        { action: { onClick: () => void } },
+      ];
+      options.action.onClick();
+      expect(
+        await screen.findByRole('button', { name: `Remove ${fsi('Penicillin')}` }),
+      ).toBeVisible();
+      expect(screen.queryByRole('button', { name: `Remove ${fsi('Latex')}` })).toBeNull();
+      expect(screen.getByTestId('patient-drawer-allergies-input')).toHaveValue('');
+    });
+
+    it('puts the server’s refusal of the mark on the field', async () => {
+      const user = setUser();
+      asRole('admin');
+      renderEdit();
+      await openClinic(user);
+      await user.click(screen.getByTestId('patient-drawer-allergies-none-noneKnown'));
+      vi.mocked(updatePatient).mockRejectedValueOnce(
+        new HttpError('Bad request', 400, `/app/patients/${DHARTI.id}`, 'PATCH', {
+          error: {
+            type: 'validation_error',
+            errors: [{ field: 'has_no_known_allergies', message: 'An allergy is saved' }],
+          },
+        }),
+      );
+      await user.click(screen.getByTestId('patient-drawer-save'));
+      expect(await screen.findByText('An allergy is saved')).toBeVisible();
+    });
+
+    it('offers no "No known allergies" where the read did not carry it', async () => {
+      const user = setUser();
+      asRole('admin');
+      renderEdit(vi.fn(), { ...DHARTI, hasNoKnownAllergies: null });
+      await openClinic(user);
+      expect(
+        screen.queryByTestId('patient-drawer-allergies-none-noneKnown'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('is not there for a member who may not see them', async () => {
+      const user = setUser();
+      asRole('marketing');
+      renderEdit(vi.fn(), { ...DHARTI, allergies: null, hasNoKnownAllergies: null });
+      await user.click(await screen.findByTestId('patient-drawer-step-clinic-trigger'));
+      expect(await screen.findByTestId('patient-drawer-types')).toBeVisible();
+      expect(screen.queryByText('Allergies')).not.toBeInTheDocument();
+    });
+
+    it('is in New patient too, for a member who reads medical details', async () => {
+      const user = setUser();
+      asRole('admin');
+      renderCreate();
+      await fillRequired(user);
+      await user.type(await openClinic(user), 'Latex');
+      await user.click(screen.getByTestId('patient-drawer-save'));
+      await waitFor(() => expect(createPatient).toHaveBeenCalledTimes(1));
+      expect(lastCreate().fields.allergies).toEqual({
+        state: 'listed',
+        items: ['Latex'],
+      });
+    });
+
+    it('is not in New patient for a member who may only register', async () => {
+      const user = setUser();
+      useOrganizationStore
+        .getState()
+        .setPermissions(['organization:read', 'patient:read', 'patient:create']);
+      renderCreate();
+      await user.click(await screen.findByTestId('patient-drawer-step-clinic-trigger'));
+      expect(await screen.findByTestId('patient-drawer-types')).toBeVisible();
+      expect(screen.queryByTestId('patient-drawer-allergies-input')).toBeNull();
     });
   });
 

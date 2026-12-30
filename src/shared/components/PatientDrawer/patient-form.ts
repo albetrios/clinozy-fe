@@ -14,6 +14,12 @@ import {
   appToday,
   civilYearsBetween,
 } from '@/shared/api/app/app-time.ts';
+import {
+  addAllergies,
+  NOT_ASKED_ALLERGIES,
+  type PatientAllergies,
+  patientAllergiesOf,
+} from '@/shared/api/app/patient-allergies.ts';
 import type {
   PatientConsent,
   PatientFields,
@@ -57,6 +63,9 @@ export interface PatientFormValues {
   followUpTime: string | null;
   notes: string;
   consents: PatientConsent[];
+  allergies: PatientAllergies;
+  /** An allergy typed but not added yet: a save takes it along. */
+  allergyDraft: string;
 }
 
 /** What opens the drawer prefilled (`?name=&phone=&fromLead=`, `S:31`; a picker's query). */
@@ -133,6 +142,8 @@ export function emptyPatientForm(prefill: PatientDrawerPrefill = {}): PatientFor
     followUpTime: null,
     notes: prefill.notes?.slice(0, PATIENT_FORM_LIMITS.notes) ?? '',
     consents: [],
+    allergies: NOT_ASKED_ALLERGIES,
+    allergyDraft: '',
   };
 }
 
@@ -192,6 +203,8 @@ export function patientFormOf(patient: PatientRecord): PatientFormValues {
     followUpTime: followUp ? appClockTime(followUp) : null,
     notes: patient.notes ?? '',
     consents: [...patient.consents],
+    allergies: patientAllergiesOf(patient),
+    allergyDraft: '',
   };
 }
 
@@ -264,6 +277,7 @@ export function patientInputOf(
       : null,
     notes: textOrNull(values.notes),
     consents: values.consents,
+    allergies: addAllergies(values.allergies, values.allergyDraft).allergies,
   };
 }
 

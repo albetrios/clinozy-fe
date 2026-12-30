@@ -1743,6 +1743,24 @@
     "expired_other": "{{stock}} expired",
     "packEquivalent": "= {{packs}}"
   },
+  "allergies": {
+    "label": "Allergies",
+    "placeholder": "e.g. Penicillin",
+    "add": "Add",
+    "remove": "Remove {{name}}",
+    "noneKnown": "No known allergies",
+    "notAsked": "Not asked yet",
+    "removeFirst": "To choose this, remove the allergies first",
+    "problems": {
+      "tooLong": "Keep each allergy to {{max}} characters or fewer",
+      "tooMany": "Up to {{max}} allergies"
+    },
+    "said": {
+      "added": "{{names}} added",
+      "removed": "{{name}} removed",
+      "already": "That is already on the list"
+    }
+  },
   "settingsNotes": {
     "apiKeyNameTooLong": "Use {{max}} characters or fewer.",
     "webhookUrlInvalid": "Enter a full web address that starts with https://.",
