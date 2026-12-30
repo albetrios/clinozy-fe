@@ -334,6 +334,23 @@ export interface paths {
         patch: operations["patchAppBranchesBybranch_id"];
         trace?: never;
     };
+    "/api/v1/app/branches/{branch_id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get branch contact */
+        get: operations["getAppBranchesBybranch_idContact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/app/branches/{branch_id}/holidays": {
         parameters: {
             query?: never;
@@ -4803,7 +4820,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change role permissions */
+        patch: operations["patchTenancyOrganizationRolesByrole_idPermissions"];
         trace?: never;
     };
     "/api/v1/tenancy/organization/roles/{role_id}/restore": {
@@ -7426,6 +7444,42 @@ export interface operations {
             413: components["responses"]["ApiError"];
             415: components["responses"]["ApiError"];
             422: components["responses"]["ApiError"];
+            429: components["responses"]["ApiError"];
+            500: components["responses"]["ApiError"];
+        };
+    };
+    getAppBranchesBybranch_idContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: {
+                            gst_number?: string | null;
+                            id?: string;
+                            phone?: string;
+                        };
+                        meta?: {
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ApiError"];
+            401: components["responses"]["ApiError"];
+            403: components["responses"]["ApiError"];
+            404: components["responses"]["ApiError"];
             429: components["responses"]["ApiError"];
             500: components["responses"]["ApiError"];
         };
@@ -17922,6 +17976,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20234,6 +20289,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20309,6 +20365,7 @@ export interface operations {
                         /** @enum {string|null} */
                         body_part?: "face" | "scalp" | "hair" | "body" | "chest" | "back" | "underarm" | "legs" | "arms" | "other" | null;
                         body_part_text?: string | null;
+                        days?: number | null;
                         dose_afternoon?: number;
                         dose_morning?: number;
                         dose_night?: number;
@@ -20355,6 +20412,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20438,6 +20496,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20543,6 +20602,7 @@ export interface operations {
                         /** @enum {string|null} */
                         body_part?: "face" | "scalp" | "hair" | "body" | "chest" | "back" | "underarm" | "legs" | "arms" | "other" | null;
                         body_part_text?: string | null;
+                        days?: number | null;
                         dose_afternoon?: number;
                         dose_morning?: number;
                         dose_night?: number;
@@ -20589,6 +20649,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20675,6 +20736,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -20761,6 +20823,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -23974,6 +24037,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -24028,6 +24092,7 @@ export interface operations {
                         /** @enum {string|null} */
                         body_part?: "face" | "scalp" | "hair" | "body" | "chest" | "back" | "underarm" | "legs" | "arms" | "other" | null;
                         body_part_text?: string | null;
+                        days?: number | null;
                         dose_afternoon?: number;
                         dose_morning?: number;
                         dose_night?: number;
@@ -24061,6 +24126,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -24121,6 +24187,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -24205,6 +24272,7 @@ export interface operations {
                         /** @enum {string|null} */
                         body_part?: "face" | "scalp" | "hair" | "body" | "chest" | "back" | "underarm" | "legs" | "arms" | "other" | null;
                         body_part_text?: string | null;
+                        days?: number | null;
                         dose_afternoon?: number;
                         dose_morning?: number;
                         dose_night?: number;
@@ -24238,6 +24306,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -24301,6 +24370,7 @@ export interface operations {
                             items?: {
                                 body_part?: string | null;
                                 body_part_text?: string | null;
+                                days?: number | null;
                                 dose_afternoon?: number;
                                 dose_morning?: number;
                                 dose_night?: number;
@@ -24452,6 +24522,7 @@ export interface operations {
                 "application/json": {
                     lines: {
                         counted_quantity: number;
+                        expected_quantity_version?: number;
                         stock_item_id: string;
                     }[];
                 };
@@ -24657,6 +24728,7 @@ export interface operations {
                             min_quantity?: number;
                             name?: string;
                             quantity?: number;
+                            quantity_version?: number;
                             size_per_unit?: number | null;
                             stock_item_number?: number;
                             /** @enum {string} */
@@ -24738,6 +24810,7 @@ export interface operations {
                             min_quantity?: number;
                             name?: string;
                             quantity?: number;
+                            quantity_version?: number;
                             size_per_unit?: number | null;
                             stock_item_number?: number;
                             /** @enum {string} */
@@ -24798,6 +24871,7 @@ export interface operations {
                             min_quantity?: number;
                             name?: string;
                             quantity?: number;
+                            quantity_version?: number;
                             size_per_unit?: number | null;
                             stock_item_number?: number;
                             /** @enum {string} */
@@ -24871,6 +24945,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     category?: "creams_serums" | "peels" | "masks" | "consumables" | "equipment" | "other";
+                    counted_quantity?: number;
+                    expected_quantity_version?: number;
                     /** Format: date-time */
                     expected_updated_at?: string;
                     max_quantity?: number;
@@ -24908,6 +24984,7 @@ export interface operations {
                             min_quantity?: number;
                             name?: string;
                             quantity?: number;
+                            quantity_version?: number;
                             size_per_unit?: number | null;
                             stock_item_number?: number;
                             /** @enum {string} */
@@ -25024,6 +25101,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    expected_quantity_version?: number;
                     measure_quantity?: number;
                     note?: string;
                     patient_treatment_id?: string;
@@ -25251,6 +25329,7 @@ export interface operations {
                             min_quantity?: number;
                             name?: string;
                             quantity?: number;
+                            quantity_version?: number;
                             size_per_unit?: number | null;
                             stock_item_number?: number;
                             /** @enum {string} */
@@ -25369,6 +25448,7 @@ export interface operations {
                                 quantity?: number;
                                 rate?: number;
                                 stock_item_id?: string;
+                                stock_item_name?: string;
                             }[];
                             paid_amount?: number;
                             payment_ids?: string[];
@@ -25378,6 +25458,7 @@ export interface operations {
                             purchase_date?: string;
                             stock_purchase_number?: number;
                             stock_vendor_id?: string;
+                            stock_vendor_name?: string | null;
                             /** Format: date-time */
                             updated_at?: string;
                         }[];
@@ -25464,6 +25545,7 @@ export interface operations {
                                 quantity?: number;
                                 rate?: number;
                                 stock_item_id?: string;
+                                stock_item_name?: string;
                             }[];
                             paid_amount?: number;
                             payment_ids?: string[];
@@ -25473,6 +25555,7 @@ export interface operations {
                             purchase_date?: string;
                             stock_purchase_number?: number;
                             stock_vendor_id?: string;
+                            stock_vendor_name?: string | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -25524,6 +25607,7 @@ export interface operations {
                                 quantity?: number;
                                 rate?: number;
                                 stock_item_id?: string;
+                                stock_item_name?: string;
                             }[];
                             paid_amount?: number;
                             payment_ids?: string[];
@@ -25533,6 +25617,7 @@ export interface operations {
                             purchase_date?: string;
                             stock_purchase_number?: number;
                             stock_vendor_id?: string;
+                            stock_vendor_name?: string | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -25628,6 +25713,7 @@ export interface operations {
                                 quantity?: number;
                                 rate?: number;
                                 stock_item_id?: string;
+                                stock_item_name?: string;
                             }[];
                             paid_amount?: number;
                             payment_ids?: string[];
@@ -25637,6 +25723,7 @@ export interface operations {
                             purchase_date?: string;
                             stock_purchase_number?: number;
                             stock_vendor_id?: string;
+                            stock_vendor_name?: string | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -25691,6 +25778,7 @@ export interface operations {
                                 quantity?: number;
                                 rate?: number;
                                 stock_item_id?: string;
+                                stock_item_name?: string;
                             }[];
                             paid_amount?: number;
                             payment_ids?: string[];
@@ -25700,6 +25788,7 @@ export interface operations {
                             purchase_date?: string;
                             stock_purchase_number?: number;
                             stock_vendor_id?: string;
+                            stock_vendor_name?: string | null;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -29853,7 +29942,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    only_if_unpaid?: boolean;
+                } | null;
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -29914,6 +30009,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    billing_cycle?: "monthly" | "yearly";
+                    only_if_unpaid?: boolean;
                     plan_id: string;
                 };
             };
@@ -29979,7 +30077,17 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data?: {
+                            client_secret: string | null;
+                            payment_received: boolean;
+                        };
+                        meta?: {
+                            request_id: string;
+                        };
+                    };
+                };
             };
             400: components["responses"]["ApiError"];
             401: components["responses"]["ApiError"];
@@ -30072,6 +30180,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            card: {
+                                brand: string;
+                                last4: string;
+                            } | null;
                             failure_message?: string;
                             invoice_id: string;
                             /** Format: uri */
@@ -32194,7 +32306,7 @@ export interface operations {
                     /** Format: date-time */
                     muted_until?: string | null;
                     /** @enum {string} */
-                    notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "subscription.updated" | "webhook.delivery_failed";
+                    notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "lead.assigned" | "subscription.updated" | "webhook.delivery_failed";
                 };
             };
         };
@@ -32684,6 +32796,62 @@ export interface operations {
             content: {
                 "application/json": {
                     permission_codes: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    "X-Idempotency-Replay"?: "true";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: {
+                            /** Format: date-time */
+                            created_at?: string;
+                            permission_code?: string;
+                        }[];
+                        meta?: {
+                            pagination: {
+                                estimated_total?: number;
+                                has_more?: boolean;
+                                next?: string | null;
+                                per_page?: number;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ApiError"];
+            401: components["responses"]["ApiError"];
+            403: components["responses"]["ApiError"];
+            404: components["responses"]["ApiError"];
+            409: components["responses"]["ApiError"];
+            413: components["responses"]["ApiError"];
+            415: components["responses"]["ApiError"];
+            422: components["responses"]["ApiError"];
+            429: components["responses"]["ApiError"];
+            500: components["responses"]["ApiError"];
+        };
+    };
+    patchTenancyOrganizationRolesByrole_idPermissions: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Idempotency-Key"?: string;
+            };
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    add_permission_codes?: string[];
+                    remove_permission_codes?: string[];
                 };
             };
         };
@@ -34090,7 +34258,7 @@ export interface operations {
                         channel: "EMAIL" | "SMS" | "WEB_PUSH" | "IN_APP";
                         is_enabled: boolean;
                         /** @enum {string} */
-                        notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "subscription.updated" | "webhook.delivery_failed";
+                        notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "lead.assigned" | "subscription.updated" | "webhook.delivery_failed";
                     }[];
                 };
             };

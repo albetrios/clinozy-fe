@@ -186,6 +186,7 @@ describe('items', () => {
         sizePerUnit: 30_000,
         measureUnit: 'g',
         qtyMilli: 3000,
+        qtyVersion: 7,
         minQty: 1,
         maxQty: 5,
         usagePerWeekMilli: 500,
@@ -278,12 +279,14 @@ describe('purchases', () => {
       id: TEST_STOCK_PURCHASE_ID,
       seq: 16,
       vendorId: TEST_STOCK_VENDOR_ID,
+      vendorName: 'Ankur Pharma',
       billNo: 'INV-221',
       date: '2026-10-09',
       lines: [
         {
           lineNumber: 1,
           itemId: TEST_STOCK_ITEM_ID,
+          itemName: 'Soframycin 30 gm',
           qtyMilli: 5000,
           rate: 250.5,
           amount: 1252.5,
@@ -311,6 +314,22 @@ describe('purchases', () => {
     expect(await fetchStockPurchase(TEST_STOCK_PURCHASE_ID)).toMatchObject({
       seq: 16,
       vendor: { name: 'Ankur Pharma' },
+    });
+  });
+
+  it('keeps the names of a vendor and an item deleted since (bug 54)', async () => {
+    const gone = stockPurchaseWire({
+      stock_vendor_id: 'svnd_gone',
+      stock_vendor_name: 'Shree Surgicals',
+    });
+    answer({
+      '/app/stock-purchases': () => page([gone]),
+      '/app/stock-vendors': () => page([stockVendorWire()]),
+    });
+    const { rows } = await listStockPurchases({});
+    expect(rows[0]).toMatchObject({
+      vendor: { id: 'svnd_gone', name: 'Shree Surgicals', phone: null },
+      lines: [{ itemName: 'Soframycin 30 gm' }],
     });
   });
 

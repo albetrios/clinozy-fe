@@ -307,7 +307,8 @@
       "enterQuantity": "数量を入力してください",
       "onlyInStock": "在庫は {{quantity}} のみです",
       "saved": "{{type}}を保存しました · 残り {{quantity}}",
-      "notEnoughStock": "在庫がもうそれほどありません。その間に誰かが使用しました。数量を確認してもう一度お試しください。"
+      "notEnoughStock": "在庫がもうそれほどありません。その間に誰かが使用しました。数量を確認してもう一度お試しください。",
+      "stockChanged": "現在の在庫は {{quantity}} です。もう一度数えるか、数を確定してください。"
     },
     "use": {
       "label": "{{name}} を使用",
@@ -391,6 +392,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "未計数",
       "matches": "一致",
+      "countAgain": "数え直し",
+      "wasSeen": "数えたときは {{quantity}} でした",
+      "still": "{{quantity}} のまま",
+      "changedSince": "数えた後に在庫が変わりました: {{names}}。もう一度数えてください。",
       "willChange_other": "{{count}} 品目が変わります",
       "nothing": "まだ変更はありません",
       "save": "棚卸しを保存",

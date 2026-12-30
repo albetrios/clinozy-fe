@@ -6,6 +6,7 @@ import {
   appPhoneDigits,
   formatAppPhoneDigits,
 } from '@/shared/app/app-phone-field.ts';
+import { takeTypedDigits } from '@/shared/app/typed-digits.ts';
 
 /** Props for {@link DrawerPhoneInput}. */
 export interface DrawerPhoneInputProps extends Omit<
@@ -57,7 +58,9 @@ export function DrawerPhoneInput({
         // before the country code could be dropped; the digits cap at ten.
         placeholder={placeholder}
         value={formatAppPhoneDigits(value)}
-        onChange={(event) => onChange(appPhoneDigits(event.currentTarget.value))}
+        onChange={(event) =>
+          onChange(appPhoneDigits(takeTypedDigits(event.currentTarget)))
+        }
         className="text-field md:text-field placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent px-2.5 tabular-nums outline-none disabled:cursor-not-allowed"
       />
     </div>

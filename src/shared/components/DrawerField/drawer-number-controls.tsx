@@ -1,15 +1,18 @@
 import { type ComponentProps, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { shownFigure } from '@/lib/number-marks.ts';
 import { clampNumber } from '@/lib/number-text.ts';
 import { cn } from '@/lib/utils.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { REFUSED_NUMBER_ATTRIBUTE } from '@/shared/app/refused-number.ts';
+import { takeTypedDigits } from '@/shared/app/typed-digits.ts';
 import {
   RECORD_DRAWER_KEYS,
   RECORD_DRAWER_NS,
 } from '@/shared/components/RecordDrawer/record-drawer.constants.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
+import { useNumberMarks } from '@/shared/hooks/useNumberMarks/index.ts';
 import { useTypedNumber } from '@/shared/hooks/useTypedNumber/index.ts';
 import { Minus, Plus } from '@/shared/icons/index.ts';
 
@@ -48,8 +51,7 @@ export interface DrawerNumberInputProps extends Omit<
 }
 
 /** A figure as text, capped at `max` when there is one. */
-function cappedText(figure: number | string, max: number | undefined): string {
-  const text = String(figure);
+function cappedText(text: string, max: number | undefined): string {
   return max !== undefined && Number.parseFloat(text) > max ? String(max) : text;
 }
 
@@ -87,7 +89,9 @@ const refusedInputProps = (
  * What is typed in a number field: the figure, held whole or refused in words
  * ({@link useTypedNumber}), or a sum (feat-write-less, D9) — the box keeps what was typed while a
  * sum is open, the form takes its result at every keystroke, and leaving the field (or Enter)
- * closes it, so the box shows the result the form already holds.
+ * closes it, so the box shows the result the form already holds. A figure a group may still be
+ * coming to (German "1.25") stays as typed the same way; at rest the box writes the form's figure
+ * with the locale's decimal mark, which reads back as the same figure.
  */
 function useTypedSum({
   value,
@@ -110,18 +114,35 @@ function useTypedSum({
     decimals,
     digits: max === undefined ? digits : Number.POSITIVE_INFINITY,
   });
-  const [sum, setSum] = useState<{ typed: string; result: number } | null>(null);
+  const marks = useNumberMarks();
+  const [draft, setDraft] = useState<{
+    typed: string;
+    /** The form's text for it: once that is another, the draft is over. */
+    held: string;
+    sum: boolean;
+    /** In other marks the same text may be another figure: a new locale ends the draft too. */
+    marks: typeof marks;
+  } | null>(null);
+  const open =
+    draft?.marks === marks && (draft.sum || draft.held === value) ? draft : null;
+  const typed = figure.refused ?? open?.typed ?? null;
+  const shown = typed ?? shownFigure(value, marks);
   const type = (raw: string) => {
-    const read = figure.read(raw, figure.refused ?? sum?.typed ?? value);
-    setSum(read.kind === 'sum' ? read : null);
-    if (read.kind === 'figure') onValueChange(cappedText(read.text, max));
-    else if (read.kind === 'sum') onValueChange(cappedText(read.result, max));
+    const read = figure.read(raw, shown);
+    setDraft(null);
+    if (read.kind === 'refused') return;
+    const given = read.kind === 'sum' ? String(read.result) : read.text;
+    const held = cappedText(given, max);
+    if (read.typed !== undefined && (read.kind === 'sum' || held === given))
+      setDraft({ typed: read.typed, held, sum: read.kind === 'sum', marks });
+    onValueChange(held);
   };
-  const close = () => setSum(null);
-  const result = sum ? Number(cappedText(sum.result, max)) : null;
+  const close = () => setDraft(null);
+  const result = open?.sum ? Number(open.held) : null;
   return {
-    /** The box's own text over the form's value: a refused figure, or the open sum. */
-    typed: figure.refused ?? sum?.typed ?? null,
+    /** The box's own text over the form's value: a refused figure, or what is still open. */
+    typed,
+    shown,
     result,
     refusal: { message: figure.message, reason: figure.reason },
     type,
@@ -136,9 +157,11 @@ function useTypedSum({
 
 /**
  * A drawer's number field (`_patterns.md:34`; H:1592): a 36px box with an
- * optional prefix tile ("₹", `muted`) and unit ("%"), taking digits and one
- * point only and selecting its figure on focus. The value stays text, so
- * "12." can be typed; the form reads it on save.
+ * optional prefix tile ("₹", `muted`) and unit ("%"), taking digits — any
+ * script's — and one point only and selecting its figure on focus. The value
+ * stays text, plain digits with "." before their part whatever the locale, so
+ * "12." can be typed; the form reads it on save. The box itself is read and
+ * written in the marks of the person's format locale (`number-marks.ts`).
  *
  * It also does sums (feat-write-less-2026-10-14-oixr): `1500+300`, `3x500`, `4500/3`, `1.5k`,
  * `2L` — the result shows at the box's end ("= 1,800") while the sum is open, the form holds it
@@ -189,8 +212,8 @@ export function DrawerNumberInput({
           type="text"
           inputMode={decimals > 0 ? 'decimal' : 'numeric'}
           autoComplete="off"
-          value={sum.typed ?? value}
-          onChange={(event) => sum.type(event.target.value)}
+          value={sum.shown}
+          onChange={(event) => sum.type(takeTypedDigits(event.currentTarget))}
           onFocus={(event) => {
             event.currentTarget.select();
             sum.enter();
@@ -347,7 +370,8 @@ function useStepperFigure({
 }: Required<
   Pick<DrawerStepperProps, 'value' | 'onValueChange' | 'min' | 'max' | 'decimals'>
 >) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const marks = useNumberMarks();
+  const [draft, setDraft] = useState<{ text: string; marks: typeof marks } | null>(null);
   const typed = useTypedNumber({
     value,
     restore: onValueChange,
@@ -355,7 +379,9 @@ function useStepperFigure({
     digits: Number.POSITIVE_INFINITY,
     min,
   });
-  const shown = typed.refused ?? draft ?? String(value);
+  // In other marks the same text may be another figure: a new locale ends a draft.
+  const open = draft?.marks === marks ? draft.text : null;
+  const shown = typed.refused ?? open ?? shownFigure(String(value), marks);
   const set = (next: number) => onValueChange(clampNumber(next, min, max));
   /** A step or a quick pick: the figure is a good one again, whatever was typed. */
   const pick = (next: number) => {
@@ -369,13 +395,15 @@ function useStepperFigure({
     setDraft(null);
     if (read.kind === 'figure') {
       // A figure above the maximum is capped as it is typed (H:3811).
-      const text = Number(read.text) > max ? String(max) : read.text;
-      setDraft(text);
+      const over = Number(read.text) > max;
+      const text = over ? String(max) : read.text;
+      const written = (over ? undefined : read.typed) ?? shownFigure(text, marks);
+      setDraft({ text: written, marks });
       // An empty box counts as the least at once: a save by keyboard never sees the old figure.
       if (text === '' || text === '.') set(min);
       else if (Number(text) >= min) set(Number(text));
       // "3" on the way to "30" where the least is 5: said once the box is left.
-      else typed.refuse(text, 'least', true);
+      else typed.refuse(written, 'least', true);
     } else if (read.kind === 'sum') {
       // A stepper does no sums: "10-5" is refused, not read as 105.
       typed.refuse(read.typed, decimals > 0 ? 'number' : 'whole');
@@ -486,7 +514,7 @@ export function DrawerStepper({
             figure.enter();
             onFocus?.(event);
           }}
-          onChange={(event) => figure.type(event.target.value)}
+          onChange={(event) => figure.type(takeTypedDigits(event.currentTarget))}
           onBlur={(event) => {
             figure.leave();
             onBlur?.(event);

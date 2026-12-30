@@ -135,3 +135,9 @@ describe('railName — a Recent chip’s short name', () => {
     expect(railName(name)).toBe(short);
   });
 });
+
+describe('quickAddDraftOf — a mobile in other digits (bug 61)', () => {
+  it.each(['Meera ٩٨٢٥٠١١٢٤١', 'Meera +९१ ९८२५० ११२४१'])('%s', (typed) => {
+    expect(quickAddDraftOf(typed)).toMatchObject({ name: 'Meera', phone: '9825011241' });
+  });
+});

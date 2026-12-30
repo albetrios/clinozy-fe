@@ -316,7 +316,8 @@
       "enterQuantity": "Enter a quantity",
       "onlyInStock": "Only {{quantity}} in stock",
       "saved": "{{type}} saved · {{quantity}} left",
-      "notEnoughStock": "Not that much in stock any more — someone used some since. Check the count and try again."
+      "notEnoughStock": "Not that much in stock any more — someone used some since. Check the count and try again.",
+      "stockChanged": "The stock is {{quantity}} now. Count again, or confirm your count."
     },
     "use": {
       "label": "Use {{name}}",
@@ -401,6 +402,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "Not counted",
       "matches": "Matches",
+      "countAgain": "Count again",
+      "wasSeen": "Was {{quantity}} when you counted",
+      "still": "Still {{quantity}}",
+      "changedSince": "The stock changed since you counted {{names}}. Count again.",
       "willChange_one": "{{count}} item will change",
       "willChange_other": "{{count}} items will change",
       "nothing": "Nothing changes yet",

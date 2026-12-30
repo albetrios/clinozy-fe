@@ -8,8 +8,9 @@ in place with "<Record> not found" (`S:115`). Gated like the room — membership
 `stock_item:update` the item opens read-only.
 
 On clinozy-be the record is `GET /app/stock-items/:id`; the save patches only what changed with the
-read's `expected_updated_at` (`PATCH`, never the quantity), then a changed In stock is an Adjust movement
-to the counted figure (`POST …/movements`, keys `:a` / `:b`). A save over someone else's (`409
+read's `expected_updated_at` in one `PATCH`: a changed In stock goes along as `counted_quantity` with the
+stock the person saw, and the server writes it as an Adjust movement. When that stock moved since (`409
+stock_changed`) nothing is saved, In stock says what it is now, and the next save counts against that. A save over someone else's (`409
 record_changed`) toasts with "Reload", which reads the item again and starts the form over. Delete
 (`stock_item:delete`) goes only at zero; with stock it says "adjust it to 0 first".
 

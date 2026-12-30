@@ -40,6 +40,12 @@ const asListPage = <T>(page: StockPage<T>) => ({
   hasMore: page.next !== null,
 });
 
+/**
+ * How often what shows the stock reads it again, like Today and Tasks: a colleague's use or receipt
+ * is on the screen within a minute (bug 57).
+ */
+const STOCK_REFETCH_MS = 60_000;
+
 /** Clinic stock › Items (`GET /app/stock-items`), each row with its vendor. */
 export function useStockItemList(params: StockItemListParams) {
   const organizationId = useOrganizationId();
@@ -48,6 +54,7 @@ export function useStockItemList(params: StockItemListParams) {
     queryFn: async (after) => asListPage(await listStockItems(params, after)),
     notifyOnError: false,
     enabled: organizationId !== null,
+    refetchInterval: STOCK_REFETCH_MS,
   });
 }
 
@@ -104,10 +111,18 @@ export function useStockSummary<T extends StockSummaryTab>(
  * hundred at most (H:3723–3724).
  */
 
-/** Every live item with its vendor, the latest first. */
-export function useStockItemCatalogue() {
+/**
+ * Every live item with its vendor, the latest first.
+ *
+ * @param live - Read again every minute and when the page is looked at again: a list that is
+ * counted against (Stock check), not one that is only picked from.
+ */
+export function useStockItemCatalogue({ live = false }: { live?: boolean } = {}) {
   const organizationId = useOrganizationId();
   return useAppQuery({
+    ...(live
+      ? { refetchInterval: STOCK_REFETCH_MS, refetchOnWindowFocus: 'always' as const }
+      : {}),
     queryKey: stockQueryKeys.catalogue(organizationId, 'items'),
     queryFn: fetchAllStockItems,
     notifyOnError: false,

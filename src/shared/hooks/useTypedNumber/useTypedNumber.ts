@@ -11,6 +11,7 @@ import {
   ITEMS_FIELD_KEYS,
   ITEMS_FIELD_NS,
 } from '@/shared/forms/ItemsField/items-field.constants.ts';
+import { useNumberMarks } from '@/shared/hooks/useNumberMarks/index.ts';
 
 /** Why each refusal refuses, in words. */
 const REFUSAL_KEYS: Readonly<Record<NumberRefusal, string>> = {
@@ -55,7 +56,7 @@ export interface TypedNumberField<TValue> {
 /**
  * The typing half of every number box — the drawers' number field and stepper, the items rows'
  * cell — so all of them read, and refuse, alike: what is typed is held whole or refused in words,
- * never changed in silence.
+ * never changed in silence — in the digits of any script and the marks of the person's format locale.
  *
  * @remarks
  * Two things need memory between keystrokes. Letters are dropped from an empty box as they are
@@ -82,6 +83,7 @@ export function useTypedNumber<TValue>({
   min?: number;
 }): TypedNumberField<TValue> {
   const { t } = useTranslation(ITEMS_FIELD_NS);
+  const marks = useNumberMarks();
   const word = useRef('');
   const entered = useRef<{ value: TValue } | null>(null);
   const [focused, setFocused] = useState(false);
@@ -120,7 +122,7 @@ export function useTypedNumber<TValue>({
     reason,
     read: (typed, shown) => {
       const text = shown === '' ? word.current + typed : typed;
-      const read = readTypedNumber(text, decimals, digits);
+      const read = readTypedNumber(text, decimals, digits, marks);
       const nothing = read.kind === 'figure' && read.text === '' && typed !== '';
       word.current = nothing ? text.slice(-WORD_MAX_LENGTH) : '';
       if (read.kind === 'refused') refuse(read.typed, read.why, read.open);

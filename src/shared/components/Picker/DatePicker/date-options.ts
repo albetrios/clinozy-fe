@@ -1,3 +1,4 @@
+import { foldDigits } from '@/lib/number-marks.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { addCivilDays, civilDayOffset } from '@/shared/api/app/app-time.ts';
 import type { PickerOption } from '@/shared/components/Picker/picker.types.ts';
@@ -320,7 +321,7 @@ export function parseRelativeDate(
   today: string,
   locale: TypedDateLocale,
 ): string | null {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const words = foldDigits(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
   const [first = ''] = words;
   const next = NEXT_TO_TODAY[first];
   if (words.length === 1 && next !== undefined) return addCivilDays(today, next);
@@ -363,7 +364,7 @@ function fromWeekday({
  * Read a typed date — "12 sep", "sep 12", "12 september 2026", "12/9",
  * "12/09/26", "2026-09-12" — in the locale's day/month order and month names
  * (English names always work). Without a year, the nearest such day to today
- * wins. A relative date — "3d", "2w", "fri", "in 2 weeks" — reads through
+ * wins. The digits may be any script's. A relative date — "3d", "2w", "fri", "in 2 weeks" — reads through
  * {@link parseRelativeDate} first. Returns the civil date, or `null` when the
  * text is not a date.
  */
@@ -374,7 +375,7 @@ export function parseTypedDate(
 ): string | null {
   const relative = parseRelativeDate(query, today, locale);
   if (relative) return relative;
-  const tokens = query
+  const tokens = foldDigits(query)
     .trim()
     .toLowerCase()
     .replace(/(\d)(st|nd|rd|th)\b/g, '$1')

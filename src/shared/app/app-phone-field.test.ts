@@ -49,3 +49,12 @@ describe('a clinic mobile field', () => {
     expect(appPhoneProblem('9825044120')).toBeNull();
   });
 });
+
+describe('a mobile typed in other digits (bug 61)', () => {
+  it.each(['٩٨٢٥٠٤٤١٢٠', '۹۸۲۵۰۴۴۱۲۰', '९८२५०४४१२०', '98٢٥٠44120', '+٩١ ٩٨٢٥٠ ٤٤١٢٠'])(
+    'keeps %s',
+    (typed) => {
+      expect(appPhoneDigits(typed)).toBe('9825044120');
+    },
+  );
+});

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,16 +41,43 @@ describe('useItemConflict — a refused item save (409)', () => {
   });
 
   function render() {
-    const openNameStep = vi.fn();
-    const view = renderHook(() => {
-      const form = useForm<StockItemFormValues>();
-      return { form, onConflict: useItemConflict(form, openNameStep) };
-    });
-    return { ...view, openNameStep };
+    const openField = vi.fn();
+    const client = new QueryClient();
+    const view = renderHook(
+      () => {
+        const form = useForm<StockItemFormValues>();
+        return { form, ...useItemConflict(form, stockItemRow(), openField) };
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    return { ...view, openField };
   }
 
+  it('says the stock now on In stock when it moved since, and keeps it as told (bug 51)', async () => {
+    readsApi.fetchStockItem.mockResolvedValue(stockItemRow({ qtyMilli: 2000 }));
+    const { result, openField } = render();
+    act(() => result.current.onConflict(conflict('stock_changed', 'The stock changed')));
+    await waitFor(() => expect(result.current.told?.now.qtyMilli).toBe(2000));
+    expect(result.current.told?.seenMilli).toBe(3000);
+    expect(result.current.form.getFieldState('inStock').error).toMatchObject({
+      message: 'The stock is 2 tube · 60 g now. Count again, or confirm your count.',
+    });
+    expect(openField).toHaveBeenCalledWith('inStock');
+    // It holds every save until In stock is counted again
+    expect(result.current.uncounted).toContain('2 tube');
+    act(() => result.current.countNow());
+    expect(result.current.uncounted).toBeNull();
+    expect(result.current.told?.now.qtyMilli).toBe(2000);
+    act(() => result.current.forgetTold());
+    expect(result.current.told).toBeUndefined();
+  });
+
   it('puts a name another item has on Name, opens its step and says it in the room’s words', () => {
-    const { result, openNameStep } = render();
+    const { result, openField } = render();
     act(() =>
       result.current.onConflict(
         conflict('record_already_exists', 'stock_item with name "cotton" already exists'),
@@ -60,20 +87,20 @@ describe('useItemConflict — a refused item save (409)', () => {
       type: 'server',
       message: 'An item with this name already exists',
     });
-    expect(openNameStep).toHaveBeenCalledOnce();
+    expect(openField).toHaveBeenCalledExactlyOnceWith('name');
     expect(notifyMock.error).toHaveBeenCalledWith(
       'An item with this name already exists',
     );
   });
 
   it('leaves Name alone for any other refusal — the server’s words, no step opened', () => {
-    const { result, openNameStep } = render();
+    const { result, openField } = render();
     act(() =>
       result.current.onConflict(conflict('item_in_use', 'This item has open purchases')),
     );
     act(() => result.current.onConflict(conflict(undefined, 'Something conflicts')));
     expect(result.current.form.getFieldState('name').error).toBeUndefined();
-    expect(openNameStep).not.toHaveBeenCalled();
+    expect(openField).not.toHaveBeenCalled();
     expect(notifyMock.error.mock.calls.map(([message]) => message)).toEqual([
       'This item has open purchases',
       'Something conflicts',
@@ -90,9 +117,9 @@ describe('ITEM_SERVER_FIELDS — the API’s item fields on the form', () => {
     expect(onForm('body.max_quantity')).toBe('maxQty');
     expect(onForm('body.usage_per_week')).toBe('usage');
     expect(onForm('body.stock_vendor_id')).toBe('vendorId');
-    // An opening quantity on a create and an edit's Adjust both land on In stock.
+    // An opening quantity on a create and an edit's count both land on In stock.
     expect(onForm('body.opening_quantity')).toBe('inStock');
-    expect(onForm('body.quantity')).toBe('inStock');
+    expect(onForm('body.counted_quantity')).toBe('inStock');
     expect(onForm('body.name')).toBeUndefined();
   });
 });

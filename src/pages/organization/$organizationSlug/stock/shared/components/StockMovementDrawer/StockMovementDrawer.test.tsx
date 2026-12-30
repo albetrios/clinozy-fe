@@ -1,8 +1,13 @@
-import { renderHook, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../../stock-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchStockItem: vi.fn(),
+}));
 vi.mock('../../stock-records-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   logStockMovement: vi.fn(),
@@ -18,6 +23,7 @@ import {
   renderStockDrawer,
   resetStockRoutes,
 } from '../../../__tests__/integration/stock-test-router.tsx';
+import { fetchStockItem } from '../../stock-api.ts';
 import type { StockItemRow, StockMovementRecord } from '../../stock-contracts.ts';
 import { STOCK_DRAWER_KEYS, STOCK_DRAWERS_NS } from '../../stock-drawers.constants.ts';
 import { logStockMovement, revertStockMovement } from '../../stock-records-api.ts';
@@ -246,6 +252,7 @@ describe('StockMovementDrawer (clinic-stock.md:126–140, 233–245)', () => {
       amount: { mode: 'unit', milli: 500 },
       usedFor: null,
       note: null,
+      seenVersion: 7,
     });
     expect(notifyMock.undo).toHaveBeenCalledWith(
       'Adjust saved · 0.5 tube left',
@@ -340,6 +347,89 @@ describe('StockMovementDrawer (clinic-stock.md:126–140, 233–245)', () => {
     );
     await user.click(within(drawer).getByTestId(`${D}-mode-measure`));
     expect(within(drawer).getByTestId(`${D}-quantity`)).toHaveValue('20');
+  });
+
+  it('Adjust says the stock now when it moved since, then counts against that (bug 51)', async () => {
+    const user = setup();
+    vi.mocked(logStockMovement).mockResolvedValue(savedMovement('adjust', 500, 2500));
+    /** The Items page, whose minute's read hands the drawer the item as it is now. */
+    function Page() {
+      const [item, setItem] = useState(stockItemRow());
+      return (
+        <>
+          <button
+            type="button"
+            data-testid="read-again"
+            onClick={() => setItem(stockItemRow({ qtyMilli: 2000, qtyVersion: 8 }))}
+          />
+          <StockMovementDrawer item={item} type="adjust" open onClose={vi.fn()} />
+        </>
+      );
+    }
+    renderStockDrawer(<Page />);
+    const drawer = await screen.findByTestId(D);
+    const quantity = within(drawer).getByTestId(`${D}-quantity`);
+    await user.clear(quantity);
+    await user.type(quantity, '2.5');
+    // The minute's read: a colleague used one.
+    fireEvent.click(screen.getByTestId('read-again'));
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    expect(logStockMovement).not.toHaveBeenCalled();
+    expect(notifyMock.warning).toHaveBeenCalledWith(
+      'The stock is 2 tube · 60 g now. Count again, or confirm your count.',
+    );
+    expect(quantity).toHaveValue('2.5');
+    expect(drawer).toHaveTextContent('Was 3 tube when you counted');
+    // Pressed again, and again: still not counted (a double click must never save it)
+    await user.dblClick(within(drawer).getByTestId(`${D}-save`));
+    expect(logStockMovement).not.toHaveBeenCalled();
+    await user.click(within(drawer).getByTestId(`${D}-still`));
+    expect(quantity).toHaveFocus();
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(logStockMovement).toHaveBeenCalledOnce());
+    expect(sentInput()).toMatchObject({
+      amount: { mode: 'unit', milli: 2500 },
+      seenVersion: 8,
+    });
+  });
+
+  it('Adjust refused by the server reads the item and says the stock now (bug 51)', async () => {
+    const user = setup();
+    vi.mocked(logStockMovement).mockRejectedValue(
+      new HttpError('HTTP 409', 409, '/api/v1/app/stock-items', 'POST', {
+        error: { type: 'conflict', reason: 'stock_changed', detail: 'The stock changed' },
+      }),
+    );
+    vi.mocked(fetchStockItem).mockResolvedValue(
+      stockItemRow({ qtyMilli: 2000, qtyVersion: 8 }),
+    );
+    const { drawer, onClose } = await openFor('adjust');
+    const quantity = within(drawer).getByTestId(`${D}-quantity`);
+    await user.clear(quantity);
+    await user.type(quantity, '2.5');
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() =>
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        'The stock is 2 tube · 60 g now. Count again, or confirm your count.',
+      ),
+    );
+    expect(quantity).toHaveValue('2.5');
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Saved again without counting: held here, nothing more is sent.
+    await user.dblClick(within(drawer).getByTestId(`${D}-save`));
+    expect(logStockMovement).toHaveBeenCalledOnce();
+    // Counted again; the row behind the drawer still says 3, the server's word goes.
+    vi.mocked(logStockMovement).mockResolvedValue(savedMovement('adjust', -500, 1500));
+    await user.clear(quantity);
+    await user.type(quantity, '1.5');
+    expect(within(drawer).queryByTestId(`${D}-still`)).not.toBeInTheDocument();
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(sentInput()).toMatchObject({
+      amount: { mode: 'unit', milli: 1500 },
+      seenVersion: 8,
+    });
   });
 
   it('renders nothing without an item', () => {

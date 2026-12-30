@@ -230,3 +230,10 @@ describe('browseRxMedicines — Browse’s tiles', () => {
     ]);
   });
 });
+
+describe('the Rx line in other digits (bug 61)', () => {
+  it('reads flu ٠-٠-١ af ١٠d as it reads 0-0-1 and 10d', () => {
+    expect(parseRxLine('flu ٠-٠-١ af ١٠d')).toEqual(parseRxLine('flu 0-0-1 af 10d'));
+    expect(parseRxLine('flu x१०').values.qty).toBe(10);
+  });
+});

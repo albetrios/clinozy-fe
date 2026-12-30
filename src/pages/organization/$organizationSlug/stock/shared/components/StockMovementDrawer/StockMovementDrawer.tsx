@@ -1,7 +1,15 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { Controller, useForm, type UseFormReturn, useFormState } from 'react-hook-form';
+import {
+  Controller,
+  useForm,
+  type UseFormReturn,
+  useFormState,
+  useWatch,
+} from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { isolateValues } from '@/lib/bidi-isolate.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import {
@@ -16,13 +24,16 @@ import {
 } from '@/shared/components/DrawerField/index.ts';
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
+import { apiErrorReason } from '@/shared/errors/errorHandler.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { notify } from '@/shared/notify/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { useStockWords } from '../../hooks/useStockWords/index.ts';
 import { useLogStockMovement } from '../../hooks/useStockWrites/index.ts';
+import { fetchStockItem, stockQueryKeys } from '../../stock-api.ts';
 import type { StockItemRow, StockMovementRecord } from '../../stock-contracts.ts';
 import {
   STOCK_DRAWER_KEYS,
@@ -50,6 +61,7 @@ import {
   STOCK_QUANTITY_DIGITS,
   toMilli,
 } from '../../stock-units.ts';
+import { StockStillCounted } from '../StockStillCounted/index.ts';
 import { useMovementRefusal, useMovementUndo } from './use-movement-outcome.ts';
 
 const K = STOCK_DRAWER_KEYS.movement;
@@ -126,7 +138,19 @@ interface BodyProps extends TypedStepProps {
 }
 
 /** MOVEMENT: Type · Quantity (with its quick chips) · Measure in (`clinic-stock.md:130–132`). */
-function MovementFields({ form, item, idPrefix, testId }: BodyProps) {
+function MovementFields({
+  form,
+  item,
+  idPrefix,
+  testId,
+  still,
+  countNow,
+}: BodyProps & {
+  /** A count whose stock moved since it was typed: what it was typed against, and the count. */
+  still: { seenMilli: number; counted: string } | null;
+  /** The quantity was typed, picked or confirmed: it counts against the stock now. */
+  countNow: () => void;
+}) {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
   const words = useStockWords();
   const values = useFormValues(form);
@@ -151,6 +175,7 @@ function MovementFields({ form, item, idPrefix, testId }: BodyProps) {
               onChange={(value) => {
                 if (!value) return;
                 control.onChange(value);
+                countNow();
                 // A count starts from what the shelf holds; the rest from one.
                 form.setValue('quantity', String(startQuantity('unit', item, value)));
                 form.setValue('mode', 'unit');
@@ -178,7 +203,10 @@ function MovementFields({ form, item, idPrefix, testId }: BodyProps) {
               <DrawerNumberInput
                 {...quantity.control}
                 value={control.value}
-                onValueChange={control.onChange}
+                onValueChange={(text) => {
+                  control.onChange(text);
+                  countNow();
+                }}
                 onBlur={control.onBlur}
                 suffix={values.mode === 'measure' ? measureLabel : unitLabel}
                 decimals={3}
@@ -194,11 +222,23 @@ function MovementFields({ form, item, idPrefix, testId }: BodyProps) {
               label: words.figure(value),
             }))}
             value={Number.parseFloat(values.quantity) || null}
-            onChange={(value) =>
-              form.setValue('quantity', String(value), { shouldDirty: true })
-            }
+            onChange={(value) => {
+              form.setValue('quantity', String(value), { shouldDirty: true });
+              countNow();
+            }}
             testId={`${testId}-quick`}
           />
+          {still ? (
+            <StockStillCounted
+              item={item}
+              {...still}
+              onConfirm={() => {
+                countNow();
+                document.getElementById(quantity.id)?.focus();
+              }}
+              testId={`${testId}-still`}
+            />
+          ) : null}
         </div>
       </DrawerField>
       {hasMeasure(item) ? (
@@ -227,6 +267,7 @@ function MovementFields({ form, item, idPrefix, testId }: BodyProps) {
                 onChange={(value) => {
                   if (!value) return;
                   control.onChange(value);
+                  countNow();
                   form.setValue(
                     'quantity',
                     String(startQuantity(value, item, values.type)),
@@ -291,6 +332,30 @@ function NotesFields({ form, idPrefix, testId }: TypedStepProps) {
   );
 }
 
+/**
+ * What a count is typed against, and the stock now (bug 51). The row is read again every minute and
+ * `told` is a refusal's own read; the newer of them is the stock now.
+ */
+function useCountedStock(form: UseFormReturn<MovementFormValues>, item: StockItemRow) {
+  const type = useWatch({ control: form.control, name: 'type' });
+  /** The item when the drawer opened — the stock now with every figure typed since. */
+  const [seen, setSeen] = useState(item);
+  const [told, setTold] = useState(item);
+  const now = told.qtyVersion > item.qtyVersion ? told : item;
+  return {
+    seen,
+    now,
+    /** The stock moved since the count was typed: it holds every save. */
+    moved: type === 'adjust' && now.qtyVersion !== seen.qtyVersion,
+    /** The count is the person's own against the stock now: typed again, or confirmed. */
+    countNow: () => {
+      setSeen(now);
+      form.clearErrors('quantity');
+    },
+    setTold,
+  };
+}
+
 /** One opening of the drawer for one item: the form, its steps and its save. */
 function MovementSession({
   open,
@@ -314,6 +379,12 @@ function MovementSession({
   const [openStep, setOpenStep] = useState<string>('movement');
   const log = useLogStockMovement({ oneRecord: true, notifyOnError: false });
   const refusal = useMovementRefusal();
+  const queryClient = useQueryClient();
+  const organizationId = useOrganizationStore((state) => state.organizationId);
+
+  const { now, moved, seen, countNow, setTold } = useCountedStock(form, item);
+  const stockNow = (current: StockItemRow) =>
+    t(K.stockChanged, { quantity: words.quantity(current, current.qtyMilli) });
 
   const amount = amountOf(values.quantity, values.mode, item, values.type);
   const after = stockAfter(values.type, item, amount);
@@ -328,10 +399,32 @@ function MovementSession({
     form,
     fieldOrder: ['type', 'quantity', 'mode', 'usedFor', 'note'],
     serverFields: { measureQuantity: 'quantity' },
-    onConflict: (error) => notify.error(refusal(error)),
+    onConflict: (error) => {
+      if (apiErrorReason(error) !== 'stock_changed') {
+        notify.error(refusal(error));
+        return;
+      }
+      void readNow(queryClient, {
+        queryKey: stockQueryKeys.item(organizationId, item.id),
+        queryFn: () => fetchStockItem(item.id),
+        staleTime: 0,
+      })
+        .then((current) => {
+          setTold(current);
+          const message = stockNow(current);
+          form.setError('quantity', { type: 'server', message });
+          notify.error(message);
+          // The rows behind the drawer catch up too
+          void queryClient.invalidateQueries({ queryKey: stockQueryKeys.all });
+        })
+        .catch(() => notify.error(refusal(error)));
+    },
     toastId: 'stock-movement-save-failed',
     check: (current) => {
       const typedAmount = amountOf(current.quantity, current.mode, item, current.type);
+      if (moved) {
+        return { fields: ['quantity'], message: stockNow(now) };
+      }
       if (current.type !== 'adjust' && typedAmount.milli === 0) {
         return { fields: ['quantity'], message: t(K.enterQuantity) };
       }
@@ -363,6 +456,7 @@ function MovementSession({
         amount: amountOf(current.quantity, current.mode, item, current.type),
         usedFor: current.type === 'used' ? current.usedFor : null,
         note: [measured, current.note.trim()].filter(Boolean).join(' · ') || null,
+        ...(current.type === 'adjust' ? { seenVersion: seen.qtyVersion } : {}),
       });
     },
     // "Used saved · 2 tube left" — what is left is the server's (`quantity_after`).
@@ -378,7 +472,8 @@ function MovementSession({
     },
   });
 
-  const body = { form, item, idPrefix, testId };
+  const still = moved ? { seenMilli: seen.qtyMilli, counted: typed } : null;
+  const body = { form, item, idPrefix, testId, still, countNow };
   const treatment = TREATMENTS.find((entry) => entry.name === values.usedFor);
   const details: DrawerStep = {
     id: 'details',

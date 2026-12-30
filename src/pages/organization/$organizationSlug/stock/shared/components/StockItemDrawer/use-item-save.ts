@@ -1,10 +1,15 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { readNow } from '@/core/http/queryClient.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import type { HttpError } from '@/shared/errors/HttpError.ts';
 import { notify } from '@/shared/notify/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
+import { useStockWords } from '../../hooks/useStockWords/index.ts';
 import { fetchStockItem, stockQueryKeys } from '../../stock-api.ts';
 import type { StockItemRow } from '../../stock-contracts.ts';
 import { STOCK_DRAWER_KEYS, STOCK_DRAWERS_NS } from '../../stock-drawers.constants.ts';
@@ -20,7 +25,7 @@ import type { StockItemFormValues } from './stock-item-form.ts';
 /**
  * The API's item fields (as the shared mapper camel-cases them) by the form's
  * names: `size_per_unit` is "Contents per …", `opening_quantity` — and an
- * edit's Adjust `quantity` — is In stock.
+ * edit's `counted_quantity` — is In stock.
  */
 export const ITEM_SERVER_FIELDS: Readonly<Record<string, keyof StockItemFormValues>> = {
   sizePerUnit: 'contents',
@@ -30,28 +35,74 @@ export const ITEM_SERVER_FIELDS: Readonly<Record<string, keyof StockItemFormValu
   usagePerWeek: 'usage',
   stockVendorId: 'vendorId',
   openingQuantity: 'inStock',
-  quantity: 'inStock',
+  countedQuantity: 'inStock',
 };
 
+/** What a refusal told of an item's stock, and whether In stock was counted against it since. */
+interface ToldStock {
+  now: StockItemRow;
+  /** The stock In stock was typed against before. */
+  seenMilli: number;
+  counted: boolean;
+}
+
 /**
- * A refused item save (`409`): a name another item has (`record_already_exists`,
- * any case) goes on Name with the room's words; any other refusal is the
- * server's.
+ * A refused item save (`409`): a name another item has (`record_already_exists`, any case) goes on
+ * Name with the room's words. An In stock typed against a stock that moved since (`stock_changed`)
+ * reads the item and says on In stock what it is now — everything typed stays, and no save goes
+ * through until In stock is typed again or confirmed. Any other refusal is the server's.
+ *
+ * @returns The conflict handler, and what the person was told of the stock, once there is any.
  */
 export function useItemConflict(
   form: UseFormReturn<StockItemFormValues>,
-  openNameStep: () => void,
+  item: StockItemRow | null,
+  openField: (field: 'name' | 'inStock') => void,
 ) {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
-  return (error: HttpError) => {
-    if (apiErrorReason(error) !== 'record_already_exists') {
-      notifyError(error);
-      return;
-    }
-    const message = t(STOCK_DRAWER_KEYS.item.nameTaken);
-    form.setError('name', { type: 'server', message });
-    openNameStep();
+  const words = useStockWords();
+  const queryClient = useQueryClient();
+  const organizationId = useOrganizationStore((state) => state.organizationId);
+  const [told, setTold] = useState<ToldStock>();
+  const stockNow = (now: StockItemRow) =>
+    t(STOCK_DRAWER_KEYS.movement.stockChanged, {
+      quantity: words.quantity(now, now.qtyMilli),
+    });
+  const say = (field: 'name' | 'inStock', message: string) => {
+    form.setError(field, { type: 'server', message });
+    openField(field);
     notify.error(message);
+  };
+  const onConflict = (error: HttpError) => {
+    const reason = apiErrorReason(error);
+    if (reason === 'record_already_exists') {
+      say('name', t(STOCK_DRAWER_KEYS.item.nameTaken));
+    } else if (reason === 'stock_changed' && item) {
+      void readNow(queryClient, { ...readStockItem(item, organizationId), staleTime: 0 })
+        .then((now) => {
+          setTold((last) => ({
+            now,
+            seenMilli: (last?.now ?? item).qtyMilli,
+            counted: false,
+          }));
+          say('inStock', stockNow(now));
+        })
+        .catch(() => notifyError(error));
+    } else {
+      notifyError(error);
+    }
+  };
+  return {
+    onConflict,
+    told,
+    /** In stock was typed again or confirmed: it counts against the stock now. */
+    countNow: () => {
+      setTold((last) => last && { ...last, counted: true });
+      form.clearErrors('inStock');
+    },
+    /** What holds a save: an In stock not looked at since its stock moved. */
+    uncounted: told && !told.counted ? stockNow(told.now) : null,
+    forgetTold: () => setTold(undefined),
   };
 }
 

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import type { MedicineRow } from '@/shared/api/app/medicines-contracts.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
 import {
-  nameNumbers,
   quickLineBrowseMatches,
   quickLineCount,
   type QuickLineItem,
@@ -112,7 +111,7 @@ export function useOrderQuickLine({
   const low = lowStockMedicines(entries.map((entry) => entry.data)).map((row) => row.id);
   const isLow = (entry: OrderEntry) => low.includes(entry.key);
   const parse = useQuickLineTerms({
-    numbers: nameNumbers(entries.map((entry) => entry.label)),
+    catalog: entries,
     terms: ORDER_LINE_TERMS,
     max: ITEMS_QTY_MAX,
   });

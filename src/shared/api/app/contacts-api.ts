@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
+import { foldDigits } from '@/lib/number-marks.ts';
 
 import {
   type Contact,
@@ -141,7 +142,7 @@ function localDigitsOf(typed: string): string {
  * of its own, or text of 3+ characters — anything shorter is its 400 `contactSearchTooShort`.
  */
 export function isContactSearchable(typed: string): boolean {
-  const q = typed.trim();
+  const q = foldDigits(typed).trim();
   if (CONTACT_NUMBER_QUERY.test(q)) return true;
   if (PHONE_QUERY.test(q) && /\d/.test(q)) return localDigitsOf(q).length >= 4;
   return q.length >= 3;
@@ -156,7 +157,7 @@ export async function searchContacts(
   typed: string,
   scope: ContactScope = 'everyone',
 ): Promise<ContactHit[]> {
-  const q = typed.trim();
+  const q = foldDigits(typed).trim();
   if (!isContactSearchable(q)) return [];
   return listContacts({ q, limit: SEARCH_LIMIT, ...scopeQuery(scope) });
 }

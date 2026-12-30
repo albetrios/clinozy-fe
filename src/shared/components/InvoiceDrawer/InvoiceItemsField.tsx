@@ -13,7 +13,6 @@ import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { MoneyCell } from '@/shared/components/Cells/index.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
 import {
-  nameNumbers,
   QuickLine,
   type QuickLineBrowseConfig,
   quickLineBrowseMatches,
@@ -455,7 +454,7 @@ export function InvoiceItemsField({
   });
   const groups = useBrowseGroups(catalog, medical);
   const parse = useQuickLineTerms({
-    numbers: nameNumbers(catalog.items.map((item) => item.label)),
+    catalog: catalog.items,
     terms: LINE_TERMS,
     max: INVOICE_QTY_MAX,
   });

@@ -1,6 +1,7 @@
-import { REGEXP_ONLY_DIGITS, REGEXP_ONLY_DIGITS_AND_CHARS } from 'input-otp';
+import { useRef } from 'react';
 
 import { cn } from '@/lib/utils.ts';
+import { takeTypedDigits } from '@/shared/app/typed-digits.ts';
 import {
   InputOTP,
   InputOTPGroup,
@@ -25,6 +26,12 @@ export interface TotpCodeInputProps {
 }
 
 /**
+ * What a code box lets in: 0–9 and the Arabic, Persian and Devanagari digits, which it writes as
+ * 0–9. The box compiles its pattern without the `u` flag, so the scripts are named, not `\p{Nd}`.
+ */
+const TYPED_DIGITS = String.raw`0-9\u0660-\u0669\u06f0-\u06f9\u0966-\u096f`;
+
+/**
  * Six-character OTP entry — shadcn Input OTP with 3+3 grouping, paste support,
  * and optional auto-submit via {@link onComplete}.
  */
@@ -41,16 +48,20 @@ export function TotpCodeInput({
   shake,
   charset = 'numeric',
 }: TotpCodeInputProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const pattern =
-    charset === 'alphanumeric' ? REGEXP_ONLY_DIGITS_AND_CHARS : REGEXP_ONLY_DIGITS;
+    charset === 'alphanumeric' ? `^[a-zA-Z${TYPED_DIGITS}]+$` : `^[${TYPED_DIGITS}]+$`;
   const inputMode = charset === 'alphanumeric' ? 'text' : 'numeric';
 
   return (
     <InputOTP
+      ref={inputRef}
       id={id}
       maxLength={6}
       value={value}
-      onChange={onChange}
+      onChange={(typed) => {
+        onChange(inputRef.current ? takeTypedDigits(inputRef.current) : typed);
+      }}
       onComplete={onComplete}
       disabled={disabled}
       inputMode={inputMode}

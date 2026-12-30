@@ -41,6 +41,7 @@ import {
   StockDeleteConfirm,
   useStockDeleteBlockText,
 } from '../StockDeleteConfirm/index.ts';
+import { StockStillCounted } from '../StockStillCounted/index.ts';
 import {
   ItemCategoryField,
   ItemContentsField,
@@ -96,7 +97,13 @@ const stepOfField = (field: string) => {
 
 /** The step cards: Item → Levels → Supplier (`clinic-stock.md:229`). */
 function useSteps(
-  body: ItemFieldProps & { openChild?: OpenStockChild },
+  body: ItemFieldProps & {
+    openChild?: OpenStockChild;
+    /** In stock was typed or confirmed. */
+    countNow: () => void;
+    /** The stock moved since In stock was typed. */
+    told?: { now: StockItemRow; seenMilli: number };
+  },
   values: StockItemFormValues,
   readOnly: boolean,
 ): DrawerStep[] {
@@ -159,7 +166,25 @@ function useSteps(
         <DrawerStepBody readOnly={readOnly}>
           {/* Four thirds (H:5271): In stock, Usage and Minimum, then Maximum alone at half. */}
           <DrawerFieldGrid>
-            <ItemQuantityField {...body} name="inStock" span="third" />
+            <ItemQuantityField
+              {...body}
+              name="inStock"
+              span="third"
+              onTyped={body.countNow}
+            >
+              {body.told ? (
+                <StockStillCounted
+                  item={body.told.now}
+                  seenMilli={body.told.seenMilli}
+                  counted={inStock || words.units({ unit: values.unit }, 0)}
+                  onConfirm={() => {
+                    body.countNow();
+                    document.getElementById(`${body.idPrefix}-inStock`)?.focus();
+                  }}
+                  testId={`${body.testId}-still`}
+                />
+              ) : null}
+            </ItemQuantityField>
             <ItemQuantityField {...body} name="usage" span="third" />
             <ItemLevelField {...body} name="minQty" span="third" />
             <ItemLevelField {...body} name="maxQty" span="third" />
@@ -226,7 +251,11 @@ function ItemSession({
   const [openStep, setOpenStep] = useState<string>('item');
   const [deleting, setDeleting] = useState(false);
   const askDelete = useItemDelete(record, () => setDeleting(true));
-  const onConflict = useItemConflict(form, () => setOpenStep('item'));
+  const { onConflict, told, countNow, uncounted, forgetTold } = useItemConflict(
+    form,
+    record,
+    (field) => setOpenStep(stepOfField(field)),
+  );
 
   const create = useCreateStockItem({
     oneRecord: true,
@@ -238,7 +267,12 @@ function ItemSession({
     form,
     serverFields: ITEM_SERVER_FIELDS,
     onConflict,
-    onStale: record ? () => void reload() : undefined,
+    onStale: record
+      ? () => {
+          forgetTold();
+          void reload();
+        }
+      : undefined,
     fieldOrder: [
       'name',
       'category',
@@ -251,16 +285,23 @@ function ItemSession({
       'maxQty',
       'vendorId',
     ],
+    check: () => (uncounted ? { fields: ['inStock'], message: uncounted } : null),
     toastId: 'stock-item-save-failed',
     onField: (field) => setOpenStep(stepOfField(field)),
     write: () => {
       const input = itemInputOf(form.getValues());
-      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
+      return record
+        ? update.mutateAsync({ record, input, seen: told?.now })
+        : create.mutateAsync(input);
     },
     onDone: () => onClose(),
   });
 
-  const steps = useSteps({ form, idPrefix, testId, openChild }, values, readOnly);
+  const steps = useSteps(
+    { form, idPrefix, testId, openChild, countNow, told: uncounted ? told : undefined },
+    values,
+    readOnly,
+  );
   const category = words.category(values.category);
 
   return (
@@ -318,8 +359,8 @@ function ItemSession({
  * vendor" stacked). The header carries "#167" and the category pill. On
  * clinozy-be: New item posts the item with In stock as its opening quantity
  * (`POST /app/stock-items`); Edit patches what changed with the read's
- * `updated_at`, then a changed In stock is an Adjust movement — the item's
- * quantity moves only with movements. A name another item has goes on Name; a
+ * `updated_at` in one save, a changed In stock as a count against the stock the person saw — the
+ * server writes it as an Adjust movement, and asks for a look when that stock moved since. A name another item has goes on Name; a
  * save over someone else's offers "Reload". "Item saved"; editing adds the red
  * Delete (Stock Delete) — at zero "Soframycin 30 gm deleted" + Undo, with
  * stock "adjust it to 0 first".

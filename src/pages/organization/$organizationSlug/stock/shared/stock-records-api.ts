@@ -131,33 +131,28 @@ export async function createStockItem({
 }
 
 /**
- * Save an item: its changed fields (`PATCH`, with the read's `updated_at`), then
- * — when In stock changed — an Adjust movement to the counted quantity, so the
- * history says who changed the count. Answers with the item as it now stands.
+ * Save an item in one write (`PATCH`, with the read's `updated_at`): its changed fields, and a
+ * changed In stock as a count the server writes as an Adjust movement — so the history says who
+ * changed it, and a refused count (`409 stock_changed`) leaves nothing half saved. Answers with
+ * the item as it now stands.
  */
 export async function updateStockItem({
   record,
   input,
+  seen,
   idempotencyKey,
-}: Keyed & { record: StockItemRecord; input: StockItemInput }): Promise<StockItemRecord> {
-  const change = stockItemChangeOf(record, input);
-  let saved = record;
-  if (change.item) {
-    const response = await api.patch('/app/stock-items/{stock_item_id}', {
-      params: { stock_item_id: record.id },
-      body: { ...change.item, expected_updated_at: record.updatedAt },
-      idempotencyKey: `${idempotencyKey}:a`,
-    });
-    saved = toStockItemRecord(stockItemWire.parse(response.data));
-  }
-  if (change.counted === null) return saved;
-  await api.post('/app/stock-items/{stock_item_id}/movements', {
+}: Keyed & {
+  record: StockItemRecord;
+  input: StockItemInput;
+  /** The stock the person was last told, when it is no longer the record's. */
+  seen?: Pick<StockItemRecord, 'qtyMilli' | 'qtyVersion'>;
+}): Promise<StockItemRecord> {
+  const change = stockItemChangeOf(record, input, seen);
+  if (!change) return record;
+  const response = await api.patch('/app/stock-items/{stock_item_id}', {
     params: { stock_item_id: record.id },
-    body: { type: 'adjust', quantity: change.counted },
-    idempotencyKey: `${idempotencyKey}:b`,
-  });
-  const response = await api.get('/app/stock-items/{stock_item_id}', {
-    params: { stock_item_id: record.id },
+    body: { ...change, expected_updated_at: record.updatedAt },
+    idempotencyKey,
   });
   return toStockItemRecord(stockItemWire.parse(response.data));
 }

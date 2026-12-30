@@ -631,6 +631,13 @@ describe('the prescription composer (feat-prescription-composer)', () => {
     expect(chip('qty')).toHaveValue('24');
     // A part of a day is refused as typed: 1.5 is never 15 days (bug 91).
     await user.tab();
+    // The caret stays where Arabic digits are typed: 1|2 → 132.
+    await user.type(chip('days-other'), '٠', {
+      initialSelectionStart: 1,
+      initialSelectionEnd: 1,
+    });
+    await user.keyboard('{Backspace}٣');
+    expect(chip('days-other')).toHaveValue('132');
     await user.clear(chip('days-other'));
     await user.type(chip('days-other'), '1.5');
     expect(chip('days-other')).toHaveValue('1.5');

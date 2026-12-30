@@ -352,7 +352,8 @@
       "enterQuantity": "أدخل كمية",
       "onlyInStock": "المتوفر {{quantity}} فقط",
       "saved": "تم حفظ {{type}} · المتبقي {{quantity}}",
-      "notEnoughStock": "لم تعد هذه الكمية متوفرة في المخزون — استخدم أحدهم جزءًا منها. تحقّق من العدد وحاول مرة أخرى."
+      "notEnoughStock": "لم تعد هذه الكمية متوفرة في المخزون — استخدم أحدهم جزءًا منها. تحقّق من العدد وحاول مرة أخرى.",
+      "stockChanged": "المخزون الآن {{quantity}}. أعد العدّ أو أكّد عدّك."
     },
     "use": {
       "label": "استخدام {{name}}",
@@ -441,6 +442,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "لم يُعدّ",
       "matches": "مطابق",
+      "countAgain": "أعد العدّ",
+      "wasSeen": "كان {{quantity}} عندما عددت",
+      "still": "ما زال {{quantity}}",
+      "changedSince": "تغيّر المخزون منذ أن عددت {{names}}. أعد العدّ.",
       "willChange_zero": "سيتغيّر {{count}} أصناف",
       "willChange_one": "سيتغيّر صنف واحد",
       "willChange_two": "سيتغيّر صنفان",

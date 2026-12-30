@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { REFUSED_NUMBER_ATTRIBUTE } from '@/shared/app/refused-number.ts';
+import { takeTypedDigits } from '@/shared/app/typed-digits.ts';
 import { Input } from '@/shared/components/ui/input.tsx';
 import {
   Popover,
@@ -365,7 +366,7 @@ function OtherDaysInput({
         value={shown}
         placeholder={t(K.items.otherDaysShort)}
         onChange={(event) => {
-          const read = typing.read(event.target.value, shown);
+          const read = typing.read(takeTypedDigits(event.currentTarget), shown);
           setDraft(null);
           if (read.kind !== 'figure') {
             // Part of a day, or a sum: refused in words, never read as its digits joined.
