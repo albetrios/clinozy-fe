@@ -232,9 +232,12 @@ test.describe('A confirmed removal is sent, whatever happens to the page', () =>
     const sent = removalsSentBy(page);
     await confirmDelete(page, clinic);
     await selectOrganizationInSwitcher(page, other.slug);
-    await expect(page).toHaveURL(new RegExp(`/organization/${other.slug}/`), {
-      timeout: 15_000,
-    });
+    await expect(page).toHaveURL(
+      (url) => url.pathname.startsWith(`/organization/${other.slug}/`),
+      {
+        timeout: 15_000,
+      },
+    );
     await expectEndedAtOnce(clinic);
     await page.waitForTimeout(UNDO_WINDOW_MS);
     const claims = sent.map((request) =>

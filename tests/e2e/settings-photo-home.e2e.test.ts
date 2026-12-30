@@ -68,10 +68,12 @@ test.describe('Settings opens over the page as it is (bug 36)', () => {
       /** Settings is up on `panel` with the filter in the address; Escape leaves the page as it was. */
       const expectOverThePage = async (panel: string) => {
         await expect(page.getByTestId('settings-modal')).toBeVisible({ timeout: 15_000 });
-        await expect(page).toHaveURL(new RegExp(`${leads}\\?q=asha#settings/${panel}$`));
+        await expect(page).toHaveURL((url) =>
+          url.href.endsWith(`${leads}?q=asha#settings/${panel}`),
+        );
         await page.keyboard.press('Escape');
         await expect(page.getByTestId('settings-modal')).toHaveCount(0);
-        await expect(page).toHaveURL(new RegExp(`${leads}\\?q=asha$`));
+        await expect(page).toHaveURL((url) => url.href.endsWith(`${leads}?q=asha`));
       };
 
       for (const [row, panel] of MENU_ROWS) {
@@ -218,21 +220,29 @@ test.describe('"Go home" leaves a clinic that is lost (bug 33)', () => {
       if (request.url().endsWith('/auth/refresh')) refreshes.push(request.url());
     });
     await goHome(page).dblclick();
-    await expect(page).toHaveURL(new RegExp(`/organization/${own.slug}/today`), {
-      timeout: 15_000,
-    });
+    await expect(page).toHaveURL(
+      (url) => url.pathname.startsWith(`/organization/${own.slug}/today`),
+      {
+        timeout: 15_000,
+      },
+    );
     await expectRoomReady(page, 'today');
     await expect(lostToast(page, clinic.name).first()).toBeVisible();
     expect(refreshes).toHaveLength(1);
 
     // Back to the dead address: a 404 whose "Go home" leads to the live clinic.
     await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`/organization/${clinic.slug}/`));
+    await expect(page).toHaveURL((url) =>
+      url.pathname.startsWith(`/organization/${clinic.slug}/`),
+    );
     await expect(page.getByTestId('not-found-page')).toBeVisible({ timeout: 15_000 });
     await goHome(page).click();
-    await expect(page).toHaveURL(new RegExp(`/organization/${own.slug}/today`), {
-      timeout: 15_000,
-    });
+    await expect(page).toHaveURL(
+      (url) => url.pathname.startsWith(`/organization/${own.slug}/today`),
+      {
+        timeout: 15_000,
+      },
+    );
   });
 
   test('removed from their only clinic: the list of clinics, with a message', async ({
@@ -271,9 +281,12 @@ test.describe('"Go home" leaves a clinic that is lost (bug 33)', () => {
     await expect(page.getByTestId('not-found-page')).toBeVisible();
     await context.setOffline(false);
     await retry.click();
-    await expect(page).toHaveURL(new RegExp(`/organization/${own.slug}/today`), {
-      timeout: 15_000,
-    });
+    await expect(page).toHaveURL(
+      (url) => url.pathname.startsWith(`/organization/${own.slug}/today`),
+      {
+        timeout: 15_000,
+      },
+    );
   });
 
   test('a wrong link in a live clinic: home to the same clinic, asking nothing more', async ({
@@ -290,9 +303,12 @@ test.describe('"Go home" leaves a clinic that is lost (bug 33)', () => {
       }
     });
     await goHome(page).click();
-    await expect(page).toHaveURL(new RegExp(`/organization/${slug}/today`), {
-      timeout: 15_000,
-    });
+    await expect(page).toHaveURL(
+      (url) => url.pathname.startsWith(`/organization/${slug}/today`),
+      {
+        timeout: 15_000,
+      },
+    );
     await expectRoomReady(page, 'today');
     await expect(page.getByText(/You no longer have access/)).toHaveCount(0);
     expect(asked).toEqual([]);
