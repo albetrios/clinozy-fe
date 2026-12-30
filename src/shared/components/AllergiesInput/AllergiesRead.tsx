@@ -35,7 +35,7 @@ export function AllergyChips({
           data-testid={`${testId}-chip`}
           className={cn(
             'bg-destructive/10 text-destructive text-detail inline-flex min-h-7 max-w-full min-w-0 items-start rounded-full py-0.5 leading-6 font-medium',
-            onRemove ? 'gap-0.5 ps-2.75 pe-0.5' : 'gap-1 px-2.75',
+            onRemove ? 'gap-0.5 ps-2.75 pe-1' : 'gap-1 px-2.75',
           )}
         >
           {onRemove ? null : (
