@@ -60,12 +60,12 @@ reaches; the bugs' own steps in the browser against the running server, at 1280 
 
 | #   | Work item                                                                             | Kind       | Depends on           | Skill/driver                     | Acceptance    | Assignee | Status |
 | --- | ------------------------------------------------------------------------------------- | ---------- | -------------------- | -------------------------------- | ------------- | -------- | ------ |
-| 1   | Bugs 62, 68: a new file body per patient; a form opens over a page its person may see | structural | —                    | `fe-routing-tenancy`             | A-1, A-2, A-9 | Claude   | open   |
-| 2   | Bug 63: the birth chips keep the birth                                                | structural | —                    | `fe-http-forms-errors`           | A-3, A-4      | Claude   | open   |
-| 3   | Bugs 64, 66: Repeat and kits add; allergy spellings                                   | structural | —                    | `fe-code-structure`              | A-5, A-7      | Claude   | open   |
-| 4   | Bugs 65, 67: what was held is said; a refused file says why                           | structural | server 1, 2          | `fe-http-forms-errors`           | A-6, A-8      | Claude   | open   |
-| 5   | Bug 70: a draft is not printed                                                        | structural | 3                    | `fe-code-structure`              | A-12          | Claude   | open   |
-| 6   | Bug 71: the side panel by role                                                        | structural | 1                    | `fe-routing-tenancy`             | A-13          | Claude   | open   |
-| 7   | Bug 69: allergies written, shown, removed                                             | structural | 2, 3, 5, 6, server 3 | `shadcn`, `fe-http-forms-errors` | A-10, A-11    | Claude   | open   |
-| 8   | Bug 72: dues of one branch                                                            | structural | 6, server 4          | `fe-i18n-constants`              | A-14          | Claude   | open   |
-| 9   | Limit tests, reviews, gates, the running app                                          | verify     | 1–8                  | `fe-kickoff-iteration` › Close   | A-1 – A-14    | Claude   | open   |
+| 1   | Bugs 62, 68: a new file body per patient; a form opens over a page its person may see | structural | —                    | `fe-routing-tenancy`             | A-1, A-2, A-9 | Claude   | done   |
+| 2   | Bug 63: the birth chips keep the birth                                                | structural | —                    | `fe-http-forms-errors`           | A-3, A-4      | Claude   | done   |
+| 3   | Bugs 64, 66: Repeat and kits add; allergy spellings                                   | structural | —                    | `fe-code-structure`              | A-5, A-7      | Claude   | done   |
+| 4   | Bugs 65, 67: what was held is said; a refused file says why                           | structural | server 1, 2          | `fe-http-forms-errors`           | A-6, A-8      | Claude   | done   |
+| 5   | Bug 70: a draft is not printed                                                        | structural | 3                    | `fe-code-structure`              | A-12          | Claude   | done   |
+| 6   | Bug 71: the side panel by role                                                        | structural | 1                    | `fe-routing-tenancy`             | A-13          | Claude   | done   |
+| 7   | Bug 69: allergies written, shown, removed                                             | structural | 2, 3, 5, 6, server 3 | `shadcn`, `fe-http-forms-errors` | A-10, A-11    | Claude   | done   |
+| 8   | Bug 72: dues of one branch                                                            | structural | 6, server 4          | `fe-i18n-constants`              | A-14          | Claude   | done   |
+| 9   | Limit tests, reviews, gates, the running app                                          | verify     | 1–8                  | `fe-kickoff-iteration` › Close   | A-1 – A-14    | Claude   | done   |
