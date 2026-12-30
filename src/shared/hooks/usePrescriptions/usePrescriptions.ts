@@ -109,6 +109,28 @@ export function usePrescriptionKits({ enabled = true }: { enabled?: boolean } = 
   });
 }
 
+/** The store's medicines — one key and fetch for the drawer and a check that waits. */
+const rxMedicinesQuery = (organizationId: string | null) => ({
+  queryKey: prescriptionQueryKeys.medicines(organizationId),
+  queryFn: listRxMedicines,
+  staleTime: CATALOG_STALE_MS,
+});
+
+/**
+ * Read the store's medicines now, with their compositions: the copy {@link useRxCatalog} keeps
+ * while it is fresh, else the server's. None without `medicine:read`; a failed read rejects.
+ */
+export function useLoadRxMedicines() {
+  const queryClient = useQueryClient();
+  const organizationId = useOrganizationId();
+  const { readsMedicines } = usePrescriptionAccess();
+  return async () => {
+    if (!readsMedicines) return [];
+    const store = await readNow(queryClient, rxMedicinesQuery(organizationId));
+    return rxCatalogOf(store, []).medicines;
+  };
+}
+
 /** The Rx drawer's medicines while they are being read. */
 export interface RxCatalogRead {
   /** Undefined until the patient's prescriptions (and the store, when read) have answered. */
@@ -127,10 +149,8 @@ export function useRxCatalog(patientId: string): RxCatalogRead {
   const reads = readsMedicines && patientId !== '';
   const prescriptions = usePatientPrescriptions(patientId);
   const store = useAppQuery({
-    queryKey: prescriptionQueryKeys.medicines(organizationId),
-    queryFn: listRxMedicines,
+    ...rxMedicinesQuery(organizationId),
     enabled: reads && organizationId !== null,
-    staleTime: CATALOG_STALE_MS,
   });
   // Settled, not succeeded: a failed read never keeps the doctor from writing a name as typed.
   const ready = !prescriptions.isPending && !(reads && store.isPending);

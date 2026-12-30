@@ -535,7 +535,8 @@
       "removeLabel": "Remove {{medicine}}",
       "kept": "Kept knowingly despite the {{allergies}} allergy",
       "undo": "Undo",
-      "held": "{{medicine}} matches an allergy — keep it or remove it first"
+      "held": "{{medicine}} matches an allergy — keep it or remove it first",
+      "reading": "Still reading the medicines to check the allergies. Try again in a moment."
     },
     "allDays": {
       "label": "All medicines"
@@ -977,7 +978,9 @@
       "count_one": "{{count}} prescription",
       "count_other": "{{count}} prescriptions",
       "empty": "No prescriptions yet",
-      "copied": "Prescription copied"
+      "copied": "Prescription copied",
+      "copiedAllergy": "Prescription copied as a draft. {{medicine}} matches the patient’s allergy to {{allergies}}.",
+      "copiedUnchecked": "Prescription copied as a draft. Its medicines could not be checked against the patient’s allergies."
     },
     "treatments": {
       "records": "treatments",
@@ -1161,7 +1164,9 @@
       "kit": "⚡ {{name}}",
       "write": "Write prescription",
       "empty": "One tap from a kit, or write one",
-      "prescribed": "{{name}} prescribed"
+      "prescribed": "{{name}} prescribed",
+      "allergy": "{{name}} is not saved yet: {{medicine}} matches the patient’s allergy to {{allergies}}.",
+      "unchecked": "{{name}} is not saved yet: its medicines could not be checked against the patient’s allergies."
     },
     "treatment": {
       "repeat": "⚡ Repeat · {{name}} · session {{session}}",

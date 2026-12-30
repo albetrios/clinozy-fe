@@ -1361,6 +1361,47 @@ describe('the prescription composer (feat-prescription-composer)', () => {
     });
   });
 
+  it('opens on a kit handed over by the visit, its matching line warned about and held (PF22)', async () => {
+    resetRxWorld({
+      prescriptions: [],
+      kits: [
+        {
+          ...HAIR_FALL,
+          items: [prescriptionLine({ medicineName: 'Septran DS' }), prescriptionLine()],
+        },
+      ],
+    });
+    rxWorld.medicines = [SEPTRAN];
+    const user = userEvent.setup();
+    renderPrescriptions(url(`/create?kit=${HAIR_FALL.id}`), {
+      member: { role: 'admin' },
+      file: allergicFile(),
+    });
+    const drawer = await screen.findByTestId('rx-drawer');
+    expect(within(drawer).getAllByTestId('rx-items-row')).toHaveLength(2);
+    expect(await within(drawer).findByTestId('rx-items-allergy')).toHaveTextContent(
+      'Sulfa drugs',
+    );
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+    await user.click(within(drawer).getByTestId('rx-items-allergy-keep'));
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1));
+  });
+
+  it('saves nothing for an allergic patient while the store is still being read (PF22)', async () => {
+    rxServerApi.listRxMedicines.mockImplementationOnce(
+      () => new Promise(() => undefined),
+    );
+    const { user, drawer } = await openNewFor(allergicFile());
+    await quickAdd(user, drawer, 'septran bd');
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    expect(notifyMock.info).toHaveBeenCalledWith(
+      'Still reading the medicines to check the allergies. Try again in a moment.',
+    );
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+  });
+
   it('shows what changed since the last prescription and continues a stopped medicine', async () => {
     const { user, drawer } = await openNew();
     const sidekick = within(drawer).getByTestId('rx-sidekick');

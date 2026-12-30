@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { RxCatalogMedicine } from '@/shared/api/app/prescriptions-contracts.ts';
 
+import {
+  emptyRxLine,
+  type RxFormLine,
+} from '../prescriptions/components/PrescriptionDrawer/rx-form.ts';
 import { allergyStems, rxAllergyMatches } from './rx-allergy.ts';
-import { emptyRxLine, type RxFormLine } from './rx-form.ts';
 
 function medicine(name: string, composition: string | null): RxCatalogMedicine {
   return {

@@ -9,8 +9,8 @@ import { Button } from '@/shared/components/ui/button.tsx';
 import { Textarea } from '@/shared/components/ui/textarea.tsx';
 import { Check, ClipboardList, Plus, TriangleAlert, X } from '@/shared/icons/index.ts';
 
+import { rxAllergyMatches } from '../../../shared/rx-allergy.ts';
 import { RX_KEYS, RX_NS, RX_TEST_IDS } from '../../prescriptions.constants.ts';
-import { rxAllergyMatches } from './rx-allergy.ts';
 import { emptyRxLine } from './rx-form.ts';
 import {
   type ReadableRxPadLine,

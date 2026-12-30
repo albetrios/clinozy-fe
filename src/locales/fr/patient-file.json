@@ -556,7 +556,8 @@
       "removeLabel": "Retirer {{medicine}}",
       "kept": "Gardé en connaissance de cause malgré l’allergie à {{allergies}}",
       "undo": "Annuler",
-      "held": "{{medicine}} correspond à une allergie — gardez-le ou retirez-le d’abord"
+      "held": "{{medicine}} correspond à une allergie — gardez-le ou retirez-le d’abord",
+      "reading": "Les médicaments sont encore en cours de chargement pour vérifier les allergies. Réessayez dans un instant."
     },
     "allDays": {
       "label": "Tous les médicaments"
@@ -1009,7 +1010,9 @@
       "count_many": "{{count}} ordonnances",
       "count_other": "{{count}} ordonnances",
       "empty": "Aucune ordonnance pour le moment",
-      "copied": "Ordonnance copiée"
+      "copied": "Ordonnance copiée",
+      "copiedAllergy": "Ordonnance copiée en brouillon. {{medicine}} correspond à l’allergie du patient ({{allergies}}).",
+      "copiedUnchecked": "Ordonnance copiée en brouillon. Ses médicaments n’ont pas pu être vérifiés avec les allergies du patient."
     },
     "treatments": {
       "records": "soins",
@@ -1202,7 +1205,9 @@
       "kit": "⚡ {{name}}",
       "write": "Rédiger une ordonnance",
       "empty": "En un geste depuis un kit, ou rédigez-en une",
-      "prescribed": "{{name}} prescrit"
+      "prescribed": "{{name}} prescrit",
+      "allergy": "{{name}} n’est pas encore enregistré : {{medicine}} correspond à l’allergie du patient ({{allergies}}).",
+      "unchecked": "{{name}} n’est pas encore enregistré : ses médicaments n’ont pas pu être vérifiés avec les allergies du patient."
     },
     "treatment": {
       "repeat": "⚡ Répéter · {{name}} · séance {{session}}",

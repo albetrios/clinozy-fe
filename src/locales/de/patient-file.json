@@ -535,7 +535,8 @@
       "removeLabel": "{{medicine}} entfernen",
       "kept": "Bewusst behalten trotz Allergie gegen {{allergies}}",
       "undo": "Rückgängig",
-      "held": "{{medicine}} passt zu einer Allergie — erst behalten oder entfernen"
+      "held": "{{medicine}} passt zu einer Allergie — erst behalten oder entfernen",
+      "reading": "Die Medikamente werden für die Allergieprüfung noch geladen. Versuchen Sie es gleich noch einmal."
     },
     "allDays": {
       "label": "Alle Medikamente"
@@ -977,7 +978,9 @@
       "count_one": "{{count}} Rezept",
       "count_other": "{{count}} Rezepte",
       "empty": "Noch keine Rezepte",
-      "copied": "Rezept kopiert"
+      "copied": "Rezept kopiert",
+      "copiedAllergy": "Rezept als Entwurf kopiert. {{medicine}} passt zur Allergie des Patienten gegen {{allergies}}.",
+      "copiedUnchecked": "Rezept als Entwurf kopiert. Die Medikamente konnten nicht mit den Allergien des Patienten abgeglichen werden."
     },
     "treatments": {
       "records": "Behandlungen",
@@ -1161,7 +1164,9 @@
       "kit": "⚡ {{name}}",
       "write": "Rezept schreiben",
       "empty": "Mit einem Tippen aus einem Set – oder selbst schreiben",
-      "prescribed": "{{name}} verordnet"
+      "prescribed": "{{name}} verordnet",
+      "allergy": "{{name}} ist noch nicht gespeichert: {{medicine}} passt zur Allergie des Patienten gegen {{allergies}}.",
+      "unchecked": "{{name}} ist noch nicht gespeichert: Die Medikamente konnten nicht mit den Allergien des Patienten abgeglichen werden."
     },
     "treatment": {
       "repeat": "⚡ Wiederholen · {{name}} · Sitzung {{session}}",

@@ -625,14 +625,15 @@ export function missingRxLines(
 }
 
 /**
- * The drawer's starting form: an edit's prescription, else a new one — with
- * a line for each medicine a smart note named (AMBER A-F5).
+ * The drawer's starting form: an edit's prescription, else a new one — with a visit's kit's lines
+ * (bug 69), or a line for each medicine a smart note named (AMBER A-F5).
  */
 export function initialRxForm({
   prescription,
   today,
   doctorId,
   medicines,
+  kitItems = [],
   catalog,
   dayWords = [],
 }: {
@@ -640,12 +641,19 @@ export function initialRxForm({
   today: string;
   doctorId: string | null;
   medicines: readonly string[];
+  kitItems?: readonly PrescriptionItem[];
   catalog: readonly RxLineMedicine[];
   /** The drawer's own day words: a saved note's leading days split by them too (D3). */
   dayWords?: readonly string[];
 }): RxFormValues {
   if (prescription) return rxFormOf(prescription, dayWords);
-  return rxFormWithMedicines(newRxForm(today, doctorId), medicines, catalog);
+  const form = newRxForm(today, doctorId);
+  const kitLines = kitItems.map((item) => rxFormLineOf(item, dayWords));
+  return rxFormWithMedicines(
+    kitLines.length > 0 ? { ...form, items: kitLines } : form,
+    medicines,
+    catalog,
+  );
 }
 
 /**

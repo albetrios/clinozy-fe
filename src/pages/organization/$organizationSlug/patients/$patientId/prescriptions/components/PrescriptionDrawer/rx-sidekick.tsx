@@ -28,13 +28,13 @@ import {
 } from '@/shared/icons/index.ts';
 
 import { useStaffMember } from '../../../shared/components/PatientStaffPicker/index.ts';
+import type { RxAllergyMatch } from '../../../shared/rx-allergy.ts';
 import {
   RX_KEYS,
   RX_NS,
   RX_STATUS_TONES,
   RX_TEST_IDS,
 } from '../../prescriptions.constants.ts';
-import type { RxAllergyMatch } from './rx-allergy.ts';
 import {
   missingRxLines,
   namedRxLines,

@@ -200,6 +200,8 @@ export interface PrescriptionDrawerProps {
   today: string;
   /** A smart note's medicines (AMBER A-F5): a new prescription starts with a line each. */
   medicines?: readonly string[];
+  /** A kit the visit could not save in one tap (bug 69): a new prescription starts with its lines. */
+  kitItems?: readonly PrescriptionItem[];
   /**
    * Written in the visit flow (`?visit=open`, the flow's "Write prescription"; L-64):
    * a new Rx is tied to the open visit's booking — Today's pharmacy lane — an
@@ -399,6 +401,7 @@ export function PrescriptionDrawer({
   access,
   today,
   medicines: smartNoteMedicines = [],
+  kitItems,
   visit,
   onClose,
 }: PrescriptionDrawerProps) {
@@ -410,6 +413,7 @@ export function PrescriptionDrawer({
       today,
       doctorId: defaultDoctorId,
       medicines: smartNoteMedicines,
+      kitItems,
       catalog: catalog?.medicines ?? [],
       dayWords,
     }),

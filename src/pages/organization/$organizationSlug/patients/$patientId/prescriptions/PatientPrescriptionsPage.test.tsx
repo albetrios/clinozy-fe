@@ -47,6 +47,13 @@ vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
   readViewportTier: () => viewport.tier,
 }));
 
+vi.mock('@/shared/api/app/patient-file-api.ts', async (importOriginal) => {
+  const { patientFile: file } = await import('@/tests/utils/patient-doubles.ts');
+  return {
+    ...(await importOriginal<object>()),
+    fetchPatientFile: vi.fn(async () => file()),
+  };
+});
 vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import('./__tests__/integration/prescription-doubles.ts')).rxServerApi,

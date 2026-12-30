@@ -294,6 +294,8 @@ export const RX_KEYS = {
     undo: 'rx.rowAllergy.undo',
     /** The held save's toast: "Septran DS matches an allergy — keep it or remove it". */
     held: 'rx.rowAllergy.held',
+    /** A save before the store's medicines are read, for an allergic patient. */
+    reading: 'rx.rowAllergy.reading',
   },
 } as const;
 

@@ -60,6 +60,9 @@ describe('the patient file’s dialog routes’ params', () => {
       medicines: undefined,
     });
     expect(validatePatientRxCreateSearch({})).toEqual({ medicines: undefined });
+    // The kit a visit handed over (bug 69)
+    expect(validatePatientRxCreateSearch({ kit: ' rxk_one ' }).kit).toBe('rxk_one');
+    expect(validatePatientRxCreateSearch({ kit: ['x'] }).kit).toBeUndefined();
   });
 
   it('declares the review sources the schema has, in its order', () => {

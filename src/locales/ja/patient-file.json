@@ -514,7 +514,8 @@
       "removeLabel": "{{medicine}} を削除",
       "kept": "{{allergies}} アレルギーを承知の上で残しました",
       "undo": "元に戻す",
-      "held": "{{medicine}} がアレルギーに該当します — 先に残すか削除してください"
+      "held": "{{medicine}} がアレルギーに該当します — 先に残すか削除してください",
+      "reading": "アレルギーを確認するため薬を読み込んでいます。少し待ってからもう一度お試しください。"
     },
     "allDays": {
       "label": "すべての薬"
@@ -945,7 +946,9 @@
       "records": "処方",
       "count_other": "{{count}} 件の処方",
       "empty": "処方はまだありません",
-      "copied": "処方をコピーしました"
+      "copied": "処方をコピーしました",
+      "copiedAllergy": "処方箋を下書きとしてコピーしました。{{medicine}}が患者のアレルギー（{{allergies}}）に該当します。",
+      "copiedUnchecked": "処方箋を下書きとしてコピーしました。薬を患者のアレルギーと照合できませんでした。"
     },
     "treatments": {
       "records": "施術",
@@ -1120,7 +1123,9 @@
       "kit": "⚡ {{name}}",
       "write": "処方箋を書く",
       "empty": "キットからワンタップで、または手動で作成",
-      "prescribed": "{{name}} を処方しました"
+      "prescribed": "{{name}} を処方しました",
+      "allergy": "{{name}}はまだ保存されていません：{{medicine}}が患者のアレルギー（{{allergies}}）に該当します。",
+      "unchecked": "{{name}}はまだ保存されていません：薬を患者のアレルギーと照合できませんでした。"
     },
     "treatment": {
       "repeat": "⚡ 繰り返す · {{name}} · {{session}}回目",

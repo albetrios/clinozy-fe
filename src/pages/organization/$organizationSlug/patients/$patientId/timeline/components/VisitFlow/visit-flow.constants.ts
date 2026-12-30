@@ -66,6 +66,9 @@ export const VISIT_FLOW_KEYS = {
     empty: 'visitFlow.rx.empty',
     /** Toast: "Hair fall kit prescribed". */
     prescribed: 'visitFlow.rx.prescribed',
+    /** Why a kit was not saved in one tap (bug 69): it matches an allergy, or could not be checked. */
+    allergy: 'visitFlow.rx.allergy',
+    unchecked: 'visitFlow.rx.unchecked',
   },
   treatment: {
     /** "⚡ Repeat · LHR Full Face · session 2". */

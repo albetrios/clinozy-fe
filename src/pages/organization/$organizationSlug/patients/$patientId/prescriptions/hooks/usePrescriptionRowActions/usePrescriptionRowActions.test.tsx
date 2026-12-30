@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { appToday } from '@/shared/api/app/app-time.ts';
 import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 import { shownLocation } from '@/tests/utils/shown-location.ts';
 
 import {
@@ -39,6 +40,18 @@ vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import('../../__tests__/integration/prescription-doubles.ts')).rxServerApi,
 }));
+/** The file the server holds: whose allergies a copy is checked against. */
+const server = vi.hoisted(() => ({ allergies: [] as string[] | null, fails: false }));
+vi.mock('@/shared/api/app/patient-file-api.ts', async (importOriginal) => {
+  const { patientFile, patientRecord } = await import('@/tests/utils/patient-doubles.ts');
+  return {
+    ...(await importOriginal<object>()),
+    fetchPatientFile: vi.fn(async () => {
+      if (server.fails) throw new TypeError('Failed to fetch');
+      return patientFile({ patient: patientRecord({ allergies: server.allergies }) });
+    }),
+  };
+});
 vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => {
   const { DOCTOR_NISHA } = await import('@/tests/utils/appointment-doubles.ts');
   return {
@@ -88,6 +101,8 @@ beforeEach(() => {
   onDelete.mockReset();
   for (const fn of Object.values(rxServerApi)) fn.mockClear();
   captured.length = 0;
+  server.allergies = [];
+  server.fails = false;
   resetRxWorld({ prescriptions: [DRAFT] });
 });
 afterEach(() => resetPrescriptionsMember());
@@ -126,6 +141,35 @@ describe('usePrescriptionRowActions (H:4753; Q19)', () => {
     await waitFor(() =>
       expect(view.router.state.location.pathname).toBe(
         prescriptionsUrl(`/${TEST_PRESCRIPTION_ID}/edit`),
+      ),
+    );
+  });
+
+  it('says when a copied medicine matches an allergy, the copy still a draft (bug 69)', async () => {
+    const line = APPROVED.items[0];
+    if (!line) throw new Error('no line');
+    const amoxy = { ...APPROVED, items: [{ ...line, medicineName: 'Amoxycillin 500' }] };
+    server.allergies = ['Penicillin'];
+    const { actions } = await actionsFor(EVERYTHING, amoxy);
+    select(actions, 'copy');
+    select(actions, 'copy');
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `Prescription copied as a draft. ${fsi('Amoxycillin 500')} matches the patient’s allergy to ${fsi('Penicillin')}.`,
+      ),
+    );
+    expect(notifyMock.success).not.toHaveBeenCalled();
+    expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1);
+    expect(rxServerApi.approvePrescription).not.toHaveBeenCalled();
+  });
+
+  it('says when a copy could not be checked (bug 69)', async () => {
+    server.fails = true;
+    const { actions } = await actionsFor(EVERYTHING, APPROVED);
+    select(actions, 'copy');
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        'Prescription copied as a draft. Its medicines could not be checked against the patient’s allergies.',
       ),
     );
   });

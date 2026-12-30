@@ -13,8 +13,8 @@ import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useViewportWidth } from '@/shared/hooks/useViewportWidth/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
+import { type RxAllergyMatch, rxAllergyMatches } from '../../../shared/rx-allergy.ts';
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
-import { type RxAllergyMatch, rxAllergyMatches } from './rx-allergy.ts';
 import { RxAllergyBand } from './rx-allergy-band.tsx';
 import { rxComposerColumns } from './rx-composer-columns.ts';
 import {
@@ -234,9 +234,16 @@ export function useRxComposer({
     else if (fillsAdvice) notify.success(t(RX_KEYS.quickFill.adviceAdded));
     else notify.info(t(RX_KEYS.quickFill.nothingNew));
   };
-  /** A warning not yet answered holds the save (D7): no dialog — the row's own warning. */
-  const saveUnlessHeld = (sell: boolean, among: readonly RxAllergyMatch[]) => {
-    const [first] = answers.unansweredOf(among);
+  /**
+   * A warning not yet answered holds the save (D7): no dialog — the row's own warning. So does a
+   * store still being read, whose compositions could name an allergy (PF22).
+   */
+  const saveUnlessHeld = (sell: boolean, list: readonly string[] | null) => {
+    if (!catalog && list?.length) {
+      notify.info(t(RX_KEYS.rowAllergy.reading));
+      return;
+    }
+    const [first] = answers.unansweredOf(matchesOf(form.getValues('items'), list));
     if (!first) {
       save(sell);
       return;
@@ -284,12 +291,12 @@ export function useRxComposer({
     fill,
     save: (sell) => {
       if (!patientAllergies.isUnsaved) {
-        saveUnlessHeld(sell, matches);
+        saveUnlessHeld(sell, allergies);
         return;
       }
       if (patientAllergies.isSavingTyped) return;
       void patientAllergies.saveTyped().then((list) => {
-        if (list) saveUnlessHeld(sell, matchesOf(form.getValues('items'), list));
+        if (list) saveUnlessHeld(sell, list);
       });
     },
     onEscapeKeyDown: (event) => {

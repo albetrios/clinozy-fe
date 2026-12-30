@@ -1,6 +1,5 @@
+import type { PrescriptionItem } from '@/shared/api/app/app-schema.ts';
 import type { RxCatalogMedicine } from '@/shared/api/app/prescriptions-contracts.ts';
-
-import type { RxFormLine } from './rx-form.ts';
 
 /*
  * The allergy guard (feat-prescription-composer KICKOFF §6.5; D8): the
@@ -8,6 +7,9 @@ import type { RxFormLine } from './rx-form.ts';
  * store's composition. A text match on the file's own words — never a
  * clinical database: it warns, and the doctor decides.
  */
+
+/** What the guard reads of a line: the drawer's, a kit's or a saved prescription's. */
+export type RxAllergyLine = Pick<PrescriptionItem, 'medicineName' | 'medicineId'>;
 
 /** Words an allergy is written with that name no medicine ("Sulfa drugs", "Allergic to …"). */
 const GENERIC_WORDS: ReadonlySet<string> = new Set([
@@ -226,7 +228,7 @@ function holdsStem(words: readonly string[], stems: readonly string[]): boolean 
 }
 
 /** The text a line is read by: its name, and the store's composition when the store has it. */
-function lineText(line: RxFormLine, catalog: readonly RxCatalogMedicine[]): string {
+function lineText(line: RxAllergyLine, catalog: readonly RxCatalogMedicine[]): string {
   const name = line.medicineName.trim().toLowerCase();
   const known =
     catalog.find(
@@ -241,7 +243,7 @@ function lineText(line: RxFormLine, catalog: readonly RxCatalogMedicine[]): stri
  * it matches, in the form's order. None without allergies.
  */
 export function rxAllergyMatches(
-  lines: readonly RxFormLine[],
+  lines: readonly RxAllergyLine[],
   catalog: readonly RxCatalogMedicine[],
   allergies: readonly string[] | null,
 ): RxAllergyMatch[] {

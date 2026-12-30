@@ -556,7 +556,8 @@
       "removeLabel": "Rimuovi {{medicine}}",
       "kept": "Tenuto consapevolmente nonostante l’allergia a {{allergies}}",
       "undo": "Annulla",
-      "held": "{{medicine}} corrisponde a un’allergia: prima tienilo o rimuovilo"
+      "held": "{{medicine}} corrisponde a un’allergia: prima tienilo o rimuovilo",
+      "reading": "I farmaci sono ancora in caricamento per controllare le allergie. Riprova tra un momento."
     },
     "allDays": {
       "label": "Tutti i farmaci"
@@ -1009,7 +1010,9 @@
       "count_many": "{{count}} prescrizioni",
       "count_other": "{{count}} prescrizioni",
       "empty": "Ancora nessuna prescrizione",
-      "copied": "Prescrizione copiata"
+      "copied": "Prescrizione copiata",
+      "copiedAllergy": "Ricetta copiata come bozza. {{medicine}} corrisponde all’allergia del paziente a {{allergies}}.",
+      "copiedUnchecked": "Ricetta copiata come bozza. Non è stato possibile confrontare i farmaci con le allergie del paziente."
     },
     "treatments": {
       "records": "trattamenti",
@@ -1202,7 +1205,9 @@
       "kit": "⚡ {{name}}",
       "write": "Scrivi prescrizione",
       "empty": "Con un tocco da un kit, o scrivine una",
-      "prescribed": "{{name}} prescritto"
+      "prescribed": "{{name}} prescritto",
+      "allergy": "{{name}} non è ancora salvato: {{medicine}} corrisponde all’allergia del paziente a {{allergies}}.",
+      "unchecked": "{{name}} non è ancora salvato: non è stato possibile confrontare i farmaci con le allergie del paziente."
     },
     "treatment": {
       "repeat": "⚡ Ripeti · {{name}} · seduta {{session}}",

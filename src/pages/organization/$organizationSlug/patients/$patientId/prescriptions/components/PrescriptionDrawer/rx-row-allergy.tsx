@@ -6,8 +6,8 @@ import { cn } from '@/lib/utils.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { ShieldCheck, TriangleAlert } from '@/shared/icons/index.ts';
 
+import type { RxAllergyMatch } from '../../../shared/rx-allergy.ts';
 import { RX_KEYS, RX_NS, RX_TEST_IDS } from '../../prescriptions.constants.ts';
-import type { RxAllergyMatch } from './rx-allergy.ts';
 
 const K = RX_KEYS;
 const ID = RX_TEST_IDS.rowAllergy;

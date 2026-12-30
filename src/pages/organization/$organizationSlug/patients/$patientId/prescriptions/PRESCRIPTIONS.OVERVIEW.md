@@ -20,7 +20,7 @@ the Patients room's row action (feat-prescription-composer).
   (found · added as typed · skipped, the pills, stock, an allergy mark) and "Add N medicines"
   (⌘/Ctrl ↵). It never saves.
 - **The Rx sidekick** (`components/PrescriptionDrawer/rx-sidekick.tsx`; `components/PrescriptionDrawer/use-rx-composer.tsx` holds it): the patient's
-  allergies (`components/PrescriptionDrawer/rx-allergy.ts` — word stems and five drug families in their
+  allergies (`../shared/rx-allergy.ts` — word stems and five drug families in their
   generic names' usual spellings, a dashed name read whole and by its parts, no brand names; the file's `allergies`, `null`
   = not visible → no guard), since last Rx (`components/PrescriptionDrawer/rx-since-last.ts` — New · Changed · Unchanged ·
   Stopped with Continue), and what the patient reads (`components/PrescriptionDrawer/rx-plain.ts`, `components/PrescriptionDrawer/use-rx-plain.ts`). From
@@ -34,7 +34,9 @@ the Patients room's row action (feat-prescription-composer).
   warning under each matching row (`components/PrescriptionDrawer/rx-row-allergy.tsx`, in `ItemsField`'s `rowFooter`) with
   Remove and Keep — no dialog. A save with a warning not yet answered opens Medicines, brings the warning into view
   and focuses Keep (change-prescription-writing D7); Keep is one tap, it never blocks —
-  and it stands for the allergies the medicine matched then: a new one warns again.
+  and it stands for the allergies the medicine matched then: a new one warns again. Outside the drawer
+  (`../shared/hooks/useRxAllergyCheck/`, bug 69): a visit's kit that matches is not saved but opens here (`?kit=`), and a
+  copy, always a draft, says so in its toast. While the store is still being read, an allergic patient's save waits.
 
 ## The medicine rows (change-prescription-writing … change-prescription-one-line)
 

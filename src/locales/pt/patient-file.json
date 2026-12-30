@@ -556,7 +556,8 @@
       "removeLabel": "Remover {{medicine}}",
       "kept": "Mantido conscientemente apesar da alergia a {{allergies}}",
       "undo": "Desfazer",
-      "held": "{{medicine}} corresponde a uma alergia — mantenha ou remova primeiro"
+      "held": "{{medicine}} corresponde a uma alergia — mantenha ou remova primeiro",
+      "reading": "Os medicamentos ainda estão carregando para verificar as alergias. Tente novamente em instantes."
     },
     "allDays": {
       "label": "Todos os medicamentos"
@@ -1009,7 +1010,9 @@
       "count_many": "{{count}} receitas",
       "count_other": "{{count}} receitas",
       "empty": "Nenhuma receita ainda",
-      "copied": "Receita copiada"
+      "copied": "Receita copiada",
+      "copiedAllergy": "Receita copiada como rascunho. {{medicine}} corresponde à alergia do paciente a {{allergies}}.",
+      "copiedUnchecked": "Receita copiada como rascunho. Não foi possível comparar os medicamentos com as alergias do paciente."
     },
     "treatments": {
       "records": "tratamentos",
@@ -1202,7 +1205,9 @@
       "kit": "⚡ {{name}}",
       "write": "Escrever receita",
       "empty": "Um toque a partir de um kit, ou escreva uma",
-      "prescribed": "{{name}} receitado"
+      "prescribed": "{{name}} receitado",
+      "allergy": "{{name}} ainda não foi salvo: {{medicine}} corresponde à alergia do paciente a {{allergies}}.",
+      "unchecked": "{{name}} ainda não foi salvo: não foi possível comparar os medicamentos com as alergias do paciente."
     },
     "treatment": {
       "repeat": "⚡ Repetir · {{name}} · sessão {{session}}",

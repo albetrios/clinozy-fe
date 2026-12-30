@@ -13,7 +13,10 @@ import {
   fetchPrescription,
   prescriptionQueryKeys,
 } from '@/shared/api/app/prescriptions-api.ts';
-import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
+import type {
+  PrescriptionKit,
+  PrescriptionRecord,
+} from '@/shared/api/app/prescriptions-contracts.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
@@ -26,7 +29,10 @@ import {
 } from '@/shared/hooks/usePrescriptions/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
-import { validatePatientRxCreateSearch } from '../patient-id.dialog-search.ts';
+import {
+  type PatientRxCreateSearch,
+  validatePatientRxCreateSearch,
+} from '../patient-id.dialog-search.ts';
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
 import {
   PATIENT_SECTION_TABLE_IDS,
@@ -42,6 +48,7 @@ import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import {
   PrescriptionDrawer,
   type PrescriptionDrawerAccess,
+  type PrescriptionDrawerProps,
   RxDeleteConfirm,
 } from './components/PrescriptionDrawer/index.ts';
 import { RxPrintPreview, useRxSheet } from './components/RxPrintPreview/index.ts';
@@ -90,6 +97,15 @@ function RxDrawerUnread({
     />
   );
 }
+
+/** What a new prescription starts with: a smart note's medicines, or a visit's kit (bug 69). An edit ignores both. */
+const newRxStart = (
+  search: PatientRxCreateSearch,
+  kits: readonly PrescriptionKit[] = [],
+): Pick<PrescriptionDrawerProps, 'medicines' | 'kitItems'> => ({
+  medicines: search.medicines,
+  kitItems: kits.find((kit) => kit.id === search.kit)?.items,
+});
 
 /**
  * New or Edit prescription, once the patient's prescriptions, the medicines, the member's kits
@@ -145,7 +161,7 @@ function RxDrawerHost({
       defaultDoctorId={doctor.id}
       access={access}
       today={today}
-      medicines={prescription ? undefined : search.medicines}
+      {...newRxStart(search, kits.data)}
       visit={
         flow.visit
           ? {

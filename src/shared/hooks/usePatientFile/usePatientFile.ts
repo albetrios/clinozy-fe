@@ -1,3 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
+
+import { readNow } from '@/core/http/queryClient.ts';
 import {
   fetchPatientFile,
   patientFileQueryKeys,
@@ -20,4 +23,19 @@ export function usePatientFile(patientId: string | undefined) {
     // The file renders this failure itself (see above).
     notifyOnError: false,
   });
+}
+
+/**
+ * Read a patient's file from the server now, past the copy on screen — for a write that must know
+ * what a colleague has just saved (an allergy). A failed read rejects, and says nothing itself.
+ */
+export function useLoadPatientFile() {
+  const queryClient = useQueryClient();
+  const organizationId = useOrganizationStore((state) => state.organizationId);
+  return (patientId: string) =>
+    readNow(queryClient, {
+      queryKey: patientFileQueryKeys.detail(organizationId, patientId),
+      queryFn: () => fetchPatientFile(patientId),
+      staleTime: 0,
+    });
 }
