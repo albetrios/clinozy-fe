@@ -229,10 +229,61 @@ describe('the usual spellings of the generic names (bug 66)', () => {
     expect(warns('Sulpha', 'Zinc sulphate')).toBe(false);
     expect(warns('Sulfates', 'Septran DS', 'Sulfamethoxazole 800 mg')).toBe(false);
     expect(warns('Sulfate', 'Sodium lauryl sulfate')).toBe(true);
+    expect(warns('Sulphates', 'Zinc sulfate')).toBe(true);
+    expect(warns('Sulfate–rash', 'Zinc sulphate')).toBe(true);
   });
 
   it('reads the parts of a dashed name in the store’s composition too', () => {
     expect(warns('Penicillin', 'Clavam 625', 'Co-amoxiclav 625 mg')).toBe(true);
     expect(warns('Penicillin', 'Tazact 4.5', 'Tazobactam-piperacillin')).toBe(true);
+  });
+
+  it.each([
+    ['Paracetamol–rash', 'Paracetamol 650'],
+    ['Paracetamol—rash', 'Paracetamol 650'],
+    ['Paracetamol-rash', 'Paracetamol 650'],
+    ['Paracetamol‑rash', 'Paracetamol 650'],
+    ['Paracetamol - rash', 'Paracetamol 650'],
+    ['Rash-paracetamol', 'Paracetamol 650'],
+    ['Azithromycin—hives', 'Azithromycin 500'],
+    ['Azithromycin-hives', 'Azithral 500 azithromycin'],
+    ['Azithromycin—hives', 'Azithral 500 azithromycin'],
+    ['Tranexamic—nausea', 'Tranexamic acid'],
+    ['Tranexamic-nausea', 'Tranexamic acid'],
+    ['Lidocaine–adrenaline', 'Lidocaine gel'],
+    ['Lidocaine-adrenaline', 'Adrenaline 1:1000'],
+    ['Penicillin-rash', 'Amoxiclav 625'],
+    ['Co‑amoxiclav—hives', 'Ampicillin'],
+    ['Sulfa-swelling', 'Cotrimoxazole DS'],
+  ])(
+    'an allergy written "%s" warns on %s, whatever its dash',
+    (allergy, medicineName) => {
+      expect(warns(allergy, medicineName)).toBe(true);
+    },
+  );
+
+  it.each([
+    ['Paracetamol-rash', 'Rash cream'],
+    ['Paracetamol–rash', 'Rash cream'],
+    ['Paracetamol-rash', 'Anti-rash cream'],
+    ['Azithromycin-hives', 'Hives relief lotion'],
+    ['Aspirin-swelling', 'Swelling gel'],
+    ['Tranexamic-nausea', 'Nausea tablet'],
+    ['Ibuprofen-itching', 'Itching lotion'],
+    ['Latex-reaction', 'Reaction cream'],
+    ['Anti-inflammatory', 'Antihistamine'],
+    ['Anti-inflammatory', 'Anti-dandruff shampoo'],
+    ['Anti-dandruff', 'Antacid gel'],
+    ['Anti-dandruff', 'Anti-itch lotion'],
+    ['Beta-lactam', 'Betamethasone cream'],
+    ['Beta-lactam', 'Betahistine'],
+    ['Beta-lactam', 'Lactulose'],
+    ['Skin-test positive', 'Testosterone gel'],
+    ['Paracetamol-rash', 'Azithromycin 500'],
+    ['Sulphates–rash', 'Co-trimoxazole'],
+    ['Sulfate-free', 'Cotrimoxazole DS'],
+    ['Sulfa-test', 'Zinc sulfate'],
+  ])('an allergy written "%s" does not warn on %s', (allergy, medicineName) => {
+    expect(warns(allergy, medicineName)).toBe(false);
   });
 });
