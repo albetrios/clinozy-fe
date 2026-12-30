@@ -29,7 +29,8 @@ the Patients room's row action (feat-prescription-composer).
   written, a member with `patient:update` adds and removes them in the sidekick, or says "No known allergies"; anyone else,
   and an approved prescription, reads them ("Not asked yet" until somebody asked). Each change is saved on the patient at
   once and the guard follows the saved list. A failed write gives the typed allergy back; a `409` shows the colleague's
-  list. One still in the box is saved before the prescription.
+  list. One still in the box is saved before the prescription;
+  otherwise a save reads the allergies again (one request, three seconds at most, PF24), so a colleague's new one holds it.
 - **The allergy guard**: a band under the header (`components/PrescriptionDrawer/rx-allergy-band.tsx`) on every tier, and the
   warning under each matching row (`components/PrescriptionDrawer/rx-row-allergy.tsx`, in `ItemsField`'s `rowFooter`) with
   Remove and Keep — no dialog. A save with a warning not yet answered opens Medicines, brings the warning into view

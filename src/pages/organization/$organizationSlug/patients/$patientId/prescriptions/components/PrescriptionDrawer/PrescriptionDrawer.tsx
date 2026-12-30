@@ -511,7 +511,7 @@ export function PrescriptionDrawer({
         readOnlyReason={mode.readOnlyReason}
         saveLabel={saveLabel}
         onSave={() => composer.save(false)}
-        saveState={composer.isSavingAllergy ? 'saving' : saveState}
+        saveState={composer.isCheckingAllergies ? 'saving' : saveState}
         saveAndAddLabel={mode.sellable ? t(K.save.sell) : undefined}
         onSaveAndAdd={mode.sellable ? () => composer.save(true) : undefined}
         onDelete={mode.deletable ? () => setDeleting(true) : undefined}

@@ -109,6 +109,27 @@ export async function fetchPatient(patientId: string): Promise<PatientRecord> {
   return toPatientRecord(patient, await fetchContact(patient.contact_id));
 }
 
+/** A patient's allergies as the server holds them now, and the file's `updated_at` they go with. */
+export type PatientAllergiesRead = Pick<
+  PatientRecord,
+  'allergies' | 'hasNoKnownAllergies' | 'updatedAt'
+>;
+
+/** A patient's allergies alone, in one request — what a prescription's save checks last (PF24). */
+export async function fetchPatientAllergies(
+  patientId: string,
+): Promise<PatientAllergiesRead> {
+  const response = await api.get('/app/patients/{patient_id}', {
+    params: { patient_id: patientId },
+  });
+  const patient = patientWire.parse(response.data);
+  return {
+    allergies: patient.allergies,
+    hasNoKnownAllergies: patient.has_no_known_allergies ?? null,
+    updatedAt: patient.updated_at,
+  };
+}
+
 /**
  * What the desk typed about someone the clinic already knows, on their contact — before their file
  * is made, so a cut in between leaves nothing half done: the next try finds its own change there

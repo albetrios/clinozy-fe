@@ -20,6 +20,7 @@ import { rxComposerColumns } from './rx-composer-columns.ts';
 import {
   emptyRxLine,
   missingRxLines,
+  namedRxLines,
   type RxFormLine,
   type RxFormValues,
 } from './rx-form.ts';
@@ -47,8 +48,8 @@ export interface RxComposer {
   allergies: readonly string[] | null;
   /** An allergy typed or on its way in the sidekick: closing the drawer would lose it. */
   hasUnsavedAllergy: boolean;
-  /** The save waits for the allergy still typed. */
-  isSavingAllergy: boolean;
+  /** The save waits for the allergy still typed, or for the allergies' last read. */
+  isCheckingAllergies: boolean;
   /** The allergy band under the header; undefined without allergies on file. */
   band: ReactNode | undefined;
   /** The sidekick column from `xl`. */
@@ -65,8 +66,8 @@ export interface RxComposer {
    */
   fill: (from: { lines: readonly RxFormLine[]; advice?: string | null }) => void;
   /**
-   * The save — an allergy still typed is saved first (bug 69) — held, and pointed at the row,
-   * while a warning is not yet answered (D7).
+   * The save — an allergy still typed is saved first (bug 69), else the allergies are read again
+   * (PF24) — held, and pointed at the row, while a warning is not yet answered (D7).
    */
   save: (sell: boolean) => void;
   /** The drawer's Esc: an open Pad holding the focus closes first. */
@@ -255,6 +256,12 @@ export function useRxComposer({
       { id: 'rx-allergy-held' },
     );
   };
+  /** Whether a newer list could still hold this save: medicines to check, and nothing holds it yet. */
+  const asksAgain = () =>
+    allergies !== null &&
+    namedRxLines(form.getValues('items')).length > 0 &&
+    (catalog !== undefined || allergies.length === 0) &&
+    answers.unansweredOf(matches).length === 0;
   const sidekick = (layout: 'column' | 'card') => (
     <RxSidekick
       allergies={patientAllergies}
@@ -279,7 +286,7 @@ export function useRxComposer({
     matches,
     allergies,
     hasUnsavedAllergy: patientAllergies.isUnsaved,
-    isSavingAllergy: patientAllergies.isSavingTyped,
+    isCheckingAllergies: patientAllergies.isBusy,
     band:
       allergies && allergies.length > 0 ? (
         <RxAllergyBand allergies={allergies} matches={matches} />
@@ -290,14 +297,16 @@ export function useRxComposer({
     rowFooter: answers.rowFooter,
     fill,
     save: (sell) => {
-      if (!patientAllergies.isUnsaved) {
+      if (patientAllergies.isBusy) return;
+      if (patientAllergies.isUnsaved) {
+        void patientAllergies.saveTyped().then((list) => {
+          if (list) saveUnlessHeld(sell, list);
+        });
+      } else if (asksAgain()) {
+        void patientAllergies.readAgain().then((list) => saveUnlessHeld(sell, list));
+      } else {
         saveUnlessHeld(sell, allergies);
-        return;
       }
-      if (patientAllergies.isSavingTyped) return;
-      void patientAllergies.saveTyped().then((list) => {
-        if (list) saveUnlessHeld(sell, list);
-      });
     },
     onEscapeKeyDown: (event) => {
       if (padOpen && panelRef.current?.contains(document.activeElement)) {

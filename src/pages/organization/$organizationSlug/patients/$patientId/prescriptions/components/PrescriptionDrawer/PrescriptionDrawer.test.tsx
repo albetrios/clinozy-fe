@@ -49,7 +49,8 @@ vi.mock('@/shared/hooks/useElementWidth/index.ts', () => ({
   useElementWidth: () => [() => undefined, tableWidth.value] as const,
 }));
 
-const { notifyMock, printMock, updateAllergies } = vi.hoisted(() => ({
+const { notifyMock, printMock, updateAllergies, readAllergies } = vi.hoisted(() => ({
+  readAllergies: vi.fn(),
   updateAllergies: vi.fn(),
   notifyMock: {
     success: vi.fn(),
@@ -74,6 +75,7 @@ vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
 vi.mock('@/shared/api/app/patients-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   updatePatientAllergies: updateAllergies,
+  fetchPatientAllergies: readAllergies,
 }));
 vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => {
   const { DOCTOR_ARJUN, DOCTOR_NISHA: NISHA } =
@@ -139,6 +141,9 @@ beforeEach(() => {
   for (const fn of Object.values(notifyMock)) fn.mockReset();
   printMock.mockClear();
   updateAllergies.mockReset();
+  readAllergies.mockReset();
+  // No answer unless a test gives one: the save goes on with the list on screen
+  readAllergies.mockRejectedValue(new TypeError('Failed to fetch'));
   updateAllergies.mockImplementation(
     async ({
       record,
@@ -1358,6 +1363,114 @@ describe('the prescription composer (feat-prescription-composer)', () => {
       expect(within(drawer).getByTestId('rx-sidekick-summary')).not.toHaveTextContent(
         'Allergies not asked yet',
       );
+    });
+  });
+
+  describe('the allergies read again at a save (bug 69, PF24)', () => {
+    /** Priya's allergies as the server holds them at the save, written by a colleague. */
+    const nowOnServer = (...allergies: string[]) => ({
+      allergies,
+      hasNoKnownAllergies: false,
+      updatedAt: '2026-10-03T04:31:00.000Z',
+    });
+    const save = () => screen.getByTestId('rx-drawer-save');
+
+    it('holds the save on an allergy a colleague wrote meanwhile, and shows it', async () => {
+      const { user, drawer } = await openNewFor();
+      await quickAdd(user, drawer, 'amoxycillin');
+      readAllergies.mockResolvedValue(nowOnServer('Penicillin'));
+      await user.dblClick(save());
+      expect(await within(drawer).findByTestId('rx-items-allergy')).toHaveTextContent(
+        'Penicillin',
+      );
+      expect(within(drawer).getByTestId('rx-sidekick-allergies')).toHaveTextContent(
+        'Penicillin',
+      );
+      expect(within(drawer).getByTestId('rx-drawer-allergy-band')).toBeVisible();
+      expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+      expect(readAllergies).toHaveBeenCalledExactlyOnceWith(TEST_PATIENT_ID);
+
+      // Still unanswered: held at once, nothing to read
+      await user.click(save());
+      expect(readAllergies).toHaveBeenCalledTimes(1);
+      await user.click(within(drawer).getByTestId('rx-items-allergy-keep'));
+      await user.dblClick(save());
+      await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalled());
+      expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1);
+      expect(readAllergies).toHaveBeenCalledTimes(2);
+    });
+
+    it('lets a removed allergy go: nothing holds the save any more', async () => {
+      rxWorld.medicines = [SEPTRAN];
+      const { user, drawer } = await openNewFor(allergicFile());
+      await quickAdd(user, drawer, 'flubolt 400');
+      readAllergies.mockResolvedValue(nowOnServer());
+      await user.click(save());
+      await waitFor(() =>
+        expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1),
+      );
+    });
+
+    it('writes an allergy in the panel over the save it just read', async () => {
+      const { user, drawer } = await openNewFor();
+      await quickAdd(user, drawer, 'amoxycillin');
+      readAllergies.mockResolvedValue(nowOnServer('Penicillin'));
+      await user.click(save());
+      await within(drawer).findByTestId('rx-items-allergy');
+      await user.type(screen.getByTestId('rx-sidekick-allergy-input'), 'Latex{Enter}');
+      await waitFor(() => expect(updateAllergies).toHaveBeenCalledTimes(1));
+      expect(updateAllergies.mock.lastCall?.[0]).toMatchObject({
+        record: { updatedAt: nowOnServer().updatedAt },
+        allergies: { state: 'listed', items: ['Penicillin', 'Latex'] },
+      });
+    });
+
+    it('goes on with the list on screen when the read fails', async () => {
+      const { user, drawer } = await openNewFor();
+      await quickAdd(user, drawer, 'amoxycillin');
+      await user.click(save());
+      await waitFor(() =>
+        expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1),
+      );
+      expect(readAllergies).toHaveBeenCalledTimes(1);
+      expect(notifyMock.error).not.toHaveBeenCalled();
+    });
+
+    it('waits a few seconds at most for a read that never answers', async () => {
+      const { user, drawer } = await openNewFor();
+      await quickAdd(user, drawer, 'amoxycillin');
+      readAllergies.mockReturnValue(new Promise(() => undefined));
+      await user.click(save());
+      expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+      await waitFor(
+        () => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1),
+        {
+          timeout: 4000,
+        },
+      );
+    });
+
+    it('reads nothing without a medicine, after an allergy just saved, or for a member who may not see them', async () => {
+      const { user, drawer, unmount } = await openNewFor();
+      await user.click(save());
+      expect(notifyMock.warning).toHaveBeenCalledWith('Add a medicine');
+      await quickAdd(user, drawer, 'amoxycillin');
+      await user.type(screen.getByTestId('rx-sidekick-allergy-input'), 'Latex');
+      await user.click(save());
+      await waitFor(() =>
+        expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1),
+      );
+      unmount();
+
+      const hidden = await openNewFor(
+        patientFile({ patient: patientRecord({ allergies: null }) }),
+      );
+      await quickAdd(hidden.user, hidden.drawer, 'amoxycillin');
+      await hidden.user.click(save());
+      await waitFor(() =>
+        expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(2),
+      );
+      expect(readAllergies).not.toHaveBeenCalled();
     });
   });
 

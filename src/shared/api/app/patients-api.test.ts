@@ -13,6 +13,7 @@ import {
   createPatient,
   deletePatient,
   fetchPatient,
+  fetchPatientAllergies,
   listPatients,
   patientListQuery,
   restorePatient,
@@ -859,6 +860,18 @@ describe('a patient’s allergies (bug 69)', () => {
     expect(none).not.toHaveProperty('allergies');
     expect(unasked).not.toHaveProperty('allergies');
     expect(unasked).not.toHaveProperty('has_no_known_allergies');
+  });
+
+  it('reads the allergies alone in one request', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: patientWireRow({ allergies: ['Latex'], updated_at: LANDED }),
+    } as never);
+    expect(await fetchPatientAllergies(PATIENT_ID)).toEqual({
+      allergies: ['Latex'],
+      hasNoKnownAllergies: false,
+      updatedAt: LANDED,
+    });
+    expect(api.get).toHaveBeenCalledTimes(1);
   });
 
   describe('updatePatientAllergies — the allergies alone, as the Rx check panel writes them', () => {
