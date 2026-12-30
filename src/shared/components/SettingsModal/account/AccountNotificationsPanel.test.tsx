@@ -240,6 +240,7 @@ describe('AccountNotificationsPanel', () => {
         channel: 'EMAIL',
         is_enabled: false,
       },
+      { notification_type: 'lead.assigned', channel: 'EMAIL', is_enabled: false },
     ]);
   });
 
