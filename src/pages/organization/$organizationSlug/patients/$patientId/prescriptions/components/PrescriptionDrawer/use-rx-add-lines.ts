@@ -15,6 +15,16 @@ import {
 /** A second refusal takes the first one's place. */
 const LIMIT_TOAST = { id: 'rx-limit' };
 
+/** Says how many lines did not fit the 30 — as they are added, or as a drawer starts with too many. */
+export function useRxLimitNotice(): (left: number) => void {
+  const { t } = useTranslation(RX_NS);
+  return (left) =>
+    notify.warning(
+      t(RX_KEYS.limit.notAdded, { max: RX_LINES_MAX, count: left }),
+      LIMIT_TOAST,
+    );
+}
+
 /**
  * The one way lines are added to the form — the quick line, Browse, the Pad, Quick fill and the
  * side panel: those that fit the 30 a prescription holds, in order after the written ones, and
@@ -22,6 +32,7 @@ const LIMIT_TOAST = { id: 'rx-limit' };
  */
 export function useRxAddLines(form: UseFormReturn<RxFormValues>) {
   const { t } = useTranslation(RX_NS);
+  const sayLeftOut = useRxLimitNotice();
   return {
     /**
      * Adds the lines that fit and returns them. `unread`: lines the Pad holds past the ones it
@@ -34,11 +45,7 @@ export function useRxAddLines(form: UseFormReturn<RxFormValues>) {
       if (added.length > 0)
         form.setValue('items', withRxLines(items, added), { shouldDirty: true });
       const left = lines.length - added.length + (lines.length >= room ? unread : 0);
-      if (left > 0)
-        notify.warning(
-          t(RX_KEYS.limit.notAdded, { max: RX_LINES_MAX, count: left }),
-          LIMIT_TOAST,
-        );
+      if (left > 0) sayLeftOut(left);
       return added;
     },
     /** "+ Add medicine" on a table with 30 rows. */

@@ -294,7 +294,8 @@
       "print": "打印处方",
       "repeat": "重复上次处方 {{number}}",
       "adviceAdded": "已添加备注",
-      "nothingNew": "没有新药物可添加，这些药物已在本处方中"
+      "nothingNew": "没有新药物可添加，这些药物已在本处方中",
+      "kitMissing": "无法打开该套装。请在此处添加药品。"
     },
     "steps": {
       "prescription": "处方",
@@ -515,7 +516,8 @@
       "kept": "已知情保留，尽管对 {{allergies}} 过敏",
       "undo": "撤销",
       "held": "{{medicine}} 与过敏相符 — 请先保留或移除",
-      "reading": "仍在读取药品以核对过敏。请稍后重试。"
+      "reading": "仍在读取药品以核对过敏。请稍后重试。",
+      "unchecked": "尚未保存：无法将药品成分与患者的过敏进行核对。如要继续，请再次保存。"
     },
     "allDays": {
       "label": "全部药品"

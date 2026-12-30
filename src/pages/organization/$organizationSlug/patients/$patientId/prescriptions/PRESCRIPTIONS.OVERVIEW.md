@@ -31,6 +31,9 @@ the Patients room's row action (feat-prescription-composer).
   once and the guard follows the saved list. A failed write gives the typed allergy back; a `409` shows the colleague's
   list. One still in the box is saved before the prescription;
   otherwise a save reads the allergies again (one request, three seconds at most, PF24), so a colleague's new one holds it.
+  Every save asks one gate (`components/PrescriptionDrawer/use-rx-allergy-guard.tsx`, the shared drawer save's `holdBack`): the
+  footer's buttons, ⌘/Ctrl ↵ and the failure toast's Retry. After each wait it looks again for an allergy typed meanwhile.
+  When the store's medicines cannot be read it says so and holds once.
 - **The allergy guard**: a band under the header (`components/PrescriptionDrawer/rx-allergy-band.tsx`) on every tier, and the
   warning under each matching row (`components/PrescriptionDrawer/rx-row-allergy.tsx`, in `ItemsField`'s `rowFooter`) with
   Remove and Keep — no dialog. A save with a warning not yet answered opens Medicines, brings the warning into view

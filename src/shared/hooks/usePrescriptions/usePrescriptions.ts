@@ -135,6 +135,8 @@ export function useLoadRxMedicines() {
 export interface RxCatalogRead {
   /** Undefined until the patient's prescriptions (and the store, when read) have answered. */
   data: RxCatalog | undefined;
+  /** The store could not be read: no composition is known, only the names. */
+  isStoreUnread: boolean;
 }
 
 /**
@@ -158,7 +160,7 @@ export function useRxCatalog(patientId: string): RxCatalogRead {
     () => (ready ? rxCatalogOf(store.data ?? [], prescriptions.data ?? []) : undefined),
     [ready, store.data, prescriptions.data],
   );
-  return { data };
+  return { data, isStoreUnread: reads && store.isError && store.data === undefined };
 }
 
 /** The printed sheet's clinic read — one key and fetch for the hook and a print that waits. */

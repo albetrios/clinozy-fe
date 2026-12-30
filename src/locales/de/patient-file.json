@@ -305,7 +305,8 @@
       "print": "Rezept drucken",
       "repeat": "Letztes Rezept {{number}} wiederholen",
       "adviceAdded": "Notizen hinzugefügt",
-      "nothingNew": "Nichts Neues hinzuzufügen – diese Medikamente stehen schon in diesem Rezept"
+      "nothingNew": "Nichts Neues hinzuzufügen – diese Medikamente stehen schon in diesem Rezept",
+      "kitMissing": "Dieses Set konnte nicht geöffnet werden. Fügen Sie die Medikamente hier hinzu."
     },
     "steps": {
       "prescription": "Rezept",
@@ -536,7 +537,8 @@
       "kept": "Bewusst behalten trotz Allergie gegen {{allergies}}",
       "undo": "Rückgängig",
       "held": "{{medicine}} passt zu einer Allergie — erst behalten oder entfernen",
-      "reading": "Die Medikamente werden für die Allergieprüfung noch geladen. Versuchen Sie es gleich noch einmal."
+      "reading": "Die Medikamente werden für die Allergieprüfung noch geladen. Versuchen Sie es gleich noch einmal.",
+      "unchecked": "Noch nicht gespeichert: Die Inhaltsstoffe der Medikamente konnten nicht mit den Allergien des Patienten abgeglichen werden. Speichern Sie erneut, um fortzufahren."
     },
     "allDays": {
       "label": "Alle Medikamente"

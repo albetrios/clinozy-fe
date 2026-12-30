@@ -316,7 +316,8 @@
       "print": "Stampa prescrizione",
       "repeat": "Ripeti l’ultima prescrizione {{number}}",
       "adviceAdded": "Note aggiunte",
-      "nothingNew": "Niente di nuovo da aggiungere: questi farmaci sono già in questa prescrizione"
+      "nothingNew": "Niente di nuovo da aggiungere: questi farmaci sono già in questa prescrizione",
+      "kitMissing": "Non è stato possibile aprire questo kit. Aggiungi qui i farmaci."
     },
     "steps": {
       "prescription": "Prescrizione",
@@ -557,7 +558,8 @@
       "kept": "Tenuto consapevolmente nonostante l’allergia a {{allergies}}",
       "undo": "Annulla",
       "held": "{{medicine}} corrisponde a un’allergia: prima tienilo o rimuovilo",
-      "reading": "I farmaci sono ancora in caricamento per controllare le allergie. Riprova tra un momento."
+      "reading": "I farmaci sono ancora in caricamento per controllare le allergie. Riprova tra un momento.",
+      "unchecked": "Non ancora salvato: non è stato possibile confrontare la composizione dei farmaci con le allergie del paziente. Salva di nuovo per continuare."
     },
     "allDays": {
       "label": "Tutti i farmaci"

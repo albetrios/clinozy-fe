@@ -63,6 +63,8 @@ export interface RxSidekickProps {
   allergies: RxAllergies;
   /** Allergies can be added and removed here: a prescription being written, by a member who edits patients. */
   editsAllergies: boolean;
+  /** The prescription is on its way: no allergy can be written that would not hold it. */
+  isWriting: boolean;
   matches: readonly RxAllergyMatch[];
   /** The lines against the previous prescription; null for the patient's first. */
   changes: RxChangesSince | null;
@@ -124,10 +126,12 @@ function SidekickSection({
 function AllergiesSection({
   allergies,
   editable,
+  locked,
   matches,
 }: {
   allergies: RxAllergies;
   editable: boolean;
+  locked: boolean;
   matches: readonly RxAllergyMatch[];
 }) {
   const { t } = useTranslation(RX_NS);
@@ -136,14 +140,16 @@ function AllergiesSection({
   return (
     <SidekickSection id="allergies" title={t(K.sidekick.allergies)}>
       {editable ? (
-        <AllergiesInput
-          id={inputId}
-          inputLabel={t(K.sidekick.allergies)}
-          value={allergies.entry}
-          onChange={allergies.onChange}
-          canMarkNone={allergies.canMarkNone}
-          testId={`${ID}-allergy`}
-        />
+        <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
+          <AllergiesInput
+            id={inputId}
+            inputLabel={t(K.sidekick.allergies)}
+            value={allergies.entry}
+            onChange={allergies.onChange}
+            canMarkNone={allergies.canMarkNone}
+            testId={`${ID}-allergy`}
+          />
+        </fieldset>
       ) : (
         <AllergiesRead allergies={allergies.entry.allergies} testId={`${ID}-allergy`} />
       )}
@@ -634,6 +640,7 @@ export function RxSidekick(props: RxSidekickProps) {
       <AllergiesSection
         allergies={allergies}
         editable={props.editsAllergies}
+        locked={props.isWriting}
         matches={matches}
       />
       <SinceLastSection changes={changes} readOnly={readOnly} onContinue={onContinue} />

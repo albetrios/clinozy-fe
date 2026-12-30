@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1474,6 +1474,192 @@ describe('the prescription composer (feat-prescription-composer)', () => {
     });
   });
 
+  describe('one guard for every way to save (bug 69, review)', () => {
+    const AS_READ = {
+      allergies: [] as string[],
+      hasNoKnownAllergies: false,
+      updatedAt: patientRecord().updatedAt,
+    };
+    const box = () => screen.getByTestId('rx-sidekick-allergy-input');
+    const save = () => screen.getByTestId('rx-drawer-save');
+    const rowWarning = () => screen.findByTestId('rx-items-allergy');
+    /** The next call of `mock` waits until it is let go, with what it would have answered. */
+    function holdNext(mock: typeof readAllergies, answer: (vars: never) => unknown) {
+      let letGo: (() => void) | undefined;
+      mock.mockImplementationOnce(
+        (vars: never) =>
+          new Promise((resolve) => {
+            letGo = () => resolve(answer(vars));
+          }),
+      );
+      return async () => {
+        await waitFor(() => expect(letGo).toBeDefined());
+        await act(async () => letGo?.());
+      };
+    }
+    const written = ({
+      record,
+      allergies,
+    }: {
+      record: PatientRecord;
+      allergies: PatientAllergies;
+    }) => ({
+      ...record,
+      allergies: [...allergyItemsOf(allergies)],
+      updatedAt: new Date(Date.parse(record.updatedAt) + 60_000).toISOString(),
+    });
+
+    async function openWithAmoxycillin() {
+      const view = await openNewFor();
+      await quickAdd(view.user, view.drawer, 'amoxycillin');
+      return view;
+    }
+
+    it.each([
+      ['added', 'Penicillin{Enter}'],
+      ['only typed', 'Penicillin'],
+    ])('holds on an allergy %s while the save reads them again', async (_, typed) => {
+      const { user } = await openWithAmoxycillin();
+      const answer = holdNext(readAllergies, () => AS_READ);
+      await user.click(save());
+      await user.type(box(), typed);
+      await answer();
+      expect(await rowWarning()).toHaveTextContent('Penicillin');
+      expect(updateAllergies.mock.lastCall?.[0]).toMatchObject({
+        allergies: { state: 'listed', items: ['Penicillin'] },
+      });
+      expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+    });
+
+    it('holds on an allergy typed while the one before it is being saved', async () => {
+      const { user } = await openWithAmoxycillin();
+      await user.type(box(), 'Latex');
+      const answer = holdNext(updateAllergies, written as never);
+      await user.click(save());
+      await user.type(box(), 'Penicillin');
+      await answer();
+      expect(await rowWarning()).toHaveTextContent('Penicillin');
+      expect(updateAllergies).toHaveBeenCalledTimes(2);
+      expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+    });
+
+    it('takes no allergy once the prescription is on its way', async () => {
+      const { user } = await openWithAmoxycillin();
+      rxServerApi.createPrescription.mockImplementationOnce(
+        () => new Promise(() => undefined),
+      );
+      await user.click(save());
+      await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalled());
+      expect(box()).toBeDisabled();
+    });
+
+    describe('the failure toast’s Retry', () => {
+      /** A save cut off, and its toast's Retry. */
+      async function failOnce() {
+        const view = await openWithAmoxycillin();
+        rxServerApi.createPrescription.mockRejectedValueOnce(
+          new TypeError('Failed to fetch'),
+        );
+        await view.user.click(save());
+        await waitFor(() => expect(notifyMock.error).toHaveBeenCalledTimes(1));
+        const [, options] = notifyMock.error.mock.calls[0] as [
+          string,
+          { action: { onClick: () => void } },
+        ];
+        rxServerApi.createPrescription.mockClear();
+        return { ...view, retry: () => act(async () => options.action.onClick()) };
+      }
+
+      it('holds on an allergy a colleague wrote since', async () => {
+        const { retry } = await failOnce();
+        readAllergies.mockResolvedValue({
+          ...AS_READ,
+          allergies: ['Penicillin'],
+          updatedAt: '2026-10-03T04:31:00.000Z',
+        });
+        await retry();
+        expect(await rowWarning()).toHaveTextContent('Penicillin');
+        // And on the unanswered row
+        await retry();
+        expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+      });
+
+      it('saves an allergy typed since first, and holds on it', async () => {
+        const { user, retry } = await failOnce();
+        await user.type(box(), 'Penicillin');
+        await retry();
+        expect(await rowWarning()).toHaveTextContent('Penicillin');
+        expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+      });
+
+      it('saves once nothing holds it', async () => {
+        const { retry } = await failOnce();
+        await retry();
+        await waitFor(() =>
+          expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1),
+        );
+      });
+    });
+
+    it.each(['rx-drawer-save', 'rx-drawer-save-and-add'])(
+      'says once that unreadable medicines could not be checked, then lets %s through',
+      async (button) => {
+        rxServerApi.listRxMedicines.mockRejectedValueOnce(
+          new TypeError('Failed to fetch'),
+        );
+        const { user, drawer } = await openNewFor(allergicFile());
+        await quickAdd(user, drawer, 'septran bd');
+        await waitFor(() => expect(rxServerApi.listRxMedicines).toHaveBeenCalled());
+        await user.click(screen.getByTestId(button));
+        await waitFor(() =>
+          expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+            'Not saved yet: what is in the medicines could not be checked against the patient’s allergies. Save again to go on.',
+            { id: 'rx-allergy-held' },
+          ),
+        );
+        expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+        await user.click(screen.getByTestId(button));
+        await waitFor(() =>
+          expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1),
+        );
+        expect(notifyMock.warning).toHaveBeenCalledTimes(1);
+      },
+    );
+  });
+
+  it('says when a kit handed over is gone, and starts blank (review)', async () => {
+    renderPrescriptions(url('/create?kit=rxk_gone0000000000000000'), {
+      member: { role: 'admin' },
+    });
+    const drawer = await screen.findByTestId('rx-drawer');
+    expect(within(drawer).getByTestId('rx-drawer-badges')).toHaveTextContent(
+      '0 medicines',
+    );
+    expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+      'That kit could not be opened. Add the medicines here.',
+      { id: 'rx-start-kit' },
+    );
+  });
+
+  it('starts with 30 medicines at most, and says how many were left out (review)', async () => {
+    const items = Array.from({ length: 29 }, (_, index) =>
+      prescriptionLine({ medicineName: `Medicine ${'x'.repeat(index + 1)}` }),
+    );
+    resetRxWorld({ prescriptions: [], kits: [{ ...HAIR_FALL, items }] });
+    const named = encodeURIComponent(JSON.stringify(['One', 'Two', 'Three']));
+    renderPrescriptions(url(`/create?kit=${HAIR_FALL.id}&medicines=${named}`), {
+      member: { role: 'admin' },
+    });
+    const drawer = await screen.findByTestId('rx-drawer');
+    expect(within(drawer).getByTestId('rx-drawer-badges')).toHaveTextContent(
+      '30 medicines',
+    );
+    expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+      '30 medicines is the most one prescription holds. 2 were not added.',
+      { id: 'rx-limit' },
+    );
+  });
+
   it('opens on a kit handed over by the visit, its matching line warned about and held (PF22)', async () => {
     resetRxWorld({
       prescriptions: [],
@@ -1507,7 +1693,13 @@ describe('the prescription composer (feat-prescription-composer)', () => {
       () => new Promise(() => undefined),
     );
     const { user, drawer } = await openNewFor(allergicFile());
-    await quickAdd(user, drawer, 'septran bd');
+    // The quick line waits for the medicines; a kit's lines are in at once
+    await user.click(
+      within(drawer).getByTestId(`rx-drawer-quick-fill-kit-${HAIR_FALL.id}`),
+    );
+    expect(within(drawer).getByTestId('rx-drawer-badges')).toHaveTextContent(
+      '2 medicines',
+    );
     await user.click(within(drawer).getByTestId('rx-drawer-save'));
     expect(notifyMock.info).toHaveBeenCalledWith(
       'Still reading the medicines to check the allergies. Try again in a moment.',
