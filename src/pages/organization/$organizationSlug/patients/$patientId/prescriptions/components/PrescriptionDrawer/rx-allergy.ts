@@ -35,7 +35,8 @@ const STEM_MIN = 4;
 /**
  * Drug families an allergy names by class or by one member: an allergy word
  * starting with a trigger, or naming a member, reads every member — each a
- * word stem of a name or composition.
+ * word stem of a name or composition. Generic names in their Indian, British
+ * and US spellings; brand names stay out (a text match, not a drug database).
  */
 const DRUG_FAMILIES: readonly {
   triggers: readonly string[];
@@ -43,57 +44,127 @@ const DRUG_FAMILIES: readonly {
 }[] = [
   {
     // Penicillins (a beta-lactam allergy).
-    triggers: ['penicillin', 'betalactam', 'beta-lactam'],
+    triggers: ['penicillin', 'betalactam'],
     members: [
       'penicillin',
       'amoxicillin',
       'amoxycillin',
+      'amoxiclav',
       'amoxyclav',
       'ampicillin',
+      'azlocillin',
+      'bacampicillin',
+      'benzylpenicillin',
+      'carbenicillin',
       'cloxacillin',
       'dicloxacillin',
       'flucloxacillin',
+      'fluampicil',
+      'mecillinam',
+      'meticillin',
+      'methicillin',
+      'mezlocillin',
+      'nafcillin',
+      'oxacillin',
+      'phenoxymethylpenicillin',
       'piperacillin',
+      'pivampicillin',
+      'pivmecillinam',
+      'sultamicillin',
+      'temocillin',
+      'ticarcillin',
     ],
   },
   {
-    // Sulfonamides.
+    // Sulfonamides — co-trimoxazole holds one; "sulfa" does not start sulfisoxazole.
     triggers: ['sulfa', 'sulpha', 'sulfonamide', 'sulphonamide'],
-    members: ['sulfa', 'sulpha', 'sulfonamide', 'sulphonamide'],
+    members: [
+      'sulfa',
+      'sulpha',
+      'sulfonamide',
+      'sulphonamide',
+      'sulfisoxazole',
+      'sulphisoxazole',
+      'cotrimoxazole',
+      'trimoxazole',
+    ],
   },
   {
     // Cephalosporins.
     triggers: ['cephalosporin'],
-    members: ['cef', 'ceph'],
+    members: ['cef', 'ceph', 'kefa'],
   },
   {
     // Tetracyclines.
     triggers: ['tetracycline'],
-    members: ['tetracycline', 'doxycycline', 'minocycline', 'oxytetracycline'],
+    members: [
+      'tetracycline',
+      'doxycycline',
+      'minocycline',
+      'oxytetracycline',
+      'chlortetracycline',
+      'demeclocycline',
+      'eravacycline',
+      'limecycline',
+      'lymecycline',
+      'metacycline',
+      'methacycline',
+      'omadacycline',
+      'sarecycline',
+      'tigecycline',
+    ],
   },
   {
     // Non-steroidal anti-inflammatory drugs.
-    triggers: ['nsaid'],
+    triggers: ['nsaid', 'nonsteroidal'],
     members: [
       'aceclofenac',
+      'acetylsalicylic',
       'aspirin',
+      'bromfenac',
       'celecoxib',
+      'dexibuprofen',
+      'dexketoprofen',
       'diclofenac',
+      'etodolac',
       'etoricoxib',
+      'fenoprofen',
+      'flurbiprofen',
       'ibuprofen',
       'indomethacin',
+      'indometacin',
+      'ketoprofen',
       'ketorolac',
+      'lornoxicam',
+      'loxoprofen',
       'mefenamic',
+      'meloxicam',
+      'nabumetone',
       'naproxen',
+      'nepafenac',
       'nimesulide',
+      'parecoxib',
       'piroxicam',
+      'sulindac',
+      'tenoxicam',
+      'tolfenamic',
+      'valdecoxib',
+      'zaltoprofen',
     ],
   },
 ];
 
-/** Lower-cased letter runs: "Sulfamethoxazole 800 mg + Trimethoprim" → its words. */
+/**
+ * Lower-cased letter runs, any dash as "-", without the dashes at their ends:
+ * "Sulfamethoxazole 800 mg + Trimethoprim" → its words.
+ */
 function wordsOf(text: string): string[] {
-  return text.toLowerCase().match(/[\p{L}-]+/gu) ?? [];
+  const runs =
+    text
+      .toLowerCase()
+      .replace(/\p{Pd}/gu, '-')
+      .match(/[\p{L}-]+/gu) ?? [];
+  return runs.map(trimHyphens).filter((word) => word !== '');
 }
 
 /** A word without the hyphens at its ends ("-lactam-" → "lactam"). */
@@ -105,17 +176,36 @@ function trimHyphens(word: string): string {
   return word.slice(start, end);
 }
 
-/** The stems one allergy reads: its own words, and every member of a family it names. */
+/** A word as written and with its dashes left out ("co-trimoxazole", "cotrimoxazole"). */
+const spellingsOf = (word: string): string[] =>
+  word.includes('-') ? [word, word.replaceAll('-', '')] : [word];
+
+/** A dashed name's parts ("co-amoxiclav" → "amoxiclav") — the short ones match too much. */
+const partsOf = (word: string): string[] =>
+  word.includes('-') ? word.split('-').filter((part) => part.length >= STEM_MIN) : [];
+
+/** A salt, not a sulfonamide: "neomycin sulfate", "zinc sulphate". */
+const SULFATE = /^sul(?:f|ph)ates?$/;
+
+/** Whether a word starts with a stem — "sulfa" is not read in "sulfate". */
+const startsWithStem = (word: string, stem: string): boolean =>
+  word.startsWith(stem) && (!SULFATE.test(word) || SULFATE.test(stem));
+
+/**
+ * The stems one allergy reads: its own words, and every member of a family it
+ * names. A dashed word's part names a family ("co-amoxiclav") but is no stem of
+ * its own: "anti-inflammatory" must not read every "anti…".
+ */
 export function allergyStems(allergy: string): string[] {
-  const own = wordsOf(allergy)
-    .map(trimHyphens)
-    .filter((word) => word.length >= STEM_MIN && !GENERIC_WORDS.has(word));
-  const stems = new Set(own);
-  for (const word of own) {
+  const own = wordsOf(allergy).filter(
+    (word) => word.length >= STEM_MIN && !GENERIC_WORDS.has(word),
+  );
+  const stems = new Set(own.flatMap(spellingsOf));
+  for (const word of own.flatMap((entry) => [...spellingsOf(entry), ...partsOf(entry)])) {
     for (const family of DRUG_FAMILIES) {
-      const named =
-        family.triggers.some((trigger) => word.startsWith(trigger)) ||
-        family.members.some((member) => word.startsWith(member));
+      const named = [...family.triggers, ...family.members].some((stem) =>
+        startsWithStem(word, stem),
+      );
       if (named) for (const member of family.members) stems.add(member);
     }
   }
@@ -132,7 +222,7 @@ export interface RxAllergyMatch {
 
 /** Whether one of the words starts with one of the stems. */
 function holdsStem(words: readonly string[], stems: readonly string[]): boolean {
-  return stems.some((stem) => words.some((word) => word.startsWith(stem)));
+  return stems.some((stem) => words.some((word) => startsWithStem(word, stem)));
 }
 
 /** The text a line is read by: its name, and the store's composition when the store has it. */
@@ -162,7 +252,10 @@ export function rxAllergyMatches(
   const matches: RxAllergyMatch[] = [];
   lines.forEach((line, index) => {
     if (line.medicineName.trim() === '') return;
-    const words = wordsOf(lineText(line, catalog));
+    const words = wordsOf(lineText(line, catalog)).flatMap((word) => [
+      ...spellingsOf(word),
+      ...partsOf(word),
+    ]);
     const hit = read
       .filter((entry) => holdsStem(words, entry.stems))
       .map((entry) => entry.allergy);

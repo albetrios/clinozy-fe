@@ -20,7 +20,8 @@ the Patients room's row action (feat-prescription-composer).
   (found · added as typed · skipped, the pills, stock, an allergy mark) and "Add N medicines"
   (⌘/Ctrl ↵). It never saves.
 - **The Rx sidekick** (`components/PrescriptionDrawer/rx-sidekick.tsx`; `components/PrescriptionDrawer/use-rx-composer.tsx` holds it): the patient's
-  allergies (`components/PrescriptionDrawer/rx-allergy.ts` — word stems and five drug families; the file's `allergies`, `null`
+  allergies (`components/PrescriptionDrawer/rx-allergy.ts` — word stems and five drug families in their
+  generic names' usual spellings, a dashed name read whole and by its parts, no brand names; the file's `allergies`, `null`
   = not visible → no guard), since last Rx (`components/PrescriptionDrawer/rx-since-last.ts` — New · Changed · Unchanged ·
   Stopped with Continue), and what the patient reads (`components/PrescriptionDrawer/rx-plain.ts`, `components/PrescriptionDrawer/use-rx-plain.ts`). From
   `xl` a 320px column (the drawer grows to `min(1360, 100vw − 56)`); below, a folded card.
