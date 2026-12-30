@@ -32,7 +32,7 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useMoveAppointment } from '@/shared/hooks/useAppointments/index.ts';
 import { useInvoiceList } from '@/shared/hooks/useInvoices/index.ts';
-import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
+import { useIsUncovered } from '@/shared/hooks/useIsStillAt/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
@@ -424,7 +424,7 @@ function useRecordActions({
   const createNext = useCreateNextTreatment();
   const once = useOncePerTap();
   const checkAllergies = useRxAllergyCheck();
-  const isStillAt = useIsStillAt();
+  const isUncovered = useIsUncovered();
   const doctor = useDefaultStaff('doctor', visit.booking.doctorId);
   const { appointmentId } = visit;
   // The drawers keep the flow open behind them and close back to it.
@@ -460,9 +460,9 @@ function useRecordActions({
           )
         : t(K.rx.unchecked, isolateValues({ name: kit.name })),
       // Read over another page, "the patient" would be the one open there.
-      ...(isStillAt() || !file ? [] : [{ description: patientName(file.patient) }]),
+      ...(isUncovered() || !file ? [] : [{ description: patientName(file.patient) }]),
     );
-    if (!isStillAt()) return;
+    if (!isUncovered()) return;
     await navigate({
       ...organizationPrescriptionCreate(organizationSlug, patientId),
       search: { ...inFlow, kit: kit.id },

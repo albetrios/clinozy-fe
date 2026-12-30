@@ -9,7 +9,7 @@ import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
 import { reportError } from '@/shared/errors/errorHandler.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
-import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
+import { useIsUncovered } from '@/shared/hooks/useIsStillAt/index.ts';
 import {
   giveBackDraft,
   readDraft,
@@ -50,14 +50,14 @@ export interface SmartNote {
  * prescription with a line each — never an Rx saved silently, the Rx gate
  * deciding (`S:35`; AMBER A-F5); nothing → "Nothing recognised yet". The
  * language's words load while the note is typed; if they cannot, "Add" says
- * so with a Retry rather than claim it recognised nothing. Read after the person left the page, its
+ * so with a Retry rather than claim it recognised nothing. Read after the person left the page, or opened a form over it, its
  * medicines stay in the note, and it says so (bug 62). The text is the
  * patient's, kept while another section is open.
  */
 export function useSmartNote(lists: ClinicalLists): SmartNote {
   const { t } = useTranslation(TIMELINE_NS);
   const navigate = useNavigate();
-  const isStillAt = useIsStillAt();
+  const isUncovered = useIsUncovered();
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId, file } = usePatientFileContext();
   const access = useAppAccess();
@@ -102,8 +102,9 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
       return;
     }
     const { medicines } = found;
-    // Left meanwhile: New prescription must not open over another page, so its medicines stay.
-    const keepsMedicines = medicines.length > 0 && !isStillAt();
+    // Left meanwhile, or a form opened over the page: New prescription must not take its place, so
+    // the note keeps its medicines.
+    const keepsMedicines = medicines.length > 0 && !isUncovered();
     // What was typed while the words loaded stays.
     if (readDraft(draftKey) === typed) {
       setNote('');

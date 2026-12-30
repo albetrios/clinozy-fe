@@ -562,6 +562,30 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
       expect(createPrescription).not.toHaveBeenCalled();
     });
 
+    it('leaves a bill opened over the flow meanwhile as it is (bug 62)', async () => {
+      const { user, router, kit } = await openWithKit(['Sulfa drugs']);
+      let answer: (() => void) | undefined;
+      vi.mocked(listRxMedicines).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = () => resolve(world.medicines);
+          }),
+      );
+      await user.click(kit);
+      await waitFor(() => expect(answer).toBeDefined());
+      const next = `${router.state.location.pathname}?visit=open&dialog=invoices%2Fcreate`;
+      await act(() => router.navigate({ href: next }));
+      await act(async () => answer?.());
+      await waitFor(() => expect(notifyMock.warning).toHaveBeenCalled());
+      // "The patient" of the words is the one left, not the one open now.
+      expect(notifyMock.warning).toHaveBeenLastCalledWith(
+        expect.stringContaining('is not saved yet'),
+        { description: 'Priya Shah' },
+      );
+      expect(router.state.location.href).toBe(next);
+      expect(createPrescription).not.toHaveBeenCalled();
+    });
+
     it.each(['the store', 'the file'])(
       'never saves blind when %s cannot be read',
       async (what) => {

@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
 
+import { isFormLeft } from '@/shared/hooks/useIsStillAt/index.ts';
+
 /** What {@link useDrawerSession} hands a record drawer's screen. */
 export interface DrawerSession {
   /** Changes on every opening (and every restart): key the drawer's form on it. */
@@ -33,6 +35,8 @@ export function useDrawerSession(open: boolean, subject = ''): DrawerSession {
     }
   }
   const restart = useCallback(() => {
+    // A late save of a form that has gone: the one open now is another person's work (bug 62).
+    if (isFormLeft()) return;
     setSession((current) => current + 1);
     setFresh(true);
   }, []);

@@ -9,14 +9,15 @@ import { describe, expect, it } from 'vitest';
 
 import { runForForm } from './form-left.ts';
 import { useIsStillAt } from './useIsStillAt.ts';
+import { useIsUncovered } from './useIsUncovered.ts';
 
 const ASHA = '/patients/pat_asha';
 
 /** The question as each render asked it, on a router that renders one page for every path. */
-async function questions(within?: string) {
+async function questions(within?: string, ask = useIsStillAt) {
   const asked: (() => boolean)[] = [];
   function Probe() {
-    asked.push(useIsStillAt(within));
+    asked.push(ask(within));
     return null;
   }
   const router = createRouter({
@@ -62,4 +63,20 @@ describe('useIsStillAt (bug 62)', () => {
     await go('/patients/pat_ashabhai/notes');
     expect(first?.()).toBe(false);
   });
+});
+
+describe('useIsUncovered (bug 62)', () => {
+  it.each(['?dialog=invoices%2Fcreate', '#settings'])(
+    'is over once %s opened over the page, and holds under what was there already',
+    async (over) => {
+      const { asked, go } = await questions(undefined, useIsUncovered);
+      const [first] = asked;
+      expect(first?.()).toBe(true);
+      await go(`${ASHA}/edit?step=clinic`);
+      expect(first?.()).toBe(true);
+      await go(`${ASHA}/edit${over}`);
+      expect(first?.()).toBe(false);
+      expect(asked.at(-1)?.()).toBe(true);
+    },
+  );
 });

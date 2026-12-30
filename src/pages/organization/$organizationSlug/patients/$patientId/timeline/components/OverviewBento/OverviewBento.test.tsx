@@ -721,7 +721,12 @@ describe('OverviewBento (KICKOFF §6.6 Overview, H:769–779)', () => {
 
   describe('a smart note read after the person left (bug 62)', () => {
     /** "Add" pressed while the language's words load; `load` lets them come, or fail. */
-    async function addAndLeave(user: UserEvent, router: BentoRouter, typed: string) {
+    async function addAndLeave(
+      user: UserEvent,
+      router: BentoRouter,
+      typed: string,
+      to = `${FILE}/visits`,
+    ) {
       let answer: () => void = () => undefined;
       const real = vi.mocked(loadSmartNoteReading).getMockImplementation();
       vi.mocked(loadSmartNoteReading).mockImplementationOnce(async (locale) => {
@@ -732,7 +737,7 @@ describe('OverviewBento (KICKOFF §6.6 Overview, H:769–779)', () => {
       });
       const input = await screen.findByTestId('overview-smart-note');
       await user.type(input, `${typed}{Enter}`);
-      await act(() => router.navigate({ href: `${FILE}/visits` }));
+      await act(() => router.navigate({ href: to }));
       await act(async () => answer());
       return input;
     }
@@ -749,6 +754,22 @@ describe('OverviewBento (KICKOFF §6.6 Overview, H:769–779)', () => {
       expect(input).toHaveValue('Flubolt 400');
       expect(path(router)).toBe(`${FILE}/visits`);
     });
+
+    it.each([
+      ['a bill', '?dialog=invoices%2Fcreate'],
+      ['Settings', '#settings'],
+    ])(
+      'does the same when %s was opened over the Overview meanwhile',
+      async (_name, over) => {
+        const { user, router } = await openBento();
+        const page = `${path(router)}${over}`;
+        const input = await addAndLeave(user, router, 'hair fall, flubolt 400', page);
+        await waitFor(() => expect(notifyMock.info).toHaveBeenCalled());
+        expect(router.state.location.href).toBe(page);
+        expect(input).toHaveValue('Flubolt 400');
+        expect(notifyMock.success).toHaveBeenCalledWith('1 item added from your note');
+      },
+    );
 
     it('claims nothing added when the note named medicines alone', async () => {
       const { user, router } = await openBento();
