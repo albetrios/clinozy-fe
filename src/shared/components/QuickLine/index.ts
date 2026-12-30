@@ -12,7 +12,6 @@ export type {
   QuickLineStatus,
 } from './quick-line.types.ts';
 export {
-  nameNumbers,
   QUICK_LINE_MATCH_LIMIT,
   quickLineBrowseMatches,
   quickLineMatches,

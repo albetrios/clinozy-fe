@@ -1,7 +1,9 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { nameNumbers } from './quick-line-match.ts';
+import { numberMarksOf } from '@/lib/number-marks.ts';
+
+import { quickLineMatches, quickLineTypedName } from './quick-line-match.ts';
 import { parseQuickLineTerms, type QuickLineTerm } from './quick-line-terms.ts';
 import { useQuickLineTerms } from './use-quick-line-terms.ts';
 
@@ -11,8 +13,7 @@ const CATALOG = [
   'Admosh UV Sunscreen 60g',
   'Sunscreen SPF 50',
   'Flubolt 400',
-];
-const NUMBERS = nameNumbers(CATALOG);
+].map((label) => ({ label }));
 
 /** The invoice line's terms (`payments.md:140`): no free units. */
 const INVOICE: readonly QuickLineTerm[] = ['qty', 'discount', 'rate'];
@@ -53,7 +54,7 @@ describe('parseQuickLineTerms (H:3861 `__czQlMods`)', () => {
 
   describe('the invoice line (H:3861, `payments.md:140`)', () => {
     const invoice = (text: string, max = 999) =>
-      parseQuickLineTerms(text, { numbers: NUMBERS, terms: INVOICE, max });
+      parseQuickLineTerms(text, { catalog: CATALOG, terms: INVOICE, max });
 
     it('reads the example: "lhr face 1 10%" — one, 10% off', () => {
       expect(invoice('lhr face 1 10%')).toEqual({
@@ -71,7 +72,6 @@ describe('parseQuickLineTerms (H:3861 `__czQlMods`)', () => {
     });
 
     it('keeps a number the catalogue’s names carry in the search, unless it is x-prefixed', () => {
-      expect(NUMBERS.has('50')).toBe(true);
       expect(invoice('spf 50')).toEqual({ words: ['spf', '50'], values: {} });
       expect(invoice('spf 50 x3').values).toEqual({ qty: 3 });
     });
@@ -119,7 +119,10 @@ describe('figures with commas', () => {
     ['peel 1,000 +1,200', { qty: 1000, free: 1200 }],
     ['peel x1,000', { qty: 1000 }],
   ])('%s', (text, values) => {
-    expect(parseQuickLineTerms(text)).toEqual({ words: ['peel'], values });
+    expect(parseQuickLineTerms(text, { catalog: [{ label: 'Peel' }] })).toEqual({
+      words: ['peel'],
+      values,
+    });
   });
 
   it.each(['@1,25', '@1,2,500', '@,250', '@1,250,', '@1,00,000,000', '@'])(
@@ -134,18 +137,138 @@ describe('figures with commas', () => {
 });
 
 describe('a strength with commas in a listed name', () => {
-  const numbers = nameNumbers(['Uprise D3 60,000 IU', 'Flubolt 400', 'Zinc (50)']);
+  const catalog = [
+    { label: 'Uprise D3 60,000 IU' },
+    { label: 'Flubolt 400' },
+    { label: 'Zinc (50)' },
+  ];
 
-  it.each(['60,000', '60000', '400', '50'])('keeps %s in the name', (figure) => {
-    expect(parseQuickLineTerms(`uprise ${figure}`, { numbers })).toEqual({
-      words: ['uprise', figure],
-      values: {},
-    });
-  });
+  it.each(['uprise 60,000', 'uprise 60000', 'flubolt 400', 'zinc 50'])(
+    'keeps %s in the name',
+    (text) => {
+      const { words, values } = parseQuickLineTerms(text, { catalog });
+      expect(words).toEqual(text.split(' '));
+      expect(values).toEqual({});
+      expect(quickLineMatches(catalog, words)).toHaveLength(1);
+    },
+  );
 
   it('still reads it as the quantity when it says so', () => {
-    expect(parseQuickLineTerms('uprise x60,000', { numbers, max: 999 }).values).toEqual({
+    expect(parseQuickLineTerms('uprise x60,000', { catalog, max: 999 }).values).toEqual({
       qty: 999,
     });
+  });
+});
+
+describe('a bare number: part of the name first, else the quantity (bug 52)', () => {
+  const list = [
+    { label: 'Peel package of 4', keywords: 'chemical peels' },
+    { label: 'Nirvana Azelaic 10' },
+    { label: 'Sunscreen SPF 500 ml' },
+    { label: 'Sunscreen SPF 50' },
+    { label: 'Chemical Peel' },
+    { label: 'Norazel' },
+    { label: 'Azithral 500' },
+    { label: 'LHR Full Face · B4G7' },
+  ];
+  /** What the line does with it: the first match, or the name it would add, and the quantity. */
+  const line = (text: string, locale = 'en-IN') => {
+    const { words, values } = parseQuickLineTerms(text, {
+      catalog: list,
+      marks: numberMarksOf(locale),
+    });
+    const [first] = quickLineMatches(list, words);
+    return [first?.label ?? `+ ${quickLineTypedName(list, words)}`, values.qty ?? 1];
+  };
+
+  it.each([
+    ['chemical peel 4', 'Chemical Peel', 4],
+    ['norazel 10', 'Norazel', 10],
+    ['sunscreen 50', 'Sunscreen SPF 50', 1],
+    ['peel package 4', 'Peel package of 4', 1],
+    ['peel package 4 4', 'Peel package of 4', 4],
+    ['sunscreen 50 4', 'Sunscreen SPF 50', 4],
+    ['sunscreen 4 50', 'Sunscreen SPF 50', 4],
+    ['sunscreen 50 x4', 'Sunscreen SPF 50', 4],
+    ['chemical peel x4', 'Chemical Peel', 4],
+    ['azithral 500 10', 'Azithral 500', 10],
+    ['azithral 50', 'Azithral 500', 50],
+    ['lhr face 4', 'LHR Full Face · B4G7', 4],
+    // Letters in order still find an item.
+    ['azthrl 4', 'Azithral 500', 4],
+    ['snscrn 50 2', 'Sunscreen SPF 50', 2],
+  ])('%s → %s × %d', (text, label, qty) => {
+    expect(line(text)).toEqual([label, qty]);
+  });
+
+  it.each([
+    // Three digits are a strength, one or two a count — unless a listed name has that number.
+    ['flubolt 400', '+ Flubolt 400', 1],
+    ['flubolt 400 10', '+ Flubolt 400', 10],
+    ['flubolt 2', '+ Flubolt', 2],
+    ['flubolt 50', '+ Flubolt 50', 1],
+    ['flubolt x400', '+ Flubolt', 400],
+    ['flubolt 20 x3', '+ Flubolt 20', 3],
+  ])('a name the list lacks: %s → %s × %d', (text, label, qty) => {
+    expect(line(text)).toEqual([label, qty]);
+  });
+
+  it('reads the digits and marks of the locale (bugs 59, 61)', () => {
+    expect(line('chemical peel ٤', 'ar-SA')).toEqual(['Chemical Peel', 4]);
+    expect(line('sunscreen ५०', 'hi-IN')).toEqual(['Sunscreen SPF 50', 1]);
+    expect(line('norazel 1.000', 'de-DE')).toEqual(['Norazel', 1000]);
+    expect(line('norazel x१०', 'hi-IN')).toEqual(['Norazel', 10]);
+  });
+});
+
+describe('figures in the marks of the locale', () => {
+  it.each([
+    ['de-DE', 'peel @80,50', { rate: 8050 }],
+    ['de-DE', 'peel @80.50', { rate: 8050 }],
+    ['de-DE', 'peel @1.250,50 12,5%', { rate: 125_050, discountPct: 12.5 }],
+    ['fr-FR', 'peel @1\u202f250,50', { rate: 125_050 }],
+    ['en-IN', 'peel @80.50', { rate: 8050 }],
+    ['ar-SA', 'peel @١٬٢٥٠ +٢ ١٠%', { rate: 125_000, free: 2, discountPct: 10 }],
+  ])('%s %s', (locale, text, values) => {
+    expect(
+      parseQuickLineTerms(text, {
+        catalog: [{ label: 'Peel' }],
+        marks: numberMarksOf(locale),
+      }),
+    ).toEqual({ words: ['peel'], values });
+  });
+
+  it('leaves what is not clear as typed', () => {
+    const marks = numberMarksOf('fr-FR');
+    expect(parseQuickLineTerms('peel @1.250', { marks }).words).toEqual([
+      'peel',
+      '@1.250',
+    ]);
+  });
+});
+
+describe('a rate grouped by an ordinary space', () => {
+  const read = (locale: string, text: string) =>
+    parseQuickLineTerms(text, {
+      catalog: [{ label: 'Peel' }],
+      marks: numberMarksOf(locale),
+    }).values;
+
+  it.each([
+    ['peel @1 250', { rate: 125_000 }],
+    ['peel @₹ 1 250', { rate: 125_000 }],
+    ['peel 3 @1 250,50', { rate: 125_050, qty: 3 }],
+    ['peel @₹1 250 000 x100', { rate: 125_000_000, qty: 100 }],
+    ['peel @१ २५०', { rate: 125_000 }],
+    // No group of three: a quantity still.
+    ['peel @80 10', { rate: 8000, qty: 10 }],
+    ['peel @1 2500', { rate: 100, qty: 2500 }],
+  ])('French %s', (text, values) => {
+    expect(read('fr-FR', text)).toEqual(values);
+  });
+
+  it('leaves English and German lines as they are', () => {
+    for (const locale of ['en-IN', 'de-DE'])
+      expect(read(locale, 'peel @50 100')).toEqual({ rate: 5000, qty: 100 });
   });
 });

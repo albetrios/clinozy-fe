@@ -202,3 +202,15 @@ describe('parseRelativeDate — shorthand from today (feat-write-less)', () => {
     expect(parseRelativeDate('fri ago', TODAY, DAY_FIRST)).toBeNull();
   });
 });
+
+describe('a date typed in other digits (bug 61)', () => {
+  it.each([
+    ['١٢/٩', '2026-09-12'],
+    ['१२ sep', '2026-09-12'],
+    ['۱۲.۰۹.۲۰۲۶', '2026-09-12'],
+    ['١٢\u200f/٩\u200f/٢٠٢٦', '2026-09-12'],
+    ['٣d', '2026-10-06'],
+  ])('%s → %s', (typed, date) => {
+    expect(parseTypedDate(typed, TODAY, DAY_FIRST)).toBe(date);
+  });
+});

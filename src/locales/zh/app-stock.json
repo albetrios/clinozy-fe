@@ -307,7 +307,8 @@
       "enterQuantity": "请输入数量",
       "onlyInStock": "库存仅有 {{quantity}}",
       "saved": "已保存{{type}} · 剩余 {{quantity}}",
-      "notEnoughStock": "库存已不足——有人在此期间用掉了一些。请核对数量后重试。"
+      "notEnoughStock": "库存已不足——有人在此期间用掉了一些。请核对数量后重试。",
+      "stockChanged": "当前库存为 {{quantity}}。请重新盘点，或确认您的盘点数量。"
     },
     "use": {
       "label": "使用 {{name}}",
@@ -391,6 +392,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "未盘点",
       "matches": "一致",
+      "countAgain": "重新盘点",
+      "wasSeen": "盘点时为 {{quantity}}",
+      "still": "仍为 {{quantity}}",
+      "changedSince": "盘点后库存有变动：{{names}}。请重新盘点。",
       "willChange_other": "{{count}} 件物品将变更",
       "nothing": "暂无变更",
       "save": "保存盘点",

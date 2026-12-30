@@ -1,3 +1,5 @@
+import { foldDigits } from '@/lib/number-marks.ts';
+
 import { toAppPhone } from './app-phone.ts';
 
 /**
@@ -13,12 +15,12 @@ export const APP_PHONE_PREFIX = '+91';
 const MOBILE_DIGITS = 10;
 
 /**
- * What a mobile field keeps of typed or pasted text: its digits, at most ten.
+ * What a mobile field keeps of typed or pasted text: its digits — any script's — at most ten.
  * A pasted `+91 98250-44120` (twelve digits from 91) loses the country code and
  * `098250 44120` its trunk zero; an eleventh digit typed on is dropped.
  */
 export function appPhoneDigits(input: string): string {
-  const digits = input.replace(/\D/g, '');
+  const digits = foldDigits(input).replace(/\D/g, '');
   let local = digits;
   if (digits.length === MOBILE_DIGITS + 2 && digits.startsWith('91')) {
     local = digits.slice(2);

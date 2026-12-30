@@ -78,3 +78,19 @@ describe('commas in a strength', () => {
     expect(quickLineMatches(list, ['uprise', word])).toEqual(list);
   });
 });
+
+describe('a number in a search', () => {
+  it('puts the name with that very number first, and never reads its digits in order', () => {
+    const list = [{ label: 'Serum 500 ml' }, { label: 'Serum 50' }];
+    expect(quickLineMatches(list, ['serum', '50'])[0]?.label).toBe('Serum 50');
+    expect(quickLineMatches([{ label: 'Serum 4 x 10 x 0' }], ['400'])).toEqual([]);
+  });
+
+  it('matches whatever digits either side is written in', () => {
+    const list = [{ label: 'كريم ٥٠' }, { label: 'Serum 50' }];
+    expect(quickLineMatches(list, ['50'])).toHaveLength(2);
+    expect(quickLineMatches(list, ['٥٠'])).toHaveLength(2);
+    expect(quickLineTypedName(list, ['serum', '٥٠'])).toBeNull();
+    expect(quickLineBrowseMatches({ label: 'Serum 50' }, ['٥٠'])).toBe(true);
+  });
+});

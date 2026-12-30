@@ -325,7 +325,8 @@
       "enterQuantity": "Informe uma quantidade",
       "onlyInStock": "Apenas {{quantity}} em estoque",
       "saved": "{{type}} salvo · restam {{quantity}}",
-      "notEnoughStock": "Já não há tanto em estoque — alguém usou parte desde então. Confira a quantidade e tente de novo."
+      "notEnoughStock": "Já não há tanto em estoque — alguém usou parte desde então. Confira a quantidade e tente de novo.",
+      "stockChanged": "O estoque agora é {{quantity}}. Conte de novo ou confirme sua contagem."
     },
     "use": {
       "label": "Usar {{name}}",
@@ -411,6 +412,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "Não contado",
       "matches": "Confere",
+      "countAgain": "Contar de novo",
+      "wasSeen": "Havia {{quantity}} quando você contou",
+      "still": "Ainda {{quantity}}",
+      "changedSince": "O estoque mudou desde que você contou {{names}}. Conte de novo.",
       "willChange_one": "{{count}} item vai mudar",
       "willChange_many": "{{count}} de itens vão mudar",
       "willChange_other": "{{count}} itens vão mudar",

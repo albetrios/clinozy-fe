@@ -26,7 +26,7 @@ function useRefusalText() {
   const queryClient = useQueryClient();
   return (error: unknown, words: Readonly<Record<string, string>>) => {
     const reason = apiErrorReason(error);
-    if (reason === 'not_enough_stock') {
+    if (reason === 'not_enough_stock' || reason === 'stock_changed') {
       void queryClient.invalidateQueries({ queryKey: stockQueryKeys.all });
     }
     const key = reason === undefined ? undefined : words[reason];

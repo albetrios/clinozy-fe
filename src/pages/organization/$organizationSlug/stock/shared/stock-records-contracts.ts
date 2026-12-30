@@ -106,17 +106,17 @@ export function stockItemCreateBodyOf(
 }
 
 /**
- * An item edit as its two writes: the item's changed fields (`PATCH
- * /app/stock-items/:id`, null when none changed — never the quantity) and the
- * counted quantity for an Adjust movement (null when In stock did not change).
+ * An item edit as `PATCH /app/stock-items/:id` takes it — null when nothing changed: the changed
+ * fields, and a changed In stock as `counted_quantity` with the stock it was typed against, which
+ * the server writes as an Adjust movement in the same save. All of it is saved, or none.
+ *
+ * @param seen - The stock the person was shown; the record's own unless they were told another since.
  */
 export function stockItemChangeOf(
   record: StockItemRecord,
   input: StockItemInput,
-): {
-  item: ApiBody<'/app/stock-items/{stock_item_id}', 'patch'> | null;
-  counted: number | null;
-} {
+  seen: Pick<StockItemRecord, 'qtyMilli' | 'qtyVersion'> = record,
+): ApiBody<'/app/stock-items/{stock_item_id}', 'patch'> | null {
   const next = itemFieldsOf(input);
   const saved = itemFieldsOf(record);
   const item: ApiBody<'/app/stock-items/{stock_item_id}', 'patch'> = {};
@@ -138,10 +138,12 @@ export function stockItemChangeOf(
   if (next.stock_vendor_id !== saved.stock_vendor_id) {
     item.stock_vendor_id = next.stock_vendor_id;
   }
-  return {
-    item: Object.keys(item).length > 0 ? item : null,
-    counted: isBalance(input.qtyMilli, record) ? null : fromMilli(input.qtyMilli),
-  };
+  const shelf = { qtyMilli: seen.qtyMilli, sizePerUnit: record.sizePerUnit };
+  if (!isBalance(input.qtyMilli, shelf)) {
+    item.counted_quantity = fromMilli(input.qtyMilli);
+    item.expected_quantity_version = seen.qtyVersion;
+  }
+  return Object.keys(item).length > 0 ? item : null;
 }
 
 /**
@@ -199,6 +201,8 @@ export interface StockMovementInput {
   /** What a use was for — only a `used` movement takes one. */
   usedFor: string | null;
   note: string | null;
+  /** Adjust: the item's `qtyVersion` when it was counted — stock that moved since is a `409 stock_changed`. */
+  seenVersion?: number;
 }
 
 /**
@@ -224,7 +228,12 @@ export function stockMovementBodyOf(
     };
   }
   const remark = [usedFor, note].filter(Boolean).join(' · ');
-  return { type: input.type, ...amount, note: remark === '' ? undefined : remark };
+  return {
+    type: input.type,
+    ...amount,
+    expected_quantity_version: input.type === 'adjust' ? input.seenVersion : undefined,
+    note: remark === '' ? undefined : remark,
+  };
 }
 
 /** A revert: the movement (and its item), the confirm's reason and its note. */
@@ -326,9 +335,17 @@ export function stockPurchaseChangeOf(
 
 // ── Stock check ──
 
-/** A Stock check's counts — only the items whose count differs (≤ 500 lines, each once). */
+/** One counted item: how much is there, and the stock on the screen when it was typed. */
+interface StockCountLine {
+  itemId: string;
+  countedMilli: number;
+  /** The item's `qtyVersion` when it was typed; stock that moved since is a `409 stock_changed`. */
+  seenVersion: number;
+}
+
+/** A Stock check's counts (≤ 500 lines, each item once). */
 export interface StockCountInput {
-  lines: { itemId: string; countedMilli: number }[];
+  lines: StockCountLine[];
 }
 
 /** A Stock check as `POST /app/stock-counts` takes it. */
@@ -338,5 +355,6 @@ export const stockCountBodyOf = (
   lines: input.lines.map((line) => ({
     stock_item_id: line.itemId,
     counted_quantity: fromMilli(line.countedMilli),
+    expected_quantity_version: line.seenVersion,
   })),
 });

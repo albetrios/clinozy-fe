@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { ApiBody, ApiData } from '@/core/http/api.ts';
 import { wireSchema } from '@/core/http/wire-schema.ts';
+import { foldDigits } from '@/lib/number-marks.ts';
 import { paiseOfRupees } from '@/lib/number-text.ts';
 
 import type { CreatedFilter } from './app-list-filters.ts';
@@ -80,11 +81,11 @@ const TYPED_EXPIRY = {
 
 /**
  * A typed or pasted expiry month as the screens show it: "06/2028", "6/28", "062028" and "2028-06"
- * are all "06/28". `null` for anything that is not a month of 2000–2099 — a year is never cut to
+ * are all "06/28", in any script's digits. `null` for anything that is not a month of 2000–2099 — a year is never cut to
  * fit (bug 87).
  */
 export function readExpiryMonth(typed: string): string | null {
-  const text = typed.trim().replace(/\s+/g, ' ');
+  const text = foldDigits(typed).trim().replace(/\s+/g, ' ');
   const yearFirst = TYPED_EXPIRY.yearFirst.exec(text);
   const monthFirst = TYPED_EXPIRY.monthFirst.exec(text) ?? TYPED_EXPIRY.digits.exec(text);
   const month = yearFirst?.[2] ?? monthFirst?.[1];

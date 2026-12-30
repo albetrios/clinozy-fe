@@ -61,6 +61,11 @@ export interface StockUpdateVars<TRecord, TInput> {
   input: TInput;
 }
 
+/** An item save: also the stock the person was last told, once it is no longer the record's. */
+export type StockItemUpdateVars = StockUpdateVars<StockItemRecord, StockItemInput> & {
+  seen?: Pick<StockItemRecord, 'qtyMilli' | 'qtyVersion'>;
+};
+
 /** A record delete: the record and the reason confirm's choice. */
 export type StockDeleteVars = StockDeleteRequest;
 
@@ -138,17 +143,11 @@ export function useCreateStockItem(
   });
 }
 
-/** Save an item — its changed fields, then a changed In stock as an Adjust movement. */
+/** Save an item — its changed fields and a changed In stock (an Adjust movement), in one write. */
 export function useUpdateStockItem(
-  options: CrudMutationOptions<
-    StockItemRecord,
-    StockUpdateVars<StockItemRecord, StockItemInput>
-  > = {},
+  options: CrudMutationOptions<StockItemRecord, StockItemUpdateVars> = {},
 ) {
-  return useAppMutation<
-    StockItemRecord,
-    StockUpdateVars<StockItemRecord, StockItemInput>
-  >({
+  return useAppMutation<StockItemRecord, StockItemUpdateVars>({
     mutationFn: (vars, action) => updateStockItem({ ...vars, ...action }),
     invalidateKeys: [...ROOM_KEYS],
     ...options,

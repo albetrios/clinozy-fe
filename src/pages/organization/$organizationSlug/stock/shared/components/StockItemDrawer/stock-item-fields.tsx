@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Controller, type UseFormReturn, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -181,7 +182,14 @@ export function ItemQuantityField({
   idPrefix,
   testId,
   name,
-}: ItemFieldProps & { name: 'inStock' | 'usage' }) {
+  onTyped,
+  children,
+}: ItemFieldProps & {
+  name: 'inStock' | 'usage';
+  onTyped?: () => void;
+  /** Under the box. */
+  children?: ReactNode;
+}) {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
   const words = useStockWords();
   const ids = useDrawerFieldIds(form, idPrefix)(name);
@@ -200,7 +208,10 @@ export function ItemQuantityField({
           <DrawerNumberInput
             {...ids.control}
             value={control.value}
-            onValueChange={control.onChange}
+            onValueChange={(text) => {
+              control.onChange(text);
+              onTyped?.();
+            }}
             onBlur={control.onBlur}
             suffix={unit}
             decimals={3}
@@ -209,6 +220,7 @@ export function ItemQuantityField({
           />
         )}
       />
+      {children}
     </DrawerField>
   );
 }

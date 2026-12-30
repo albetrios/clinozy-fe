@@ -1,6 +1,7 @@
 import { type ComponentProps, useState } from 'react';
 
 import { cn } from '@/lib/utils.ts';
+import { takeTypedDigits } from '@/shared/app/typed-digits.ts';
 import { Input } from '@/shared/components/ui/input.tsx';
 import { Textarea } from '@/shared/components/ui/textarea.tsx';
 import { useVoiceField, VoiceField } from '@/shared/components/VoiceField/index.ts';
@@ -57,7 +58,8 @@ function DictatedDrawerInput({
  * name capitalised as it is typed — not a phone, an email or a number (pass
  * the matching `type` or `inputMode`), nor a value starting with "@". Takes
  * `react-hook-form`'s `register()` like the input it wraps. A prose line takes
- * speech too (`dictation`, feat-write-less-2026-10-14-oixr D18).
+ * speech too (`dictation`, feat-write-less-2026-10-14-oixr D18). A digits-only one
+ * (`inputMode="numeric"`: an age, a PIN) holds any script's digits as 0–9.
  */
 export function DrawerInput({
   capitalize = true,
@@ -69,6 +71,7 @@ export function DrawerInput({
   ...props
 }: DrawerInputProps) {
   const handleChange: DrawerInputProps['onChange'] = (event) => {
+    if (props.inputMode === 'numeric') takeTypedDigits(event.currentTarget);
     if (capitalize) autoCapitalizeFirstLetter(event.currentTarget);
     onChange?.(event);
   };

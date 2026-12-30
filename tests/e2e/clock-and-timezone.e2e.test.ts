@@ -75,5 +75,5 @@ test('an exported payment carries the time the page shows', async ({ page }) => 
     byTestId(page, 'payments-table-bulk-export').click(),
   ]);
   const csv = await readFile(await download.path(), 'utf8');
-  expect(csv).toContain(` ${shown}:`);
+  expect(csv).toContain(` ${shown},`);
 });

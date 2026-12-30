@@ -2,7 +2,6 @@ import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import {
-  nameNumbers,
   quickLineBrowseMatches,
   quickLineCount,
   type QuickLineItem,
@@ -86,7 +85,7 @@ export function usePurchaseQuickLine({
     data: item,
   }));
   const parse = useQuickLineTerms({
-    numbers: nameNumbers(entries.map((entry) => entry.label)),
+    catalog: entries,
     terms: PURCHASE_LINE_TERMS,
     max: ITEMS_QTY_MAX,
   });

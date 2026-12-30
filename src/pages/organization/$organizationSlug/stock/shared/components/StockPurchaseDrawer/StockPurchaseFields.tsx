@@ -83,6 +83,7 @@ export function BillFields({
   readOnly,
   openChild,
   testId,
+  saved,
 }: PurchaseFieldsProps) {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
   const field = useDrawerFieldIds(form, idPrefix);
@@ -112,6 +113,7 @@ export function BillFields({
               openChild={openChild}
               invalid={Boolean(vendor.error)}
               disabled={readOnly}
+              saved={saved?.vendor}
               testId={`${testId}-vendor`}
             />
           )}
@@ -155,6 +157,12 @@ export function BillFields({
   );
 }
 
+/** A saved line's item as the bill names it — a deleted one is in no list any more (bug 54). */
+function savedItemOf(saved: PurchaseFieldsProps['saved'], itemId: string | null) {
+  const line = saved?.lines.find((entry) => entry.itemId === itemId);
+  return line ? { id: line.itemId, name: line.itemName } : null;
+}
+
 /**
  * The rows: Item · Qty · Rate* · Amount (`clinic-stock.md:149`; H:5276) — a
  * saved line's amount the server's, a new one's quantity × rate as typed.
@@ -162,6 +170,7 @@ export function BillFields({
 function useLineColumns({
   form,
   openChild,
+  saved,
 }: PurchaseFieldsProps): ItemsColumn<StockPurchaseFormValues, 'lines'>[] {
   const { t } = useTranslation(STOCK_DRAWERS_NS);
   const vendorId = useWatch({ control: form.control, name: 'vendorId' });
@@ -182,6 +191,7 @@ function useLineColumns({
               openChild={openChild}
               vendorId={vendorId}
               disabled={!row.editable}
+              saved={savedItemOf(saved, control.value)}
               testId={row.testId}
             />
           )}

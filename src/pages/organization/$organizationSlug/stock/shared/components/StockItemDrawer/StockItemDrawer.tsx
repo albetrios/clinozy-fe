@@ -41,6 +41,7 @@ import {
   StockDeleteConfirm,
   useStockDeleteBlockText,
 } from '../StockDeleteConfirm/index.ts';
+import { StockStillCounted } from '../StockStillCounted/index.ts';
 import {
   ItemCategoryField,
   ItemContentsField,
@@ -96,7 +97,13 @@ const stepOfField = (field: string) => {
 
 /** The step cards: Item → Levels → Supplier (`clinic-stock.md:229`). */
 function useSteps(
-  body: ItemFieldProps & { openChild?: OpenStockChild },
+  body: ItemFieldProps & {
+    openChild?: OpenStockChild;
+    /** In stock was typed or confirmed. */
+    countNow: () => void;
+    /** The stock moved since In stock was typed. */
+    told?: { now: StockItemRow; seenMilli: number };
+  },
   values: StockItemFormValues,
   readOnly: boolean,
 ): DrawerStep[] {
@@ -159,7 +166,25 @@ function useSteps(
         <DrawerStepBody readOnly={readOnly}>
           {/* Four thirds (H:5271): In stock, Usage and Minimum, then Maximum alone at half. */}
           <DrawerFieldGrid>
-            <ItemQuantityField {...body} name="inStock" span="third" />
+            <ItemQuantityField
+              {...body}
+              name="inStock"
+              span="third"
+              onTyped={body.countNow}
+            >
+              {body.told ? (
+                <StockStillCounted
+                  item={body.told.now}
+                  seenMilli={body.told.seenMilli}
+                  counted={inStock || words.units({ unit: values.unit }, 0)}
+                  onConfirm={() => {
+                    body.countNow();
+                    document.getElementById(`${body.idPrefix}-inStock`)?.focus();
+                  }}
+                  testId={`${body.testId}-still`}
+                />
+              ) : null}
+            </ItemQuantityField>
             <ItemQuantityField {...body} name="usage" span="third" />
             <ItemLevelField {...body} name="minQty" span="third" />
             <ItemLevelField {...body} name="maxQty" span="third" />
@@ -195,6 +220,64 @@ function useItemDelete(record: StockItemRecord | null, ask: () => void) {
   };
 }
 
+/** The save of the drawer: a new item, or the changes of one with its count. */
+function useItemSave({
+  form,
+  record,
+  reload,
+  conflict: { onConflict, told, uncounted, forgetTold },
+  onField,
+  onClose,
+}: {
+  form: UseFormReturn<StockItemFormValues>;
+  record: StockItemRow | null;
+  reload: () => Promise<unknown>;
+  conflict: ReturnType<typeof useItemConflict>;
+  onField: (field: Parameters<typeof stepOfField>[0]) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation(STOCK_DRAWERS_NS);
+  const create = useCreateStockItem({
+    oneRecord: true,
+    notifyOnError: false,
+    successMessage: t(K.saved),
+  });
+  const update = useUpdateStockItem({ notifyOnError: false, successMessage: t(K.saved) });
+  return useDrawerSave<StockItemFormValues, StockItemRecord>({
+    form,
+    serverFields: ITEM_SERVER_FIELDS,
+    onConflict,
+    onStale: record
+      ? () => {
+          forgetTold();
+          void reload();
+        }
+      : undefined,
+    fieldOrder: [
+      'name',
+      'category',
+      'unit',
+      'contents',
+      'measure',
+      'inStock',
+      'usage',
+      'minQty',
+      'maxQty',
+      'vendorId',
+    ],
+    check: () => (uncounted ? { fields: ['inStock'], message: uncounted } : null),
+    toastId: 'stock-item-save-failed',
+    onField,
+    write: () => {
+      const input = itemInputOf(form.getValues());
+      return record
+        ? update.mutateAsync({ record, input, seen: told?.now })
+        : create.mutateAsync(input);
+    },
+    onDone: onClose,
+  });
+}
+
 /** One opening of the drawer: the form, its steps and its save. */
 function ItemSession({
   open,
@@ -226,41 +309,25 @@ function ItemSession({
   const [openStep, setOpenStep] = useState<string>('item');
   const [deleting, setDeleting] = useState(false);
   const askDelete = useItemDelete(record, () => setDeleting(true));
-  const onConflict = useItemConflict(form, () => setOpenStep('item'));
+  const conflict = useItemConflict(form, record, (field) =>
+    setOpenStep(stepOfField(field)),
+  );
+  const { told, countNow, uncounted } = conflict;
 
-  const create = useCreateStockItem({
-    oneRecord: true,
-    notifyOnError: false,
-    successMessage: t(K.saved),
-  });
-  const update = useUpdateStockItem({ notifyOnError: false, successMessage: t(K.saved) });
-  const { saveState, save } = useDrawerSave<StockItemFormValues, StockItemRecord>({
+  const { saveState, save } = useItemSave({
     form,
-    serverFields: ITEM_SERVER_FIELDS,
-    onConflict,
-    onStale: record ? () => void reload() : undefined,
-    fieldOrder: [
-      'name',
-      'category',
-      'unit',
-      'contents',
-      'measure',
-      'inStock',
-      'usage',
-      'minQty',
-      'maxQty',
-      'vendorId',
-    ],
-    toastId: 'stock-item-save-failed',
+    record,
+    reload,
+    conflict,
     onField: (field) => setOpenStep(stepOfField(field)),
-    write: () => {
-      const input = itemInputOf(form.getValues());
-      return record ? update.mutateAsync({ record, input }) : create.mutateAsync(input);
-    },
-    onDone: () => onClose(),
+    onClose,
   });
 
-  const steps = useSteps({ form, idPrefix, testId, openChild }, values, readOnly);
+  const steps = useSteps(
+    { form, idPrefix, testId, openChild, countNow, told: uncounted ? told : undefined },
+    values,
+    readOnly,
+  );
   const category = words.category(values.category);
 
   return (
@@ -318,8 +385,8 @@ function ItemSession({
  * vendor" stacked). The header carries "#167" and the category pill. On
  * clinozy-be: New item posts the item with In stock as its opening quantity
  * (`POST /app/stock-items`); Edit patches what changed with the read's
- * `updated_at`, then a changed In stock is an Adjust movement — the item's
- * quantity moves only with movements. A name another item has goes on Name; a
+ * `updated_at` in one save, a changed In stock as a count against the stock the person saw — the
+ * server writes it as an Adjust movement, and asks for a look when that stock moved since. A name another item has goes on Name; a
  * save over someone else's offers "Reload". "Item saved"; editing adds the red
  * Delete (Stock Delete) — at zero "Soframycin 30 gm deleted" + Undo, with
  * stock "adjust it to 0 first".

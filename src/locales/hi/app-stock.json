@@ -316,7 +316,8 @@
       "enterQuantity": "मात्रा दर्ज करें",
       "onlyInStock": "स्टॉक में सिर्फ़ {{quantity}}",
       "saved": "{{type}} सेव हुआ · {{quantity}} बचा",
-      "notEnoughStock": "स्टॉक में अब इतना नहीं है — इस बीच किसी ने कुछ इस्तेमाल किया है। गिनती जाँचें और फिर कोशिश करें।"
+      "notEnoughStock": "स्टॉक में अब इतना नहीं है — इस बीच किसी ने कुछ इस्तेमाल किया है। गिनती जाँचें और फिर कोशिश करें।",
+      "stockChanged": "स्टॉक अब {{quantity}} है। फिर से गिनें, या अपनी गिनती की पुष्टि करें।"
     },
     "use": {
       "label": "{{name}} उपयोग करें",
@@ -401,6 +402,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "नहीं गिना",
       "matches": "मेल खाता है",
+      "countAgain": "फिर से गिनें",
+      "wasSeen": "गिनते समय {{quantity}} था",
+      "still": "अब भी {{quantity}}",
+      "changedSince": "आपके गिनने के बाद स्टॉक बदल गया: {{names}}। फिर से गिनें।",
       "willChange_one": "{{count}} आइटम बदलेगा",
       "willChange_other": "{{count}} आइटम बदलेंगे",
       "nothing": "अभी कुछ नहीं बदलेगा",

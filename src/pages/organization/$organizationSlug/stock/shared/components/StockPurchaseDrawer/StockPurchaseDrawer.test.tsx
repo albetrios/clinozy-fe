@@ -476,6 +476,29 @@ describe('StockPurchaseDrawer (clinic-stock.md:142–157, 247–259)', () => {
     await waitFor(() => expect(screen.getAllByTestId(`${D}-lines-row`)).toHaveLength(2));
   });
 
+  it('names the supplier and the items of a bill when they were deleted since (bug 54)', async () => {
+    const user = setup();
+    const [line] = stockPurchaseRow().lines;
+    const purchase = stockPurchaseRow({
+      vendorId: 'svnd_gone',
+      vendorName: 'Shree Surgicals',
+      vendor: { id: 'svnd_gone', name: 'Shree Surgicals', phone: null },
+      lines: [{ ...line!, itemId: 'sitm_gone', itemName: 'Eye pads' }],
+    });
+    renderStockDrawer(
+      <StockPurchaseDrawer mode="edit" purchase={purchase} open onClose={vi.fn()} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    expect(badges(drawer)).toHaveTextContent('Shree Surgicals');
+    expect(within(drawer).getByTestId(`${D}-vendor`)).toHaveTextContent(
+      'Shree Surgicals',
+    );
+    await user.click(within(drawer).getByTestId(`${D}-step-items-trigger`));
+    expect(await within(drawer).findByTestId(`${D}-lines-item`)).toHaveTextContent(
+      'Eye pads',
+    );
+  });
+
   it('edits a purchase: its lines as received, Paid the server’s; saves the bill’s details with its read', async () => {
     const user = setup();
     const onClose = vi.fn();

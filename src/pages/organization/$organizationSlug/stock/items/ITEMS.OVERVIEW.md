@@ -17,7 +17,8 @@ check" shows with `stock_item:update`, "+ New item" with `stock_item:create`.
 
 The search (the name or `#167`), filters and sort live in the URL (`../stock.search.ts`); the list read
 follows them — a sort keeps the rows until the new page arrives, a search or "Apply filter" shows the
-skeleton. A read that fails with nothing to show says why in the table's place, with "Try again" (no button when
+skeleton. The first page is read again every minute, so a colleague's use or receipt shows without a reload.
+A read that fails with nothing to show says why in the table's place, with "Try again" (no button when
 the member's role does not open it); rows on screen stay, under a toast with "Retry".
 
 ## Dialog routes

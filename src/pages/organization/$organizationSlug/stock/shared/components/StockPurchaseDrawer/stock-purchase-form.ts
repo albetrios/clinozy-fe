@@ -132,6 +132,26 @@ export function reorderLines(items: readonly StockItemRow[]): PurchaseLineValues
   return items.filter((item) => item.level !== 'ok').map((item) => lineFor(item));
 }
 
+/**
+ * "Reorder low items" on a bill already begun: the typed rows stay as they are, the low items not
+ * on the bill yet come below them (bug 55).
+ *
+ * @returns The bill's rows, at most {@link PURCHASE_LINES_MAX}, and whether every low item fitted.
+ */
+export function withReorderLines(
+  lines: readonly PurchaseLineValues[],
+  items: readonly StockItemRow[],
+): { lines: PurchaseLineValues[]; allFit: boolean } {
+  const blank = emptyLine();
+  const typed = lines.filter(
+    (line) => !isBlankLine(line) || line.rate !== blank.rate || line.qty !== blank.qty,
+  );
+  const billed = new Set(typed.map((line) => line.itemId));
+  const low = reorderLines(items).filter((line) => !billed.has(line.itemId));
+  const room = Math.max(0, PURCHASE_LINES_MAX - typed.length);
+  return { lines: [...typed, ...low.slice(0, room)], allFit: low.length <= room };
+}
+
 /** A new purchase: today's bill, nothing in it yet, paid in cash (`clinic-stock.md:148`). */
 export function newPurchaseForm(
   lines: PurchaseLineValues[] = [],

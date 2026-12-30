@@ -1,3 +1,4 @@
+import { foldDigits } from '@/lib/number-marks.ts';
 import type { BodyPart, RxMeal, RxTiming } from '@/shared/api/app/app-schema.ts';
 import type { MedicineForm } from '@/shared/api/app/medicines-contracts.ts';
 import type { RxCatalogMedicine } from '@/shared/api/app/prescriptions-contracts.ts';
@@ -121,9 +122,9 @@ function readPart(part: string, values: RxLineValues, named: boolean): boolean {
   );
 }
 
-/** "x 8", "3 days", "2 weeks" as their short forms, so a spaced one is not read as part of the name. */
+/** "x 8", "3 days", "2 weeks" as their short forms, in 0–9 digits, so a spaced one is not read as part of the name. */
 function joinShorthand(text: string): string {
-  return text
+  return foldDigits(text)
     .toLowerCase()
     .replace(/\bx\s+(\d+)(?=\s|$)/g, 'x$1')
     .replace(/\b(\d+)\s*days?(?=\s|$)/g, '$1d')
@@ -196,7 +197,9 @@ export function matchRxMedicines(
   const numbers = words.filter((word) => NUMBER.test(word));
   const ofStrength = catalog.filter((medicine) => {
     const own: readonly string[] =
-      `${medicine.name} ${medicine.composition ?? ''}`.match(/\d+(?:\.\d+)?/g) ?? [];
+      foldDigits(`${medicine.name} ${medicine.composition ?? ''}`).match(
+        /\d+(?:\.\d+)?/g,
+      ) ?? [];
     return numbers.every((number) => own.includes(number));
   });
   return quickLineMatches(ofStrength.map(searchable), words).map(

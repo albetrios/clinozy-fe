@@ -631,6 +631,15 @@ describe('PurchaseOrderDrawer (medical.md:254–267)', () => {
   };
 
   // fix-medicine-stock-returns, bug 7: ₹118 with GST read as ₹118 + 18 % once GST went on top.
+  it('orders fifty when only another medicine’s name has a 50 (bug 52)', async () => {
+    const user = setup();
+    const { drawer, line } = await openItems(user);
+    await user.type(line, 'azel 50{Enter}');
+    expect(within(drawer).getAllByTestId(`${D}-lines-qty`)[0]).toHaveValue('50');
+    await user.type(line, 'arganlif 50 4{Enter}');
+    expect(within(drawer).getAllByTestId(`${D}-lines-qty`)[1]).toHaveValue('4');
+  });
+
   it('keeps a filled-in rate’s cost when "Rates include GST" moves, a typed one as typed', async () => {
     const user = setup();
     const { line, gstSwitch, rates, totals, summary } = await openItems(user);

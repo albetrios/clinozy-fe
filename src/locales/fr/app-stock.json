@@ -325,7 +325,8 @@
       "enterQuantity": "Saisissez une quantité",
       "onlyInStock": "Seulement {{quantity}} en stock",
       "saved": "{{type}} enregistré · reste {{quantity}}",
-      "notEnoughStock": "Il n’y en a plus autant en stock — quelqu’un en a utilisé entre-temps. Vérifiez la quantité et réessayez."
+      "notEnoughStock": "Il n’y en a plus autant en stock — quelqu’un en a utilisé entre-temps. Vérifiez la quantité et réessayez.",
+      "stockChanged": "Le stock est maintenant de {{quantity}}. Recomptez, ou confirmez votre comptage."
     },
     "use": {
       "label": "Utiliser {{name}}",
@@ -411,6 +412,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "Non compté",
       "matches": "Conforme",
+      "countAgain": "À recompter",
+      "wasSeen": "Il y avait {{quantity}} au moment du comptage",
+      "still": "Toujours {{quantity}}",
+      "changedSince": "Le stock a changé depuis votre comptage : {{names}}. Recomptez.",
       "willChange_one": "{{count}} article va changer",
       "willChange_many": "{{count}} d’articles vont changer",
       "willChange_other": "{{count}} articles vont changer",

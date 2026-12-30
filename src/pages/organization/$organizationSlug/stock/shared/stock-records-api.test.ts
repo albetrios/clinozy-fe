@@ -228,7 +228,7 @@ describe('items', () => {
     expect(api.patch).toHaveBeenCalledWith('/app/stock-items/{stock_item_id}', {
       params: { stock_item_id: TEST_STOCK_ITEM_ID },
       body: { min_quantity: 2, expected_updated_at: record.updatedAt },
-      idempotencyKey: `${KEY}:a`,
+      idempotencyKey: KEY,
     });
     expect(api.post).not.toHaveBeenCalled();
     expect(saved.minQty).toBe(2);
@@ -247,25 +247,42 @@ describe('items', () => {
     });
   });
 
-  it('turns a changed In stock into an Adjust to the count, then reads the item again', async () => {
-    vi.mocked(api.post).mockResolvedValue({
-      data: stockMovementWire({ type: 'adjust', quantity_change: -1, quantity_after: 2 }),
-    });
-    vi.mocked(api.get).mockResolvedValue({
+  it('sends a changed In stock with the item, against the stock seen — one write (bug 51)', async () => {
+    vi.mocked(api.patch).mockResolvedValue({
       data: stockItemWire({ quantity: 2, stock_level: 'ok' }),
     });
+    const record = stockItemRow();
     const saved = await updateStockItem({
-      record: stockItemRow(),
-      input: soframycin({ qtyMilli: 2000 }),
+      record,
+      input: soframycin({ qtyMilli: 2000, minQty: 2 }),
       idempotencyKey: KEY,
     });
-    expect(api.patch).not.toHaveBeenCalled();
-    expect(api.post).toHaveBeenCalledWith('/app/stock-items/{stock_item_id}/movements', {
-      params: { stock_item_id: TEST_STOCK_ITEM_ID },
-      body: { type: 'adjust', quantity: 2 },
-      idempotencyKey: `${KEY}:b`,
-    });
+    expect(api.patch).toHaveBeenCalledExactlyOnceWith(
+      '/app/stock-items/{stock_item_id}',
+      {
+        params: { stock_item_id: TEST_STOCK_ITEM_ID },
+        body: {
+          min_quantity: 2,
+          counted_quantity: 2,
+          expected_quantity_version: 7,
+          expected_updated_at: record.updatedAt,
+        },
+        idempotencyKey: KEY,
+      },
+    );
+    expect(api.post).not.toHaveBeenCalled();
     expect(saved.qtyMilli).toBe(2000);
+
+    // Told the stock is 2.5 now, the person counts 3 all the same: a change from 2.5
+    await updateStockItem({
+      record,
+      input: soframycin(),
+      seen: { qtyMilli: 2500, qtyVersion: 8 },
+      idempotencyKey: KEY,
+    });
+    expect(vi.mocked(api.patch).mock.lastCall?.[1]).toMatchObject({
+      body: { counted_quantity: 3, expected_quantity_version: 8 },
+    });
   });
 
   it('writes nothing for an untouched item', async () => {
@@ -533,12 +550,22 @@ describe('saveStockCount', () => {
     });
     expect(
       await saveStockCount({
-        input: { lines: [{ itemId: TEST_STOCK_ITEM_ID, countedMilli: 4500 }] },
+        input: {
+          lines: [{ itemId: TEST_STOCK_ITEM_ID, countedMilli: 4500, seenVersion: 4 }],
+        },
         idempotencyKey: KEY,
       }),
     ).toEqual({ id: 'scnt_f5qiucn7bbhh7cv62hpbm', changed: 1 });
     expect(api.post).toHaveBeenCalledWith('/app/stock-counts', {
-      body: { lines: [{ stock_item_id: TEST_STOCK_ITEM_ID, counted_quantity: 4.5 }] },
+      body: {
+        lines: [
+          {
+            stock_item_id: TEST_STOCK_ITEM_ID,
+            counted_quantity: 4.5,
+            expected_quantity_version: 4,
+          },
+        ],
+      },
       idempotencyKey: KEY,
     });
   });

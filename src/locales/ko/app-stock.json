@@ -307,7 +307,8 @@
       "enterQuantity": "수량을 입력하세요",
       "onlyInStock": "재고는 {{quantity}}뿐입니다",
       "saved": "{{type}} 저장됨 · {{quantity}} 남음",
-      "notEnoughStock": "재고가 더 이상 그만큼 없습니다. 그사이 누군가 사용했습니다. 수량을 확인하고 다시 시도하세요."
+      "notEnoughStock": "재고가 더 이상 그만큼 없습니다. 그사이 누군가 사용했습니다. 수량을 확인하고 다시 시도하세요.",
+      "stockChanged": "현재 재고는 {{quantity}}입니다. 다시 세거나 센 수량을 확인해 주세요."
     },
     "use": {
       "label": "{{name}} 사용",
@@ -391,6 +392,10 @@
       "measured": "= {{quantity}}",
       "notCounted": "미확인",
       "matches": "일치",
+      "countAgain": "다시 세기",
+      "wasSeen": "셀 때는 {{quantity}}였습니다",
+      "still": "그대로 {{quantity}}",
+      "changedSince": "센 뒤에 재고가 바뀌었습니다: {{names}}. 다시 세어 주세요.",
       "willChange_other": "품목 {{count}}개가 변경됩니다",
       "nothing": "아직 변경 사항이 없습니다",
       "save": "실사 저장",

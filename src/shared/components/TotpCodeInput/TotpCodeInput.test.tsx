@@ -40,3 +40,28 @@ describe('TotpCodeInput', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('TotpCodeInput — other digits (bug 61)', () => {
+  it.each(['١٢٣٤٥٦', '۱۲۳۴۵۶', '१२३४५६'])('takes %s as 123456', async (typed) => {
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(<ControlledTotp onComplete={onComplete} />);
+    await user.type(screen.getByTestId('totp-input'), typed);
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith('123456'));
+    expect(screen.getByTestId('totp-input')).toHaveValue('123456');
+  });
+});
+
+it('overtypes the middle of a code where the caret is, in any digits', async () => {
+  const typeOver = async (typed: string) => {
+    const user = userEvent.setup();
+    const { unmount } = render(<ControlledTotp />);
+    const input = screen.getByTestId<HTMLInputElement>('totp-input');
+    await user.type(input, '12345');
+    await user.type(input, typed, { initialSelectionStart: 1, initialSelectionEnd: 2 });
+    const { value } = input;
+    unmount();
+    return value;
+  };
+  expect(await typeOver('٨٩')).toBe(await typeOver('89'));
+});

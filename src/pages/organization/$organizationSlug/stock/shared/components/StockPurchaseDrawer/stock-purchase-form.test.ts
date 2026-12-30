@@ -22,6 +22,7 @@ import {
   purchaseServerFields,
   reorderLines,
   type StockPurchaseFormValues,
+  withReorderLines,
 } from './stock-purchase-form.ts';
 
 /** Ten gauze at ₹250, gloves with no rate yet, and a blank row. */
@@ -91,6 +92,31 @@ describe('the purchase form (clinic-stock.md:142–157)', () => {
       { itemId: 'low', qty: 3, rate: 0, amount: null },
       { itemId: 'out', qty: 6, rate: 0, amount: null },
     ]);
+  });
+
+  it('adds the low items below the typed rows, none twice, up to 50 rows (bug 55)', () => {
+    const items = [
+      { id: 'gauze', level: 'low', qtyMilli: 1000, maxQty: 4 },
+      { id: 'out', level: 'out', qtyMilli: 0, maxQty: 6 },
+    ] as StockItemRow[];
+    const [gauze, gloves] = LINES;
+    const out = { itemId: 'out', qty: 6, rate: 0, amount: null };
+    const once = withReorderLines([gauze!, emptyLine(), gloves!], items);
+    expect(once).toEqual({ lines: [gauze, gloves, out], allFit: true });
+    // Tapped twice: nothing more to add
+    expect(withReorderLines(once.lines, items)).toEqual(once);
+    expect(withReorderLines([], items).lines).toEqual(reorderLines(items));
+    // A quantity typed before its item is picked is a typed row too
+    const typed = { ...emptyLine(), qty: 7 };
+    expect(withReorderLines([typed], items).lines[0]).toEqual(typed);
+
+    const full = Array.from({ length: PURCHASE_LINES_MAX }, (_line, index) => ({
+      itemId: `item-${index}`,
+      qty: 1,
+      rate: 100,
+      amount: null,
+    }));
+    expect(withReorderLines(full, items)).toEqual({ lines: full, allFit: false });
   });
 
   it('sends the picked lines ×1000 at their rates in rupees; an empty bill follows the lines', () => {

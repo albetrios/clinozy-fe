@@ -5,7 +5,9 @@
  * Pure; the grammar that pulls numbers out of a line is the host's.
  */
 
-import { digitsOf } from './quick-line-terms.ts';
+import { foldDigits, type NumberMarks } from '@/lib/number-marks.ts';
+
+import { digitsOf } from './quick-line-figures.ts';
 
 /** What the search reads of an entry: its label and the extra words it answers to. */
 export interface QuickLineSearchable {
@@ -20,17 +22,20 @@ export const QUICK_LINE_MATCH_LIMIT = 8;
 /** The separators the label and keywords split into words on (H:3791). */
 const WORD_BREAKS = /[\s\-·/,()]+/;
 
+/** A name or a typed word as it is compared: lower case, every script's digits as 0–9. */
+const comparable = (text: string) => foldDigits(text).toLowerCase();
+
+/** A bare number, grouped or not. */
+const NUMBER = /^\d[\d.,]*$/;
+
 /**
- * The numbers the catalogue's names carry ("Flubolt 400", "Vitamin D3 60,000"),
- * commas dropped: a bare one of those in a line is part of a name, not a
- * quantity (H:3861 `nums`).
+ * The numbers a name carries ("Flubolt 400", "Vitamin D3 60,000"), their groups joined: names are
+ * written the English way whoever types, or in the person's own marks (H:3861 `nums`).
  */
-export function nameNumbers(labels: readonly string[]): Set<string> {
-  return new Set(
-    labels
-      .flatMap((label) => label.toLowerCase().split(/[\s\-·/()]+/))
-      .flatMap((word) => digitsOf(word) ?? []),
-  );
+export function nameNumbers(label: string, marks?: NumberMarks): string[] {
+  return comparable(label)
+    .split(/[\s\-·/()]+/)
+    .flatMap((word) => digitsOf(word) ?? digitsOf(word, marks) ?? []);
 }
 
 /** Whether `term` reads in order inside `text` (H:3791 `subq`): "flbt" in "flubolt400". */
@@ -45,21 +50,41 @@ function inOrder(term: string, text: string): boolean {
 
 /**
  * How well one word matches an entry — lower is better, `null` for no match
- * (H:3791): the label's start 0, a word's start 1, anywhere 2, its letters in
- * order through the label (three letters or more) 4.
+ * (H:3791): the label's start 0, the very number the label carries 0.5, a
+ * word's start 1 (a keyword's 1.5), anywhere 2, its letters in order through
+ * the label (three letters or more, never a number's digits) 4.
  */
 export function quickLineWordScore(
-  word: string,
+  typed: string,
   entry: QuickLineSearchable,
 ): number | null {
-  const label = entry.label.toLowerCase();
-  const text = `${label} ${(entry.keywords ?? '').toLowerCase()}`;
+  const word = comparable(typed);
+  const label = comparable(entry.label);
+  const keywords = comparable(entry.keywords ?? '');
+  const startsIn = (text: string) =>
+    text.split(WORD_BREAKS).some((part) => part.startsWith(word));
   if (label.startsWith(word)) return 0;
-  if (text.split(WORD_BREAKS).some((part) => part.startsWith(word))) return 1;
+  if (label.split(WORD_BREAKS).includes(word) && NUMBER.test(word)) return 0.5;
+  if (startsIn(label)) return 1;
+  if (startsIn(keywords)) return 1.5;
   // "60000" finds "60,000", and the other way round
-  if (text.replaceAll(',', '').includes(word.replaceAll(',', ''))) return 2;
+  if (`${label} ${keywords}`.replaceAll(',', '').includes(word.replaceAll(',', '')))
+    return 2;
+  if (NUMBER.test(word)) return null;
   if (word.length >= 3 && inOrder(word, label.replace(/\s+/g, ''))) return 4;
   return null;
+}
+
+/** How closely a word has to fit an entry: in its name, in its keywords too, or letter by letter. */
+type WordFit = 'label' | 'keywords' | 'letters';
+
+/** Whether a word matches an entry that closely ({@link quickLineWordScore}). */
+export function wordFit(word: string, entry: QuickLineSearchable, fit: WordFit): boolean {
+  const score = quickLineWordScore(
+    word,
+    fit === 'label' ? { label: entry.label } : entry,
+  );
+  return score !== null && (fit === 'letters' || score < 4);
 }
 
 /**
@@ -105,7 +130,7 @@ export function quickLineTypedName(
 ): string | null {
   const term = words.join(' ');
   if (!term || holdsPrice(term)) return null;
-  if (catalog.some((entry) => entry.label.toLowerCase() === term)) return null;
+  if (catalog.some((entry) => comparable(entry.label) === comparable(term))) return null;
   return term.replace(/(^|\s)\S/g, (start) => start.toUpperCase());
 }
 
@@ -114,6 +139,6 @@ export function quickLineBrowseMatches(
   entry: QuickLineSearchable,
   words: readonly string[],
 ): boolean {
-  const text = `${entry.label} ${entry.keywords ?? ''}`.toLowerCase();
-  return words.every((word) => text.includes(word));
+  const text = comparable(`${entry.label} ${entry.keywords ?? ''}`);
+  return words.every((word) => text.includes(comparable(word)));
 }
