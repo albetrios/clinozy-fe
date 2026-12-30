@@ -25,10 +25,16 @@ the Patients room's row action (feat-prescription-composer).
   = not visible → no guard), since last Rx (`components/PrescriptionDrawer/rx-since-last.ts` — New · Changed · Unchanged ·
   Stopped with Continue), and what the patient reads (`components/PrescriptionDrawer/rx-plain.ts`, `components/PrescriptionDrawer/use-rx-plain.ts`). From
   `xl` a 320px column (the drawer grows to `min(1360, 100vw − 56)`); below, a folded card.
+- **Allergies are written here too** (bug 69; `components/PrescriptionDrawer/use-rx-allergies.ts`): in a prescription being
+  written, a member with `patient:update` adds and removes them in the sidekick, or says "No known allergies"; anyone else,
+  and an approved prescription, reads them ("Not asked yet" until somebody asked). Each change is saved on the patient at
+  once and the guard follows the saved list. A failed write gives the typed allergy back; a `409` shows the colleague's
+  list. One still in the box is saved before the prescription.
 - **The allergy guard**: a band under the header (`components/PrescriptionDrawer/rx-allergy-band.tsx`) on every tier, and the
   warning under each matching row (`components/PrescriptionDrawer/rx-row-allergy.tsx`, in `ItemsField`'s `rowFooter`) with
   Remove and Keep — no dialog. A save with a warning not yet answered opens Medicines, brings the warning into view
-  and focuses Keep (change-prescription-writing D7); Keep is one tap, it never blocks.
+  and focuses Keep (change-prescription-writing D7); Keep is one tap, it never blocks —
+  and it stands for the allergies the medicine matched then: a new one warns again.
 
 ## The medicine rows (change-prescription-writing … change-prescription-one-line)
 

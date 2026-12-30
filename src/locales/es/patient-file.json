@@ -494,7 +494,6 @@
     "sidekick": {
       "label": "Revisión Rx",
       "allergies": "Alergias",
-      "noAllergies": "Sin alergias registradas",
       "matches": "{{medicine}} coincide con {{allergies}}",
       "since": "Desde la Rx {{number}} · {{date}}",
       "first": "Primera receta de este paciente",
@@ -511,6 +510,7 @@
       "reads": "Lo que lee el paciente",
       "readsEmpty": "Los medicamentos aparecen aquí en palabras sencillas al añadirlos",
       "summary": {
+        "notAsked": "Aún no se ha preguntado por alergias",
         "allergy_one": "{{count}} coincidencia de alergia",
         "allergy_many": "{{count}} coincidencias de alergia",
         "allergy_other": "{{count}} coincidencias de alergia",

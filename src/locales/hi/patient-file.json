@@ -476,7 +476,6 @@
     "sidekick": {
       "label": "Rx जाँच",
       "allergies": "एलर्जी",
-      "noAllergies": "कोई एलर्जी दर्ज नहीं",
       "matches": "{{medicine}} {{allergies}} से मेल खाती है",
       "since": "पर्चा {{number}} के बाद से · {{date}}",
       "first": "इस मरीज़ का पहला पर्चा",
@@ -493,6 +492,7 @@
       "reads": "मरीज़ क्या पढ़ेगा",
       "readsEmpty": "दवाएँ जोड़ते ही यहाँ आसान शब्दों में दिखेंगी",
       "summary": {
+        "notAsked": "एलर्जी के बारे में अभी नहीं पूछा गया",
         "allergy_one": "{{count}} एलर्जी मेल",
         "allergy_other": "{{count}} एलर्जी मेल",
         "changes_one": "पर्चा {{number}} के बाद {{count}} बदलाव",

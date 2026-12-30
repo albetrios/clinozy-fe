@@ -476,7 +476,6 @@
     "sidekick": {
       "label": "Rx check",
       "allergies": "Allergies",
-      "noAllergies": "No allergies recorded",
       "matches": "{{medicine}} matches {{allergies}}",
       "since": "Since Rx {{number}} · {{date}}",
       "first": "First prescription for this patient",
@@ -493,6 +492,7 @@
       "reads": "What the patient reads",
       "readsEmpty": "Medicines show here in plain words as you add them",
       "summary": {
+        "notAsked": "Allergies not asked yet",
         "allergy_one": "{{count}} allergy match",
         "allergy_other": "{{count}} allergy matches",
         "changes_one": "{{count}} change since Rx {{number}}",

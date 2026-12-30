@@ -54,7 +54,10 @@ const sameAs = (name: string) =>
   name.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
 
 /** The allergies of `names` that `items` does not hold yet, each once. */
-function newAllergies(items: readonly string[], names: readonly string[]): string[] {
+export function newAllergies(
+  items: readonly string[],
+  names: readonly string[],
+): string[] {
   const known = new Set(items.map(sameAs));
   return names.filter((name) => {
     const key = sameAs(name);

@@ -1776,6 +1776,7 @@
     "noneKnown": "Nenhuma alergia conhecida",
     "notAsked": "Ainda não perguntado",
     "removeFirst": "Para escolher isto, remova primeiro as alergias",
+    "changed": "Outra pessoa alterou este paciente nesse meio-tempo. Confira a lista e tente novamente.",
     "problems": {
       "tooLong": "Use no máximo {{max}} caracteres por alergia",
       "tooMany": "No máximo {{max}} alergias"

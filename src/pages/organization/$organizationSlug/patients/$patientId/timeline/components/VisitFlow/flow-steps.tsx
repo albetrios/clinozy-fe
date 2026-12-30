@@ -2,10 +2,18 @@ import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { cn } from '@/lib/utils.ts';
+import {
+  allergyItemsOf,
+  type PatientAllergies,
+} from '@/shared/api/app/patient-allergies.ts';
 import type { PrescriptionKit } from '@/shared/api/app/prescriptions-contracts.ts';
 import { VISIT_CHECKS, type VisitChecks } from '@/shared/api/app/visits-contracts.ts';
 import { toneForLabel } from '@/shared/app/app-tone-label.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import {
+  ALLERGIES_KEYS,
+  ALLERGIES_NS,
+} from '@/shared/components/AllergiesInput/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 
 import type { VisitFlowActions, VisitFlowRecords } from './use-visit-flow.ts';
@@ -43,15 +51,40 @@ export function StepRetry({
   );
 }
 
+/** What the file says as the check is ticked: the allergies, "No known allergies" or "Not asked yet". */
+function CheckedAllergies({ allergies }: { allergies: PatientAllergies }) {
+  const { t } = useTranslation(ALLERGIES_NS);
+  const items = allergyItemsOf(allergies);
+  if (items.length > 0) {
+    return (
+      <span dir="auto" className="text-caption text-destructive [overflow-wrap:anywhere]">
+        {items.join(' · ')}
+      </span>
+    );
+  }
+  return (
+    <span className="text-caption text-muted-foreground">
+      {t(
+        allergies.state === 'noneKnown'
+          ? ALLERGIES_KEYS.noneKnown
+          : ALLERGIES_KEYS.notAsked,
+      )}
+    </span>
+  );
+}
+
 /**
  * Step 1 (H:762): the three safety checks, each a tile that ticks — read-only for a member who
  * may not write the patient's clinical record, waiting while its write is in flight.
  */
 export function ChecksStep({
   checks,
+  allergies,
   actions,
 }: {
   checks: VisitChecks;
+  /** Said on the Allergies tile, for a member who may see them. */
+  allergies: PatientAllergies;
   actions: Pick<VisitFlowActions, 'toggleCheck' | 'checkSaving'>;
 }) {
   const { t } = useTranslation(VISIT_FLOW_NS);
@@ -84,13 +117,17 @@ export function ChecksStep({
             >
               {on ? '✓' : ''}
             </span>
-            <span className="flex flex-col">
+            <span className="flex min-w-0 flex-col">
               <span className="text-body leading-[1.3] font-medium">
                 {t(K.checks.labels[check])}
               </span>
-              <span className="text-caption text-muted-foreground">
-                {t(K.checks.hints[check])}
-              </span>
+              {check === 'allergies' && allergies.state !== 'hidden' ? (
+                <CheckedAllergies allergies={allergies} />
+              ) : (
+                <span className="text-caption text-muted-foreground">
+                  {t(K.checks.hints[check])}
+                </span>
+              )}
             </span>
           </button>
         );

@@ -458,7 +458,6 @@
     "sidekick": {
       "label": "Rx チェック",
       "allergies": "アレルギー",
-      "noAllergies": "アレルギーの記録なし",
       "matches": "{{medicine}} は {{allergies}} に該当",
       "since": "処方箋 {{number}} 以降 · {{date}}",
       "first": "この患者の最初の処方箋",
@@ -475,6 +474,7 @@
       "reads": "患者が読む内容",
       "readsEmpty": "薬を追加すると、わかりやすい言葉でここに表示されます",
       "summary": {
+        "notAsked": "アレルギーは未確認",
         "allergy_other": "アレルギー該当{{count}}件",
         "changes_other": "処方箋 {{number}} から{{count}}件の変更",
         "noChanges": "処方箋 {{number}} と同じ",

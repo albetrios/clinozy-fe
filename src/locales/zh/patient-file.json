@@ -458,7 +458,6 @@
     "sidekick": {
       "label": "Rx 核对",
       "allergies": "过敏",
-      "noAllergies": "未记录过敏",
       "matches": "{{medicine}} 与 {{allergies}} 相符",
       "since": "自处方 {{number}} 起 · {{date}}",
       "first": "该患者的第一张处方",
@@ -475,6 +474,7 @@
       "reads": "患者看到的内容",
       "readsEmpty": "添加药物后，这里会用简单的话显示",
       "summary": {
+        "notAsked": "尚未询问过敏",
         "allergy_other": "{{count}} 项过敏相符",
         "changes_other": "自处方 {{number}} 起 {{count}} 处变化",
         "noChanges": "与处方 {{number}} 相同",

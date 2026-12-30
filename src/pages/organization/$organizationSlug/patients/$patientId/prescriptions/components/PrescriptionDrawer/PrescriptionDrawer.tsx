@@ -9,6 +9,7 @@ import { isolateValues } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { PrescriptionItem, Tone } from '@/shared/api/app/app-schema.ts';
 import { localDateOf } from '@/shared/api/app/app-time.ts';
+import { patientName, type PatientRecord } from '@/shared/api/app/patients-contracts.ts';
 import {
   fetchPrescription,
   prescriptionQueryKeys,
@@ -173,6 +174,8 @@ export interface PrescriptionDrawerAccess {
   approves: boolean;
   /** Delete a draft (`patient_prescription:delete`). */
   deletes: boolean;
+  /** Change the patient (`patient:update`) — their allergies, in the Rx check panel (bug 69). */
+  editsPatient: boolean;
   /** Start a medical sale (Medical's create) — of an approved prescription only. */
   sells: boolean;
 }
@@ -181,8 +184,11 @@ export interface PrescriptionDrawerAccess {
 export interface PrescriptionDrawerProps {
   /** The prescription an edit opens; null for a new one. */
   prescription: PrescriptionRecord | null;
-  /** The patient: their name and number head the drawer. */
-  patient: { id: string; name: string; seq: number };
+  /**
+   * The patient as the file reads them: their name and number head the drawer, their allergies are
+   * the composer's guard (feat-prescription-composer D8) — none when the member may not see them.
+   */
+  patient: PatientRecord;
   /** The patient's prescriptions, newest first — "Repeat last Rx #500". */
   history: readonly PrescriptionRecord[];
   catalog: RxCatalog | undefined;
@@ -194,11 +200,6 @@ export interface PrescriptionDrawerProps {
   today: string;
   /** A smart note's medicines (AMBER A-F5): a new prescription starts with a line each. */
   medicines?: readonly string[];
-  /**
-   * The patient's allergies (the file's read; feat-prescription-composer D8): the band, the
-   * sidekick and the save's confirm. Null when the member may not see them — no guard.
-   */
-  allergies?: readonly string[] | null;
   /**
    * Written in the visit flow (`?visit=open`, the flow's "Write prescription"; L-64):
    * a new Rx is tied to the open visit's booking — Today's pharmacy lane — an
@@ -398,7 +399,6 @@ export function PrescriptionDrawer({
   access,
   today,
   medicines: smartNoteMedicines = [],
-  allergies = null,
   visit,
   onClose,
 }: PrescriptionDrawerProps) {
@@ -442,8 +442,9 @@ export function PrescriptionDrawer({
     record,
     history,
     catalog,
-    allergies,
+    patient,
     writable: mode.writable,
+    editsAllergies: access.editsPatient,
     focusLine: record === null && step === 'medicines',
     openMedicines: () => setStep('medicines'),
     save: (sell) => void save(sell),
@@ -459,7 +460,7 @@ export function PrescriptionDrawer({
     composer: {
       pad: composer.pad,
       padRefs: composer.padRefs,
-      allergies,
+      allergies: composer.allergies,
       quickLineRef: composer.quickLineRef,
       focusesLine: composer.focusesLine,
       rowFooter: composer.rowFooter,
@@ -475,7 +476,10 @@ export function PrescriptionDrawer({
         tag={record ? displayId.prescription(record.seq) : undefined}
         sub={t(
           K.sub,
-          isolateValues({ name: patient.name, id: displayId.patient(patient.seq) }),
+          isolateValues({
+            name: patientName(patient),
+            id: displayId.patient(patient.seq),
+          }),
         )}
         badges={header.badges}
         band={composer.band}
@@ -503,11 +507,11 @@ export function PrescriptionDrawer({
         readOnlyReason={mode.readOnlyReason}
         saveLabel={saveLabel}
         onSave={() => composer.save(false)}
-        saveState={saveState}
+        saveState={composer.isSavingAllergy ? 'saving' : saveState}
         saveAndAddLabel={mode.sellable ? t(K.save.sell) : undefined}
         onSaveAndAdd={mode.sellable ? () => composer.save(true) : undefined}
         onDelete={mode.deletable ? () => setDeleting(true) : undefined}
-        dirty={isDirty}
+        dirty={isDirty || composer.hasUnsavedAllergy}
         testId={RX_TEST_IDS.drawer}
       >
         {mode.draft ? null : (

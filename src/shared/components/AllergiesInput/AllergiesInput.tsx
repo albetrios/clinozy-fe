@@ -1,8 +1,7 @@
-import { type KeyboardEvent, type Ref, useLayoutEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateValues } from '@/lib/bidi-isolate.ts';
-import { occurrenceKeys } from '@/lib/occurrence-keys.ts';
 import {
   addAllergies,
   ALLERGY_BREAK,
@@ -20,6 +19,7 @@ import {
 import { Button } from '@/shared/components/ui/button.tsx';
 
 import { ALLERGIES_KEYS, ALLERGIES_NS } from './allergies-input.constants.ts';
+import { AllergyChips } from './AllergiesRead.tsx';
 import { useAllergyProblem } from './use-allergy-problem.ts';
 
 const K = ALLERGIES_KEYS;
@@ -51,49 +51,6 @@ function splitTyped(text: string): { complete: string; rest: string } {
   const pieces = text.split(ALLERGY_BREAK);
   const rest = pieces.at(-1) ?? '';
   return { complete: text.slice(0, text.length - rest.length), rest: rest.trimStart() };
-}
-
-/** The listed allergies in the danger tone, each with its ×. */
-function AllergyChips({
-  items,
-  onRemove,
-  listRef,
-  testId,
-}: {
-  items: readonly string[];
-  onRemove: (index: number) => void;
-  listRef: Ref<HTMLUListElement>;
-  testId: string;
-}) {
-  const { t } = useTranslation(ALLERGIES_NS);
-  const keys = occurrenceKeys(items);
-  if (items.length === 0) return null;
-  return (
-    <ul ref={listRef} aria-label={t(K.label)} className="flex min-w-0 flex-wrap gap-1.5">
-      {items.map((name, index) => (
-        <li
-          key={keys[index]}
-          data-slot="pill"
-          data-testid={`${testId}-chip`}
-          className="bg-destructive/10 text-destructive text-detail inline-flex min-h-7 max-w-full min-w-0 items-start gap-0.5 rounded-full py-0.5 ps-2.75 pe-0.5 leading-6 font-medium"
-        >
-          <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
-            {name}
-          </span>
-          <button
-            type="button"
-            onClick={() => onRemove(index)}
-            aria-label={t(K.remove, isolateValues({ name }))}
-            data-slot="pill"
-            data-testid={`${testId}-remove-${index + 1}`}
-            className="hover:bg-destructive/10 flex size-6 flex-none items-center justify-center rounded-full leading-none disabled:pointer-events-none disabled:opacity-50"
-          >
-            <span aria-hidden="true">×</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /** "No known allergies" and the line that says where the file stands: "Not asked yet", or why it is off. */

@@ -222,7 +222,6 @@ export const RX_KEYS = {
   sidekick: {
     label: 'rx.sidekick.label',
     allergies: 'rx.sidekick.allergies',
-    noAllergies: 'rx.sidekick.noAllergies',
     /** "Septran DS matches Sulfa drugs". */
     matches: 'rx.sidekick.matches',
     /** "Since Rx #12 · 30 Sep". */
@@ -261,6 +260,8 @@ export const RX_KEYS = {
     /** The folded card's line (plurals): "1 allergy match · 3 changes since Rx #12". */
     summary: {
       allergy: 'rx.sidekick.summary.allergy',
+      /** "Allergies not asked yet". */
+      notAsked: 'rx.sidekick.summary.notAsked',
       changes: 'rx.sidekick.summary.changes',
       noChanges: 'rx.sidekick.summary.noChanges',
       first: 'rx.sidekick.summary.first',

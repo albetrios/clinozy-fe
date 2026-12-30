@@ -476,7 +476,6 @@
     "sidekick": {
       "label": "Rx-Prüfung",
       "allergies": "Allergien",
-      "noAllergies": "Keine Allergien erfasst",
       "matches": "{{medicine}} passt zu {{allergies}}",
       "since": "Seit Rezept {{number}} · {{date}}",
       "first": "Erstes Rezept für diese Person",
@@ -493,6 +492,7 @@
       "reads": "Was die Person liest",
       "readsEmpty": "Medikamente erscheinen hier in einfachen Worten, sobald du sie hinzufügst",
       "summary": {
+        "notAsked": "Noch nicht nach Allergien gefragt",
         "allergy_one": "{{count}} Allergie-Treffer",
         "allergy_other": "{{count}} Allergie-Treffer",
         "changes_one": "{{count}} Änderung seit Rezept {{number}}",

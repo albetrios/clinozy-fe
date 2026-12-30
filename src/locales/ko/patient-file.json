@@ -458,7 +458,6 @@
     "sidekick": {
       "label": "Rx 확인",
       "allergies": "알레르기",
-      "noAllergies": "기록된 알레르기 없음",
       "matches": "{{medicine}} — {{allergies}}에 해당",
       "since": "처방전 {{number}} 이후 · {{date}}",
       "first": "이 환자의 첫 처방전",
@@ -475,6 +474,7 @@
       "reads": "환자가 읽는 내용",
       "readsEmpty": "약을 추가하면 쉬운 말로 여기에 표시됩니다",
       "summary": {
+        "notAsked": "알레르기 아직 묻지 않음",
         "allergy_other": "알레르기 해당 {{count}}건",
         "changes_other": "처방전 {{number}} 이후 변경 {{count}}건",
         "noChanges": "처방전 {{number}}과(와) 같음",

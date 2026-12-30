@@ -17,6 +17,8 @@ export const ALLERGIES_KEYS = {
   notAsked: 'allergies.notAsked',
   /** Why "No known allergies" is off beside an allergy. */
   removeFirst: 'allergies.removeFirst',
+  /** A write refused because a colleague saved the patient first. */
+  changed: 'allergies.changed',
   problems: {
     tooLong: 'allergies.problems.tooLong',
     tooMany: 'allergies.problems.tooMany',

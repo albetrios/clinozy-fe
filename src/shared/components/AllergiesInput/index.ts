@@ -4,4 +4,5 @@ export {
   AllergiesInput,
   type AllergiesInputProps,
 } from './AllergiesInput.tsx';
+export { AllergiesRead } from './AllergiesRead.tsx';
 export { useAllergyProblem } from './use-allergy-problem.ts';

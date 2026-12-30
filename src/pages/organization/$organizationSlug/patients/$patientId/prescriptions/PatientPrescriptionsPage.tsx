@@ -9,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 
 import { organizationPrescriptionEdit } from '@/lib/routes/patient-file-builders.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
-import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import {
   fetchPrescription,
   prescriptionQueryKeys,
@@ -139,7 +138,7 @@ function RxDrawerHost({
   return (
     <PrescriptionDrawer
       prescription={prescription}
-      patient={{ id: patientId, name: patientName(file.patient), seq: file.patient.seq }}
+      patient={file.patient}
       history={history.data}
       catalog={catalog.data}
       kits={kits.data ?? []}
@@ -147,8 +146,6 @@ function RxDrawerHost({
       access={access}
       today={today}
       medicines={prescription ? undefined : search.medicines}
-      // The file's read: null when the member may not see them (no guard).
-      allergies={file.patient.allergies}
       visit={
         flow.visit
           ? {
@@ -249,6 +246,7 @@ export function PatientPrescriptionsPage() {
     writes: rx.writes,
     approves: rx.approves,
     deletes: rx.deletes,
+    editsPatient: appAccess.canCode('patient:update'),
     sells: appAccess.isResolved && appAccess.can('medical', 'create'),
   };
   const route = usePatientRecordRoute<PrescriptionRecord>({

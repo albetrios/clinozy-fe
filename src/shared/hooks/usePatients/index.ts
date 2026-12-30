@@ -9,4 +9,5 @@ export {
   usePeopleByPhone,
   useRestorePatient,
   useUpdatePatient,
+  useUpdatePatientAllergies,
 } from './usePatients.ts';

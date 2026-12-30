@@ -67,6 +67,7 @@ const EVERYTHING: PrescriptionDrawerAccess = {
   writes: true,
   approves: true,
   deletes: true,
+  editsPatient: true,
   sells: true,
 };
 

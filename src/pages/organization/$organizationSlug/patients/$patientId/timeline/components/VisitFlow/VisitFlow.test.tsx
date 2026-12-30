@@ -41,6 +41,7 @@ import {
 import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 import {
   patientFile,
+  patientRecord,
   TEST_CONTACT_ID,
   TEST_PATIENT_ID,
 } from '@/tests/utils/patient-doubles.ts';
@@ -341,19 +342,21 @@ async function openFlow({
   codes,
   visit = visitOf(),
   viewable = PATIENT_FILE_SECTIONS,
+  file = patientFile(),
 }: {
   role?: Role;
   /** Exactly these codes instead of the `role` preset's. */
   codes?: readonly OrganizationPermission[];
   visit?: VisitRecord;
   viewable?: readonly PatientFileSectionSlug[];
+  file?: ReturnType<typeof patientFile>;
 } = {}) {
   world.visit = visit;
   const user = userEvent.setup();
   const view = renderInPatientFile(<VisitFlow visit={visit} />, {
     role,
     codes,
-    file: patientFile(),
+    file,
     section: 'timeline',
     viewable,
   });
@@ -446,6 +449,18 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     // The share goes (§6 #26).
     expect(screen.queryByText('Share Rx, invoice & photos')).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it.each([
+    [{ allergies: ['Penicillin', 'Latex'] }, 'Penicillin · Latex'],
+    [{ allergies: [], hasNoKnownAllergies: true }, 'No known allergies'],
+    [{ allergies: [] }, 'Not asked yet'],
+    [{ allergies: null, hasNoKnownAllergies: null }, 'Asked at every visit'],
+  ])('says %j beside the allergies check (bug 69)', async (saved, words) => {
+    await openFlow({ file: patientFile({ patient: patientRecord(saved) }) });
+    expect(await screen.findByTestId('visit-flow-check-allergies')).toHaveTextContent(
+      words,
+    );
   });
 
   it('holds the treatment until the checks are done, then repeats the last session and moves the visit on', async () => {

@@ -494,7 +494,6 @@
     "sidekick": {
       "label": "Verificação Rx",
       "allergies": "Alergias",
-      "noAllergies": "Nenhuma alergia registrada",
       "matches": "{{medicine}} corresponde a {{allergies}}",
       "since": "Desde a receita {{number}} · {{date}}",
       "first": "Primeira receita deste paciente",
@@ -511,6 +510,7 @@
       "reads": "O que o paciente lê",
       "readsEmpty": "Os medicamentos aparecem aqui em palavras simples ao adicioná-los",
       "summary": {
+        "notAsked": "Alergias ainda não perguntadas",
         "allergy_one": "{{count}} correspondência de alergia",
         "allergy_many": "{{count}} correspondências de alergia",
         "allergy_other": "{{count}} correspondências de alergia",

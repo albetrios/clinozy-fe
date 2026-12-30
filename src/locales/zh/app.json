@@ -1726,6 +1726,7 @@
     "noneKnown": "无已知过敏",
     "notAsked": "尚未询问",
     "removeFirst": "要选择此项，请先移除过敏记录",
+    "changed": "其他人刚刚更改了此患者的信息。请查看列表后重试。",
     "problems": {
       "tooLong": "每项过敏最多 {{max}} 个字符",
       "tooMany": "最多 {{max}} 项过敏"
