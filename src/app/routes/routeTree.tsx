@@ -328,7 +328,7 @@ const loadPatientFile = localizedRoute(
 type PatientFileModule = Awaited<ReturnType<typeof loadPatientFile>>;
 type PatientFileRoutes = Omit<
   PatientFileModule,
-  'PATIENT_FILE_SECTION_PAGES' | 'PATIENT_FILE_DIALOG_PAGES'
+  'PATIENT_FILE_SECTION_CODE' | 'PATIENT_FILE_SECTION_PAGES' | 'PATIENT_FILE_DIALOG_PAGES'
 >;
 const patientFileComponent = (name: keyof PatientFileRoutes) =>
   lazyRouteComponent(async () => {

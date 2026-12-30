@@ -38,11 +38,15 @@ vi.mock('@/shared/notify/index.ts', () => ({ notify: notifyMock }));
 vi.mock('../../patient-id.sections.ts', async () => {
   const { createElement } = await import('react');
   return {
-    PATIENT_FILE_SECTION_PAGES: new Proxy(
+    PATIENT_FILE_SECTION_CODE: new Proxy<Record<string, unknown>>(
       {},
       {
-        get: (_pages, slug) => () =>
-          createElement('p', { 'data-testid': `patient-section-${String(slug)}` }),
+        // One loader a section, as the real ones: another would load it again
+        get: (code, slug: string) =>
+          (code[slug] ??= async () => ({
+            default: () =>
+              createElement('p', { 'data-testid': `patient-section-${slug}` }),
+          })),
       },
     ),
   };
@@ -126,7 +130,7 @@ describe('NewCheckInPage (S:44)', () => {
     expect(await screen.findByTestId('check-in-drawer-title')).toHaveTextContent(
       'Visit check-in',
     );
-    expect(screen.getByTestId('patient-section-images')).toBeInTheDocument();
+    expect(await screen.findByTestId('patient-section-images')).toBeInTheDocument();
   });
 
   it('is an aftercare check-in when `?treatment=` names the session, over Clinical notes', async () => {
@@ -134,7 +138,7 @@ describe('NewCheckInPage (S:44)', () => {
     expect(await screen.findByTestId('check-in-drawer-title')).toHaveTextContent(
       'Aftercare check-in',
     );
-    expect(screen.getByTestId('patient-section-overview')).toBeInTheDocument();
+    expect(await screen.findByTestId('patient-section-overview')).toBeInTheDocument();
   });
 
   it('turns a member who cannot edit patients back — a Pharmacist (S:44)', async () => {

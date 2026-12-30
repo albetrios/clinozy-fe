@@ -100,7 +100,7 @@ describe('PatientEditPage', () => {
     );
     expect(within(drawer).getByTestId('patient-drawer-tag')).toHaveTextContent('#3508');
     expect(within(drawer).getByTestId('patient-drawer-first-name')).toHaveValue('Priya');
-    expect(screen.getByTestId('patient-section-visits')).toBeInTheDocument();
+    expect(await screen.findByTestId('patient-section-visits')).toBeInTheDocument();
     expect(await axeForDialog(baseElement)).toHaveNoViolations();
   });
 
