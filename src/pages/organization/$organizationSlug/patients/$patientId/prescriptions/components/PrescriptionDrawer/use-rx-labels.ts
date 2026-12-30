@@ -34,13 +34,8 @@ export function useRxLabels() {
     if (typed !== null) return typed;
     return isPlace(value) ? t(K.places[value]) : '';
   };
-  /** "7 days" — the drawer's words for a line's days; the saved note starts with them (D3). */
+  /** "7 days" — the drawer's words for a line's days. */
   const daysNote = (count: number) => t(K.daysNote, { count });
-  /** "days", "Tage": the words a typed or saved number of days is followed by. */
-  const dayWords = t(K.dayWords)
-    .split(',')
-    .map((word) => word.trim())
-    .filter(Boolean);
   /** "0-0-1 · After meal · Scalp · 7 days" — empty when the line sets none of them. */
   const directions = (
     line: Pick<RxFormLine, 'dose' | 'when' | 'where'> & Partial<Pick<RxFormLine, 'days'>>,
@@ -53,5 +48,5 @@ export function useRxLabels() {
     ]
       .filter(Boolean)
       .join(' · ');
-  return { dose, when, where, daysNote, dayWords, directions };
+  return { dose, when, where, daysNote, directions };
 }

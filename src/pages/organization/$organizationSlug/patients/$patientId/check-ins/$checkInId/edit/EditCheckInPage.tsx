@@ -10,13 +10,13 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
-import { PATIENT_FILE_SECTION_PAGES } from '../../../patient-id.sections.ts';
 import {
   CHECK_IN_KEYS,
   CHECK_IN_NS,
   CHECK_IN_TEST_ID,
   CheckInDrawer,
 } from '../../../shared/components/CheckInDrawer/index.ts';
+import { SectionBehindForm } from '../../../shared/components/SectionBehindForm/index.ts';
 import { usePatientFileDialog } from '../../../shared/hooks/usePatientFileDialog/index.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 
@@ -35,7 +35,7 @@ export function EditCheckInPage() {
   const { patientId, file } = usePatientFileContext();
   const access = useAppAccess();
   const canEdit = access.isResolved ? access.can('patients', 'edit') : undefined;
-  const { behind, back } = usePatientFileDialog({ canOpen: canEdit });
+  const { behind, back, isAllowed } = usePatientFileDialog({ canOpen: canEdit });
   const organizationId = useOrganizationStore((state) => state.organizationId);
   const { record, failure } = useDialogRouteRecord({
     id: checkInId,
@@ -45,12 +45,11 @@ export function EditCheckInPage() {
     onMissing: back,
   });
   const [today] = useState(() => appToday());
-  const Section = PATIENT_FILE_SECTION_PAGES[behind];
 
   return (
     <>
-      <Section />
-      {canEdit && failure ? (
+      <SectionBehindForm section={behind} />
+      {isAllowed && failure ? (
         <RecordDrawerPending
           open
           onClose={back}
@@ -61,7 +60,7 @@ export function EditCheckInPage() {
           testId={CHECK_IN_TEST_ID}
         />
       ) : null}
-      {file && canEdit && record ? (
+      {file && isAllowed && record ? (
         <CheckInDrawer
           patientId={patientId}
           patientName={patientName(file.patient)}

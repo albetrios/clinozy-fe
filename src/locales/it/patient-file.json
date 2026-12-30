@@ -441,7 +441,6 @@
     "daysNote_one": "{{count}} giorno",
     "daysNote_many": "{{count}} giorni",
     "daysNote_other": "{{count}} giorni",
-    "dayWords": "giorno, giorni",
     "save": {
       "create": "Salva prescrizione",
       "edit": "Salva modifiche",
@@ -449,6 +448,7 @@
       "visit": "Approva · stampa · invia in farmacia",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Aggiungi un farmaco",
+      "lineRefused": "{{medicine}} · «{{field}}» non è stato accettato. Modificalo e salva di nuovo.",
       "saved": "Prescrizione salvata",
       "notSaved": "Ricetta di {{name}} non salvata",
       "savedNumber": "Prescrizione {{number}} salvata",
@@ -471,6 +471,7 @@
       "notAdded_many": "Una prescrizione contiene al massimo {{max}} farmaci. {{count}} non sono stati aggiunti.",
       "notAdded_other": "Una prescrizione contiene al massimo {{max}} farmaci. {{count}} non sono stati aggiunti."
     },
+    "rightLost": "Il tuo ruolo non ti permette più di scrivere prescrizioni. Ciò che hai scritto resta qui da leggere, ma non può essere salvato.",
     "pad": {
       "toggle": "Blocco",
       "toggleHint": "Scrivi o incolla più farmaci insieme",
@@ -565,7 +566,8 @@
       "held": "{{medicine}} corrisponde a un’allergia: prima tienilo o rimuovilo",
       "reading": "I farmaci sono ancora in caricamento per controllare le allergie. Riprova tra un momento.",
       "unchecked": "Non ancora salvato: non è stato possibile confrontare la composizione dei farmaci con le allergie del paziente. Salva di nuovo per continuare.",
-      "finishTyping": "Finisci di scrivere l’allergia, poi salva di nuovo."
+      "finishTyping": "Finisci di scrivere l’allergia, poi salva di nuovo.",
+      "rightLost": "Il tuo ruolo non ti permette più di modificare le allergie: {{allergy}} non è stato salvato. Salva di nuovo per continuare senza."
     },
     "allDays": {
       "label": "Tutti i farmaci"

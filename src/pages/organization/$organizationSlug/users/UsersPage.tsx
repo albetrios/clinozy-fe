@@ -2,7 +2,6 @@ import { Outlet, useNavigate, useParams, useSearch } from '@tanstack/react-route
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { downloadCsv, toCsv } from '@/lib/csv.ts';
 import {
   organizationUserCreate,
   organizationUserEdit,
@@ -17,7 +16,7 @@ import {
 import type { TeamMember, TeamSortKey } from '@/shared/api/app/users-contracts.ts';
 import { openBranchPicks } from '@/shared/app/app-branch.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
-import { DataTable } from '@/shared/components/DataTable/index.ts';
+import { DataTable, exportTableCsv } from '@/shared/components/DataTable/index.ts';
 import type { DataTableBulkAction } from '@/shared/components/DataTableBulkBar/index.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
@@ -320,25 +319,17 @@ export function UsersPage() {
           label: t(USERS_KEYS.bulk.export),
           icon: FileIcon,
           onSelect: (selected) => {
-            const columns = table.getVisibleLeafColumns();
-            const headers = columns.map((column) =>
-              typeof column.columnDef.header === 'string'
-                ? column.columnDef.header
-                : column.id,
-            );
-            const records = selected.map((member) =>
-              columns.map((column) => {
-                if (column.id === 'name') {
-                  return member.phone
-                    ? `${member.name} · ${formatAppPhone(member.phone)}`
-                    : member.name;
-                }
-                if (column.id === 'email') return member.email;
-                const fold = column.columnDef.meta?.foldValue?.(member);
-                return typeof fold === 'string' ? fold : (fold?.value ?? '');
-              }),
-            );
-            downloadCsv(EXPORT_FILE_NAME, toCsv(headers, records));
+            exportTableCsv({
+              table,
+              rows: selected,
+              fileName: EXPORT_FILE_NAME,
+              cell: (columnId, member) => {
+                if (columnId !== 'name') return undefined;
+                return member.phone
+                  ? `${member.name} · ${formatAppPhone(member.phone)}`
+                  : member.name;
+              },
+            });
             notify.success(t(USERS_KEYS.bulk.exported, { count: selected.length }));
           },
         },

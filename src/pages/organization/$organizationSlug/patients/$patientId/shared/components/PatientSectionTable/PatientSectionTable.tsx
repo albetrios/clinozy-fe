@@ -59,22 +59,6 @@ export interface PatientSectionTableProps<TRow extends { id: string }> {
   };
 }
 
-/**
- * A people cell's CSV text: the names its accessor reads. The people pills
- * fold to nothing (H:4115), and a cell that folds to nothing exports nothing
- * — the file still names who.
- */
-function peopleText<TRow extends { id: string }>(
-  table: ReactTable<DataTableFeatures, TRow>,
-  columnId: string,
-  row: TRow,
-): string | undefined {
-  const column = table.getColumn(columnId);
-  if (column?.columnDef.meta?.foldValue?.(row) !== null) return undefined;
-  const value = column.accessorFn?.(row, 0);
-  return typeof value === 'string' ? value : undefined;
-}
-
 /** The code a section's Export asks for: billing records are payments', the rest the patient's. */
 const sectionExportCode = (section: PatientTableSection) =>
   isBillingSection(section) ? 'payment:export' : 'patient:export';
@@ -114,12 +98,7 @@ export function PatientSectionTable<TRow extends { id: string }>({
           label: t(K.export),
           icon: FileIcon,
           onSelect: (selected) => {
-            exportTableCsv({
-              table,
-              rows: selected,
-              fileName: `${section}.csv`,
-              cell: (columnId, row) => peopleText(table, columnId, row),
-            });
+            exportTableCsv({ table, rows: selected, fileName: `${section}.csv` });
             notify.success(t(K.exported, { count: selected.length }));
           },
         },

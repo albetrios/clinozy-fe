@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { formatDateValue } from '@/lib/i18n/format.ts';
 import {
+  dateFormatOptions,
+  type DateFormatPreference,
   type FormatLocaleTag,
   LOCALE_FORMAT_SAMPLES,
   type TimeZonePreference,
@@ -56,30 +58,7 @@ export function DateTimePrefsCard() {
     label: entry.id === 'auto' ? t(LOCALE_KEYS.timeZoneClinic) : entry.label,
   }));
 
-  const previews = useMemo(() => {
-    const prefs = localeFormatPrefs({
-      locale,
-      formatLocale,
-      dateFormat,
-      hourCycle,
-      timeZone,
-      numberStyle,
-      currencyDisplay,
-      currencyCode,
-    });
-    return {
-      sampleDateTime: formatDateValue(LOCALE_FORMAT_SAMPLES.dateIso, prefs),
-      sampleTimeOnly: formatDateValue(LOCALE_FORMAT_SAMPLES.dateIso, {
-        ...prefs,
-        dateFormat: 'time',
-      }),
-      zoneLabel:
-        timeZone === 'auto'
-          ? t(LOCALE_KEYS.timeZoneClinic)
-          : (TIME_ZONE_LIST.find((entry) => entry.id === timeZone)?.label ?? timeZone),
-    };
-  }, [
-    t,
+  const prefs = localeFormatPrefs({
     locale,
     formatLocale,
     dateFormat,
@@ -88,7 +67,35 @@ export function DateTimePrefsCard() {
     numberStyle,
     currencyDisplay,
     currencyCode,
-  ]);
+  });
+  // Two formats may read the same in a region (Medium and Long in Chinese): the first stands for both.
+  const sampleOf = (id: DateFormatPreference) =>
+    formatDateValue(
+      LOCALE_FORMAT_SAMPLES.dateIso,
+      { ...prefs, dateFormat: id },
+      { day: 'numeric', month: 'short', year: 'numeric' },
+    );
+  const chosen = DATE_FORMAT_PREFERENCE_LIST.filter((id) => id !== 'auto');
+  const offeredFormats = DATE_FORMAT_PREFERENCE_LIST.filter(
+    (id) =>
+      id === 'auto' ||
+      id === dateFormat ||
+      chosen.findIndex((other) => sampleOf(other) === sampleOf(id)) ===
+        chosen.indexOf(id),
+  );
+
+  const previews = {
+    sampleDateTime: formatDateValue(LOCALE_FORMAT_SAMPLES.dateIso, prefs),
+    sampleTimeOnly: formatDateValue(
+      LOCALE_FORMAT_SAMPLES.dateIso,
+      prefs,
+      dateFormatOptions('time', hourCycle),
+    ),
+    zoneLabel:
+      timeZone === 'auto'
+        ? t(LOCALE_KEYS.timeZoneClinic)
+        : (TIME_ZONE_LIST.find((entry) => entry.id === timeZone)?.label ?? timeZone),
+  };
 
   return (
     <SettingsCard
@@ -132,7 +139,7 @@ export function DateTimePrefsCard() {
           <DrawerChips
             label={t(LOCALE_KEYS.dateFormatHeading)}
             value={dateFormat}
-            options={DATE_FORMAT_PREFERENCE_LIST.map((id) => ({
+            options={offeredFormats.map((id) => ({
               value: id,
               label: t(DATE_FORMAT_LABEL_KEYS[id]),
             }))}
@@ -160,8 +167,12 @@ export function DateTimePrefsCard() {
         </div>
 
         <div className="bg-canvas text-muted-foreground-strong rounded-lg border border-dashed px-3 py-2 text-xs leading-[1.6] tabular-nums">
-          <p>{t(LOCALE_KEYS.previewDate, { value: previews.sampleDateTime })}</p>
-          <p>{t(LOCALE_KEYS.previewTime, { value: previews.sampleTimeOnly })}</p>
+          <p>
+            {t(LOCALE_KEYS.previewDate, { value: isolateText(previews.sampleDateTime) })}
+          </p>
+          <p>
+            {t(LOCALE_KEYS.previewTime, { value: isolateText(previews.sampleTimeOnly) })}
+          </p>
           <p data-testid="locale-preview-timezone">
             {t(LOCALE_KEYS.previewTimeZone, { value: previews.zoneLabel })}
           </p>

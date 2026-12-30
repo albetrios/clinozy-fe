@@ -137,6 +137,7 @@ export function useRxAllergyGuard({
   catalog,
   isStoreUnread = false,
   writable,
+  editsAllergies,
   openMedicines,
 }: {
   form: UseFormReturn<RxFormValues>;
@@ -150,6 +151,8 @@ export function useRxAllergyGuard({
   isStoreUnread?: boolean;
   /** The drawer saves (a new one, or a draft an approver changes). */
   writable: boolean;
+  /** The member may edit the patient (`patient:update`) — a role can change while the drawer is open. */
+  editsAllergies: boolean;
   /** Opens the Medicines step — a held save shows its warning there. */
   openMedicines: () => void;
 }): RxAllergyGuard {
@@ -163,6 +166,8 @@ export function useRxAllergyGuard({
   const [isChecking, setIsChecking] = useState(false);
   const checking = useRef(false);
   const saidUnread = useRef(false);
+  /** The typed allergy the member was told their role cannot save. */
+  const saidLost = useRef('');
 
   /** Whether the saved list holds the save now — and says why. */
   const isHeldNow = (): boolean => {
@@ -188,9 +193,9 @@ export function useRxAllergyGuard({
     return true;
   };
   // A save that has waited looks with the answers and the medicines of the last render, not of its press.
-  const latestIsHeldNow = useRef(isHeldNow);
+  const latest = useRef({ isHeldNow, editsAllergies });
   useLayoutEffect(() => {
-    latestIsHeldNow.current = isHeldNow;
+    latest.current = { isHeldNow, editsAllergies };
   });
 
   // A check can outlive its drawer (the app navigated away): then nothing is sent, and it
@@ -204,25 +209,37 @@ export function useRxAllergyGuard({
   }, []);
 
   /** Text typed since the press may be half a word: it is never stored, the person ends it. */
-  const askToFinish = () => {
+  const isUnfinished = (hasWaited: boolean): boolean => {
+    const { hasDraft, isComposing } = patientAllergies.now();
+    if (!(isComposing || (hasWaited && hasDraft))) return false;
     patientAllergies.boxRef.current?.focus();
     notify.warning(t(RX_KEYS.rowAllergy.finishTyping), HELD_TOAST);
+    return true;
+  };
+
+  /** A typed allergy the member's role can no longer save is said once; the next save goes without it. */
+  const saysLost = (): boolean => {
+    const { draft } = patientAllergies.now();
+    if (draft === '' || saidLost.current === draft) return false;
+    saidLost.current = draft;
+    notify.warning(
+      t(RX_KEYS.rowAllergy.rightLost, isolateValues({ allergy: draft })),
+      HELD_TOAST,
+    );
+    return true;
   };
 
   const isHeld = async (): Promise<boolean> => {
     let isFresh = false;
     let hasWaited = false;
     while (!isGone.current) {
-      const { isUnsaved, hasDraft, isComposing } = patientAllergies.now();
-      if (isComposing || (hasWaited && hasDraft)) {
-        askToFinish();
-        return true;
-      }
-      if (isUnsaved) {
+      const canWrite = latest.current.editsAllergies;
+      if (canWrite ? isUnfinished(hasWaited) : saysLost()) return true;
+      if (canWrite && patientAllergies.now().isUnsaved) {
         if (!(await patientAllergies.saveTyped())) return true;
         // The save's answer is the list as the server holds it
         isFresh = true;
-      } else if (latestIsHeldNow.current()) {
+      } else if (latest.current.isHeldNow()) {
         return true;
       } else if (isFresh) {
         return false;
@@ -248,9 +265,9 @@ export function useRxAllergyGuard({
     holdBack: () => {
       // A second press while the first one's check runs
       if (checking.current || isGone.current) return true;
-      const isHidden = patientAllergies.now().allergies === null;
       // Without a medicine the save asks for one: there is nothing to check
-      if (isHidden || namedRxLines(form.getValues('items')).length === 0) return false;
+      if (namedRxLines(form.getValues('items')).length === 0) return false;
+      if (patientAllergies.now().allergies === null) return saysLost();
       checking.current = true;
       setIsChecking(true);
       return isHeld().then((held) => {

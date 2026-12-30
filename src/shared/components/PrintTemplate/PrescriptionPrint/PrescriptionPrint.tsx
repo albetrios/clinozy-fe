@@ -63,7 +63,10 @@ function Dosage({
   const daily = doses(item, count);
   return (
     <>
-      <span className="whitespace-nowrap">{daily}</span>
+      {/* Left to right on any page: "1 - 0 - 2" never turns round. */}
+      <bdi dir="ltr" className="whitespace-nowrap">
+        {daily}
+      </bdi>
       {daily && item.sos ? ' ' : null}
       {item.sos ? (
         <span className="whitespace-nowrap">
@@ -89,6 +92,13 @@ function when(item: PrescriptionItem, t: TFunction): string {
 function where(item: PrescriptionItem, t: TFunction): string {
   if (item.bodyPart && item.bodyPart !== 'other') return t(keys.bodyPart[item.bodyPart]);
   return item.bodyPartText ?? '';
+}
+
+/** The days and the note: "7 days · Apply thin layer". */
+function remark(item: PrescriptionItem, t: TFunction): string {
+  return [item.days ? t(keys.days, { count: item.days }) : null, item.remarks]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** What the prescription sheet prints from. */
@@ -337,7 +347,7 @@ function PrescriptionItemsTable({
               <td className="ps-[2.28mm] pe-[0.6mm] wrap-anywhere">{when(item, t)}</td>
               <td className="ps-[2.28mm] pe-[0.6mm] wrap-anywhere">{where(item, t)}</td>
               <td className="text-center">{count(item.qty)}</td>
-              <td className="ps-[2.28mm] pe-[0.6mm] wrap-anywhere">{item.remarks}</td>
+              <td className="ps-[2.28mm] pe-[0.6mm] wrap-anywhere">{remark(item, t)}</td>
             </tr>
           ))}
         </tbody>

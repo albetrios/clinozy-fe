@@ -1,17 +1,16 @@
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { organizationTasks } from '@/lib/routes/tasks-builders.ts';
 import { fetchTask, taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
 import type { TaskDetail } from '@/shared/api/app/tasks-contracts.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { TASKS_KEYS, TASKS_NS } from '../../tasks.constants.ts';
@@ -66,7 +65,6 @@ export function useTasksDialogRoute(): TasksDialogRouteState {
   const navigate = useNavigate();
   const isStillAt = useIsStillAt();
   const { t } = useTranslation(TASKS_NS);
-  const { t: tErrors } = useTranslation(ERRORS_NS);
   const access = useAppAccess();
   const organizationId = useOrganizationStore((state) => state.organizationId);
 
@@ -91,14 +89,11 @@ export function useTasksDialogRoute(): TasksDialogRouteState {
   });
 
   const isCreate = CREATE_PATH.test(pathname);
-  const refused = isCreate && access.isResolved && !access.canCode('task:create');
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!refused || refusedFor.current === pathname) return;
-    refusedFor.current = pathname;
-    notify.info(tErrors(ERRORS_KEYS.api.http403));
-    close();
-  }, [refused, pathname, close, tErrors]);
+  const refused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: access.isResolved ? access.canCode('task:create') : undefined,
+    close,
+  });
 
   if (taskId !== undefined) {
     const opening = !access.isResolved;

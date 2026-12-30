@@ -158,6 +158,24 @@ describe('Edit patient over the Patients list (bug 68)', () => {
     },
   );
 
+  it('keeps the form and what was typed when the right to edit goes (bug 45)', async () => {
+    const { router, user } = openList();
+    await pressPencil(user);
+    await user.type(await screen.findByLabelText(/First name/), 'x');
+    const typed = screen.getByLabelText<HTMLInputElement>(/First name/).value;
+    act(() =>
+      useOrganizationStore
+        .getState()
+        .setPermissions(
+          PRESET_CODES.front_desk.filter((code) => code !== 'patient:update'),
+        ),
+    );
+    expect(screen.getByLabelText(/First name/)).toHaveValue(typed);
+    expect(screen.queryByTestId('patient-drawer-save')).not.toBeInTheDocument();
+    expect(router.history.location.pathname).toMatch(/\/edit$/);
+    expect(router.state.location.pathname).toBe(LIST);
+  });
+
   it('the browser’s Back does not open the form again', async () => {
     const { router, user } = openList();
     await pressPencil(user);

@@ -1,13 +1,11 @@
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useCallback } from 'react';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPatients } from '@/lib/routes/patients-builders.ts';
 import type { PatientDrawerPrefill } from '@/shared/components/PatientDrawer/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 
 import { validatePatientCreateSearch } from '../../patients.dialog-search.ts';
 import { validatePatientsSearch } from '../../patients.search.ts';
@@ -39,7 +37,6 @@ export function usePatientsDialogRoute(): PatientsDialogRouteState {
   const search: Record<string, unknown> = useSearch({ strict: false });
   const navigate = useNavigate();
   const isStillAt = useIsStillAt();
-  const { t } = useTranslation(ERRORS_NS);
   const access = useAppAccess();
 
   const close = useCallback(() => {
@@ -53,14 +50,11 @@ export function usePatientsDialogRoute(): PatientsDialogRouteState {
   }, [isStillAt, navigate, organizationSlug]);
 
   const isCreate = CREATE_PATH.test(pathname);
-  const refused = isCreate && access.isResolved && !access.can('patients', 'create');
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!refused || refusedFor.current === pathname) return;
-    refusedFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403));
-    close();
-  }, [refused, pathname, close, t]);
+  const refused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: access.isResolved ? access.can('patients', 'create') : undefined,
+    close,
+  });
 
   if (!isCreate || refused) return { dialog: { kind: 'none' }, close };
   // The prefill is parsed again here: from the list's own match the router

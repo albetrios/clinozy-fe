@@ -1,6 +1,7 @@
 import type { FieldPath, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import {
@@ -15,7 +16,6 @@ import {
   type RxFormLine,
   type RxFormValues,
 } from './rx-form.ts';
-import { useRxLabels } from './use-rx-labels.ts';
 
 /** The drawer's steps, as the save opens them. */
 export type RxStepId = 'prescription' | 'medicines' | 'notes';
@@ -39,7 +39,26 @@ function rxStepOf(field: string): RxStepId {
 }
 
 /** A row's fields, in its order. */
-const ROW_FIELDS = ['medicineName', 'dose', 'when', 'where', 'qty', 'remarks'] as const;
+const ROW_FIELDS = [
+  'medicineName',
+  'dose',
+  'days',
+  'when',
+  'where',
+  'qty',
+  'remarks',
+] as const;
+
+/** What each row field is called in the drawer. */
+const ROW_FIELD_LABELS: Record<(typeof ROW_FIELDS)[number], string> = {
+  medicineName: RX_KEYS.items.medicine,
+  dose: RX_KEYS.items.dose,
+  days: RX_KEYS.items.days,
+  when: RX_KEYS.items.when,
+  where: RX_KEYS.items.where,
+  qty: RX_KEYS.items.qty,
+  remarks: RX_KEYS.items.remarks,
+};
 
 /** A line field the server names (camelCased), as the row's control that holds it. */
 const LINE_FIELD_OF_SERVER: Readonly<Record<string, (typeof ROW_FIELDS)[number]>> = {
@@ -54,6 +73,7 @@ const LINE_FIELD_OF_SERVER: Readonly<Record<string, (typeof ROW_FIELDS)[number]>
   timingText: 'when',
   bodyPart: 'where',
   bodyPartText: 'where',
+  days: 'days',
   quantity: 'qty',
   remarks: 'remarks',
 };
@@ -126,7 +146,6 @@ export function useRxSave({
   onStale,
 }: UseRxSaveOptions) {
   const { t } = useTranslation(RX_NS);
-  const { daysNote } = useRxLabels();
   const create = useCreatePrescription({ oneRecord: true, notifyOnError: false });
   const update = useUpdatePrescription({ notifyOnError: false });
   const server = rxServerFields(form.getValues('items'));
@@ -135,6 +154,16 @@ export function useRxSave({
     form,
     fieldOrder: server.order,
     serverFields: server.fields,
+    // A line's field is named by its medicine, never by the server's own check ("Too big: …").
+    refusedWords: (field) => {
+      const [list, row, name] = field.split('.');
+      const label = ROW_FIELDS.find((candidate) => candidate === name);
+      if (list !== 'items' || !label) return undefined;
+      return t(RX_KEYS.save.lineRefused, {
+        medicine: isolateText(form.getValues('items')[Number(row)]?.medicineName ?? ''),
+        field: t(ROW_FIELD_LABELS[label]),
+      });
+    },
     toastId: 'rx-save-failed',
     holdBack,
     check: (values) =>
@@ -144,7 +173,7 @@ export function useRxSave({
     onField: (field) => onStep(rxStepOf(field)),
     onStale,
     write: async () => {
-      const fields = rxFieldsOf(form.getValues(), daysNote);
+      const fields = rxFieldsOf(form.getValues());
       return prescription
         ? update.mutateAsync({ prescription, fields, approve: approves })
         : create.mutateAsync({ patientId, fields, appointmentId, approve: approves });

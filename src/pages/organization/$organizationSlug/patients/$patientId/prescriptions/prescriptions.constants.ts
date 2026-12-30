@@ -33,6 +33,8 @@ export const RX_KEYS = {
   status: { draft: 'rx.status.draft', approved: 'rx.status.approved' },
   /** An approved prescription's drawer: why it cannot be changed (Q19). */
   approvedNote: 'rx.approvedNote',
+  /** The right to write (or to change the draft) was taken away with the form open. */
+  rightLost: 'rx.rightLost',
   steps: {
     prescription: 'rx.steps.prescription',
     medicines: 'rx.steps.medicines',
@@ -166,8 +168,6 @@ export const RX_KEYS = {
   },
   /** "10 days" (plural) — the note a typed "10d" writes. */
   daysNote: 'rx.daysNote',
-  /** The day words a note's "10 days" is read in, comma separated. */
-  dayWords: 'rx.dayWords',
   save: {
     create: 'rx.save.create',
     edit: 'rx.save.edit',
@@ -179,6 +179,8 @@ export const RX_KEYS = {
     /** "2 medicines · Dr. Drashti". */
     summary: 'rx.save.summary',
     noMedicine: 'rx.save.noMedicine',
+    /** "Doxy 100 · Note was not accepted" — the server refused one part of one line. */
+    lineRefused: 'rx.save.lineRefused',
     saved: 'rx.save.saved',
     /** A save whose drawer was gone before it was sent. */
     notSaved: 'rx.save.notSaved',
@@ -304,6 +306,8 @@ export const RX_KEYS = {
     unchecked: 'rx.rowAllergy.unchecked',
     /** A save stopped by an allergy typed after its press. */
     finishTyping: 'rx.rowAllergy.finishTyping',
+    /** A typed allergy the member's changed role can no longer save. */
+    rightLost: 'rx.rowAllergy.rightLost',
   },
 } as const;
 

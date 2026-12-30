@@ -11,7 +11,7 @@
     "claimed": "{{name}} の担当になりました · {{owner}} は引き続き関与します",
     "claimedUnowned": "{{name}} の担当になりました",
     "released": "チームに開放しました · 誰でも引き受けられます",
-    "assigned": "{{name}} が担当になりました · 通知済み"
+    "assigned": "{{name}} が担当になりました"
   },
   "list": {
     "records": "リード",

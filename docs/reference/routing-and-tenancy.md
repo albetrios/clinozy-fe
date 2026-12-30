@@ -192,7 +192,8 @@ Implemented chain for `/organization/acme/…` (shell guards on `$organizationSl
    standardized error mapping turns API 404/403 into the NotFound/Unauthorized islands.
    One fetch, no guard-then-fetch waterfall. A 403 that questions the access itself
    (`missing_permission`, `not_a_member`) also makes the tab re-read me/context and the membership
-   list; when the access changed, that clinic's cache is dropped and the guards run again. A role
+   list; when the access changed, the guards run again and that clinic's cache is dropped (an ended
+   membership) or confirmed by a fresh read, open forms staying (a changed role). A role
    changed elsewhere without a 403 is followed too: a visible tab reads me/context each minute
    (`shared/tenancy/organization-access.ts`).
 
@@ -387,7 +388,10 @@ of its dialog routes through `useRoomDialogRoute` (`shared/hooks/useRoomDialogRo
 a create with its prefill — read from the same location as the path, so the drawer's
 opening render already has it — a tab's own action route (Stock check's
 `items/check`), or a record route; a create or an action the member's access does
-not allow goes back to the list with the permission toast. A drawer opened
+not allow goes back to the list with the permission toast. Every room refuses through
+`useCreateRefusal` (`shared/hooks/useCreateRefusal/`): a member who loses the right with the
+form already open keeps it, with everything typed there, and is told that it can no longer be
+saved. A drawer opened
 from another room keeps that room behind it through a `from` search param that
 must match the allow-list in `shared/app/app-referrer.ts`; anything else
 falls back to the drawer's own parent.

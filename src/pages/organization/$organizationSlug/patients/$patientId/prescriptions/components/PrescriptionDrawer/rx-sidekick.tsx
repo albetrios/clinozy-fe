@@ -39,7 +39,7 @@ import {
   missingRxLines,
   namedRxLines,
   type RxFormLine,
-  rxFormLineOf,
+  rxRepeatedLineOf,
 } from './rx-form.ts';
 import { type RxChange, rxChangeCounts, type RxChangesSince } from './rx-since-last.ts';
 import type { RxAllergies } from './use-rx-allergies.ts';
@@ -475,7 +475,6 @@ function EarlierSection({
   onAdd: (lines: readonly RxFormLine[]) => void;
 }) {
   const { t } = useTranslation(RX_NS);
-  const labels = useRxLabels();
   const [position, setPosition] = useState(0);
   const index = Math.min(position, Math.max(0, earlier.length - 1));
   const prescription = earlier[index];
@@ -490,9 +489,7 @@ function EarlierSection({
       </SidekickSection>
     );
   }
-  const earlierLines = prescription.items.map((item) =>
-    rxFormLineOf(item, labels.dayWords),
-  );
+  const earlierLines = prescription.items.map((item) => rxRepeatedLineOf(item));
   const missing = missingRxLines(lines, earlierLines);
   const isHeld = (line: RxFormLine) => !missing.includes(line);
   // A line is its medicine — "·2" for one written twice.
@@ -640,8 +637,9 @@ export function RxSidekick(props: RxSidekickProps) {
     <div id={bodyId} className="flex flex-col gap-5">
       <AllergiesSection
         allergies={allergies}
-        editable={props.editsAllergies}
-        locked={props.isWriting}
+        // What was typed stays to read when the right to write it is lost
+        editable={props.editsAllergies || allergies.entry.draft.trim() !== ''}
+        locked={props.isWriting || !props.editsAllergies}
         matches={matches}
       />
       <SinceLastSection changes={changes} readOnly={readOnly} onContinue={onContinue} />

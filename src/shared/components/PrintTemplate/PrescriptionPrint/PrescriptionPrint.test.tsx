@@ -48,6 +48,7 @@ const line = (overrides: Partial<PrescriptionItem>): PrescriptionItem => ({
   timingText: null,
   bodyPart: null,
   bodyPartText: null,
+  days: null,
   qty: 1,
   remarks: null,
   ...overrides,
@@ -129,6 +130,49 @@ describe('PrescriptionPrint', () => {
       ['Clonix-B Lotion', '', 'Morning & night', 'Scalp', '1', ''],
       ['Densyl-AD Shampoo', '', 'Thrice a week', '', '1', ''],
     ]);
+  });
+
+  it('marks a draft in the paper’s own language from an Arabic screen too (bugs 41, 70)', () => {
+    useLocaleStore.setState({ locale: 'ar', formatLocale: 'ar-SA' });
+    render(
+      <div dir="rtl">
+        <PrescriptionPrint {...propsFor(500, { status: 'draft' })} />
+      </div>,
+    );
+    const mark = screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.draftMark);
+    expect(mark.textContent).toMatch(/^(DRAFT){3,}$/);
+    expect(
+      screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.prescriptionDraft),
+    ).toHaveTextContent('DRAFTNot approved by a doctor yet');
+    expect(mark.closest('[dir]')).toHaveAttribute('dir', 'ltr');
+    useLocaleStore.setState({ locale: 'en' });
+  });
+
+  it('prints a dose left to right with the digits 0-9 from an Arabic screen', () => {
+    useLocaleStore.setState({ locale: 'ar', formatLocale: 'ar-SA' });
+    render(
+      <div dir="rtl">
+        <PrescriptionPrint
+          {...propsFor(500, {
+            items: [
+              line({ doseMorning: 1, doseNight: 2, remarks: '٧ أيام' }),
+              line({ doseMorning: 2, doseAfternoon: 1, qty: 10 }),
+            ],
+          })}
+        />
+      </div>,
+    );
+    const [, first, second] = tableRows();
+    expect([first?.[1], second?.[1], second?.[4]]).toEqual([
+      '1 - 0 - 2',
+      '2 - 1 - 0',
+      '10',
+    ]);
+    expect(screen.getByText('1 - 0 - 2')).toHaveAttribute('dir', 'ltr');
+    // An old note stays in the language it was written in.
+    expect(first?.[5]).toBe('٧ أيام');
+    expect(field('Date:')).toHaveTextContent('17/09/2026');
+    useLocaleStore.setState({ locale: 'en' });
   });
 
   it('spells out SOS, a meal with a timing, and a place of its own', () => {
@@ -221,5 +265,23 @@ describe('PrescriptionPrint', () => {
     const { container } = render(<PrescriptionPrint {...propsFor(500)} />);
     vi.useRealTimers();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('prints the days before the note, in the paper’s English (48, 50)', () => {
+    render(
+      <PrescriptionPrint
+        {...propsFor(500, {
+          items: [
+            line({ days: 10, remarks: 'With water' }),
+            line({ days: 1 }),
+            line({ remarks: 'Avoid sun' }),
+          ],
+        })}
+      />,
+    );
+    const remarks = tableRows()
+      .slice(1)
+      .map((cells) => cells.at(-1));
+    expect(remarks).toEqual(['10 days · With water', '1 day', 'Avoid sun']);
   });
 });

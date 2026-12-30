@@ -391,7 +391,7 @@ describe('AppointmentsAgenda — the rows', () => {
   it('names the time, the doctor and the latest update of each booking', async () => {
     renderAppointmentsRoutes(PAGE, Agenda);
     const kabir = await rowOf('Kabir Rao');
-    expect(kabir).toHaveTextContent('11:30 AM30 min');
+    expect(kabir).toHaveTextContent('11:30 am30 min');
     expect(kabir).toHaveTextContent('Arjun R.');
     expect(kabir).toHaveTextContent('✓ Replied Yes');
     expect(await rowOf('Meera Iyer')).toHaveTextContent('✓ Checked in');
@@ -480,7 +480,7 @@ describe('AppointmentsAgenda — Change status', () => {
     const { popover } = await openStatus('Riya Mehta');
     const noShow = within(popover).getByTestId('appointments-status-option-no_show');
     expect(noShow).toHaveAttribute('aria-disabled', 'true');
-    expect(noShow).toHaveTextContent('No showAvailable after 10:30 AM on Tomorrow');
+    expect(noShow).toHaveTextContent('No showAvailable after 10:30 am on Tomorrow');
   });
 
   it('cancels with one of the contract’s reasons from the cancel view, Undo reinstating it', async () => {

@@ -13,13 +13,18 @@ import type { RxAllergyMatch } from '../../../shared/rx-allergy.ts';
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
 import { RxAllergyBand } from './rx-allergy-band.tsx';
 import { rxComposerColumns } from './rx-composer-columns.ts';
-import { missingRxLines, type RxFormLine, type RxFormValues } from './rx-form.ts';
+import {
+  missingRxLines,
+  type RxFormLine,
+  type RxFormValues,
+  rxItemOf,
+  rxRepeatedLineOf,
+} from './rx-form.ts';
 import type { RxPadRefs, RxPadState } from './rx-medicines-field.tsx';
 import { RxSidekick } from './rx-sidekick.tsx';
 import { previousRxOf, rxChangesSince } from './rx-since-last.ts';
 import { useRxAddLines } from './use-rx-add-lines.ts';
 import type { RxAllergyGuard } from './use-rx-allergy-guard.tsx';
-import { useRxLabels } from './use-rx-labels.ts';
 
 /** The drawer's composer: the Pad, the sidekick, the band, the row warnings and the save. */
 export interface RxComposer {
@@ -95,7 +100,6 @@ export function useRxComposer({
   focusLine: boolean;
 }): RxComposer {
   const { t } = useTranslation(RX_NS);
-  const labels = useRxLabels();
   const [padOpen, setPadOpen] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -104,11 +108,12 @@ export function useRxComposer({
 
   const { patientAllergies, matches, quickLineRef } = guard;
   const { allergies } = patientAllergies;
-  const changes = rxChangesSince(items, previousRxOf(history, record), labels.dayWords);
+  const changes = rxChangesSince(items, previousRxOf(history, record));
 
   const { addLines } = useRxAddLines(form);
   const onContinue = (line: RxFormLine) => {
-    if (addLines([line]).length === 0) return;
+    // Copied as Repeat copies it: a tube counted by the day before is one
+    if (addLines([rxRepeatedLineOf(rxItemOf(line))]).length === 0) return;
     notify.success(
       t(RX_KEYS.sidekick.continued, isolateValues({ name: line.medicineName })),
     );

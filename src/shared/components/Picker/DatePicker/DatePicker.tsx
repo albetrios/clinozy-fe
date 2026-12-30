@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { alwaysWritesYear } from '@/lib/i18n/format.ts';
 import { appToday, localDateOf } from '@/shared/api/app/app-time.ts';
 import { PICKER_KEYS, PICKER_NS } from '@/shared/components/Picker/picker.constants.ts';
 import { Picker } from '@/shared/components/Picker/Picker.tsx';
@@ -82,7 +83,7 @@ export function DatePicker({
   ...rest
 }: DatePickerProps) {
   const { t } = useTranslation(PICKER_NS);
-  const { formatDate } = useLocaleFormat();
+  const { formatDate, prefs } = useLocaleFormat();
   const [appDay] = useState(() => appToday());
   const today = todayProp ?? appDay;
 
@@ -100,7 +101,7 @@ export function DatePicker({
             weekday: 'short',
             day: 'numeric',
             month: 'short',
-            ...(withYear ? { year: 'numeric' } : {}),
+            ...(withYear || alwaysWritesYear(prefs) ? { year: 'numeric' } : {}),
           },
           { civilDay: true },
         ),
@@ -111,7 +112,7 @@ export function DatePicker({
           { civilDay: true },
         ),
     }),
-    [t, formatDate],
+    [t, formatDate, prefs],
   );
 
   const typedLocale = useMemo<TypedDateLocale>(() => {

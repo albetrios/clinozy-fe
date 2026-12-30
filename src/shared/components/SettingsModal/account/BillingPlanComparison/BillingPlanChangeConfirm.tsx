@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import type {
   BillingCycle,
@@ -386,7 +387,9 @@ export function BillingPlanChangeConfirm({
   const when = planChangeWhen({
     kind: again ? 'first' : kind,
     currentName: current?.name ?? '',
-    endDate: subscription ? formatDate(subscription.currentPeriodEnd, PLAN_DATE) : '',
+    endDate: subscription
+      ? isolateText(formatDate(subscription.currentPeriodEnd, PLAN_DATE))
+      : '',
     billedThroughProvider: Boolean(subscription?.provider),
     paymentsEnabled,
     t,

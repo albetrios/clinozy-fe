@@ -29,6 +29,9 @@ CSV exports keep Updated as the absolute API timestamp (ISO 8601 with its timezo
 even though that detail folds to nothing on smaller screens. Columns can provide
 `meta.exportValue` independently of `meta.foldValue`; a null fold falls back to the
 accessor for export, while a null export value explicitly leaves the CSV cell blank.
+Follow-up — like every other date a table exports — is written `YYYY-MM-DD HH:mm` in the
+clinic's time (`exportedMoment`, `@/shared/api/app/app-time.ts`), a day alone `YYYY-MM-DD`; the
+list keeps its short words.
 
 The view, search, filters and sort live in the URL (`patients.search.ts`); the list read
 follows them — a view or sort change keeps the rows until the new page arrives, a search

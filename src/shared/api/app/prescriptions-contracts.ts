@@ -13,6 +13,7 @@ import {
   rxTimingSchema,
 } from './app-schema.ts';
 import { type MedicineForm, medicineForm } from './medicines-contracts.ts';
+import { rxSplitDays } from './rx-days.ts';
 
 /*
  * The patient file's prescriptions on clinozy-be (`/app/patients/:patient_id/prescriptions`,
@@ -34,7 +35,7 @@ type ApiPrescriptionLine = NonNullable<ApiPrescription['items']>[number];
 type ApiKit = NonNullable<ApiData<'/app/prescription-kits', 'get'>>[number];
 type ApiMedicineRow = NonNullable<ApiData<'/app/medicines', 'get'>>[number];
 type ApiOrganization = NonNullable<ApiData<'/tenancy/organization', 'get'>>;
-type ApiBranch = NonNullable<ApiData<'/app/branches/{branch_id}', 'get'>>;
+type ApiBranchContact = NonNullable<ApiData<'/app/branches/{branch_id}/contact', 'get'>>;
 
 /** A new prescription as `POST …/prescriptions` takes it. */
 type ApiPrescriptionCreate = NonNullable<
@@ -60,6 +61,7 @@ const lineWire = wireSchema<ApiPrescriptionLine>()(
     timing_text: z.string().nullable().optional(),
     body_part: bodyPartSchema.nullable().optional(),
     body_part_text: z.string().nullable().optional(),
+    days: z.number().int().nullable().optional(),
     quantity: z.number().int().optional(),
     remarks: z.string().nullable().optional(),
   }),
@@ -114,8 +116,8 @@ export const rxOrganizationWire = wireSchema<ApiOrganization>()(
   z.object({ name: z.string(), specialties: z.array(offeringSpecialtySchema) }),
 );
 
-/** The branch's phone and GSTIN for the printed sheet's footer (`GET /app/branches/:branch_id`). */
-export const rxBranchWire = wireSchema<ApiBranch>()(
+/** A branch's phone and GSTIN for the printed footer (`GET /app/branches/:branch_id/contact`). */
+export const rxBranchWire = wireSchema<ApiBranchContact>()(
   z.object({ phone: z.string(), gst_number: z.string().nullable() }),
 );
 
@@ -169,6 +171,21 @@ export interface PrescriptionKit {
   items: PrescriptionItem[];
 }
 
+/**
+ * A line's days and its note. A line written before the days had a field of their own names none
+ * at all (`undefined`, not null): its note may start with them, in the writer's language.
+ */
+function daysAndNoteOf(
+  line: z.output<typeof lineWire>,
+): Pick<PrescriptionItem, 'days' | 'remarks'> {
+  const remarks = line.remarks ?? null;
+  if (line.days !== undefined || remarks === null) {
+    return { days: line.days ?? null, remarks };
+  }
+  const { days, note } = rxSplitDays(remarks);
+  return { days, remarks: note === '' ? null : note };
+}
+
 /** A wire line as the rooms read it: a field the write left out reads as none. */
 function prescriptionItemOf(line: z.output<typeof lineWire>): PrescriptionItem {
   return {
@@ -185,8 +202,31 @@ function prescriptionItemOf(line: z.output<typeof lineWire>): PrescriptionItem {
     bodyPartText: line.body_part_text ?? null,
     // The API leaves `quantity` optional with no default: a line without one reads as one.
     qty: line.quantity ?? 1,
-    remarks: line.remarks ?? null,
+    ...daysAndNoteOf(line),
   };
+}
+
+/**
+ * A line's quantity for whatever is made from it — a new prescription, a sale. An older line may
+ * have counted a tube like tablets (30 days × once a day = 30 tubes): it is one. A number the
+ * doctor wrote is kept, and the saved line itself never changes.
+ */
+export function rxNewQuantity(
+  item: Pick<
+    PrescriptionItem,
+    | 'medicineName'
+    | 'doseMorning'
+    | 'doseAfternoon'
+    | 'doseNight'
+    | 'sos'
+    | 'days'
+    | 'qty'
+  >,
+  form: MedicineForm = medicineForm(item.medicineName),
+): number {
+  const perDay = item.sos ? 0 : item.doseMorning + item.doseAfternoon + item.doseNight;
+  const counted = Math.min((item.days ?? 0) * perDay, 999);
+  return form === 'topical' && counted > 0 && item.qty === counted ? 1 : item.qty;
 }
 
 /** A wire prescription as the file reads it. */
@@ -234,6 +274,7 @@ function prescriptionLineBodyOf(item: PrescriptionItem): ApiPrescriptionLineBody
     timing_text: item.timingText,
     body_part: item.bodyPart,
     body_part_text: item.bodyPartText,
+    days: item.days,
     quantity: item.qty,
     remarks: item.remarks,
   };

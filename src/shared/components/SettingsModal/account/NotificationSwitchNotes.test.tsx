@@ -36,7 +36,8 @@ describe('NotificationSwitchNotes', () => {
       preferencesWith(
         { is_enabled: false, is_locked: true },
         (row) =>
-          row.channel === 'IN_APP' && row.notification_type.startsWith('membership.'),
+          row.channel === 'IN_APP' &&
+          /^(?:membership|lead)\./.test(row.notification_type),
       ),
     );
     expect(screen.getByTestId('notify-note-clinic')).toHaveTextContent(

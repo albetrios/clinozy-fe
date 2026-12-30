@@ -1,8 +1,8 @@
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
+import { ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationAppointments } from '@/lib/routes/appointments-builders.ts';
 import {
   appointmentQueryKeys,
@@ -13,10 +13,10 @@ import { referrerHref, safeReferrer } from '@/shared/app/app-referrer.ts';
 import { type TaskFollowOn, taskFollowOnOf } from '@/shared/app/task-follow-on.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { APPOINTMENTS_KEYS, APPOINTMENTS_NS } from '../../appointments.constants.ts';
@@ -128,15 +128,11 @@ export function useAppointmentsDialogRoute(): AppointmentsDialogRouteState {
   });
 
   const isCreate = appointmentId === undefined && CREATE_PATH.test(pathname);
-  const createRefused =
-    isCreate && access.isResolved && !access.can('appointments', 'create');
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!createRefused || refusedFor.current === pathname) return;
-    refusedFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403, { ns: ERRORS_NS }));
-    backToPage();
-  }, [createRefused, pathname, backToPage, t]);
+  const createRefused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: access.isResolved ? access.can('appointments', 'create') : undefined,
+    close: leaveDeadLink,
+  });
 
   // The drawer's params are parsed again here: from the page's own match the
   // router hands back the URL's raw values, not the dialog route's.

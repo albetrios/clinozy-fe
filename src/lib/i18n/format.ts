@@ -1,3 +1,4 @@
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import {
   clockTimeOptions,
   type CurrencyCode,
@@ -5,6 +6,7 @@ import {
   currencyFormatOptions,
   dateFormatOptions,
   type DateFormatPreference,
+  DEFAULT_CURRENCY_CODE,
   type FormatLocaleTag,
   type HourCyclePreference,
   intlLocaleFor,
@@ -62,10 +64,109 @@ function asUtcReading(date: Date, keepTime: boolean): Date {
   );
 }
 
+/** The parts of a formatted date that make up its day, month and year. */
+const CALENDAR_PARTS: ReadonlySet<string> = new Set([
+  'day',
+  'month',
+  'year',
+  'era',
+  'relatedYear',
+  'yearName',
+]);
+
 /**
- * Format a date with the user's regional locale + timezone. Optional `options`
- * replace the stored date-format style (still always honour formatLocale /
- * timeZone) — use for one-off shapes like "weekday long" hero labels.
+ * Whether `options` ask for a calendar date a chosen format writes: day, month and year, or a day
+ * and a named month alone ("4 Jun"), which a page shortens only while nothing is chosen. With a
+ * weekday it is a heading ("Mon, 5 Oct") and stays; two numbers are a probe of the region's order.
+ */
+const isFullDate = ({
+  dateStyle,
+  day,
+  month,
+  year,
+  weekday,
+}: Intl.DateTimeFormatOptions) =>
+  dateStyle !== undefined ||
+  Boolean(day && month && (year || (month !== 'numeric' && !weekday)));
+
+/** What `options` ask for beside the date itself: a weekday, a time, a zone. */
+function besideTheDate({
+  day: _day,
+  month: _month,
+  year: _year,
+  era: _era,
+  dateStyle,
+  timeStyle,
+  ...rest
+}: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions {
+  return {
+    ...rest,
+    ...(dateStyle === 'full' ? { weekday: 'long' } : {}),
+    ...(timeStyle ? { hour: 'numeric', minute: '2-digit' } : {}),
+    ...(timeStyle && timeStyle !== 'short' ? { second: '2-digit' } : {}),
+  };
+}
+
+/** The date alone in the format the person chose; ISO is `2026-06-25` in every region. */
+function chosenDate(
+  date: Date,
+  locale: string,
+  preference: Exclude<DateFormatPreference, 'auto'>,
+  timeZone: string | undefined,
+): string {
+  if (preference === 'iso') {
+    const { year, month, day } = zonedClockParts(date, timeZone);
+    return [String(year).padStart(4, '0'), ...[month, day].map(twoDigits)].join('-');
+  }
+  const shape = { ...dateFormatOptions(preference), timeStyle: undefined, timeZone };
+  return new Intl.DateTimeFormat(locale, shape).format(date);
+}
+
+const twoDigits = (value: number) => String(value).padStart(2, '0');
+
+/**
+ * A full date in the format the person chose, with the weekday and the time `options`
+ * ask for where the region puts them: "Thu, 2026-06-25", "2026-06-25, 2:30 pm".
+ */
+function writeChosenDate(
+  date: Date,
+  locale: string,
+  preference: Exclude<DateFormatPreference, 'auto'>,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  const text = chosenDate(date, locale, preference, options.timeZone);
+  const beside = besideTheDate(options);
+  if (!(beside.weekday || beside.hour || beside.minute || beside.second)) return text;
+  const parts = new Intl.DateTimeFormat(locale, {
+    ...beside,
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
+  }).formatToParts(date);
+  const isDate = parts.map((part) => CALENDAR_PARTS.has(part.type));
+  const join = (some: Intl.DateTimeFormatPart[]) =>
+    some.map((part) => part.value).join('');
+  const before = join(parts.slice(0, isDate.indexOf(true)));
+  // Korean and Chinese end the date itself with "." or "日", which `text` has or does not need.
+  const after = join(parts.slice(isDate.lastIndexOf(true) + 1)).replace(/^[.日]/u, '');
+  // After Arabic or Hebrew letters "2026-06-25" would read "25-06-2026".
+  const isAfterRightToLeft = /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(before);
+  return `${before}${isAfterRightToLeft ? isolateText(text, 'ltr') : text}${after}`;
+}
+
+/**
+ * Whether a list writes the year of every date: with a chosen format it does, so one
+ * column never mixes "28 Dec" with "2025-12-28"; `auto` keeps this year's dates short.
+ */
+export function alwaysWritesYear(prefs: Pick<LocaleFormatInput, 'dateFormat'>): boolean {
+  return prefs.dateFormat !== 'auto';
+}
+
+/**
+ * Format a date with the user's regional locale + timezone. `options` are the shape the
+ * page asks for — a weekday, a day and month, a clock time. When they ask for a full date
+ * (day, month and year) and the person chose a date format, the date is written in that
+ * format and the weekday and time stay. Without `options` the format's own date and time.
  * Pass `{ civilDay: true }` for calendar/placeholder day-of-month Dates.
  */
 export function formatDateValue(
@@ -84,16 +185,20 @@ export function formatDateValue(
   if (Number.isNaN(date.getTime())) return '—';
   const locale = intlLocaleFor(prefs.formatLocale);
   const baseOptions = options ?? dateFormatOptions(prefs.dateFormat, prefs.hourCycle);
+  const { dateFormat } = prefs;
+  // Every other format without `options` is Intl's own date and time style.
+  const inChosenFormat = isFullDate(baseOptions) && (options || dateFormat === 'iso');
+  const write = (shape: Intl.DateTimeFormatOptions) =>
+    dateFormat !== 'auto' && inChosenFormat
+      ? writeChosenDate(date, locale, dateFormat, shape)
+      : new Intl.DateTimeFormat(locale, shape).format(date);
   try {
-    return new Intl.DateTimeFormat(locale, {
-      ...baseOptions,
-      ...(timeZone ? { timeZone } : {}),
-    }).format(date);
+    return write({ ...baseOptions, ...(timeZone ? { timeZone } : {}) });
   } catch {
     // Same posture as formatCurrencyValue: never let a bad locale/TZ crash UI.
     // Retry without timeZone (covers migrated-away IANA ids still in storage).
     try {
-      return new Intl.DateTimeFormat(locale, baseOptions).format(date);
+      return write(baseOptions);
     } catch {
       return '—';
     }
@@ -120,12 +225,15 @@ export interface ZonedClockParts {
 }
 
 /**
- * The wall clock an IANA zone shows at `instant` — the input to timezone
+ * The wall clock an IANA zone (`undefined`: the device's) shows at `instant` — the input to timezone
  * arithmetic (a zone's "today", its offset, a local date and time back to an
  * instant), never a display string: what the user reads goes through
  * {@link formatDateValue} and their own preferences.
  */
-export function zonedClockParts(instant: Date, timeZone: string): ZonedClockParts {
+export function zonedClockParts(
+  instant: Date,
+  timeZone: string | undefined,
+): ZonedClockParts {
   const fields = new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
@@ -171,7 +279,7 @@ export function formatCurrencyValue(
   prefs: LocaleFormatInput,
   options?: Intl.NumberFormatOptions,
 ): string {
-  const code = (currency || prefs.currencyCode || 'USD').toUpperCase();
+  const code = (currency || prefs.currencyCode || DEFAULT_CURRENCY_CODE).toUpperCase();
   const amount = cents / 100;
   try {
     return new Intl.NumberFormat(intlLocaleFor(prefs.formatLocale), {

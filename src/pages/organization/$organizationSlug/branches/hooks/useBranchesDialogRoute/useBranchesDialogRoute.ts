@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationBranches } from '@/lib/routes/branches-builders.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
+import { useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { BRANCHES_KEYS, BRANCHES_NS } from '../../branches.constants.ts';
@@ -37,7 +39,13 @@ const EDIT_PATH = /\/branches\/([^/]+)\/edit\/?$/;
  * Branches with its filter.
  */
 export function useBranchesDialogRoute(
-  list: { rows: readonly BranchRow[]; isPending: boolean; isError: boolean },
+  list: {
+    rows: readonly BranchRow[];
+    isPending: boolean;
+    isError: boolean;
+    /** The role does not open the list (any more). */
+    isRefused?: boolean;
+  },
   options: { canCreate: boolean; accessResolved: boolean },
 ): BranchesDialogRouteState {
   const { organizationSlug = '' } = useParams({ strict: false });
@@ -67,31 +75,36 @@ export function useBranchesDialogRoute(
   }, [isStillAt, navigate, organizationSlug, pathname]);
 
   const isCreate = CREATE_PATH.test(pathname);
-  const refused = isCreate && options.accessResolved && !options.canCreate;
+  const refused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: options.accessResolved ? options.canCreate : undefined,
+    close,
+  });
   const branchId = edit?.[1];
-  const row = branchId
-    ? list.rows.find((candidate) => candidate.branch.id === branchId)
-    : undefined;
+  const listed = list.rows.find((candidate) => candidate.branch.id === branchId);
+  // Only a list that was read can say the branch is gone; read again, its drawer keeps it.
+  const unread = list.isPending || list.isError;
+  const row = useKeptRecord(
+    branchId,
+    listed,
+    list.isRefused === true || !(unread || listed),
+  );
   const closingHere = closing === pathname;
   // A list that could not be read says nothing about the branch: the drawer shows the failure.
-  const missing =
-    branchId !== undefined && !(list.isPending || list.isError) && !row && !closingHere;
+  const missing = branchId !== undefined && !unread && !row && !closingHere;
 
   const reportedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!(refused || missing) || reportedFor.current === pathname) return;
+    if (!missing || reportedFor.current === pathname) return;
     reportedFor.current = pathname;
-    if (refused) notify.info(t(ERRORS_KEYS.api.http403, { ns: ERRORS_NS }));
-    else {
-      notify.info(
-        t(ERRORS_KEYS.route.recordNotFound, {
-          ns: ERRORS_NS,
-          record: t(BRANCHES_KEYS.record, { ns: BRANCHES_NS }),
-        }),
-      );
-    }
+    notify.info(
+      t(ERRORS_KEYS.route.recordNotFound, {
+        ns: ERRORS_NS,
+        record: t(BRANCHES_KEYS.record, { ns: BRANCHES_NS }),
+      }),
+    );
     close();
-  }, [refused, missing, pathname, close, t]);
+  }, [missing, pathname, close, t]);
 
   return {
     dialog: branchesDialog({ closingHere, isCreate, refused, branchId, missing, row }),

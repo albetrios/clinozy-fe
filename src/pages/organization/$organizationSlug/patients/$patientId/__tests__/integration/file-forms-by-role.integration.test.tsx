@@ -108,7 +108,7 @@ describe('a form over the file opens over a page its person may see (bug 68)', (
       await settled(queryClient);
       expect(router.state.location.href).toBe(at(path));
       expect(screen.getByTestId(drawer)).toBeInTheDocument();
-      expect(screen.getByTestId(`patient-section-${section}`)).toBeInTheDocument();
+      expect(await screen.findByTestId(`patient-section-${section}`)).toBeInTheDocument();
       expect(notifyMock.info).not.toHaveBeenCalled();
     },
   );

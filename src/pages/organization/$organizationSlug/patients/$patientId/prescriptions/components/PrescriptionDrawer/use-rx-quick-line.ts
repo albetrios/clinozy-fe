@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { medicineForm } from '@/shared/api/app/medicines-contracts.ts';
 import type {
   RxCatalog,
   RxCatalogMedicine,
@@ -18,9 +19,11 @@ import {
   RX_PLACES,
   rxCountOf,
   rxDoseValue,
-  rxFormLineOf,
   type RxFormValues,
+  rxIsSkinMedicine,
   rxLineFor,
+  rxQtyFor,
+  rxRepeatedLineOf,
   steppedRxLines,
 } from './rx-form.ts';
 import {
@@ -48,7 +51,7 @@ const typedMedicine = (name: string): RxCatalogMedicine => ({
   medicineId: null,
   composition: null,
   stock: null,
-  form: 'oral',
+  form: medicineForm(name),
   last: null,
 });
 
@@ -68,7 +71,10 @@ export function useRxStockWords() {
 export function useRxLineTags() {
   const { t } = useTranslation(RX_NS);
   const labels = useRxLabels();
-  return (values: RxLineValues) => {
+  /** `skin`: the line's medicine is a tube or a bottle, which days never count (D11). */
+  return (values: RxLineValues, skin: boolean) => {
+    const counted = skin ? null : rxQtyFor(rxDoseValue(values.dose), values.days ?? null);
+    const qty = values.qty ?? counted;
     const place = RX_PLACES.find((candidate) => candidate.bodyPart === values.where);
     let when: string | undefined;
     if (values.when) {
@@ -81,7 +87,7 @@ export function useRxLineTags() {
       when,
       place ? labels.where(place.key) : undefined,
       values.days ? t(K.daysNote, { count: values.days }) : undefined,
-      values.qty ? t(K.quick.qty, { qty: values.qty }) : undefined,
+      qty ? t(K.quick.qty, { qty }) : undefined,
     ].filter((tag): tag is string => Boolean(tag));
   };
 }
@@ -106,7 +112,7 @@ export function useRxQuickLine(
   const medicines = useMemo(() => catalog?.medicines ?? [], [catalog]);
   const toItem = (medicine: RxCatalogMedicine): QuickLineItem<RxCatalogMedicine> => {
     const dosage = medicine.last
-      ? labels.directions(rxFormLineOf(medicine.last, labels.dayWords)) ||
+      ? labels.directions(rxRepeatedLineOf(medicine.last, medicine)) ||
         t(K.quick.lastSaved)
       : t(K.quick.noDosage);
     return {
@@ -130,7 +136,10 @@ export function useRxQuickLine(
     hint: t(K.quick.hint),
     parse: (text) => {
       const { words, values } = parseRxLine(text, medicines);
-      return { words, values, tags: tags(values) };
+      // The best match says whether it is a tube, as the line it would add does.
+      const [best] = matchRxMedicines(medicines, words);
+      const skin = rxIsSkinMedicine(best ?? { name: words.join(' ') });
+      return { words, values, tags: tags(values, skin) };
     },
     matches: (words) => matchRxMedicines(medicines, words).map(toItem),
     status: catalog === undefined ? 'loading' : 'ready',

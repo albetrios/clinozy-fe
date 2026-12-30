@@ -1,14 +1,12 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useCallback } from 'react';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 
 /** The sections whose records open as URL-driven dialogs over them (`S:35–43`). */
 export type PatientRecordSection = 'prescriptions' | 'treatments' | 'reports';
@@ -45,7 +43,9 @@ export interface PatientRecordRouteOptions<T> {
  * `S:35–43`) — the dialog routes render nothing, so the section reads them
  * here: `<section>/create`, `<section>/$id` (a viewer), `<section>/$id/edit`.
  * A member without create who follows a create link lands back on the
- * section with the permission toast; an id that names no record goes back
+ * section with the permission toast; one who loses that right with the form
+ * open keeps it — the section draws it view only and says so
+ * (`useRightLostNotice`); an id that names no record goes back
  * with "<Record> not found · it may have been deleted"; one that cannot be
  * read is the section's drawer to say (`failure`). `close` returns to
  * the section, replacing the dialog's URL and keeping the hash.
@@ -62,7 +62,6 @@ export function usePatientRecordRoute<T>({
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
   const isStillAt = useIsStillAt();
-  const { t } = useTranslation(ERRORS_NS);
 
   const close = useCallback(() => {
     if (!isStillAt()) return;
@@ -87,14 +86,13 @@ export function usePatientRecordRoute<T>({
   if (isCreate) mode = 'create';
   else if (id !== undefined && record.isOpen) mode = isEdit ? 'edit' : 'view';
 
-  const refused = isCreate && canCreate === false;
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!refused || refusedFor.current === pathname) return;
-    refusedFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403));
-    close();
-  }, [refused, pathname, close, t]);
+  const refused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: canCreate,
+    close,
+    // Each section's own drawer says it, view only.
+    saysLost: false,
+  });
 
   return {
     mode: refused ? 'none' : mode,

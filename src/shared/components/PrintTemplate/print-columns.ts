@@ -71,9 +71,8 @@ const CHARACTER_WIDTHS: readonly (readonly [RegExp, number])[] = [
 /** Any other character: another script's digits and letters. */
 const OTHER_CHARACTER = 0.75;
 
-/** How wide a text's longest line prints at the sheet's size, in millimetres (a safe estimate). */
+/** How wide a text prints at the sheet's size, in millimetres (a safe estimate). */
 export function printTextWidth(text: string): number {
-  if (text.includes('\n')) return Math.max(...text.split('\n').map(printTextWidth));
   const ems = Array.from(
     text,
     (character) =>

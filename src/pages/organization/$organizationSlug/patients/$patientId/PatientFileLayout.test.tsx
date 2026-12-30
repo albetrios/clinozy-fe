@@ -665,7 +665,7 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(at('/edit')));
     expect(router.state.location.search).toMatchObject({ from: 'visits' });
     expect(await screen.findByTestId('patient-drawer')).toBeInTheDocument();
-    expect(screen.getByTestId('patient-section-visits')).toBeInTheDocument();
+    expect(await screen.findByTestId('patient-section-visits')).toBeInTheDocument();
 
     await user.click(screen.getByTestId('patient-drawer-close'));
     await waitFor(() => expect(router.state.location.pathname).toBe(at('/visits')));

@@ -9,6 +9,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import { OFFERING_CATEGORY_TONES, TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { IdPill } from '@/shared/components/Cells/index.ts';
 import {
@@ -204,6 +205,7 @@ function useOfferingColumns(
         track: 'minmax(150px,1fr)',
         defaultHidden: true,
         foldValue: (original) => clock.moment(rowOf(original).updatedAt),
+        exportValue: (original) => exportedMoment(rowOf(original).updatedAt),
       },
     },
   ];

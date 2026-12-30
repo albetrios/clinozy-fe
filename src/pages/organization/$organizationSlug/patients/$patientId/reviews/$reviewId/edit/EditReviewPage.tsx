@@ -9,13 +9,13 @@ import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
-import { PATIENT_FILE_SECTION_PAGES } from '../../../patient-id.sections.ts';
 import {
   REVIEW_KEYS,
   REVIEW_NS,
   REVIEW_TEST_ID,
   ReviewDrawer,
 } from '../../../shared/components/ReviewDrawer/index.ts';
+import { SectionBehindForm } from '../../../shared/components/SectionBehindForm/index.ts';
 import { usePatientFileDialog } from '../../../shared/hooks/usePatientFileDialog/index.ts';
 import { useReviewAccess } from '../../../shared/hooks/useReviewAccess/index.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
@@ -35,7 +35,7 @@ export function EditReviewPage() {
   // Reviews have their own codes (clinozy-be D83 (4)), not the file's `patient:update`.
   const reviews = useReviewAccess();
   const canEdit = reviews.resolved ? reviews.edit : undefined;
-  const { behind, back } = usePatientFileDialog({ canOpen: canEdit });
+  const { behind, back, isAllowed } = usePatientFileDialog({ canOpen: canEdit });
   const organizationId = useOrganizationStore((state) => state.organizationId);
   const { record, failure } = useDialogRouteRecord({
     id: reviewId,
@@ -45,12 +45,11 @@ export function EditReviewPage() {
     onMissing: back,
   });
   const [today] = useState(() => appToday());
-  const Section = PATIENT_FILE_SECTION_PAGES[behind];
 
   return (
     <>
-      <Section />
-      {canEdit && failure ? (
+      <SectionBehindForm section={behind} />
+      {isAllowed && failure ? (
         <RecordDrawerPending
           open
           onClose={back}
@@ -61,7 +60,7 @@ export function EditReviewPage() {
           testId={REVIEW_TEST_ID}
         />
       ) : null}
-      {file && canEdit && record ? (
+      {file && isAllowed && record ? (
         <ReviewDrawer
           patientId={patientId}
           patientName={patientName(file.patient)}

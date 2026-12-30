@@ -1,12 +1,10 @@
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useCallback } from 'react';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
 import type { PatientFileSectionSlug } from '@/shared/app/patient-file-sections.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 
 import { validatePatientFileDialogSearch } from '../../../patient-id.dialog-search.ts';
 import { usePatientFileContext } from '../../patient-file-context.ts';
@@ -21,6 +19,8 @@ export interface PatientFileDialog {
   behind: PatientFileSectionSlug;
   /** Back to that section, replacing the dialog's URL. */
   back: () => void;
+  /** Whether its form may show: one already open stays when the right behind it is taken away. */
+  isAllowed: boolean;
 }
 
 /**
@@ -38,7 +38,6 @@ export function usePatientFileDialog({
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
   const isStillAt = useIsStillAt();
-  const { t } = useTranslation(ERRORS_NS);
   const { viewable } = usePatientFileContext();
   const behind = sectionBehindForm(search.from, viewable);
 
@@ -51,15 +50,14 @@ export function usePatientFileDialog({
     });
   }, [isStillAt, navigate, organizationSlug, patientId, behind]);
 
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (canOpen !== false || refusedFor.current === pathname) return;
-    // On its way back the URL is the section's already, a render before this one goes.
-    if (!FORM_PATH.test(pathname)) return;
-    refusedFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403));
-    back();
-  }, [canOpen, pathname, back, t]);
+  // On its way back the URL is the section's already, a render before this one goes.
+  const isForm = FORM_PATH.test(pathname);
+  const refused = useCreateRefusal({
+    path: isForm ? pathname : null,
+    allowed: canOpen,
+    close: back,
+  });
 
-  return { behind, back };
+  const isAllowed = isForm ? canOpen !== undefined && !refused : canOpen === true;
+  return { behind, back, isAllowed };
 }

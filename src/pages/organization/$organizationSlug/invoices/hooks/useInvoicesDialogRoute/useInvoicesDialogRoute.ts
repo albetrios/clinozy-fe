@@ -1,8 +1,8 @@
 import { useLocation, useParams, useSearch } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
+import { ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import {
   organizationInvoice,
   organizationInvoiceEdit,
@@ -19,13 +19,13 @@ import {
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import {
   type DialogRouteRecord,
   useDialogRouteRecord,
 } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import {
@@ -158,7 +158,11 @@ export function useInvoicesDialogRoute(): InvoicesDialogRouteState {
   const isCreate = invoiceId === undefined && CREATE_PATH.test(pathname);
   const prefill = validateInvoiceCreateSearch(search);
   const mayCreate = canPayment(access, 'payment:create');
-  const createRefused = isCreate && access.isResolved && !mayCreate;
+  const createRefused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: access.isResolved ? mayCreate : undefined,
+    close,
+  });
   // "Copy invoice": the invoice it copies, read once the member may create
   // one; one that is gone closes with the not-found toast.
   const source = useDialogRouteRecord({
@@ -168,13 +172,6 @@ export function useInvoicesDialogRoute(): InvoicesDialogRouteState {
     recordLabel: t(INVOICE_DRAWER_KEYS.record, { ns: INVOICE_DRAWER_NS }),
     onMissing: close,
   });
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!createRefused || refusedFor.current === pathname) return;
-    refusedFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403, { ns: ERRORS_NS }));
-    close();
-  }, [createRefused, pathname, close, t]);
 
   const state = { close, openEdit, openPreview };
   if (invoiceId !== undefined) {

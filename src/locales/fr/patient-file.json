@@ -441,7 +441,6 @@
     "daysNote_one": "{{count}} jour",
     "daysNote_many": "{{count}} jours",
     "daysNote_other": "{{count}} jours",
-    "dayWords": "jour, jours",
     "save": {
       "create": "Enregistrer l’ordonnance",
       "edit": "Enregistrer les modifications",
@@ -449,6 +448,7 @@
       "visit": "Valider · imprimer · envoyer à la pharmacie",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Ajoutez un médicament",
+      "lineRefused": "{{medicine}} · « {{field}} » n’a pas été accepté. Modifiez-le et enregistrez à nouveau.",
       "saved": "Ordonnance enregistrée",
       "notSaved": "Ordonnance de {{name}} non enregistrée",
       "savedNumber": "Ordonnance {{number}} enregistrée",
@@ -471,6 +471,7 @@
       "notAdded_many": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’ont pas été ajoutés.",
       "notAdded_other": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’ont pas été ajoutés."
     },
+    "rightLost": "Votre rôle ne vous permet plus de rédiger des ordonnances. Votre saisie reste lisible ici, mais ne peut pas être enregistrée.",
     "pad": {
       "toggle": "Bloc",
       "toggleHint": "Saisir ou coller plusieurs médicaments à la fois",
@@ -565,7 +566,8 @@
       "held": "{{medicine}} correspond à une allergie — gardez-le ou retirez-le d’abord",
       "reading": "Les médicaments sont encore en cours de chargement pour vérifier les allergies. Réessayez dans un instant.",
       "unchecked": "Pas encore enregistré : la composition des médicaments n’a pas pu être vérifiée avec les allergies du patient. Enregistrez à nouveau pour continuer.",
-      "finishTyping": "Terminez de saisir l’allergie, puis enregistrez à nouveau."
+      "finishTyping": "Terminez de saisir l’allergie, puis enregistrez à nouveau.",
+      "rightLost": "Votre rôle ne permet plus de modifier les allergies : {{allergy}} n’a pas été enregistré. Enregistrez à nouveau pour continuer sans."
     },
     "allDays": {
       "label": "Tous les médicaments"

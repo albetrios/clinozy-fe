@@ -158,8 +158,8 @@ function countAfterName(
  * else is the name — a bare number too, whether the store lists the medicine
  * or not: read as a quantity, the strength of "Azithral 500" would become 500
  * tablets (only after a listed name with its strength is it a count,
- * `countAfterName`). Days with a tap dose and no quantity set the quantity: days ×
- * doses a day.
+ * `countAfterName`). Only a typed quantity is one: what days × doses a day come to is the
+ * medicine's to say — a tube is not counted by the day (`rxLineFor`).
  */
 export function parseRxLine(
   text: string,
@@ -174,9 +174,6 @@ export function parseRxLine(
   if (count !== null) {
     words.pop();
     values.qty ??= count;
-  }
-  if (values.days && !values.qty && dosesPerDay(values.dose) > 0) {
-    values.qty = values.days * dosesPerDay(values.dose);
   }
   return { words, values };
 }

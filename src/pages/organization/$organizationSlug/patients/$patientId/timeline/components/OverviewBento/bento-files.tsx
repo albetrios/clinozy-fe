@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import type { PatientPhotoAlbum } from '@/shared/api/app/patient-images-contracts.ts';
 import { photoName } from '@/shared/api/app/patient-images-contracts.ts';
@@ -247,7 +248,7 @@ export function ReportsBentoCard({ onOpen, onNew }: NewCardLinks) {
               title={report.name}
               sub={t(TIMELINE_KEYS.reports.sub, {
                 type: t(TIMELINE_KEYS.reports.types[report.type]),
-                date: day(report.date),
+                date: isolateText(day(report.date)),
               })}
               onClick={() => onOpen?.()}
               testId={`${testId}-row`}

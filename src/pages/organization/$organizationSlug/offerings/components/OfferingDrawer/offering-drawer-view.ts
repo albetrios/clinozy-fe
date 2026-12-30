@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import type {
   OfferingRecord,
@@ -273,7 +274,9 @@ export function useOfferingDrawerView({
     text: [
       labels.value(entry),
       labels.state(entry.status),
-      entry.endsOn ? t(K.offerTill, { date: labels.date(entry.endsOn) }) : '',
+      entry.endsOn
+        ? t(K.offerTill, { date: isolateText(labels.date(entry.endsOn)) })
+        : '',
     ]
       .filter(Boolean)
       .join(' · '),

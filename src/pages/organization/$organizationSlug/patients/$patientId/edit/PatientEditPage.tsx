@@ -4,7 +4,7 @@ import { organizationPatients } from '@/lib/routes/patients-builders.ts';
 import { PatientDrawer } from '@/shared/components/PatientDrawer/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 
-import { PATIENT_FILE_SECTION_PAGES } from '../patient-id.sections.ts';
+import { SectionBehindForm } from '../shared/components/SectionBehindForm/index.ts';
 import { usePatientFileDialog } from '../shared/hooks/usePatientFileDialog/index.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 
@@ -22,11 +22,10 @@ export function PatientEditPage() {
   const isStillAt = useIsStillAt();
   const { file } = usePatientFileContext();
   const { behind, back } = usePatientFileDialog();
-  const Section = PATIENT_FILE_SECTION_PAGES[behind];
 
   return (
     <>
-      <Section />
+      <SectionBehindForm section={behind} />
       {file ? (
         <PatientDrawer
           mode="edit"

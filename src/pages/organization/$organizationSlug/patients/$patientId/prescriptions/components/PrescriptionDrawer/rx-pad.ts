@@ -130,7 +130,8 @@ export function readableRxPadLines(pad: RxPad): ReadableRxPadLine[] {
 /** The medicine a readable line adds: the one it found, or its name as typed. */
 export function rxPadMedicine(
   line: ReadableRxPadLine,
-): Pick<RxCatalogMedicine, 'name' | 'medicineId' | 'composition' | 'last'> {
+): Pick<RxCatalogMedicine, 'name' | 'medicineId' | 'composition' | 'last'> &
+  Partial<Pick<RxCatalogMedicine, 'form'>> {
   return line.kind === 'found'
     ? line.medicine
     : { name: line.name, medicineId: null, composition: null, last: null };

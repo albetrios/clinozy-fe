@@ -1,6 +1,7 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import { MoneyCell, TextCell, TonePill } from '@/shared/components/Cells/index.ts';
 import type { DataTableFeatures } from '@/shared/components/DataTable/index.ts';
@@ -143,6 +144,7 @@ export function useSupplierCreditColumns(): ColumnDef<
       meta: {
         track: '120px',
         foldValue: (original) => dates.when(rowOf(original).createdAt),
+        exportValue: (original) => exportedMoment(rowOf(original).createdAt),
       },
     },
   ];

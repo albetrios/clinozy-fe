@@ -427,7 +427,6 @@
     },
     "daysNote_one": "{{count}} Tag",
     "daysNote_other": "{{count}} Tage",
-    "dayWords": "Tag, Tage, Tagen",
     "save": {
       "create": "Rezept speichern",
       "edit": "Änderungen speichern",
@@ -435,6 +434,7 @@
       "visit": "Freigeben · drucken · an Apotheke senden",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Fügen Sie ein Medikament hinzu",
+      "lineRefused": "{{medicine}} · „{{field}}“ wurde nicht angenommen. Bitte ändern und erneut speichern.",
       "saved": "Rezept gespeichert",
       "notSaved": "Rezept für {{name}} nicht gespeichert",
       "savedNumber": "Rezept {{number}} gespeichert",
@@ -456,6 +456,7 @@
       "notAdded_one": "Ein Rezept fasst höchstens {{max}} Medikamente. {{count}} wurde nicht hinzugefügt.",
       "notAdded_other": "Ein Rezept fasst höchstens {{max}} Medikamente. {{count}} wurden nicht hinzugefügt."
     },
+    "rightLost": "Ihre Rolle erlaubt es Ihnen nicht mehr, Rezepte zu schreiben. Ihre Eingaben bleiben hier lesbar, können aber nicht gespeichert werden.",
     "pad": {
       "toggle": "Block",
       "toggleHint": "Mehrere Medikamente auf einmal schreiben oder einfügen",
@@ -544,7 +545,8 @@
       "held": "{{medicine}} passt zu einer Allergie — erst behalten oder entfernen",
       "reading": "Die Medikamente werden für die Allergieprüfung noch geladen. Versuchen Sie es gleich noch einmal.",
       "unchecked": "Noch nicht gespeichert: Die Inhaltsstoffe der Medikamente konnten nicht mit den Allergien des Patienten abgeglichen werden. Speichern Sie erneut, um fortzufahren.",
-      "finishTyping": "Schreiben Sie die Allergie zu Ende und speichern Sie dann erneut."
+      "finishTyping": "Schreiben Sie die Allergie zu Ende und speichern Sie dann erneut.",
+      "rightLost": "Ihre Rolle erlaubt das Ändern von Allergien nicht mehr: {{allergy}} wurde nicht gespeichert. Speichern Sie erneut, um ohne diese Angabe fortzufahren."
     },
     "allDays": {
       "label": "Alle Medikamente"

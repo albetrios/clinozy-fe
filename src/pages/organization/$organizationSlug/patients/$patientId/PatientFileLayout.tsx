@@ -30,6 +30,7 @@ import { isNotFound } from '@/shared/errors/HttpError.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useContactActivityAccess } from '@/shared/hooks/useContactActivities/index.ts';
+import { isReadRefused, useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import { usePatientFile } from '@/shared/hooks/usePatientFile/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
@@ -332,6 +333,13 @@ export function PatientFileLayout() {
     { patientId, malformed },
     go.list,
   );
+  // Read again without an answer (a changed role), the file leaves the screen, not the page: the
+  // form open over it, or in it, keeps what was typed. Refused, all of it goes.
+  const file = useKeptRecord(
+    patientId,
+    query.data,
+    missing || isReadRefused(query.error),
+  );
   // A file that is not there has no section to choose: the way to the list must stand.
   useSectionGuard(missing ? null : section, sections, go);
   useEscapeBack(() => void navigate(organizationPatients(organizationSlug)));
@@ -343,7 +351,7 @@ export function PatientFileLayout() {
   const context = useMemo<PatientFileContextValue>(
     () => ({
       patientId,
-      file: query.data,
+      file,
       section,
       viewable: sections.viewable,
       masked: mask.masked,
@@ -356,7 +364,7 @@ export function PatientFileLayout() {
     }),
     [
       patientId,
-      query.data,
+      file,
       section,
       sections.viewable,
       mask.masked,
@@ -375,9 +383,11 @@ export function PatientFileLayout() {
           className="group/file bg-canvas flex min-h-0 flex-1 flex-col"
           style={{ '--lead-chat-w': `${leadChatWidth}px` } as CSSProperties}
         >
-          {query.data ? (
-            // A new body per patient: nothing typed for one is left over for the next (bug 62).
-            <PatientFileBody key={patientId} file={query.data} activity={activity} />
+          {file ? (
+            <div hidden={!query.data} className={query.data ? 'contents' : undefined}>
+              {/* A new body per patient: nothing typed for one is left over for the next (bug 62). */}
+              <PatientFileBody key={patientId} file={file} activity={activity} />
+            </div>
           ) : null}
           {failure ? <FileFailure failure={failure} /> : null}
           {query.data || failure ? null : <FileSkeleton />}

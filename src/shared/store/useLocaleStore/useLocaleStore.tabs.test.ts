@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as localeApplication from '@/lib/i18n/apply-document-locale.ts';
+import { deviceIsIn } from '@/tests/utils/device-time-zone.ts';
 
 import { useLocaleStore } from './useLocaleStore.ts';
 
@@ -9,10 +10,10 @@ const KEY = 'locale-preference';
 const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null').state;
 
 /** Another tab saves `change` over the stored copy; `told`: this tab hears of it. */
-function otherTabSaves(change: Record<string, unknown>, told: boolean) {
+function otherTabSaves(change: Record<string, unknown>, told: boolean, version = 8) {
   localStorage.setItem(
     KEY,
-    JSON.stringify({ state: { ...stored(), ...change }, version: 7 }),
+    JSON.stringify({ state: { ...stored(), ...change }, version }),
   );
   if (told) window.dispatchEvent(new StorageEvent('storage', { key: KEY }));
 }
@@ -72,6 +73,46 @@ describe('useLocaleStore in several tabs', () => {
     expect(useLocaleStore.getState().locale).toBe('en');
     expect(document.documentElement.lang).toBe('en');
     expect(stored().locale).toBe('en');
+  });
+
+  describe('beside a tab of version 7, on a device in India', () => {
+    /** The older tab writes its whole old copy — the American start — over the entry. */
+    const oldTabSaves = (told: boolean, change: Record<string, unknown> = {}) =>
+      otherTabSaves({ formatLocale: 'en-US', currencyCode: 'USD', ...change }, told, 7);
+
+    beforeEach(() => deviceIsIn('Asia/Kolkata'));
+
+    it('keeps India when the old tab saves the American start again', async () => {
+      oldTabSaves(true, { numberStyle: 'compact' });
+      expect(useLocaleStore.getState()).toMatchObject({
+        formatLocale: 'en-IN',
+        currencyCode: 'INR',
+        numberStyle: 'compact',
+      });
+      await useLocaleStore.persist.rehydrate();
+      expect(stored()).toMatchObject({ formatLocale: 'en-IN', currencyCode: 'INR' });
+    });
+
+    it('keeps the United States somebody picked, live and after a reload', async () => {
+      useLocaleStore.getState().setFormatLocale('en-US');
+      await useLocaleStore.persist.rehydrate();
+      expect(useLocaleStore.getState().formatLocale).toBe('en-US');
+      oldTabSaves(true);
+      expect(useLocaleStore.getState().formatLocale).toBe('en-US');
+      oldTabSaves(false);
+      await useLocaleStore.persist.rehydrate();
+      expect(useLocaleStore.getState()).toMatchObject({
+        formatLocale: 'en-US',
+        currencyCode: 'USD',
+      });
+    });
+
+    it('reads a date format only the old tab offers', () => {
+      oldTabSaves(true, { dateFormat: 'datetime' });
+      expect(useLocaleStore.getState().dateFormat).toBe('date');
+      otherTabSaves({ dateFormat: 'full' }, true);
+      expect(useLocaleStore.getState().dateFormat).toBe('long');
+    });
   });
 
   it('keeps the saved language when its copy does not load', async () => {

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import type { BillingCycle } from '@/shared/api/billing-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
@@ -225,7 +226,9 @@ function PlanCardControl({
       >
         {action.kind === 'current'
           ? t(BILLING_KEYS.currentPlan)
-          : tPlan(PLAN_KEYS.freeFrom, { date: formatDate(action.date, PLAN_DATE) })}
+          : tPlan(PLAN_KEYS.freeFrom, {
+              date: isolateText(formatDate(action.date, PLAN_DATE)),
+            })}
       </Button>
     );
   }

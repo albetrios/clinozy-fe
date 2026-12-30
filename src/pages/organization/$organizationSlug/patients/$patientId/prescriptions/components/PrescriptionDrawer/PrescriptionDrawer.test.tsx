@@ -8,6 +8,10 @@ import {
   type PatientAllergies,
 } from '@/shared/api/app/patient-allergies.ts';
 import type { PatientRecord } from '@/shared/api/app/patients-contracts.ts';
+import {
+  prescriptionKitWire,
+  toPrescriptionKit,
+} from '@/shared/api/app/prescriptions-contracts.ts';
 import type { PrescriptionPrintProps } from '@/shared/components/PrintTemplate/index.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
@@ -277,15 +281,88 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
     // A new prescription opens on Medicines (feat-prescription-composer D9).
     const line = await within(drawer).findByRole('combobox', { name: 'Quick add' });
     await user.type(line, 'glyco 1-0-1 af 10d');
+    // A cream is not counted by the day: no total beside its days (43).
+    expect(within(drawer).queryByText('×20')).toBeNull();
     expect(await screen.findByText(/4 in stock/)).toBeInTheDocument();
     await user.keyboard('{Enter}');
     expect(notifyMock.success).toHaveBeenCalledWith('Glycolac Cream added');
     const row = within(drawer).getAllByTestId('rx-items-row')[0] as HTMLElement;
-    expect(within(row).getByTestId('rx-items-qty')).toHaveValue('20');
+    expect(within(row).getByTestId('rx-items-qty')).toHaveValue('1');
     expect(within(row).getByTestId('rx-items-dose-night')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
+  });
+
+  it('writes one tube for a gel typed with its days, and counts a tablet (43)', async () => {
+    const { user, drawer } = await openNew();
+    const line = await within(drawer).findByRole('combobox', { name: 'Quick add' });
+    await user.type(line, 'clindac gel hs 30d{Enter}');
+    await user.type(line, 'dolo 1-0-1 5d{Enter}');
+    await user.type(line, 'clobet cream hs x2 30d{Enter}');
+    const quantities = within(drawer)
+      .getAllByTestId('rx-items-qty')
+      .map((box) => (box as HTMLInputElement).value);
+    expect(quantities).toEqual(['1', '10', '2']);
+    expect(within(drawer).getAllByTestId('rx-items-days-30')[0]).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('names a refused note at its medicine, in plain words, until it is changed (50)', async () => {
+    rxServerApi.createPrescription.mockRejectedValueOnce(
+      new HttpError('Invalid', 400, '/app/patients/…/prescriptions', 'POST', {
+        error: {
+          type: 'validation_error',
+          errors: [
+            {
+              field: 'body.items/0/remarks',
+              message: 'Too big: expected string to have <=200 characters',
+            },
+          ],
+        },
+      }),
+    );
+    const { user, drawer } = await openNew();
+    const line = await within(drawer).findByRole('combobox', { name: 'Quick add' });
+    await user.type(line, 'doxy bd 7d{Enter}');
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+
+    const refused = await within(drawer).findByTestId('rx-items-refused');
+    expect(refused).toHaveTextContent('Doxy');
+    expect(refused).toHaveTextContent('Note was not accepted');
+    await user.click(within(drawer).getByTestId('rx-items-directions-more'));
+    await user.type(screen.getByTestId('rx-items-remarks'), 'w');
+    expect(within(drawer).queryByTestId('rx-items-refused')).toBeNull();
+  });
+
+  it('repeats a course an older note kept in Hindi: 7 is lit, and 10 replaces it (48)', async () => {
+    // As the server answers a line written before days had a field of their own.
+    const kit = toPrescriptionKit(
+      prescriptionKitWire.parse({
+        id: 'rxk_older',
+        name: 'Older',
+        items: [
+          { medicine_name: 'Doxy 100', dose_morning: 1, dose_night: 1, remarks: '7 दिन' },
+        ],
+      }),
+    );
+    rxWorld.prescriptions = [prescriptionRecord({ items: kit.items })];
+    const { user, drawer } = await openNew();
+    await user.click(within(drawer).getByTestId('rx-drawer-quick-fill-repeat'));
+    const row = within(drawer).getAllByTestId('rx-items-row')[0] as HTMLElement;
+    expect(within(row).getByTestId('rx-items-days-7')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(row).queryByTestId('rx-items-note-line')).toBeNull();
+    await user.click(within(row).getByTestId('rx-items-days-10'));
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalled());
+    expect(
+      rxServerApi.createPrescription.mock.lastCall?.[0].fields.items[0],
+    ).toMatchObject({ days: 10, remarks: null });
   });
 
   describe('Quick fill adds to what is typed (bug 64)', () => {
@@ -550,6 +627,77 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
     });
   });
 
+  describe('earlier lines written before days had a field (bugs 43, 48, 64)', () => {
+    const olderItems = toPrescriptionKit(
+      prescriptionKitWire.parse({
+        id: 'rxk_older',
+        name: 'Older',
+        items: [
+          {
+            medicine_name: 'Doxy 100',
+            dose_morning: 1,
+            dose_night: 1,
+            quantity: 14,
+            remarks: '7 days · with water',
+          },
+          {
+            medicine_name: 'Clindac gel',
+            dose_night: 1,
+            quantity: 30,
+            remarks: '30 days',
+          },
+        ],
+      }),
+    ).items;
+    const sentItems = async (
+      user: ReturnType<typeof userEvent.setup>,
+      drawer: HTMLElement,
+    ) => {
+      await user.click(within(drawer).getByTestId('rx-drawer-save'));
+      await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalled());
+      return rxServerApi.createPrescription.mock.lastCall?.[0].fields.items;
+    };
+    const OLD_DOXY = {
+      medicineName: 'Doxy 100',
+      days: 7,
+      qty: 14,
+      remarks: 'with water',
+    };
+    const OLD_GEL = { medicineName: 'Clindac gel', days: 30, qty: 1, remarks: null };
+
+    it('keeps a medicine typed with other days as typed, and repeats the rest once', async () => {
+      rxWorld.prescriptions = [prescriptionRecord({ items: olderItems })];
+      const { user, drawer } = await openNew();
+      await user.type(
+        await within(drawer).findByRole('combobox', { name: 'Quick add' }),
+        'doxy 100 1-0-1 10d{Enter}',
+      );
+      await user.dblClick(within(drawer).getByTestId('rx-drawer-quick-fill-repeat'));
+      const items = await sentItems(user, drawer);
+      expect(items).toHaveLength(2);
+      expect(items?.[0]).toMatchObject({ medicineName: 'Doxy 100', days: 10, qty: 20 });
+      expect(items?.[1]).toMatchObject(OLD_GEL);
+    });
+
+    it('reads the days and one tube the same from a kit in the URL', async () => {
+      resetRxWorld({ prescriptions: [], kits: [{ ...HAIR_FALL, items: olderItems }] });
+      const user = userEvent.setup();
+      renderPrescriptions(url(`/create?kit=${HAIR_FALL.id}`), {
+        member: { role: 'admin' },
+      });
+      const items = await sentItems(user, await screen.findByTestId('rx-drawer'));
+      expect(items).toMatchObject([OLD_DOXY, OLD_GEL]);
+    });
+
+    it('continues a stopped tube as one, from the side panel', async () => {
+      rxWorld.prescriptions = [prescriptionRecord({ items: olderItems })];
+      const { user, drawer } = await openNew();
+      const [, gel] = await within(drawer).findAllByTestId('rx-sidekick-continue');
+      await user.click(gel as HTMLElement);
+      expect(await sentItems(user, drawer)).toMatchObject([OLD_GEL]);
+    });
+  });
+
   it('shows the server’s field errors on the line it names and opens Medicines', async () => {
     rxServerApi.createPrescription.mockRejectedValueOnce(
       new HttpError('Invalid', 400, '/app/patients/…/prescriptions', 'POST', {
@@ -568,7 +716,10 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
     await user.click(within(drawer).getByTestId('rx-drawer-step-notes-trigger'));
     await user.click(within(drawer).getByTestId('rx-drawer-save'));
     await waitFor(() =>
-      expect(notifyMock.error).toHaveBeenCalledWith('Too small: expected >=1'),
+      // In plain words, at its medicine — never the server's own check.
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        expect.stringMatching(/ · Qty was not accepted\. Change it and save again\.$/),
+      ),
     );
     expect(within(drawer).getByTestId('rx-drawer-step-medicines')).toHaveAttribute(
       'data-status',
@@ -797,7 +948,7 @@ describe('the prescription composer (feat-prescription-composer)', () => {
     expect(input).toHaveValue('');
     const rows = within(drawer).getAllByTestId('rx-items-row');
     expect(rows).toHaveLength(2);
-    expect(within(rows[0] as HTMLElement).getByTestId('rx-items-qty')).toHaveValue('20');
+    expect(within(rows[0] as HTMLElement).getByTestId('rx-items-qty')).toHaveValue('1');
     expect(within(drawer).getByTestId('rx-drawer-badges')).toHaveTextContent(
       '2 medicines',
     );
@@ -992,8 +1143,9 @@ describe('the prescription composer (feat-prescription-composer)', () => {
       doseMorning: 2,
       doseNight: 2,
       meal: 'after',
+      days: 12,
       qty: 48,
-      remarks: '12 days · with water',
+      remarks: 'with water',
     });
   });
 
@@ -1145,7 +1297,7 @@ describe('the prescription composer (feat-prescription-composer)', () => {
               timing: 'morning_night',
               bodyPart: 'scalp',
               qty: 1,
-              remarks: '30 days',
+              days: 30,
             }),
             prescriptionLine({
               medicineName: 'Kojic Gel',
@@ -1808,7 +1960,7 @@ describe('the prescription composer (feat-prescription-composer)', () => {
       'Not asked yet',
     );
     const since = within(sidekick).getByTestId('rx-sidekick-since');
-    expect(since).toHaveTextContent(`Since Rx ${fsi('#500')} · ${fsi('Oct 1')}`);
+    expect(since).toHaveTextContent(`Since Rx ${fsi('#500')} · ${fsi('1 Oct')}`);
     const changes = () =>
       within(since)
         .queryAllByTestId('rx-sidekick-change')

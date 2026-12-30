@@ -83,7 +83,7 @@ describe('usePrescriptionsTable (H:4753)', () => {
   it('reads each line’s directions under the names, its days included', () => {
     const withDays = prescriptionRecord({
       items: [
-        prescriptionLine({ doseMorning: 1, doseNight: 0, remarks: '7 days · avoid sun' }),
+        prescriptionLine({ doseMorning: 1, doseNight: 0, days: 7, remarks: 'avoid sun' }),
       ],
     });
     const { result } = renderHook(() => usePrescriptionsTable([withDays]), { wrapper });

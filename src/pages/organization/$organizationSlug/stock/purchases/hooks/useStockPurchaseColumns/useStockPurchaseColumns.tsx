@@ -92,6 +92,7 @@ export function useStockPurchaseColumns(): ColumnDef<
       meta: {
         track: '110px',
         foldValue: (original) => words.billDate(rowOf(original).date),
+        exportValue: (original) => rowOf(original).date,
       },
     },
     {

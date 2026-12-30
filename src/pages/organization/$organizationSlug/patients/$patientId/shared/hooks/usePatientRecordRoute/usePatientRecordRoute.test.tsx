@@ -1,5 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpError } from '@/shared/errors/HttpError.ts';
@@ -115,6 +116,31 @@ describe('usePatientRecordRoute', () => {
     expect(notifyMock.info).toHaveBeenCalledWith(
       'You do not have permission to perform this action.',
     );
+  });
+
+  it('keeps a create open when the right to create is lost behind it (bug 45)', async () => {
+    const user = userEvent.setup();
+    function Losing() {
+      const [canCreate, setCanCreate] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setCanCreate(false)}>
+            lose
+          </button>
+          <Probe canCreate={canCreate} />
+        </>
+      );
+    }
+    const { router } = renderInPatientFile(<Losing />, {
+      file: patientFile(),
+      section: 'reports',
+    });
+    act(() => router.history.push(reports('/create')));
+    await waitFor(() => expect(screen.getByTestId('mode')).toHaveTextContent('create'));
+    await user.click(screen.getByRole('button', { name: 'lose' }));
+    expect(screen.getByTestId('mode')).toHaveTextContent('create');
+    expect(router.state.location.pathname).toBe(reports('/create'));
+    expect(notifyMock.info).not.toHaveBeenCalled();
   });
 
   it('opens a record as a view', async () => {

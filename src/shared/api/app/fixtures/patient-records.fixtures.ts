@@ -21,6 +21,7 @@ import type {
   Treatment,
 } from '@/shared/api/app/app-schema.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
+import { rxSplitDays } from '@/shared/api/app/rx-days.ts';
 
 import { offeringBySeq } from './offerings.fixtures.ts';
 import { patientRef } from './patients.fixtures.ts';
@@ -179,6 +180,12 @@ const RX_ROWS: readonly RxRow[] = [
   },
 ];
 
+/** The design's "7 days · apply thin layer" as a line keeps it: the days, then the note. */
+function daysAndNote(remarks: string): Pick<PrescriptionItem, 'days' | 'remarks'> {
+  const { days, note } = rxSplitDays(remarks);
+  return { days, remarks: note || null };
+}
+
 function rxItem(line: RxLine): PrescriptionItem {
   const sos = line.dose === 'SOS';
   const [morning = 0, afternoon = 0, night = 0] =
@@ -196,8 +203,8 @@ function rxItem(line: RxLine): PrescriptionItem {
     timingText: null,
     bodyPart: line.where ? must(BODY_PARTS[line.where], `body part ${line.where}`) : null,
     bodyPartText: null,
+    ...daysAndNote(line.remarks),
     qty: line.qty,
-    remarks: line.remarks || null,
   };
 }
 

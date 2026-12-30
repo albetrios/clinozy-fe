@@ -1,16 +1,15 @@
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationOfferings } from '@/lib/routes/offerings-builders.ts';
 import { fetchOffering, offeringQueryKeys } from '@/shared/api/app/offerings-api.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { OFFERINGS_KEYS, OFFERINGS_NS } from '../../offerings.constants.ts';
@@ -61,7 +60,6 @@ export function useOfferingsDialogRoute(): OfferingsDialogRouteState {
   const search: Record<string, unknown> = useSearch({ strict: false });
   const navigate = useNavigate();
   const isStillAt = useIsStillAt();
-  const { t } = useTranslation(ERRORS_NS);
   const { t: tRoom } = useTranslation(OFFERINGS_NS);
   const access = useAppAccess();
   const organizationId = useOrganizationStore((state) => state.organizationId);
@@ -86,14 +84,11 @@ export function useOfferingsDialogRoute(): OfferingsDialogRouteState {
   });
 
   const isCreate = CREATE_PATH.test(pathname);
-  const refused = isCreate && access.isResolved && !access.canCode('offering:create');
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!refused || refusedFor.current === pathname) return;
-    refusedFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403));
-    close();
-  }, [refused, pathname, close, t]);
+  const refused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: access.isResolved ? access.canCode('offering:create') : undefined,
+    close,
+  });
 
   if (offeringId !== undefined) {
     return {

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { isolateJoin } from '@/lib/bidi-isolate.ts';
+import { isolateJoin, isolateText } from '@/lib/bidi-isolate.ts';
 import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
 import {
   canSpendSession,
@@ -197,7 +197,9 @@ const readTreatment = (treatment: TreatmentRecord, organizationId: string | null
 function ReversedBand({ treatment }: { treatment: TreatmentRecord }) {
   const { t } = useTranslation(TREATMENT_NS);
   const clock = useAppClock();
-  const date = treatment.reversedAt ? clock.date(clock.dayOf(treatment.reversedAt)) : '';
+  const date = treatment.reversedAt
+    ? isolateText(clock.date(clock.dayOf(treatment.reversedAt)))
+    : '';
   return (
     <p
       data-testid={`${TREATMENT_TEST_ID}-reversed`}

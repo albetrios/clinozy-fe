@@ -47,8 +47,6 @@ export interface PrescriptionAccess {
   deletes: boolean;
   /** The store's medicines as suggestions (`medicine:read`). */
   readsMedicines: boolean;
-  /** The printed footer's branch phone and GSTIN (`branch:read`). */
-  readsBranch: boolean;
 }
 
 /**
@@ -66,7 +64,6 @@ export function usePrescriptionAccess(): PrescriptionAccess {
       approves: holds('patient_prescription:update'),
       deletes: holds('patient_prescription:delete'),
       readsMedicines: holds('medicine:read'),
-      readsBranch: holds('branch:read'),
     };
   }, [access]);
 }
@@ -164,17 +161,10 @@ export function useRxCatalog(patientId: string): RxCatalogRead {
 }
 
 /** The printed sheet's clinic read — one key and fetch for the hook and a print that waits. */
-function rxSheetClinicQuery(
-  organizationId: string | null,
-  branchId: string | null,
-  readsBranch: boolean,
-) {
+function rxSheetClinicQuery(organizationId: string | null, branchId: string | null) {
   return {
-    queryKey: [
-      ...prescriptionQueryKeys.sheetClinic(organizationId, branchId),
-      readsBranch,
-    ] as const,
-    queryFn: () => fetchRxSheetClinic({ branchId, readsBranch }),
+    queryKey: prescriptionQueryKeys.sheetClinic(organizationId, branchId),
+    queryFn: () => fetchRxSheetClinic({ branchId }),
     staleTime: CATALOG_STALE_MS,
   };
 }
@@ -182,9 +172,9 @@ function rxSheetClinicQuery(
 /** The printed sheet's clinic — its name and specialties — and the branch's phone and GSTIN. */
 export function useRxSheetClinic(branchId: string | null, { notifyOnError = true } = {}) {
   const organizationId = useOrganizationId();
-  const { resolved, readsBranch } = usePrescriptionAccess();
+  const { resolved } = usePrescriptionAccess();
   return useAppQuery({
-    ...rxSheetClinicQuery(organizationId, branchId, readsBranch),
+    ...rxSheetClinicQuery(organizationId, branchId),
     notifyOnError,
     enabled: resolved && organizationId !== null,
   });
@@ -198,12 +188,11 @@ export function useRxSheetClinic(branchId: string | null, { notifyOnError = true
 export function useLoadRxSheetClinic() {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationId();
-  const { readsBranch } = usePrescriptionAccess();
   return (branchId: string | null) =>
     // `query({ staleTime: 'static' })`, not the deprecated `ensureQueryData`: the copy
     // the hook keeps is served as it is, and the network is touched only on a miss.
     readNow(queryClient, {
-      ...rxSheetClinicQuery(organizationId, branchId, readsBranch),
+      ...rxSheetClinicQuery(organizationId, branchId),
       staleTime: 'static',
       meta: { notifyOnError: true },
     });

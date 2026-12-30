@@ -52,6 +52,7 @@
     "patientId": "患者ID：",
     "age": "年齢：",
     "years_other": "{{count}}歳",
+    "days_other": "{{count}}日間",
     "details": "処方箋の詳細",
     "draft": "下書き",
     "draftNote": "医師の承認前です",

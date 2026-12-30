@@ -67,7 +67,8 @@ export function useMessageContext({
     const offering = offeringFor(offerings ?? [], interest);
     const ctx: MessageContext = {
       tm,
-      clock,
+      // The patient reads it: never in the date format this screen chose.
+      clock: { ...clock, date: clock.messageDate },
       first: firstNameOf(contact.name) || tm(CHAT_COLUMN_KEYS.content.there),
       me: senderOf(user),
       clinic: values?.clinicName ?? '',

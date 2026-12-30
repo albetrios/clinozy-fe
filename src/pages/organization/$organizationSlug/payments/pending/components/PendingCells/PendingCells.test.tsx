@@ -131,7 +131,7 @@ describe('the Pending cells', () => {
     expect(screen.getByText('₹50 adjusted')).toBeInTheDocument();
     expect(screen.getByText('Overpaid')).toBeInTheDocument();
     expect(screen.getByText(t('pending.forInvoice'))).toBeInTheDocument();
-    expect(screen.getByText('Oct 10')).toBeInTheDocument();
+    expect(screen.getByText('10 Oct')).toBeInTheDocument();
     expect(screen.getByText('Open').closest('[data-tone]')).toHaveAttribute(
       'data-tone',
       'sky',

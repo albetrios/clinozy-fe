@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import type { LeadStatus, Tone } from '@/shared/api/app/app-schema.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
@@ -385,7 +386,9 @@ function closedParts(props: LeadNextStepProps, words: Words): NextStepParts {
   const note =
     lead.status === 'invalid' || !lead.closedAt
       ? words.t(K.notes.never)
-      : words.t(K.notes.winBack, { date: words.date(winBackUntil(lead.closedAt)) });
+      : words.t(K.notes.winBack, {
+          date: isolateText(words.date(winBackUntil(lead.closedAt))),
+        });
   return {
     since: null,
     next: canEdit ? (

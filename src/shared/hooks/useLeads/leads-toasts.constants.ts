@@ -22,6 +22,6 @@ export const LEAD_TOASTS_KEYS = {
   /** A claim of a lead nobody held. */
   claimedUnowned: 'toasts.claimedUnowned',
   released: 'toasts.released',
-  /** "<name> is now assigned · notified". */
+  /** "<name> is now assigned" — the new owner has a notification of their own. */
   assigned: 'toasts.assigned',
 } as const;

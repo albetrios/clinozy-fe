@@ -427,7 +427,6 @@
     },
     "daysNote_one": "{{count}} day",
     "daysNote_other": "{{count}} days",
-    "dayWords": "day, days",
     "save": {
       "create": "Save prescription",
       "edit": "Save changes",
@@ -435,6 +434,7 @@
       "visit": "Approve · print · send to pharmacy",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Add a medicine",
+      "lineRefused": "{{medicine}} · {{field}} was not accepted. Change it and save again.",
       "saved": "Prescription saved",
       "notSaved": "Prescription for {{name}} not saved",
       "savedNumber": "Prescription {{number}} saved",
@@ -456,6 +456,7 @@
       "notAdded_one": "{{max}} medicines is the most one prescription holds. {{count}} was not added.",
       "notAdded_other": "{{max}} medicines is the most one prescription holds. {{count}} were not added."
     },
+    "rightLost": "Your role no longer lets you write prescriptions. What you typed stays here to read, but it can’t be saved.",
     "pad": {
       "toggle": "Pad",
       "toggleHint": "Write or paste many medicines at once",
@@ -544,7 +545,8 @@
       "held": "{{medicine}} matches an allergy — keep it or remove it first",
       "reading": "Still reading the medicines to check the allergies. Try again in a moment.",
       "unchecked": "Not saved yet: what is in the medicines could not be checked against the patient’s allergies. Save again to go on.",
-      "finishTyping": "Finish the allergy, then save again."
+      "finishTyping": "Finish the allergy, then save again.",
+      "rightLost": "Your role no longer lets you change allergies: {{allergy}} was not saved. Save again to go on without it."
     },
     "allDays": {
       "label": "All medicines"

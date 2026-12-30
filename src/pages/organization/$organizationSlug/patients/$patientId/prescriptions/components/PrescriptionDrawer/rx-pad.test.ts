@@ -72,7 +72,6 @@ describe('readRxPad — a whole prescription at once', () => {
         dose: [0, 0, 1],
         when: { kind: 'meal', meal: 'after' },
         days: 10,
-        qty: 10,
       },
     });
     expect(keto).toMatchObject({
@@ -144,6 +143,18 @@ describe('rxPadFormLine — adding the Pad to the form', () => {
     });
   });
 
+  it('adds one tube for a gel with days, and counts a tablet beside it (43)', () => {
+    const pad = readRxPad('clindac gel hs 30d\nflu 1-0-1 5d', CATALOG);
+    const lines = withRxLines(
+      [emptyRxLine()],
+      readableRxPadLines(pad).map(rxPadFormLine),
+    );
+    expect(lines.map((line) => [line.days, line.qty])).toEqual([
+      [30, 1],
+      [5, 10],
+    ]);
+  });
+
   it('takes the patient’s last line when the Pad sets nothing', () => {
     const last = {
       ...CATALOG[0],
@@ -159,6 +170,7 @@ describe('rxPadFormLine — adding the Pad to the form', () => {
         timingText: null,
         bodyPart: null,
         bodyPartText: null,
+        days: null,
         qty: 6,
         remarks: null,
       },

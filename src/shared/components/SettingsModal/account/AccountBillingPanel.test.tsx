@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 
 const {
   useSubscriptionMock,
@@ -609,7 +610,7 @@ describe('AccountBillingPanel', () => {
     setCanManage(true);
     renderPanel();
     expect(screen.getByTestId('billing-notice')).toHaveTextContent(
-      'Your subscription will be canceled on Dec 1, 2026.',
+      `Your subscription will be canceled on ${fsi('1 Dec 2026')}.`,
     );
     expect(screen.getByTestId('billing-resubscribe')).toBeInTheDocument();
   });

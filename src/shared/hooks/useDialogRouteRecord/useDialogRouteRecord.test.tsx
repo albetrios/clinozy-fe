@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -51,7 +51,7 @@ function renderRecord(
       }),
     { wrapper, initialProps: { id } },
   );
-  return { ...hook, onMissing, read };
+  return { ...hook, onMissing, read, client };
 }
 
 beforeEach(() => notifyMock.info.mockReset());
@@ -148,5 +148,18 @@ describe('useDialogRouteRecord', () => {
       expect(result.current.record).toEqual({ id: 'down', name: 'Back' }),
     );
     expect(result.current.failure).toBeNull();
+  });
+
+  it('keeps an open record while its read starts over, until the server refuses it (bug 45)', async () => {
+    const { result, read, client } = renderRecord('l1');
+    await waitFor(() => expect(result.current.record).toEqual(RECORDS.l1));
+    read.mockRejectedValueOnce(appHttpError(503, 'unavailable', 'Try again'));
+    await act(() => client.resetQueries());
+    expect(result.current).toMatchObject({ record: RECORDS.l1, failure: null });
+
+    read.mockRejectedValueOnce(appHttpError(403, 'forbidden', 'No'));
+    await act(() => client.resetQueries());
+    await waitFor(() => expect(result.current.record).toBeUndefined());
+    expect(result.current.failure).not.toBeNull();
   });
 });

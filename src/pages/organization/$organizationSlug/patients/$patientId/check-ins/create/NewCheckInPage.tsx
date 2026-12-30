@@ -8,8 +8,8 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useCloseTaskAfterForm } from '@/shared/hooks/useTaskFollowOn/index.ts';
 
 import { validatePatientFeedbackSearch } from '../../patient-id.dialog-search.ts';
-import { PATIENT_FILE_SECTION_PAGES } from '../../patient-id.sections.ts';
 import { CheckInDrawer } from '../../shared/components/CheckInDrawer/index.ts';
+import { SectionBehindForm } from '../../shared/components/SectionBehindForm/index.ts';
 import { usePatientFileDialog } from '../../shared/hooks/usePatientFileDialog/index.ts';
 import { usePatientFileContext } from '../../shared/patient-file-context.ts';
 
@@ -27,15 +27,14 @@ export function NewCheckInPage() {
   const { patientId, file } = usePatientFileContext();
   const access = useAppAccess();
   const canEdit = access.isResolved ? access.can('patients', 'edit') : undefined;
-  const { behind, back } = usePatientFileDialog({ canOpen: canEdit });
+  const { behind, back, isAllowed } = usePatientFileDialog({ canOpen: canEdit });
   const [today] = useState(() => appToday());
   const closeTask = useCloseTaskAfterForm();
-  const Section = PATIENT_FILE_SECTION_PAGES[behind];
 
   return (
     <>
-      <Section />
-      {file && canEdit ? (
+      <SectionBehindForm section={behind} />
+      {file && isAllowed ? (
         <CheckInDrawer
           patientId={patientId}
           patientName={patientName(file.patient)}

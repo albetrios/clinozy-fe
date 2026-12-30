@@ -20,8 +20,8 @@ import type { StaffChip } from '../../hooks/useStaffLookup/index.ts';
 import { EmptyCell, StaffCell, TeamCell, UpdatedCell } from './patient-table-cells.tsx';
 import { PatientSectionTable } from './PatientSectionTable.tsx';
 
-const { exportMock, notifyMock } = vi.hoisted(() => ({
-  exportMock: vi.fn(),
+const { downloadMock, notifyMock } = vi.hoisted(() => ({
+  downloadMock: vi.fn(),
   notifyMock: {
     success: vi.fn(),
     error: vi.fn(),
@@ -31,8 +31,9 @@ const { exportMock, notifyMock } = vi.hoisted(() => ({
     dismiss: vi.fn(),
   },
 }));
-vi.mock('@/shared/components/DataTable/data-table-csv.ts', () => ({
-  exportTableCsv: exportMock,
+vi.mock('@/lib/csv.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  downloadCsv: downloadMock,
 }));
 vi.mock('@/shared/notify/index.ts', () => ({ notify: notifyMock }));
 
@@ -108,7 +109,7 @@ function VisitsProbe({
 }
 
 beforeEach(() => {
-  exportMock.mockReset();
+  downloadMock.mockReset();
   for (const fn of Object.values(notifyMock)) fn.mockReset();
 });
 afterEach(() => {
@@ -150,18 +151,13 @@ describe('PatientSectionTable (KICKOFF §6.6 Section tables)', () => {
     renderInPatientFile(<VisitsProbe rows={VISITS} />, { role: 'admin' });
     await user.click(await screen.findByTestId('patient-visits-table-select-all'));
     await user.click(await screen.findByTestId('patient-visits-table-bulk-export'));
-    await waitFor(() => expect(exportMock).toHaveBeenCalledTimes(1));
-    const [{ fileName, rows, cell }] = exportMock.mock.calls[0] as [
-      {
-        fileName: string;
-        rows: Visit[];
-        cell: (columnId: string, row: Visit) => string | undefined;
-      },
-    ];
+    await waitFor(() => expect(downloadMock).toHaveBeenCalledTimes(1));
+    const [fileName, content] = downloadMock.mock.calls[0] as [string, string];
     expect(fileName).toBe('visits.csv');
-    expect(rows).toHaveLength(2);
-    expect(cell('doctor', VISITS[0] as Visit)).toBe('Dr. Drashti Moradiya');
-    expect(cell('when', VISITS[0] as Visit)).toBeUndefined();
+    expect(content.split('\n').slice(1)).toEqual([
+      'Today · 11:00,Dr. Drashti Moradiya',
+      'Sep 24 · 14:50,',
+    ]);
     expect(notifyMock.success).toHaveBeenCalledWith('2 rows exported as CSV');
   });
 
@@ -231,6 +227,6 @@ describe('the section tables’ cells', () => {
     render(<UpdatedCell person={DRASHTI} at="2026-09-24T09:20:00.000Z" />);
     expect(screen.getByText('Dr. Drashti')).toBeInTheDocument();
     // A week or more back: the date alone (the rooms' one time rule).
-    expect(screen.getByText(/Sep 24/)).toBeInTheDocument();
+    expect(screen.getByText(/24 Sept/)).toBeInTheDocument();
   });
 });

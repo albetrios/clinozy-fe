@@ -14,6 +14,7 @@ import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { type HoursFormat, useHoursFormat } from '@/shared/hooks/useHoursFormat/index.ts';
+import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import {
   type RoleDirectory,
   useRoleDirectory,
@@ -382,9 +383,11 @@ export function BranchDrawer(props: BranchDrawerProps) {
   const row = editedRow(props);
   // The form starts from what is known: a fresh one once the list, the Team
   // and the access (a new branch's defaults) or the branch (an edit) arrive.
-  const ready =
-    props.ready && props.access.resolved && (props.mode === 'create' || row !== null);
-  if (!ready || props.failure) {
+  const ready = useOpenedOnce(
+    props.ready && props.access.resolved && (props.mode === 'create' || row !== null),
+    session,
+  );
+  if (!ready || (props.mode === 'edit' && row === null)) {
     return (
       <RecordDrawerPending
         open={props.open}

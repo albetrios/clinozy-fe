@@ -156,6 +156,7 @@ export function PatientReportsPage() {
           patientId={patientId}
           patientName={name}
           today={today}
+          readOnly={!canWrite}
           onClose={route.close}
         />
       ) : null}

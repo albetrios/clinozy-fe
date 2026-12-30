@@ -441,7 +441,6 @@
     "daysNote_one": "{{count}} dia",
     "daysNote_many": "{{count}} dias",
     "daysNote_other": "{{count}} dias",
-    "dayWords": "dia, dias",
     "save": {
       "create": "Salvar receita",
       "edit": "Salvar alterações",
@@ -449,6 +448,7 @@
       "visit": "Aprovar · imprimir · enviar à farmácia",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Adicione um medicamento",
+      "lineRefused": "{{medicine}} · “{{field}}” não foi aceito. Altere e salve de novo.",
       "saved": "Receita salva",
       "notSaved": "Receita de {{name}} não salva",
       "savedNumber": "Receita {{number}} salva",
@@ -471,6 +471,7 @@
       "notAdded_many": "Uma receita comporta no máximo {{max}} medicamentos. {{count}} não foram adicionados.",
       "notAdded_other": "Uma receita comporta no máximo {{max}} medicamentos. {{count}} não foram adicionados."
     },
+    "rightLost": "Sua função não permite mais escrever receitas. O que você digitou continua aqui para leitura, mas não pode ser salvo.",
     "pad": {
       "toggle": "Bloco",
       "toggleHint": "Escreva ou cole vários medicamentos de uma vez",
@@ -565,7 +566,8 @@
       "held": "{{medicine}} corresponde a uma alergia — mantenha ou remova primeiro",
       "reading": "Os medicamentos ainda estão carregando para verificar as alergias. Tente novamente em instantes.",
       "unchecked": "Ainda não foi salvo: não foi possível comparar a composição dos medicamentos com as alergias do paciente. Salve de novo para continuar.",
-      "finishTyping": "Termine de escrever a alergia e salve de novo."
+      "finishTyping": "Termine de escrever a alergia e salve de novo.",
+      "rightLost": "Sua função não permite mais alterar alergias: {{allergy}} não foi salvo. Salve de novo para continuar sem isso."
     },
     "allDays": {
       "label": "Todos os medicamentos"

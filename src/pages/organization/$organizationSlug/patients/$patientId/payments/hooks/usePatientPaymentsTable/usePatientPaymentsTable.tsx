@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import type { LedgerRow } from '@/shared/api/app/payments-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { PAYMENT_MODE_TONES, TONE_CLASSES } from '@/shared/app/app-tones.ts';
@@ -74,7 +75,11 @@ function usePatientPaymentsColumns(): ColumnDef<DataTableFeatures, LedgerRow>[] 
           {clock.moment(row.original.paidAt)}
         </span>
       ),
-      meta: { track: '150px', primary: true },
+      meta: {
+        track: '150px',
+        primary: true,
+        exportValue: (original) => exportedMoment(rowOf(original).paidAt),
+      },
     },
     {
       id: 'invoice',

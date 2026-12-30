@@ -82,6 +82,12 @@ describe('usePatientsTable', () => {
     expect(records.slice(1).map((record) => record[updated])).toEqual(
       rows.map((row) => row.updatedAt),
     );
+    // The list says "Today": the file, the day and the clinic's time — nothing without one.
+    const followUp = headers.indexOf('Follow-up');
+    expect(records.slice(1).map((record) => record[followUp])).toEqual([
+      '2026-10-03 14:50',
+      '',
+    ]);
     expect(records.every((record) => record.length === headers.length)).toBe(true);
   });
 

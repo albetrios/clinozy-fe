@@ -149,6 +149,16 @@ describe('startOrganizationAccessFollow', () => {
     ]);
   });
 
+  it('a downgraded role is followed though the organization list could not be read', async () => {
+    fetchMeContextMock.mockResolvedValue(contextWith(['patient:read']));
+    fetchOrganizationsMock.mockRejectedValue(new Error('connection dropped'));
+
+    refusedRead('missing_permission');
+
+    await vi.waitFor(() => expect(revalidate).toHaveBeenCalledOnce());
+    expect(queryClient.getQueryData(PATIENTS)).toBeUndefined();
+  });
+
   it('an ended membership: me/context refused, the clinic gone from the list', async () => {
     fetchMeContextMock.mockRejectedValue(
       new HttpError('Not found', 404, '/api/v1/auth/me/context', 'GET'),

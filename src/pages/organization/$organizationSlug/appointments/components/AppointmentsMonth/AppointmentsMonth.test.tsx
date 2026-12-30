@@ -214,7 +214,7 @@ describe('AppointmentsMonth (KICKOFF §6.4 Month)', () => {
     const user = userEvent.setup();
     const { router } = renderInAppointments(<AppointmentsMonth />, URL);
     await screen.findAllByTestId('appointments-month-cell');
-    await user.click(screen.getByRole('button', { name: /Wednesday, October 14/ }));
+    await user.click(screen.getByRole('button', { name: /Wednesday,? 14 October/ }));
     await waitFor(() =>
       expect(router.state.location.search).toMatchObject({
         view: 'day',

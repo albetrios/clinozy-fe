@@ -15,6 +15,7 @@
     "refresh": "Refresh page",
     "forbidden": "Your access in this clinic doesn’t include it. If you need it, ask a clinic admin to update your role.",
     "forbiddenTitle": "This page isn’t open to your role",
+    "rightLost": "Your role no longer lets you save this. What you typed stays here to read, but it can’t be saved.",
     "signOut": "Sign out",
     "signingOut": "Signing out…",
     "pageNotFound": "Page not found",

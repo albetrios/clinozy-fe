@@ -53,6 +53,8 @@
     "age": "उम्र:",
     "years_one": "{{count}} वर्ष",
     "years_other": "{{count}} वर्ष",
+    "days_one": "{{count}} दिन",
+    "days_other": "{{count}} दिन",
     "details": "पर्चे का विवरण",
     "draft": "ड्राफ़्ट",
     "draftNote": "अभी डॉक्टर ने स्वीकृत नहीं किया",

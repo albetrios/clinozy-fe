@@ -416,7 +416,7 @@
         "system": "製品とシステム",
         "systemDescription": "更新情報、お知らせ、ヒント。",
         "member": "チームの動き",
-        "memberDescription": "メンバーの参加、ロール変更、招待。",
+        "memberDescription": "メンバーの参加、ロール変更、招待、あなたに割り当てられたリード。",
         "billing": "請求",
         "billingDescription": "請求書、プラン変更、更新。",
         "security": "セキュリティ",

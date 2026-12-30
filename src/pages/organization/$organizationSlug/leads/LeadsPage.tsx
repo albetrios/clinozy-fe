@@ -23,6 +23,7 @@ import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import {
   LEAD_TOASTS_KEYS,
@@ -87,13 +88,13 @@ function personNavigation(
 /** New lead over the list while the URL is `/leads/create` and the member may create. */
 function NewLeadDialog({
   dialog,
-  canCreate,
+  isRefused,
   ...props
-}: { dialog: LeadsDialogRoute; canCreate: boolean } & Omit<
+}: { dialog: LeadsDialogRoute; isRefused: boolean } & Omit<
   NewLeadDrawerProps,
   'prefill'
 >) {
-  if (dialog.kind !== 'create' || !canCreate) return null;
+  if (dialog.kind !== 'create' || isRefused) return null;
   const { prefill } = dialog;
   return (
     <NewLeadDrawer
@@ -266,6 +267,11 @@ export function LeadsPage() {
       hash: true,
     });
   };
+  const isCreateRefused = useCreateRefusal({
+    path: dialog.kind === 'create' ? 'create' : null,
+    allowed: access.isResolved ? canCreate : undefined,
+    close: closeDrawer,
+  });
   const drawerLead = dialog.kind === 'lead' ? dialog.lead : undefined;
   const drawer = drawerLead
     ? (() => {
@@ -358,7 +364,7 @@ export function LeadsPage() {
       {drawer ?? unreadLead}
       <NewLeadDialog
         dialog={dialog}
-        canCreate={canCreate}
+        isRefused={isCreateRefused || !access.isResolved}
         members={state.members}
         viewerId={viewerId}
         onClose={closeDrawer}

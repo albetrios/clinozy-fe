@@ -35,6 +35,9 @@ the Patients room's row action (feat-prescription-composer).
   footer's buttons, ⌘/Ctrl ↵ and the failure toast's Retry. After each wait it looks again: an allergy added
   meanwhile is saved and checked, text typed since the press is never stored but stops the save ("Finish the allergy, then save again").
   When the store's medicines cannot be read it says so and holds once.
+- **A role changed with the drawer open**: a list the member may no longer see leaves it at once; an allergy typed but no
+  longer theirs to write stays to read and is said once at a save, the next goes on without it; without the right to the
+  store's medicines a save says once that their contents could not be checked.
 - **The allergy guard**: a band under the header (`components/PrescriptionDrawer/rx-allergy-band.tsx`) on every tier, and the
   warning under each matching row (`components/PrescriptionDrawer/rx-row-allergy.tsx`, in `ItemsField`'s `rowFooter`) with
   Remove and Keep — no dialog. A save with a warning not yet answered opens Medicines, brings the warning into view
@@ -66,9 +69,14 @@ the Patients room's row action (feat-prescription-composer).
   the tracks, the segments' sizes, every touch size and the Rx Pad's heights live here, imported by the drawer, so
   they load with the prescriptions island instead of the 36 kB first-paint stylesheet. A size only this drawer draws
   goes there, not into a new Tailwind utility; `components/PrescriptionDrawer/prescription-drawer-css.test.ts` pins the touch sizes.
-- **Days**: a line's own `days` (the form's — the wire keeps them first in `remarks`, "7 days · …", split on open and
-  joined on save, `components/PrescriptionDrawer/rx-form.ts` `rxSplitDays` / `rxRemarksOf`); the quantity follows
-  days × doses a day.
+- **Days**: a line's own `days`, a number on the wire too, apart from the note and its 200 letters. A line written
+  before that kept them first in `remarks`, in its writer's language ("7 days · …", "7 दिन"): they are split off when
+  the prescription is read, in every language of the website (`src/shared/api/app/rx-days.ts`), and never rewritten.
+- **The quantity** follows days × doses a day — in the rows, the quick line and the Pad alike — except for a skin
+  medicine (`medicineForm`): a tube stays 1 unless the doctor writes a number, and an older line of 30 tubes is picked
+  or repeated as one (`rxRepeatedLineOf`: Repeat, a kit, the side panel's Add and Continue).
+- **A part of a line the server refuses** is named by its medicine and field, under the line and in the toast
+  ("Doxy 100 · Note was not accepted …"), never in the server's own words.
 - **A quantity is typed `x8`** in the quick line and the pad; a bare number stays in the medicine's name, whether the
   store lists it or not — "Azithral 500" is a strength, never 500 tablets.
 - **Earlier prescriptions** (the sidekick): the patient's other prescriptions one at a time with ‹ ›, each line in plain
@@ -100,8 +108,8 @@ the Patients room's row action (feat-prescription-composer).
   "Print / Save PDF", and its sheet says DRAFT — a banner and a mark repeated down the sheet, both text and borders —
   so the browser's own Print and any PDF say it too. The browser prints the record as read (`components/RxPrintPreview/use-rx-sheet.tsx`):
   the patient from the file, the doctor from the team, the clinic from `GET /tenancy/organization`
-  and the patient's home branch's phone and GSTIN from `GET /app/branches/:branch_id`
-  (`branch:read` only). No server PDF, no share (§6 #26).
+  and the patient's home branch's phone and GSTIN from `GET /app/branches/:branch_id/contact`
+  (every member — the paper is the same whoever prints it; without a number the line is left out). No server PDF, no share (§6 #26).
 
 Gated by the file layout (membership, the `app-patients` module, the org status, the section's
 `patient_prescription:read`); in-room access is `usePrescriptionAccess`. Registered in

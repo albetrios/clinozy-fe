@@ -287,10 +287,10 @@ describe('Day close — the gate (payments.md:331; H:5114–5116)', () => {
       within(drawer).getByRole('heading', { name: 'Day close' }),
     ).toBeInTheDocument();
     expect(part('status')).toHaveTextContent('Open');
-    expect(part('entries')).toHaveTextContent('0 entries on Oct 10');
+    expect(part('entries')).toHaveTextContent('0 entries on 10 Oct');
     expect(part('gate')).toHaveTextContent('Opening cash · Today');
     expect(part('gate-amount')).toHaveTextContent('₹7,310');
-    expect(part('gate-source')).toHaveTextContent('Carried from Oct 8 close');
+    expect(part('gate-source')).toHaveTextContent('Carried from 8 Oct close');
     expect(part('gate-accept')).toHaveTextContent('Accept ₹7,310');
     await waitFor(() =>
       expect(part('gate')).toHaveTextContent(
@@ -354,7 +354,7 @@ describe('Day close — the gate (payments.md:331; H:5114–5116)', () => {
     );
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith(
-        'Opening cash ₹7,310 accepted · stamped 10:00 AM',
+        'Opening cash ₹7,310 accepted · stamped 10:00 am',
       ),
     );
   });
@@ -417,7 +417,7 @@ describe('Day close — the working day (payments.md:73–80; Q-G5)', () => {
     vi.mocked(fetchDayClose).mockResolvedValue(openView());
     await openDayClose();
     expect(part('strip-opening')).toHaveTextContent('₹0');
-    expect(part('strip-opening')).toHaveTextContent('Accepted by Nisha S. · 9:12 AM');
+    expect(part('strip-opening')).toHaveTextContent('Accepted by Nisha S. · 9:12 am');
     expect(part('strip-cash')).toHaveTextContent('+₹300−₹0');
     expect(part('strip-cash')).toHaveTextContent('Expected in drawer ₹300');
     expect(part('strip-mode-cash')).toHaveTextContent('Cash₹300');
@@ -561,7 +561,7 @@ describe('Day close — the closed day (H:5117–5121)', () => {
     expect(part('status')).toHaveTextContent('Closed by Nisha S.');
     const report = part('report');
     expect(report).toHaveTextContent('Yesterday is closed');
-    expect(part('report-sub')).toHaveTextContent('Closed by Nisha S. · 10:22 AM');
+    expect(part('report-sub')).toHaveTextContent('Closed by Nisha S. · 10:22 am');
     expect(part('report-opening')).toHaveTextContent('₹0Accepted by Nisha S.');
     expect(part('report-cash')).toHaveTextContent('+₹300−₹0');
     expect(part('report-cash')).toHaveTextContent('1 received · 0 paid');
@@ -718,7 +718,7 @@ describe('Day close — the bar: other days', () => {
     );
     const { onDayChange } = await openDayClose();
     const chip = part('open-day-2026-10-08');
-    expect(chip).toHaveTextContent('Oct 8 not closed · 14 h left · Review');
+    expect(chip).toHaveTextContent('8 Oct not closed · 14 h left · Review');
     await user.click(chip);
     expect(onDayChange).toHaveBeenCalledWith('2026-10-08');
   });
@@ -750,7 +750,7 @@ describe('Day close — the bar: other days', () => {
     const { onDayChange } = await openDayClose();
     await user.click(part('previous'));
     expect(part('previous')).toHaveAttribute('aria-expanded', 'true');
-    expect(part(`previous-${YESTERDAY}`)).toHaveTextContent('Oct 9Cash ₹280−₹20');
+    expect(part(`previous-${YESTERDAY}`)).toHaveTextContent('9 OctCash ₹280−₹20');
     expect(part('previous-2026-10-02')).toHaveTextContent('Auto-closed');
     await user.click(part(`previous-${YESTERDAY}`));
     expect(onDayChange).toHaveBeenCalledWith(YESTERDAY);

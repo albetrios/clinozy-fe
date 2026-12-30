@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { Picker } from '@/shared/components/Picker/index.ts';
 import { RoomViewAction } from '@/shared/components/RoomToolbar/index.ts';
@@ -51,7 +52,7 @@ export function PrescriptionsToFill({ onPick }: PrescriptionsToFillProps) {
         label: rx.patientName,
         sub: tDrawer(MEDICAL_DRAWER_KEYS.prescriptions.sub, {
           rx: displayId.prescription(rx.seq),
-          date: dates.day(rx.date),
+          date: isolateText(dates.day(rx.date)),
           medicines: rx.medicines.join(', '),
         }),
         leading: { kind: 'icon', icon: Pill },

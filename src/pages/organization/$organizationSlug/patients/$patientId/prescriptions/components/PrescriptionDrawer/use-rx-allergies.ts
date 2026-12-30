@@ -51,6 +51,7 @@ export interface RxAllergies {
     isUnsaved: boolean;
     /** Text stands in the box. */
     hasDraft: boolean;
+    draft: string;
     /** An input method is still composing it: it is no word yet. */
     isComposing: boolean;
   };
@@ -80,10 +81,15 @@ interface PanelState {
 
 const START: PanelState = { own: null, wanted: null, draft: '', isComposing: false };
 
-/** The newer of the file's read and the panel's own last save or read of the same patient. */
+/**
+ * The newer of the file's read and the panel's own last save or read of the same patient. A list the
+ * member may no longer see (a changed role) is gone, whatever the panel still held.
+ */
 function newerOf(read: PatientRecord, own: PatientRecord | null): PatientRecord {
   const isOwnNewer =
-    own?.id === read.id && Date.parse(own.updatedAt) > Date.parse(read.updatedAt);
+    own?.id === read.id &&
+    read.allergies !== null &&
+    Date.parse(own.updatedAt) > Date.parse(read.updatedAt);
   return isOwnNewer ? own : read;
 }
 
@@ -132,7 +138,8 @@ export function useRxAllergies(patient: PatientRecord): RxAllergies {
   const boxRef = useRef<HTMLInputElement>(null);
 
   const shown = newerOf(patient, state.own);
-  const allergies = state.wanted ?? patientAllergiesOf(shown);
+  const saved = patientAllergiesOf(shown);
+  const allergies = saved.state === 'hidden' ? saved : (state.wanted ?? saved);
 
   const writeAll = async (): Promise<boolean> => {
     let record = current();
@@ -208,6 +215,7 @@ export function useRxAllergies(patient: PatientRecord): RxAllergies {
       allergies: current().allergies,
       isUnsaved: isUnsaved(live()),
       hasDraft: holdsText(live()),
+      draft: live().draft.trim(),
       // An input method may never say it ended: without the focus, or its box, it has
       isComposing:
         live().isComposing &&

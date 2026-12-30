@@ -18,7 +18,7 @@ interface ImportMetaEnv {
   readonly VITE_APP_VERSION: string;
   /** Injected from BUILD_I18N_MODE — `single` (default) or `multi`. */
   readonly VITE_I18N_BUILD_MODE: string;
-  /** Injected from BUILD_I18N_LOCALE — BCP 47 tag (default en-US). */
+  /** Injected from BUILD_I18N_LOCALE — BCP 47 tag (default en-IN). */
   readonly VITE_I18N_BUILD_BCP47: string;
   readonly VITE_I18N_BUILD_UI_LOCALE: string;
   /** Optional: privacy-policy URL linked from the cookie-consent banner. */
