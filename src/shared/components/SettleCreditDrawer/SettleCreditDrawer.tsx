@@ -41,6 +41,7 @@ import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useSettleCredit } from '@/shared/hooks/useCredits/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
+import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
@@ -415,7 +416,8 @@ export function SettleCreditDrawer({
   const [shown, setShown] = useState(credit);
   if (credit !== null && credit !== shown) setShown(credit);
   const target = credit ?? shown;
-  if (!target || isPending) return null;
+  const opened = useOpenedOnce(!isPending, session);
+  if (!target || !opened) return null;
   const start = settleStart({
     owed: owedInPaise(target),
     branchId: defaultBranchId(openBranches, preferences.branchFilter),

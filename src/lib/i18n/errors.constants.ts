@@ -23,6 +23,8 @@ export const ERRORS_KEYS = {
     forbidden: 'route.forbidden',
     /** The 403's heading — the sentence above is its line. */
     forbiddenTitle: 'route.forbiddenTitle',
+    /** The right to save the open form was taken away; the form stays, view only. */
+    rightLost: 'route.rightLost',
     signOut: 'route.signOut',
     signingOut: 'route.signingOut',
   },

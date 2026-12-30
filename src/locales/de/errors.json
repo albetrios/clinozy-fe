@@ -15,6 +15,7 @@
     "refresh": "Seite aktualisieren",
     "forbidden": "Ihr Zugriff in dieser Klinik umfasst diese Seite nicht. Wenn Sie sie brauchen, bitten Sie einen Administrator der Klinik, Ihre Rolle anzupassen.",
     "forbiddenTitle": "Diese Seite ist für Ihre Rolle nicht freigegeben",
+    "rightLost": "Ihre Rolle erlaubt es Ihnen nicht mehr, dies zu speichern. Ihre Eingaben bleiben hier lesbar, können aber nicht gespeichert werden.",
     "signOut": "Abmelden",
     "signingOut": "Abmeldung läuft…",
     "pageNotFound": "Seite nicht gefunden",

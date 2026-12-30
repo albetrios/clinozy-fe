@@ -108,7 +108,7 @@ describe('useOfferingsTable (KICKOFF §6.11 Offerings tab)', () => {
     expect(sunscreen?.getValue('status')).toBe('inactive');
     expect(fold(sunscreen, 'status')).toMatchObject({ value: 'Inactive' });
     // The Updated column folds to when it was saved — no one is named (G10).
-    expect(fold(sunscreen, 'updated')).toMatch(/Sep 24/);
+    expect(fold(sunscreen, 'updated')).toMatch(/24 Sept/);
   });
 
   it('writes the sort to the URL through the header cycle', () => {

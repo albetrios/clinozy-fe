@@ -96,7 +96,11 @@ export function usePurchaseOrderColumns(): ColumnDef<
       cell: ({ row }) => (
         <span className="truncate tabular-nums">{dates.day(row.original.date)}</span>
       ),
-      meta: { track: '90px', foldValue: (original) => dates.day(rowOf(original).date) },
+      meta: {
+        track: '90px',
+        foldValue: (original) => dates.day(rowOf(original).date),
+        exportValue: (original) => rowOf(original).date,
+      },
     },
     {
       id: 'total',

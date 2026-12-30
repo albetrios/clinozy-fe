@@ -148,7 +148,7 @@ describe('BillingCancellationSection', () => {
   it('reads the end of the period as a day', () => {
     renderSection();
     expect(screen.getByTestId('billing-cancellation-card')).toHaveTextContent(
-      'Dec 1, 2026',
+      '1 Dec 2026',
     );
   });
 });

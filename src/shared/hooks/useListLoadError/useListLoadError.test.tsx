@@ -1,7 +1,8 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { useListLoadError } from './useListLoadError.ts';
 
@@ -14,6 +15,7 @@ vi.mock('@/shared/notify/index.ts', () => ({
 }));
 
 beforeEach(() => {
+  useOrganizationStore.getState().clearPermissions();
   notifyMock.error.mockReset();
   notifyMock.info.mockReset();
 });
@@ -135,5 +137,18 @@ describe('useListLoadError (KICKOFF §6.0 List error)', () => {
     // A read that answers, even empty, is what shows.
     rerender(read([]));
     expect(result.current.rows).toEqual([]);
+  });
+
+  it('keeps no copy of a list the role does not open, nor one read under another role (bug 45)', () => {
+    const { result, rerender } = render(read(ROWS));
+    rerender(read([], { error: answered(403) }));
+    expect(result.current.rows).toEqual([]);
+    expect(result.current.failure).not.toBeNull();
+
+    rerender(read(ROWS));
+    act(() => useOrganizationStore.getState().setPermissions(['patient:read']));
+    rerender(read([], { error: DROPPED }));
+    expect(result.current.rows).toEqual([]);
+    expect(result.current.failure?.onRetry).toBeDefined();
   });
 });

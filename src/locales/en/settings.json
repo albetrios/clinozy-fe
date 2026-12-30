@@ -419,7 +419,7 @@
         "system": "Product & system",
         "systemDescription": "Updates, announcements, and tips.",
         "member": "Team activity",
-        "memberDescription": "Member joins, role changes, and invitations.",
+        "memberDescription": "Member joins, role changes, invitations, and leads given to you.",
         "billing": "Billing",
         "billingDescription": "Invoices, plan changes, and renewals.",
         "security": "Security",

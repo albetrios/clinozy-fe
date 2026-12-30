@@ -5,7 +5,10 @@ import {
   type InvoiceTotals,
 } from '@/shared/api/app/app-money.ts';
 import type { MoneySplit } from '@/shared/api/app/payments-contracts.ts';
-import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
+import {
+  type PrescriptionRecord,
+  rxNewQuantity,
+} from '@/shared/api/app/prescriptions-contracts.ts';
 
 import {
   type InvoiceFormValues,
@@ -129,7 +132,7 @@ export function salePrescriptionOf(record: PrescriptionRecord): SalePrescription
     medicines: record.items.map((item) => ({
       medicineId: item.medicineId,
       name: item.medicineName,
-      qty: Math.max(1, item.qty),
+      qty: Math.max(1, rxNewQuantity(item)),
     })),
   };
 }

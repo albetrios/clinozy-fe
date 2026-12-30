@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { appToday } from '@/shared/api/app/app-time.ts';
+import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { stockMovementRow } from '@/tests/utils/stock-doubles.ts';
 
 import { STOCK_KEYS } from '../../../stock.constants.ts';
@@ -92,5 +93,18 @@ describe('useStockWords', () => {
     // The viewer's locale orders it ("Sep 22, 2026" in en-US); the year is always there.
     expect(w.billDate('2026-09-22')).toMatch(/^(?=.*22)(?=.*Sep)(?=.*2026)/);
     expect(w.billDate(appToday())).toContain(appToday().slice(0, 4));
+  });
+
+  it('writes a bill’s date as year-month-day with ISO picked, also after a reload', async () => {
+    useLocaleStore.getState().setDateFormat('iso');
+    expect(words().billDate('2026-12-28')).toBe('2026-12-28');
+    // A fresh page has the start values until it reads what was saved.
+    const saved = localStorage.getItem('locale-preference') ?? '';
+    useLocaleStore.setState(useLocaleStore.getInitialState(), true);
+    localStorage.setItem('locale-preference', saved);
+    expect(words().billDate('2026-12-28')).toBe('28 Dec 2026');
+    await useLocaleStore.persist.rehydrate();
+    expect(words().billDate('2026-12-28')).toBe('2026-12-28');
+    useLocaleStore.getState().setDateFormat('auto');
   });
 });

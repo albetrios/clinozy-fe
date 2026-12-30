@@ -27,7 +27,7 @@ export function NewReviewPage() {
   // Reviews have their own codes (clinozy-be D83 (4)), not the file's `patient:update`.
   const reviews = useReviewAccess();
   const canEdit = reviews.resolved ? reviews.log : undefined;
-  const { behind, back } = usePatientFileDialog({ canOpen: canEdit });
+  const { behind, back, isAllowed } = usePatientFileDialog({ canOpen: canEdit });
   const [today] = useState(() => appToday());
   const closeTask = useCloseTaskAfterForm();
   const Section = PATIENT_FILE_SECTION_PAGES[behind];
@@ -35,7 +35,7 @@ export function NewReviewPage() {
   return (
     <>
       <Section />
-      {file && canEdit ? (
+      {file && isAllowed ? (
         <ReviewDrawer
           patientId={patientId}
           patientName={patientName(file.patient)}

@@ -11,7 +11,7 @@ import { Check, ClipboardList, Plus, TriangleAlert, X } from '@/shared/icons/ind
 
 import { RX_KEYS, RX_NS, RX_TEST_IDS } from '../../prescriptions.constants.ts';
 import { rxAllergyMatches } from './rx-allergy.ts';
-import { emptyRxLine } from './rx-form.ts';
+import { emptyRxLine, rxIsSkinMedicine } from './rx-form.ts';
 import {
   type ReadableRxPadLine,
   readableRxPadLines,
@@ -82,6 +82,7 @@ function PadPreviewRow({
   const matched =
     line.kind === 'unreadable' ? [] : lineAllergies(line, catalog, allergies);
   const Mark = LINE_MARKS[line.kind];
+  const skin = line.kind !== 'unreadable' && rxIsSkinMedicine(rxPadMedicine(line));
   return (
     <li
       data-testid={`${ID}-line`}
@@ -109,7 +110,7 @@ function PadPreviewRow({
       </span>
       {unreadable ? null : (
         <span className="flex flex-wrap gap-1">
-          {tags(line.values).map((tag) => (
+          {tags(line.values, skin).map((tag) => (
             <span key={tag} data-slot="pill" className={cn(TAG_CLASS, 'rounded-full')}>
               {tag}
             </span>

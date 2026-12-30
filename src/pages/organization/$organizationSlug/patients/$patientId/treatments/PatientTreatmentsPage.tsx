@@ -7,6 +7,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationTreatmentEdit } from '@/lib/routes/patient-file-builders.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
@@ -22,7 +23,9 @@ import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { type AppAccess, useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBookableTreatments } from '@/shared/hooks/useAppointments/index.ts';
 import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
+import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
+import { useRightLostNotice } from '@/shared/hooks/useRightLostNotice/index.ts';
 import { usePatientTreatments } from '@/shared/hooks/useTreatments/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -78,13 +81,6 @@ function treatmentAccessOf(access: AppAccess): TreatmentRowAccess {
     canUpdate: access.canCode('patient_treatment:update'),
     canCheckIn: access.can('patients', 'edit'),
   };
-}
-
-/** True from the first moment `ready` holds: a later refresh never closes what it opened. */
-function useOpenedOnce(ready: boolean): boolean {
-  const [opened, setOpened] = useState(false);
-  if (ready && !opened) setOpened(true);
-  return opened || ready;
 }
 
 /** A read that has answered — a failed one too, which then counts as none. */
@@ -215,6 +211,20 @@ function writeGateOf(
   };
 }
 
+/** Says so when the right to save the open treatment is taken away. */
+function useTreatmentRightNotice(
+  treatment: TreatmentRecord | null,
+  access: TreatmentRowAccess,
+) {
+  const { t } = useTranslation(ERRORS_NS);
+  // A reversed session is final for everyone: there is no right to lose.
+  const changes = treatment?.status === 'done' ? access.canUpdate : undefined;
+  useRightLostNotice(
+    treatment ? changes : access.canCreate,
+    t(ERRORS_KEYS.route.rightLost),
+  );
+}
+
 /**
  * New or Edit treatment — its skeleton until what it starts from is read
  * (`useTreatmentDrawerData`): writable by the member's gate on a session still
@@ -235,6 +245,7 @@ function TreatmentDrawerHost({
 }) {
   const { patientId } = usePatientFileContext();
   const [checkingIn, setCheckingIn] = useState(false);
+  useTreatmentRightNotice(treatment, access);
   const flow = useVisitFlowReturn();
   const data = useTreatmentDrawerData(patientId, { flow, editing: treatment !== null });
   // The flow's visit is not read yet: its way back is known already.

@@ -3,7 +3,6 @@ import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPayments } from '@/lib/routes/payments-builders.ts';
 import { fetchPayment, paymentQueryKeys } from '@/shared/api/app/payments-api.ts';
 import type { LedgerRow } from '@/shared/api/app/payments-contracts.ts';
@@ -14,6 +13,7 @@ import {
   ledgerEntryLock,
 } from '@/shared/components/LedgerCells/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
@@ -107,18 +107,6 @@ function useLockedEntryRefusal(
   }, [entry, refusal, back]);
 }
 
-/** A create link the member's role can't follow: back to the ledger with the permission toast. */
-function useRefusal(refused: boolean, pathname: string, back: () => void) {
-  const { t } = useTranslation(ERRORS_NS);
-  const refusedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!refused || refusedFor.current === pathname) return;
-    refusedFor.current = pathname;
-    notify.info(t(ERRORS_KEYS.api.http403));
-    back();
-  }, [refused, pathname, back, t]);
-}
-
 /**
  * Which dialog the URL opens over the Payments ledger — the room's dialog
  * routes render nothing, so the page reads them here. An entry id that names
@@ -178,8 +166,11 @@ export function usePaymentsDialogRoute(): PaymentsDialogRouteState {
 
   const isReceive = RECEIVE_PATH.test(pathname);
   const isCreate = isReceive || PAY_PATH.test(pathname);
-  const createRefused = isCreate && access.resolved && !access.canCreate;
-  useRefusal(createRefused, pathname, backToLedger);
+  const createRefused = useCreateRefusal({
+    path: isCreate ? pathname : null,
+    allowed: access.resolved ? access.canCreate : undefined,
+    close: backToLedger,
+  });
 
   // The drawer's params are parsed again here: from the ledger's own match the
   // router hands back the URL's raw values, not the dialog route's.

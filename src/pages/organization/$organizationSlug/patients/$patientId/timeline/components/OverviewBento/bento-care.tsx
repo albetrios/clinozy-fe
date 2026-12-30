@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { localDateOf } from '@/shared/api/app/app-time.ts';
@@ -180,7 +181,7 @@ function PackageJourney({ row }: { row: PatientPackageRow }) {
   const { sessionsTotal: total, sessionsUsed: used } = row;
   const tone = TONE_CLASSES[OVERVIEW_CARD_TONES.packages];
   let state = row.validUntil
-    ? t(K.validTill, { date: day(row.validUntil) })
+    ? t(K.validTill, { date: isolateText(day(row.validUntil)) })
     : t(K.noExpiry);
   if (row.status === 'expired') state = t(K.expired);
   if (row.status === 'used_up') state = t(K.done);

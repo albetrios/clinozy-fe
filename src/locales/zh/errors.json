@@ -15,6 +15,7 @@
     "refresh": "刷新页面",
     "forbidden": "你在此诊所的访问权限不包括此页面。如需访问，请让诊所管理员更新你的角色。",
     "forbiddenTitle": "你的角色无法访问此页面",
+    "rightLost": "您的角色已无法再保存此内容。您输入的内容仍可在此查看，但无法保存。",
     "signOut": "退出登录",
     "signingOut": "正在退出…",
     "pageNotFound": "找不到页面",

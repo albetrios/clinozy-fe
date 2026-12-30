@@ -2,6 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import type { CreditRow } from '@/shared/api/app/credits-contracts.ts';
 import {
   CREDIT_DIRECTION_TONES,
@@ -130,6 +131,7 @@ export function useCustomerCreditColumns(): ColumnDef<DataTableFeatures, CreditR
       meta: {
         track: '120px',
         foldValue: (original) => dates.when(rowOf(original).createdAt),
+        exportValue: (original) => exportedMoment(rowOf(original).createdAt),
       },
     },
   ];

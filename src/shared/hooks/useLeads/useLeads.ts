@@ -277,7 +277,8 @@ export interface LeadAssignVars {
 
 /**
  * Assign a lead (`owner_membership_id`; a new owner starts a hold and the previous one stays
- * involved) — "<name> is now assigned · notified", or the caller's words; no Undo (Q7).
+ * involved) — "<name> is now assigned", or the caller's words; no Undo (Q7). The server tells the
+ * new owner in the app; the toast does not say so, as they may have switched that off.
  */
 export function useAssignLead(
   options: CrudMutationOptions<LeadRecord, LeadAssignVars> = {},

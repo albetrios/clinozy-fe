@@ -2,6 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
   IdPill,
@@ -209,6 +210,7 @@ export function useSaleColumns(): ColumnDef<DataTableFeatures, SaleRow>[] {
         // "Yesterday 11:53 AM" is 125px at 13px.
         track: '128px',
         foldValue: (original) => dates.when(rowOf(original).soldAt),
+        exportValue: (original) => exportedMoment(rowOf(original).soldAt),
       },
     },
   ];

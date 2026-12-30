@@ -433,12 +433,12 @@ describe('InvoicePrint', () => {
     expect(tableRows()[2]).toEqual(['', '₹3,301.00', '330.10', '₹534.76', '₹3,505.66']);
   });
 
-  it('prints a currency in words under its figure, the words apart in the summary', () => {
+  it('prints the symbol even for a member who reads money in words: one paper for all', () => {
     useLocaleStore.setState({ currencyDisplay: 'name' });
     render(<InvoicePrint {...propsFor()} />);
-    expect(tableRows()[1]?.[3]).toBe('3,301.00\nIndian\nrupees');
+    expect(tableRows()[1]?.[3]).toBe('₹3,301.00');
     expect(screen.getByText('Balance Due:').nextElementSibling).toHaveTextContent(
-      '2,505.66 Indian rupees',
+      '₹2,505.66',
     );
     useLocaleStore.setState({ currencyDisplay: 'auto' });
   });

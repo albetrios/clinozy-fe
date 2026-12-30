@@ -20,8 +20,9 @@ describe('resolveBuildI18nMode', () => {
 });
 
 describe('resolveBuildI18nBcp47', () => {
-  it('defaults to en-US', () => {
-    expect(resolveBuildI18nBcp47(undefined)).toBe('en-US');
+  it('defaults to en-IN', () => {
+    expect(resolveBuildI18nBcp47(undefined)).toBe('en-IN');
+    expect(resolveBuildI18nBcp47('en')).toBe('en-IN');
   });
 
   it('normalizes casing', () => {
@@ -41,6 +42,14 @@ describe('uiLocaleFromBcp47', () => {
 });
 
 describe('localeBuildProfileFor', () => {
+  it('starts a default build in India', () => {
+    expect(localeBuildProfileFor(resolveBuildI18nBcp47(undefined))).toMatchObject({
+      locale: 'en',
+      formatLocale: 'en-IN',
+      currencyCode: 'INR',
+    });
+  });
+
   it('derives USD for en-US', () => {
     expect(localeBuildProfileFor('en-US')).toMatchObject({
       locale: 'en',

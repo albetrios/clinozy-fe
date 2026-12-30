@@ -2,6 +2,7 @@ import { type ColumnDef, useTable } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import { exportedMoment } from '@/shared/api/app/app-time.ts';
 import type { LedgerRow } from '@/shared/api/app/payments-contracts.ts';
 import { APP_NS } from '@/shared/app/app.constants.ts';
 import {
@@ -89,6 +90,7 @@ function useLedgerColumns(): ColumnDef<DataTableFeatures, LedgerRow>[] {
         track: '150px',
         primary: !phone,
         foldValue: (original) => clock.moment(rowOf(original).paidAt),
+        exportValue: (original) => exportedMoment(rowOf(original).paidAt),
       },
     },
     {

@@ -266,7 +266,7 @@ describe('AuthShowcaseStage — the tour', () => {
     const { getByTestId } = renderStage(false);
     const stage = getByTestId(IDS.stage);
     const sheet = within(stage).getByTestId(IDS.sheet);
-    expect(sheet).toHaveTextContent(/^Monday\s?October 26/);
+    expect(sheet).toHaveTextContent(/^Monday\s?26 October/);
     expect(sheet).toHaveTextContent('Free on Monday');
     expect(sheet).not.toHaveTextContent('Tomorrow');
     fireEvent.click(within(stage).getByTestId(IDS.step(1)));
@@ -287,8 +287,8 @@ describe('AuthShowcaseStage — the tour', () => {
     const sheet = within(getByTestId(IDS.stage)).getByTestId(IDS.sheet);
     expect(sheet).toHaveTextContent(/^Today/);
     expect(sheet).toHaveTextContent('Clinic closed');
-    expect(sheet).toHaveTextContent(/^Today.*11:00\s?AMKabir Shah/);
-    expect(sheet).not.toHaveTextContent(/10:45\s?AM/);
+    expect(sheet).toHaveTextContent(/^Today.*11:00\s?amKabir Shah/);
+    expect(sheet).not.toHaveTextContent(/10:45\s?am/);
   });
 
   it('drops the visits past closing in the day’s last slots', () => {

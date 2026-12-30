@@ -2,7 +2,7 @@ import { type I18nLocale, localeDirection, type TextDirection } from './locales.
 
 /** BCP 47 tags for UI languages — used as default format locale. */
 const INTL_LOCALE: Record<I18nLocale, string> = {
-  en: 'en-US',
+  en: 'en-IN',
   es: 'es-ES',
   zh: 'zh-CN',
   fr: 'fr-FR',
@@ -20,51 +20,51 @@ const INTL_LOCALE: Record<I18nLocale, string> = {
  * of UI translation language; pick any region worldwide.
  */
 export const FORMAT_LOCALE_TAGS = [
-  { id: 'en-US', label: 'English (United States)' },
-  { id: 'en-GB', label: 'English (United Kingdom)' },
-  { id: 'en-IN', label: 'English (India)' },
-  { id: 'en-AU', label: 'English (Australia)' },
-  { id: 'es-ES', label: 'Spanish (Spain)' },
-  { id: 'es-MX', label: 'Spanish (Mexico)' },
-  { id: 'es-AR', label: 'Spanish (Argentina)' },
-  { id: 'fr-FR', label: 'French (France)' },
-  { id: 'fr-CA', label: 'French (Canada)' },
-  { id: 'de-DE', label: 'German (Germany)' },
-  { id: 'de-AT', label: 'German (Austria)' },
-  { id: 'it-IT', label: 'Italian (Italy)' },
-  { id: 'pt-BR', label: 'Portuguese (Brazil)' },
-  { id: 'pt-PT', label: 'Portuguese (Portugal)' },
-  { id: 'nl-NL', label: 'Dutch (Netherlands)' },
-  { id: 'pl-PL', label: 'Polish (Poland)' },
-  { id: 'ru-RU', label: 'Russian (Russia)' },
-  { id: 'tr-TR', label: 'Turkish (Turkey)' },
-  { id: 'ja-JP', label: 'Japanese (Japan)' },
-  { id: 'ko-KR', label: 'Korean (Korea)' },
-  { id: 'zh-CN', label: 'Chinese (Simplified)' },
-  { id: 'zh-TW', label: 'Chinese (Traditional)' },
-  { id: 'zh-HK', label: 'Chinese (Hong Kong)' },
-  { id: 'hi-IN', label: 'Hindi (India)' },
-  { id: 'bn-IN', label: 'Bengali (India)' },
-  { id: 'ta-IN', label: 'Tamil (India)' },
-  { id: 'ar-SA', label: 'Arabic (Saudi Arabia)' },
-  { id: 'ar-EG', label: 'Arabic (Egypt)' },
-  { id: 'he-IL', label: 'Hebrew (Israel)' },
-  { id: 'th-TH', label: 'Thai (Thailand)' },
-  { id: 'vi-VN', label: 'Vietnamese (Vietnam)' },
-  { id: 'id-ID', label: 'Indonesian (Indonesia)' },
-  { id: 'ms-MY', label: 'Malay (Malaysia)' },
-  { id: 'sv-SE', label: 'Swedish (Sweden)' },
-  { id: 'nb-NO', label: 'Norwegian (Norway)' },
-  { id: 'da-DK', label: 'Danish (Denmark)' },
-  { id: 'fi-FI', label: 'Finnish (Finland)' },
+  'en-US',
+  'en-GB',
+  'en-IN',
+  'en-AU',
+  'es-ES',
+  'es-MX',
+  'es-AR',
+  'fr-FR',
+  'fr-CA',
+  'de-DE',
+  'de-AT',
+  'it-IT',
+  'pt-BR',
+  'pt-PT',
+  'nl-NL',
+  'pl-PL',
+  'ru-RU',
+  'tr-TR',
+  'ja-JP',
+  'ko-KR',
+  'zh-CN',
+  'zh-TW',
+  'zh-HK',
+  'hi-IN',
+  'bn-IN',
+  'ta-IN',
+  'ar-SA',
+  'ar-EG',
+  'he-IL',
+  'th-TH',
+  'vi-VN',
+  'id-ID',
+  'ms-MY',
+  'sv-SE',
+  'nb-NO',
+  'da-DK',
+  'fi-FI',
 ] as const;
 
-export type FormatLocaleTag = (typeof FORMAT_LOCALE_TAGS)[number]['id'];
+export type FormatLocaleTag = (typeof FORMAT_LOCALE_TAGS)[number];
 
-export const DEFAULT_FORMAT_LOCALE: FormatLocaleTag = 'en-US';
+export const DEFAULT_FORMAT_LOCALE: FormatLocaleTag = 'en-IN';
 
 export function isFormatLocaleTag(value: string): value is FormatLocaleTag {
-  return FORMAT_LOCALE_TAGS.some((entry) => entry.id === value);
+  return FORMAT_LOCALE_TAGS.some((tag) => tag === value);
 }
 
 export function normalizeFormatLocaleTag(
@@ -79,21 +79,25 @@ export function normalizeFormatLocaleTag(
   return DEFAULT_FORMAT_LOCALE;
 }
 
-/** Date/time display presets — Intl + explicit part orders. */
+/** The date formats a person picks from — each one changes how a full date is written. */
 export const DATE_FORMAT_PREFERENCES = [
   'auto',
   'short',
   'medium',
   'long',
-  'full',
-  'iso',
   'date',
-  'time',
-  'datetime',
+  'iso',
 ] as const;
 
 export type DateFormatPreference = (typeof DATE_FORMAT_PREFERENCES)[number];
 export const DEFAULT_DATE_FORMAT: DateFormatPreference = 'auto';
+
+/** Formats once offered, still saved on some devices, and the one each is read as. */
+const RETIRED_DATE_FORMATS = new Map<string, DateFormatPreference>([
+  ['full', 'long'],
+  ['time', 'auto'],
+  ['datetime', 'date'],
+]);
 
 /** Clock display when time is included. */
 export const HOUR_CYCLE_PREFERENCES = ['auto', 'h12', 'h23'] as const;
@@ -124,44 +128,44 @@ export const DEFAULT_CURRENCY_DISPLAY: CurrencyDisplayPreference = 'auto';
 
 /** Sample / preview currencies (ISO 4217) — covers every region we offer below. */
 export const CURRENCY_CODES = [
-  { id: 'USD', label: 'US Dollar (USD)' },
-  { id: 'EUR', label: 'Euro (EUR)' },
-  { id: 'GBP', label: 'British Pound (GBP)' },
-  { id: 'JPY', label: 'Japanese Yen (JPY)' },
-  { id: 'CNY', label: 'Chinese Yuan (CNY)' },
-  { id: 'INR', label: 'Indian Rupee (INR)' },
-  { id: 'AUD', label: 'Australian Dollar (AUD)' },
-  { id: 'CAD', label: 'Canadian Dollar (CAD)' },
-  { id: 'CHF', label: 'Swiss Franc (CHF)' },
-  { id: 'SAR', label: 'Saudi Riyal (SAR)' },
-  { id: 'AED', label: 'UAE Dirham (AED)' },
-  { id: 'BRL', label: 'Brazilian Real (BRL)' },
-  { id: 'MXN', label: 'Mexican Peso (MXN)' },
-  { id: 'KRW', label: 'South Korean Won (KRW)' },
-  { id: 'SGD', label: 'Singapore Dollar (SGD)' },
-  { id: 'ZAR', label: 'South African Rand (ZAR)' },
-  { id: 'ARS', label: 'Argentine Peso (ARS)' },
-  { id: 'PLN', label: 'Polish Złoty (PLN)' },
-  { id: 'RUB', label: 'Russian Ruble (RUB)' },
-  { id: 'TRY', label: 'Turkish Lira (TRY)' },
-  { id: 'TWD', label: 'New Taiwan Dollar (TWD)' },
-  { id: 'HKD', label: 'Hong Kong Dollar (HKD)' },
-  { id: 'EGP', label: 'Egyptian Pound (EGP)' },
-  { id: 'ILS', label: 'Israeli Shekel (ILS)' },
-  { id: 'THB', label: 'Thai Baht (THB)' },
-  { id: 'VND', label: 'Vietnamese Đồng (VND)' },
-  { id: 'IDR', label: 'Indonesian Rupiah (IDR)' },
-  { id: 'MYR', label: 'Malaysian Ringgit (MYR)' },
-  { id: 'SEK', label: 'Swedish Krona (SEK)' },
-  { id: 'NOK', label: 'Norwegian Krone (NOK)' },
-  { id: 'DKK', label: 'Danish Krone (DKK)' },
+  'USD',
+  'EUR',
+  'GBP',
+  'JPY',
+  'CNY',
+  'INR',
+  'AUD',
+  'CAD',
+  'CHF',
+  'SAR',
+  'AED',
+  'BRL',
+  'MXN',
+  'KRW',
+  'SGD',
+  'ZAR',
+  'ARS',
+  'PLN',
+  'RUB',
+  'TRY',
+  'TWD',
+  'HKD',
+  'EGP',
+  'ILS',
+  'THB',
+  'VND',
+  'IDR',
+  'MYR',
+  'SEK',
+  'NOK',
+  'DKK',
 ] as const;
 
-export type CurrencyCode = (typeof CURRENCY_CODES)[number]['id'];
-export const DEFAULT_CURRENCY_CODE: CurrencyCode = 'USD';
+export type CurrencyCode = (typeof CURRENCY_CODES)[number];
+export const DEFAULT_CURRENCY_CODE: CurrencyCode = 'INR';
 
 function isCurrencyCode(value: string): value is CurrencyCode {
-  return CURRENCY_CODES.some((entry) => entry.id === value);
+  return CURRENCY_CODES.some((tag) => tag === value);
 }
 
 export function normalizeCurrencyCode(value: string | undefined): CurrencyCode {
@@ -216,7 +220,7 @@ const REGION_CURRENCY = new Map<string, CurrencyCode>([
   ['FI', 'EUR'],
 ]);
 
-/** The currency a region transacts in (falls back to USD for unknown regions). */
+/** The currency a region transacts in (an unknown region falls back to {@link DEFAULT_CURRENCY_CODE}). */
 export function defaultCurrencyForFormatLocale(formatLocale: string): CurrencyCode {
   return REGION_CURRENCY.get(regionOf(formatLocale)) ?? DEFAULT_CURRENCY_CODE;
 }
@@ -269,7 +273,7 @@ export function normalizeDateFormatPreference(
   if (value && (DATE_FORMAT_PREFERENCES as readonly string[]).includes(value)) {
     return value as DateFormatPreference;
   }
-  return DEFAULT_DATE_FORMAT;
+  return RETIRED_DATE_FORMATS.get(value ?? '') ?? DEFAULT_DATE_FORMAT;
 }
 
 function isHourCyclePreference(value: string): value is HourCyclePreference {
@@ -342,63 +346,63 @@ export function resolvedTextDirection(
  * names it); everything else is passed to `Intl.DateTimeFormat` as `timeZone`.
  */
 export const TIME_ZONE_TAGS = [
-  { id: 'auto', label: 'Clinic timezone' },
-  { id: 'UTC', label: 'UTC' },
-  { id: 'America/New_York', label: 'Eastern Time (US & Canada)' },
-  { id: 'America/Chicago', label: 'Central Time (US & Canada)' },
-  { id: 'America/Denver', label: 'Mountain Time (US & Canada)' },
-  { id: 'America/Los_Angeles', label: 'Pacific Time (US & Canada)' },
-  { id: 'America/Anchorage', label: 'Alaska' },
-  { id: 'Pacific/Honolulu', label: 'Hawaii' },
-  { id: 'America/Toronto', label: 'Toronto' },
-  { id: 'America/Vancouver', label: 'Vancouver' },
-  { id: 'America/Mexico_City', label: 'Mexico City' },
-  { id: 'America/Sao_Paulo', label: 'São Paulo' },
-  { id: 'America/Argentina/Buenos_Aires', label: 'Buenos Aires' },
-  { id: 'Europe/London', label: 'London' },
-  { id: 'Europe/Dublin', label: 'Dublin' },
-  { id: 'Europe/Paris', label: 'Paris / Central Europe' },
-  { id: 'Europe/Berlin', label: 'Berlin' },
-  { id: 'Europe/Amsterdam', label: 'Amsterdam' },
-  { id: 'Europe/Rome', label: 'Rome' },
-  { id: 'Europe/Madrid', label: 'Madrid' },
-  { id: 'Europe/Stockholm', label: 'Stockholm' },
-  { id: 'Europe/Oslo', label: 'Oslo' },
-  { id: 'Europe/Copenhagen', label: 'Copenhagen' },
-  { id: 'Europe/Helsinki', label: 'Helsinki' },
-  { id: 'Europe/Warsaw', label: 'Warsaw' },
-  { id: 'Europe/Moscow', label: 'Moscow' },
-  { id: 'Europe/Istanbul', label: 'Istanbul' },
-  { id: 'Africa/Cairo', label: 'Cairo' },
-  { id: 'Africa/Johannesburg', label: 'Johannesburg' },
-  { id: 'Asia/Dubai', label: 'Dubai' },
-  { id: 'Asia/Riyadh', label: 'Riyadh' },
-  { id: 'Asia/Jerusalem', label: 'Jerusalem' },
-  { id: 'Asia/Kolkata', label: 'India (Kolkata)' },
-  { id: 'Asia/Bangkok', label: 'Bangkok' },
-  { id: 'Asia/Singapore', label: 'Singapore' },
-  { id: 'Asia/Hong_Kong', label: 'Hong Kong' },
-  { id: 'Asia/Shanghai', label: 'China (Shanghai)' },
-  { id: 'Asia/Taipei', label: 'Taipei' },
-  { id: 'Asia/Tokyo', label: 'Tokyo' },
-  { id: 'Asia/Seoul', label: 'Seoul' },
-  { id: 'Asia/Jakarta', label: 'Jakarta' },
-  { id: 'Asia/Kuala_Lumpur', label: 'Kuala Lumpur' },
-  { id: 'Asia/Ho_Chi_Minh', label: 'Ho Chi Minh City' },
-  { id: 'Australia/Sydney', label: 'Sydney' },
-  { id: 'Australia/Melbourne', label: 'Melbourne' },
-  { id: 'Australia/Perth', label: 'Perth' },
-  { id: 'Pacific/Auckland', label: 'Auckland' },
+  'auto',
+  'UTC',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'America/Anchorage',
+  'Pacific/Honolulu',
+  'America/Toronto',
+  'America/Vancouver',
+  'America/Mexico_City',
+  'America/Sao_Paulo',
+  'America/Argentina/Buenos_Aires',
+  'Europe/London',
+  'Europe/Dublin',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'Europe/Amsterdam',
+  'Europe/Rome',
+  'Europe/Madrid',
+  'Europe/Stockholm',
+  'Europe/Oslo',
+  'Europe/Copenhagen',
+  'Europe/Helsinki',
+  'Europe/Warsaw',
+  'Europe/Moscow',
+  'Europe/Istanbul',
+  'Africa/Cairo',
+  'Africa/Johannesburg',
+  'Asia/Dubai',
+  'Asia/Riyadh',
+  'Asia/Jerusalem',
+  'Asia/Kolkata',
+  'Asia/Bangkok',
+  'Asia/Singapore',
+  'Asia/Hong_Kong',
+  'Asia/Shanghai',
+  'Asia/Taipei',
+  'Asia/Tokyo',
+  'Asia/Seoul',
+  'Asia/Jakarta',
+  'Asia/Kuala_Lumpur',
+  'Asia/Ho_Chi_Minh',
+  'Australia/Sydney',
+  'Australia/Melbourne',
+  'Australia/Perth',
+  'Pacific/Auckland',
 ] as const;
 
 /** Preference id for display timezone override (`auto` or an IANA zone). */
-export type TimeZonePreference = (typeof TIME_ZONE_TAGS)[number]['id'];
+export type TimeZonePreference = (typeof TIME_ZONE_TAGS)[number];
 /** Default timezone preference (`auto` = the clinic's zone). */
 export const DEFAULT_TIME_ZONE: TimeZonePreference = 'auto';
 
 /** Type guard for {@link TimeZonePreference}. */
 function isTimeZonePreference(value: string): value is TimeZonePreference {
-  return TIME_ZONE_TAGS.some((entry) => entry.id === value);
+  return TIME_ZONE_TAGS.some((tag) => tag === value);
 }
 
 /** Coerce unknown input to a valid timezone preference. */
@@ -412,6 +416,17 @@ export function normalizeTimeZonePreference(
 /** Resolve a preference to an IANA zone for Intl (`undefined` for `auto`, which `localeFormatPrefs` resolves). */
 export function resolvedTimeZone(preference: TimeZonePreference): string | undefined {
   return preference === 'auto' ? undefined : preference;
+}
+
+/** India's one time zone, by its present and its former name. */
+const INDIAN_TIME_ZONES: ReadonlySet<string> = new Set(['Asia/Kolkata', 'Asia/Calcutta']);
+
+/** Whether the device's own time zone, or the one saved on it, is India's. */
+export function isInIndia(savedTimeZone: string | undefined): boolean {
+  return (
+    INDIAN_TIME_ZONES.has(savedTimeZone ?? '') ||
+    INDIAN_TIME_ZONES.has(new Intl.DateTimeFormat().resolvedOptions().timeZone)
+  );
 }
 
 export function intlLocaleFor(formatLocale: string): string {
@@ -442,9 +457,12 @@ const NUMERIC_TIME: Intl.DateTimeFormatOptions = {
   second: '2-digit',
 };
 
-/** Resolve Intl.DateTimeFormat options for the active regional prefs. */
+/**
+ * Intl options for a date format, with its time where it has one; `'time'` is the
+ * clock time alone. `iso` gives its fields only: `formatDateValue` orders them.
+ */
 export function dateFormatOptions(
-  preference: DateFormatPreference,
+  preference: DateFormatPreference | 'time',
   hourCycle: HourCyclePreference = DEFAULT_HOUR_CYCLE,
 ): Intl.DateTimeFormatOptions {
   const hour = hourCycleOptions(hourCycle);
@@ -456,16 +474,12 @@ export function dateFormatOptions(
       return { dateStyle: 'medium', timeStyle: 'medium', ...hour };
     case 'long':
       return { dateStyle: 'long', timeStyle: 'medium', ...hour };
-    case 'full':
-      return { dateStyle: 'full', timeStyle: 'medium', ...hour };
     case 'iso':
-      return { year: 'numeric', month: '2-digit', day: '2-digit', ...hour };
+      return { ...NUMERIC_DATE, hour: '2-digit', minute: '2-digit', ...hour };
     case 'date':
       return { ...NUMERIC_DATE };
     case 'time':
       return { ...NUMERIC_TIME, ...hour };
-    case 'datetime':
-      return { ...NUMERIC_DATE, ...NUMERIC_TIME, ...hour };
     default:
       return { ...NUMERIC_DATE, ...NUMERIC_TIME, ...hour };
   }

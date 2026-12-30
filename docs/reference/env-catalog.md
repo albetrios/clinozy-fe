@@ -14,7 +14,7 @@ build-time or local-only, never synced to a GitHub Environment.
 
 | Key | Kind | Schema default | development | production | Description |
 | --- | --- | --- | --- | --- | --- |
-| `BUILD_I18N_LOCALE` | build·local | `en-US` | — | — | Primary i18n build locale, BCP-47 (e.g. en-US). |
+| `BUILD_I18N_LOCALE` | build·local | `en-IN` | — | — | Primary i18n build locale, BCP-47 (e.g. en-IN). |
 | `BUILD_I18N_MODE` | build·local | `single` | — | — | i18n build mode: single (inline one locale into JS) or multi (lazy JSON per locale). |
 | `CONTEXT7_API_KEY` | build·local | — | — | — | Context7 docs-MCP API key; consumed by .mcp.json for the docs MCP (local tooling). |
 | `CSP_REPORT_URI` | variable | — | — | — | Optional collector of ours for the browser's own CSP reports; never a third party (Sentry's CSP endpoint included): a report carries the full page address. Without it, violations of the enforced policy still reach Sentry from the page; report-only Trusted Types ones stay in the visitor's console. Warned on in both deploy environments. |

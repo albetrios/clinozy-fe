@@ -15,6 +15,7 @@
     "refresh": "Actualiser la page",
     "forbidden": "Votre accès dans cette clinique n’inclut pas cette page. Si vous en avez besoin, demandez à un administrateur de la clinique de mettre à jour votre rôle.",
     "forbiddenTitle": "Cette page n’est pas accessible à votre rôle",
+    "rightLost": "Votre rôle ne vous permet plus d’enregistrer ceci. Votre saisie reste lisible ici, mais ne peut pas être enregistrée.",
     "signOut": "Se déconnecter",
     "signingOut": "Déconnexion…",
     "pageNotFound": "Page introuvable",

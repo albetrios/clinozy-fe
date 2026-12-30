@@ -52,6 +52,7 @@
     "patientId": "환자 ID:",
     "age": "나이:",
     "years_other": "{{count}}세",
+    "days_other": "{{count}}일",
     "details": "처방전 정보",
     "date": "날짜:",
     "number": "처방전 번호:",

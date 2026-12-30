@@ -44,17 +44,19 @@ vi.mock('@/shared/hooks/useDesktopPermission/index.ts', () => ({
   useDesktopPermission: () => permissionRef.current,
 }));
 
-/** The two messages of "Team activity" on one channel, as one switch saves them. */
+/** The messages of "Team activity" on one channel, as one switch saves them. */
 function memberChoices(channel: string, is_enabled: boolean) {
-  return ['membership.invite_accepted', 'membership.invite_declined'].map(
-    (notification_type) => ({ notification_type, channel, is_enabled }),
-  );
+  return [
+    'membership.invite_accepted',
+    'membership.invite_declined',
+    'lead.assigned',
+  ].map((notification_type) => ({ notification_type, channel, is_enabled }));
 }
 
 /** Whether a row is one of "Team activity" on this channel. */
 const isMember =
   (channel: string) => (row: { notification_type: string; channel: string }) =>
-    row.notification_type.startsWith('membership.') && row.channel === channel;
+    /^(?:membership|lead)\./.test(row.notification_type) && row.channel === channel;
 
 /** The choices the Nth save sent. */
 const savedChoices = (call = 0) => updateMutate.mock.calls[call]?.[0] as unknown[];
@@ -238,6 +240,7 @@ describe('AccountNotificationsPanel', () => {
         channel: 'EMAIL',
         is_enabled: false,
       },
+      { notification_type: 'lead.assigned', channel: 'EMAIL', is_enabled: false },
     ]);
   });
 

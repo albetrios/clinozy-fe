@@ -257,19 +257,17 @@ export async function listRxMedicines(): Promise<RxStoreMedicine[]> {
 
 /**
  * The clinic the printed sheet names — its name and specialties (any member) — and the branch's
- * phone and GSTIN, read only by a member holding `branch:read` (without it the footer has none).
+ * phone and GSTIN, which every member may read, so the paper is the same whoever prints it.
  */
 export async function fetchRxSheetClinic({
   branchId,
-  readsBranch,
 }: {
   branchId: string | null;
-  readsBranch: boolean;
 }): Promise<RxSheetClinic> {
   const [organization, branch] = await Promise.all([
     api.get('/tenancy/organization'),
-    branchId && readsBranch
-      ? api.get('/app/branches/{branch_id}', { params: { branch_id: branchId } })
+    branchId
+      ? api.get('/app/branches/{branch_id}/contact', { params: { branch_id: branchId } })
       : null,
   ]);
   const clinic = rxOrganizationWire.parse(organization.data);

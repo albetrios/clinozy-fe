@@ -158,7 +158,7 @@ describe('the Payments ledger on clinozy-be (KICKOFF §6.9)', () => {
     await waitFor(() => expect(rows()).toHaveLength(6));
     const tea = rowOf('PAY-310');
     expect(tea).toHaveTextContent('Paid');
-    expect(tea).toHaveTextContent(`Today ${fsi('10:15 AM')}`);
+    expect(tea).toHaveTextContent(`Today ${fsi('10:15 am')}`);
     expect(tea).toHaveTextContent('Tea & snacks');
     expect(tea).toHaveTextContent('Misc');
     expect(tea).toHaveTextContent('− ₹260');

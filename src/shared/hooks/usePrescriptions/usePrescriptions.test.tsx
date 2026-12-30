@@ -156,7 +156,6 @@ describe('usePrescriptionAccess', () => {
       approves: false,
       deletes: false,
       readsMedicines: true,
-      readsBranch: false,
     });
     act(() =>
       holding(
@@ -167,7 +166,7 @@ describe('usePrescriptionAccess', () => {
       ),
     );
     await waitFor(() => expect(result.current.approves).toBe(true));
-    expect(result.current).toMatchObject({ deletes: true, readsBranch: true });
+    expect(result.current).toMatchObject({ deletes: true });
   });
 
   it('previews a role by its own codes during View-as', async () => {
@@ -178,7 +177,6 @@ describe('usePrescriptionAccess', () => {
       writes: true,
       approves: true,
       readsMedicines: true,
-      readsBranch: false,
     });
     act(() => previewPreset(client, 'front_desk'));
     await waitFor(() => expect(result.current.writes).toBe(false));
@@ -230,13 +228,11 @@ describe('reads', () => {
     expect(result.current.data?.medicines[0]?.last).toEqual(line('Flubolt 400'));
   });
 
-  it('reads the sheet’s clinic with the branch per branch:read, and loads it for a print', async () => {
-    holding('branch:read');
+  it('reads the sheet’s clinic for any member, and loads it for a print', async () => {
     const { result } = renderHook(() => useRxSheetClinic('brn_main'), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fetchRxSheetClinic).toHaveBeenCalledWith({
       branchId: 'brn_main',
-      readsBranch: true,
     });
     const load = renderHook(() => useLoadRxSheetClinic(), { wrapper });
     await expect(load.result.current('brn_main')).resolves.toMatchObject({

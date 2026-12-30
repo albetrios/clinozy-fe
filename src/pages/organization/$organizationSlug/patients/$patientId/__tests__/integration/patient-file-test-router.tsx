@@ -59,6 +59,14 @@ const DIALOG_PATHS: Readonly<Record<string, readonly string[]>> = {
   reports: ['create', '$reportId'],
 };
 
+const testQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, retryDelay: 1 },
+      mutations: { retry: false },
+    },
+  });
+
 /** The file's URL for a patient in the `acme` clinic. */
 export function patientFileUrl(patientId: string, rest = ''): string {
   return `/organization/acme/patients/${patientId}${rest}`;
@@ -78,7 +86,13 @@ export function renderPatientFile(
   {
     role = 'admin',
     codes = PRESET_CODES[role],
-  }: { role?: Role; codes?: readonly OrganizationPermission[] } = {},
+    client,
+  }: {
+    role?: Role;
+    codes?: readonly OrganizationPermission[];
+    /** The app's own client, for a test of what the app does to its cache. */
+    client?: QueryClient;
+  } = {},
 ) {
   signInTestMember();
   useOrganizationStore.getState().setPermissions([...codes]);
@@ -195,12 +209,7 @@ export function renderPatientFile(
     ]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, retryDelay: 1 },
-      mutations: { retry: false },
-    },
-  });
+  const queryClient = client ?? testQueryClient();
   const view = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -271,12 +280,7 @@ export function renderInPatientFile(
       initialEntries: [patientFileUrl(patientId, `/${section ?? 'visits'}`)],
     }),
   });
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, retryDelay: 1 },
-      mutations: { retry: false },
-    },
-  });
+  const queryClient = testQueryClient();
   const view = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

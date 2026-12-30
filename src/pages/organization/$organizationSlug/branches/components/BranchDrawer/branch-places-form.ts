@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FieldValues, UseFormReturn, UseFormSetError } from 'react-hook-form';
 import { z } from 'zod';
 
+import { alwaysWritesYear } from '@/lib/i18n/format.ts';
 import { appToday, localDateOf } from '@/shared/api/app/app-time.ts';
 import { BRANCH_PLACE_LIMITS } from '@/shared/api/app/branch-places-contracts.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
@@ -188,11 +189,12 @@ export const PLACE_ROW_CLASS =
   'border-b-muted flex min-h-11 min-w-0 items-center gap-2.5 border-b py-1.5 last:border-b-0';
 
 /**
- * A holiday's day as the rows say it — "Sun, 8 Nov", with the year when it is not this one.
+ * A holiday's day as the rows say it — "Sun, 8 Nov", with the year when it is not this one
+ * or a date format was chosen.
  * Civil dates: the clinic's calendar day, never shifted by the viewer's zone.
  */
 export function useHolidayDay() {
-  const { formatDate } = useLocaleFormat();
+  const { formatDate, prefs } = useLocaleFormat();
   const [thisYear] = useState(() => appToday().slice(0, 4));
   return useCallback(
     (date: string) =>
@@ -202,10 +204,12 @@ export function useHolidayDay() {
           weekday: 'short',
           day: 'numeric',
           month: 'short',
-          ...(date.startsWith(thisYear) ? {} : { year: 'numeric' }),
+          ...(date.startsWith(thisYear) && !alwaysWritesYear(prefs)
+            ? {}
+            : { year: 'numeric' }),
         },
         { civilDay: true },
       ),
-    [formatDate, thisYear],
+    [formatDate, prefs, thisYear],
   );
 }

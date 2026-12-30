@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { queryClient } from '@/core/http/queryClient.ts';
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import { toneForLabel } from '@/shared/app/app-tone-label.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
@@ -151,7 +152,7 @@ function InvitationRow({
           ) : null}
           <span className="text-muted-foreground text-caption leading-[1.3]">
             {t(AUTH_KEYS.organizationPicker.expires, {
-              date: formatDate(invitation.expiresAt),
+              date: isolateText(formatDate(invitation.expiresAt)),
             })}
           </span>
         </span>

@@ -406,7 +406,6 @@
       "procedurePlaceholder": "今天做了什么"
     },
     "daysNote_other": "{{count}} 天",
-    "dayWords": "天, 日",
     "save": {
       "create": "保存处方",
       "edit": "保存更改",
@@ -414,6 +413,7 @@
       "visit": "批准 · 打印 · 发送至药房",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "请添加药物",
+      "lineRefused": "{{medicine}} · “{{field}}”未被接受。请修改后重新保存。",
       "saved": "处方已保存",
       "savedNumber": "处方 {{number}} 已保存",
       "approve": "保存并批准",
@@ -429,6 +429,7 @@
       "approved": "已批准"
     },
     "approvedNote": "已批准 · 已批准的处方无法更改",
+    "rightLost": "您的角色已无法再开具处方。您输入的内容仍可在此查看，但无法保存。",
     "pad": {
       "toggle": "便签",
       "toggleHint": "一次写入或粘贴多种药物",

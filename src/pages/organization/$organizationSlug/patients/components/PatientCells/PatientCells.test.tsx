@@ -114,14 +114,14 @@ describe('PatientCells', () => {
     // The rooms' one time rule: today the time, this week the weekday, ahead the date.
     expect(
       badges.map((node) => withoutBidiMarks(node.textContent).replace(/\s/gu, ' ')),
-    ).toEqual(['Today 2:50 PM', 'Wed 2:50 PM', 'Oct 9 2:50 PM']);
+    ).toEqual(['Today 2:50 pm', 'Wed 2:50 pm', '9 Oct 2:50 pm']);
   });
 
   it('says when the patient was last saved — the time alone, no one named', async () => {
     renderWithProviders(<PatientUpdatedCell patient={patient} />);
     // Saved at 09:00 this morning: the rooms' one time rule names the day.
     // The rule's time is an isolated token beside its day word.
-    expect(await screen.findByText(/^Today \u20689:00\sAM\u2069$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Today \u20689:00\sam\u2069$/)).toBeInTheDocument();
     expect(screen.queryByText('Riya S.')).not.toBeInTheDocument();
     expect(document.querySelector('[data-slot="person-chip"]')).toBeNull();
   });

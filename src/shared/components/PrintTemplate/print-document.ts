@@ -30,7 +30,7 @@ let latestTicket = 0;
  *
  * The host is its own React root, so the sheet gets every record as props; its
  * copy — the `print` namespace in the print language, loaded here first — and
- * formats come from the global i18n instance and the locale store. A second
+ * formats (`usePrintFormat`) are the papers' own, never the viewer's. A second
  * call replaces a print whose dialog has not opened yet, so a double click
  * prints once. Resolves when the host is gone.
  */

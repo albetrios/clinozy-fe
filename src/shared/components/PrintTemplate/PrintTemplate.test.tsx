@@ -84,6 +84,19 @@ describe('PrintFooter', () => {
     expect(footer).not.toHaveTextContent('Cresence Skin');
   });
 
+  it('says nothing of a number a branch does not have (44)', () => {
+    render(
+      <PrintFooter
+        kind="prescription"
+        organization={{ name: 'Cresence Skin', specialties: ['skin'] }}
+        branch={{ phone: '', gstNumber: null }}
+      />,
+    );
+    expect(screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.footer)).not.toHaveTextContent(
+      'contact us',
+    );
+  });
+
   it('thanks a Medical customer for their medicine needs', () => {
     render(
       <PrintFooter

@@ -53,6 +53,8 @@
     "age": "Age:",
     "years_one": "{{count}} year",
     "years_other": "{{count}} years",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
     "details": "Prescription Details",
     "date": "Date:",
     "number": "Prescription #:",

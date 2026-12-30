@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { platformConfig } from '@/core/config/env.ts';
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import {
   CONSENT_KEYS,
   CONSENT_NS,
@@ -41,7 +42,7 @@ export function AccountPrivacyCard() {
 
   const status =
     answered && decidedAt
-      ? t(keys.consentSavedOn, { date: formatDate(decidedAt) })
+      ? t(keys.consentSavedOn, { date: isolateText(formatDate(decidedAt)) })
       : t(keys.consentUnanswered);
 
   return (

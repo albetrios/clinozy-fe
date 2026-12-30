@@ -20,12 +20,12 @@ function neutralizeFormula(str: string): string {
 }
 
 /**
- * A screen's text without the marks that isolate its data on a right-to-left page
- * (`bidi-isolate.ts`): a spreadsheet shows them as stray characters, and a mark ahead of `=`
- * would hide it from the formula guard.
+ * A screen's text without the hidden marks that set its direction — the isolates of
+ * `bidi-isolate.ts` and the marks `Intl` writes on a right-to-left page: a spreadsheet shows
+ * them as stray characters, and a mark ahead of `=` would hide it from the formula guard.
  */
-function withoutIsolates(str: string): string {
-  return str.replace(/[\u2066-\u2069]/g, '');
+function withoutDirectionMarks(str: string): string {
+  return str.replace(/[\u061C\u200E\u200F\u2066-\u2069]/g, '');
 }
 
 /**
@@ -44,7 +44,7 @@ function escapeField(value: unknown): string {
   )
     str = String(value);
   else str = JSON.stringify(value) ?? '';
-  str = neutralizeFormula(withoutIsolates(str));
+  str = neutralizeFormula(withoutDirectionMarks(str));
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

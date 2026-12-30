@@ -27,7 +27,7 @@ export function NewCheckInPage() {
   const { patientId, file } = usePatientFileContext();
   const access = useAppAccess();
   const canEdit = access.isResolved ? access.can('patients', 'edit') : undefined;
-  const { behind, back } = usePatientFileDialog({ canOpen: canEdit });
+  const { behind, back, isAllowed } = usePatientFileDialog({ canOpen: canEdit });
   const [today] = useState(() => appToday());
   const closeTask = useCloseTaskAfterForm();
   const Section = PATIENT_FILE_SECTION_PAGES[behind];
@@ -35,7 +35,7 @@ export function NewCheckInPage() {
   return (
     <>
       <Section />
-      {file && canEdit ? (
+      {file && isAllowed ? (
         <CheckInDrawer
           patientId={patientId}
           patientName={patientName(file.patient)}

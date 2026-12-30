@@ -180,7 +180,7 @@ describe('AppointmentsDay (KICKOFF §6.4 Day)', () => {
       time: '14:15',
     });
     expect(notify.info).toHaveBeenCalledWith(
-      expect.stringMatching(/^New appointment · .+ · 2:15\sPM$/),
+      expect.stringMatching(/^New appointment · .+ · 2:15\spm$/),
     );
   });
 

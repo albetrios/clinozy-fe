@@ -13,6 +13,7 @@ import {
   type ReadProgress,
 } from '@/shared/errors/load-failure.ts';
 import { notify, TOAST_DURATION_MS } from '@/shared/notify/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 /** What the hook reads of a list query (a `useCursorList` or `useAppQuery` result's own names). */
 interface ListLoadState<T> extends ReadProgress {
@@ -74,9 +75,13 @@ export function useListLoadError<T>(
   const { isError, error, refetch, rows = NO_ROWS, isPending, isFetching } = read;
   const failed = hasFailed(read);
   const toasted = useRef(false);
-  const [lastCopy, setLastCopy] = useState<readonly T[]>(rows);
-  if (!(isError || isPending) && rows !== lastCopy) setLastCopy(rows);
-  const shown = failed && rows.length === 0 ? lastCopy : rows;
+  const access = useOrganizationStore((state) => state.permissions);
+  const [lastCopy, setLastCopy] = useState({ rows, access });
+  if (!(isError || isPending) && rows !== lastCopy.rows) setLastCopy({ rows, access });
+  // The last copy never stands in for a list the role does not open, nor one read under a role
+  // that has changed since.
+  const keepsCopy = !isNotOpenToRole(error) && lastCopy.access === access;
+  const shown = failed && rows.length === 0 && keepsCopy ? lastCopy.rows : rows;
   const overRows = isError && shown.length > 0;
 
   useEffect(() => {

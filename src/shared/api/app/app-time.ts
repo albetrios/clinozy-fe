@@ -24,6 +24,17 @@ export function appClockTime(instant: Date, timeZone = APP_TIME_ZONE): string {
   return `${pad(p.hour)}:${pad(p.minute)}`;
 }
 
+/**
+ * An instant as an exported file writes it: `2026-12-29 18:30` in the clinic's time, digits
+ * 0-9, whatever the language, region, zone or date format of whoever exports — a sheet outlives
+ * the day it was made. Blank (`null`) without one. A calendar date is already its own text.
+ */
+export function exportedMoment(instant: string | null): string | null {
+  if (instant === null) return null;
+  const at = new Date(instant);
+  return `${appToday(at)} ${appClockTime(at)}`;
+}
+
 /** Minutes after midnight of a clock time `HH:mm` — the unit slot and overlap arithmetic runs in. */
 export function clockMinutes(time: string): number {
   const [hours = 0, minutes = 0] = time.split(':').map(Number);
