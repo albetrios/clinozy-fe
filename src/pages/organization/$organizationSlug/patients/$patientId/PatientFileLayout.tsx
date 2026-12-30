@@ -130,7 +130,8 @@ function useViewableSections() {
  * A section the member may not open — a billing section without billing view,
  * a clinical one for an Accountant — goes to the first they may (an Accountant
  * lands on Invoices, A-F14); with none, back to the list with the permission
- * toast.
+ * toast. A form over the file is never sent away for the page behind it: that
+ * page is one they may open (`sectionBehindForm`).
  */
 function useSectionGuard(
   section: PatientFileSectionSlug | null,
@@ -297,7 +298,10 @@ export function PatientFileLayout() {
   const fileActivity = usePatientFileActivity(search.activity);
   const activity = stream.reads ? fileActivity : { open: false, toggle: undefined };
   const sections = useViewableSections();
-  const section = patientFileSectionOf(pathname, patientId, search.from);
+  const section = patientFileSectionOf(pathname, patientId, {
+    from: search.from,
+    viewable: sections.viewable,
+  });
 
   const go = useMemo(
     () => ({

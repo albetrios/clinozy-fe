@@ -4,18 +4,20 @@ import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
-import {
-  isPatientFileSection,
-  type PatientFileSectionSlug,
-} from '@/shared/app/patient-file-sections.ts';
+import type { PatientFileSectionSlug } from '@/shared/app/patient-file-sections.ts';
 import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { validatePatientFileDialogSearch } from '../../../patient-id.dialog-search.ts';
+import { usePatientFileContext } from '../../patient-file-context.ts';
+import { sectionBehindForm } from '../../patient-file-nav.ts';
+
+/** Every file-level form's URL ends in what it does (`edit`, `reviews/create`). */
+const FORM_PATH = /\/(?:create|edit)\/?$/;
 
 /** What a file-level dialog route reads (`edit/`, `check-ins/*`, `reviews/*`). */
 export interface PatientFileDialog {
-  /** The section it opened over: `?from=` when that names one, else Clinical notes (`S:34`, A-F1). */
+  /** The section behind it — one the member may see (`sectionBehindForm`: `?from=`, A-F1). */
   behind: PatientFileSectionSlug;
   /** Back to that section, replacing the dialog's URL. */
   back: () => void;
@@ -37,7 +39,8 @@ export function usePatientFileDialog({
   const navigate = useNavigate();
   const isStillAt = useIsStillAt();
   const { t } = useTranslation(ERRORS_NS);
-  const behind = isPatientFileSection(search.from) ? search.from : 'overview';
+  const { viewable } = usePatientFileContext();
+  const behind = sectionBehindForm(search.from, viewable);
 
   const back = useCallback(() => {
     if (!isStillAt()) return;
@@ -51,6 +54,8 @@ export function usePatientFileDialog({
   const refusedFor = useRef<string | null>(null);
   useEffect(() => {
     if (canOpen !== false || refusedFor.current === pathname) return;
+    // On its way back the URL is the section's already, a render before this one goes.
+    if (!FORM_PATH.test(pathname)) return;
     refusedFor.current = pathname;
     notify.info(t(ERRORS_KEYS.api.http403));
     back();
