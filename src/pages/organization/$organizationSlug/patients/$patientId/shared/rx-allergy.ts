@@ -31,6 +31,58 @@ const GENERIC_WORDS: ReadonlySet<string> = new Set([
   'tablets',
 ]);
 
+/**
+ * Ordinary words an allergy is told with: what the product is, where it goes on, and the words
+ * between. "Salicylic acid" must not read every acid, nor "Skin rash with …" every skin cream.
+ */
+const ORDINARY_WORDS: ReadonlySet<string> = new Set([
+  'acid',
+  'acids',
+  'after',
+  'applying',
+  'capsule',
+  'capsules',
+  'containing',
+  'contains',
+  'cream',
+  'creams',
+  'drops',
+  'during',
+  'eating',
+  'from',
+  'gels',
+  'injection',
+  'injections',
+  'known',
+  'liquid',
+  'local',
+  'lotion',
+  'lotions',
+  'mild',
+  'ointment',
+  'ointments',
+  'oral',
+  'other',
+  'powder',
+  'product',
+  'products',
+  'serum',
+  'shampoo',
+  'skin',
+  'soap',
+  'soaps',
+  'solution',
+  'some',
+  'spray',
+  'suspension',
+  'syrup',
+  'taking',
+  'topical',
+  'using',
+  'when',
+  'with',
+]);
+
 /** What the allergy did ("Paracetamol – rash"): words that name no medicine either. */
 const REACTION_WORDS: ReadonlySet<string> = new Set([
   'anaphylactic',
@@ -61,7 +113,7 @@ const REACTION_WORDS: ReadonlySet<string> = new Set([
   'vomiting',
 ]);
 
-/** Parts of a dashed word that name nothing alone: "anti-inflammatory", "beta-lactam", "skin-test". */
+/** Parts of a class name, dashed or spaced, that name nothing alone: "anti-inflammatory", "beta-lactam", "skin-test". */
 const LOOSE_PARTS: ReadonlySet<string> = new Set([
   'acting',
   'alpha',
@@ -100,7 +152,7 @@ const DRUG_FAMILIES: readonly {
 }[] = [
   {
     // Penicillins (a beta-lactam allergy).
-    triggers: ['penicillin', 'betalactam'],
+    triggers: ['penicillin', 'penicilin', 'pencillin', 'betalactam'],
     members: [
       'penicillin',
       'amoxicillin',
@@ -264,19 +316,55 @@ function startsWithStem(word: string, stem: string): boolean {
 
 /** Whether an allergy's word may name what the patient must not take. */
 const namesAllergen = (word: string): boolean =>
-  word.length >= STEM_MIN && !GENERIC_WORDS.has(word) && !REACTION_WORDS.has(word);
+  word.length >= STEM_MIN &&
+  !GENERIC_WORDS.has(word) &&
+  !ORDINARY_WORDS.has(word) &&
+  !REACTION_WORDS.has(word) &&
+  !LOOSE_PARTS.has(word);
 
 /**
- * The stems one allergy reads: its own words, a dashed word's parts too
+ * Classes as people write them, spaced, dashed or as one word, and what each reads as. Sulphur is
+ * how the sulfa drugs are called in the clinics here (PF25), so it reads them besides itself —
+ * not the gas (sulphur dioxide). A steroidal anti-inflammatory is no NSAID.
+ */
+const WRITTEN_CLASSES: readonly { written: RegExp; reads: readonly string[] }[] = [
+  { written: /\bbeta[\s-]*lactams?\b/, reads: ['betalactam'] },
+  { written: /\bnon[\s-]*steroid(?:al)?s?\b/, reads: ['nsaid'] },
+  { written: /\banti[\s-]*inflammator(?:y|ies)\b/, reads: ['nsaid'] },
+  { written: /\bpen[\s-]*(?:vk?|g)\b/, reads: ['penicillin'] },
+  {
+    written: /\bsul(?:f|ph)ur\b(?![\s-]*dioxide)/,
+    reads: ['sulfa', 'sulfur', 'sulphur'],
+  },
+];
+
+/** "Steroidal anti-inflammatory", not "non-steroidal …". */
+const STEROIDAL =
+  /^(?!.*\bnon[\s-]*steroid).*\bsteroid(?:al)?s?[\s-]+anti[\s-]*inflammator(?:y|ies)\b/;
+
+/** What an allergy's class names read as ({@link WRITTEN_CLASSES}). */
+function classReadings(allergy: string): string[] {
+  const text = allergy
+    .toLowerCase()
+    .replace(/\p{Pd}/gu, '-')
+    .replace(STEROIDAL, '');
+  return WRITTEN_CLASSES.flatMap(({ written, reads }) =>
+    written.test(text) ? reads : [],
+  );
+}
+
+/**
+ * The stems one allergy reads: its classes as people write them, its own words, a dashed word's parts too
  * ("paracetamol-rash" → "paracetamol") but for the loose ones — "anti-inflammatory"
  * must not read every "anti…" — and every member of a family one of them names.
  */
 export function allergyStems(allergy: string): string[] {
   const { joined, parts } = dashedReadings(allergy);
   const own = [
+    ...classReadings(allergy),
     ...wordsOf(allergy),
     ...joined,
-    ...parts.filter((part) => !LOOSE_PARTS.has(part)),
+    ...parts,
   ].filter(namesAllergen);
   const stems = new Set(own);
   for (const word of own) {

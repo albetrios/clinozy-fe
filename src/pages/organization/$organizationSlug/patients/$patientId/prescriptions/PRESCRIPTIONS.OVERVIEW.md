@@ -21,7 +21,7 @@ the Patients room's row action (feat-prescription-composer).
   (⌘/Ctrl ↵). It never saves.
 - **The Rx sidekick** (`components/PrescriptionDrawer/rx-sidekick.tsx`; `components/PrescriptionDrawer/use-rx-composer.tsx` holds it): the patient's
   allergies (`../shared/rx-allergy.ts` — word stems and five drug families in their
-  generic names' usual spellings, a dashed name read whole and by its parts, no brand names; the file's `allergies`, `null`
+  generic names' usual spellings, a dashed name read whole and by its parts, classes as people write them ("Beta lactam", "Pen-V", "Sulphur" for sulfa, PF25), ordinary words (cream, acid, skin) read as nothing, no brand names; the file's `allergies`, `null`
   = not visible → no guard), since last Rx (`components/PrescriptionDrawer/rx-since-last.ts` — New · Changed · Unchanged ·
   Stopped with Continue), and what the patient reads (`components/PrescriptionDrawer/rx-plain.ts`, `components/PrescriptionDrawer/use-rx-plain.ts`). From
   `xl` a 320px column (the drawer grows to `min(1360, 100vw − 56)`); below, a folded card.

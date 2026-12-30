@@ -35,6 +35,14 @@ const line = (medicineName: string, fields: Partial<RxFormLine> = {}): RxFormLin
   ...fields,
 });
 
+/** Whether an allergy warns on a medicine, by its name and what the store says is in it. */
+const warns = (allergy: string, medicineName: string, composition?: string) =>
+  rxAllergyMatches(
+    [line(medicineName)],
+    composition ? [medicine(medicineName, composition)] : [],
+    [allergy],
+  ).length > 0;
+
 describe('allergyStems — the words an allergy is read by', () => {
   it('drops the words every allergy is written with', () => {
     expect(allergyStems('Sulfa drugs')).toContain('sulfa');
@@ -126,13 +134,6 @@ describe('rxAllergyMatches — the lines that match the patient’s allergies', 
 });
 
 describe('the usual spellings of the generic names (bug 66)', () => {
-  const warns = (allergy: string, medicineName: string, composition?: string) =>
-    rxAllergyMatches(
-      [line(medicineName)],
-      composition ? [medicine(medicineName, composition)] : [],
-      [allergy],
-    ).length > 0;
-
   it.each([
     // Penicillins — the combination, whole, dashed or spaced, and the older spellings.
     ['Penicillin', 'Amoxiclav 625'],
@@ -285,5 +286,79 @@ describe('the usual spellings of the generic names (bug 66)', () => {
     ['Sulfa-test', 'Zinc sulfate'],
   ])('an allergy written "%s" does not warn on %s', (allergy, medicineName) => {
     expect(warns(allergy, medicineName)).toBe(false);
+  });
+});
+
+describe('allergies as people write them (bug 66, review)', () => {
+  it.each([
+    // Classes, spaced as well as dashed.
+    ['Beta lactam', 'Amoxicillin 500'],
+    ['beta lactams', 'Amoxiclav 625'],
+    ['Beta lactam antibiotics', 'Ampicillin'],
+    ['Anti-inflammatory drugs', 'Ibuprofen 400'],
+    ['Anti inflammatory', 'Diclofenac gel'],
+    ['Antiinflammatories', 'Aceclofenac 100'],
+    ['Non steroidal anti inflammatory', 'Ibuprofen 400'],
+    ['Non steroidal', 'Naproxen'],
+    // Penicillins.
+    ['Penicilin', 'Amoxicillin 500'],
+    ['Pen-V', 'Amoxicillin 500'],
+    ['Pen V', 'Penicillin V 250'],
+    ['Pen G', 'Ampicillin'],
+    // PF25: sulphur means the sulfa drugs here, and sulphur itself.
+    ['Sulphur', 'Cotrimoxazole DS'],
+    ['Sulfur', 'Sulphamethoxazole'],
+    ['Sulphur drugs', 'Silver sulfadiazine cream'],
+    ['Sulphur', 'Sulfur soap'],
+    ['Sulfur', 'Sulphur ointment'],
+    // The word that names it still counts among ordinary ones.
+    ['Salicylic acid', 'Salicylic acid 6%'],
+    ['Skin-lightening cream', 'Skin lightening serum'],
+    ['Skin rash with amoxicillin', 'Ampicillin'],
+    ['Local anaesthetic', 'Anaesthetic gel'],
+  ])('an allergy written "%s" warns on %s', (allergy, medicineName) => {
+    expect(warns(allergy, medicineName)).toBe(true);
+  });
+
+  it.each([
+    ['Beta lactam', 'Betamethasone cream'],
+    ['Beta lactam', 'Betadine ointment'],
+    ['Beta lactam', 'Beta-carotene'],
+    ['Beta lactam', 'Lactulose'],
+    ['Anti-inflammatory drugs', 'Antifungal cream'],
+    ['Anti inflammatory', 'Antiseptic lotion'],
+    ['Non steroidal anti inflammatory', 'Anti-dandruff shampoo'],
+    ['Steroidal anti-inflammatory', 'Ibuprofen 400'],
+    ['Penicilin', 'Penicillamine'],
+    ['Pen-V', 'Pentoxifylline'],
+    ['Sulphur', 'Zinc sulphate'],
+    ['Sulfur', 'Neomycin sulfate'],
+    ['Sulphur dioxide', 'Cotrimoxazole DS'],
+    ['Sulfa drugs', 'Sulphur soap'],
+    ['Salicylic acid', 'Hyaluronic acid serum'],
+    ['Skin-lightening cream', 'Moisturising cream'],
+    ['Skin rash with amoxicillin', 'Skin toner'],
+    ['Skin rash with amoxicillin', 'Doxycycline with zinc'],
+    ['Local anaesthetic', 'Local cooling spray'],
+  ])('an allergy written "%s" does not warn on %s', (allergy, medicineName) => {
+    expect(warns(allergy, medicineName)).toBe(false);
+  });
+
+  it('reads no acid into another, in the store’s composition either', () => {
+    expect(
+      warns('Salicylic acid', 'Augmentin', 'Amoxicillin 500 mg + Clavulanic acid 125 mg'),
+    ).toBe(false);
+  });
+
+  it('matches nothing by ordinary words alone', () => {
+    for (const allergy of [
+      'Cream',
+      'Acid',
+      'Skin lotion',
+      'Local ointment',
+      'With soap',
+    ]) {
+      expect(allergyStems(allergy), allergy).toEqual([]);
+    }
   });
 });
