@@ -91,6 +91,28 @@ describe('AllergiesInput (bug 69)', () => {
     expect(latest()).toEqual({ allergies: listed('Latex', 'Iodine'), draft: 'Asp' });
   });
 
+  it.each(['Penicillin\nLatex\nIodine\n', 'Penicillin\r\nLatex\r\n\r\nIodine\r\n'])(
+    'splits a list pasted with line breaks: %j',
+    async (text) => {
+      const user = userEvent.setup();
+      render(<Controlled />);
+      await user.click(input());
+      await user.paste(text);
+      expect(latest()).toEqual({
+        allergies: listed('Penicillin', 'Latex', 'Iodine'),
+        draft: '',
+      });
+    },
+  );
+
+  it('pastes lines into the typed text where the cursor is', async () => {
+    const user = userEvent.setup();
+    render(<Controlled />);
+    await user.type(input(), 'Peni');
+    await user.paste('cillin\nLat');
+    expect(latest()).toEqual({ allergies: listed('Penicillin'), draft: 'Lat' });
+  });
+
   it('leaves an input method’s Enter and comma to its word', () => {
     render(<Controlled />);
     fireEvent.compositionStart(input());

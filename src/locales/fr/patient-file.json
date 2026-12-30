@@ -320,7 +320,8 @@
       "print": "Imprimer l’ordonnance",
       "repeat": "Reprendre la dernière ordonnance {{number}}",
       "adviceAdded": "Notes ajoutées",
-      "nothingNew": "Rien de nouveau à ajouter : ces médicaments sont déjà dans cette ordonnance"
+      "nothingNew": "Rien de nouveau à ajouter : ces médicaments sont déjà dans cette ordonnance",
+      "kitMissing": "Ce kit n’a pas pu être ouvert. Ajoutez les médicaments ici."
     },
     "steps": {
       "prescription": "Ordonnance",
@@ -561,7 +562,8 @@
       "kept": "Gardé en connaissance de cause malgré l’allergie à {{allergies}}",
       "undo": "Annuler",
       "held": "{{medicine}} correspond à une allergie — gardez-le ou retirez-le d’abord",
-      "reading": "Les médicaments sont encore en cours de chargement pour vérifier les allergies. Réessayez dans un instant."
+      "reading": "Les médicaments sont encore en cours de chargement pour vérifier les allergies. Réessayez dans un instant.",
+      "unchecked": "Pas encore enregistré : la composition des médicaments n’a pas pu être vérifiée avec les allergies du patient. Enregistrez à nouveau pour continuer."
     },
     "allDays": {
       "label": "Tous les médicaments"

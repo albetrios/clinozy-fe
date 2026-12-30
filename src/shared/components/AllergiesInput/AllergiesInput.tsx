@@ -1,4 +1,10 @@
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isolateValues } from '@/lib/bidi-isolate.ts';
@@ -154,6 +160,16 @@ export function AllergiesInput({
     const { complete, rest } = splitTyped(text);
     add(complete, rest);
   };
+  /** Pasted lines: the box would drop their breaks and join the names, so each break is a comma. */
+  const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const pasted = event.clipboardData.getData('text');
+    if (!/[\r\n]/.test(pasted)) return;
+    event.preventDefault();
+    const { value: text, selectionStart, selectionEnd } = event.currentTarget;
+    const before = text.slice(0, selectionStart ?? text.length);
+    const after = text.slice(selectionEnd ?? text.length);
+    type(before + pasted.replace(/[\r\n]+/g, ', ') + after);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // ⌘ / Ctrl Enter is the drawer's Save, which takes the typed text along.
     if (event.key !== 'Enter' || event.metaKey || event.ctrlKey) return;
@@ -190,6 +206,7 @@ export function AllergiesInput({
           }}
           onCompositionEnd={(event) => type(event.currentTarget.value)}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           placeholder={t(K.placeholder)}
           autoComplete="off"
           aria-label={inputLabel}

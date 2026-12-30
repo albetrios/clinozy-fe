@@ -21,7 +21,7 @@ the Patients room's row action (feat-prescription-composer).
   (⌘/Ctrl ↵). It never saves.
 - **The Rx sidekick** (`components/PrescriptionDrawer/rx-sidekick.tsx`; `components/PrescriptionDrawer/use-rx-composer.tsx` holds it): the patient's
   allergies (`../shared/rx-allergy.ts` — word stems and five drug families in their
-  generic names' usual spellings, a dashed name read whole and by its parts, no brand names; the file's `allergies`, `null`
+  generic names' usual spellings, a dashed name read whole and by its parts, classes as people write them ("Beta lactam", "Pen-V", "Sulphur" for sulfa, PF25), ordinary words (cream, acid, skin) read as nothing, no brand names; the file's `allergies`, `null`
   = not visible → no guard), since last Rx (`components/PrescriptionDrawer/rx-since-last.ts` — New · Changed · Unchanged ·
   Stopped with Continue), and what the patient reads (`components/PrescriptionDrawer/rx-plain.ts`, `components/PrescriptionDrawer/use-rx-plain.ts`). From
   `xl` a 320px column (the drawer grows to `min(1360, 100vw − 56)`); below, a folded card.
@@ -31,6 +31,9 @@ the Patients room's row action (feat-prescription-composer).
   once and the guard follows the saved list. A failed write gives the typed allergy back; a `409` shows the colleague's
   list. One still in the box is saved before the prescription;
   otherwise a save reads the allergies again (one request, three seconds at most, PF24), so a colleague's new one holds it.
+  Every save asks one gate (`components/PrescriptionDrawer/use-rx-allergy-guard.tsx`, the shared drawer save's `holdBack`): the
+  footer's buttons, ⌘/Ctrl ↵ and the failure toast's Retry. After each wait it looks again for an allergy typed meanwhile.
+  When the store's medicines cannot be read it says so and holds once.
 - **The allergy guard**: a band under the header (`components/PrescriptionDrawer/rx-allergy-band.tsx`) on every tier, and the
   warning under each matching row (`components/PrescriptionDrawer/rx-row-allergy.tsx`, in `ItemsField`'s `rowFooter`) with
   Remove and Keep — no dialog. A save with a warning not yet answered opens Medicines, brings the warning into view

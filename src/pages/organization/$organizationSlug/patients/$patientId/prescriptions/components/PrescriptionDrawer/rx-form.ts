@@ -632,7 +632,7 @@ export function initialRxForm({
   prescription,
   today,
   doctorId,
-  medicines,
+  medicines = [],
   kitItems = [],
   catalog,
   dayWords = [],
@@ -640,7 +640,7 @@ export function initialRxForm({
   prescription: PrescriptionRecord | null;
   today: string;
   doctorId: string | null;
-  medicines: readonly string[];
+  medicines?: readonly string[];
   kitItems?: readonly PrescriptionItem[];
   catalog: readonly RxLineMedicine[];
   /** The drawer's own day words: a saved note's leading days split by them too (D3). */
@@ -649,12 +649,22 @@ export function initialRxForm({
   if (prescription) return rxFormOf(prescription, dayWords);
   const form = newRxForm(today, doctorId);
   const kitLines = kitItems.map((item) => rxFormLineOf(item, dayWords));
-  return rxFormWithMedicines(
+  const filled = rxFormWithMedicines(
     kitLines.length > 0 ? { ...form, items: kitLines } : form,
     medicines,
     catalog,
   );
+  return { ...filled, items: filled.items.slice(0, RX_LINES_MAX) };
 }
+
+/** How many medicines handed to a new prescription did not fit it ({@link RX_LINES_MAX}). */
+export const rxLeftOutOf = ({
+  medicines = [],
+  kitItems = [],
+}: {
+  medicines?: readonly string[];
+  kitItems?: readonly PrescriptionItem[];
+}): number => Math.max(0, kitItems.length + medicines.length - RX_LINES_MAX);
 
 /**
  * A new prescription opened from a smart note (AMBER A-F5): a line for each

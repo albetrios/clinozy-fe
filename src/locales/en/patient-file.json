@@ -309,7 +309,8 @@
       "print": "Print prescription",
       "repeat": "Repeat last Rx {{number}}",
       "adviceAdded": "Notes added",
-      "nothingNew": "Nothing new to add — these medicines are already in this prescription"
+      "nothingNew": "Nothing new to add — these medicines are already in this prescription",
+      "kitMissing": "That kit could not be opened. Add the medicines here."
     },
     "steps": {
       "prescription": "Prescription",
@@ -540,7 +541,8 @@
       "kept": "Kept knowingly despite the {{allergies}} allergy",
       "undo": "Undo",
       "held": "{{medicine}} matches an allergy — keep it or remove it first",
-      "reading": "Still reading the medicines to check the allergies. Try again in a moment."
+      "reading": "Still reading the medicines to check the allergies. Try again in a moment.",
+      "unchecked": "Not saved yet: what is in the medicines could not be checked against the patient’s allergies. Save again to go on."
     },
     "allDays": {
       "label": "All medicines"

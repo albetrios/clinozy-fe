@@ -98,14 +98,20 @@ function RxDrawerUnread({
   );
 }
 
-/** What a new prescription starts with: a smart note's medicines, or a visit's kit (bug 69). An edit ignores both. */
-const newRxStart = (
+/** What a new prescription starts with: a smart note's medicines, or a visit's kit (bug 69). */
+function newRxStart(
+  prescription: PrescriptionRecord | null,
   search: PatientRxCreateSearch,
   kits: readonly PrescriptionKit[] = [],
-): Pick<PrescriptionDrawerProps, 'medicines' | 'kitItems'> => ({
-  medicines: search.medicines,
-  kitItems: kits.find((kit) => kit.id === search.kit)?.items,
-});
+): Pick<PrescriptionDrawerProps, 'medicines' | 'kitItems' | 'isKitMissing'> {
+  if (prescription) return {};
+  const kit = kits.find((one) => one.id === search.kit);
+  return {
+    medicines: search.medicines,
+    kitItems: kit?.items,
+    isKitMissing: search.kit !== undefined && !kit,
+  };
+}
 
 /**
  * New or Edit prescription, once the patient's prescriptions, the medicines, the member's kits
@@ -157,11 +163,12 @@ function RxDrawerHost({
       patient={file.patient}
       history={history.data}
       catalog={catalog.data}
+      isStoreUnread={catalog.isStoreUnread}
       kits={kits.data ?? []}
       defaultDoctorId={doctor.id}
       access={access}
       today={today}
-      {...newRxStart(search, kits.data)}
+      {...newRxStart(prescription, search, kits.data)}
       visit={
         flow.visit
           ? {

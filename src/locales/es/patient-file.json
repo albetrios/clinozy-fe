@@ -320,7 +320,8 @@
       "print": "Imprimir receta",
       "repeat": "Repetir última receta {{number}}",
       "adviceAdded": "Notas añadidas",
-      "nothingNew": "Nada nuevo que añadir: estos medicamentos ya están en esta receta"
+      "nothingNew": "Nada nuevo que añadir: estos medicamentos ya están en esta receta",
+      "kitMissing": "No se pudo abrir ese kit. Añade los medicamentos aquí."
     },
     "steps": {
       "prescription": "Receta",
@@ -561,7 +562,8 @@
       "kept": "Mantenido a sabiendas pese a la alergia a {{allergies}}",
       "undo": "Deshacer",
       "held": "{{medicine}} coincide con una alergia: mantenlo o quítalo primero",
-      "reading": "Aún se están cargando los medicamentos para comprobar las alergias. Inténtalo de nuevo en un momento."
+      "reading": "Aún se están cargando los medicamentos para comprobar las alergias. Inténtalo de nuevo en un momento.",
+      "unchecked": "Aún no se ha guardado: no se pudo comprobar la composición de los medicamentos con las alergias del paciente. Guarda de nuevo para continuar."
     },
     "allDays": {
       "label": "Todos los medicamentos"

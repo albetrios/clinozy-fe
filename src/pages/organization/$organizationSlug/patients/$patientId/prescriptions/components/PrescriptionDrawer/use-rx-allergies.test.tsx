@@ -58,12 +58,13 @@ async function openPanel() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
+  let other: PatientRecord | undefined;
   const view = renderHook(
     () => {
       const file = usePatientFile(TEST_PATIENT_ID);
       return {
         isRead: file.data !== undefined,
-        panel: useRxAllergies(file.data?.patient ?? AS_READ),
+        panel: useRxAllergies(other ?? file.data?.patient ?? AS_READ),
       };
     },
     { wrapper },
@@ -76,7 +77,11 @@ async function openPanel() {
       allergies: addAllergies(panel().entry.allergies, text).allergies,
       draft: '',
     });
-  return { panel, add };
+  const rerenderWith = (patient: PatientRecord) => {
+    other = patient;
+    view.rerender();
+  };
+  return { panel, add, rerenderWith };
 }
 
 beforeEach(() => {
@@ -140,6 +145,15 @@ describe('useRxAllergies — the Rx check panel’s writes (bug 69)', () => {
       record: { updatedAt: savedAt(31).updatedAt },
     });
     expect(notifyMock.error).not.toHaveBeenCalled();
+  });
+
+  it('never takes another patient’s save for this one’s (review)', async () => {
+    const { panel, add, rerenderWith } = await openPanel();
+    updateMock.mockResolvedValueOnce(savedAt(59, 'Latex'));
+    act(() => add('Latex'));
+    await waitFor(() => expect(panel().allergies).toEqual(['Latex']));
+    rerenderWith({ ...AS_READ, id: 'pat_bharat000000000000000' });
+    expect(panel().allergies).toEqual([]);
   });
 
   it('puts a chip whose removal failed back, and says so', async () => {

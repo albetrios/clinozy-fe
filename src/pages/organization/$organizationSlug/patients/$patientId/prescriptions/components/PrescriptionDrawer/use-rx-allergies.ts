@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -34,6 +34,9 @@ const FAILED_TOAST = { id: 'rx-allergies-failed' };
 /** The longest a save waits for {@link RxAllergies.readAgain}: the check never blocks it. */
 const READ_AT_MOST_MS = 3000;
 
+/** Text typed while a save waits is saved once the typing pauses this long: never a part of a word. */
+const TYPING_PAUSE_MS = 700;
+
 /** The patient's allergies as the Rx check panel reads and writes them. */
 export interface RxAllergies {
   /** The saved list the guard reads; null when the member may not see it. */
@@ -45,24 +48,63 @@ export interface RxAllergies {
   canMarkNone: boolean;
   /** Something typed or on its way that the file does not hold yet. */
   isUnsaved: boolean;
-  /** {@link RxAllergies.saveTyped} or {@link RxAllergies.readAgain} runs: the save waits. */
-  isBusy: boolean;
+  /** The same as they stand this moment, for a save that has waited: a render may be behind. */
+  now: () => { allergies: readonly string[] | null; isUnsaved: boolean };
   /**
-   * Saves what is still typed, and waits for what is on its way: the saved list, or null when it
-   * could not be saved — said, and the text back in the box.
+   * Saves what is still typed, and waits for what is on its way. False when it could not be saved
+   * — said, and the text back in the box. `afterTyping`: the person may still be typing.
    */
-  saveTyped: () => Promise<readonly string[] | null>;
+  saveTyped: (options: { afterTyping: boolean }) => Promise<boolean>;
   /**
    * Reads the list from the server before a save (PF24): a colleague may have written an allergy
    * since. The panel and the guard take it; without an answer, the list on screen stands.
    */
-  readAgain: () => Promise<readonly string[] | null>;
+  readAgain: () => Promise<void>;
 }
 
-/** The newer of the file's read and this panel's own last save or read, which the file's next read follows. */
+/** What the panel holds over the file's read. */
+interface PanelState {
+  /** The panel's own last save or read of the patient. */
+  own: PatientRecord | null;
+  /** The allergies its running writes work towards; null when none runs. */
+  wanted: PatientAllergies | null;
+  draft: string;
+}
+
+const START: PanelState = { own: null, wanted: null, draft: '' };
+
+/** The newer of the file's read and the panel's own last save or read of the same patient. */
 function newerOf(read: PatientRecord, own: PatientRecord | null): PatientRecord {
-  const isOwnNewer = own && Date.parse(own.updatedAt) > Date.parse(read.updatedAt);
+  const isOwnNewer =
+    own?.id === read.id && Date.parse(own.updatedAt) > Date.parse(read.updatedAt);
   return isOwnNewer ? own : read;
+}
+
+const isUnsaved = ({ wanted, draft }: PanelState) =>
+  wanted !== null || draft.trim() !== '';
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The panel's state, and the same this moment (`live`): what a save finds after a wait, when the
+ * last change may not have been rendered yet.
+ */
+function usePanelState(patient: PatientRecord) {
+  const [state, setState] = useState(START);
+  const live = useRef(START);
+  const read = useRef(patient);
+  useLayoutEffect(() => {
+    read.current = patient;
+  });
+  return {
+    state,
+    live: () => live.current,
+    current: () => newerOf(read.current, live.current.own),
+    set: (patch: Partial<PanelState>) => {
+      live.current = { ...live.current, ...patch };
+      setState(live.current);
+    },
+  };
 }
 
 /**
@@ -76,66 +118,65 @@ export function useRxAllergies(patient: PatientRecord): RxAllergies {
   const { t } = useTranslation(ALLERGIES_NS);
   const problemOf = useAllergyProblem();
   const update = useUpdatePatientAllergies({ notifyOnError: false });
-  const [own, setOwn] = useState<PatientRecord | null>(null);
-  const [wanted, setWanted] = useState<PatientAllergies | null>(null);
-  const [draft, setDraft] = useState('');
-  const [isBusy, setIsBusy] = useState(false);
   const queryClient = useQueryClient();
   const organizationId = useOrganizationId();
-  /** What the running writes work towards, and the run itself. */
-  const target = useRef<PatientAllergies | null>(null);
-  const running = useRef<Promise<PatientRecord | null> | null>(null);
+  const { state, live, current, set } = usePanelState(patient);
+  /** The run of writes under way: whether everything wanted was saved. */
+  const running = useRef<Promise<boolean> | null>(null);
+  const typedAt = useRef(Number.NEGATIVE_INFINITY);
 
-  const current = newerOf(patient, own);
-  const saved = patientAllergiesOf(current);
-  const shown = wanted ?? saved;
+  const shown = newerOf(patient, state.own);
+  const allergies = state.wanted ?? patientAllergiesOf(shown);
 
-  const writeAll = async (from: PatientRecord): Promise<PatientRecord | null> => {
-    let record = from;
-    let next = target.current;
+  const writeAll = async (): Promise<boolean> => {
+    let record = current();
+    let next = live().wanted;
     try {
       while (next) {
         record = await update.mutateAsync({ record, allergies: next });
-        setOwn(record);
+        set({ own: record });
         // Changed again meanwhile: that goes over this save
-        next = target.current === next ? null : target.current;
+        const { wanted } = live();
+        next = wanted === next ? null : wanted;
       }
-      return record;
+      set({ wanted: null });
+      return true;
     } catch (error) {
+      const { wanted, draft } = live();
       const lost = newAllergies(
         allergyItemsOf(patientAllergiesOf(record)),
-        target.current ? allergyItemsOf(target.current) : [],
+        wanted ? allergyItemsOf(wanted) : [],
       );
-      setDraft((typed) => [...lost, typed].filter(Boolean).join(', '));
+      set({ wanted: null, draft: [...lost, draft].filter(Boolean).join(', ') });
       if (isRecordChanged(error)) notify.error(t(ALLERGIES_KEYS.changed), FAILED_TOAST);
       else notifyWriteError(error, FAILED_TOAST);
-      return null;
+      return false;
     }
   };
 
-  const write = async (allergies: PatientAllergies): Promise<PatientRecord | null> => {
-    target.current = allergies;
-    setWanted(allergies);
-    if (running.current) return running.current;
-    running.current = writeAll(current);
-    const record = await running.current;
+  const write = async (wanted: PatientAllergies): Promise<boolean> => {
+    set({ wanted });
+    running.current ??= writeAll();
+    const isSaved = await running.current;
     running.current = null;
-    target.current = null;
-    setWanted(null);
-    return record;
+    return isSaved;
   };
 
-  const saveTyped: RxAllergies['saveTyped'] = async () => {
-    const problem = problemOf(shown, draft);
+  const saveTyped: RxAllergies['saveTyped'] = async ({ afterTyping }) => {
+    let left = typedAt.current + TYPING_PAUSE_MS - performance.now();
+    while (afterTyping && left > 0) {
+      await pause(left);
+      left = typedAt.current + TYPING_PAUSE_MS - performance.now();
+    }
+    const { wanted, draft } = live();
+    const over = wanted ?? patientAllergiesOf(current());
+    const problem = problemOf(over, draft);
     if (problem) {
       notify.warning(problem);
-      return null;
+      return false;
     }
-    setIsBusy(true);
-    setDraft('');
-    const record = await write(addAllergies(shown, draft).allergies);
-    setIsBusy(false);
-    return record?.allergies ?? null;
+    set({ draft: '' });
+    return write(addAllergies(over, draft).allergies);
   };
 
   const readAgain: RxAllergies['readAgain'] = async () => {
@@ -143,31 +184,27 @@ export function useRxAllergies(patient: PatientRecord): RxAllergies {
     const reading = fetchPatientAllergies(patient.id).then((read) => {
       answer.read = read;
     });
-    setIsBusy(true);
     await atMost(reading, READ_AT_MOST_MS);
-    setIsBusy(false);
     const { read } = answer;
-    if (!read) return current.allergies;
-    if (read.updatedAt !== current.updatedAt) {
-      // Only the allergies are read here; the rest of the file catches up by its own read
-      setOwn((latest) => newerOf({ ...current, ...read }, latest));
-      void queryClient.invalidateQueries({
-        queryKey: patientFileQueryKeys.detail(organizationId, patient.id),
-      });
-    }
-    return read.allergies;
+    if (!read || read.updatedAt === current().updatedAt) return;
+    // Only the allergies are read here; the rest of the file catches up by its own read
+    set({ own: newerOf({ ...current(), ...read }, live().own) });
+    void queryClient.invalidateQueries({
+      queryKey: patientFileQueryKeys.detail(organizationId, patient.id),
+    });
   };
 
   return {
-    allergies: current.allergies,
-    entry: { allergies: shown, draft },
+    allergies: shown.allergies,
+    entry: { allergies, draft: state.draft },
     onChange: (next) => {
-      setDraft(next.draft);
-      if (next.allergies !== shown) void write(next.allergies);
+      if (next.draft !== live().draft) typedAt.current = performance.now();
+      set({ draft: next.draft });
+      if (next.allergies !== allergies) void write(next.allergies);
     },
-    canMarkNone: current.hasNoKnownAllergies !== null,
-    isUnsaved: wanted !== null || draft.trim() !== '',
-    isBusy,
+    canMarkNone: shown.hasNoKnownAllergies !== null,
+    isUnsaved: isUnsaved(state),
+    now: () => ({ allergies: current().allergies, isUnsaved: isUnsaved(live()) }),
     saveTyped,
     readAgain,
   };

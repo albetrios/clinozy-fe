@@ -26,6 +26,8 @@ export const RX_KEYS = {
     adviceAdded: 'rx.quickFill.adviceAdded',
     /** "Nothing new to add — these medicines are already in this prescription". */
     nothingNew: 'rx.quickFill.nothingNew',
+    /** A visit's kit that is gone, or someone else's. */
+    kitMissing: 'rx.quickFill.kitMissing',
   },
   /** "Draft" / "Approved" — the drawer's badge and the table's Status. */
   status: { draft: 'rx.status.draft', approved: 'rx.status.approved' },
@@ -296,6 +298,8 @@ export const RX_KEYS = {
     held: 'rx.rowAllergy.held',
     /** A save before the store's medicines are read, for an allergic patient. */
     reading: 'rx.rowAllergy.reading',
+    /** A save held once, the store's medicines unreadable: only their names were checked. */
+    unchecked: 'rx.rowAllergy.unchecked',
   },
 } as const;
 
