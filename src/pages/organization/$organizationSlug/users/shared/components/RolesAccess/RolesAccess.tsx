@@ -10,12 +10,15 @@ import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
-import { useDeferredRowRemoval } from '@/shared/hooks/useDeferredRowRemoval/index.ts';
+import {
+  sendPendingRemovals,
+  useDeferredRowRemoval,
+} from '@/shared/hooks/useDeferredRowRemoval/index.ts';
 import {
   type RoleDirectory,
   useRoleDirectory,
 } from '@/shared/hooks/useRoleDirectory/index.ts';
-import { useDeleteRole, useUpdateRole } from '@/shared/hooks/useRoles/index.ts';
+import { useUpdateRole } from '@/shared/hooks/useRoles/index.ts';
 import { usePlatformRoles, useTeam } from '@/shared/hooks/useTeam/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { notify, UNDO_TOAST_DURATION_MS } from '@/shared/notify/index.ts';
@@ -53,8 +56,6 @@ function useRoleAdmin(role: RoleSummary | null, directory: RoleDirectory) {
   const { t } = useTranslation([USERS_NS, ERRORS_NS]);
   const organizationId = useOrganizationStore((state) => state.organizationId);
   const update = useUpdateRole({ suppressSuccessToast: true });
-  // The deferred toast owns the messages (SET-7): the delete stays quiet.
-  const remove = useDeleteRole({ suppressSuccessToast: true });
   const scheduleDeletion = useDeferredRowRemoval<RoleSummary>(
     orgQueryKeys.roles(organizationId),
   );
@@ -88,6 +89,9 @@ function useRoleAdmin(role: RoleSummary | null, directory: RoleDirectory) {
       const name = directory.label(role.id);
       scheduleDeletion({
         id: role.id,
+        kind: 'role',
+        // The confirm asks no reason: a role nobody holds goes as no longer needed (Q-U-D).
+        reason: 'not_needed',
         pendingMessage: t(USERS_KEYS.roles.deleteRole.pending, { name }),
         committedMessage: t(ERRORS_KEYS.frontend.hooks.roles.deleteSuccess, {
           ns: ERRORS_NS,
@@ -95,10 +99,6 @@ function useRoleAdmin(role: RoleSummary | null, directory: RoleDirectory) {
         toastId: `delete-role-${role.id}`,
         // Every Undo runs the same 10s window (D32), not the deferred default.
         delayMs: UNDO_TOAST_DURATION_MS,
-        // The confirm asks no reason: a role nobody holds goes as no longer needed (Q-U-D).
-        commit: async () => {
-          await remove.mutateAsync({ roleId: role.id, reason: 'not_needed' });
-        },
       });
       onScheduled();
     },
@@ -188,7 +188,11 @@ function RolePane({
       onDescribe={screen.admin.describe}
       onDelete={screen.deletable ? onDelete : undefined}
       onOpenMember={(member) => navigation.openMember(member, role.id)}
-      onPreview={() => navigation.preview(role, label)}
+      onPreview={() => {
+        // The preview holds every write of the clinic: a delete confirmed before it goes first.
+        sendPendingRemovals();
+        navigation.preview(role, label);
+      }}
       onBack={onBack}
     />
   );

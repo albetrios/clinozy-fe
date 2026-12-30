@@ -4803,7 +4803,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change role permissions */
+        patch: operations["patchTenancyOrganizationRolesByrole_idPermissions"];
         trace?: never;
     };
     "/api/v1/tenancy/organization/roles/{role_id}/restore": {
@@ -29853,7 +29854,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    only_if_unpaid?: boolean;
+                } | null;
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -29914,6 +29921,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    billing_cycle?: "monthly" | "yearly";
+                    only_if_unpaid?: boolean;
                     plan_id: string;
                 };
             };
@@ -29979,7 +29989,17 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data?: {
+                            client_secret: string | null;
+                            payment_received: boolean;
+                        };
+                        meta?: {
+                            request_id: string;
+                        };
+                    };
+                };
             };
             400: components["responses"]["ApiError"];
             401: components["responses"]["ApiError"];
@@ -30072,6 +30092,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            card: {
+                                brand: string;
+                                last4: string;
+                            } | null;
                             failure_message?: string;
                             invoice_id: string;
                             /** Format: uri */
@@ -32684,6 +32708,62 @@ export interface operations {
             content: {
                 "application/json": {
                     permission_codes: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    "X-Idempotency-Replay"?: "true";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: {
+                            /** Format: date-time */
+                            created_at?: string;
+                            permission_code?: string;
+                        }[];
+                        meta?: {
+                            pagination: {
+                                estimated_total?: number;
+                                has_more?: boolean;
+                                next?: string | null;
+                                per_page?: number;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ApiError"];
+            401: components["responses"]["ApiError"];
+            403: components["responses"]["ApiError"];
+            404: components["responses"]["ApiError"];
+            409: components["responses"]["ApiError"];
+            413: components["responses"]["ApiError"];
+            415: components["responses"]["ApiError"];
+            422: components["responses"]["ApiError"];
+            429: components["responses"]["ApiError"];
+            500: components["responses"]["ApiError"];
+        };
+    };
+    patchTenancyOrganizationRolesByrole_idPermissions: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Idempotency-Key"?: string;
+            };
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    add_permission_codes?: string[];
+                    remove_permission_codes?: string[];
                 };
             };
         };

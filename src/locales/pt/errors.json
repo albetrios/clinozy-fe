@@ -11,6 +11,7 @@
     "pageMessage": "Algo deu errado ao renderizar esta página.",
     "tryAgain": "Tentar novamente",
     "goHome": "Ir para o início",
+    "organizationLost": "Você não tem mais acesso a {{name}}",
     "refresh": "Atualizar página",
     "forbidden": "Seu acesso nesta clínica não inclui esta página. Se precisar dela, peça a um administrador da clínica para atualizar sua função.",
     "forbiddenTitle": "Esta página não está disponível para a sua função",
@@ -41,7 +42,10 @@
     "dismiss": "Dispensar notificação",
     "undo": "Desfazer",
     "undone": "Ação cancelada",
-    "processing": "Processando…"
+    "processing": "Processando…",
+    "removalFinished": "A remoção que você iniciou antes foi concluída.",
+    "removalMissed": "Uma remoção que você iniciou antes não foi concluída. Verifique Usuários e Funções.",
+    "removalNoteLost": "A nota foi perdida: a página foi fechada antes do envio da remoção."
   },
   "api": {
     "fallback": "Algo deu errado. Tente novamente.",
@@ -79,6 +83,8 @@
       "noOpenInvoice": "Não há fatura em aberto para pagar.",
       "defaultCardInUse": "Seu plano é cobrado neste cartão. Torne outro cartão o padrão e depois remova este.",
       "transitionNotAllowed": "O status do registro mudou nesse meio-tempo, então isto não é mais possível. Agora aparece a situação atual.",
+      "subscriptionPaymentReceived": "O pagamento deste plano foi concluído, por isso o plano não foi alterado nem descartado.",
+      "billingCycleFixed": "Um plano pago mantém seu ciclo de cobrança. Escolha um plano no seu ciclo atual.",
       "accountNotActive": "Esta conta não está ativa. Fale com o proprietário ou um administrador da sua clínica.",
       "loginMethodTurnedOff": "Esta forma de entrar está desativada na sua conta. Use outra.",
       "safetyCheckNotPassed": "A verificação de segurança não foi aprovada. Pressione o botão novamente."
@@ -195,7 +201,6 @@
       "subscription": {
         "changePlanFailed": "Não foi possível alterar o plano",
         "changePlanSuccess": "Mudou para o plano {{plan}}",
-        "paymentSetupFailed": "Plano alterado, mas não foi possível iniciar o passo de pagamento. Reabra a facturação para concluir.",
         "cancelSuccess": "A subscrição terminará no fim do período",
         "resumeSuccess": "Subscrição retomada"
       },

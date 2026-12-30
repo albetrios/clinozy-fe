@@ -82,6 +82,8 @@ const REASON_TO_ERRORS_KEY: Record<string, string> = {
   subscription_not_past_due: ERRORS_KEYS.api.reasons.subscriptionNotPastDue,
   no_open_invoice: ERRORS_KEYS.api.reasons.noOpenInvoice,
   default_card_in_use: ERRORS_KEYS.api.reasons.defaultCardInUse,
+  subscription_payment_received: ERRORS_KEYS.api.reasons.subscriptionPaymentReceived,
+  billing_cycle_fixed: ERRORS_KEYS.api.reasons.billingCycleFixed,
   // Refusals of a sign-in: the page may be in a language the server does not have.
   account_not_active: ERRORS_KEYS.api.reasons.accountNotActive,
   login_method_turned_off: ERRORS_KEYS.api.reasons.loginMethodTurnedOff,

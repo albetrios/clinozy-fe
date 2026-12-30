@@ -91,6 +91,7 @@ export function RoleList({
                     size="line"
                     initials={member.initials}
                     tone={member.tone}
+                    src={member.avatarUrl}
                   />
                 </span>
               ))}

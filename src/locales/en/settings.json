@@ -487,14 +487,22 @@
         "remove": "Remove",
         "removeTitle": "Remove {{card}}?",
         "removeBody": "This card will no longer be saved for this clinic. You can add it again later.",
-        "removed": "{{card}} removed"
+        "removed": "{{card}} removed",
+        "cardEnding": "{{brand}} ending {{last4}}",
+        "newCard": "The new card",
+        "paysPlan": "{{card}} is saved and will pay for your plan. Press Pay now to pay at once.",
+        "saved": "Your card is saved.",
+        "savedNotDefault": "{{card}} is saved, but we couldn't set it to pay for your plan.",
+        "savedPickDefault": "Your card is saved. Press “Make default” beside it to pay for your plan with it."
       },
       "paymentForm": {
         "saveMethod": "Save payment method",
         "savingMethod": "Saving…",
         "confirmPayment": "Confirm payment",
         "confirmingPayment": "Confirming…",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "paymentNotCompleted": "The payment couldn't be completed. Try again.",
+        "cardNotSaved": "The card couldn't be saved. Try again."
       },
       "invoices": {
         "title": "Invoices",

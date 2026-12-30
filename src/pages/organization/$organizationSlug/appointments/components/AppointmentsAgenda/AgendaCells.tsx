@@ -55,6 +55,7 @@ function teamCardOf(doctor: AppointmentStaff, updatedAt: string | null): TeamCar
   return {
     name: doctor.name,
     initials: doctor.initials,
+    avatarUrl: doctor.avatarUrl,
     tone: doctor.tone,
     role: '',
     updatedAt,
@@ -119,7 +120,12 @@ export function DoctorCell({ row }: AgendaCell) {
           data-slot="pill"
           className="border-border bg-card inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full border ps-0.75 pe-2.5 whitespace-nowrap"
         >
-          <PersonAvatar size="chip" initials={doctor.initials} tone={doctor.tone} />
+          <PersonAvatar
+            size="chip"
+            initials={doctor.initials}
+            tone={doctor.tone}
+            src={doctor.avatarUrl}
+          />
           <span className="text-detail min-w-0 truncate font-medium">
             {shortPersonName(doctor.name)}
           </span>

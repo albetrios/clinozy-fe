@@ -615,6 +615,7 @@ export const NAMESPACE_STORAGE_KEYS = [
   'branch-hours',
   'last-activity',
   'logout-pending',
+  'removal',
   'session-started-at',
   'stale-chunk',
   'version-check',

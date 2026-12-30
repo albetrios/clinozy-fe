@@ -11,6 +11,7 @@
     "pageMessage": "Something went wrong rendering this page.",
     "tryAgain": "Try again",
     "goHome": "Go home",
+    "organizationLost": "You no longer have access to {{name}}",
     "refresh": "Refresh page",
     "forbidden": "Your access in this clinic doesn’t include it. If you need it, ask a clinic admin to update your role.",
     "forbiddenTitle": "This page isn’t open to your role",
@@ -41,7 +42,10 @@
     "dismiss": "Dismiss notification",
     "undo": "Undo",
     "undone": "Action cancelled",
-    "processing": "Processing…"
+    "processing": "Processing…",
+    "removalFinished": "The removal you started earlier went through.",
+    "removalMissed": "A removal you started earlier did not go through. Check Users and Roles.",
+    "removalNoteLost": "The note was lost: the page closed before the removal was sent."
   },
   "api": {
     "fallback": "Something went wrong. Please try again.",
@@ -79,6 +83,8 @@
       "noOpenInvoice": "There's no unpaid invoice to pay.",
       "defaultCardInUse": "Your plan is charged to this card. Make another card the default first, then remove this one.",
       "transitionNotAllowed": "The record’s status changed meanwhile, so this is no longer possible. It now shows where it stands.",
+      "subscriptionPaymentReceived": "The payment for this plan has gone through, so the plan was not changed or dropped.",
+      "billingCycleFixed": "A paid plan keeps its billing cycle. Choose a plan on the cycle you have now.",
       "accountNotActive": "This account isn’t active. Ask your clinic’s owner or an admin.",
       "loginMethodTurnedOff": "This way of signing in is turned off for your account. Use another one.",
       "safetyCheckNotPassed": "The safety check didn’t pass. Press the button again."
@@ -195,7 +201,6 @@
       "subscription": {
         "changePlanFailed": "Could not change plan",
         "changePlanSuccess": "Switched to the {{plan}} plan",
-        "paymentSetupFailed": "Plan changed, but the payment step couldn't start. Reopen billing to finish it.",
         "cancelSuccess": "Subscription set to end at the period close",
         "resumeSuccess": "Subscription resumed"
       },

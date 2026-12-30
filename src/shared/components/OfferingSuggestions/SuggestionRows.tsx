@@ -337,7 +337,12 @@ export function SuggestionRow({
       <Tooltip>
         <TooltipTrigger asChild>
           <span className="flex justify-self-start [grid-area:by]">
-            <PersonAvatar size="option" initials={line.by.initials} tone={line.by.tone} />
+            <PersonAvatar
+              size="option"
+              initials={line.by.initials}
+              tone={line.by.tone}
+              src={line.by.avatarUrl}
+            />
             <span className="sr-only">{line.by.label}</span>
           </span>
         </TooltipTrigger>

@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   APP_PERMISSION_CODES,
+  boxChange,
+  codeChange,
   MATRIX_ROWS,
   type MatrixRow,
+  rowChange,
   rowState,
   SPECIAL_PERMISSIONS,
-  withBoxToggled,
-  withCodeToggled,
-  withRowToggled,
 } from './roles-matrix.ts';
 
 const rowOf = (id: MatrixRow['id']): MatrixRow => {
@@ -87,67 +87,65 @@ describe('rowState — the Row pill', () => {
   });
 });
 
-describe('withBoxToggled — one box, never a write blind', () => {
+describe('boxChange — one box, never a write blind', () => {
   const lead = rowOf('lead');
 
-  it('brings View along with Create, Edit or Delete', () => {
-    expect(sorted(withBoxToggled([], lead, 'create'))).toEqual([
-      'lead:create',
-      'lead:read',
-    ]);
-    expect(sorted(withBoxToggled(['task:read'], lead, 'delete'))).toEqual([
-      'lead:delete',
-      'lead:read',
-      'task:read',
-    ]);
+  it('brings View along with Create, Edit or Delete, held already or not', () => {
+    // Held on this screen says nothing of now: a colleague may have taken it meanwhile.
+    for (const codes of [[], ['lead:read']]) {
+      expect(boxChange(codes, lead, 'create')).toEqual({
+        add: ['lead:create', 'lead:read'],
+        remove: [],
+      });
+    }
   });
 
-  it('turns one write off and keeps the rest of the row', () => {
+  it('turns one write off and names no other box', () => {
     expect(
-      sorted(withBoxToggled(['lead:read', 'lead:create', 'lead:update'], lead, 'create')),
-    ).toEqual(['lead:read', 'lead:update']);
+      boxChange(['lead:read', 'lead:create', 'lead:update'], lead, 'create'),
+    ).toEqual({ add: [], remove: ['lead:create'] });
   });
 
-  it('takes the whole row with View off — and nothing of any other row', () => {
-    expect(
-      withBoxToggled(
-        ['lead:read', 'lead:create', 'lead:delete', 'contact:read', 'lead:export'],
-        lead,
-        'view',
-      ),
-    ).toEqual(['contact:read', 'lead:export']);
+  it('takes the whole row with View off, also what this screen does not know is held', () => {
+    expect(boxChange(['lead:read', 'contact:read', 'lead:export'], lead, 'view')).toEqual(
+      {
+        add: [],
+        remove: ['lead:read', 'lead:create', 'lead:update', 'lead:delete'],
+      },
+    );
+  });
+
+  it('turns View on alone', () => {
+    expect(boxChange([], lead, 'view')).toEqual({ add: ['lead:read'], remove: [] });
   });
 
   it('changes nothing for a "—" box, and adds no View a row lacks', () => {
-    const treatment = rowOf('patient_treatment');
-    expect(withBoxToggled(['patient_treatment:read'], treatment, 'delete')).toEqual([
-      'patient_treatment:read',
-    ]);
+    expect(boxChange([], rowOf('patient_treatment'), 'delete')).toEqual({
+      add: [],
+      remove: [],
+    });
     // A review is read with its patient: creating one brings no read of its own.
-    expect(withBoxToggled([], rowOf('patient_review'), 'create')).toEqual([
-      'patient_review:create',
-    ]);
-  });
-
-  it('never repeats a code already held', () => {
-    const codes = withBoxToggled(['lead:read'], lead, 'edit');
-    expect(codes.filter((code) => code === 'lead:read')).toHaveLength(1);
+    expect(boxChange([], rowOf('patient_review'), 'create')).toEqual({
+      add: ['patient_review:create'],
+      remove: [],
+    });
   });
 });
 
-describe('withRowToggled — the Row pill’s click', () => {
+describe('rowChange — the Row pill’s click', () => {
   it('turns every box on from none or some, and every box off from full', () => {
     const lead = rowOf('lead');
     const full = ['lead:read', 'lead:create', 'lead:update', 'lead:delete'];
-    expect(sorted(withRowToggled([], lead))).toEqual(sorted(full));
-    expect(sorted(withRowToggled(['lead:update', 'task:read'], lead))).toEqual(
-      sorted([...full, 'task:read']),
-    );
-    expect(withRowToggled([...full, 'task:read'], lead)).toEqual(['task:read']);
+    expect(rowChange([], lead)).toEqual({ add: full, remove: [] });
+    expect(rowChange(['lead:update', 'task:read'], lead)).toEqual({
+      add: full,
+      remove: [],
+    });
+    expect(rowChange([...full, 'task:read'], lead)).toEqual({ add: [], remove: full });
   });
 
   it('turns on only the boxes a row has', () => {
-    expect(sorted(withRowToggled([], rowOf('offering')))).toEqual([
+    expect(sorted(rowChange([], rowOf('offering')).add)).toEqual([
       'offering:create',
       'offering:delete',
       'offering:update',
@@ -155,15 +153,15 @@ describe('withRowToggled — the Row pill’s click', () => {
   });
 });
 
-describe('withCodeToggled — a special or workspace switch', () => {
-  it('adds a code missing and removes one held, leaving the rest in order', () => {
-    expect(withCodeToggled(['lead:read'], 'lead:export')).toEqual([
-      'lead:read',
-      'lead:export',
-    ]);
-    expect(withCodeToggled(['lead:export', 'lead:read'], 'lead:export')).toEqual([
-      'lead:read',
-    ]);
-    expect(withCodeToggled([], 'api-key:manage')).toEqual(['api-key:manage']);
+describe('codeChange — a special or workspace switch', () => {
+  it('gives a code missing and takes one held', () => {
+    expect(codeChange(['lead:read'], 'lead:export')).toEqual({
+      add: ['lead:export'],
+      remove: [],
+    });
+    expect(codeChange(['lead:export', 'lead:read'], 'lead:export')).toEqual({
+      add: [],
+      remove: ['lead:export'],
+    });
   });
 });

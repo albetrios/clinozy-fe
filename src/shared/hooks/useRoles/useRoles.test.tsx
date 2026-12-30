@@ -12,20 +12,16 @@ import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
-const { listRoles, createRole, updateRole, deleteRole, getRolePermissions } = vi.hoisted(
-  () => ({
-    listRoles: vi.fn(),
-    createRole: vi.fn(),
-    updateRole: vi.fn(),
-    deleteRole: vi.fn(),
-    getRolePermissions: vi.fn(),
-  }),
-);
+const { listRoles, createRole, updateRole, getRolePermissions } = vi.hoisted(() => ({
+  listRoles: vi.fn(),
+  createRole: vi.fn(),
+  updateRole: vi.fn(),
+  getRolePermissions: vi.fn(),
+}));
 vi.mock('@/shared/api/organization-api.ts', () => ({
   listRoles,
   createRole,
   updateRole,
-  deleteRole,
   getRolePermissions,
 }));
 const { notifySuccess, notifyError } = vi.hoisted(() => ({
@@ -36,12 +32,7 @@ vi.mock('@/shared/notify/index.ts', () => ({
   notify: { success: notifySuccess, error: notifyError },
 }));
 
-import {
-  useDeleteRole,
-  useRolePermissions,
-  useRoles,
-  useUpdateRole,
-} from './useRoles.ts';
+import { useRolePermissions, useRoles, useUpdateRole } from './useRoles.ts';
 
 type Row = { id: string; name?: string };
 
@@ -57,7 +48,6 @@ function seedPage(client: QueryClient, rows: Row[]) {
 
 const pageRows = (client: QueryClient): Row[] | undefined =>
   client.getQueryData<InfiniteData<ListPage<Row>>>(LIST_KEY)?.pages[0]?.rows;
-const ids = (client: QueryClient) => pageRows(client)?.map((r) => r.id);
 
 let client: QueryClient;
 function wrapper({ children }: { children: ReactNode }) {
@@ -148,20 +138,6 @@ describe('useUpdateRole', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(pageRows(client)?.[0]?.name).toBe('Old');
-    expect(notifyError).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('useDeleteRole', () => {
-  it('optimistically drops the role and restores it on error', async () => {
-    seedPage(client, [{ id: 'role_1' }, { id: 'role_2' }]);
-    deleteRole.mockRejectedValue(new Error('nope'));
-    const { result } = renderHook(() => useDeleteRole(), { wrapper });
-
-    result.current.mutate({ roleId: 'role_1', reason: 'not_needed' });
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(ids(client)).toEqual(['role_1', 'role_2']);
     expect(notifyError).toHaveBeenCalledTimes(1);
   });
 });

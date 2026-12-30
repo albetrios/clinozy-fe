@@ -1570,7 +1570,10 @@
       "seatsUpTo": "최대 {{seats}}석",
       "seatsUnlimited": "무제한 좌석",
       "nextStepUp": "다음 단계",
-      "freeFrom": "{{date}}부터 무료"
+      "freeFrom": "{{date}}부터 무료",
+      "chosenUnpaid": "선택됨, 아직 결제 전",
+      "switchToMonthly": "월간으로 전환",
+      "switchToYearly": "연간으로 전환"
     },
     "compare": {
       "caption": "모든 요금제를 나란히 비교",
@@ -1627,7 +1630,14 @@
       "payNow": "지금 결제",
       "paid": "결제가 완료되었습니다. 잠시 후 요금제가 활성으로 표시됩니다.",
       "payFailed": "결제가 완료되지 않았습니다. 다른 카드를 사용해 보세요.",
-      "payConfirm": "은행에서 이 결제의 확인을 요청합니다. Stripe 페이지에서 완료해 주세요."
+      "payConfirm": "은행에서 이 결제의 확인을 요청합니다. Stripe 페이지에서 완료해 주세요.",
+      "pastDueCard": "다음 결제는 {{card}}(으)로 시도합니다. 다른 카드로 결제하려면 아래에서 기본으로 설정하세요.",
+      "checking": "결제를 확인하는 중…",
+      "unavailable": "결제 단계를 열지 못했습니다.",
+      "gone": "이 결제는 더 이상 완료할 수 없습니다. 요금제를 다시 선택하세요.",
+      "drop": "이 요금제 취소",
+      "payRefused": "{{card}} 결제가 거절되었습니다.",
+      "alreadyPaid": "이 요금제는 이미 결제되었습니다."
     },
     "confirm": {
       "keep": "{{name}} 유지",
@@ -1646,7 +1656,21 @@
       "whenFirst": "즉시 적용됩니다.",
       "whenFirstPayment": "즉시 적용됩니다. 다음 단계에서 결제 수단을 확인합니다.",
       "whenFree": "{{name}} 요금제는 {{date}}까지 유지됩니다. 그 후 워크스페이스는 Free로 전환됩니다.",
-      "seatWarning": "대기 중인 초대를 포함해 {{used}}석이 사용 중이고 {{name}}에는 {{seats}}석이 포함됩니다. 가장 최근에 합류한 멤버 중 최대 {{excess}}명(소유자 제외)이 좌석이 생길 때까지 정지됩니다."
+      "seatWarning": "대기 중인 초대를 포함해 {{used}}석이 사용 중이고 {{name}}에는 {{seats}}석이 포함됩니다. 가장 최근에 합류한 멤버 중 최대 {{excess}}명(소유자 제외)이 좌석이 생길 때까지 정지됩니다.",
+      "notPaidYet": "아직 결제 전",
+      "whenUnpaid": "즉시 적용됩니다. {{name}} 요금제는 결제된 적이 없어 취소됩니다. 다음 단계에서 새 선택의 결제를 확인합니다.",
+      "whenUnpaidNoPayment": "즉시 적용됩니다. {{name}} 요금제는 결제된 적이 없어 취소됩니다.",
+      "whenUnpaidFree": "즉시 적용됩니다. {{name}} 요금제는 결제된 적이 없어 청구되는 금액이 없으며 워크스페이스는 Free로 유지됩니다."
+    },
+    "payment": {
+      "received": "결제가 완료되었습니다",
+      "receivedBody": "{{name}} 요금제는 자동으로 활성화됩니다. 더 하실 일은 없습니다.",
+      "processing": "결제를 처리하고 있습니다",
+      "processingBody": "결제가 완료되면 {{name}} 요금제가 활성화됩니다. 다시 결제하지 마세요.",
+      "slow": "몇 분 걸릴 수 있습니다. 이 페이지를 닫아도 됩니다.",
+      "active": "{{name}} 요금제가 활성화되었습니다",
+      "chosen": "{{plan}} 요금제를 선택했습니다. 시작하려면 결제를 확인하세요.",
+      "dropped": "결제되지 않은 {{name}} 요금제를 취소했습니다. 청구된 금액은 없습니다."
     }
   },
   "voice": {

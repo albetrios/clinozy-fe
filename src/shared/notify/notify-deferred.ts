@@ -39,10 +39,9 @@ export interface DeferredCommit {
  * optimistically puts it back. It never fires once the commit has started, so a
  * caller can trust it as the single "this did not happen" signal.
  *
- * **The caller owns the timer.** The returned handle exists so a component can
- * `flush()` on unmount rather than leave a `setTimeout` running against a torn
- * down owner (SET-7: closing Settings mid-window committed the delete five
- * seconds later, from nowhere, with the undo affordance already gone).
+ * **The caller owns the timer.** The returned handle exists so the action can be
+ * sent with `flush()` the moment its screen, its session or its page goes, rather
+ * than be lost with the timer: the user confirmed it (`useDeferredRowRemoval`).
  */
 export function notifyDeferredCommit({
   pendingMessage,
@@ -59,7 +58,8 @@ export function notifyDeferredCommit({
   processingMessage?: string;
   /** Shown when `onCommit` resolves. Omit for no closing toast. */
   committedMessage?: string;
-  onCommit: () => void | Promise<void>;
+  /** The action. Resolving to `false` says that it was not done here: no closing toast. */
+  onCommit: () => void | Promise<void> | Promise<boolean>;
   /** Undo / dismiss — roll back anything applied at schedule time. */
   onCancel?: () => void;
   /** The commit itself failed — roll back anything applied at schedule time. */
@@ -77,8 +77,9 @@ export function notifyDeferredCommit({
     clearTimeout(timer);
     notify.loading(processingMessage ?? pendingMessage, { id: toastId });
     Promise.resolve(onCommit())
-      .then(() => {
-        if (committedMessage) notify.success(committedMessage, { id: toastId });
+      .then((outcome) => {
+        if (committedMessage && outcome !== false)
+          notify.success(committedMessage, { id: toastId });
         else notify.dismiss(toastId);
       })
       .catch((error: unknown) => {

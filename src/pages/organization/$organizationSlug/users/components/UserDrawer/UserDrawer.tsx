@@ -172,6 +172,26 @@ function useSaveOutcome(props: UserDrawerProps, onAnother: () => void) {
   };
 }
 
+/**
+ * The member as the form holds them, except an invitation: that follows the Team, which "Resend
+ * invitation" — or the person accepting it — refreshes behind the drawer. `joinedMeanwhile` when
+ * the form was opened on an invitation they have since accepted: a save then still sends no
+ * status (`userChangeOf` reads the record), so it can neither suspend nor reactivate them.
+ */
+function shownMember(
+  record: TeamMember | null,
+  member: TeamMember | null,
+): { shown: TeamMember | null; joinedMeanwhile: boolean } {
+  if (record?.status !== 'invited' || !member) {
+    return { shown: record, joinedMeanwhile: false };
+  }
+  const { status, invitation } = member;
+  return {
+    shown: { ...record, status, invitation },
+    joinedMeanwhile: status !== 'invited',
+  };
+}
+
 /** The data the drawer's fields and read-outs share. */
 function useDrawerData() {
   const { openBranches, isMultiBranch } = useBranches();
@@ -194,6 +214,7 @@ function userDrawerSteps({
   form,
   values,
   member,
+  joinedMeanwhile,
   data,
   view,
   access,
@@ -204,6 +225,7 @@ function userDrawerSteps({
   form: UseFormReturn<UserFormValues>;
   values: UserFormValues;
   member: TeamMember | null;
+  joinedMeanwhile: boolean;
   data: ReturnType<typeof useDrawerData>;
   view: ReturnType<typeof useUserDrawerView>;
   access: UserDrawerAccess;
@@ -246,7 +268,9 @@ function userDrawerSteps({
           {...shared}
           format={data.format}
           member={member}
-          statusLocked={member !== null && (member.isOwner || member.isSelf)}
+          statusLocked={
+            joinedMeanwhile || (member !== null && (member.isOwner || member.isSelf))
+          }
           canResend={access.canResend}
           resending={resend.isPending}
           onResend={() => {
@@ -298,17 +322,10 @@ function UserDrawerSession(props: SessionProps) {
       ? userFormOf(member)
       : emptyUserForm(data.defaultBranchId, data.directory.presetRoleId('front_desk')),
   });
-  const values = useFormValues(form);
+  const formValues = useFormValues(form);
   const { isDirty } = useFormState({ control: form.control });
   const [openStep, setOpenStep] = useState<UserDrawerStepId>('profile');
   const resend = useResendInvitation();
-  const view = useUserDrawerView({
-    values,
-    rolePills: data.directory.pills,
-    branches: data.openBranches,
-    multiBranch: data.isMultiBranch,
-    format: data.format,
-  });
   const { saveState, save, record } = useUserSave({
     form,
     member,
@@ -316,12 +333,19 @@ function UserDrawerSession(props: SessionProps) {
     onStep: setOpenStep,
     onDone: useSaveOutcome(props, onAnother),
   });
-  // The member as the form holds them; only the invitation follows the Team, which "Resend
-  // invitation" refreshes behind the drawer.
-  const shown = record && {
-    ...record,
-    invitation: member?.invitation ?? record.invitation,
-  };
+  const { shown, joinedMeanwhile } = shownMember(record, member);
+  // They accepted while the form is open: the status is what the Team says, not the form's to set.
+  const values = joinedMeanwhile
+    ? { ...formValues, active: shown?.status === 'active' }
+    : formValues;
+  const view = useUserDrawerView({
+    values,
+    member: shown,
+    rolePills: data.directory.pills,
+    branches: data.openBranches,
+    multiBranch: data.isMultiBranch,
+    format: data.format,
+  });
   const chrome = drawerChrome(props, shown, ready, t);
   // Still loading: no badges, no summary, no steps — the skeleton.
   const readouts = chrome.loading
@@ -334,6 +358,7 @@ function UserDrawerSession(props: SessionProps) {
         form,
         values,
         member: shown,
+        joinedMeanwhile,
         data,
         view,
         access: props.access,

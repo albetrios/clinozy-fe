@@ -121,7 +121,13 @@ export async function fetchLedgerTeam(): Promise<ReadonlyMap<string, LedgerPerso
   return new Map(
     team.map((member) => [
       member.id,
-      { id: member.id, name: member.name, initials: member.initials, tone: member.tone },
+      {
+        id: member.id,
+        name: member.name,
+        initials: member.initials,
+        avatarUrl: member.avatarUrl,
+        tone: member.tone,
+      },
     ]),
   );
 }

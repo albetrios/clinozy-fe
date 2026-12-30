@@ -507,14 +507,22 @@
         "remove": "إزالة",
         "removeTitle": "هل تريد إزالة {{card}}؟",
         "removeBody": "لن تبقى هذه البطاقة محفوظة لهذه العيادة. يمكنك إضافتها مرة أخرى لاحقًا.",
-        "removed": "تمت إزالة {{card}}"
+        "removed": "تمت إزالة {{card}}",
+        "cardEnding": "{{brand}} المنتهية بـ {{last4}}",
+        "newCard": "البطاقة الجديدة",
+        "paysPlan": "حُفظت {{card}} وستُدفع خطتك بها. اضغط «ادفع الآن» للدفع فورًا.",
+        "saved": "حُفظت بطاقتك.",
+        "savedNotDefault": "حُفظت {{card}}، لكن تعذّر تعيينها لدفع خطتك.",
+        "savedPickDefault": "حُفظت بطاقتك. اضغط «تعيين كافتراضية» بجانبها لدفع خطتك بها."
       },
       "paymentForm": {
         "saveMethod": "حفظ طريقة الدفع",
         "savingMethod": "جارٍ الحفظ…",
         "confirmPayment": "تأكيد الدفع",
         "confirmingPayment": "جارٍ التأكيد…",
-        "cancel": "إلغاء"
+        "cancel": "إلغاء",
+        "paymentNotCompleted": "تعذّر إتمام الدفعة. حاول مرة أخرى.",
+        "cardNotSaved": "تعذّر حفظ البطاقة. حاول مرة أخرى."
       },
       "invoices": {
         "title": "الفواتير",

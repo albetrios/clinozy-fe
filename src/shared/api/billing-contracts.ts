@@ -104,11 +104,24 @@ export const billingPaymentSetupWireSchema = z.object({
   client_secret: z.string().nullable(),
 });
 
+/**
+ * Validates the first payment of a subscription that awaits it: the secret to pay with, or — once
+ * its bill is paid at Stripe while the status has not moved yet — `payment_received` and no secret.
+ * A server from before that field leaves it out: the payment can then still be made.
+ */
+export const billingSubscriptionPaymentSetupWireSchema =
+  billingPaymentSetupWireSchema.extend({ payment_received: z.boolean().default(false) });
+
+/** A card by what its holder reads on it. */
+export type BillingCardName = Pick<BillingPaymentMethod, 'brand' | 'last4'>;
+
 /** Validates how a retried overdue payment went; a refusal is an answer, not an error. */
 export const billingPaymentRetryWireSchema = z.object({
   status: z.enum(['paid', 'failed', 'requires_action']),
   next_action_url: z.string().nullable(),
   failure_message: z.string().optional(),
+  // Tolerated when missing: a charge that went through must never read as a failure for its name.
+  card: z.object({ brand: z.string(), last4: z.string() }).nullish(),
 });
 
 /** How a retried overdue payment went. */
@@ -118,6 +131,8 @@ export type BillingPaymentRetry = {
   nextActionUrl: string | null;
   /** Why the card was refused, in the reader's language, for `failed`. */
   failureMessage: string | null;
+  /** The card that was tried, when there was one. */
+  card: BillingCardName | null;
 };
 
 /** An invoice as the billing screens show it, with amounts parsed to numbers. */

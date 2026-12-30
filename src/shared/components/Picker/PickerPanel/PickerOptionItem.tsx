@@ -20,6 +20,7 @@ function PickerOptionLeading<T>({ row }: { row: PickerOptionRow<T> }) {
           initials={leading.initials}
           tone={row.tone}
           size="option"
+          src={leading.avatarUrl}
           patient={leading.patient === true}
         />
       );

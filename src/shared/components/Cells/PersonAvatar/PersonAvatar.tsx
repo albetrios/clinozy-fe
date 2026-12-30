@@ -158,6 +158,31 @@ export interface PersonAvatarProps {
   className?: string;
 }
 
+/** Whether two links name one stored file: the same address, whatever their signatures say. */
+function isSameFile(one: string, other: string): boolean {
+  return one.split('?')[0] === other.split('?')[0];
+}
+
+/** The link the photo is shown by; none while there is no photo, or the one there is cannot load. */
+function usePhotoLink(src: string | null | undefined) {
+  // The photo that failed to load: its initials stay, until the src changes.
+  const [broken, setBroken] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  // clinozy-be signs a photo's link anew on every read. The file already on screen stays under the
+  // link it came by, or every read would fetch it again.
+  const link = src && loaded && isSameFile(src, loaded) ? loaded : src;
+  const photo = link && link !== broken ? link : null;
+  return {
+    photo,
+    onLoad: () => setLoaded(photo),
+    onError: () => {
+      setBroken(photo);
+      // A kept link runs out after an hour: the next one the server signs is tried again.
+      setLoaded(null);
+    },
+  };
+}
+
 /**
  * A person's initials in their tone, optionally with the "P" patient badge or a
  * presence dot. Decorative: the name always sits beside it or in screen-reader
@@ -176,9 +201,7 @@ export function PersonAvatar({
 }: PersonAvatarProps) {
   const { t } = useTranslation(CELLS_NS);
   const sizing = AVATAR_SIZES[size];
-  // The photo that failed to load: its initials stay, until the src changes.
-  const [broken, setBroken] = useState<string | null>(null);
-  const photo = src && src !== broken ? src : null;
+  const { photo, onLoad, onError } = usePhotoLink(src);
   return (
     <span
       aria-hidden="true"
@@ -201,10 +224,14 @@ export function PersonAvatar({
         </AvatarFallback>
         {photo ? (
           <img
+            // Another photo is another element: the browser would paint the last person's face
+            // until this one has loaded.
+            key={photo}
             src={photo}
             alt=""
             data-testid="person-avatar-photo"
-            onError={() => setBroken(photo)}
+            onLoad={onLoad}
+            onError={onError}
             className="absolute inset-0 size-full object-cover"
           />
         ) : null}

@@ -11,6 +11,7 @@
     "pageMessage": "Algo salió mal al renderizar esta página.",
     "tryAgain": "Reintentar",
     "goHome": "Ir al inicio",
+    "organizationLost": "Ya no tienes acceso a {{name}}",
     "refresh": "Actualizar página",
     "forbidden": "Tu acceso en esta clínica no incluye esta página. Si la necesitas, pide a un administrador de la clínica que actualice tu rol.",
     "forbiddenTitle": "Esta página no está disponible para tu rol",
@@ -41,7 +42,10 @@
     "dismiss": "Descartar notificación",
     "undo": "Deshacer",
     "undone": "Acción cancelada",
-    "processing": "Procesando…"
+    "processing": "Procesando…",
+    "removalFinished": "La eliminación que iniciaste antes se ha completado.",
+    "removalMissed": "Una eliminación que iniciaste antes no se completó. Revisa Usuarios y Roles.",
+    "removalNoteLost": "La nota se perdió: la página se cerró antes de enviar la eliminación."
   },
   "api": {
     "fallback": "Algo salió mal. Inténtalo de nuevo.",
@@ -79,6 +83,8 @@
       "noOpenInvoice": "No hay ninguna factura pendiente que pagar.",
       "defaultCardInUse": "Tu plan se cobra en esta tarjeta. Haz que otra sea la predeterminada y luego quita esta.",
       "transitionNotAllowed": "El estado del registro cambió mientras tanto, así que ya no es posible. Ahora se muestra su estado actual.",
+      "subscriptionPaymentReceived": "El pago de este plan se ha completado, así que el plan no se cambió ni se descartó.",
+      "billingCycleFixed": "Un plan pagado conserva su ciclo de facturación. Elige un plan con tu ciclo actual.",
       "accountNotActive": "Esta cuenta no está activa. Consulta al propietario o a un administrador de tu clínica.",
       "loginMethodTurnedOff": "Esta forma de iniciar sesión está desactivada en tu cuenta. Usa otra.",
       "safetyCheckNotPassed": "La comprobación de seguridad no se superó. Pulsa el botón de nuevo."
@@ -195,7 +201,6 @@
       "subscription": {
         "changePlanFailed": "No se pudo cambiar el plan",
         "changePlanSuccess": "Cambiado al plan {{plan}}",
-        "paymentSetupFailed": "Se cambió el plan, pero no se pudo iniciar el paso de pago. Vuelve a abrir Facturación para completarlo.",
         "cancelSuccess": "La suscripción terminará al final del periodo",
         "resumeSuccess": "Suscripción reanudada"
       },

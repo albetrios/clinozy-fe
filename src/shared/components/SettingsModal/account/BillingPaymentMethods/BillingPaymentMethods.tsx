@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { savedCardIdOf } from '@/lib/billing/stripe-intent.ts';
 import {
   readStripeBillingReturnParams,
   stripeReturnCleanupNavigation,
@@ -13,6 +14,7 @@ import i18n from '@/lib/i18n/i18n.ts';
 import * as billingApi from '@/shared/api/billing-api.ts';
 import type { BillingPaymentMethod } from '@/shared/api/billing-contracts.ts';
 import { billingQueryKeys } from '@/shared/api/billing-query-keys.ts';
+import { getStripePromise } from '@/shared/billing/load-stripe.ts';
 import { isStripeEnabled } from '@/shared/billing/stripe-config.ts';
 import { TonePill } from '@/shared/components/Cells/TonePill/index.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
@@ -24,6 +26,7 @@ import {
   SettingsListRow,
   SettingsRowTile,
 } from '@/shared/components/SettingsCard/index.ts';
+import { cardEnding } from '@/shared/components/SettingsModal/account/BillingPlanComparison/index.ts';
 import {
   SETTINGS_KEYS,
   SETTINGS_NS,
@@ -49,6 +52,17 @@ const METHOD_KEYS = SETTINGS_KEYS.panels.billing.paymentMethods;
 function formatCardLabel(method: BillingPaymentMethod, t: TFunction) {
   const brand = method.brand ? method.brand.toUpperCase() : t(METHOD_KEYS.cardFallback);
   return `${brand} ···· ${method.last4}`;
+}
+
+/** The card Stripe saved on its own page (3-D Secure), or `null` when Stripe cannot say. */
+async function readSavedCardId(setupIntentSecret: string): Promise<string | null> {
+  try {
+    const stripe = await getStripePromise();
+    const answer = await stripe?.retrieveSetupIntent(setupIntentSecret);
+    return savedCardIdOf(answer?.setupIntent);
+  } catch {
+    return null;
+  }
 }
 
 /** What a billing manager may do with one card; `null` for a reader of the list. */
@@ -124,12 +138,18 @@ function PaymentMethodRow({
 interface BillingPaymentMethodsProps {
   enabled?: boolean;
   canManage?: boolean;
+  /** The plan has a payment that did not go through: a card added now is the one that pays. */
+  overdue?: boolean;
+  /** The card that pays for the plan is being changed (`true`), or that is over. */
+  onPayingCardChange?: (changing: boolean) => void;
 }
 
 /** Saved cards for the workspace billing customer. */
 export function BillingPaymentMethods({
   enabled = true,
   canManage = false,
+  overdue = false,
+  onPayingCardChange,
 }: BillingPaymentMethodsProps) {
   const { t } = useTranslation(SETTINGS_NS);
   const queryClient = useQueryClient();
@@ -142,6 +162,9 @@ export function BillingPaymentMethods({
   const isAddingRef = useRef(false);
   const { mutateAsync: makeDefaultCard, isPending: isMakingDefault } =
     useMakeDefaultPaymentMethod();
+  // Its failure has its own words: the card IS saved.
+  const { mutateAsync: makeAddedDefault, isPending: isTakingInCard } =
+    useMakeDefaultPaymentMethod({ notifyOnError: false });
   const removeCard = useRemovePaymentMethod();
   /** The card whose removal is being confirmed (null: none). */
   const [removing, setRemoving] = useState<BillingPaymentMethod | null>(null);
@@ -162,55 +185,98 @@ export function BillingPaymentMethods({
     };
   }, []);
 
-  const makeDefault = useCallback(
-    async (method: BillingPaymentMethod) => {
-      try {
-        await makeDefaultCard(method.id);
-        notify.success(t(METHOD_KEYS.madeDefault, { card: formatCardLabel(method, t) }));
-      } catch {
-        // `useAppMutation` already said why.
-      }
-    },
-    [makeDefaultCard, t],
-  );
+  async function makeDefault(method: BillingPaymentMethod) {
+    onPayingCardChange?.(true);
+    try {
+      await makeDefaultCard(method.id);
+      notify.success(t(METHOD_KEYS.madeDefault, { card: formatCardLabel(method, t) }));
+    } catch {
+      // `useAppMutation` already said why.
+    } finally {
+      onPayingCardChange?.(false);
+    }
+  }
 
   /**
-   * Reads the cards again after one was added. Stripe never makes an added card the default by
-   * itself, so with no default the plan has nothing to charge: the added card takes the place.
+   * Reads the cards again after one was added, and puts it in charge of the plan where the plan has
+   * nothing good to charge: with no default (Stripe never makes an added card the default by
+   * itself), or while a payment is overdue — the card on file was refused, and a new one is what the
+   * page asked for. A plan in good order keeps its card — also when the list cannot be read, as
+   * nobody then knows that it has none. Nothing is charged here.
+   *
+   * @param cardId - The added card at Stripe; `null` when Stripe could not say which it was.
    */
-  const takeInAddedCard = useCallback(async () => {
+  async function takeInAddedCard(cardId: string | null) {
     const queryKey = billingQueryKeys.paymentMethods(orgId);
-    const known = queryClient.getQueryData<BillingPaymentMethod[]>(queryKey);
+    onPayingCardChange?.(true);
     try {
-      await queryClient.invalidateQueries({ queryKey });
-      // The card list on this page is read again by the line above, so the cache holds the answer.
-      const cards = queryClient.getQueryData<BillingPaymentMethod[]>(queryKey) ?? [];
-      if (cards.some((card) => card.isDefault)) return;
-      // Back from Stripe's own page the list before is not known: only a sole card is then sure to
-      // be the added one, and with more the reader picks with "Make default".
-      const candidates = known
-        ? cards.filter((card) => !known.some((before) => before.id === card.id))
-        : cards;
-      const [added] = candidates;
-      if (added && candidates.length === 1) await makeDefault(added);
-    } catch {
-      /* best effort — the list refetches on next focus */
+      // A read already out may have been answered before the card was saved: start over, never join it.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      const cards = await queryClient
+        .query({
+          queryKey,
+          queryFn: billingApi.listBillingPaymentMethods,
+          staleTime: 0,
+        })
+        .catch(() => null);
+      if (!overdue) {
+        if (!cards) notify.success(t(METHOD_KEYS.saved), { id: ADD_METHOD_TOAST });
+        if (!cards || cards.some((card) => card.isDefault)) return;
+      }
+      if (cardId === null) {
+        notify.info(t(METHOD_KEYS.savedPickDefault), { id: ADD_METHOD_TOAST });
+        return;
+      }
+      const added = cards?.find((card) => card.id === cardId);
+      const name = added ? cardEnding(added, t) : t(METHOD_KEYS.newCard);
+      try {
+        if (!added?.isDefault) await makeAddedDefault(cardId);
+        notify.success(
+          overdue
+            ? t(METHOD_KEYS.paysPlan, { card: name })
+            : t(METHOD_KEYS.madeDefault, { card: name }),
+          { id: ADD_METHOD_TOAST },
+        );
+      } catch {
+        // The answer may have got lost on the way: the list says which card pays.
+        void queryClient.invalidateQueries({ queryKey });
+        notify.error(t(METHOD_KEYS.savedNotDefault, { card: name }), {
+          id: ADD_METHOD_TOAST,
+          // Stays until it is read: the next charge would go to the old card.
+          duration: Infinity,
+          action: {
+            label: i18n.t(ERRORS_KEYS.frontend.query.retry, { ns: ERRORS_NS }),
+            onClick: () => void takeInAddedCard(cardId),
+          },
+        });
+      }
+    } finally {
+      onPayingCardChange?.(false);
     }
-  }, [makeDefault, orgId, queryClient]);
+  }
 
+  const takeInReturnedCard = useEffectEvent(async (setupIntentSecret: string) => {
+    onPayingCardChange?.(true);
+    await takeInAddedCard(await readSavedCardId(setupIntentSecret));
+  });
+
+  // The params stay in the address until the router has cleared them; they are read once.
+  const returnReadRef = useRef(false);
   useEffect(() => {
+    if (returnReadRef.current) return;
+    returnReadRef.current = true;
     const { setupIntentClientSecret, redirectStatus } = readStripeBillingReturnParams();
     if (setupIntentClientSecret && redirectStatus === 'succeeded') {
       // Clear the return params through the router so its cached location stays
       // in sync (a raw replaceState would desync it) — keeping the settings hash,
       // or the modal this card lives in closes (`stripeReturnCleanupNavigation`).
       void navigate(stripeReturnCleanupNavigation());
-      if (canManage) void takeInAddedCard();
+      if (canManage) void takeInReturnedCard(setupIntentClientSecret);
     } else if (setupIntentClientSecret) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from Stripe redirect params
       setSetupSecret(setupIntentClientSecret);
     }
-  }, [navigate, canManage, takeInAddedCard]);
+  }, [navigate, canManage]);
 
   async function handleAddPaymentMethod() {
     // `isAdding` only disables the button after React re-renders, so a second
@@ -277,9 +343,9 @@ export function BillingPaymentMethods({
             clientSecret={setupSecret}
             intent="setup"
             onCancel={() => setSetupSecret(null)}
-            onComplete={() => {
+            onComplete={(cardId) => {
               setSetupSecret(null);
-              void takeInAddedCard();
+              void takeInAddedCard(cardId);
             }}
           />
         </SectionErrorBoundary>
@@ -295,7 +361,8 @@ export function BillingPaymentMethods({
                     actions={
                       canManage
                         ? {
-                            busy: isMakingDefault || removeCard.isPending,
+                            busy:
+                              isMakingDefault || isTakingInCard || removeCard.isPending,
                             onMakeDefault: () => void makeDefault(method),
                             onRemove: () => setRemoving(method),
                           }

@@ -3,10 +3,19 @@ import { describe, expect, it } from 'vitest';
 import {
   omitStripeReturnParams,
   readStripeBillingReturnParams,
+  stripeBillingReturnUrl,
   stripeReturnCleanupNavigation,
 } from './stripe-return.ts';
 
 describe('stripe-return', () => {
+  it('never tells Stripe what was searched on the page behind Settings', () => {
+    window.history.replaceState(null, '', '/organization/acme/patients?q=Farida%20Khan');
+    expect(stripeBillingReturnUrl()).toBe(
+      `${window.location.origin}/organization/acme/patients#settings/account/billing`,
+    );
+    window.history.replaceState(null, '', '/');
+  });
+
   it('reads Stripe return params from a search string', () => {
     const params = readStripeBillingReturnParams(
       '?payment_intent_client_secret=pi_secret&redirect_status=succeeded',

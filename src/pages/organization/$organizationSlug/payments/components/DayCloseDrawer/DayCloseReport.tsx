@@ -97,7 +97,12 @@ function useLogText(view: DayCloseView) {
 function LogAvatar({ row }: { row: DayLogRow }) {
   if (!row.person) return <span aria-hidden="true" className="size-5.5 flex-none" />;
   return (
-    <PersonAvatar initials={row.person.initials} tone={row.person.tone} size="chip" />
+    <PersonAvatar
+      initials={row.person.initials}
+      tone={row.person.tone}
+      src={row.person.avatarUrl}
+      size="chip"
+    />
   );
 }
 

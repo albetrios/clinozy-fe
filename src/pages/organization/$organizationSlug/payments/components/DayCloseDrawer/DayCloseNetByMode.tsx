@@ -43,6 +43,7 @@ function StaffChip({ total, testId }: { total: StaffTotal; testId: string }) {
         <PersonAvatar
           initials={total.person.initials}
           tone={total.person.tone}
+          src={total.person.avatarUrl}
           size="line"
         />
       ) : (

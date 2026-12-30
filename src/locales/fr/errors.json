@@ -11,6 +11,7 @@
     "pageMessage": "Une erreur s'est produite lors du rendu de cette page.",
     "tryAgain": "Réessayer",
     "goHome": "Retour à l'accueil",
+    "organizationLost": "Vous n'avez plus accès à {{name}}",
     "refresh": "Actualiser la page",
     "forbidden": "Votre accès dans cette clinique n’inclut pas cette page. Si vous en avez besoin, demandez à un administrateur de la clinique de mettre à jour votre rôle.",
     "forbiddenTitle": "Cette page n’est pas accessible à votre rôle",
@@ -41,7 +42,10 @@
     "dismiss": "Fermer la notification",
     "undo": "Annuler",
     "undone": "Action annulée",
-    "processing": "Traitement…"
+    "processing": "Traitement…",
+    "removalFinished": "La suppression lancée plus tôt a bien été effectuée.",
+    "removalMissed": "Une suppression lancée plus tôt n’a pas abouti. Vérifiez les utilisateurs et les rôles.",
+    "removalNoteLost": "La note a été perdue : la page s’est fermée avant l’envoi de la suppression."
   },
   "api": {
     "fallback": "Une erreur s'est produite. Veuillez réessayer.",
@@ -79,6 +83,8 @@
       "noOpenInvoice": "Aucune facture impayée à régler.",
       "defaultCardInUse": "Votre abonnement est débité sur cette carte. Définissez d'abord une autre carte par défaut, puis retirez celle-ci.",
       "transitionNotAllowed": "Le statut de l’élément a changé entre-temps, ce n’est donc plus possible. Son état actuel est maintenant affiché.",
+      "subscriptionPaymentReceived": "Le paiement de cette offre a abouti : elle n’a donc été ni modifiée ni abandonnée.",
+      "billingCycleFixed": "Une offre payée garde son cycle de facturation. Choisissez une offre sur votre cycle actuel.",
       "accountNotActive": "Ce compte n’est pas actif. Adressez-vous au propriétaire ou à un administrateur de votre clinique.",
       "loginMethodTurnedOff": "Ce mode de connexion est désactivé pour votre compte. Utilisez-en un autre.",
       "safetyCheckNotPassed": "La vérification de sécurité a échoué. Appuyez de nouveau sur le bouton."
@@ -195,7 +201,6 @@
       "subscription": {
         "changePlanFailed": "Impossible de changer de forfait",
         "changePlanSuccess": "Passage au forfait {{plan}}",
-        "paymentSetupFailed": "Forfait modifié, mais l'étape de paiement n'a pas pu démarrer. Rouvre la facturation pour la terminer.",
         "cancelSuccess": "L'abonnement prendra fin à la fin de la période",
         "resumeSuccess": "Abonnement repris"
       },

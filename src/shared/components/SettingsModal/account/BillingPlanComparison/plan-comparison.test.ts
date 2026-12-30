@@ -364,19 +364,37 @@ describe('planCardAction', () => {
 
   it('marks the plan in force as current, for anyone', () => {
     expect(
-      planCardAction({ plan: GROWTH, current: GROWTH, subscription, canManage: false }),
+      planCardAction({
+        plan: GROWTH,
+        current: GROWTH,
+        subscription,
+        canManage: false,
+        billingCycle: 'monthly',
+      }),
     ).toEqual({ kind: 'current' });
   });
 
   it('offers nothing else to a member who may not manage billing', () => {
     expect(
-      planCardAction({ plan: PRO, current: GROWTH, subscription, canManage: false }),
+      planCardAction({
+        plan: PRO,
+        current: GROWTH,
+        subscription,
+        canManage: false,
+        billingCycle: 'monthly',
+      }),
     ).toEqual({ kind: 'none' });
   });
 
   it('upgrades to a dearer plan and switches to a cheaper one', () => {
     const at = (plan: BillingPlan) =>
-      planCardAction({ plan, current: GROWTH, subscription, canManage: true });
+      planCardAction({
+        plan,
+        current: GROWTH,
+        subscription,
+        canManage: true,
+        billingCycle: 'monthly',
+      });
     expect(at(PRO)).toEqual({ kind: 'upgrade' });
     expect(at(STARTER)).toEqual({ kind: 'switch' });
     expect(at(FREE)).toEqual({ kind: 'switch' });
@@ -389,6 +407,7 @@ describe('planCardAction', () => {
         current: GROWTH,
         subscription: { ...subscription, cancelAtPeriodEnd: true },
         canManage: true,
+        billingCycle: 'monthly',
       }),
     ).toEqual({ kind: 'freeFrom', date: subscription.currentPeriodEnd });
   });
@@ -400,6 +419,7 @@ describe('planCardAction', () => {
         current: FREE,
         subscription: null,
         canManage: true,
+        billingCycle: 'monthly',
       }),
     ).toEqual({ kind: 'upgrade' });
     expect(
@@ -408,12 +428,58 @@ describe('planCardAction', () => {
         current: null,
         subscription: null,
         canManage: true,
+        billingCycle: 'monthly',
       }),
     ).toEqual({ kind: 'choose' });
   });
 });
 
+describe('planCardAction, for a plan not paid yet', () => {
+  const YEARLY = plan({ id: 'pln_yearly', priceMonthly: 5000, priceYearly: 50_000 });
+  const subscription = subscriptionFixture({
+    planId: YEARLY.id,
+    status: 'incomplete',
+    billingCycle: 'yearly',
+  });
+  const act = (
+    target: BillingPlan,
+    billingCycle: 'monthly' | 'yearly',
+    canManage = true,
+  ) =>
+    planCardAction({
+      plan: target,
+      current: YEARLY,
+      subscription,
+      canManage,
+      billingCycle,
+    });
+
+  it('marks it as chosen on its own cycle, and offers the other one', () => {
+    expect(act(YEARLY, 'yearly')).toEqual({ kind: 'chosen' });
+    expect(act(YEARLY, 'monthly')).toEqual({ kind: 'cycle', cycle: 'monthly' });
+    expect(act(YEARLY, 'monthly', false)).toEqual({ kind: 'chosen' });
+  });
+
+  it('offers Free at once, never "from <date>"', () => {
+    expect(
+      planCardAction({
+        plan: FREE,
+        current: YEARLY,
+        subscription: { ...subscription, cancelAtPeriodEnd: true },
+        canManage: true,
+        billingCycle: 'yearly',
+      }),
+    ).toEqual({ kind: 'switch' });
+  });
+});
+
 describe('planChangeKind', () => {
+  it('replaces or drops a plan that was never paid', () => {
+    const subscription = subscriptionFixture({ status: 'incomplete' });
+    expect(planChangeKind({ target: PRO, subscription })).toBe('replaceUnpaid');
+    expect(planChangeKind({ target: FREE, subscription })).toBe('dropUnpaid');
+  });
+
   it('is a first plan without a subscription, the end of the paid plan to Free, else a change', () => {
     expect(planChangeKind({ target: STARTER, subscription: null })).toBe('first');
     expect(planChangeKind({ target: FREE, subscription: subscriptionFixture() })).toBe(
@@ -428,6 +494,14 @@ describe('planChangeKind', () => {
 describe('subscriptionNoticeKind', () => {
   it('has nothing to say on Free', () => {
     expect(subscriptionNoticeKind(null)).toBeNull();
+  });
+
+  it('never says that a plan nobody paid ends on a date', () => {
+    expect(
+      subscriptionNoticeKind(
+        subscriptionFixture({ cancelAtPeriodEnd: true, status: 'incomplete' }),
+      ),
+    ).toBe('incomplete');
   });
 
   it('says a plan set to end ends, whatever else its state', () => {

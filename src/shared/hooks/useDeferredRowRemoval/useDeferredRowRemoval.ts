@@ -6,14 +6,16 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
-import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
-import i18n from '@/lib/i18n/i18n.ts';
 import { reportError } from '@/shared/errors/errorHandler.ts';
-import { notify } from '@/shared/notify/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+
 import {
-  type DeferredCommit,
-  notifyDeferredCommit,
-} from '@/shared/notify/notify-deferred.ts';
+  holdRemovalBehindUndo,
+  makeWayForRemoval,
+  type RemovalSchedule,
+  sendPendingRemoval,
+} from './pending-removals.ts';
+import type { RemovalTarget } from './removal-request.ts';
 
 /** Minimal structural shape of one accumulated cursor-list page. */
 type ListPage<TRow> = { rows: TRow[] };
@@ -143,20 +145,21 @@ function withRow<TRow extends { id: string }>(
   };
 }
 
-export interface DeferredRowRemovalInput {
-  /** Row id — used to filter the cached lists and to key the toast. */
+/** A row that can be removed, with clinozy-be's times on it where the list has them. */
+interface RemovableRow {
   id: string;
-  /** Undoable toast copy, e.g. "Removing Sam…". */
-  pendingMessage: string;
-  /** Closing toast once the write lands, e.g. "Member removed". */
-  committedMessage?: string;
-  /** Toast id; must be unique per row so two removals never fight. */
-  toastId: string;
-  /** The write itself. Return the promise so a failure can roll the row back. */
-  commit: () => Promise<unknown>;
-  /** The undo window (default 5s); the clinic rooms' Undo toasts run 10s (D32). */
-  delayMs?: number;
+  updatedAt?: string;
+  joinedAt?: string;
 }
+
+/** One confirmed removal: what goes ({@link RemovalTarget}) and what the toast says. */
+export interface DeferredRowRemovalInput
+  extends
+    Omit<RemovalTarget, 'seen'>,
+    Pick<
+      RemovalSchedule,
+      'pendingMessage' | 'committedMessage' | 'toastId' | 'delayMs' | 'afterRemoved'
+    > {}
 
 /**
  * Schedule a destructive row removal behind the shared undo toast — with the row
@@ -164,94 +167,56 @@ export interface DeferredRowRemovalInput {
  *
  * Four things this owns that the raw helper cannot (SET-7):
  *
- * 1. **The row leaves at schedule time, not at commit time.** The mutation's own
- *    `optimisticInfinite` patch runs in `onMutate`, which is five seconds away —
- *    so the toast said "Removing Sam…" while Sam sat in the table, untouched.
- *    The cached pages are patched here, and where the row sat is recorded so
- *    undo can put it back (point 4).
- * 2. **Undo and commit-failure both restore the row.** The mutation's own
- *    rollback snapshots at COMMIT time, when the row is already gone, so it
- *    cannot put it back; what is recorded here is the only thing that can.
- * 3. **Unmount cancels instead of leaking a timer.** Closing Settings inside the
- *    undo window used to leave a `setTimeout` pointed at a torn-down panel; it
- *    fired five seconds later and deleted the row from nowhere, with the undo
- *    affordance already gone. Committing at unmount instead is not the answer
- *    either — though NOT because the request would be stuck in the browser,
- *    which is what this comment used to claim. Under TanStack Query v5 the
- *    write does go out: the `Mutation` lives on the MutationCache, its
- *    `execute()` runs the `mutationFn` without ever consulting its observer
- *    list, and the mutation-level `onMutate`/`onSuccess`/`onError`/`onSettled`
- *    run with it. Unmounting only detaches the observer
- *    (`MutationObserver.onUnsubscribe` → `removeObserver`, which just schedules
- *    GC). What it DOES silently drop are the per-call callbacks handed to
- *    `mutate(vars, { onError })` — `MutationObserver` gates those behind
- *    `hasListeners()`. So committing here would fire a destructive write with
- *    its failure path muted and no undo left to press. The pending removal is
- *    CANCELLED instead — the row comes back and the user is told, rather than a
- *    confirmed delete silently happening (or silently not happening) after the
- *    surface is gone. A change of list — the member switched clinic while the page stayed
- *    mounted — cancels too: the write would go out with the next clinic's token, and "leave
- *    this clinic" would leave the wrong one.
+ * 1. **The row leaves at schedule time, not at commit time.** The write is five or ten
+ *    seconds away; patched only then, the toast said "Removing Sam…" while Sam sat in the
+ *    table, untouched. The cached pages are patched here, and where the row sat is recorded
+ *    so undo can put it back (point 4).
+ * 2. **Undo and a refusal both restore the row**, from what is recorded here.
+ * 3. **Unmount sends it; it never cancels.** The person confirmed the removal, so leaving the
+ *    screen inside the undo window — another tab of the room, another room, Settings closed —
+ *    ends the window, not the removal. It used to be cancelled ("Action cancelled"), and a
+ *    person let go kept their access (bug 31). The removal lives in `pending-removals.ts`, not
+ *    in this component, so its answer is still told and a refusal still puts the row back. A
+ *    change of list — another clinic while the page stayed mounted — sends as well, and only
+ *    ever under the token of the clinic it was confirmed in.
  * 4. **Undo is keyed per row, not per cache.** Removals overlap, so each
  *    schedule records only where ITS row sat and restores only that row. A
  *    whole-cache snapshot cannot: B's is captured while A is already out, so
  *    replaying it re-applies a list in which A is missing, and A stays missing
- *    until the list refetches. Per-row restores commute — any undo order, and
- *    the unmount loop's order, leave every restored row in place.
+ *    until the list refetches. Per-row restores commute — any undo order leaves
+ *    every restored row in place.
  *
  * @param queryKey Prefix matching every cached variant of the list (params are
  *   part of the key, so a single removal must patch them all).
  */
-export function useDeferredRowRemoval<TRow extends { id: string }>(queryKey: QueryKey) {
+export function useDeferredRowRemoval<TRow extends RemovableRow>(queryKey: QueryKey) {
   const queryClient = useQueryClient();
-  /** Scheduled commits that have not settled yet, keyed by row id. */
-  const pending = useRef(new Map<string, DeferredCommit>());
-  const cancelPending = useCallback(() => {
-    // Iteration order is irrelevant: each handle restores only its own row,
-    // so cancelling overlapping removals in any order leaves them all back.
-    for (const [rowId, commit] of pending.current) {
-      // Only claim "undone" when this call really did cancel. `cancel()` is
-      // inert once the commit is under way, and this toast carries a
-      // different id from the commit's — so an unguarded call could sit
-      // "Undone" beside that very write's confirmation.
-      if (!commit.cancel()) continue;
-      // Say so. A destructive action the user confirmed and then did not get
-      // is exactly the thing that must never happen quietly.
-      notify.info(i18n.t(ERRORS_KEYS.toast.undone, { ns: ERRORS_NS }), {
-        id: `deferred-cancelled-${rowId}`,
-      });
-    }
-    pending.current.clear();
+  /** The rows this screen scheduled; sending one already answered or undone does nothing. */
+  const scheduled = useRef(new Set<string>());
+  const sendScheduled = useCallback(() => {
+    for (const rowId of scheduled.current) sendPendingRemoval(rowId);
+    scheduled.current.clear();
   }, []);
 
   // Point 3: the owner goes away, or the list becomes another one.
-  useEffect(() => cancelPending, [cancelPending]);
+  useEffect(() => sendScheduled, [sendScheduled]);
   const listHash = hashKey(queryKey);
   const scheduledIn = useRef(listHash);
   useEffect(() => {
     if (scheduledIn.current === listHash) return;
     scheduledIn.current = listHash;
-    cancelPending();
-  }, [cancelPending, listHash]);
+    sendScheduled();
+  }, [sendScheduled, listHash]);
 
   return useCallback(
-    (input: DeferredRowRemovalInput) => {
+    ({ id, kind, reason, note, ...messages }: DeferredRowRemovalInput) => {
       /*
-       * RACE A — a second schedule for the SAME row must not leave two timers.
-       *
-       * `pending` is keyed by row id, so a duplicate schedule used to overwrite
-       * the entry while the FIRST commit's timer kept running: two DELETEs for
-       * one row. Worse, the first handle's `settle()` deletes whatever sits at
-       * that key, so it removed the SECOND schedule's entry and left that timer
-       * uncancellable at unmount.
-       *
-       * A double-click on Remove reaches this, so "callers must pass unique
-       * ids" is not a defence for a hook that owns destructive writes. The
-       * latest gesture wins: cancel the live one (restoring the row) before
-       * scheduling its replacement, so exactly one timer is ever armed and the
-       * user gets a full undo window from the click they actually made.
+       * RACE A — a second schedule for the SAME row must not leave two timers, so two DELETEs.
+       * A double-click on Remove reaches this. The latest gesture wins: the live one is undone
+       * (restoring the row) before its replacement is scheduled, and the user gets a full undo
+       * window from the click they actually made. Once the first is on its way, it stands.
        */
-      pending.current.get(input.id)?.cancel();
+      if (!makeWayForRemoval(id)) return;
 
       /*
        * RACE B — patch the cache only once nothing can overwrite it.
@@ -270,38 +235,34 @@ export function useDeferredRowRemoval<TRow extends { id: string }>(queryKey: Que
 
       const sites = sitesOf<TRow>(
         queryClient.getQueriesData<ListCache<TRow>>({ queryKey }),
-        input.id,
+        id,
       );
       queryClient.setQueriesData<ListCache<TRow>>({ queryKey }, (old) =>
-        withoutRow(old, input.id),
+        withoutRow(old, id),
       );
 
-      const restore = () => {
-        for (const site of sites)
-          queryClient.setQueryData<ListCache<TRow>>(site.key, (old) =>
-            withRow(old, site),
-          );
-      };
-      const settle = () => pending.current.delete(input.id);
-
-      const handle = notifyDeferredCommit({
-        pendingMessage: input.pendingMessage,
-        committedMessage: input.committedMessage,
-        toastId: input.toastId,
-        ...(input.delayMs === undefined ? {} : { delayMs: input.delayMs }),
-        onCommit: async () => {
-          settle();
-          await input.commit();
+      const row = sites[0]?.row;
+      const seen = row?.updatedAt
+        ? { updatedAt: row.updatedAt, joinedAt: row.joinedAt ?? '' }
+        : undefined;
+      scheduled.current.add(id);
+      holdRemovalBehindUndo(queryClient, {
+        ...messages,
+        target: { id, kind, reason, note, seen },
+        organizationId: useOrganizationStore.getState().organizationId,
+        restore: () => {
+          for (const site of sites)
+            queryClient.setQueryData<ListCache<TRow>>(site.key, (old) =>
+              withRow(old, site),
+            );
         },
-        onCancel: () => {
-          settle();
-          restore();
-        },
-        onCommitError: () => {
-          restore();
+        refresh: ({ readAgain }) => {
+          void queryClient.invalidateQueries({
+            queryKey,
+            refetchType: readAgain ? 'active' : 'none',
+          });
         },
       });
-      pending.current.set(input.id, handle);
     },
     [queryClient, queryKey],
   );

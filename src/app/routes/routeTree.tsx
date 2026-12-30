@@ -704,6 +704,8 @@ const indexRoute = createRoute({
     throw redirect(await resolveRootRedirect());
   },
   component: () => null,
+  // Leaving a lost clinic asks the server: with no answer, "Try again" asks once more.
+  errorComponent: RouteErrorBoundary,
 });
 
 // ── Organization picker (/organization) ──

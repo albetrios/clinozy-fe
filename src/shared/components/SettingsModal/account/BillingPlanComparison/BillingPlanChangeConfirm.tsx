@@ -24,6 +24,7 @@ import {
   planChangeKind,
   planDifference,
   type PlanHighlight,
+  planInForce,
   planPrice,
   seatsOverLimit,
   wholeAmountOptions,
@@ -72,11 +73,14 @@ function PlanChip({
 /** "Now › New": the two plans side by side, the one moved to drawn with the ink edge. */
 function PlanChangeRoute({
   current,
+  currentLabel,
   target,
   sorted,
   ...props
 }: {
   current: BillingPlan | null;
+  /** "Now" — or "Not paid yet" for a plan the workspace never got. */
+  currentLabel: string;
   target: BillingPlan;
   sorted: readonly BillingPlan[];
 }) {
@@ -92,7 +96,7 @@ function PlanChangeRoute({
     // The confirm's description slot hands this its id (`aria-describedby`).
     <div {...props} className="flex items-stretch gap-2" data-testid="plan-change-route">
       <PlanChip
-        label={t(CONFIRM_KEYS.now)}
+        label={currentLabel}
         plan={current}
         rank={rankOf(current)}
         emphasis={false}
@@ -340,7 +344,8 @@ export interface BillingPlanChangeConfirmProps {
 /**
  * The plan-change confirm — what claude.com, Paddle, Slack and GitHub show before a plan moves:
  * from → to, the price and the seats before and after, what you get or what you lose, and when it
- * takes effect (now, prorated; or at the end of the period for Free), with the members a smaller
+ * takes effect (now, prorated; at the end of the period for Free; or, for a plan never paid, at
+ * once and with nothing about a period or a next invoice), with the members a smaller
  * plan cannot seat. The app's own confirm frame: a panel at the inline end, a sheet on a phone;
  * "Keep" takes focus, and every exit holds while the move runs.
  */
@@ -362,10 +367,24 @@ export function BillingPlanChangeConfirm({
   if (!target) return null;
 
   const kind = planChangeKind({ target, subscription });
+  const unpaid = kind === 'replaceUnpaid' || kind === 'dropUnpaid';
+  // The unpaid plan chosen once more: the same choice, only its payment starts afresh.
+  const again =
+    unpaid && target.id === current?.id && billingCycle === subscription?.billingCycle;
+  // A plan never paid gave nothing: what the move changes is counted from the plan in force.
+  const inForce = planInForce({ sorted, current, subscription });
   const upgrade = planDifference({ from: current, to: target }).direction === 'upgrade';
-  const title = planChangeTitle({ target, current, upgrade, tPlan: t, tSettings });
+  const title = planChangeTitle({
+    target,
+    current,
+    upgrade,
+    again,
+    billingCycle,
+    tPlan: t,
+    tSettings,
+  });
   const when = planChangeWhen({
-    kind,
+    kind: again ? 'first' : kind,
     currentName: current?.name ?? '',
     endDate: subscription ? formatDate(subscription.currentPeriodEnd, PLAN_DATE) : '',
     billedThroughProvider: Boolean(subscription?.provider),
@@ -381,13 +400,21 @@ export function BillingPlanChangeConfirm({
       title={title}
       testId="plan-change-confirm"
       initialFocusRef={keepRef}
-      description={<PlanChangeRoute current={current} target={target} sorted={sorted} />}
+      description={
+        <PlanChangeRoute
+          current={current}
+          currentLabel={t(unpaid ? CONFIRM_KEYS.notPaidYet : CONFIRM_KEYS.now)}
+          target={target}
+          sorted={sorted}
+        />
+      }
       footer={(layout) =>
         planChangeFooter(layout, {
           keepRef,
-          keepLabel: current
-            ? t(CONFIRM_KEYS.keep, { name: current.name })
-            : t(CONFIRM_KEYS.notNow),
+          keepLabel:
+            current && !again
+              ? t(CONFIRM_KEYS.keep, { name: current.name })
+              : t(CONFIRM_KEYS.notNow),
           acceptLabel: title,
           busy,
           onConfirm,
@@ -397,13 +424,19 @@ export function BillingPlanChangeConfirm({
     >
       <div className="flex flex-col gap-5 px-(--drawer-pad-x) py-4">
         <PlanChangeSummary
-          current={current}
+          current={kind === 'dropUnpaid' ? null : inForce}
           target={target}
           billingCycle={billingCycle}
         />
         {/* Next to the seat numbers: the members a smaller plan cannot seat. */}
         <SeatWarning subscription={subscription} target={target} />
-        <PlanChangeLines current={current} target={target} upgrade={upgrade} />
+        {kind === 'dropUnpaid' ? null : (
+          <PlanChangeLines
+            current={inForce}
+            target={target}
+            upgrade={unpaid || upgrade}
+          />
+        )}
         <section className="flex flex-col gap-1">
           <h3 className="text-muted-foreground-strong text-xs font-medium">
             {t(CONFIRM_KEYS.when)}

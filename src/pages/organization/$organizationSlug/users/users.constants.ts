@@ -153,7 +153,9 @@ export const USERS_KEYS = {
   /** The reason confirm over a Team row or the user drawer (`users.md:238–252`). */
   deleteUser: {
     title: 'deleteUser.title',
-    /** "Dr. Reenal Chaniyara removed", with Undo. */
+    /** "Removing Dr. Reenal Chaniyara…", with Undo — until clinozy-be has answered. */
+    pending: 'deleteUser.pending',
+    /** "Dr. Reenal Chaniyara removed" — only then. */
     removed: 'deleteUser.removed',
   },
   /** Leave clinic — `{{clinic}}` is the organisation's name, else `clinicFallback`. */

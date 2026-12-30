@@ -33,7 +33,7 @@ import {
 import { useAccessResolved, useCan } from '@/shared/hooks/useCan/index.ts';
 import { useDebouncedSearch } from '@/shared/hooks/useDebouncedValue/index.ts';
 import { useDeferredRowRemoval } from '@/shared/hooks/useDeferredRowRemoval/index.ts';
-import { useDeleteRole, useRoles } from '@/shared/hooks/useRoles/index.ts';
+import { useRoles } from '@/shared/hooks/useRoles/index.ts';
 import { MoreHorizontal, Plus, ShieldCheck } from '@/shared/icons/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -258,12 +258,9 @@ function RolesManager() {
   // See the members panel: a `false` before the guard chain answers is "not yet",
   // not "not allowed" (SET-23).
   const accessResolved = useAccessResolved();
-  // See the members panel: the undo toast owns the message sequence, so the
-  // mutation must not confirm the same deletion a second time (SET-7).
-  const deleteRole = useDeleteRole({ suppressSuccessToast: true });
   const organizationId = useOrganizationStore((s) => s.organizationId);
-  // Row leaves at schedule time; undo, a failed write, and an unmount inside
-  // the window all put it back. See the members panel for the full rationale.
+  // Row leaves at schedule time; undo and a refused write put it back, and closing
+  // Settings inside the window sends the delete at once. See the members panel.
   const scheduleDeletion = useDeferredRowRemoval<RoleSummary>(
     orgQueryKeys.roles(organizationId),
   );
@@ -322,16 +319,14 @@ function RolesManager() {
           setToDelete(null);
           scheduleDeletion({
             id: role.id,
+            kind: 'role',
+            // Settings asks no reason: a deleted role is "not needed" (research Q-U-D).
+            reason: 'not_needed',
             pendingMessage: t(panels.deletePending, { name: role.name }),
             committedMessage: i18n.t(ERRORS_KEYS.frontend.hooks.roles.deleteSuccess, {
               ns: ERRORS_NS,
             }),
             toastId: `delete-role-${role.id}`,
-            // `mutateAsync`, never `mutate` — see the members panel: `mutate`
-            // returns void, so nothing was awaited and nothing could reject.
-            // Settings asks no reason: a deleted role is "not needed" (research Q-U-D).
-            commit: () =>
-              deleteRole.mutateAsync({ roleId: role.id, reason: 'not_needed' }),
           });
         }}
       />

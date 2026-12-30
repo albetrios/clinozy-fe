@@ -174,6 +174,7 @@ function OwnerCell({ row, team }: { row: TaskRowRecord; team: TaskRowTeam }) {
       data={{
         name: owner.name,
         initials: owner.initials,
+        avatarUrl: owner.avatarUrl,
         tone: owner.tone,
         // The memberships name a member's roles by id only (research-tasks T11).
         role: '',
@@ -187,7 +188,12 @@ function OwnerCell({ row, team }: { row: TaskRowRecord; team: TaskRowTeam }) {
         data-owner="member"
         className="border-border bg-card text-detail inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full border ps-0.75 pe-2.5 font-medium whitespace-nowrap"
       >
-        <PersonAvatar size="chip" initials={owner.initials} tone={owner.tone} />
+        <PersonAvatar
+          size="chip"
+          initials={owner.initials}
+          tone={owner.tone}
+          src={owner.avatarUrl}
+        />
         <OwnerWords name={name} previous={previous} />
       </span>
     </TeamCard>

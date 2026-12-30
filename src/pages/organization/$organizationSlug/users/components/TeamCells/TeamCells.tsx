@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
-import { isInvitationExpired } from '@/shared/api/organization-contracts.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import { IdPill, PersonChip, TonePill } from '@/shared/components/Cells/index.ts';
 import {
@@ -14,7 +13,7 @@ import {
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
 import { USERS_KEYS, USERS_NS } from '../../users.constants.ts';
-import type { TeamPill } from './team-cells.ts';
+import { TEAM_STATUS_PILLS, type TeamPill, teamStatusOf } from './team-cells.ts';
 
 /** The ID cell: "#12" on the grey pill; nothing for a member without a staff profile. */
 export function TeamIdCell({ label }: { label: string | null }) {
@@ -32,6 +31,7 @@ export function TeamUserCell({ member }: { member: TeamMember }) {
       name={member.name}
       initials={member.initials}
       tone={member.tone}
+      avatarUrl={member.avatarUrl}
       sub={member.phone ? formatAppPhone(member.phone) : undefined}
     />
   );
@@ -84,23 +84,23 @@ export function TeamBranchesCell({ branches }: { branches: readonly TeamPill[] }
 export function TeamStatusCell({ member }: { member: TeamMember }) {
   const { t } = useTranslation(USERS_NS);
   const { formatDate } = useLocaleFormat();
-  if (member.status === 'invited') {
+  const status = teamStatusOf(member);
+  if (status === 'invited' || status === 'expired') {
     const { invitation } = member;
+    const { labelKey, tone } = TEAM_STATUS_PILLS.invited;
     return (
       <span className="flex min-w-0 flex-col gap-0.5">
-        <TonePill tone="butter" dot>
-          {t(USERS_KEYS.status.invited)}
+        <TonePill tone={tone} dot>
+          {t(labelKey)}
         </TonePill>
         {invitation ? (
           <span
             className={cn(
               'text-caption truncate',
-              isInvitationExpired(invitation)
-                ? 'text-destructive'
-                : 'text-muted-foreground',
+              status === 'expired' ? 'text-destructive' : 'text-muted-foreground',
             )}
           >
-            {isInvitationExpired(invitation)
+            {status === 'expired'
               ? t(USERS_KEYS.status.expired)
               : t(USERS_KEYS.status.expires, {
                   date: formatDate(invitation.expiresAt, {
@@ -113,13 +113,10 @@ export function TeamStatusCell({ member }: { member: TeamMember }) {
       </span>
     );
   }
-  return member.status === 'active' ? (
-    <TonePill tone="sage" dot>
-      {t(USERS_KEYS.status.active)}
-    </TonePill>
-  ) : (
-    <TonePill tone="neutral" dot>
-      {t(USERS_KEYS.status.inactive)}
+  const { labelKey, tone } = TEAM_STATUS_PILLS[status];
+  return (
+    <TonePill tone={tone ?? 'neutral'} dot>
+      {t(labelKey)}
     </TonePill>
   );
 }

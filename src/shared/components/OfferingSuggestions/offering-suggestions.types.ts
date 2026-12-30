@@ -26,7 +26,7 @@ export interface SuggestionLine {
   /** Its price is under the lowest price (`is_below_lowest_price`): the red edge — warns, not blocks. */
   belowLowest: boolean;
   /** Who suggested it: the 26px avatar and its tooltip ("Dr. Reenal · 24 Sep · Patient file"). */
-  by: { initials: string; tone: Tone; label: string };
+  by: { initials: string; avatarUrl?: string | null; tone: Tone; label: string };
 }
 
 /** An idea the plan offers to add — the Sparkles rows. */

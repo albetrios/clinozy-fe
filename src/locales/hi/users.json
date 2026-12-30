@@ -140,6 +140,7 @@
   },
   "deleteUser": {
     "title": "इस उपयोगकर्ता को हटाएँ?",
+    "pending": "{{name}} को हटाया जा रहा है…",
     "removed": "{{name}} हटाए गए"
   },
   "leave": {

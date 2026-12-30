@@ -12,6 +12,7 @@ vi.mock('@/core/http/fetch-client.ts', () => ({
 import { HttpError } from '@/shared/errors/HttpError.ts';
 
 import {
+  cancelSubscription,
   changeSubscriptionPlan,
   createPaymentMethodSetup,
   createSubscription,
@@ -159,12 +160,57 @@ describe('billing-api', () => {
     expect(postMock).toHaveBeenCalledWith(
       `/api/v1/billing/subscriptions/${SUB_ID}/change-plan`,
       { plan_id: PLN_PRO },
+      undefined,
     );
     expect(sub.planId).toBe(PLN_PRO);
   });
 
-  it('reads payment setup client_secret', async () => {
+  it('sends the picked cycle for a plan not paid yet, and reads the new subscription', async () => {
+    const next = 'sub_new0000000000000000ab';
+    postMock.mockResolvedValue({ data: { ...SUB_WIRE, id: next } });
+    const sub = await changeSubscriptionPlan({
+      subscriptionId: SUB_ID,
+      planId: PLN_PRO,
+      billingCycle: 'yearly',
+      onlyIfUnpaid: true,
+    });
+    expect(postMock.mock.calls[0]?.[1]).toEqual({
+      plan_id: PLN_PRO,
+      billing_cycle: 'yearly',
+      only_if_unpaid: true,
+    });
+    expect(sub.id).toBe(next);
+  });
+
+  it('asks to end only an unpaid plan when told to, and sends no flag otherwise', async () => {
+    postMock.mockResolvedValue({ data: SUB_WIRE });
+    const path = `/api/v1/billing/subscriptions/${SUB_ID}/cancel`;
+    await cancelSubscription(SUB_ID, { onlyIfUnpaid: true });
+    expect(postMock).toHaveBeenLastCalledWith(path, { only_if_unpaid: true }, undefined);
+    await cancelSubscription(SUB_ID);
+    expect(postMock).toHaveBeenLastCalledWith(path, null, undefined);
+  });
+
+  it('reads that the first payment is already in', async () => {
+    getMock.mockResolvedValue({ data: { client_secret: null, payment_received: true } });
+    await expect(getSubscriptionPaymentSetup(SUB_ID)).resolves.toEqual({
+      clientSecret: null,
+      paymentReceived: true,
+    });
+  });
+
+  it('still opens the payment on a server that does not say payment_received yet', async () => {
     getMock.mockResolvedValue({ data: { client_secret: 'pi_secret' } });
+    await expect(getSubscriptionPaymentSetup(SUB_ID)).resolves.toEqual({
+      clientSecret: 'pi_secret',
+      paymentReceived: false,
+    });
+  });
+
+  it('reads payment setup client_secret', async () => {
+    getMock.mockResolvedValue({
+      data: { client_secret: 'pi_secret', payment_received: false },
+    });
     const setup = await getSubscriptionPaymentSetup(SUB_ID);
     expect(getMock).toHaveBeenCalledWith(
       `/api/v1/billing/subscriptions/${SUB_ID}/payment-setup`,
@@ -289,7 +335,8 @@ describe('billing-api', () => {
   it.each([
     [
       { status: 'paid', invoice_id: 'in_1', next_action_url: null },
-      { status: 'paid', nextActionUrl: null, failureMessage: null },
+      // A charge that went through is never a failure for a missing card name.
+      { status: 'paid', nextActionUrl: null, failureMessage: null, card: null },
     ],
     [
       {
@@ -297,8 +344,14 @@ describe('billing-api', () => {
         invoice_id: 'in_1',
         next_action_url: null,
         failure_message: 'No',
+        card: { brand: 'visa', last4: '0341' },
       },
-      { status: 'failed', nextActionUrl: null, failureMessage: 'No' },
+      {
+        status: 'failed',
+        nextActionUrl: null,
+        failureMessage: 'No',
+        card: { brand: 'visa', last4: '0341' },
+      },
     ],
   ])('retries an overdue payment and reads how it went (%o)', async (wire, expected) => {
     postMock.mockResolvedValue({ data: wire });

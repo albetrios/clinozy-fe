@@ -100,7 +100,11 @@ export function DoctorPicker({
       label: member.name,
       meta: meta?.(member.id),
       tone: member.tone,
-      leading: { kind: 'avatar' as const, initials: member.initials },
+      leading: {
+        kind: 'avatar' as const,
+        initials: member.initials,
+        avatarUrl: member.avatarUrl,
+      },
       keywords: [member.initials],
     })),
   ];
@@ -150,6 +154,7 @@ export function DoctorPicker({
                 size="line"
                 initials={picked.initials}
                 tone={picked.tone}
+                src={picked.avatarUrl}
                 className="-me-1.5"
               />
             </span>

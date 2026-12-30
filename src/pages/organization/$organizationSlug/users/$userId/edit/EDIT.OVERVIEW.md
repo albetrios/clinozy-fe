@@ -13,7 +13,7 @@ Edit is one `PATCH` of what changed (`useUpdateMember`, with the read's `updated
 else's save first is a stale save with Reload): the roles, the status — never the owner's roles or
 status, nor your own status — and the clinic details. The name is read-only: it is the person's own.
 An invited member shows "Invitation expires …" with "Resend invitation" (an expired one too, by the
-membership, `membership:update`); Delete cancels the invitation instead (`useRevokeInvitation`,
+membership, `membership:update`); Delete cancels the invitation instead (`useDeferredRowRemoval`,
 `membership:delete`). Gated like the room; without `membership:update` the drawer is view only.
 
 ## Files

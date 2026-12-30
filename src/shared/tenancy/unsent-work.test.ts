@@ -98,4 +98,13 @@ describe('unsent work', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(settled).toHaveBeenCalledOnce();
   });
+
+  it('has nothing to wait for, not even a turn, when nothing is on its way', async () => {
+    expect(unsentWork.settle?.(5_000)).toBeNull();
+    const sending = Promise.withResolvers<void>();
+    guardUnsentWork(sending.promise);
+    expect(unsentWork.settle?.(5_000)).toBeInstanceOf(Promise);
+    sending.resolve();
+    await sending.promise;
+  });
 });

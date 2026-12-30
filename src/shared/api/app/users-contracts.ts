@@ -39,6 +39,8 @@ export interface TeamMember {
   /** The name the person set on their profile; their email until they set one. */
   name: string;
   initials: string;
+  /** Their photo — a short-lived signed link; their initials show without one. */
+  avatarUrl?: string | null;
   tone: Tone;
   /** Every role the member holds (`rol_…`), the main role first. */
   roleIds: string[];
