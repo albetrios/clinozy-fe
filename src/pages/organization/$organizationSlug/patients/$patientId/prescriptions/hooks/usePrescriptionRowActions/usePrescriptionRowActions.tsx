@@ -26,7 +26,7 @@ const keys = PATIENT_TABLE_KEYS;
 
 /**
  * A prescription row's actions (KICKOFF §6.6 Section tables; H:4753):
- * "Print" (the A4 sheet straight to the printer — the browser's, §6 #26),
+ * "Print" (an approved one's A4 sheet straight to the printer — the browser's, §6 #26; bug 70),
  * "Preview" (`prescriptions/$prescriptionId`), "Copy prescription" (today's
  * copy, a new draft — "Prescription copied"), "Sell medicines" (an approved
  * one: the sale drawer with the Rx, keeping the section behind it), and on a
@@ -72,23 +72,24 @@ export function usePrescriptionRowActions({
 
   return (prescription) => {
     const draft = prescription.status === 'draft';
-    const actions: DataTableRowAction[] = [
-      {
+    const actions: DataTableRowAction[] = [];
+    if (!draft) {
+      actions.push({
         id: 'print',
         label: t(keys.actions.print),
         icon: Printer,
         onSelect: () => void print(prescription),
-      },
-      {
-        id: 'preview',
-        label: t(keys.actions.preview),
-        icon: Eye,
-        onSelect: () =>
-          void navigate(
-            organizationPrescription(organizationSlug, patientId, prescription.id),
-          ),
-      },
-    ];
+      });
+    }
+    actions.push({
+      id: 'preview',
+      label: t(keys.actions.preview),
+      icon: Eye,
+      onSelect: () =>
+        void navigate(
+          organizationPrescription(organizationSlug, patientId, prescription.id),
+        ),
+    });
     if (writes) {
       actions.push({
         id: 'copy',

@@ -292,7 +292,9 @@
     "medicines_other": "{{count}} 种药",
     "quickFill": {
       "print": "打印处方",
-      "repeat": "重复上次处方 {{number}}"
+      "repeat": "重复上次处方 {{number}}",
+      "adviceAdded": "已添加备注",
+      "nothingNew": "没有新药物可添加，这些药物已在本处方中"
     },
     "steps": {
       "prescription": "处方",
@@ -429,6 +431,10 @@
       "approved": "已批准"
     },
     "approvedNote": "已批准 · 已批准的处方无法更改",
+    "limit": {
+      "full": "一张处方最多可开 {{max}} 种药。",
+      "notAdded_other": "一张处方最多可开 {{max}} 种药。有 {{count}} 种未添加。"
+    },
     "pad": {
       "toggle": "便签",
       "toggleHint": "一次写入或粘贴多种药物",

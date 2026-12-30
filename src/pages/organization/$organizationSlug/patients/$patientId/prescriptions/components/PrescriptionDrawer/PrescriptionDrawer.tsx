@@ -26,10 +26,7 @@ import {
   type DrawerBadge,
   RecordDrawer,
 } from '@/shared/components/RecordDrawer/index.ts';
-import {
-  resetFormInPlace,
-  useEditingRecord,
-} from '@/shared/hooks/useEditingRecord/index.ts';
+import { useEditingRecord } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
@@ -215,11 +212,11 @@ export interface PrescriptionDrawerProps {
 }
 
 /**
- * The Quick fill chips (H:4810): Print (an edit — kept on an approved one), Repeat last Rx
- * (new), and the member's own kits, each copying its lines into the form.
+ * The Quick fill chips (H:4810): Print (an approved one, bug 70), Repeat last Rx
+ * (new), and the member's own kits — each adds what the form does not hold yet (`RxComposer.fill`).
  */
 function quickFillItems({
-  form,
+  fill,
   prescription,
   last,
   kits,
@@ -227,7 +224,7 @@ function quickFillItems({
   dayWords,
   t,
 }: {
-  form: UseFormReturn<RxFormValues>;
+  fill: RxComposer['fill'];
   prescription: PrescriptionRecord | null;
   last: PrescriptionRecord | undefined;
   kits: readonly PrescriptionKit[];
@@ -238,14 +235,8 @@ function quickFillItems({
 }): QuickFillItem[] {
   const linesOf = (lines: readonly PrescriptionItem[]) =>
     lines.map((item) => rxFormLineOf(item, dayWords));
-  const fill = (values: Partial<RxFormValues>) =>
-    resetFormInPlace(
-      form,
-      { ...form.getValues(), ...values },
-      { keepDefaultValues: true, keepErrors: true },
-    );
   const items: QuickFillItem[] = [];
-  if (prescription) {
+  if (prescription?.status === 'approved') {
     items.push({
       id: 'print',
       label: t(K.quickFill.print),
@@ -253,12 +244,12 @@ function quickFillItems({
       keepWhenReadOnly: true,
       onSelect: print,
     });
-  } else if (last) {
+  } else if (!prescription && last) {
     items.push({
       id: 'repeat',
       label: t(K.quickFill.repeat, { number: displayId.prescription(last.seq) }),
       tone: 'sky',
-      onSelect: () => fill({ items: linesOf(last.items), advice: last.advice ?? '' }),
+      onSelect: () => fill({ lines: linesOf(last.items), advice: last.advice }),
     });
   }
   kits.forEach((kit, index) => {
@@ -266,7 +257,7 @@ function quickFillItems({
       id: `kit-${kit.id}`,
       label: kit.name,
       tone: RX_KIT_TONES[index % RX_KIT_TONES.length],
-      onSelect: () => fill({ items: linesOf(kit.items) }),
+      onSelect: () => fill({ lines: linesOf(kit.items) }),
     });
   });
   return items;
@@ -391,7 +382,7 @@ function useRxDrawerSave({
  * `patient-file.md:105–121, 349–358`): 1040px, "New prescription" / "Edit
  * prescription" + "#500", "Dharti Galani · #3508", the medicine count (sage),
  * the status (Draft · Approved) and the doctor; Quick fill "Print prescription"
- * (edit) · "Repeat last Rx #500" (new) · the member's kits; three steps. An
+ * (approved) · "Repeat last Rx #500" (new) · the member's kits; three steps. An
  * approver's save is "Save & approve" (Q19), anyone else's writes a draft — no
  * medicine: "Add a medicine" — and "Save & sell" approves and hands the
  * prescription to a new medical sale (`?prescription=`, PRD Flow 2: a sale fills
@@ -489,7 +480,7 @@ export function PrescriptionDrawer({
         badges={header.badges}
         band={composer.band}
         quickFill={quickFillItems({
-          form,
+          fill: composer.fill,
           prescription: record,
           last: history[0],
           kits,

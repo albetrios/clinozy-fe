@@ -55,6 +55,8 @@
     "years_many": "{{count}} anos",
     "years_other": "{{count}} anos",
     "details": "Detalhes da receita",
+    "draft": "RASCUNHO",
+    "draftNote": "Ainda não aprovada por um médico",
     "date": "Data:",
     "number": "Receita nº:",
     "doctor": "Médico:",

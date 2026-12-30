@@ -303,7 +303,9 @@
     "medicines_other": "{{count}} Medikamente",
     "quickFill": {
       "print": "Rezept drucken",
-      "repeat": "Letztes Rezept {{number}} wiederholen"
+      "repeat": "Letztes Rezept {{number}} wiederholen",
+      "adviceAdded": "Notizen hinzugefügt",
+      "nothingNew": "Nichts Neues hinzuzufügen – diese Medikamente stehen schon in diesem Rezept"
     },
     "steps": {
       "prescription": "Rezept",
@@ -443,6 +445,11 @@
       "approved": "Freigegeben"
     },
     "approvedNote": "Freigegeben · ein freigegebenes Rezept kann nicht geändert werden",
+    "limit": {
+      "full": "Ein Rezept fasst höchstens {{max}} Medikamente.",
+      "notAdded_one": "Ein Rezept fasst höchstens {{max}} Medikamente. {{count}} wurde nicht hinzugefügt.",
+      "notAdded_other": "Ein Rezept fasst höchstens {{max}} Medikamente. {{count}} wurden nicht hinzugefügt."
+    },
     "pad": {
       "toggle": "Block",
       "toggleHint": "Mehrere Medikamente auf einmal schreiben oder einfügen",

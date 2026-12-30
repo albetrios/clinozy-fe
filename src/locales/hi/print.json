@@ -54,6 +54,8 @@
     "years_one": "{{count}} वर्ष",
     "years_other": "{{count}} वर्ष",
     "details": "पर्चे का विवरण",
+    "draft": "ड्राफ़्ट",
+    "draftNote": "अभी डॉक्टर ने स्वीकृत नहीं किया",
     "date": "तारीख:",
     "number": "पर्चा #:",
     "doctor": "डॉक्टर:",

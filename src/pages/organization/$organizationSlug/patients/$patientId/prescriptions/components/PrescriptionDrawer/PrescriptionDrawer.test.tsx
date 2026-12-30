@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { PrescriptionPrintProps } from '@/shared/components/PrintTemplate/index.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
@@ -111,6 +113,13 @@ async function openEdit(member: PrescriptionsMember = { role: 'admin' }) {
   return { ...view, user, drawer };
 }
 
+/** The status of the prescription on the sheet `printDocument` was last handed. */
+const printedStatus = () => {
+  const [sheet] = (printMock.mock.lastCall ?? []) as unknown as [
+    ReactElement<PrescriptionPrintProps>?,
+  ];
+  return sheet?.props.prescription.status;
+};
 /** The newest prescription the stand-in server holds. */
 const written = () => rxWorld.prescriptions.at(-1);
 
@@ -249,6 +258,268 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
     );
   });
 
+  describe('Quick fill adds to what is typed (bug 64)', () => {
+    /** The last Rx: Flubolt 400 (also in the kit) and Levocet 5, "Avoid sun". */
+    const LAST = prescriptionRecord({
+      status: 'approved',
+      items: [prescriptionLine(), prescriptionLine({ medicineName: 'Levocet 5' })],
+    });
+    const chip = (drawer: HTMLElement, id: string) =>
+      within(drawer).getByTestId(`rx-drawer-quick-fill-${id}`);
+    const KIT = `kit-${HAIR_FALL.id}`;
+
+    async function typeMedicines(
+      user: ReturnType<typeof userEvent.setup>,
+      ...names: string[]
+    ) {
+      const line = await screen.findByRole('combobox', { name: 'Quick add' });
+      for (const name of names) await user.type(line, `${name} 1-0-1 5d{Enter}`);
+    }
+    /** What a save sends: the medicines and the advice. */
+    async function savedFields(
+      user: ReturnType<typeof userEvent.setup>,
+      drawer: HTMLElement,
+    ) {
+      await user.click(within(drawer).getByTestId('rx-drawer-save'));
+      await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalled());
+      const fields = rxServerApi.createPrescription.mock.lastCall?.[0].fields;
+      return {
+        names: fields?.items.map((item) => item.medicineName),
+        advice: fields?.advice,
+      };
+    }
+    async function typeAdvice(
+      user: ReturnType<typeof userEvent.setup>,
+      drawer: HTMLElement,
+      text: string,
+    ) {
+      await user.click(within(drawer).getByTestId('rx-drawer-step-notes-trigger'));
+      await user.type(within(drawer).getByTestId('rx-drawer-advice'), text);
+    }
+
+    beforeEach(() => {
+      rxWorld.prescriptions = [LAST];
+    });
+
+    it('keeps three typed medicines and the advice, and adds the old ones after them', async () => {
+      const { user, drawer } = await openNew();
+      await typeMedicines(user, 'Fluconazole', 'Doxy', 'Isotretinoin');
+      await typeAdvice(user, drawer, 'No pregnancy');
+      notifyMock.success.mockClear();
+      await user.click(chip(drawer, 'repeat'));
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith('2 medicines added');
+      expect(within(drawer).getByTestId('rx-drawer-advice')).toHaveValue('No pregnancy');
+      expect(await savedFields(user, drawer)).toEqual({
+        names: ['Fluconazole', 'Doxy', 'Isotretinoin', 'Flubolt 400', 'Levocet 5'],
+        advice: 'No pregnancy',
+      });
+    });
+
+    it('keeps them with a kit too, and a typed medicine as it was typed', async () => {
+      const { user, drawer } = await openNew();
+      await typeMedicines(user, 'Doxy', 'flubolt 400');
+      await typeAdvice(user, drawer, 'No pregnancy');
+      await user.click(chip(drawer, KIT));
+      expect(notifyMock.success).toHaveBeenLastCalledWith(
+        `${fsi('Clonix-B Lotion')} added`,
+      );
+      const { names, advice } = await savedFields(user, drawer);
+      expect(names?.map((name) => name.toLowerCase())).toEqual([
+        'doxy',
+        'flubolt 400',
+        'clonix-b lotion',
+      ]);
+      expect(advice).toBe('No pregnancy');
+      const items = rxServerApi.createPrescription.mock.lastCall?.[0].fields.items;
+      expect(items?.[1]).toMatchObject({ doseMorning: 1, doseNight: 1, qty: 10 });
+    });
+
+    it('fills an empty prescription as before — the lines and the advice', async () => {
+      const { user, drawer } = await openNew();
+      await user.click(chip(drawer, 'repeat'));
+      expect(await savedFields(user, drawer)).toEqual({
+        names: ['Flubolt 400', 'Levocet 5'],
+        advice: 'Avoid sun',
+      });
+    });
+
+    it('adds once on a double click, and says the second had nothing new', async () => {
+      const { user, drawer } = await openNew();
+      await user.dblClick(chip(drawer, 'repeat'));
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith('2 medicines added');
+      expect(notifyMock.info).toHaveBeenCalledExactlyOnceWith(
+        'Nothing new to add — these medicines are already in this prescription',
+      );
+      expect((await savedFields(user, drawer)).names).toEqual([
+        'Flubolt 400',
+        'Levocet 5',
+      ]);
+    });
+
+    it('repeats after a kit that shares a medicine without doubling it', async () => {
+      const { user, drawer } = await openNew();
+      await user.click(chip(drawer, KIT));
+      await user.click(chip(drawer, 'repeat'));
+      expect(await savedFields(user, drawer)).toEqual({
+        names: ['Flubolt 400', 'Clonix-B Lotion', 'Levocet 5'],
+        advice: 'Avoid sun',
+      });
+    });
+
+    it('keeps the typed advice when the old prescription has none', async () => {
+      rxWorld.prescriptions = [{ ...LAST, advice: null }];
+      const { user, drawer } = await openNew();
+      await typeAdvice(user, drawer, 'No pregnancy');
+      await user.click(chip(drawer, 'repeat'));
+      expect((await savedFields(user, drawer)).advice).toBe('No pregnancy');
+    });
+
+    it('says the notes were added when only they were missing', async () => {
+      const { user, drawer } = await openNew();
+      await typeMedicines(user, 'Flubolt 400', 'Levocet 5');
+      notifyMock.success.mockClear();
+      await user.click(chip(drawer, 'repeat'));
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith('Notes added');
+      expect(notifyMock.info).not.toHaveBeenCalled();
+      expect((await savedFields(user, drawer)).advice).toBe('Avoid sun');
+    });
+  });
+
+  describe('30 medicines at most (bug 64)', () => {
+    const MOST = '30 medicines is the most one prescription holds.';
+    const LIMIT_TOAST = { id: 'rx-limit' };
+    const named = (count: number, name: string) =>
+      Array.from({ length: count }, (_, index) =>
+        prescriptionLine({ medicineName: `${name} ${String.fromCharCode(65 + index)}` }),
+      );
+    const chip = (drawer: HTMLElement, id: string) =>
+      within(drawer).getByTestId(`rx-drawer-quick-fill-${id}`);
+    const rowCount = (drawer: HTMLElement) =>
+      within(drawer).getAllByTestId('rx-items-row').length;
+    const quickLine = (drawer: HTMLElement) =>
+      within(drawer).getByRole('combobox', { name: 'Quick add' });
+
+    /** New prescription holding `count` medicines; its last Rx has six others and an advice. */
+    async function openHolding(count: number) {
+      resetRxWorld({
+        prescriptions: [
+          prescriptionRecord({ status: 'approved', items: named(6, 'Old') }),
+        ],
+        kits: [{ id: 'rxk_big', name: 'Big kit', items: named(count, 'Mine') }],
+      });
+      const view = await openNew();
+      await view.user.click(chip(view.drawer, 'kit-rxk_big'));
+      expect(rowCount(view.drawer)).toBe(count);
+      for (const fn of Object.values(notifyMock)) fn.mockClear();
+      return view;
+    }
+
+    it('adds what fits of Repeat to 28 typed, in order, and says 4 were not added', async () => {
+      const { user, drawer } = await openHolding(28);
+      await user.click(chip(drawer, 'repeat'));
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith('2 medicines added');
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `${MOST} 4 were not added.`,
+        LIMIT_TOAST,
+      );
+      await user.click(within(drawer).getByTestId('rx-drawer-save'));
+      await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalled());
+      const names = rxServerApi.createPrescription.mock.lastCall?.[0].fields.items.map(
+        (item) => item.medicineName,
+      );
+      expect(names).toEqual(
+        [...named(28, 'Mine'), ...named(2, 'Old')].map((item) => item.medicineName),
+      );
+    });
+
+    it('adds nothing at the limit, also on a double click, and says so', async () => {
+      const { user, drawer } = await openHolding(30);
+      await user.dblClick(chip(drawer, 'repeat'));
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.warning).toHaveBeenCalledWith(
+        `${MOST} 6 were not added.`,
+        LIMIT_TOAST,
+      );
+      expect(notifyMock.success).not.toHaveBeenCalledWith(
+        expect.stringMatching(/medicines? added/),
+      );
+    });
+
+    it('keeps the quick line’s text at 30 and adds nothing', async () => {
+      const { user, drawer } = await openHolding(30);
+      await user.type(quickLine(drawer), 'doxy bd 5d{Enter}');
+      expect(rowCount(drawer)).toBe(30);
+      expect(quickLine(drawer)).toHaveValue('doxy bd 5d');
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `${MOST} 1 was not added.`,
+        LIMIT_TOAST,
+      );
+      expect(notifyMock.success).not.toHaveBeenCalled();
+    });
+
+    it('stops "+ Add medicine" at 30 rows', async () => {
+      const { user, drawer } = await openHolding(29);
+      const add = within(drawer).getByTestId('rx-items-add');
+      await user.click(add);
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.warning).not.toHaveBeenCalled();
+      await user.click(add);
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(MOST, LIMIT_TOAST);
+    });
+
+    it('holds the side panel’s Add all and + Add to it', async () => {
+      const { user, drawer } = await openHolding(29);
+      await user.click(within(drawer).getByTestId('rx-sidekick-earlier-add-all'));
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith(`${fsi('Old A')} added`);
+      expect(notifyMock.warning).toHaveBeenLastCalledWith(
+        `${MOST} 5 were not added.`,
+        LIMIT_TOAST,
+      );
+      await user.click(
+        within(drawer).getAllByTestId('rx-sidekick-earlier-add')[0] as HTMLElement,
+      );
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.warning).toHaveBeenLastCalledWith(
+        `${MOST} 1 was not added.`,
+        LIMIT_TOAST,
+      );
+    });
+
+    it('keeps in the Pad the lines that did not fit', async () => {
+      const { user, drawer } = await openHolding(29);
+      await user.click(within(drawer).getByTestId('rx-pad-toggle'));
+      const pad = within(drawer).getByRole('textbox', { name: 'Rx Pad' });
+      await waitFor(() => expect(pad).toHaveFocus());
+      await user.paste('doxy bd 5d\nkojic gel face\nlevocet hs');
+      await user.keyboard('{Control>}{Enter}{/Control}');
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith('1 medicine added');
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `${MOST} 2 were not added.`,
+        LIMIT_TOAST,
+      );
+      expect(pad).toHaveValue('kojic gel face\nlevocet hs');
+    });
+
+    it('counts and keeps the Pad’s lines past the thirtieth too', async () => {
+      const { user, drawer } = await openNew();
+      await user.click(within(drawer).getByTestId('rx-pad-toggle'));
+      const pad = within(drawer).getByRole('textbox', { name: 'Rx Pad' });
+      await waitFor(() => expect(pad).toHaveFocus());
+      const names = named(33, 'Pasted').map((item) => item.medicineName);
+      await user.paste(names.join('\n'));
+      await user.keyboard('{Control>}{Enter}{/Control}');
+      expect(rowCount(drawer)).toBe(30);
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `${MOST} 3 were not added.`,
+        LIMIT_TOAST,
+      );
+      expect(pad).toHaveValue(names.slice(30).join('\n'));
+    });
+  });
+
   it('shows the server’s field errors on the line it names and opens Medicines', async () => {
     rxServerApi.createPrescription.mockRejectedValueOnce(
       new HttpError('Invalid', 400, '/app/patients/…/prescriptions', 'POST', {
@@ -275,15 +546,16 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
     );
   });
 
-  it('edits a draft, prints it and saves it with its updated_at, approving it', async () => {
+  it('edits a draft — no Print on it (bug 70) — and saves it with its updated_at, approving it', async () => {
     const { user, drawer, router } = await openEdit();
     expect(within(drawer).getByTestId('rx-drawer-title')).toHaveTextContent(
       'Edit prescription',
     );
     expect(within(drawer).getByTestId('rx-drawer-tag')).toHaveTextContent('#500');
     expect(within(drawer).getByTestId('rx-drawer-badges')).toHaveTextContent('Draft');
-    await user.click(within(drawer).getByTestId('rx-drawer-quick-fill-print'));
-    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+    expect(
+      within(drawer).queryByTestId('rx-drawer-quick-fill-print'),
+    ).not.toBeInTheDocument();
     await user.click(within(drawer).getByTestId('rx-drawer-save'));
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith('Prescription #500 approved'),
@@ -320,14 +592,16 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
 
   it('reads an approved prescription only — it can print, not change or go', async () => {
     rxWorld.prescriptions = [prescriptionRecord({ status: 'approved' })];
-    const { drawer } = await openEdit();
+    const { user, drawer } = await openEdit();
     expect(within(drawer).getByTestId('rx-drawer-approved')).toHaveTextContent(
       'an approved prescription can’t be changed',
     );
     expect(within(drawer).getByTestId('rx-drawer-badges')).toHaveTextContent('Approved');
     expect(within(drawer).queryByTestId('rx-drawer-save')).not.toBeInTheDocument();
     expect(within(drawer).queryByTestId('rx-drawer-delete')).not.toBeInTheDocument();
-    expect(within(drawer).getByTestId('rx-drawer-quick-fill-print')).toBeInTheDocument();
+    await user.click(within(drawer).getByTestId('rx-drawer-quick-fill-print'));
+    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+    expect(printedStatus()).toBe('approved');
   });
 
   it('reads only for a member without the Rx gate (S:37)', async () => {
@@ -395,6 +669,8 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
     );
     await user.click(save);
     await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+    // The sheet is the approved record's: never marked DRAFT (bug 70).
+    expect(printedStatus()).toBe('approved');
     expect(rxServerApi.createPrescription.mock.lastCall?.[0]).toMatchObject({
       appointmentId: 'appt_sana0000000000000000',
     });

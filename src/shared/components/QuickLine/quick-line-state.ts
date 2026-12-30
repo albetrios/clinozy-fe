@@ -45,8 +45,11 @@ export function useQuickLineState<TItem, TValues>(
 
   const add = (row: QuickLineRow<TItem> | undefined, listOpen = true) => {
     if (!row) return;
-    if (row.kind === 'typed') onCreate?.(row.name, parsed.values);
-    else onPick(row.item.data, parsed.values);
+    const answer =
+      row.kind === 'typed'
+        ? onCreate?.(row.name, parsed.values)
+        : onPick(row.item.data, parsed.values);
+    if (answer === false) return;
     setText('');
     setActive(0);
     setOpen(listOpen);

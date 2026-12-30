@@ -18,9 +18,14 @@ export const RX_KEYS = {
   /** "2 medicines" (plural). */
   medicines: 'rx.medicines',
   quickFill: {
+    /** An approved one's only (bug 70). */
     print: 'rx.quickFill.print',
     /** "Repeat last Rx #500". */
     repeat: 'rx.quickFill.repeat',
+    /** "Notes added" — Repeat filled the empty advice and no medicine. */
+    adviceAdded: 'rx.quickFill.adviceAdded',
+    /** "Nothing new to add — these medicines are already in this prescription". */
+    nothingNew: 'rx.quickFill.nothingNew',
   },
   /** "Draft" / "Approved" — the drawer's badge and the table's Status. */
   status: { draft: 'rx.status.draft', approved: 'rx.status.approved' },
@@ -180,6 +185,13 @@ export const RX_KEYS = {
   delete: { title: 'rx.delete.title', deleted: 'rx.delete.deleted' },
   /** "Prescription #500" — the shared print preview's title. */
   preview: 'rx.preview',
+  /** The most medicines a prescription holds (`RX_LINES_MAX`): what did not fit is said. */
+  limit: {
+    /** "30 medicines is the most one prescription holds." */
+    full: 'rx.limit.full',
+    /** "30 medicines is the most one prescription holds. 4 were not added." (plural). */
+    notAdded: 'rx.limit.notAdded',
+  },
   /** The Rx Pad (feat-prescription-composer §6.4): many shorthand lines at once. */
   pad: {
     toggle: 'rx.pad.toggle',

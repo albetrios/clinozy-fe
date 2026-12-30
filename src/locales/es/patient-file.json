@@ -314,7 +314,9 @@
     "medicines_other": "{{count}} medicamentos",
     "quickFill": {
       "print": "Imprimir receta",
-      "repeat": "Repetir última receta {{number}}"
+      "repeat": "Repetir última receta {{number}}",
+      "adviceAdded": "Notas añadidas",
+      "nothingNew": "Nada nuevo que añadir: estos medicamentos ya están en esta receta"
     },
     "steps": {
       "prescription": "Receta",
@@ -457,6 +459,12 @@
       "approved": "Aprobada"
     },
     "approvedNote": "Aprobada · una receta aprobada no se puede cambiar",
+    "limit": {
+      "full": "Una receta admite como máximo {{max}} medicamentos.",
+      "notAdded_one": "Una receta admite como máximo {{max}} medicamentos. No se añadió {{count}}.",
+      "notAdded_many": "Una receta admite como máximo {{max}} medicamentos. No se añadieron {{count}}.",
+      "notAdded_other": "Una receta admite como máximo {{max}} medicamentos. No se añadieron {{count}}."
+    },
     "pad": {
       "toggle": "Bloc",
       "toggleHint": "Escribe o pega varios medicamentos a la vez",

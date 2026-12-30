@@ -24,6 +24,7 @@ import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 export type RxPrintable = Pick<
   PrescriptionRecord,
   | 'seq'
+  | 'status'
   | 'date'
   | 'doctorId'
   | 'items'

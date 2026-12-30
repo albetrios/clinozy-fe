@@ -314,7 +314,9 @@
     "medicines_other": "{{count}} médicaments",
     "quickFill": {
       "print": "Imprimer l’ordonnance",
-      "repeat": "Reprendre la dernière ordonnance {{number}}"
+      "repeat": "Reprendre la dernière ordonnance {{number}}",
+      "adviceAdded": "Notes ajoutées",
+      "nothingNew": "Rien de nouveau à ajouter : ces médicaments sont déjà dans cette ordonnance"
     },
     "steps": {
       "prescription": "Ordonnance",
@@ -457,6 +459,12 @@
       "approved": "Validée"
     },
     "approvedNote": "Validée · une ordonnance validée ne peut pas être modifiée",
+    "limit": {
+      "full": "Une ordonnance contient au plus {{max}} médicaments.",
+      "notAdded_one": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’a pas été ajouté.",
+      "notAdded_many": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’ont pas été ajoutés.",
+      "notAdded_other": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’ont pas été ajoutés."
+    },
     "pad": {
       "toggle": "Bloc",
       "toggleHint": "Saisir ou coller plusieurs médicaments à la fois",

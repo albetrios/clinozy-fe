@@ -121,3 +121,115 @@ describe('rxAllergyMatches — the lines that match the patient’s allergies', 
     expect(rxAllergyMatches(lines, CATALOG, ['Nickel', 'Latex'])).toEqual([]);
   });
 });
+
+describe('the usual spellings of the generic names (bug 66)', () => {
+  const warns = (allergy: string, medicineName: string, composition?: string) =>
+    rxAllergyMatches(
+      [line(medicineName)],
+      composition ? [medicine(medicineName, composition)] : [],
+      [allergy],
+    ).length > 0;
+
+  it.each([
+    // Penicillins — the combination, whole, dashed or spaced, and the older spellings.
+    ['Penicillin', 'Amoxiclav 625'],
+    ['Penicillin', 'amoxyclav'],
+    ['Penicillin', 'Co-amoxiclav'],
+    ['Penicillin', 'co-amoxyclav 625'],
+    ['Penicillin', 'Co\u2011amoxiclav'],
+    ['Penicillin', 'Co amoxiclav'],
+    ['Penicillin', 'Amoxi-clav'],
+    ['Penicillin', 'Amoxycillin 500'],
+    ['Penicillin', 'Amoxicillin 500'],
+    ['Penicillin', 'Benzylpenicillin'],
+    ['Penicillin', 'Phenoxymethylpenicillin'],
+    ['Penicillin', 'Oxacillin'],
+    ['Penicillin', 'Meticillin'],
+    ['Penicillin', 'Co-fluampicil'],
+    ['Beta-lactam', 'Amoxiclav'],
+    ['Betalactam', 'Amoxiclav'],
+    // The allergy written with the combination's own name.
+    ['Co-amoxiclav', 'Amoxicillin 500'],
+    ['Co-amoxiclav', 'Co-amoxiclav'],
+    ['Co-amoxiclav', 'Amoxiclav 625'],
+    ['Amoxiclav', 'Co-amoxiclav'],
+    ['Amoxiclav', 'Ampicillin'],
+    ['Amoxiclav', 'Penicillin V'],
+    // Sulfonamides.
+    ['Sulfa drugs', 'Cotrimoxazole DS'],
+    ['Sulfa drugs', 'Co-trimoxazole'],
+    ['Sulpha', 'co trimoxazole'],
+    ['Sulfa drugs', 'Sulphamethoxazole'],
+    ['Sulfa drugs', 'Trimethoprim-sulfamethoxazole'],
+    ['Sulfa drugs', 'Sulfisoxazole'],
+    ['Sulfa drugs', 'Sulphisoxazole'],
+    ['Sulfa drugs', 'Sulfathiazole'],
+    ['Co-trimoxazole', 'Silver sulphadiazine cream'],
+    ['Cotrimoxazole', 'Sulfasalazine'],
+    // Cephalosporins.
+    ['Cephalosporin', 'Cefalexin'],
+    ['Cefalosporins', 'Cephalexin'],
+    ['Cephalexin', 'Kefalexin'],
+    ['Kefalexin', 'Cefixime 200'],
+    // Tetracyclines.
+    ['Tetracycline', 'Lymecycline'],
+    ['Tetracycline', 'Limecycline'],
+    ['Doxycycline', 'Sarecycline'],
+    ['Tetracycline', 'Demeclocycline'],
+    // Anti-inflammatory drugs.
+    ['NSAIDs', 'Indometacin'],
+    ['NSAIDs', 'Indomethacin'],
+    ['Non-steroidal anti-inflammatory drugs', 'Ibuprofen 400'],
+    ['Aspirin', 'Acetylsalicylic acid'],
+    ['Acetylsalicylic acid', 'Diclofenac'],
+    ['Ibuprofen', 'Ketoprofen gel'],
+    ['Diclofenac', 'Meloxicam'],
+    ['NSAIDs', 'Paracetamol-ibuprofen'],
+  ])('an allergy to %s warns on %s', (allergy, medicineName) => {
+    expect(warns(allergy, medicineName)).toBe(true);
+  });
+
+  it.each([
+    ['Penicillin', 'Doxy 100'],
+    ['Tetracycline', 'Doxy 100'],
+    ['Sulfa drugs', 'Doxy 100'],
+    ['Penicillin', 'Penicillamine'],
+    ['Penicillin', 'Cefixime 200'],
+    ['Penicillin', 'Azithromycin'],
+    ['Co-amoxiclav', 'Co-codamol'],
+    ['Co-amoxiclav', 'Co-trimoxazole'],
+    ['Amoxiclav', 'Aciclovir'],
+    ['Sulfa drugs', 'Hydrochlorothiazide'],
+    ['Sulfa drugs', 'Clotrimazole cream'],
+    ['Sulfa drugs', 'Trimethoprim 100'],
+    ['Sulfa drugs', 'Sulfur soap'],
+    ['Co-trimoxazole', 'Co-amoxiclav'],
+    ['Co-trimoxazole', 'Clotrimazole'],
+    ['Cephalosporin', 'Cetirizine 10'],
+    ['Cephalosporin', 'Kefir'],
+    ['Cephalosporin', 'X-Cef soap'],
+    ['Tetracycline', 'Cycloserine'],
+    ['Tetracycline', 'Azithromycin'],
+    ['NSAIDs', 'Salicylic acid 2%'],
+    ['NSAIDs', 'Paracetamol 650'],
+    ['Non-steroidal anti-inflammatory drugs', 'Anti-dandruff shampoo'],
+    ['Non-steroidal anti-inflammatory drugs', 'Antihistamine'],
+    ['Non-steroidal anti-inflammatory drugs', 'Steroidal cream'],
+  ])('an allergy to %s does not warn on %s', (allergy, medicineName) => {
+    expect(warns(allergy, medicineName)).toBe(false);
+  });
+
+  it('reads a sulfate salt as no sulfonamide, but an allergy to sulfates as one to them', () => {
+    expect(warns('Sulfa drugs', 'Neomycin ointment', 'Neomycin sulfate 0.5%')).toBe(
+      false,
+    );
+    expect(warns('Sulpha', 'Zinc sulphate')).toBe(false);
+    expect(warns('Sulfates', 'Septran DS', 'Sulfamethoxazole 800 mg')).toBe(false);
+    expect(warns('Sulfate', 'Sodium lauryl sulfate')).toBe(true);
+  });
+
+  it('reads the parts of a dashed name in the store’s composition too', () => {
+    expect(warns('Penicillin', 'Clavam 625', 'Co-amoxiclav 625 mg')).toBe(true);
+    expect(warns('Penicillin', 'Tazact 4.5', 'Tazobactam-piperacillin')).toBe(true);
+  });
+});

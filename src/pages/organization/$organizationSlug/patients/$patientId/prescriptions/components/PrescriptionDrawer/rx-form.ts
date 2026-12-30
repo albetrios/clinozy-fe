@@ -546,6 +546,9 @@ export function rxQtyFor(dose: string, days: number | null): number | null {
 
 // ── Adding a medicine ──
 
+/** The most medicines one prescription holds — clinozy-be's `PATIENT_PRESCRIPTION_ITEMS_MAX`. */
+export const RX_LINES_MAX = 30;
+
 /** What a line is added with: the parsed shorthand's place and timing as values. */
 function shorthandFields(values: RxLineValues): Partial<RxFormLine> {
   const fields: Partial<RxFormLine> = {};
@@ -586,6 +589,39 @@ const isBlankRxLine = (item: RxFormLine) => item.medicineName.trim() === '';
 /** The lines after adding one (H:4806): it fills the first blank row, or comes last. */
 export function withRxLine(items: readonly RxFormLine[], line: RxFormLine): RxFormLine[] {
   return withQuickLineRow(items, line, isBlankRxLine);
+}
+
+/**
+ * The lines after adding several, in order, after the written ones (`withRxLine`); a form of
+ * blank rows only holds just them.
+ */
+export function withRxLines(
+  items: readonly RxFormLine[],
+  lines: readonly RxFormLine[],
+): RxFormLine[] {
+  const written = items.every(isBlankRxLine) && lines.length > 0 ? [] : [...items];
+  return lines.reduce(withRxLine, written);
+}
+
+/** A name without case and spaces. */
+const medicineKey = (name: string) => name.replace(/\s+/g, '').toLowerCase();
+
+/**
+ * The lines whose medicine no written line holds — by the store's id, or by the name without
+ * case and spaces. Read against the form alone: a medicine a kit lists twice stays twice.
+ */
+export function missingRxLines(
+  items: readonly RxFormLine[],
+  lines: readonly RxFormLine[],
+): RxFormLine[] {
+  const written = namedRxLines(items);
+  const ids = new Set(written.map((item) => item.medicineId).filter((id) => id !== null));
+  const names = new Set(written.map((item) => medicineKey(item.medicineName)));
+  return namedRxLines(lines).filter(
+    (line) =>
+      !(line.medicineId !== null && ids.has(line.medicineId)) &&
+      !names.has(medicineKey(line.medicineName)),
+  );
 }
 
 /**
