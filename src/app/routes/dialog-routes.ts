@@ -81,6 +81,7 @@ import { manifest as offerEditManifest } from '@/pages/organization/$organizatio
 import { Component as OfferEditRoute } from '@/pages/organization/$organizationSlug/offerings/offers/$offerId/edit/edit.route.tsx';
 import { manifest as offerCreateManifest } from '@/pages/organization/$organizationSlug/offerings/offers/create/create.manifest.ts';
 import { Component as OfferCreateRoute } from '@/pages/organization/$organizationSlug/offerings/offers/create/create.route.tsx';
+import { manifest as patientEditManifest } from '@/pages/organization/$organizationSlug/patients/$patientId/edit/edit.manifest.ts';
 import { manifest as patientCreateManifest } from '@/pages/organization/$organizationSlug/patients/create/create.manifest.ts';
 import { Component as PatientCreateRoute } from '@/pages/organization/$organizationSlug/patients/create/create.route.tsx';
 import { manifest as paymentEditManifest } from '@/pages/organization/$organizationSlug/payments/$paymentId/edit/edit.manifest.ts';
@@ -136,6 +137,9 @@ export const DIALOG_ROUTES = {
   },
   appointment: { manifest: appointmentManifest, Component: AppointmentRoute },
   patientCreate: { manifest: patientCreateManifest, Component: PatientCreateRoute },
+  // The manifest alone, for its gate over the Patients list: the route itself is the file's, whose
+  // page would weigh on every dialog here.
+  patientEdit: { manifest: patientEditManifest, Component: () => null },
   paymentReceive: { manifest: receiveManifest, Component: PaymentReceiveRoute },
   paymentPay: { manifest: payManifest, Component: PaymentPayRoute },
   paymentEdit: { manifest: paymentEditManifest, Component: PaymentEditRoute },

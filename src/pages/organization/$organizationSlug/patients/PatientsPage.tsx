@@ -134,7 +134,14 @@ export function PatientsPage() {
       }),
     );
   const editPatient = (patient: PatientRow) =>
-    go(appCommandNavigation('patientEdit', { organizationSlug, recordId: patient.id }));
+    go(
+      // Over the list, which stays as it is behind the form (bug 68).
+      appCommandNavigation('patientEdit', {
+        organizationSlug,
+        recordId: patient.id,
+        referrer: 'patients',
+      }),
+    );
   // A new patient or bill needs an open branch: a manager without one lands on setup (§6.3).
   const requireOpenBranch = useRequireOpenBranch();
   const openCreate = () =>

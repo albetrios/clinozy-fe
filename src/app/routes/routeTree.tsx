@@ -1048,11 +1048,18 @@ function patientFileDrawerRoute<const Path extends string, Search>(
   });
 }
 
-const organizationPatientEditRoute = patientFileDrawerRoute(
-  'edit',
-  'PatientFileEdit',
-  dialogSearch<PatientFileDialogSearch>(),
-);
+const organizationPatientEditRoute = createRoute({
+  getParentRoute: () => organizationPatientFileRoute,
+  path: 'edit',
+  validateSearch: dialogSearch<PatientFileDialogSearch>(),
+  staticData: DIALOG_STATIC_DATA,
+  // Opened from the Patients list (`from=patients`), it goes back to stand over it (bug 68).
+  beforeLoad: async ({ location, preload }) => {
+    if (!preload) (await loadDialogRoutes()).handOverToReferrer(location);
+  },
+  component: patientFileComponent('PatientFileEdit'),
+  errorComponent: RouteErrorBoundary,
+});
 const organizationCheckInCreateRoute = patientFileDrawerRoute(
   'check-ins/create',
   'PatientCheckInCreate',

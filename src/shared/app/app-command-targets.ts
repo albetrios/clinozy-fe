@@ -99,7 +99,8 @@ const RECORD_PARAM: Readonly<Partial<Record<AppCommandTarget, string>>> = {
 /**
  * The drawers that keep the page they open from behind them through `from`
  * (KICKOFF §4: `/invoices/*`, `/payments/receive`, an entry's
- * `/payments/$paymentId/edit`, `/appointments/create`, `/medical/sales/create`);
+ * `/payments/$paymentId/edit`, `/appointments/create`, `/medical/sales/create`, and
+ * `/patients/$patientId/edit` from the Patients list);
  * the others open over their own room.
  */
 const KEEPS_REFERRER: ReadonlySet<AppCommandTarget> = new Set([
@@ -110,6 +111,7 @@ const KEEPS_REFERRER: ReadonlySet<AppCommandTarget> = new Set([
   'invoice',
   'invoiceEdit',
   'newSale',
+  'patientEdit',
 ]);
 
 /** A ⌘K navigation: a `to` with its params and search, as `navigate()` takes it. */

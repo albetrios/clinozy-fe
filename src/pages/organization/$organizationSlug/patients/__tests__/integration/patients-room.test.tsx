@@ -198,7 +198,7 @@ describe('the Patients room (KICKOFF §6.5)', () => {
     expect(router.state.location.search).toMatchObject({ activity: 'open' });
   });
 
-  it('offers New invoice, Edit and Delete on a row — no Collect without its dues — and opens Edit over the file', async () => {
+  it('offers New invoice, Edit and Delete on a row — no Collect without its dues — and opens Edit over the list', async () => {
     const user = userEvent.setup();
     const { router } = renderPatientsRoutes(PATIENTS, PatientsPage);
     await waitFor(() => expect(rows()).toHaveLength(4));
@@ -209,8 +209,10 @@ describe('the Patients room (KICKOFF §6.5)', () => {
     expect(dharti.queryByTestId('patients-row-action-collect')).toBeNull();
     await user.click(dharti.getByTestId('patients-row-action-edit'));
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe(`${PATIENTS}/${DHARTI.id}/edit`),
+      expect(shownLocation(router).pathname).toBe(`${PATIENTS}/${DHARTI.id}/edit`),
     );
+    // The list stays the page behind it (bug 68).
+    expect(router.state.location.pathname).toBe(PATIENTS);
   });
 
   it('bills a patient from the row: the Invoice drawer over the list, by her public id', async () => {

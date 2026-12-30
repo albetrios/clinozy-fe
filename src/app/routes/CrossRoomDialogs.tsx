@@ -64,6 +64,15 @@ const SalesHost = lazyRouteComponent(
   'SaleDrawers',
 );
 
+const PatientEditHost = lazyRouteComponent(
+  localizedRoute(
+    [I18N_NAMESPACES.patients],
+    () =>
+      import('@/pages/organization/$organizationSlug/patients/components/PatientEditOverList/index.ts'),
+  ),
+  'PatientEditOverList',
+);
+
 /** The host that renders each cross-room drawer: its own room's, reading the drawer's route. */
 const HOSTS: Readonly<Record<CrossRoomRoute['name'], RouteComponent>> = {
   appointmentCreate: AppointmentsHost,
@@ -74,6 +83,7 @@ const HOSTS: Readonly<Record<CrossRoomRoute['name'], RouteComponent>> = {
   invoice: InvoicesHost,
   invoiceEdit: InvoicesHost,
   saleCreate: SalesHost,
+  patientEdit: PatientEditHost,
 };
 
 /**

@@ -6,7 +6,9 @@ the patient file (KICKOFF §6.6, D24; `S:34`). It renders the section it opened 
 when `from` names none, as the schema has it — taken from the file's sections module
 (`../patient-id.sections.ts`) through `../shared/hooks/usePatientFileDialog/`, and the shared
 patient drawer in its edit mode over it
-(`@/shared/components/PatientDrawer/`). Saving or closing goes back to that section; the
+(`@/shared/components/PatientDrawer/`). Saving or closing goes back to that section. Opened from the
+Patients list (`from=patients`) it is over the list instead, which stays as it was
+(`../../components/PatientEditOverList/`, the cross-room host; bug 68). The
 drawer's Delete ("Delete this record?", 10s Undo) goes back to the Patients list. `from` is
 parsed by `validatePatientFileDialogSearch` in `../patient-id.dialog-search.ts` and checked by the hook.
 

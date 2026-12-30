@@ -110,7 +110,8 @@ export const CROSS_ROOM_PARAM = 'dialog';
 /**
  * A drawer another room's page may open over itself (KICKOFF §4, A-P1): the
  * Invoice drawer (new, preview, edit), Receive payment, a ledger entry's drawer
- * (the patient file's Payments), the appointment drawers and New sale. Its dialog route keeps its own URL and gate; opened with a
+ * (the patient file's Payments), the appointment drawers, New sale and — over the Patients list —
+ * Edit patient. Its dialog route keeps its own URL and gate; opened with a
  * `from` naming another room, it renders over that room instead of its own.
  */
 export interface CrossRoomRoute {
@@ -123,13 +124,19 @@ export interface CrossRoomRoute {
     | 'paymentEdit'
     | 'appointmentCreate'
     | 'appointment'
-    | 'saleCreate';
+    | 'saleCreate'
+    | 'patientEdit';
   /** Its path under the organization; a record route's id is the first group. */
   path: RegExp;
   /** The route param that id fills. */
-  param?: 'invoiceId' | 'appointmentId' | 'paymentId';
+  param?: 'invoiceId' | 'appointmentId' | 'paymentId' | 'patientId';
   /** The room it opens over when no other room opened it: its route's own parent. */
   room: string;
+  /**
+   * The one room it opens over; any allowed one without it. Edit patient's `from` also names the
+   * file's own sections, and `payments` is both a section and a room (bug 68).
+   */
+  onlyOver?: string;
 }
 
 /** Every drawer route another room may open over itself, in `dialog-routes.ts` order. */
@@ -170,6 +177,14 @@ export const CROSS_ROOM_ROUTES: readonly CrossRoomRoute[] = [
     room: 'payments',
   },
   { name: 'saleCreate', path: /^medical\/sales\/create$/, room: 'medical/sales' },
+  {
+    name: 'patientEdit',
+    path: /^patients\/(pat_[a-z0-9]{21})\/edit$/,
+    param: 'patientId',
+    // Its own page is the patient's file, over the section `from` names there.
+    room: 'patients/$patientId',
+    onlyOver: 'patients',
+  },
 ];
 
 /** The cross-room drawer route at an org-relative path, with its record param — or null. */
@@ -225,6 +240,7 @@ export function crossRoomNavigation(
   if (!page || drawer === null) return null;
   const from = safeReferrer(target.search.from, '');
   if (!from || from === drawer.route.room) return null;
+  if (drawer.route.onlyOver && from !== drawer.route.onlyOver) return null;
   const referrer = referringPage(current, organization, from);
   const searchStr = target.searchStr ?? defaultStringifySearch(target.search);
   const search = defaultStringifySearch({
