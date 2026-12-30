@@ -152,6 +152,7 @@ function lineOf(
     belowLowest: row.isBelowLowestPrice,
     by: {
       initials: member?.initials ?? '?',
+      avatarUrl: member?.avatarUrl,
       tone: member?.tone ?? 'stone',
       label: [member?.name, f.instant(row.createdAt), row.sourceLabel]
         .filter(Boolean)

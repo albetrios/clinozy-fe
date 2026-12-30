@@ -428,7 +428,7 @@ describe('Users › removing a member (deferred, with Undo)', () => {
       expect(screen.getAllByTestId('users-team-table-row')).toHaveLength(2),
     );
     expect(notifyMock.success).toHaveBeenCalledWith(
-      'Dr. Reenal Chaniyara removed',
+      'Removing Dr. Reenal Chaniyara…',
       expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
     );
     expect(api.removeMember).not.toHaveBeenCalled();
@@ -448,7 +448,7 @@ describe('Users › removing a member (deferred, with Undo)', () => {
       expect(screen.getAllByTestId('users-team-table-row')).toHaveLength(2),
     );
     const [, options] = notifyMock.success.mock.calls.find(
-      ([message]) => message === 'Dr. Reenal Chaniyara removed',
+      ([message]) => message === 'Removing Dr. Reenal Chaniyara…',
     ) as [string, { action: { onClick: () => void } }];
     options.action.onClick();
     await waitFor(() =>
@@ -475,7 +475,7 @@ describe('Users › removing a member (deferred, with Undo)', () => {
       expect(router.state.location.pathname).toBe('/organization/acme/users'),
     );
     expect(notifyMock.success).toHaveBeenCalledWith(
-      'Dr. Reenal Chaniyara removed',
+      'Removing Dr. Reenal Chaniyara…',
       expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
     );
     await vi.advanceTimersByTimeAsync(10_000);

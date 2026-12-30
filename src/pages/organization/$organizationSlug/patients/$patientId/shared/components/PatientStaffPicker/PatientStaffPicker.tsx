@@ -36,7 +36,7 @@ export function PatientStaffPicker({
     key: person.id,
     label: person.name,
     tone: person.tone,
-    leading: { kind: 'avatar', initials: person.initials },
+    leading: { kind: 'avatar', initials: person.initials, avatarUrl: person.avatarUrl },
     keywords: [person.initials],
     data: person,
   }));

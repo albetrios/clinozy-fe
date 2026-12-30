@@ -144,6 +144,7 @@
   },
   "deleteUser": {
     "title": "حذف هذا المستخدم؟",
+    "pending": "جارٍ إزالة {{name}}…",
     "removed": "تمت إزالة {{name}}"
   },
   "leave": {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { resolveAccessFromCodes } from '@/shared/api/app/access-api.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
+import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { getRolePermissions } from '@/shared/api/organization-api.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
@@ -14,7 +15,7 @@ import type { HoursFormat } from '@/shared/hooks/useHoursFormat/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { USERS_KEYS, USERS_NS } from '../../users.constants.ts';
-import type { TeamPill } from '../TeamCells/index.ts';
+import { TEAM_STATUS_PILLS, type TeamPill, teamStatusOf } from '../TeamCells/index.ts';
 import {
   isMobileIncomplete,
   isUserEmail,
@@ -30,7 +31,7 @@ export interface UserDrawerView {
   roles: TeamPill[];
   /** "Leads · Appointments · Patients · Payments · Tasks" — or "Pick a role". */
   access: string;
-  /** Roles in their tones · the hours (grey) · "Active" / "Inactive". */
+  /** Roles in their tones · the hours (grey) · the status as the Team says it (none for a new user). */
   badges: DrawerBadge[];
   /** "New user · Front desk · Adajan" / "<name> · <roles joined ' + '> · <branches>". */
   summary: string;
@@ -76,6 +77,16 @@ function userAccessLine(
 }
 
 /**
+ * The status the drawer shows, in the Team list's words: an invited member's invitation, a joined
+ * one's switch as it stands in the form, nothing for a new user — they have not been invited yet.
+ */
+function drawerStatus(member: TeamMember | null, active: boolean) {
+  if (!member) return null;
+  if (member.status === 'invited') return TEAM_STATUS_PILLS[teamStatusOf(member)];
+  return TEAM_STATUS_PILLS[active ? 'active' : 'inactive'];
+}
+
+/**
  * The user drawer's read-outs (`users.md:169–170, 276`; H:5163–5177): the
  * badge strip, the footer summary, each step's peek grid, and Step 1's
  * missing fields and problems — a role picked, an email that reads as one, a
@@ -83,12 +94,15 @@ function userAccessLine(
  */
 export function useUserDrawerView({
   values,
+  member,
   rolePills,
   branches,
   multiBranch,
   format,
 }: {
   values: UserFormValues;
+  /** The member being edited; null for a new user. */
+  member: TeamMember | null;
   /** The picked roles as pills, in pick order. */
   rolePills: (roleIds: readonly string[]) => TeamPill[];
   branches: readonly BranchOption[];
@@ -100,9 +114,7 @@ export function useUserDrawerView({
   const picked = branches.filter((branch) => values.branchIds.includes(branch.id));
   const access = userAccessLine(usePickedRoleCodes(values.roleIds), values.roleIds, t);
   const hours = format.hours(values.workingDays, values.startsAt, values.endsAt);
-  const statusLabel = values.active
-    ? t(USERS_KEYS.status.active)
-    : t(USERS_KEYS.status.inactive);
+  const status = drawerStatus(member, values.active);
   const name = values.name.trim();
   const branchNames = multiBranch ? picked.map((branch) => branch.name) : [];
 
@@ -138,7 +150,15 @@ export function useUserDrawerView({
       label: t(K.fields.commission),
       value: t(USERS_KEYS.table.commission, { value: values.commissionPct }),
     },
-    { kind: 'value', label: t(K.fields.status), value: statusLabel },
+    ...(status
+      ? [
+          {
+            kind: 'value' as const,
+            label: t(K.fields.status),
+            value: t(status.labelKey),
+          },
+        ]
+      : []),
   ];
 
   return {
@@ -151,11 +171,15 @@ export function useUserDrawerView({
         tone: role.tone,
       })),
       { id: 'hours', label: hours },
-      {
-        id: 'status',
-        label: statusLabel,
-        ...(values.active ? { tone: 'sage' as const } : {}),
-      },
+      ...(status
+        ? [
+            {
+              id: 'status',
+              label: t(status.labelKey),
+              ...(status.tone ? { tone: status.tone } : {}),
+            },
+          ]
+        : []),
     ],
     summary: [
       name || values.email.trim() || t(K.summaryNew),

@@ -5,8 +5,6 @@ import type { Member } from '@/shared/api/organization-contracts.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import { useDeferredRowRemoval } from '@/shared/hooks/useDeferredRowRemoval/index.ts';
-import { useRevokeInvitation } from '@/shared/hooks/useInvitations/index.ts';
-import { useRemoveMember } from '@/shared/hooks/useMembers/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { USERS_KEYS, USERS_NS } from '../../users.constants.ts';
@@ -37,10 +35,11 @@ export interface UserDeleteConfirmProps {
 /**
  * Delete a user (KICKOFF §6.12 Delete confirm; `users.md:238–252`): the shared
  * reason confirm titled "Delete this user?", the name (or the drawer's
- * summary) in its pill. The row leaves the Team at once and "<name> removed"
- * offers Undo for 10s; only then does the membership go — `useRemoveMember` with
- * the reason picked, or, for an invited member, `useRevokeInvitation` (the
- * invitation cancelled and the invited membership with it). Both are
+ * summary) in its pill. The row leaves the Team at once and "Removing <name>…"
+ * offers Undo for 10s, or until the person leaves the page; then the membership
+ * goes, with the reason picked — for an invited member the invitation is
+ * cancelled and the invited membership with it — and "<name> removed" says so
+ * once clinozy-be has answered (`useDeferredRowRemoval`). Both are
  * `membership:delete`'s. Never the owner's or your own row: the screens offer
  * no Delete there.
  */
@@ -54,9 +53,6 @@ export function UserDeleteConfirm({
   const scheduleRemoval = useDeferredRowRemoval<Member>(
     orgQueryKeys.members(organizationId),
   );
-  // The deferred toast owns the messages (SET-7): the writes stay quiet.
-  const removeMember = useRemoveMember({ suppressSuccessToast: true });
-  const revokeInvitation = useRevokeInvitation({ suppressSuccessToast: true });
 
   return (
     <ConfirmDialog
@@ -69,21 +65,15 @@ export function UserDeleteConfirm({
       onConfirm={({ reason, note }) => {
         if (!target) return;
         const { member } = target;
-        const invited = member.status === 'invited';
         scheduleRemoval({
           id: member.membershipId,
-          pendingMessage: t(USERS_KEYS.deleteUser.removed, { name: member.name }),
+          kind: member.status === 'invited' ? 'invitation' : 'member',
+          reason,
+          note: note ?? undefined,
+          pendingMessage: t(USERS_KEYS.deleteUser.pending, { name: member.name }),
+          committedMessage: t(USERS_KEYS.deleteUser.removed, { name: member.name }),
           toastId: `remove-user-${member.membershipId}`,
           delayMs: UNDO_MS,
-          commit: async () => {
-            if (invited) await revokeInvitation.mutateAsync(member.membershipId);
-            else
-              await removeMember.mutateAsync({
-                membershipId: member.membershipId,
-                reason,
-                note: note ?? undefined,
-              });
-          },
         });
         onDeleted?.();
       }}

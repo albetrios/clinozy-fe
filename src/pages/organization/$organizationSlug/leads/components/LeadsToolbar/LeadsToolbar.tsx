@@ -98,6 +98,7 @@ function useFilterCopy(
           id: member.id,
           name: member.name,
           initials: member.initials,
+          avatarUrl: member.avatarUrl,
           tone: member.tone,
           role: '',
         })),

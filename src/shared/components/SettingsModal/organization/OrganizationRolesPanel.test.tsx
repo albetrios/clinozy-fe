@@ -5,6 +5,8 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OrganizationPermission } from '@/core/rbac/policies.ts';
+import type * as OrganizationApiModule from '@/shared/api/organization-api.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -22,23 +24,15 @@ function render(ui: ReactElement) {
   return rtlRender(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-const { useRolesMock, deleteMutate, deleteMutateSync, deleteRoleOptions } = vi.hoisted(
-  () => ({
-    useRolesMock: vi.fn(),
-    /** `mutateAsync` — the only deletion entry point the panel may use. */
-    deleteMutate: vi.fn(),
-    /** `mutate` — kept separate so a regression to the void-returning call shows. */
-    deleteMutateSync: vi.fn(),
-    /** Every options object `useDeleteRole` was constructed with. */
-    deleteRoleOptions: [] as (Record<string, unknown> | undefined)[],
-  }),
-);
-vi.mock('@/shared/hooks/useRoles/index.ts', () => ({
-  useRoles: useRolesMock,
-  useDeleteRole: (options?: Record<string, unknown>) => {
-    deleteRoleOptions.push(options);
-    return { mutate: deleteMutateSync, mutateAsync: deleteMutate };
-  },
+const { useRolesMock, deleteMutate } = vi.hoisted(() => ({
+  useRolesMock: vi.fn(),
+  /** The api call behind a deleted role. */
+  deleteMutate: vi.fn(),
+}));
+vi.mock('@/shared/hooks/useRoles/index.ts', () => ({ useRoles: useRolesMock }));
+vi.mock('@/shared/api/organization-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof OrganizationApiModule>()),
+  deleteRole: deleteMutate,
 }));
 // The Users room's link has its own suite; here only which surface the panel shows.
 vi.mock('./UsersRoomLink.tsx', async (importOriginal) => ({
@@ -145,8 +139,6 @@ beforeEach(() => {
   // `clearAllMocks` keeps implementations, so a per-test `mockReturnValue` for
   // the write would leak into the next case.
   deleteMutate.mockReset();
-  deleteMutateSync.mockReset();
-  deleteRoleOptions.length = 0;
   deferredCommits.length = 0;
   useOrganizationStore.getState().clearOrganization();
 });
@@ -285,16 +277,12 @@ describe('OrganizationRolesPanel', () => {
         reason: 'not_needed',
       }),
     );
-    // Through `mutateAsync` only — `mutate` returns void and cannot be awaited.
-    expect(deleteMutateSync).not.toHaveBeenCalled();
   });
 
   // ── SET-7: the deferred deletion is tied to the write it defers ──────────
 
   it('does not resolve the deferred commit until the DELETE lands', async () => {
-    // The bug: the panel scheduled `() => deleteRole.mutate(id)`, which returns
-    // void. The deferred commit resolved the instant it fired, so the toast
-    // reported the deletion before the request had been answered.
+    // Resolved any earlier, the toast would report a deletion nobody has answered yet.
     let completeWrite!: () => void;
     deleteMutate.mockReturnValue(
       new Promise<void>((resolve) => {
@@ -307,8 +295,6 @@ describe('OrganizationRolesPanel', () => {
     render(<OrganizationRolesPanel />);
 
     await confirmDeletion(user);
-    // Keyed on the SCHEDULE, not on which entry point ran — the assertions
-    // below are what must tell `mutateAsync` apart from `mutate`.
     await waitFor(() => expect(deferredCommits).toHaveLength(1));
 
     let committed = false;
@@ -327,9 +313,9 @@ describe('OrganizationRolesPanel', () => {
   });
 
   it('lets a failed DELETE reject, so the rollback path can run', async () => {
-    // `mutate` never rejects, so `onCommitError` could not fire and the row
-    // stayed gone after a delete the server refused.
-    const failure = new Error('Role is in use');
+    const failure = new HttpError('Role is in use', 409, '/x', 'DELETE', {
+      error: { reason: 'role_has_members' },
+    });
     deleteMutate.mockImplementation(() => Promise.reject(failure));
     useRolesMock.mockReturnValue(rolesQueryResult({ rows: [CUSTOM_ROLE] }));
     setCanManage(true);
@@ -340,16 +326,6 @@ describe('OrganizationRolesPanel', () => {
     await waitFor(() => expect(deferredCommits).toHaveLength(1));
 
     await expect(lastDeferred().commit).rejects.toBe(failure);
-  });
-
-  it('silences the mutation toast so one deletion is confirmed once', () => {
-    // The undo toast owns the whole sequence; without this the user got the
-    // mutation's "Role deleted" AND the deferred one, five seconds apart.
-    useRolesMock.mockReturnValue(rolesQueryResult({ rows: [CUSTOM_ROLE] }));
-    setCanManage(true);
-    render(<OrganizationRolesPanel />);
-
-    expect(deleteRoleOptions.at(-1)).toEqual({ suppressSuccessToast: true });
   });
 
   it('forwards the debounced search term to the hook', async () => {

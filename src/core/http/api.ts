@@ -63,7 +63,8 @@ type BodyOption<O> = O extends { requestBody: unknown }
 /**
  * What a call takes besides its path: path parameters, query, body, the per-action key,
  * `skip401` for a call whose 401 is an answer rather than an expired token
- * (an invitation's accept, a step-up credential check), and a `signal` that cancels it.
+ * (an invitation's accept, a step-up credential check), a `signal` that cancels it, and
+ * `keepalive` for a write that must outlive its page.
  */
 export type ApiInit<P extends ApiPath, M extends HttpMethod> = RequiredWhenPresent<
   'params',
@@ -71,7 +72,7 @@ export type ApiInit<P extends ApiPath, M extends HttpMethod> = RequiredWhenPrese
 > &
   RequiredWhenPresent<'query', QueryOf<Operation<P, M>>> &
   BodyOption<Operation<P, M>> &
-  Pick<RequestOptions, 'idempotencyKey' | 'skip401' | 'signal'>;
+  Pick<RequestOptions, 'idempotencyKey' | 'skip401' | 'signal' | 'keepalive'>;
 
 /** The init is optional when nothing in it is required (a list with no required filter). */
 type InitArguments<Init> = Partial<Init> extends Init ? [init?: Init] : [init: Init];
@@ -139,16 +140,20 @@ interface LooseInit {
   idempotencyKey?: string;
   skip401?: boolean;
   signal?: AbortSignal;
+  keepalive?: boolean;
   reason?: string;
   note?: string;
 }
 
 function optionsOf(init: LooseInit): RequestOptions | undefined {
-  if (!(init.idempotencyKey || init.skip401 || init.signal)) return undefined;
+  if (!(init.idempotencyKey || init.skip401 || init.signal || init.keepalive)) {
+    return undefined;
+  }
   return {
     ...(init.idempotencyKey ? { idempotencyKey: init.idempotencyKey } : {}),
     ...(init.skip401 ? { skip401: true } : {}),
     ...(init.signal ? { signal: init.signal } : {}),
+    ...(init.keepalive ? { keepalive: true } : {}),
   };
 }
 

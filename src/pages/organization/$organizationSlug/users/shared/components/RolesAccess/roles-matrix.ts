@@ -1,11 +1,12 @@
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
 import type { AppAction } from '@/shared/api/app/access-contracts.ts';
 import type { Section } from '@/shared/api/app/app-schema.ts';
+import type { RolePermissionChange } from '@/shared/api/organization-api.ts';
 
 /*
  * Roles & access on clinozy-be's permission codes (Q-U-B): a role IS its codes, so every box,
- * Row pill and switch on a role's page is one code — or a row of them — and every change is the
- * role's whole new set (`PUT …/roles/:id/permissions`).
+ * Row pill and switch on a role's page is one code — or a row of them — and every change sends
+ * those codes alone (`PATCH …/roles/:id/permissions`), so a colleague's change to another box stays.
  */
 
 /** A matrix row: one clinozy-be resource, named by its resource. */
@@ -162,38 +163,35 @@ export function rowState(
 }
 
 /**
- * The role's codes with one box flipped. Create, Edit or Delete bring View along (nothing is
- * written blind), and View off takes the row with it.
+ * One box flipped, given the codes on screen. Create, Edit or Delete bring View along (nothing is
+ * written blind), and View off takes the row with it. The change names what the box MEANS, held
+ * already or not: a colleague may have changed the row since this screen read it.
  */
-export function withBoxToggled(
+export function boxChange(
   codes: readonly string[],
   row: MatrixRow,
   action: AppAction,
-): string[] {
+): RolePermissionChange {
   const code = row.codes[action];
-  if (!code) return [...codes];
-  const held = new Set(codes);
-  if (held.has(code)) {
-    for (const each of action === 'view' ? rowCodes(row) : [code]) held.delete(each);
-  } else {
-    held.add(code);
-    if (row.codes.view) held.add(row.codes.view);
+  if (!code) return { add: [], remove: [] };
+  if (codes.includes(code)) {
+    return { add: [], remove: action === 'view' ? rowCodes(row) : [code] };
   }
-  return [...held];
+  const view = row.codes.view;
+  return { add: view && view !== code ? [code, view] : [code], remove: [] };
 }
 
-/** The role's codes with a whole row on — or off, when it is already full. */
-export function withRowToggled(codes: readonly string[], row: MatrixRow): string[] {
-  const held = new Set(codes);
-  const full = rowState(row, held) === 'full';
-  for (const code of rowCodes(row)) {
-    if (full) held.delete(code);
-    else held.add(code);
-  }
-  return [...held];
+/** A whole row on — or off, when it is already full. */
+export function rowChange(
+  codes: readonly string[],
+  row: MatrixRow,
+): RolePermissionChange {
+  return rowState(row, new Set(codes)) === 'full'
+    ? { add: [], remove: rowCodes(row) }
+    : { add: rowCodes(row), remove: [] };
 }
 
-/** The role's codes with one code on or off (a special or a workspace switch). */
-export function withCodeToggled(codes: readonly string[], code: string): string[] {
-  return codes.includes(code) ? codes.filter((held) => held !== code) : [...codes, code];
+/** One code on or off (a special or a workspace switch). */
+export function codeChange(codes: readonly string[], code: string): RolePermissionChange {
+  return codes.includes(code) ? { add: [], remove: [code] } : { add: [code], remove: [] };
 }

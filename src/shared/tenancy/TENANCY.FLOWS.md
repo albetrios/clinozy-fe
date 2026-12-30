@@ -41,7 +41,10 @@ Where a bare `/` lands, decided from the JWT-backed session context.
      the clinic they last switched to (each `/auth/switch-to-organization` remembers it), else
      their newest clinic, and the personal workspace only when they have no clinic. So a returning member's `/` goes straight to their clinic's home; nothing is
      stored in the browser (`feat-default-clinic-at-login`).
-3. Resolver returns the redirect. The retired `/dashboard` URL redirects to `/`, so
+3. Before any of it, a clinic that was deleted or that the person was removed from — still in the
+   cached context, no longer in their list — is left: `lost-organization.ts` renews the session,
+   so step 2 decides from where the person belongs now. With none lost, no request is made.
+4. Resolver returns the redirect. The retired `/dashboard` URL redirects to `/`, so
    it resolves the same way.
 
 Entry point: `organization-resolver.ts` · Ends at: a redirect target, never an island.
@@ -53,8 +56,9 @@ Re-mints the global access token and re-points every derived surface at the new 
 1. `switchToOrganization(orgId)` → `liveSwitch('/auth/switch-to-organization', …)`. A call for
    the organization the latest open switch is already moving to joins it and gets its answer:
    one POST, so neither caller goes on before the token has moved.
-2. `liveSwitch` bumps `switchGeneration`, waits for chat messages still being sent (10 s at
-   most, `unsent-work.ts`), POSTs, and **discards** the response if a
+2. `liveSwitch` bumps `switchGeneration`, sends a confirmed removal still behind its Undo and
+   waits for its answer, then waits for chat messages still being sent (10 s at most each,
+   `unsent-work.ts`) — all under the token of the clinic being left — POSTs, and **discards** the response if a
    newer switch superseded it in flight (stale generation → return `undefined`).
 3. On the winning switch: `setAccessToken` + `scheduleTokenRefresh` +
    `applyActiveOrg` (updates `me/context` cache: active org, permissions, role).
@@ -88,6 +92,8 @@ Entry point: `switch.ts` · Guard: `personalOrganizationId` present.
 4. The caller navigates to the picker. A renewal that fails runs `window.location.assign('/')`
    and never settles: the boot refresh does the same move.
 
-Entry point: `useLeaveOrganization` (`shared/hooks/useMembers`) · Guard: the leave's Undo window
-is cancelled by a clinic switch (`useDeferredRowRemoval`) · Ends at: the next clinic's token and
-context, or none.
+Entry point: `UserLeaveConfirm`, through `useDeferredRowRemoval` · Guard: a clinic switch or a
+sign-out inside the leave's Undo window sends the leave first, under the clinic it was confirmed in,
+and steps 2 – 4 are skipped: the person stays where they went. `renewSessionAfterLeaving` checks the
+same itself — it returns `false`, touching nothing, once a switch is under way or has landed ·
+Ends at: the next clinic's token and context, or none.

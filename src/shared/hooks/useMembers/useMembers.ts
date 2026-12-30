@@ -1,6 +1,5 @@
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
-import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
 import * as orgApi from '@/shared/api/organization-api.ts';
 import type { Member, MemberChange } from '@/shared/api/organization-contracts.ts';
 import {
@@ -16,14 +15,13 @@ import {
   useCursorList,
 } from '@/shared/hooks/useCursorList/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
-import { renewSessionAfterLeaving } from '@/shared/tenancy/switch.ts';
 
 /** Server-side query params for the members list (search + sort). */
 export type MembersListParams = OrgListKeyParams;
 
 /**
- * Members of the active organization — windowed list query + edit/removal
- * mutations. Server state only — never mirrored into Zustand (fe-file-structure.mdc).
+ * Members of the active organization — windowed list query + the edit
+ * mutation; a removal waits behind its Undo (`useDeferredRowRemoval`). Server state only — never mirrored into Zustand (fe-file-structure.mdc).
  * The list is cursor-paginated server-side (search `q`, sort, + `Load more`);
  * mutations patch every cached page optimistically via `optimisticInfinite`.
  */
@@ -101,53 +99,4 @@ export function withMemberChange(member: Member, change: MemberChange): Member {
   const next = { ...member, ...change };
   delete next.expectedUpdatedAt;
   return change.roleIds ? { ...next, roleId: change.roleIds[0] ?? '' } : next;
-}
-
-/** What {@link useRemoveMember} takes: the membership and why it goes. */
-export interface MemberRemovalInput {
-  membershipId: string;
-  reason: DeleteReason;
-  note?: string;
-}
-
-/** Remove a member — optimistically drops the row from the list. */
-export function useRemoveMember(options?: { suppressSuccessToast?: boolean }) {
-  const orgId = useOrganizationStore((s) => s.organizationId);
-  return useAppMutation({
-    mutationFn: (input: MemberRemovalInput) => orgApi.removeMember(input),
-    invalidateKeys: [orgQueryKeys.members(orgId)],
-    optimisticInfinite: {
-      queryKey: orgQueryKeys.members(orgId),
-      update: (rows: Member[], { membershipId }) =>
-        rows.filter((member) => member.id !== membershipId),
-    },
-    // Callers that run this behind the undo toast own the whole message
-    // sequence; a second success toast five seconds after the first one is the
-    // same removal reported twice (SET-7).
-    successMessage: options?.suppressSuccessToast
-      ? undefined
-      : i18n.t(ERRORS_KEYS.frontend.hooks.members.removeSuccess, { ns: ERRORS_NS }),
-  });
-}
-
-/**
- * Leave the active organization — your own membership, revoked
- * (`POST /organization/leave`; any member but the owner, no permission code).
- * Once it lands the session moves onto the next clinic ({@link renewSessionAfterLeaving}),
- * so the next guard reads the session afresh — without the organization just left. Silent: the
- * caller's deferred toast owns the messages (SET-7).
- *
- * @remarks
- * The token still carries the left organization's `org` claim, and `GET /auth/me/context`
- * answers 404 on it — so `/` would land on a 404. A renewal that fails hands the tab to a full
- * load of `/` and never settles — the caller's close, navigation and toast belong to a tab that
- * is going away.
- */
-export function useLeaveOrganization() {
-  return useAppMutation<void, void>({
-    mutationFn: async () => {
-      await orgApi.leaveOrganization();
-      await renewSessionAfterLeaving();
-    },
-  });
 }

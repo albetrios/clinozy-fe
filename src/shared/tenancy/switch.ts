@@ -23,7 +23,7 @@ import {
   removeOrganizationQueries,
 } from './organization-queries.ts';
 import { hydrateSessionContext, invalidateSessionContext } from './session-context.ts';
-import { unsentWork } from './unsent-work.ts';
+import { atMost, unsentWork } from './unsent-work.ts';
 
 const switchWire = z.object({
   access_token: z.string().min(1),
@@ -63,7 +63,7 @@ function applyActiveOrg(
  */
 let switchGeneration = 0;
 
-/** How long a switch waits for messages still being sent in the workspace being left. */
+/** How long a switch waits for removals and messages still being sent in the workspace being left. */
 const UNSENT_WORK_WAIT_MS = 10_000;
 
 /** The organization the latest switch still in flight is moving to; `null` when none is. */
@@ -115,7 +115,11 @@ async function liveSwitch(
   // token that is about to be retired.
   cancelReadsOfWorkspaceLeft(target);
   try {
-    // A message still being sent belongs to the workspace being left: let it go out under its token.
+    // A removal still behind its Undo, and a message still being sent, belong to the workspace
+    // being left: let them go out under its token.
+    unsentWork.hurry?.();
+    const held = unsentWork.sendHeld?.();
+    if (held) await atMost(held, UNSENT_WORK_WAIT_MS);
     await unsentWork.settle?.(UNSENT_WORK_WAIT_MS);
     if (generation !== switchGeneration) return undefined;
     // A refresh answered after the switch would put back a token for the workspace being left.
@@ -252,19 +256,32 @@ export async function switchToPersonal(): Promise<MeContext | undefined> {
  * - **A renewal that fails** — the refresh or the context read — hands the tab to a full load of
  *   `/`, whose boot refresh does the same move, and never settles: the caller's close, navigation
  *   and toast belong to a tab that is going away.
+ * - **A person who has moved on** — a switch under way or landed since — keeps the workspace they
+ *   chose: the session is the switch's, and this leaves it alone.
+ *
+ * @param left - The workspace left; the one the tab is in when omitted.
+ * @returns Whether the session moved on here; `false` when a switch had taken it over.
  */
-export async function renewSessionAfterLeaving(): Promise<void> {
-  const left = getActiveOrganizationId();
+export async function renewSessionAfterLeaving(
+  left: string | null = getActiveOrganizationId(),
+): Promise<boolean> {
+  if (switchTarget !== null || getActiveOrganizationId() !== left) return false;
+  const generation = switchGeneration;
+  const isSuperseded = () => generation !== switchGeneration;
   cancelOrganizationQueries(left);
   invalidateSessionContext();
   try {
     await settleInFlightRefresh();
+    if (isSuperseded()) return false;
     await refreshAccessToken();
+    if (isSuperseded()) return false;
     cancelOrganizationQueries(left);
-    await hydrateSessionContext();
+    await hydrateSessionContext(() => !isSuperseded());
   } catch {
+    if (isSuperseded()) return false;
     window.location.assign('/');
     return new Promise<never>(() => undefined);
   }
   if (left) removeOrganizationQueries(left);
+  return !isSuperseded();
 }

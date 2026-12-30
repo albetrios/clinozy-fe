@@ -25,7 +25,9 @@ vi.mock('@/shared/api/app/presence-api.ts', async (importOriginal) => ({
 }));
 vi.mock('@/shared/auth/service.ts', () => ({ logout: vi.fn() }));
 vi.mock('@/shared/hooks/useMeContext/index.ts', () => ({
-  useMeContext: () => ({ data: { myRoles: presetMyRoles('owner') } }),
+  useMeContext: () => ({
+    data: { user: { avatarUrl: null }, myRoles: presetMyRoles('owner') },
+  }),
 }));
 vi.mock('@/shared/components/OrganizationSwitcher/index.ts', () => ({
   OrganizationSwitcher: () => null,

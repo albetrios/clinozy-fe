@@ -84,6 +84,7 @@ export function BranchTeamCell({ team }: { team: readonly TeamMember[] }) {
           id: member.membershipId,
           name: member.name,
           initials: member.initials,
+          avatarUrl: member.avatarUrl,
           tone: member.tone,
         }))}
       />

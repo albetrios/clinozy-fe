@@ -74,6 +74,8 @@ export interface LedgerPerson {
   id: string;
   name: string;
   initials: string;
+  /** Their photo — a short-lived signed link; their initials show without one. */
+  avatarUrl?: string | null;
   tone: Tone;
 }
 

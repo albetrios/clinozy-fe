@@ -91,7 +91,7 @@ export function useTaskAssignees(): TaskAssignees {
           ? t(TASKS_KEYS.assignee.you, { name: member.name })
           : member.name,
       tone: member.tone,
-      leading: { kind: 'avatar', initials: member.initials },
+      leading: { kind: 'avatar', initials: member.initials, avatarUrl: member.avatarUrl },
       keywords: [member.initials, member.name],
       data: member,
     }));

@@ -11,6 +11,7 @@
     "pageMessage": "Beim Rendern dieser Seite ist etwas schiefgelaufen.",
     "tryAgain": "Erneut versuchen",
     "goHome": "Zur Startseite",
+    "organizationLost": "Sie haben keinen Zugriff mehr auf {{name}}",
     "refresh": "Seite aktualisieren",
     "forbidden": "Ihr Zugriff in dieser Klinik umfasst diese Seite nicht. Wenn Sie sie brauchen, bitten Sie einen Administrator der Klinik, Ihre Rolle anzupassen.",
     "forbiddenTitle": "Diese Seite ist für Ihre Rolle nicht freigegeben",
@@ -42,7 +43,10 @@
     "dismiss": "Benachrichtigung schließen",
     "undo": "Rückgängig",
     "undone": "Aktion abgebrochen",
-    "processing": "Wird verarbeitet…"
+    "processing": "Wird verarbeitet…",
+    "removalFinished": "Die zuvor gestartete Entfernung wurde abgeschlossen.",
+    "removalMissed": "Eine zuvor gestartete Entfernung wurde nicht ausgeführt. Prüfen Sie Benutzer und Rollen.",
+    "removalNoteLost": "Die Notiz ging verloren: Die Seite wurde geschlossen, bevor die Entfernung gesendet wurde."
   },
   "api": {
     "fallback": "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
@@ -80,6 +84,8 @@
       "noOpenInvoice": "Es gibt keine offene Rechnung.",
       "defaultCardInUse": "Ihr Tarif wird über diese Karte abgerechnet. Legen Sie zuerst eine andere Karte als Standard fest und entfernen Sie dann diese.",
       "transitionNotAllowed": "Der Status des Eintrags hat sich inzwischen geändert, daher ist das nicht mehr möglich. Der aktuelle Stand wird jetzt angezeigt.",
+      "subscriptionPaymentReceived": "Die Zahlung für diesen Tarif ist durchgegangen, daher wurde er weder geändert noch verworfen.",
+      "billingCycleFixed": "Ein bezahlter Tarif behält seinen Abrechnungszeitraum. Wählen Sie einen Tarif mit Ihrem aktuellen Zeitraum.",
       "accountNotActive": "Dieses Konto ist nicht aktiv. Wenden Sie sich an den Inhaber oder einen Admin Ihrer Klinik.",
       "loginMethodTurnedOff": "Diese Anmeldeart ist für Ihr Konto deaktiviert. Verwenden Sie eine andere.",
       "safetyCheckNotPassed": "Die Sicherheitsprüfung war nicht erfolgreich. Drücken Sie die Schaltfläche erneut."
@@ -196,7 +202,6 @@
       "subscription": {
         "changePlanFailed": "Plan konnte nicht geändert werden",
         "changePlanSuccess": "Zum {{plan}}-Plan gewechselt",
-        "paymentSetupFailed": "Tarif geändert, aber der Zahlungsschritt konnte nicht gestartet werden. Öffne die Abrechnung erneut, um ihn abzuschließen.",
         "cancelSuccess": "Abo endet zum Ende des Abrechnungszeitraums",
         "resumeSuccess": "Abo fortgesetzt"
       },

@@ -63,6 +63,18 @@ describe('the Team cells (users.md:32)', () => {
     expect(screen.getByText('RC')).toBeInTheDocument();
   });
 
+  it('shows the member’s photo over their initials (bug 32)', async () => {
+    renderWithProviders(
+      <TeamUserCell
+        member={teamMember({ avatarUrl: 'https://signed.test/reenal.png' })}
+      />,
+    );
+    expect(await screen.findByTestId('person-avatar-photo')).toHaveAttribute(
+      'src',
+      'https://signed.test/reenal.png',
+    );
+  });
+
   it('draws each role in its tone, the main role first', async () => {
     renderWithProviders(
       <TeamRolesCell

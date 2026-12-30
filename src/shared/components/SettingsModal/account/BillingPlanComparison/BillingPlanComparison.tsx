@@ -15,6 +15,7 @@ import {
   currentPlanOf,
   nextPlanUp,
   planCardAction,
+  planInForce,
   planTiers,
   sortPlansForComparison,
 } from './plan-comparison.ts';
@@ -43,6 +44,8 @@ export interface BillingPlanComparisonProps {
   canManage: boolean;
   /** The cycle every card is priced on. */
   billingCycle: BillingCycle;
+  /** The unpaid plan cannot be paid as it stands, so it can be chosen again. */
+  canChooseAgain?: boolean;
   /** The plan whose move is in flight, if any — at most one at a time. */
   pendingPlanId: string | null;
   /** A card's button: opens the confirm for that plan. */
@@ -61,6 +64,7 @@ export function BillingPlanComparison({
   planHidden = false,
   canManage,
   billingCycle,
+  canChooseAgain,
   pendingPlanId,
   onChoose,
 }: BillingPlanComparisonProps) {
@@ -74,6 +78,7 @@ export function BillingPlanComparison({
     planHidden,
   });
   const next = nextPlanUp({ sorted, current });
+  const inForce = planInForce({ sorted, current, subscription });
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,7 +92,14 @@ export function BillingPlanComparison({
             tier={tier}
             rank={rank}
             billingCycle={billingCycle}
-            action={planCardAction({ plan: tier.plan, current, subscription, canManage })}
+            action={planCardAction({
+              plan: tier.plan,
+              current,
+              subscription,
+              canManage,
+              billingCycle,
+              canChooseAgain,
+            })}
             nextStepUp={next?.id === tier.plan.id}
             busy={pendingPlanId === tier.plan.id}
             held={pendingPlanId !== null}
@@ -103,7 +115,7 @@ export function BillingPlanComparison({
             </h3>
             <p className="text-muted-foreground text-xs">{t(PICKER_KEYS.compareSub)}</p>
           </div>
-          <BillingPlanTable plans={sorted} currentPlanId={current?.id ?? null} />
+          <BillingPlanTable plans={sorted} currentPlanId={inForce?.id ?? null} />
         </section>
       ) : null}
     </div>

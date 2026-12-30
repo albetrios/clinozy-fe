@@ -26,6 +26,8 @@ export interface BillingPlanPickerProps {
   planHidden?: boolean;
   canManage: boolean;
   billingCycle: BillingCycle;
+  /** The unpaid plan cannot be paid as it stands, so it can be chosen again. */
+  canChooseAgain?: boolean;
   /** The Monthly · Yearly switch, when this workspace may still pick a cycle. */
   cycleSwitch?: ReactNode;
   pendingPlanId: string | null;
@@ -45,6 +47,7 @@ export function BillingPlanPicker({
   planHidden = false,
   canManage,
   billingCycle,
+  canChooseAgain,
   cycleSwitch,
   pendingPlanId,
   onChoose,
@@ -73,6 +76,7 @@ export function BillingPlanPicker({
           planHidden={planHidden}
           canManage={canManage}
           billingCycle={billingCycle}
+          canChooseAgain={canChooseAgain}
           pendingPlanId={pendingPlanId}
           onChoose={onChoose}
         />

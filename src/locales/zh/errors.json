@@ -11,6 +11,7 @@
     "pageMessage": "渲染此页面时出错。",
     "tryAgain": "重试",
     "goHome": "返回首页",
+    "organizationLost": "你已无法访问{{name}}",
     "refresh": "刷新页面",
     "forbidden": "你在此诊所的访问权限不包括此页面。如需访问，请让诊所管理员更新你的角色。",
     "forbiddenTitle": "你的角色无法访问此页面",
@@ -42,7 +43,10 @@
     "dismiss": "关闭通知",
     "undo": "撤销",
     "undone": "已取消操作",
-    "processing": "处理中…"
+    "processing": "处理中…",
+    "removalFinished": "你之前发起的移除已完成。",
+    "removalMissed": "你之前发起的一项移除未能完成。请检查用户和角色。",
+    "removalNoteLost": "备注已丢失：页面在移除请求发出前已关闭。"
   },
   "api": {
     "fallback": "出了点问题。请重试。",
@@ -80,6 +84,8 @@
       "noOpenInvoice": "没有未付账单。",
       "defaultCardInUse": "您的套餐从此卡扣款。请先将另一张卡设为默认，再移除此卡。",
       "transitionNotAllowed": "在此期间记录的状态已改变，因此无法再执行此操作。现在显示的是当前状态。",
+      "subscriptionPaymentReceived": "此套餐的付款已成功，因此套餐未被更改或取消。",
+      "billingCycleFixed": "已付款的套餐会保留其计费周期。请选择当前周期的套餐。",
       "accountNotActive": "此账户未启用。请联系诊所的所有者或管理员。",
       "loginMethodTurnedOff": "您的账户已关闭此登录方式，请使用其他方式。",
       "safetyCheckNotPassed": "安全检查未通过，请再按一次按钮。"
@@ -196,7 +202,6 @@
       "subscription": {
         "changePlanFailed": "无法更改套餐",
         "changePlanSuccess": "已切换到 {{plan}} 套餐",
-        "paymentSetupFailed": "套餐已更改，但无法开始付款步骤。请重新打开账单页面完成。",
         "cancelSuccess": "订阅将在本计费周期结束时终止",
         "resumeSuccess": "订阅已恢复"
       },

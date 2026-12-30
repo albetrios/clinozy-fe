@@ -64,7 +64,11 @@ export function PlanAccessNotice() {
           data-testid="plan-access-choose-plan"
           className="bg-canvas text-foreground hover:bg-border h-8 flex-none rounded-full px-3"
           onClick={() =>
-            void navigate({ to: '.', hash: settingsHash('account', 'billing') })
+            void navigate({
+              to: '.',
+              hash: settingsHash('account', 'billing'),
+              search: (previous) => previous,
+            })
           }
         >
           {t(keys.choosePlan)}

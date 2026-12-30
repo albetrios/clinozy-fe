@@ -95,6 +95,7 @@ function useVisitsColumns(): ColumnDef<DataTableFeatures, AppointmentRow>[] {
                     id: doctor.id,
                     name: doctor.name,
                     initials: doctor.initials,
+                    avatarUrl: doctor.avatarUrl,
                     tone: doctor.tone,
                   }
                 : null

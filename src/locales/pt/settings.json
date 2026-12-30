@@ -492,14 +492,22 @@
         "remove": "Remover",
         "removeTitle": "Remover {{card}}?",
         "removeBody": "Este cartão deixará de estar salvo para esta clínica. Você pode adicioná-lo de novo depois.",
-        "removed": "{{card}} removido"
+        "removed": "{{card}} removido",
+        "cardEnding": "{{brand}} com final {{last4}}",
+        "newCard": "O novo cartão",
+        "paysPlan": "{{card}} está salvo e pagará seu plano. Toque em “Pagar agora” para pagar já.",
+        "saved": "Seu cartão está salvo.",
+        "savedNotDefault": "{{card}} está salvo, mas não foi possível defini-lo para pagar seu plano.",
+        "savedPickDefault": "Seu cartão está salvo. Toque em “Tornar padrão” ao lado dele para pagar seu plano com ele."
       },
       "paymentForm": {
         "saveMethod": "Salvar forma de pagamento",
         "savingMethod": "Salvando…",
         "confirmPayment": "Confirmar pagamento",
         "confirmingPayment": "Confirmando…",
-        "cancel": "Cancelar"
+        "cancel": "Cancelar",
+        "paymentNotCompleted": "Não foi possível concluir o pagamento. Tente novamente.",
+        "cardNotSaved": "Não foi possível salvar o cartão. Tente novamente."
       },
       "invoices": {
         "title": "Faturas",

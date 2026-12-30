@@ -3,9 +3,10 @@ import { hashKey } from '@tanstack/react-query';
 import { onOrganizationAccessRefused, queryClient } from '@/core/http/queryClient.ts';
 import { toOrganizationPermissions } from '@/shared/api/my-permissions-api.ts';
 import { getAccessToken } from '@/shared/auth/token.ts';
-import { isClientRefusal } from '@/shared/errors/HttpError.ts';
+import { isClientRefusal, isHttpError } from '@/shared/errors/HttpError.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
+import { lostOrganization } from './lost-organization.ts';
 import { fetchMeContext, type MeContext, meContextQueryKey } from './me-context.ts';
 import {
   fetchMyOrganizationSummaries,
@@ -94,9 +95,12 @@ async function followContext(
  * one from boot on (`resolveOrganizationFromSubdomain`), and the refusal of a signed-out read
  * ends the "session" — a reload of `/login` that loses what was typed there.
  */
-function readAccessAgain(): void {
+function readAccessAgain(onClinicRefused: () => void): void {
   if (document.visibilityState !== 'visible' || getAccessToken() === null) return;
-  if (!getActiveOrganizationId() || switchInFlightTo() !== null) return;
+  const organizationId = getActiveOrganizationId();
+  if (!organizationId || switchInFlightTo() !== null) return;
+  // Known to be gone already: its 404 page waits for "Go home", and asking again changes nothing.
+  if (lostOrganization()) return;
   void queryClient
     .query({
       queryKey: meContextQueryKey,
@@ -104,8 +108,14 @@ function readAccessAgain(): void {
       staleTime: FRESH_FOR_MS,
       meta: { notifyOnError: false },
     })
-    // Missed (offline, a refusal): the next read, or the next 403, tells.
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      // clinozy-be answers 404 for a clinic that is gone or that the caller was removed from.
+      // Anything else missed (offline, a throttle): the next read, or the next 403, tells.
+      const isClinicRefused = isHttpError(error) && error.status === 404;
+      if (isClinicRefused && getActiveOrganizationId() === organizationId) {
+        onClinicRefused();
+      }
+    });
 }
 
 /**
@@ -161,8 +171,9 @@ async function recheckAccess(
  * A role changed elsewhere may bring no 403 at all — a promotion never does, and the
  * old menu then stayed until a reload. So every fresh me/context, whoever read it,
  * is followed too, and a visible tab reads one each {@link READ_EVERY_MS} and when it is shown
- * again. Changed permissions reach the store, with the same re-read and guards as above; equal
- * ones change nothing.
+ * again. That read refused with a 404 — the clinic is gone, or the caller is — is checked like
+ * a 403. Changed permissions reach the store, with the same re-read and guards as above; equal ones
+ * change nothing.
  *
  * @returns A function that stops following.
  */
@@ -177,9 +188,7 @@ export function startOrganizationAccessFollow({
     const context = event.query.state.data as MeContext | undefined;
     if (context) void followContext(context, revalidate).catch(() => undefined);
   });
-  const timer = setInterval(readAccessAgain, READ_EVERY_MS);
-  document.addEventListener('visibilitychange', readAccessAgain);
-  const stopFollowingRefusals = onOrganizationAccessRefused(() => {
+  const recheck = () => {
     const organizationId = getActiveOrganizationId();
     if (!organizationId || checking) return;
     const now = Date.now();
@@ -196,12 +205,16 @@ export function startOrganizationAccessFollow({
       .finally(() => {
         checking = false;
       });
-  });
+  };
+  const readAgain = () => readAccessAgain(recheck);
+  const timer = setInterval(readAgain, READ_EVERY_MS);
+  document.addEventListener('visibilitychange', readAgain);
+  const stopFollowingRefusals = onOrganizationAccessRefused(recheck);
   return () => {
     stopFollowingRefusals();
     stopFollowingContext();
     clearInterval(timer);
-    document.removeEventListener('visibilitychange', readAccessAgain);
+    document.removeEventListener('visibilitychange', readAgain);
   };
 }
 

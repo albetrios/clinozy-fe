@@ -5,7 +5,10 @@ import { isolateText } from '@/lib/bidi-isolate.ts';
 import type { BillingSubscription } from '@/shared/api/billing-contracts.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
 import { SettingsCard } from '@/shared/components/SettingsCard/index.ts';
-import { PLAN_DATE } from '@/shared/components/SettingsModal/account/BillingPlanComparison/index.ts';
+import {
+  isUnpaidPlan,
+  PLAN_DATE,
+} from '@/shared/components/SettingsModal/account/BillingPlanComparison/index.ts';
 import {
   SETTINGS_KEYS,
   SETTINGS_NS,
@@ -22,7 +25,8 @@ interface BillingCancellationSectionProps {
 /**
  * Cancel at period end — shown last on the billing panel while the plan renews. Once it is set to
  * end, the notice under the plan says so and carries "Resubscribe", as Claude's billing page
- * does; this section goes.
+ * does; this section goes. A plan never paid has no period to end: it is dropped from its payment
+ * form.
  */
 export function BillingCancellationSection({
   subscription,
@@ -35,7 +39,9 @@ export function BillingCancellationSection({
   // Controlled, because the confirm has to outlive the click that fired it.
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  if (!canManage || subscription.cancelAtPeriodEnd) return null;
+  if (!canManage || subscription.cancelAtPeriodEnd || isUnpaidPlan(subscription)) {
+    return null;
+  }
 
   const periodEnd = isolateText(formatDate(subscription.currentPeriodEnd, PLAN_DATE));
 
@@ -49,7 +55,7 @@ export function BillingCancellationSection({
         <Button
           size="sm"
           variant="outline"
-          disabled={cancelSubscription.isPending || subscription.status === 'incomplete'}
+          disabled={cancelSubscription.isPending}
           onClick={() => setConfirmOpen(true)}
           data-testid="billing-cancel"
         >

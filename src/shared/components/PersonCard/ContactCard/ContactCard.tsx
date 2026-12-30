@@ -252,6 +252,7 @@ function ContactTeamGroup({
               size="chip"
               initials={member.initials ?? personInitials(member.name)}
               tone={member.tone}
+              src={member.avatarUrl}
             />
             <span className="flex flex-col leading-[1.1]">
               <span dir="auto" className="[text-align:match-parent] text-xs font-medium">

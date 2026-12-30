@@ -98,8 +98,13 @@ describe('PlanAccessNotice', () => {
     const user = userEvent.setup();
     givenPlanAccess({ state: 'read_only', graceEndsAt: null });
     const { router } = renderWithProviders(<PlanAccessNotice />);
+    await screen.findByTestId('plan-access-notice');
+    const search = { q: 'asha' };
+    await act(() => router.navigate({ to: '.', search: search as never }));
     await user.click(await screen.findByTestId('plan-access-choose-plan'));
     expect(router.state.location.hash).toBe('settings/account/billing');
+    // Over the page as it is: its search stays (bug 36).
+    expect(router.state.location.search).toEqual(search);
   });
 
   it.each([

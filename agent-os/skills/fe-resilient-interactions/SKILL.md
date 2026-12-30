@@ -435,24 +435,28 @@ Three failures, all in one five-second window (SET-7):
   `successMessage` says it again five seconds later. **One owner:** suppress the mutation's toast
   on deferred paths and let the pending → processing → committed toasts share a single id, so
   sonner replaces rather than stacks (rule 7).
-- **The timer outlives its owner.** A `setTimeout` left running against a torn-down component
-  cannot commit — the write goes through that component's mutation observer, which React has
-  already disposed — so a confirmed destructive action silently does not happen. **Cancel on
-  unmount, restore the row, and say so.** Never leave a pending write with no surface.
+- **The owner goes before the timer does.** The person confirmed the action, so leaving the screen
+  ends the Undo window, not the action. Cancelling on unmount looked safe and kept the access of
+  someone who had been let go, behind a small "Action cancelled"; a reload dropped it without a
+  word (bug 31). **Send it when the screen, the session or the page goes** — from a module, never
+  from the component's own mutation observer — and say "Removing …" until the server has answered.
 
 ```tsx
 const scheduleRemoval = useDeferredRowRemoval<Member>(orgQueryKeys.members(orgId));
 scheduleRemoval({
   id: member.id,
+  kind: 'member',                             // the hook sends it: it may have to in `pagehide`
+  reason,
   pendingMessage: t(keys.removePending, { name: member.name }),
-  committedMessage: t(keys.removed),          // the ONE closing message
+  committedMessage: t(keys.removed),          // the ONE closing message, once answered
   toastId: `remove-member-${member.id}`,      // unique per row
-  commit: () => removeMember.mutateAsync(member.id), // await it: failure rolls back
 });
 ```
 
-- **Return the promise from `commit`.** Fire-and-forget `mutate()` gives the scheduler no way to
-  know the write failed, so the optimistic removal can never be undone.
+- **A page that goes gets one task.** Its request must leave synchronously in `pagehide`, with
+  `keepalive`; a mutation starts some microtasks later. What even that cannot cover (a dead
+  browser, no internet) is noted on the device and finished at the next start.
+- **Never under another token.** A clinic switch and a sign-out send it first and wait, bounded.
 - **Test the window, not just the outcome.** Assert what the list shows one second in — "the row
   eventually disappears" passes on this bug.
 

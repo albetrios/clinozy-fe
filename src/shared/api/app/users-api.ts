@@ -68,6 +68,7 @@ export function teamMemberOf(member: Member, selfUserId: string | null): TeamMem
     isSelf: selfUserId !== null && member.userId === selfUserId,
     name: member.name,
     initials: staffInitials(member.name),
+    avatarUrl: member.avatarUrl ?? null,
     tone: member.tone,
     roleIds: member.roleIds,
     seq: member.staffNumber,

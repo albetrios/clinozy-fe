@@ -42,8 +42,7 @@ export function guardUnsentWork(
 }
 
 /** Waits for the unsent work to settle, also what is added meanwhile, `atMostMs` at the longest. */
-async function settle(atMostMs: number): Promise<void> {
-  if (awaitedBySwitch.size === 0) return;
+async function waitForUnsentWork(atMostMs: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isOver = false;
   const over = new Promise<void>((resolve) => {
@@ -58,4 +57,5 @@ async function settle(atMostMs: number): Promise<void> {
   clearTimeout(timer);
 }
 
-unsentWork.settle = settle;
+unsentWork.settle = (atMostMs) =>
+  awaitedBySwitch.size === 0 ? null : waitForUnsentWork(atMostMs);

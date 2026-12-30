@@ -174,6 +174,43 @@ describe('startOrganizationAccessFollow', () => {
     ).toEqual([summary(OTHER_CLINIC, 'other')]);
   });
 
+  // No room polls on a quiet screen, so no 403 comes: the minute's own read is the first sign.
+  it('a clinic gone, told only by the read of me/context: the guards run, and it is not asked again', async () => {
+    stop();
+    vi.useFakeTimers();
+    try {
+      stop = startOrganizationAccessFollow({ revalidate });
+      fetchMeContextMock.mockRejectedValue(
+        new HttpError('Not found', 404, '/api/v1/auth/me/context', 'GET'),
+      );
+      fetchOrganizationsMock.mockResolvedValue([summary(OTHER_CLINIC, 'other')]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(revalidate).toHaveBeenCalledOnce();
+      const asked = fetchMeContextMock.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(180_000);
+      expect(fetchMeContextMock).toHaveBeenCalledTimes(asked);
+      expect(revalidate).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('an unanswered read of me/context questions nothing', async () => {
+    stop();
+    vi.useFakeTimers();
+    try {
+      stop = startOrganizationAccessFollow({ revalidate });
+      fetchMeContextMock.mockRejectedValue(
+        new HttpError('Network error', 0, '/api/v1/auth/me/context', 'GET'),
+      );
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetchOrganizationsMock).not.toHaveBeenCalled();
+      expect(revalidate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a permission the role never had: nothing dropped, no guard run, no second check soon after', async () => {
     fetchMeContextMock.mockResolvedValue(contextWith(['patient:read', 'patient:update']));
     fetchOrganizationsMock.mockResolvedValue(BOTH_CLINICS);

@@ -44,7 +44,7 @@ function useTeamOptions(): PickerOption[] {
     key: member.id,
     label: member.name,
     tone: member.tone,
-    leading: { kind: 'avatar', initials: member.initials },
+    leading: { kind: 'avatar', initials: member.initials, avatarUrl: member.avatarUrl },
     keywords: [member.initials],
   }));
 }

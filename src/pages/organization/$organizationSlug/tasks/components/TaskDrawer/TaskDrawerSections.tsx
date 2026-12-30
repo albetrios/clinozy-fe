@@ -141,6 +141,7 @@ export function TaskDueOwner({
             size="chip"
             initials={owner.member.initials}
             tone={owner.member.tone}
+            src={owner.member.avatarUrl}
           />
         ) : null}
         <span dir="auto" className="truncate first:ps-1.5">
