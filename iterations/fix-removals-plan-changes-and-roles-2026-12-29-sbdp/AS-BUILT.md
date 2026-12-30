@@ -41,7 +41,8 @@ Started 2026-12-29.
 
 Two reviewers who built nothing. Removals, roles, home, photo, badge: four majors, six minors and a nit, each proven, all fixed
 with tests that fail without the fix; a second look found one major (a photo beside another name while the next one loads) and
-three minors, fixed too. Billing page: three majors, three minors and a nit, all fixed; a second look found one minor
+three minors, fixed too; a third and fourth look, at the sign-out and the last ticks, found two majors and four minors, fixed as
+well — one behaviour is kept and recorded in RW20. Billing page: three majors, three minors and a nit, all fixed; a second look found one minor
 and a nit in the fixes, fixed too.
 
 ## Summary
