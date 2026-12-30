@@ -18,9 +18,10 @@ import { RxAllergyBand } from './rx-allergy-band.tsx';
 import { rxComposerColumns } from './rx-composer-columns.ts';
 import {
   emptyRxLine,
+  missingRxLines,
   type RxFormLine,
   type RxFormValues,
-  withRxLine,
+  withRxLines,
 } from './rx-form.ts';
 import type { RxPadRefs, RxPadState } from './rx-medicines-field.tsx';
 import { RxRowAllergy } from './rx-row-allergy.tsx';
@@ -50,6 +51,11 @@ export interface RxComposer {
   card: ReactNode;
   /** The allergy warning under a matching row (change-prescription-writing D7). */
   rowFooter: (row: ItemsRowContext<RxFormValues, 'items'>) => ReactNode;
+  /**
+   * Quick fill's "Repeat last Rx" and kits: adds the medicines not written yet after the typed
+   * lines, and the advice when none is typed — and says what it added.
+   */
+  fill: (from: { lines: readonly RxFormLine[]; advice?: string | null }) => void;
   /** The save — held, and pointed at the row, while a warning is not yet answered (D7). */
   save: (sell: boolean) => void;
   /** The drawer's Esc: an open Pad holding the focus closes first. */
@@ -177,11 +183,9 @@ export function useRxComposer({
 
   const addLines = (lines: readonly RxFormLine[]) => {
     if (lines.length === 0) return;
-    form.setValue(
-      'items',
-      lines.reduce((current, line) => withRxLine(current, line), form.getValues('items')),
-      { shouldDirty: true },
-    );
+    form.setValue('items', withRxLines(form.getValues('items'), lines), {
+      shouldDirty: true,
+    });
   };
   const onContinue = (line: RxFormLine) => {
     addLines([line]);
@@ -189,7 +193,7 @@ export function useRxComposer({
       t(RX_KEYS.sidekick.continued, isolateValues({ name: line.medicineName })),
     );
   };
-  const onAddEarlier = (lines: readonly RxFormLine[]) => {
+  const addAndSay = (lines: readonly RxFormLine[]) => {
     addLines(lines);
     const [only] = lines;
     notify.success(
@@ -197,6 +201,14 @@ export function useRxComposer({
         ? t(RX_KEYS.quick.added, isolateValues({ name: only.medicineName }))
         : t(RX_KEYS.pad.added, { count: lines.length }),
     );
+  };
+  const fill: RxComposer['fill'] = ({ lines, advice }) => {
+    const missing = missingRxLines(form.getValues('items'), lines);
+    const fillsAdvice = Boolean(advice?.trim()) && form.getValues('advice').trim() === '';
+    if (fillsAdvice) form.setValue('advice', advice ?? '', { shouldDirty: true });
+    if (missing.length > 0) addAndSay(missing);
+    else if (fillsAdvice) notify.success(t(RX_KEYS.quickFill.adviceAdded));
+    else notify.info(t(RX_KEYS.quickFill.nothingNew));
   };
   const sidekick = (layout: 'column' | 'card') => (
     <RxSidekick
@@ -207,7 +219,7 @@ export function useRxComposer({
       lines={items}
       readOnly={!writable}
       onContinue={onContinue}
-      onAddEarlier={onAddEarlier}
+      onAddEarlier={addAndSay}
       layout={layout}
     />
   );
@@ -227,6 +239,7 @@ export function useRxComposer({
     panelWidth: desktop ? columns.panel : undefined,
     card: desktop ? null : sidekick('card'),
     rowFooter: answers.rowFooter,
+    fill,
     save: (sell) => {
       const [first] = answers.unanswered;
       if (!first) {

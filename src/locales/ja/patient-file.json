@@ -292,7 +292,9 @@
     "medicines_other": "薬{{count}}件",
     "quickFill": {
       "print": "処方箋を印刷",
-      "repeat": "前回の処方箋 {{number}} を繰り返す"
+      "repeat": "前回の処方箋 {{number}} を繰り返す",
+      "adviceAdded": "メモを追加しました",
+      "nothingNew": "新しく追加する薬はありません。すべてこの処方箋に入っています"
     },
     "steps": {
       "prescription": "処方箋",

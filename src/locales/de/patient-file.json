@@ -303,7 +303,9 @@
     "medicines_other": "{{count}} Medikamente",
     "quickFill": {
       "print": "Rezept drucken",
-      "repeat": "Letztes Rezept {{number}} wiederholen"
+      "repeat": "Letztes Rezept {{number}} wiederholen",
+      "adviceAdded": "Notizen hinzugefügt",
+      "nothingNew": "Nichts Neues hinzuzufügen – diese Medikamente stehen schon in diesem Rezept"
     },
     "steps": {
       "prescription": "Rezept",

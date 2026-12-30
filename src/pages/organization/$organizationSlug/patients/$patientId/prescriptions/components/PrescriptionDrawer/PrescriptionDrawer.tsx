@@ -26,10 +26,7 @@ import {
   type DrawerBadge,
   RecordDrawer,
 } from '@/shared/components/RecordDrawer/index.ts';
-import {
-  resetFormInPlace,
-  useEditingRecord,
-} from '@/shared/hooks/useEditingRecord/index.ts';
+import { useEditingRecord } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
@@ -216,10 +213,10 @@ export interface PrescriptionDrawerProps {
 
 /**
  * The Quick fill chips (H:4810): Print (an edit — kept on an approved one), Repeat last Rx
- * (new), and the member's own kits, each copying its lines into the form.
+ * (new), and the member's own kits — each adds what the form does not hold yet (`RxComposer.fill`).
  */
 function quickFillItems({
-  form,
+  fill,
   prescription,
   last,
   kits,
@@ -227,7 +224,7 @@ function quickFillItems({
   dayWords,
   t,
 }: {
-  form: UseFormReturn<RxFormValues>;
+  fill: RxComposer['fill'];
   prescription: PrescriptionRecord | null;
   last: PrescriptionRecord | undefined;
   kits: readonly PrescriptionKit[];
@@ -238,12 +235,6 @@ function quickFillItems({
 }): QuickFillItem[] {
   const linesOf = (lines: readonly PrescriptionItem[]) =>
     lines.map((item) => rxFormLineOf(item, dayWords));
-  const fill = (values: Partial<RxFormValues>) =>
-    resetFormInPlace(
-      form,
-      { ...form.getValues(), ...values },
-      { keepDefaultValues: true, keepErrors: true },
-    );
   const items: QuickFillItem[] = [];
   if (prescription) {
     items.push({
@@ -258,7 +249,7 @@ function quickFillItems({
       id: 'repeat',
       label: t(K.quickFill.repeat, { number: displayId.prescription(last.seq) }),
       tone: 'sky',
-      onSelect: () => fill({ items: linesOf(last.items), advice: last.advice ?? '' }),
+      onSelect: () => fill({ lines: linesOf(last.items), advice: last.advice }),
     });
   }
   kits.forEach((kit, index) => {
@@ -266,7 +257,7 @@ function quickFillItems({
       id: `kit-${kit.id}`,
       label: kit.name,
       tone: RX_KIT_TONES[index % RX_KIT_TONES.length],
-      onSelect: () => fill({ items: linesOf(kit.items) }),
+      onSelect: () => fill({ lines: linesOf(kit.items) }),
     });
   });
   return items;
@@ -489,7 +480,7 @@ export function PrescriptionDrawer({
         badges={header.badges}
         band={composer.band}
         quickFill={quickFillItems({
-          form,
+          fill: composer.fill,
           prescription: record,
           last: history[0],
           kits,

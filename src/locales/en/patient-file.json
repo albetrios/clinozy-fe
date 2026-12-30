@@ -303,7 +303,9 @@
     "medicines_other": "{{count}} medicines",
     "quickFill": {
       "print": "Print prescription",
-      "repeat": "Repeat last Rx {{number}}"
+      "repeat": "Repeat last Rx {{number}}",
+      "adviceAdded": "Notes added",
+      "nothingNew": "Nothing new to add — these medicines are already in this prescription"
     },
     "steps": {
       "prescription": "Prescription",

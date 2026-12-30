@@ -21,6 +21,10 @@ export const RX_KEYS = {
     print: 'rx.quickFill.print',
     /** "Repeat last Rx #500". */
     repeat: 'rx.quickFill.repeat',
+    /** "Notes added" — Repeat filled the empty advice and no medicine. */
+    adviceAdded: 'rx.quickFill.adviceAdded',
+    /** "Nothing new to add — these medicines are already in this prescription". */
+    nothingNew: 'rx.quickFill.nothingNew',
   },
   /** "Draft" / "Approved" — the drawer's badge and the table's Status. */
   status: { draft: 'rx.status.draft', approved: 'rx.status.approved' },

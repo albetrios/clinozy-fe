@@ -292,7 +292,9 @@
     "medicines_other": "약 {{count}}개",
     "quickFill": {
       "print": "처방전 인쇄",
-      "repeat": "지난 처방전 {{number}} 반복"
+      "repeat": "지난 처방전 {{number}} 반복",
+      "adviceAdded": "메모를 추가했습니다",
+      "nothingNew": "새로 추가할 약이 없습니다. 모두 이 처방전에 있습니다"
     },
     "steps": {
       "prescription": "처방전",

@@ -314,7 +314,9 @@
     "medicines_other": "{{count}} medicamentos",
     "quickFill": {
       "print": "Imprimir receita",
-      "repeat": "Repetir última receita {{number}}"
+      "repeat": "Repetir última receita {{number}}",
+      "adviceAdded": "Notas adicionadas",
+      "nothingNew": "Nada de novo para adicionar: estes medicamentos já estão nesta receita"
     },
     "steps": {
       "prescription": "Receita",

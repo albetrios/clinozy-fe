@@ -314,7 +314,9 @@
     "medicines_other": "{{count}} farmaci",
     "quickFill": {
       "print": "Stampa prescrizione",
-      "repeat": "Ripeti l’ultima prescrizione {{number}}"
+      "repeat": "Ripeti l’ultima prescrizione {{number}}",
+      "adviceAdded": "Note aggiunte",
+      "nothingNew": "Niente di nuovo da aggiungere: questi farmaci sono già in questa prescrizione"
     },
     "steps": {
       "prescription": "Prescrizione",

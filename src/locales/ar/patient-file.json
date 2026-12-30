@@ -347,7 +347,9 @@
     "medicines_other": "{{count}} دواء",
     "quickFill": {
       "print": "طباعة الوصفة",
-      "repeat": "تكرار آخر وصفة {{number}}"
+      "repeat": "تكرار آخر وصفة {{number}}",
+      "adviceAdded": "أُضيفت الملاحظات",
+      "nothingNew": "لا جديد لإضافته — هذه الأدوية موجودة بالفعل في هذه الوصفة"
     },
     "steps": {
       "prescription": "الوصفة",

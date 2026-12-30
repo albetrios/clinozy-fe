@@ -303,7 +303,9 @@
     "medicines_other": "{{count}} दवाएँ",
     "quickFill": {
       "print": "पर्चा प्रिंट करें",
-      "repeat": "पिछला पर्चा {{number}} दोहराएँ"
+      "repeat": "पिछला पर्चा {{number}} दोहराएँ",
+      "adviceAdded": "नोट्स जोड़े गए",
+      "nothingNew": "जोड़ने को कुछ नया नहीं — ये दवाएँ इस पर्चे में पहले से हैं"
     },
     "steps": {
       "prescription": "पर्चा",

@@ -314,7 +314,9 @@
     "medicines_other": "{{count}} médicaments",
     "quickFill": {
       "print": "Imprimer l’ordonnance",
-      "repeat": "Reprendre la dernière ordonnance {{number}}"
+      "repeat": "Reprendre la dernière ordonnance {{number}}",
+      "adviceAdded": "Notes ajoutées",
+      "nothingNew": "Rien de nouveau à ajouter : ces médicaments sont déjà dans cette ordonnance"
     },
     "steps": {
       "prescription": "Ordonnance",

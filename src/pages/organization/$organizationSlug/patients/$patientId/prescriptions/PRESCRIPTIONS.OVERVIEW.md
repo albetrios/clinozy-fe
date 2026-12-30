@@ -72,7 +72,9 @@ the Patients room's row action (feat-prescription-composer).
   "Save & approve" (the write, then `…/approve`); anyone else who writes (`…:create`) saves a
   draft. An approved prescription is final — read-only, no Delete — and only an approved one
   sells (a sale fills an approved Rx). Delete is `…:delete`. View-as previews by the role gate.
-- **Kits:** the member's own (`GET /app/prescription-kits`) in Quick fill; a kit copies its lines.
+- **Kits:** the member's own (`GET /app/prescription-kits`) in Quick fill. A kit and "Repeat last Rx" add their lines after the typed ones
+  (`missingRxLines`: a medicine already in the form is not added twice); Repeat fills the advice only when none is
+  typed. A toast says how many were added, or that nothing was new.
 - **Medicines:** `medicine_name` is free text. The drawer suggests the store's medicines
   (`GET /app/medicines`, `medicine:read`) with their stock, and the names the patient's own
   prescriptions carry with the patient's last line of each. No MRP until the rupee formatter
