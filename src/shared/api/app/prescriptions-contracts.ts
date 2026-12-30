@@ -206,6 +206,10 @@ function prescriptionItemOf(line: z.output<typeof lineWire>): PrescriptionItem {
   };
 }
 
+/** Earlier lines — a kit's, a prescription's — for a new prescription written without the drawer. */
+export const rxRepeatedItems = (items: readonly PrescriptionItem[]): PrescriptionItem[] =>
+  items.map((item) => ({ ...item, qty: rxNewQuantity(item) }));
+
 /**
  * A line's quantity for whatever is made from it — a new prescription, a sale. An older line may
  * have counted a tube like tablets (30 days × once a day = 30 tubes): it is one. A number the

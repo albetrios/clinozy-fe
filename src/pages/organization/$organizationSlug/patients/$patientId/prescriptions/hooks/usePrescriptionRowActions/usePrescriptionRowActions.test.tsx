@@ -204,6 +204,24 @@ describe('usePrescriptionRowActions (H:4753; Q19)', () => {
     });
   });
 
+  it('copies a tube an older line counted like tablets as one (bug 43)', async () => {
+    const [line] = APPROVED.items;
+    if (!line) throw new Error('no line');
+    const daily = { ...line, doseMorning: 0, doseAfternoon: 0, doseNight: 1, sos: false };
+    const gel = { ...daily, medicineName: 'Adapalene gel', days: 30, qty: 30 };
+    const tablet = { ...gel, medicineName: 'Cetzine' };
+    const { actions } = await actionsFor(EVERYTHING, {
+      ...APPROVED,
+      items: [gel, tablet],
+    });
+    rxServerApi.createPrescription.mockClear();
+    select(actions, 'copy');
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalled());
+    expect(rxServerApi.createPrescription.mock.lastCall?.[0]).toMatchObject({
+      fields: { items: [{ ...gel, qty: 1 }, tablet] },
+    });
+  });
+
   it('asks before deleting', async () => {
     const { actions } = await actionsFor(EVERYTHING, DRAFT);
     select(actions, 'delete');

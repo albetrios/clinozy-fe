@@ -7,7 +7,10 @@ import {
   organizationPrescriptionEdit,
 } from '@/lib/routes/patient-file-builders.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
-import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
+import {
+  type PrescriptionRecord,
+  rxRepeatedItems,
+} from '@/shared/api/app/prescriptions-contracts.ts';
 import { appCommandNavigation } from '@/shared/app/app-command-targets.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
@@ -63,7 +66,7 @@ export function usePrescriptionRowActions({
         fields: {
           doctorId: prescription.doctorId,
           date: appToday(),
-          items: prescription.items,
+          items: rxRepeatedItems(prescription.items),
           advice: prescription.advice,
           labReport: prescription.labReport,
           procedureToday: prescription.procedureToday,

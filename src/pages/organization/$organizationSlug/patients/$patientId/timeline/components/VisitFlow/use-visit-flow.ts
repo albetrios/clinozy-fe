@@ -12,9 +12,10 @@ import {
   purchaseToSpend,
 } from '@/shared/api/app/patient-packages-contracts.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
-import type {
-  PrescriptionKit,
-  PrescriptionRecord,
+import {
+  type PrescriptionKit,
+  type PrescriptionRecord,
+  rxRepeatedItems,
 } from '@/shared/api/app/prescriptions-contracts.ts';
 import { sessionNumberOf } from '@/shared/api/app/treatment-sessions.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
@@ -477,7 +478,7 @@ function useRecordActions({
         fields: {
           doctorId,
           date: appToday(),
-          items: kit.items,
+          items: rxRepeatedItems(kit.items),
           advice: null,
           labReport: null,
           procedureToday: null,

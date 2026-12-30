@@ -760,6 +760,21 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     expect(step('rx')).toHaveAttribute('data-state', 'done');
   });
 
+  it('gives one tube of a kit whose older line counted it like tablets (bug 43)', async () => {
+    const [line] = HAIR_FALL_KIT.items;
+    if (!line) throw new Error('no line');
+    const gel = { ...line, medicineName: 'Adapalene gel', doseMorning: 0, days: 30 };
+    const tablet = { ...gel, medicineName: 'Cetzine', qty: 30 };
+    world.kits = [{ ...HAIR_FALL_KIT, items: [{ ...gel, qty: 30 }, tablet] }];
+    const { user } = await openFlow({ role: 'doctor' });
+    await user.click(await screen.findByTestId('visit-flow-kit'));
+    await waitFor(() => expect(createPrescription).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(createPrescription).mock.calls[0]?.[0].fields.items).toEqual([
+      { ...gel, qty: 1 },
+      tablet,
+    ]);
+  });
+
   it('writes a prescription in the drawer, the flow kept behind it', async () => {
     const { user, router } = await openFlow({ role: 'doctor' });
     await user.click(await screen.findByTestId('visit-flow-write-rx'));
