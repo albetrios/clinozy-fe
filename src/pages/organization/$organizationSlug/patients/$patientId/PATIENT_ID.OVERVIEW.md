@@ -12,8 +12,9 @@ code beside it — `patient:clinical_record:read` (Clinical notes, Photos, Repor
 file's write gates are `patient_prescription:create`, `patient_treatment:create` and
 `patient:private_album:read` (`passesPatientFileGate`; View-as previews by role). The
 billing sections also need Payments view; an Accountant (billing
-view, no Patients view — Q-F1, AMBER A-F14) is sent to `invoices/` and sees the rail's
-identity only. A section the member may not open goes to the first one they may, or back to
+view, no Patients view — Q-F1, AMBER A-F14) is sent to `invoices/`. A member who reads the billing
+sections and none of the care ones (the Accountant) sees the rail's identity only
+(`hasShortPatientPanel`); everyone else gets each part by its own permission (bug 71). A section the member may not open goes to the first one they may, or back to
 the list with the permission toast.
 
 ## The screen (L-42)
@@ -37,7 +38,8 @@ A column on `canvas` inside the room gutter (`PatientFileLayout.tsx`):
   Invoices — D26). A bottom sheet on a phone.
 - **Main card** — the rail (`components/PatientRail/`, 288px: identity; Reach — the
   primary number, the person's other numbers and Instagram, masked; About — gender and age,
-  birthday, the language tag, address, consents; Up next — the next visit, what she owes for a
+  birthday, the language tag, address, consents; Up next — the next visit for a member who reads
+  the bookings (`appointment:read`; hidden, never "Not booked", without it), what she owes for a
   member who sees billing (the server's `meta.due_total`, masked with the file, its eye, and
   Collect — Receive payment, `payment:create` — or "All paid · nothing due"; no credit to give
   back — G-P8) and the feedback row) and the open section. The rail and the breadcrumb show from `lg`

@@ -199,17 +199,20 @@ function RailDue({
 }
 
 /**
- * The rail's fixed bottom (H:722–726; `patient-file.md:22`): the next visit; what she owes or
+ * The rail's fixed bottom (H:722–726; `patient-file.md:22`): the next visit, for a member who reads
+ * the bookings — the server answers anyone else none, which is not "Not booked"; what she owes or
  * "All paid · nothing due", for a member who sees billing (`money`); the Feedback row. What the
  * clinic holds to give back has no read for a patient yet (the pending credits' `left_amount`
  * would be summed here — G-P8).
  */
 export function RailUpNext({
   file,
+  readsVisits,
   actions,
   money,
 }: {
   file: PatientFile;
+  readsVisits: boolean;
   actions: RailUpNextActions;
   /** The money card's mask — absent for a member who does not see billing. */
   money?: RailMoney;
@@ -241,7 +244,9 @@ export function RailUpNext({
       <span className="text-micro text-muted-foreground font-semibold tracking-wider uppercase">
         {t(K.upNext)}
       </span>
-      <NextVisitCard visit={file.nextVisit} onBook={actions.onBook} />
+      {readsVisits ? (
+        <NextVisitCard visit={file.nextVisit} onBook={actions.onBook} />
+      ) : null}
       {money ? (
         <RailDue
           patientId={file.patient.id}
@@ -276,10 +281,12 @@ export function RailUpNext({
             {feedbackCountsText(t, feedback)}
           </span>
         </span>
-        <ChevronRight
-          aria-hidden="true"
-          className="text-disabled size-3.5 flex-none rtl:-scale-x-100"
-        />
+        {actions.onFeedback ? (
+          <ChevronRight
+            aria-hidden="true"
+            className="text-disabled size-3.5 flex-none rtl:-scale-x-100"
+          />
+        ) : null}
       </button>
     </section>
   );

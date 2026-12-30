@@ -15,6 +15,7 @@ import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { cn } from '@/lib/utils.ts';
 import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import {
+  hasShortPatientPanel,
   type PatientFileSectionSlug,
   viewablePatientFileSections,
 } from '@/shared/app/patient-file-sections.ts';
@@ -240,7 +241,8 @@ function PatientFileBody({
         >
           <PatientRail
             file={file}
-            limited={!viewable.includes('overview')}
+            limited={hasShortPatientPanel(viewable)}
+            readsVisits={viewable.includes('visits')}
             onEditContact={go.editContact}
             actions={go.railActions}
             // What she owes — for a member who sees billing (Q-F1), masked with the file.

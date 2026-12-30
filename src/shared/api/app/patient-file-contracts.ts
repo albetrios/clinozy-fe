@@ -44,6 +44,7 @@ export interface PatientFile {
   instagram: string | null;
   /** The language the person asked for — their first Gujarati · Hindi · English tag. */
   language: PatientLanguage | null;
+  /** None booked — or, without `appointment:read`, not told: ask the code before saying "Not booked". */
   nextVisit: PatientNextVisit | null;
   feedback: PatientFileFeedback;
   /** Their last message is newer than ours — the Activity badge's dot. */

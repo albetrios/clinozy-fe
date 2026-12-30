@@ -16,6 +16,8 @@ export interface PatientRailProps {
    * Accountant, Q-F1, AMBER A-F14): Reach, About and Up next hide.
    */
   limited?: boolean;
+  /** The member reads the bookings (`appointment:read`) — without it no next visit shows. */
+  readsVisits: boolean;
   /** "Edit contact" — hidden without Patients edit. */
   onEditContact?: () => void;
   /** Book / Reschedule, Collect and Feedback — each hidden when the member can't. */
@@ -29,12 +31,15 @@ export interface PatientRailProps {
 /**
  * The patient file's rail (KICKOFF §6.6 Rail; H:712–727): 288px at the
  * inline start of the main card, its identity fixed at the top, Reach and
- * About scrolling between, Up next fixed at the bottom. The layout decides
- * when it shows (D23).
+ * About scrolling between, Up next fixed at the bottom. Each part shows by
+ * its own permission: the person to everyone who reads the file's care, the
+ * next visit with the bookings, what she owes with billing (bug 71). The
+ * layout decides when it shows (D23).
  */
 export function PatientRail({
   file,
   limited = false,
+  readsVisits,
   onEditContact,
   actions,
   money,
@@ -56,7 +61,12 @@ export function PatientRail({
             <RailReach file={file} />
             <RailAbout file={file} />
           </div>
-          <RailUpNext file={file} actions={actions} money={money} />
+          <RailUpNext
+            file={file}
+            readsVisits={readsVisits}
+            actions={actions}
+            money={money}
+          />
         </>
       )}
     </aside>

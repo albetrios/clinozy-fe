@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PATIENT_FILE_SECTION_VALUES } from '@/shared/api/app/app-schema.ts';
 
 import {
+  hasShortPatientPanel,
   isBillingSection,
   isPatientFileSection,
   passesPatientFileGate,
@@ -131,6 +132,19 @@ describe('viewablePatientFileSections (Q-F1)', () => {
         canCode: holding('patient:clinical_record:read', 'patient_prescription:read'),
       }),
     ).toEqual([]);
+  });
+});
+
+describe('hasShortPatientPanel (Q-F1, bug 71)', () => {
+  it.each([
+    ['an Accountant', ['timeline', 'invoices', 'payments', 'packages', 'notes'], true],
+    ['billing without Patients view', ['invoices', 'payments'], true],
+    ['nobody known yet', [], true],
+    ['Front desk', ['timeline', 'visits', 'treatments', 'invoices', 'payments'], false],
+    ['Pharmacist', ['timeline', 'prescriptions', 'invoices', 'payments'], false],
+    ['Marketing, who reads no bill', ['timeline', 'packages', 'notes'], false],
+  ] as const)('%s', (_who, viewable, short) => {
+    expect(hasShortPatientPanel(viewable)).toBe(short);
   });
 });
 

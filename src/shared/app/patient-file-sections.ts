@@ -76,6 +76,19 @@ export function viewablePatientFileSections(access: {
   });
 }
 
+/**
+ * Whether the file's side panel is the short one — who the patient is, nothing else (Q-F1, A-F14):
+ * for a member who reads the billing sections and none of the care ones (each care section asks
+ * its own read code), an Accountant. So too while the member's sections are not known.
+ */
+export function hasShortPatientPanel(
+  viewable: readonly PatientFileSectionSlug[],
+): boolean {
+  if (viewable.length === 0) return true;
+  const readsCare = viewable.some((section) => section in SECTION_READ_CODES);
+  return viewable.some(isBillingSection) && !readsCare;
+}
+
 /** A gate on the file's records: writing a prescription or a treatment, the Private album. */
 export type PatientFileGate = 'prescriptions' | 'treatments' | 'privateAlbum';
 

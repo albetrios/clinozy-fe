@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
+import type { Role } from '@/shared/api/app/app-schema.ts';
 import { fetchPersonAppointments } from '@/shared/api/app/appointments-api.ts';
 import { fetchContactThread } from '@/shared/api/app/contact-activities-api.ts';
 import { fetchTeamDirectory } from '@/shared/api/app/directory-api.ts';
@@ -312,6 +313,72 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
       'xl:flex',
     );
     expect(layout()).toHaveClass('group/file');
+  });
+
+  /** What the rail shows a role: its regions, its next visit and its dues. */
+  const railOf = async (role: Role) => {
+    renderPatientFile(at('/timeline'), { role });
+    await screen.findByTestId('patient-section-timeline');
+    const rail = await screen.findByTestId('patient-rail');
+    // Reach is a full rail's first part; the short one has the identity alone.
+    const full = within(rail).queryByRole('region', { name: 'Reach' }) !== null;
+    if (full && PRESET_CODES[role].includes('payment:read')) {
+      await within(rail).findByTestId('patient-rail-all-paid');
+    }
+    return { rail, full };
+  };
+
+  it.each([
+    ['front_desk', { visit: true, dues: true }],
+    ['pharmacist', { visit: true, dues: true }],
+    ['marketing', { visit: false, dues: false }],
+    ['therapist', { visit: true, dues: false }],
+    ['doctor', { visit: true, dues: true }],
+    ['counsellor', { visit: true, dues: true }],
+  ] as const)(
+    'shows a %s each part of the rail by its own permission (bug 71)',
+    async (role, { visit, dues }) => {
+      const { rail, full } = await railOf(role);
+      expect(full).toBe(true);
+      expect(within(rail).getByRole('region', { name: 'Reach' })).toHaveTextContent(
+        '•••• 3210',
+      );
+      const about = within(rail).getByRole('region', { name: 'About' });
+      expect(about).toHaveTextContent(/Female · \d+ yrs/);
+      expect(about).toHaveTextContent('Adajan, Surat');
+      expect(within(about).getByText('Data: consent given')).toBeInTheDocument();
+      const upNext = within(rail).getByRole('region', { name: 'Up next' });
+      expect(upNext.textContent.includes('Hydrafacial')).toBe(visit);
+      // A visit they may not read is not "Not booked".
+      expect(upNext).not.toHaveTextContent('Not booked');
+      expect(within(rail).queryByTestId('patient-rail-all-paid') !== null).toBe(dues);
+      expect(within(rail).getByTestId('patient-rail-feedback')).toBeInTheDocument();
+    },
+  );
+
+  it('never says "Not booked" to a member the server refuses the bookings (bug 71)', async () => {
+    // What clinozy-be answers without `appointment:read`: no next visit, booked or not.
+    served = patientFile({ nextVisit: null });
+    const { rail } = await railOf('marketing');
+    expect(within(rail).getByRole('region', { name: 'Up next' })).not.toHaveTextContent(
+      /Not booked|No upcoming visit/,
+    );
+  });
+
+  it('keeps an Accountant on the short rail: who they are, nothing else (Q-F1)', async () => {
+    const { rail, full } = await railOf('accountant');
+    expect(rail).toHaveTextContent('Priya Shah');
+    expect(full).toBe(false);
+    expect(within(rail).queryAllByRole('region')).toEqual([]);
+  });
+
+  it('turns the rail into the previewed role’s, its cached visit hidden (bug 71)', async () => {
+    const { queryClient } = renderPatientFile(at('/timeline'));
+    const rail = await screen.findByTestId('patient-rail');
+    await waitFor(() => expect(rail).toHaveTextContent('Hydrafacial'));
+    act(() => previewPreset(queryClient, 'marketing'));
+    await waitFor(() => expect(rail).not.toHaveTextContent('Hydrafacial'));
+    expect(within(rail).getByRole('region', { name: 'About' })).toBeInTheDocument();
   });
 
   it('fills the rail from the file: the next visit, and what she owes from the server', async () => {
