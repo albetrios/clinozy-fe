@@ -29,6 +29,60 @@ const GENERIC_WORDS: ReadonlySet<string> = new Set([
   'tablets',
 ]);
 
+/** What the allergy did ("Paracetamol – rash"): words that name no medicine either. */
+const REACTION_WORDS: ReadonlySet<string> = new Set([
+  'anaphylactic',
+  'anaphylaxis',
+  'angioedema',
+  'blisters',
+  'breathlessness',
+  'burning',
+  'diarrhea',
+  'diarrhoea',
+  'dizziness',
+  'fever',
+  'headache',
+  'hive',
+  'hives',
+  'itch',
+  'itching',
+  'itchy',
+  'nausea',
+  'rash',
+  'rashes',
+  'reaction',
+  'reactions',
+  'redness',
+  'swelling',
+  'swollen',
+  'urticaria',
+  'vomiting',
+]);
+
+/** Parts of a dashed word that name nothing alone: "anti-inflammatory", "beta-lactam", "skin-test". */
+const LOOSE_PARTS: ReadonlySet<string> = new Set([
+  'acting',
+  'alpha',
+  'anti',
+  'based',
+  'beta',
+  'dose',
+  'free',
+  'high',
+  'induced',
+  'inflammatory',
+  'lactam',
+  'like',
+  'long',
+  'patch',
+  'related',
+  'short',
+  'skin',
+  'steroidal',
+  'test',
+  'type',
+]);
+
 /** The shortest allergy word read as a stem — shorter ones match too much. */
 const STEM_MIN = 4;
 
@@ -88,6 +142,11 @@ const DRUG_FAMILIES: readonly {
       'cotrimoxazole',
       'trimoxazole',
     ],
+  },
+  {
+    // Sulfate salts — no sulfonamides (`SULFATE`), but one another's spellings.
+    triggers: ['sulfate', 'sulphate'],
+    members: ['sulfate', 'sulphate'],
   },
   {
     // Cephalosporins.
@@ -155,15 +214,12 @@ const DRUG_FAMILIES: readonly {
 ];
 
 /**
- * Lower-cased letter runs, any dash as "-", without the dashes at their ends:
- * "Sulfamethoxazole 800 mg + Trimethoprim" → its words.
+ * Lower-cased letter runs, without the hyphens at their ends: "Sulfamethoxazole 800 mg +
+ * Trimethoprim" → its words. Only a plain hyphen joins — a longer dash separates two words
+ * ("Paracetamol–rash").
  */
 function wordsOf(text: string): string[] {
-  const runs =
-    text
-      .toLowerCase()
-      .replace(/\p{Pd}/gu, '-')
-      .match(/[\p{L}-]+/gu) ?? [];
+  const runs = text.toLowerCase().match(/[\p{L}-]+/gu) ?? [];
   return runs.map(trimHyphens).filter((word) => word !== '');
 }
 
@@ -176,32 +232,52 @@ function trimHyphens(word: string): string {
   return word.slice(start, end);
 }
 
-/** A word as written and with its dashes left out ("co-trimoxazole", "cotrimoxazole"). */
-const spellingsOf = (word: string): string[] =>
-  word.includes('-') ? [word, word.replaceAll('-', '')] : [word];
+/**
+ * What a text's dashed words read besides themselves, whichever dash they are typed with: each
+ * without its dashes ("co-trimoxazole" → "cotrimoxazole") and its parts ("co-amoxiclav" →
+ * "amoxiclav") — the short parts match too much.
+ */
+function dashedReadings(text: string): { joined: string[]; parts: string[] } {
+  const dashed = wordsOf(text.replace(/\p{Pd}/gu, '-')).filter((word) =>
+    word.includes('-'),
+  );
+  return {
+    joined: dashed.map((word) => word.replaceAll('-', '')),
+    parts: dashed.flatMap((word) =>
+      word.split('-').filter((part) => part.length >= STEM_MIN),
+    ),
+  };
+}
 
-/** A dashed name's parts ("co-amoxiclav" → "amoxiclav") — the short ones match too much. */
-const partsOf = (word: string): string[] =>
-  word.includes('-') ? word.split('-').filter((part) => part.length >= STEM_MIN) : [];
-
-/** A salt, not a sulfonamide: "neomycin sulfate", "zinc sulphate". */
+/** A salt, not a sulfonamide: "neomycin sulfate", "zinc sulphates". */
 const SULFATE = /^sul(?:f|ph)ates?$/;
+/** A dashed word joined onto one: "sulfate-free" → "sulfatefree". */
+const SULFATE_START = /^sul(?:f|ph)ate/;
 
-/** Whether a word starts with a stem — "sulfa" is not read in "sulfate". */
-const startsWithStem = (word: string, stem: string): boolean =>
-  word.startsWith(stem) && (!SULFATE.test(word) || SULFATE.test(stem));
+/** Whether a word starts with a stem — "sulfa" is not read in "sulfate", nor a sulfate in "sulfa-test". */
+function startsWithStem(word: string, stem: string): boolean {
+  if (SULFATE.test(stem)) return SULFATE.test(word) && word.startsWith(stem);
+  return word.startsWith(stem) && (!SULFATE_START.test(word) || SULFATE_START.test(stem));
+}
+
+/** Whether an allergy's word may name what the patient must not take. */
+const namesAllergen = (word: string): boolean =>
+  word.length >= STEM_MIN && !GENERIC_WORDS.has(word) && !REACTION_WORDS.has(word);
 
 /**
- * The stems one allergy reads: its own words, and every member of a family it
- * names. A dashed word's part names a family ("co-amoxiclav") but is no stem of
- * its own: "anti-inflammatory" must not read every "anti…".
+ * The stems one allergy reads: its own words, a dashed word's parts too
+ * ("paracetamol-rash" → "paracetamol") but for the loose ones — "anti-inflammatory"
+ * must not read every "anti…" — and every member of a family one of them names.
  */
 export function allergyStems(allergy: string): string[] {
-  const own = wordsOf(allergy).filter(
-    (word) => word.length >= STEM_MIN && !GENERIC_WORDS.has(word),
-  );
-  const stems = new Set(own.flatMap(spellingsOf));
-  for (const word of own.flatMap((entry) => [...spellingsOf(entry), ...partsOf(entry)])) {
+  const { joined, parts } = dashedReadings(allergy);
+  const own = [
+    ...wordsOf(allergy),
+    ...joined,
+    ...parts.filter((part) => !LOOSE_PARTS.has(part)),
+  ].filter(namesAllergen);
+  const stems = new Set(own);
+  for (const word of own) {
     for (const family of DRUG_FAMILIES) {
       const named = [...family.triggers, ...family.members].some((stem) =>
         startsWithStem(word, stem),
@@ -252,10 +328,9 @@ export function rxAllergyMatches(
   const matches: RxAllergyMatch[] = [];
   lines.forEach((line, index) => {
     if (line.medicineName.trim() === '') return;
-    const words = wordsOf(lineText(line, catalog)).flatMap((word) => [
-      ...spellingsOf(word),
-      ...partsOf(word),
-    ]);
+    const text = lineText(line, catalog);
+    const { joined, parts } = dashedReadings(text);
+    const words = [...wordsOf(text), ...joined, ...parts];
     const hit = read
       .filter((entry) => holdsStem(words, entry.stems))
       .map((entry) => entry.allergy);
