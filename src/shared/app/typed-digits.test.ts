@@ -7,7 +7,7 @@ async function caretAfter(typed: string, shown?: string) {
   const input = document.createElement('input');
   document.body.append(input);
   input.focus();
-  input.value = typed.replace('|', '');
+  input.value = typed.split('|').join('');
   input.setSelectionRange(typed.indexOf('|'), typed.indexOf('|'));
   const text = takeTypedDigits(input);
   if (shown !== undefined) input.value = shown;
