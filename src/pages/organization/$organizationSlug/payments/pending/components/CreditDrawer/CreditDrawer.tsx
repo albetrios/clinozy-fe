@@ -429,7 +429,10 @@ function CreditSession({
  * Reload, which reads the credit again and starts the form over on it.
  */
 export function CreditDrawer(props: CreditDrawerProps) {
-  const { session } = useDrawerSession(props.open);
+  const { session } = useDrawerSession(
+    props.open,
+    props.mode === 'edit' ? props.credit.id : props.direction,
+  );
   const start =
     props.mode === 'edit' ? creditFormOf(props.credit) : emptyCreditForm(props.direction);
   return <CreditSession key={session} props={props} start={start} />;

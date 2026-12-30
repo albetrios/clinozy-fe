@@ -26,6 +26,7 @@ import {
   type CrossRoomDialog,
   CrossRoomDialogContext,
 } from '@/shared/hooks/useCrossRoomDialog/index.ts';
+import { isFormLeft } from '@/shared/hooks/useIsStillAt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
 import { localizedRoute } from './localized-route.ts';
@@ -64,6 +65,15 @@ const SalesHost = lazyRouteComponent(
   'SaleDrawers',
 );
 
+const PatientEditHost = lazyRouteComponent(
+  localizedRoute(
+    [I18N_NAMESPACES.patients],
+    () =>
+      import('@/pages/organization/$organizationSlug/patients/components/PatientEditOverList/index.ts'),
+  ),
+  'PatientEditOverList',
+);
+
 /** The host that renders each cross-room drawer: its own room's, reading the drawer's route. */
 const HOSTS: Readonly<Record<CrossRoomRoute['name'], RouteComponent>> = {
   appointmentCreate: AppointmentsHost,
@@ -74,6 +84,7 @@ const HOSTS: Readonly<Record<CrossRoomRoute['name'], RouteComponent>> = {
   invoice: InvoicesHost,
   invoiceEdit: InvoicesHost,
   saleCreate: SalesHost,
+  patientEdit: PatientEditHost,
 };
 
 /**
@@ -87,9 +98,13 @@ function CrossRoomDialogHost({ dialog }: { dialog: CrossRoomDialogLocation }) {
   const { t } = useTranslation(ERRORS_NS);
   const [passed, setPassed] = useState(false);
 
-  // Back to the page as it stands — its search and hash, the drawer's name dropped.
+  // Back to the page as it stands — its search and hash, the drawer's name dropped. A save
+  // answered after this drawer was left closes nothing: another one may be open by then.
   const close = useCallback(() => {
+    if (isFormLeft()) return;
     const { pathname, search, hash } = router.state.location;
+    const open = crossRoomDialogOf(search, dialog.params.organizationSlug ?? '');
+    if (open?.href !== dialog.href) return;
     const page = defaultStringifySearch(withoutCrossRoomDialog(search));
     const fragment = hash ? `#${hash}` : '';
     void router.navigate({
@@ -97,7 +112,7 @@ function CrossRoomDialogHost({ dialog }: { dialog: CrossRoomDialogLocation }) {
       replace: true,
       resetScroll: false,
     });
-  }, [router]);
+  }, [router, dialog]);
 
   useEffect(() => {
     let live = true;

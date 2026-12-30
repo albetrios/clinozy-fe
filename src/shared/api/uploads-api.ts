@@ -5,6 +5,11 @@ import { apiClient } from '@/core/http/fetch-client.ts';
 import { getAccessToken, organizationClaimOf } from '@/shared/auth/token.ts';
 import { AppError } from '@/shared/errors/AppError.ts';
 import { FRONTEND_ERROR_CODES } from '@/shared/errors/frontend-error-codes.ts';
+import { isHttpError } from '@/shared/errors/HttpError.ts';
+import {
+  formFieldOf,
+  readValidationEntries,
+} from '@/shared/errors/map-validation-errors.ts';
 
 const UPLOADS_API = `${API_BASE_PATH}/uploads`;
 
@@ -70,6 +75,53 @@ function assertSafeFileName(fileName: string): void {
   }
 }
 
+/** The fields clinozy-be named in a `400`, as {@link formFieldOf} spells them. */
+function refusedFields(error: unknown): ReadonlySet<string> {
+  return new Set(
+    isHttpError(error) && error.status === 400
+      ? readValidationEntries(error.data).map(({ field }) => formFieldOf(field))
+      : [],
+  );
+}
+
+/**
+ * A refused presign as the file's own failure, said in our words (`mapApiError`), by the field the
+ * server named; any other error as it came. The server also refuses `file_size` when too many
+ * uploads are under way, so a size within the purpose's limit is that, not the file.
+ */
+function presignRefusal(error: unknown, file: File, purpose: UploadPurpose): unknown {
+  const fields = refusedFields(error);
+  const refused = (code: string) => new AppError(code, 400, code);
+  if (fields.has('contentType')) {
+    return refused(FRONTEND_ERROR_CODES.UPLOAD_TYPE_NOT_ALLOWED);
+  }
+  if (fields.has('fileName')) return refused(FRONTEND_ERROR_CODES.UPLOAD_NAME_ENDING);
+  if (fields.has('fileSize')) {
+    if (file.size === 0) return refused(FRONTEND_ERROR_CODES.UPLOAD_EMPTY);
+    return refused(
+      file.size > UPLOAD_MAX_BYTES[purpose]
+        ? FRONTEND_ERROR_CODES.UPLOAD_TOO_LARGE
+        : FRONTEND_ERROR_CODES.UPLOAD_TOO_MANY_WAITING,
+    );
+  }
+  return error;
+}
+
+/** The confirm's refusals about this upload rather than the file: a new one can go through. */
+const UPLOAD_LOST_STATUSES: ReadonlySet<number> = new Set([400, 404, 409]);
+
+/**
+ * A refused confirm: what is in the file (`file`), or an upload no longer there to confirm —
+ * swept, already settled, changed meanwhile — which is sent again. Any other error as it came.
+ */
+function confirmRefusal(error: unknown): unknown {
+  if (!isHttpError(error) || !UPLOAD_LOST_STATUSES.has(error.status)) return error;
+  const code = refusedFields(error).has('file')
+    ? FRONTEND_ERROR_CODES.UPLOAD_CONTENT_MISMATCH
+    : FRONTEND_ERROR_CODES.UPLOAD_NOT_CONFIRMED;
+  return new AppError(code, error.status, code);
+}
+
 /** Refuses to go on once a clinic switch moved the token off `organizationId`. */
 function assertStillUnder(organizationId: string | null): void {
   if (tokenOrganization() !== organizationId) {
@@ -102,7 +154,9 @@ function assertStillUnder(organizationId: string | null): void {
  *   a storage write that does not return 2xx (`UPLOAD_STORAGE_REJECTED`) or never answers
  *   (`UPLOAD_STORAGE_UNREACHABLE` — offline, or the bucket's CORS refusing this origin), or a
  *   confirm that comes back anything other than `UPLOADED` (`UPLOAD_NOT_CONFIRMED`) all throw,
- *   each said in words by `mapApiError`. Nothing is attached until confirm succeeds, so a
+ *   each said in words by `mapApiError`. A `400` about the file itself becomes the file's own
+ *   failure (`UPLOAD_NAME_ENDING`, `UPLOAD_CONTENT_MISMATCH`, …), so the tray and Settings give the
+ *   same reason in every language. Nothing is attached until confirm succeeds, so a
  *   failure leaves the existing logo/avatar in place.
  * - **Cancelling and switching (G-4):** `signal` cancels every step — the presign, the storage
  *   write (its XHR is aborted) and the confirm — and the call rejects with the signal's reason.
@@ -126,28 +180,36 @@ export async function uploadFile(input: {
   // The organization the upload is made in: the one the token it starts with names.
   const startedUnder = tokenOrganization();
 
-  const presignRes = await apiClient.post<unknown>(
-    UPLOADS_API,
-    {
-      purpose: input.purpose,
-      for: UPLOAD_PURPOSE_OWNER[input.purpose],
-      ...(input.organizationId ? { organization_id: input.organizationId } : {}),
-      content_type: input.file.type,
-      file_name: input.file.name,
-      file_size: input.file.size,
-    },
-    { signal },
-  );
+  const presignRes = await apiClient
+    .post<unknown>(
+      UPLOADS_API,
+      {
+        purpose: input.purpose,
+        for: UPLOAD_PURPOSE_OWNER[input.purpose],
+        ...(input.organizationId ? { organization_id: input.organizationId } : {}),
+        content_type: input.file.type,
+        file_name: input.file.name,
+        file_size: input.file.size,
+      },
+      { signal },
+    )
+    .catch((error: unknown) => {
+      throw presignRefusal(error, input.file, input.purpose);
+    });
   const presign = presignWire.parse(presignRes.data);
 
   await putBytes(presign, input.file, { onProgress: input.onProgress, signal });
 
   assertStillUnder(startedUnder);
-  const confirmRes = await apiClient.post<unknown>(
-    `${UPLOADS_API}/${encodeURIComponent(presign.id)}/confirm`,
-    {},
-    { signal },
-  );
+  const confirmRes = await apiClient
+    .post<unknown>(
+      `${UPLOADS_API}/${encodeURIComponent(presign.id)}/confirm`,
+      {},
+      { signal },
+    )
+    .catch((error: unknown) => {
+      throw confirmRefusal(error);
+    });
   const confirmed = confirmWire.parse(confirmRes.data);
   if (confirmed.status !== 'UPLOADED') {
     throw new AppError(

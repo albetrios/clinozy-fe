@@ -10,13 +10,13 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
-import { PATIENT_FILE_SECTION_PAGES } from '../../../patient-id.sections.ts';
 import {
   CHECK_IN_KEYS,
   CHECK_IN_NS,
   CHECK_IN_TEST_ID,
   CheckInDrawer,
 } from '../../../shared/components/CheckInDrawer/index.ts';
+import { SectionBehindForm } from '../../../shared/components/SectionBehindForm/index.ts';
 import { usePatientFileDialog } from '../../../shared/hooks/usePatientFileDialog/index.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 
@@ -45,11 +45,10 @@ export function EditCheckInPage() {
     onMissing: back,
   });
   const [today] = useState(() => appToday());
-  const Section = PATIENT_FILE_SECTION_PAGES[behind];
 
   return (
     <>
-      <Section />
+      <SectionBehindForm section={behind} />
       {isAllowed && failure ? (
         <RecordDrawerPending
           open

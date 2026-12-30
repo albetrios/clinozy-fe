@@ -9,6 +9,7 @@ import type { CreditRow } from '@/shared/api/app/credits-contracts.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -78,19 +79,21 @@ export function usePendingDialogRoute(): PendingDialogRouteState {
   const pathname = useLocation({ select: (location) => location.pathname });
   const search: Record<string, unknown> = useSearch({ strict: false });
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { t: tPayments } = useTranslation(PAYMENTS_NS);
   const organizationId = useOrganizationStore((state) => state.organizationId);
   const access = usePaymentAccess();
   const lockLabel = useCreditLockLabel();
 
   const close = useCallback(() => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationPaymentsPending(organizationSlug),
       search: (current: Record<string, unknown>) => validatePendingSearch(current),
       hash: true,
       replace: true,
     });
-  }, [navigate, organizationSlug]);
+  }, [isStillAt, navigate, organizationSlug]);
 
   const credit = useDialogRouteRecord({
     id: creditId,

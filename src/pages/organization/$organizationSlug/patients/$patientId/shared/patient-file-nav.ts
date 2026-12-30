@@ -117,26 +117,43 @@ export function togglePatientFilePin(
 }
 
 /**
+ * The section behind a file-level form (`edit/`, `check-ins/*`, `reviews/*`; bug 68): the one it
+ * opened over (`from`, A-F1) when the member may see it, else Clinical notes (`S:34`), else the
+ * first they may — so a form is never closed because of the page behind it. With no section at all
+ * (their access still loading, or none is theirs) it is the one asked for.
+ */
+export function sectionBehindForm(
+  from: unknown,
+  viewable: readonly PatientFileSectionSlug[],
+): PatientFileSectionSlug {
+  const asked = isPatientFileSection(from) ? from : FORM_DEFAULT_SECTION;
+  return (
+    [asked, FORM_DEFAULT_SECTION].find((section) => viewable.includes(section)) ??
+    viewable[0] ??
+    asked
+  );
+}
+
+/**
  * The section a file URL shows: the first segment after the patient's id when
- * it is a section; a file-level dialog (`edit/`, and later the check-in and
- * review drawers) keeps the section it opened over (`from`, A-F1), Clinical
- * notes by default (`S:34`); anything else is none.
+ * it is a section; under a file-level form, the one behind it
+ * ({@link sectionBehindForm}); anything else is none.
  */
 export function patientFileSectionOf(
   pathname: string,
   patientId: string,
-  from: unknown,
+  { from, viewable }: { from: unknown; viewable: readonly PatientFileSectionSlug[] },
 ): PatientFileSectionSlug | null {
   const marker = `/patients/${patientId}/`;
   const at = pathname.indexOf(marker);
   if (at < 0) return null;
   const segment = pathname.slice(at + marker.length).split('/')[0] ?? '';
   if (isPatientFileSection(segment)) return segment;
-  if (FILE_DIALOG_SEGMENTS.has(segment)) {
-    return isPatientFileSection(from) ? from : 'overview';
-  }
-  return null;
+  return FILE_DIALOG_SEGMENTS.has(segment) ? sectionBehindForm(from, viewable) : null;
 }
+
+/** The section a form shows behind it when its link names none. */
+const FORM_DEFAULT_SECTION = 'overview' as const satisfies PatientFileSectionSlug;
 
 /** File-level dialog routes — they open over a section rather than being one (`S:34, 44–47`). */
 const FILE_DIALOG_SEGMENTS: ReadonlySet<string> = new Set([

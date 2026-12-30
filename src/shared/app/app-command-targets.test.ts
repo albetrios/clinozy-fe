@@ -81,6 +81,8 @@ describe('APP_COMMAND_TARGETS (KICKOFF §6.0, D24)', () => {
     ).toEqual({
       to: `${ORG}/patients/$patientId/edit`,
       params: { organizationSlug: 'acme', patientId: PATIENT },
+      // Back to the list it was opened from (bug 68).
+      search: { from: 'patients' },
     });
     expect(
       appCommandNavigation('newInvoice', {

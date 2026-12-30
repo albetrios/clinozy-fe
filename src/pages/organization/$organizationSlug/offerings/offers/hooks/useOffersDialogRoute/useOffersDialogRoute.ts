@@ -9,6 +9,7 @@ import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { OFFER_PERMISSIONS, OFFERS_KEYS, OFFERS_NS } from '../../offers.constants.ts';
@@ -50,18 +51,20 @@ export function useOffersDialogRoute(): OffersDialogRouteState {
   const { organizationSlug = '', offerId } = useParams({ strict: false });
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { t: tRoom } = useTranslation(OFFERS_NS);
   const access = useAppAccess();
   const organizationId = useOrganizationStore((state) => state.organizationId);
 
   const close = useCallback(() => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationOffers(organizationSlug),
       search: (current: Record<string, unknown>) => validateOffersSearch(current),
       hash: true,
       replace: true,
     });
-  }, [navigate, organizationSlug]);
+  }, [isStillAt, navigate, organizationSlug]);
 
   const recordLabel = tRoom(OFFERS_KEYS.record);
   const drawer = useDialogRouteRecord({

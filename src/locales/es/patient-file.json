@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "en tu sucursal",
   "manifest": {
     "title": "Ficha del paciente"
   },
@@ -68,7 +69,8 @@
       "invoice": "Factura",
       "payment": "Pago"
     },
-    "nothingDue": "Nada pendiente para {{name}}"
+    "nothingDue": "Nada pendiente para {{name}}",
+    "nothingDueAtYourBranch": "Nada pendiente para {{name}} en tu sucursal"
   },
   "section": {
     "primary": {
@@ -119,6 +121,7 @@
     "book": "Reservar",
     "notBooked": "Sin reservar",
     "noUpcoming": "Sin visitas próximas",
+    "notBookedAtYourBranch": "Sin reservar en tu sucursal",
     "feedback": "Opiniones",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ en {{source}}",
@@ -133,7 +136,8 @@
     "showAmount": "Mostrar importe",
     "hideAmount": "Ocultar importe",
     "collect": "Cobrar",
-    "allPaid": "Todo pagado · nada pendiente"
+    "allPaid": "Todo pagado · nada pendiente",
+    "nothingDueAtYourBranch": "Nada pendiente en tu sucursal"
   },
   "photos": {
     "albums": {
@@ -314,7 +318,10 @@
     "medicines_other": "{{count}} medicamentos",
     "quickFill": {
       "print": "Imprimir receta",
-      "repeat": "Repetir última receta {{number}}"
+      "repeat": "Repetir última receta {{number}}",
+      "adviceAdded": "Notas añadidas",
+      "nothingNew": "Nada nuevo que añadir: estos medicamentos ya están en esta receta",
+      "kitMissing": "No se pudo abrir ese kit. Añade los medicamentos aquí."
     },
     "steps": {
       "prescription": "Receta",
@@ -443,6 +450,7 @@
       "noMedicine": "Añade un medicamento",
       "lineRefused": "{{medicine}} · No se aceptó «{{field}}». Cámbialo y guarda de nuevo.",
       "saved": "Receta guardada",
+      "notSaved": "Receta de {{name}} no guardada",
       "savedNumber": "Receta {{number}} guardada",
       "approve": "Guardar y aprobar",
       "approvedNumber": "Receta {{number}} aprobada"
@@ -457,6 +465,12 @@
       "approved": "Aprobada"
     },
     "approvedNote": "Aprobada · una receta aprobada no se puede cambiar",
+    "limit": {
+      "full": "Una receta admite como máximo {{max}} medicamentos.",
+      "notAdded_one": "Una receta admite como máximo {{max}} medicamentos. No se añadió {{count}}.",
+      "notAdded_many": "Una receta admite como máximo {{max}} medicamentos. No se añadieron {{count}}.",
+      "notAdded_other": "Una receta admite como máximo {{max}} medicamentos. No se añadieron {{count}}."
+    },
     "rightLost": "Tu rol ya no te permite escribir recetas. Lo que escribiste sigue aquí para leerlo, pero no se puede guardar.",
     "pad": {
       "toggle": "Bloc",
@@ -487,7 +501,6 @@
     "sidekick": {
       "label": "Revisión Rx",
       "allergies": "Alergias",
-      "noAllergies": "Sin alergias registradas",
       "matches": "{{medicine}} coincide con {{allergies}}",
       "since": "Desde la Rx {{number}} · {{date}}",
       "first": "Primera receta de este paciente",
@@ -504,6 +517,7 @@
       "reads": "Lo que lee el paciente",
       "readsEmpty": "Los medicamentos aparecen aquí en palabras sencillas al añadirlos",
       "summary": {
+        "notAsked": "Aún no se ha preguntado por alergias",
         "allergy_one": "{{count}} coincidencia de alergia",
         "allergy_many": "{{count}} coincidencias de alergia",
         "allergy_other": "{{count}} coincidencias de alergia",
@@ -549,7 +563,11 @@
       "removeLabel": "Quitar {{medicine}}",
       "kept": "Mantenido a sabiendas pese a la alergia a {{allergies}}",
       "undo": "Deshacer",
-      "held": "{{medicine}} coincide con una alergia: mantenlo o quítalo primero"
+      "held": "{{medicine}} coincide con una alergia: mantenlo o quítalo primero",
+      "reading": "Aún se están cargando los medicamentos para comprobar las alergias. Inténtalo de nuevo en un momento.",
+      "unchecked": "Aún no se ha guardado: no se pudo comprobar la composición de los medicamentos con las alergias del paciente. Guarda de nuevo para continuar.",
+      "finishTyping": "Termina de escribir la alergia y guarda de nuevo.",
+      "rightLost": "Tu rol ya no te permite cambiar alergias: {{allergy}} no se guardó. Guarda de nuevo para continuar sin ella."
     },
     "allDays": {
       "label": "Todos los medicamentos"
@@ -767,9 +785,9 @@
       "noName": "Ponle nombre al informe",
       "saved": "Informe guardado",
       "uploaded": "Informe subido",
-      "missing_one": "{{name}} · falta {{count}} archivo · Reintenta en el cuadro de subidas",
-      "missing_many": "{{name}} · faltan {{count}} archivos · Reintenta en el cuadro de subidas",
-      "missing_other": "{{name}} · faltan {{count}} archivos · Reintenta en el cuadro de subidas",
+      "missing_one": "{{name}} · falta {{count}} archivo · Mira el motivo en el cuadro de subidas",
+      "missing_many": "{{name}} · faltan {{count}} archivos · Mira el motivo en el cuadro de subidas",
+      "missing_other": "{{name}} · faltan {{count}} archivos · Mira el motivo en el cuadro de subidas",
       "files_one": "{{count}} archivo",
       "files_many": "{{count}} archivos",
       "files_other": "{{count}} archivos"
@@ -925,6 +943,7 @@
     "noFeel": "Elige cómo está ahora",
     "saved": "Seguimiento guardado para {{name}}",
     "added": " · {{count}} añadidos a las sugerencias",
+    "held": " · {{count}} ya en el plan",
     "callBack": " · tarea de llamada del médico creada",
     "updated": "Seguimiento actualizado",
     "record": "Seguimiento",
@@ -993,7 +1012,8 @@
       "count_one": "{{count}} cita",
       "count_many": "{{count}} citas",
       "count_other": "{{count}} citas",
-      "empty": "Aún no hay citas"
+      "empty": "Aún no hay citas",
+      "emptyAtYourBranch": "No hay citas en tu sucursal"
     },
     "prescriptions": {
       "records": "recetas",
@@ -1001,7 +1021,9 @@
       "count_many": "{{count}} recetas",
       "count_other": "{{count}} recetas",
       "empty": "Aún no hay recetas",
-      "copied": "Receta copiada"
+      "copied": "Receta copiada",
+      "copiedAllergy": "Receta copiada como borrador. {{medicine}} coincide con la alergia del paciente a {{allergies}}.",
+      "copiedUnchecked": "Receta copiada como borrador. No se pudieron comprobar sus medicamentos con las alergias del paciente."
     },
     "treatments": {
       "records": "tratamientos",
@@ -1033,6 +1055,7 @@
       "count_many": "{{count}} facturas",
       "count_other": "{{count}} facturas",
       "empty": "Aún no hay facturas",
+      "emptyAtYourBranch": "No hay facturas en tu sucursal",
       "countDue_one": "{{count}} factura · {{due}} pendiente",
       "countDue_many": "{{count}} facturas · {{due}} pendiente",
       "countDue_other": "{{count}} facturas · {{due}} pendiente",
@@ -1048,6 +1071,7 @@
       "count_many": "{{count}} movimientos",
       "count_other": "{{count}} movimientos",
       "empty": "Aún no hay pagos",
+      "emptyAtYourBranch": "No hay pagos en tu sucursal",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1111,14 +1135,17 @@
       "added_one": "{{count}} elemento añadido desde tu nota",
       "added_many": "{{count}} de elementos añadidos desde tu nota",
       "added_other": "{{count}} elementos añadidos desde tu nota",
-      "nothing": "Aún no se reconoce nada"
+      "nothing": "Aún no se reconoce nada",
+      "medicinesKept": "Los medicamentos siguen en la nota inteligente de {{name}}"
     },
     "visits": {
-      "empty": "Aún no hay visitas"
+      "empty": "Aún no hay visitas",
+      "emptyAtYourBranch": "No hay visitas en tu sucursal"
     },
     "photos": {
       "upload": "Subir",
       "empty": "Aún no hay fotos · sube la primera",
+      "emptyPartly": "No hay fotos que puedas ver",
       "add": "Añadir fotos",
       "drop": "Suelta las fotos aquí o haz clic para subirlas",
       "dropBody": "JPG o PNG de hasta 10 MB · también puedes pegar"
@@ -1146,6 +1173,7 @@
       "filtersLabel": "Filtros de actividad",
       "notes": "Notas",
       "empty": "Aún no hay actividad",
+      "emptyPartly": "No hay actividad que puedas ver",
       "masked": "₹ ••••"
     },
     "billing": {
@@ -1194,7 +1222,9 @@
       "kit": "⚡ {{name}}",
       "write": "Escribir receta",
       "empty": "Con un toque desde un kit, o escribe una",
-      "prescribed": "{{name}} recetado"
+      "prescribed": "{{name}} recetado",
+      "allergy": "{{name}} aún no se ha guardado: {{medicine}} coincide con la alergia del paciente a {{allergies}}.",
+      "unchecked": "{{name}} aún no se ha guardado: no se pudieron comprobar sus medicamentos con las alergias del paciente."
     },
     "treatment": {
       "repeat": "⚡ Repetir · {{name}} · sesión {{session}}",

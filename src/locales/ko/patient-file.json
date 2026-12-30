@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "담당 지점 기준",
   "manifest": {
     "title": "환자 파일"
   },
@@ -68,7 +69,8 @@
       "invoice": "청구서",
       "payment": "결제"
     },
-    "nothingDue": "{{name}}님의 미납 금액이 없습니다"
+    "nothingDue": "{{name}}님의 미납 금액이 없습니다",
+    "nothingDueAtYourBranch": "담당 지점에 {{name}}님의 미납 금액이 없습니다"
   },
   "section": {
     "primary": {
@@ -113,6 +115,7 @@
     "book": "예약",
     "notBooked": "예약 없음",
     "noUpcoming": "예정된 방문 없음",
+    "notBookedAtYourBranch": "담당 지점에 예약 없음",
     "feedback": "피드백",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{source}} {{rating}}★",
@@ -123,7 +126,8 @@
     "showAmount": "금액 보기",
     "hideAmount": "금액 숨기기",
     "collect": "수납",
-    "allPaid": "모두 결제됨 · 미납 없음"
+    "allPaid": "모두 결제됨 · 미납 없음",
+    "nothingDueAtYourBranch": "담당 지점에 미납 없음"
   },
   "photos": {
     "albums": {
@@ -292,7 +296,10 @@
     "medicines_other": "약 {{count}}개",
     "quickFill": {
       "print": "처방전 인쇄",
-      "repeat": "지난 처방전 {{number}} 반복"
+      "repeat": "지난 처방전 {{number}} 반복",
+      "adviceAdded": "메모를 추가했습니다",
+      "nothingNew": "새로 추가할 약이 없습니다. 모두 이 처방전에 있습니다",
+      "kitMissing": "해당 키트를 열 수 없습니다. 여기에서 약을 추가하세요."
     },
     "steps": {
       "prescription": "처방전",
@@ -415,6 +422,7 @@
       "noMedicine": "약을 추가하세요",
       "lineRefused": "{{medicine}} · “{{field}}” 항목이 저장되지 않았습니다. 수정한 뒤 다시 저장하세요.",
       "saved": "처방전을 저장했습니다",
+      "notSaved": "{{name}} 님의 처방전이 저장되지 않았습니다",
       "savedNumber": "처방전 {{number}}을(를) 저장했습니다",
       "approve": "저장 후 승인",
       "approvedNumber": "처방전 {{number}}을(를) 승인했습니다"
@@ -429,6 +437,10 @@
       "approved": "승인됨"
     },
     "approvedNote": "승인됨 · 승인된 처방전은 변경할 수 없습니다",
+    "limit": {
+      "full": "처방전 하나에는 약을 최대 {{max}}개까지 넣을 수 있습니다.",
+      "notAdded_other": "처방전 하나에는 약을 최대 {{max}}개까지 넣을 수 있습니다. {{count}}개는 추가되지 않았습니다."
+    },
     "rightLost": "현재 역할로는 더 이상 처방전을 작성할 수 없습니다. 입력한 내용은 여기에서 읽을 수 있지만 저장할 수는 없습니다.",
     "pad": {
       "toggle": "패드",
@@ -453,7 +465,6 @@
     "sidekick": {
       "label": "Rx 확인",
       "allergies": "알레르기",
-      "noAllergies": "기록된 알레르기 없음",
       "matches": "{{medicine}} — {{allergies}}에 해당",
       "since": "처방전 {{number}} 이후 · {{date}}",
       "first": "이 환자의 첫 처방전",
@@ -470,6 +481,7 @@
       "reads": "환자가 읽는 내용",
       "readsEmpty": "약을 추가하면 쉬운 말로 여기에 표시됩니다",
       "summary": {
+        "notAsked": "알레르기 아직 묻지 않음",
         "allergy_other": "알레르기 해당 {{count}}건",
         "changes_other": "처방전 {{number}} 이후 변경 {{count}}건",
         "noChanges": "처방전 {{number}}과(와) 같음",
@@ -509,7 +521,11 @@
       "removeLabel": "{{medicine}} 제거",
       "kept": "{{allergies}} 알레르기를 알고도 유지함",
       "undo": "되돌리기",
-      "held": "{{medicine}}이(가) 알레르기에 해당합니다 — 먼저 유지하거나 제거하세요"
+      "held": "{{medicine}}이(가) 알레르기에 해당합니다 — 먼저 유지하거나 제거하세요",
+      "reading": "알레르기를 확인하기 위해 약을 불러오는 중입니다. 잠시 후 다시 시도하세요.",
+      "unchecked": "아직 저장되지 않았습니다. 약의 성분을 환자의 알레르기와 대조하지 못했습니다. 계속하려면 다시 저장하세요.",
+      "finishTyping": "알레르기를 끝까지 입력한 후 다시 저장하세요.",
+      "rightLost": "현재 역할로는 더 이상 알레르기를 변경할 수 없습니다. {{allergy}}은(는) 저장되지 않았습니다. 제외하고 계속하려면 다시 저장하세요."
     },
     "allDays": {
       "label": "모든 약"
@@ -727,7 +743,7 @@
       "noName": "검사 결과의 이름을 입력하세요",
       "saved": "검사 결과를 저장했습니다",
       "uploaded": "검사 결과를 업로드했습니다",
-      "missing_other": "{{name}} · 파일 {{count}}개 누락 · 업로드 창에서 다시 시도하세요",
+      "missing_other": "{{name}} · 파일 {{count}}개 누락 · 업로드 창에서 이유를 확인하세요",
       "files_other": "파일 {{count}}개"
     },
     "view": {
@@ -871,6 +887,7 @@
     "noFeel": "지금 상태를 선택하세요",
     "saved": "{{name}} 님의 체크인을 저장했습니다",
     "added": " · 제안에 {{count}}개 추가",
+    "held": " · {{count}}개는 이미 플랜에 있음",
     "callBack": " · 의사 회신 전화 작업 생성",
     "updated": "체크인을 업데이트했습니다",
     "record": "체크인",
@@ -933,13 +950,16 @@
     "visits": {
       "records": "예약",
       "count_other": "예약 {{count}}건",
-      "empty": "아직 예약이 없습니다"
+      "empty": "아직 예약이 없습니다",
+      "emptyAtYourBranch": "담당 지점에 예약이 없습니다"
     },
     "prescriptions": {
       "records": "처방",
       "count_other": "처방 {{count}}건",
       "empty": "아직 처방이 없습니다",
-      "copied": "처방을 복사했습니다"
+      "copied": "처방을 복사했습니다",
+      "copiedAllergy": "처방전을 초안으로 복사했습니다. {{medicine}}이(가) 환자의 알레르기({{allergies}})와 일치합니다.",
+      "copiedUnchecked": "처방전을 초안으로 복사했습니다. 약을 환자의 알레르기와 대조하지 못했습니다."
     },
     "treatments": {
       "records": "시술",
@@ -963,6 +983,7 @@
       "records": "청구서",
       "count_other": "청구서 {{count}}건",
       "empty": "아직 청구서가 없습니다",
+      "emptyAtYourBranch": "담당 지점에 청구서가 없습니다",
       "countDue_other": "청구서 {{count}}건 · 미수 {{due}}",
       "itemCount_other": "{{count}}개 항목",
       "due": "미수 {{amount}}",
@@ -972,6 +993,7 @@
       "records": "거래",
       "count_other": "거래 {{count}}건",
       "empty": "아직 결제가 없습니다",
+      "emptyAtYourBranch": "담당 지점에 결제가 없습니다",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1033,14 +1055,17 @@
       "smartExample": "2개월째 탈모, PRP 권유",
       "add": "추가",
       "added_other": "메모에서 {{count}}개 항목을 추가했습니다",
-      "nothing": "아직 인식된 항목이 없습니다"
+      "nothing": "아직 인식된 항목이 없습니다",
+      "medicinesKept": "약은 {{name}} 님의 스마트 메모에 남아 있습니다"
     },
     "visits": {
-      "empty": "아직 방문이 없습니다"
+      "empty": "아직 방문이 없습니다",
+      "emptyAtYourBranch": "담당 지점에 방문이 없습니다"
     },
     "photos": {
       "upload": "업로드",
       "empty": "아직 사진이 없습니다 · 첫 사진을 업로드하세요",
+      "emptyPartly": "볼 수 있는 사진이 없습니다",
       "add": "사진 추가",
       "drop": "여기에 사진을 놓거나 클릭해 업로드",
       "dropBody": "JPG 또는 PNG, 10MB까지 · 붙여넣기도 됩니다"
@@ -1068,6 +1093,7 @@
       "filtersLabel": "활동 필터",
       "notes": "메모",
       "empty": "아직 활동이 없습니다",
+      "emptyPartly": "볼 수 있는 활동이 없습니다",
       "masked": "₹ ••••"
     },
     "billing": {
@@ -1114,7 +1140,9 @@
       "kit": "⚡ {{name}}",
       "write": "처방전 작성",
       "empty": "키트에서 한 번에, 또는 직접 작성",
-      "prescribed": "{{name}} 처방됨"
+      "prescribed": "{{name}} 처방됨",
+      "allergy": "{{name}}이(가) 아직 저장되지 않았습니다. {{medicine}}이(가) 환자의 알레르기({{allergies}})와 일치합니다.",
+      "unchecked": "{{name}}이(가) 아직 저장되지 않았습니다. 약을 환자의 알레르기와 대조하지 못했습니다."
     },
     "treatment": {
       "repeat": "⚡ 반복 · {{name}} · {{session}}회차",

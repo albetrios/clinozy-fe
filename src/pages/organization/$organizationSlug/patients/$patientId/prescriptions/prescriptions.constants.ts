@@ -18,9 +18,16 @@ export const RX_KEYS = {
   /** "2 medicines" (plural). */
   medicines: 'rx.medicines',
   quickFill: {
+    /** An approved one's only (bug 70). */
     print: 'rx.quickFill.print',
     /** "Repeat last Rx #500". */
     repeat: 'rx.quickFill.repeat',
+    /** "Notes added" — Repeat filled the empty advice and no medicine. */
+    adviceAdded: 'rx.quickFill.adviceAdded',
+    /** "Nothing new to add — these medicines are already in this prescription". */
+    nothingNew: 'rx.quickFill.nothingNew',
+    /** A visit's kit that is gone, or someone else's. */
+    kitMissing: 'rx.quickFill.kitMissing',
   },
   /** "Draft" / "Approved" — the drawer's badge and the table's Status. */
   status: { draft: 'rx.status.draft', approved: 'rx.status.approved' },
@@ -175,6 +182,8 @@ export const RX_KEYS = {
     /** "Doxy 100 · Note was not accepted" — the server refused one part of one line. */
     lineRefused: 'rx.save.lineRefused',
     saved: 'rx.save.saved',
+    /** A save whose drawer was gone before it was sent. */
+    notSaved: 'rx.save.notSaved',
     savedNumber: 'rx.save.savedNumber',
     /** "Prescription #500 approved". */
     approvedNumber: 'rx.save.approvedNumber',
@@ -182,6 +191,13 @@ export const RX_KEYS = {
   delete: { title: 'rx.delete.title', deleted: 'rx.delete.deleted' },
   /** "Prescription #500" — the shared print preview's title. */
   preview: 'rx.preview',
+  /** The most medicines a prescription holds (`RX_LINES_MAX`): what did not fit is said. */
+  limit: {
+    /** "30 medicines is the most one prescription holds." */
+    full: 'rx.limit.full',
+    /** "30 medicines is the most one prescription holds. 4 were not added." (plural). */
+    notAdded: 'rx.limit.notAdded',
+  },
   /** The Rx Pad (feat-prescription-composer §6.4): many shorthand lines at once. */
   pad: {
     toggle: 'rx.pad.toggle',
@@ -212,7 +228,6 @@ export const RX_KEYS = {
   sidekick: {
     label: 'rx.sidekick.label',
     allergies: 'rx.sidekick.allergies',
-    noAllergies: 'rx.sidekick.noAllergies',
     /** "Septran DS matches Sulfa drugs". */
     matches: 'rx.sidekick.matches',
     /** "Since Rx #12 · 30 Sep". */
@@ -251,6 +266,8 @@ export const RX_KEYS = {
     /** The folded card's line (plurals): "1 allergy match · 3 changes since Rx #12". */
     summary: {
       allergy: 'rx.sidekick.summary.allergy',
+      /** "Allergies not asked yet". */
+      notAsked: 'rx.sidekick.summary.notAsked',
       changes: 'rx.sidekick.summary.changes',
       noChanges: 'rx.sidekick.summary.noChanges',
       first: 'rx.sidekick.summary.first',
@@ -283,6 +300,14 @@ export const RX_KEYS = {
     undo: 'rx.rowAllergy.undo',
     /** The held save's toast: "Septran DS matches an allergy — keep it or remove it". */
     held: 'rx.rowAllergy.held',
+    /** A save before the store's medicines are read, for an allergic patient. */
+    reading: 'rx.rowAllergy.reading',
+    /** A save held once, the store's medicines unreadable: only their names were checked. */
+    unchecked: 'rx.rowAllergy.unchecked',
+    /** A save stopped by an allergy typed after its press. */
+    finishTyping: 'rx.rowAllergy.finishTyping',
+    /** A typed allergy the member's changed role can no longer save. */
+    rightLost: 'rx.rowAllergy.rightLost',
   },
 } as const;
 

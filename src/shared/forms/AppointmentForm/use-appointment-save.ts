@@ -339,8 +339,7 @@ export function useAppointmentSave({
       const outcome: AppointmentSaveOutcome = creating
         ? { kind: 'created', appointment: await book(draft, branchId ?? '') }
         : { kind: 'updated', appointment: await edit(draft, row) };
-      attempt.done();
-      onDone(outcome);
+      attempt.done({ run: () => onDone(outcome) });
     } catch (error) {
       failed(error, draft);
     }

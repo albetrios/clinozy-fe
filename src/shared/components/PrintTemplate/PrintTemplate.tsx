@@ -52,6 +52,33 @@ const FOOTER_STYLE: Record<PrintSheetKind, { footer: string; thanks: string }> =
   purchaseOrder: INVOICE_FOOTER,
 };
 
+/** How often the mark repeats: past three pages, more than the longest prescription prints. */
+const MARK_ROWS = Array.from({ length: 12 }, (_, row) => row);
+
+/**
+ * A word across the sheet, behind its text, again every 70mm: any page, and any part of it the
+ * browser's own Print takes, says it. Text, not a background — a print without background
+ * colours keeps it — and black on paper, whatever theme is on screen.
+ */
+function PrintMark({ text }: { text: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid={PRINT_TEMPLATE_TEST_IDS.draftMark}
+      className="pointer-events-none absolute inset-0 -z-[1] flex flex-col items-center gap-[45mm] overflow-hidden pt-[62mm] opacity-[0.14] [-webkit-print-color-adjust:exact] [print-color-adjust:exact] print:text-[black]"
+    >
+      {MARK_ROWS.map((row) => (
+        <span
+          key={row}
+          className="flex-none rotate-[-24deg] text-[27mm] leading-[25mm] font-bold tracking-[4mm]"
+        >
+          {text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /**
  * One A4 sheet: the page, its letterhead space and the content box. It grows
  * past one page rather than clip a long bill.
@@ -59,10 +86,13 @@ const FOOTER_STYLE: Record<PrintSheetKind, { footer: string; thanks: string }> =
 export function PrintSheet({
   kind,
   testId,
+  mark,
   children,
 }: {
   kind: PrintSheetKind;
   testId: string;
+  /** A word across the whole sheet ("DRAFT"); none on a final document. */
+  mark?: string;
   children: ReactNode;
 }) {
   const space = SHEET_SPACE[kind];
@@ -75,8 +105,10 @@ export function PrintSheet({
       className={cn(
         'bg-background text-foreground min-h-[297mm] w-[210mm] font-[Arial,Helvetica,sans-serif] text-[3.25mm] leading-[1.2]',
         space.sheet,
+        mark && 'relative isolate',
       )}
     >
+      {mark ? <PrintMark text={mark} /> : null}
       <div className={cn('flex flex-col', space.content)}>{children}</div>
     </section>
   );

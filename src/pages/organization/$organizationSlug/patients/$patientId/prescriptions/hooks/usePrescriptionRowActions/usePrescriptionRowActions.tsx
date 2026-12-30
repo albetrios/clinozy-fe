@@ -1,12 +1,16 @@
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
+import { isolateValues } from '@/lib/bidi-isolate.ts';
 import {
   organizationPrescription,
   organizationPrescriptionEdit,
 } from '@/lib/routes/patient-file-builders.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
-import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
+import {
+  type PrescriptionRecord,
+  rxRepeatedItems,
+} from '@/shared/api/app/prescriptions-contracts.ts';
 import { appCommandNavigation } from '@/shared/app/app-command-targets.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
@@ -19,6 +23,7 @@ import {
   PATIENT_TABLE_KEYS,
   PATIENT_TABLE_NS,
 } from '../../../shared/components/PatientSectionTable/index.ts';
+import { useRxAllergyCheck } from '../../../shared/hooks/useRxAllergyCheck/index.ts';
 import type { PrescriptionDrawerAccess } from '../../components/PrescriptionDrawer/index.ts';
 import { useRxPrint } from '../../components/RxPrintPreview/index.ts';
 
@@ -26,9 +31,9 @@ const keys = PATIENT_TABLE_KEYS;
 
 /**
  * A prescription row's actions (KICKOFF §6.6 Section tables; H:4753):
- * "Print" (the A4 sheet straight to the printer — the browser's, §6 #26),
+ * "Print" (an approved one's A4 sheet straight to the printer — the browser's, §6 #26; bug 70),
  * "Preview" (`prescriptions/$prescriptionId`), "Copy prescription" (today's
- * copy, a new draft — "Prescription copied"), "Sell medicines" (an approved
+ * copy, a new draft — "Prescription copied", or which medicine matches an allergy), "Sell medicines" (an approved
  * one: the sale drawer with the Rx, keeping the section behind it), and on a
  * draft "Edit" and "Delete" — each behind its gate (the section reads the
  * member's access once). An approved prescription is final (Q19): no Edit, no
@@ -50,45 +55,58 @@ export function usePrescriptionRowActions({
   const create = useCreatePrescription();
   const once = useSingleFlight();
   const print = useRxPrint();
+  const checkAllergies = useRxAllergyCheck();
 
-  // Today's copy of the lines and notes, a draft; a follow-up belongs to its own visit.
+  // Today's copy of the lines and notes, a draft; a follow-up belongs to its own visit. A copied
+  // medicine that matches an allergy is said: the draft is approved in the drawer, which holds it.
   const copy = (prescription: PrescriptionRecord) =>
-    void once(prescription.id, () =>
-      create.mutateAsync(
-        {
-          patientId: prescription.patientId,
-          fields: {
-            doctorId: prescription.doctorId,
-            date: appToday(),
-            items: prescription.items,
-            advice: prescription.advice,
-            labReport: prescription.labReport,
-            procedureToday: prescription.procedureToday,
-          },
+    void once(prescription.id, async () => {
+      await create.mutateAsync({
+        patientId: prescription.patientId,
+        fields: {
+          doctorId: prescription.doctorId,
+          date: appToday(),
+          items: rxRepeatedItems(prescription.items),
+          advice: prescription.advice,
+          labReport: prescription.labReport,
+          procedureToday: prescription.procedureToday,
         },
-        { onSuccess: () => notify.success(t(keys.prescriptions.copied)) },
-      ),
-    );
+      });
+      const check = await checkAllergies(prescription.items);
+      if (check.state === 'clear') notify.success(t(keys.prescriptions.copied));
+      else if (check.state === 'unread') {
+        notify.warning(t(keys.prescriptions.copiedUnchecked));
+      } else {
+        const { medicineName, allergies } = check.match;
+        notify.warning(
+          t(
+            keys.prescriptions.copiedAllergy,
+            isolateValues({ medicine: medicineName, allergies: allergies.join(', ') }),
+          ),
+        );
+      }
+    });
 
   return (prescription) => {
     const draft = prescription.status === 'draft';
-    const actions: DataTableRowAction[] = [
-      {
+    const actions: DataTableRowAction[] = [];
+    if (!draft) {
+      actions.push({
         id: 'print',
         label: t(keys.actions.print),
         icon: Printer,
         onSelect: () => void print(prescription),
-      },
-      {
-        id: 'preview',
-        label: t(keys.actions.preview),
-        icon: Eye,
-        onSelect: () =>
-          void navigate(
-            organizationPrescription(organizationSlug, patientId, prescription.id),
-          ),
-      },
-    ];
+      });
+    }
+    actions.push({
+      id: 'preview',
+      label: t(keys.actions.preview),
+      icon: Eye,
+      onSelect: () =>
+        void navigate(
+          organizationPrescription(organizationSlug, patientId, prescription.id),
+        ),
+    });
     if (writes) {
       actions.push({
         id: 'copy',

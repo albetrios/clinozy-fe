@@ -10,6 +10,7 @@ import {
   PATIENT_FILE_GROUPS,
   patientFileSectionOf,
   patientFileTabs,
+  sectionBehindForm,
   togglePatientFilePin,
 } from './patient-file-nav.ts';
 
@@ -52,36 +53,79 @@ describe('togglePatientFilePin', () => {
 
 describe('patientFileSectionOf', () => {
   const file = `/organization/acme/patients/${TEST_PATIENT_ID}`;
+  const viewable = PATIENT_FILE_SECTIONS;
 
   it('reads the section from the URL, a record’s dialog included', () => {
-    expect(patientFileSectionOf(`${file}/visits`, TEST_PATIENT_ID, undefined)).toBe(
-      'visits',
-    );
     expect(
-      patientFileSectionOf(`${file}/prescriptions/create`, TEST_PATIENT_ID, undefined),
+      patientFileSectionOf(`${file}/visits`, TEST_PATIENT_ID, {
+        from: undefined,
+        viewable,
+      }),
+    ).toBe('visits');
+    expect(
+      patientFileSectionOf(`${file}/prescriptions/create`, TEST_PATIENT_ID, {
+        from: undefined,
+        viewable,
+      }),
     ).toBe('prescriptions');
   });
 
   it('keeps the section a file-level drawer opened over, Clinical notes otherwise', () => {
-    expect(patientFileSectionOf(`${file}/edit`, TEST_PATIENT_ID, 'images')).toBe(
-      'images',
-    );
-    expect(patientFileSectionOf(`${file}/edit`, TEST_PATIENT_ID, 'nowhere')).toBe(
-      'overview',
-    );
     expect(
-      patientFileSectionOf(`${file}/check-ins/create`, TEST_PATIENT_ID, 'visits'),
+      patientFileSectionOf(`${file}/edit`, TEST_PATIENT_ID, { from: 'images', viewable }),
+    ).toBe('images');
+    expect(
+      patientFileSectionOf(`${file}/edit`, TEST_PATIENT_ID, {
+        from: 'nowhere',
+        viewable,
+      }),
+    ).toBe('overview');
+    expect(
+      patientFileSectionOf(`${file}/check-ins/create`, TEST_PATIENT_ID, {
+        from: 'visits',
+        viewable,
+      }),
     ).toBe('visits');
     expect(
-      patientFileSectionOf(`${file}/reviews/create`, TEST_PATIENT_ID, undefined),
+      patientFileSectionOf(`${file}/reviews/create`, TEST_PATIENT_ID, {
+        from: undefined,
+        viewable,
+      }),
+    ).toBe('overview');
+  });
+
+  it('puts a page the member may see behind a form (bug 68)', () => {
+    const desk = ['timeline', 'visits'] as const;
+    expect(sectionBehindForm('visits', desk)).toBe('visits');
+    expect(sectionBehindForm('overview', desk)).toBe('timeline');
+    expect(sectionBehindForm(undefined, desk)).toBe('timeline');
+    expect(sectionBehindForm('images', ['timeline', 'overview'])).toBe('overview');
+    // The access is not read yet: the page asked for, as before.
+    expect(sectionBehindForm('visits', [])).toBe('visits');
+    // A section's own URL is never replaced here — the guard sends the member on.
+    expect(
+      patientFileSectionOf(`${file}/overview`, TEST_PATIENT_ID, {
+        from: undefined,
+        viewable: desk,
+      }),
     ).toBe('overview');
   });
 
   it('is none for anything else', () => {
-    expect(patientFileSectionOf(`${file}/secret`, TEST_PATIENT_ID, 'images')).toBeNull();
-    expect(patientFileSectionOf(file, TEST_PATIENT_ID, undefined)).toBeNull();
     expect(
-      patientFileSectionOf(`${file}/visits`, 'pat_other0000000000000000', undefined),
+      patientFileSectionOf(`${file}/secret`, TEST_PATIENT_ID, {
+        from: 'images',
+        viewable,
+      }),
+    ).toBeNull();
+    expect(
+      patientFileSectionOf(file, TEST_PATIENT_ID, { from: undefined, viewable }),
+    ).toBeNull();
+    expect(
+      patientFileSectionOf(`${file}/visits`, 'pat_other0000000000000000', {
+        from: undefined,
+        viewable,
+      }),
     ).toBeNull();
   });
 });

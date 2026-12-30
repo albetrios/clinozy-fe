@@ -24,6 +24,7 @@ import {
   TEST_MONEY_CONTACT_ID,
   TEST_MONEY_PATIENT_ID,
 } from '@/tests/utils/payments-doubles.ts';
+import { renderTurning } from '@/tests/utils/render-turning.tsx';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { CreditDrawer } from './CreditDrawer.tsx';
@@ -321,6 +322,19 @@ describe('CreditDrawer — Add pending (payments.md:152–168)', () => {
 });
 
 describe('CreditDrawer — Edit pending (S:90)', () => {
+  it('starts over on another credit, nothing typed for the last one left (bug 62)', async () => {
+    const user = setUser();
+    const edit = (credit: typeof OPEN_CREDIT) => (
+      <CreditDrawer open mode="edit" credit={credit} onClose={vi.fn()} />
+    );
+    const { turnTo } = renderTurning(OPEN_CREDIT, edit);
+    const amount = await screen.findByTestId(`${D}-amount`);
+    await user.clear(amount);
+    await user.type(amount, '250');
+    turnTo({ ...OPEN_CREDIT, id: 'cred_other00000000000000000', amount: 90 });
+    expect(await screen.findByTestId(`${D}-amount`)).toHaveValue('90');
+  });
+
   it('opens an open credit and saves its change with the credit as read: "CR-2 updated"', async () => {
     const user = setUser();
     const onClose = vi.fn();

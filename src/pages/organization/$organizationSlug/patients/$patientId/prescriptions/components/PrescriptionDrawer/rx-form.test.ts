@@ -8,6 +8,7 @@ import {
   emptyRxLine,
   firstRxStep,
   initialRxForm,
+  missingRxLines,
   namedRxLines,
   newRxForm,
   RX_DAY_CHIPS,
@@ -36,6 +37,7 @@ import {
   typedValue,
   withRxDaysForAll,
   withRxLine,
+  withRxLines,
 } from './rx-form.ts';
 
 function item(fields: Partial<PrescriptionItem> = {}): PrescriptionItem {
@@ -473,5 +475,46 @@ describe('firstRxStep — where the drawer opens (feat-prescription-composer D9)
   it('opens on Medicines with a doctor, on step 1 without one', () => {
     expect(firstRxStep('mem_nisha0000000000000000')).toBe('medicines');
     expect(firstRxStep(null)).toBe('prescription');
+  });
+});
+
+describe('missingRxLines — what a Quick fill or an earlier Rx still adds (bug 64)', () => {
+  const line = (medicineName: string, medicineId: string | null = null) => ({
+    ...emptyRxLine(),
+    medicineName,
+    medicineId,
+  });
+
+  it('knows a medicine by the store’s id, else by its name without case and spaces', () => {
+    const items = [
+      line('Levocet 5', 'med_levocet'),
+      line('  flubolt  400 '),
+      emptyRxLine(),
+    ];
+    expect(
+      missingRxLines(items, [
+        line('Levocet 5 mg', 'med_levocet'),
+        line('LEVOCET 5'),
+        line('Flubolt 400', 'med_flubolt'),
+        line('Doxy 100'),
+        emptyRxLine(),
+      ]).map((missing) => missing.medicineName),
+    ).toEqual(['Doxy 100']);
+  });
+
+  it('keeps a medicine a kit lists twice on purpose, unless it is typed already', () => {
+    const twice = [line('Clonix-B Lotion'), line('Clonix-B Lotion')];
+    expect(missingRxLines([emptyRxLine()], twice)).toHaveLength(2);
+    expect(missingRxLines([line('clonix-b lotion')], twice)).toEqual([]);
+  });
+});
+
+describe('withRxLines — several lines added at once', () => {
+  it('fills a form of blank rows only with the lines alone, else adds after what is typed', () => {
+    const typed = { ...emptyRxLine(), medicineName: 'Doxy 100' };
+    const added = { ...emptyRxLine(), medicineName: 'Levocet 5' };
+    expect(withRxLines([emptyRxLine(), emptyRxLine()], [added])).toEqual([added]);
+    expect(withRxLines([typed, emptyRxLine()], [added])).toEqual([typed, added]);
+    expect(withRxLines([typed], [])).toEqual([typed]);
   });
 });

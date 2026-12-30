@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationBranches } from '@/lib/routes/branches-builders.ts';
 import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -50,6 +51,7 @@ export function useBranchesDialogRoute(
   const { organizationSlug = '' } = useParams({ strict: false });
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { t } = useTranslation([ERRORS_NS, BRANCHES_NS]);
   const edit = EDIT_PATH.exec(pathname);
 
@@ -58,6 +60,7 @@ export function useBranchesDialogRoute(
   const [closing, setClosing] = useState<string | null>(null);
   if (closing !== null && closing !== pathname) setClosing(null);
   const close = useCallback(() => {
+    if (!isStillAt()) return;
     setClosing(pathname);
     void navigate({
       ...organizationBranches(organizationSlug),
@@ -69,7 +72,7 @@ export function useBranchesDialogRoute(
       hash: true,
       replace: true,
     });
-  }, [navigate, organizationSlug, pathname]);
+  }, [isStillAt, navigate, organizationSlug, pathname]);
 
   const isCreate = CREATE_PATH.test(pathname);
   const refused = useCreateRefusal({

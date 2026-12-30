@@ -23,6 +23,7 @@ import type {
   InvoiceSaveResult,
 } from '@/shared/api/app/invoices-contracts.ts';
 import { taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
+import type { ListPage } from '@/shared/api/fetch-list-page.ts';
 import { isClientRefusal } from '@/shared/errors/HttpError.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
@@ -58,17 +59,23 @@ export function useInvoice(id: string | undefined) {
   });
 }
 
+/** A page of a person's invoices, and whether it is over the reader's branches only. */
+interface InvoiceListPage extends ListPage<InvoiceRecord> {
+  ownBranchesOnly: boolean;
+}
+
 /**
  * A person's invoices, 50 a page, newest first (the patient file's Invoices) — the totals over
  * all of them read separately ({@link useInvoiceTotals}). A failed read raises no toast here.
  */
 export function useInvoiceList(params: InvoiceListParams, enabled = true) {
   const organizationId = useOrganizationId();
-  return useCursorList<InvoiceRecord>({
+  return useCursorList<InvoiceRecord, InvoiceListPage>({
     queryKey: invoiceQueryKeys.list(organizationId, params),
     queryFn: async (after) => {
       const page = await listInvoices(params, after);
-      return { rows: page.rows, next: page.next, hasMore: page.next !== null };
+      const { rows, next, ownBranchesOnly } = page;
+      return { rows, next, hasMore: next !== null, ownBranchesOnly };
     },
     enabled: enabled && organizationId !== null,
     notifyOnError: false,

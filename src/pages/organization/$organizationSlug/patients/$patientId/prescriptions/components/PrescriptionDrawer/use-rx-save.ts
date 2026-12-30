@@ -122,6 +122,8 @@ export interface UseRxSaveOptions {
   onStep: (step: RxStepId) => void;
   /** The write went through; `sell` when it was "Save & sell". */
   onDone: (prescription: PrescriptionRecord, sell: boolean) => void;
+  /** The allergy guard: every save asks it first, the failure toast's Retry too (bug 69). */
+  holdBack?: () => boolean | Promise<boolean>;
   /** Someone saved the draft meanwhile (`409 record_changed`): load it again. */
   onStale?: () => void;
 }
@@ -140,6 +142,7 @@ export function useRxSave({
   approves,
   onStep,
   onDone,
+  holdBack,
   onStale,
 }: UseRxSaveOptions) {
   const { t } = useTranslation(RX_NS);
@@ -162,6 +165,7 @@ export function useRxSave({
       });
     },
     toastId: 'rx-save-failed',
+    holdBack,
     check: (values) =>
       namedRxLines(values.items).length === 0
         ? { fields: ['items'], message: t(RX_KEYS.save.noMedicine) }

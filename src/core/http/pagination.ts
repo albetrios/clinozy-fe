@@ -45,6 +45,17 @@ export interface CursorPaginationMeta {
   estimated_total?: number;
 }
 
+/**
+ * Whether a list is over some branches of the clinic only — those of the reader — so its being empty,
+ * or its total, says nothing of the whole clinic (bug 72): true on the API's own
+ * `covers_every_branch: false` alone. An answer without the field reads as before it had one.
+ */
+export function isOwnBranchesOnly(
+  meta: { covers_every_branch?: boolean } | undefined,
+): boolean {
+  return meta?.covers_every_branch === false;
+}
+
 /** A cursor page's forward cursor and the server's count, as {@link pageOf} reads them. */
 export interface CursorPageInfo {
   /** The next page's cursor while `has_more` says there is one; `null` on the last page. */

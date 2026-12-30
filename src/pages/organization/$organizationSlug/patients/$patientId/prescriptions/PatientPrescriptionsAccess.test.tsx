@@ -1,6 +1,6 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { queryClient } from '@/core/http/queryClient.ts';
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
@@ -14,7 +14,12 @@ import {
 } from '@/shared/tenancy/organization-access.ts';
 import { deriveOrgContext } from '@/shared/tenancy/organization-context.ts';
 import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
-import { patientFile, TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
+import {
+  patientFile,
+  patientRecord,
+  TEST_PATIENT_ID,
+} from '@/tests/utils/patient-doubles.ts';
 
 import {
   patientFileUrl,
@@ -25,6 +30,7 @@ import {
   prescriptionRecord,
   resetRxWorld,
   rxServerApi,
+  rxWorld,
   TEST_PRESCRIPTION_ID,
 } from './__tests__/integration/prescription-doubles.ts';
 
@@ -53,6 +59,15 @@ vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
 vi.mock('@/shared/api/app/patient-file-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchPatientFile: vi.fn(),
+}));
+const { readAllergies, updateAllergies } = vi.hoisted(() => ({
+  readAllergies: vi.fn(),
+  updateAllergies: vi.fn(),
+}));
+vi.mock('@/shared/api/app/patients-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchPatientAllergies: readAllergies,
+  updatePatientAllergies: updateAllergies,
 }));
 vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -161,6 +176,10 @@ let stop: () => void = () => undefined;
 beforeEach(() => {
   for (const fn of Object.values(notifyMock)) fn.mockReset();
   resetRxWorld({ prescriptions: [prescriptionRecord()] });
+  readAllergies.mockReset();
+  readAllergies.mockRejectedValue(new TypeError('Failed to fetch'));
+  updateAllergies.mockReset();
+  rxServerApi.createPrescription.mockClear();
   vi.mocked(fetchPatientFile).mockReset();
   vi.mocked(fetchPatientFile).mockResolvedValue(patientFile());
   resetOrganizationAccessFollowForTests();
@@ -170,6 +189,8 @@ beforeEach(() => {
   stop = startOrganizationAccessFollow({ revalidate: vi.fn() });
 });
 afterEach(() => {
+  // The screen first: still mounted, it would read again into the next test's cache
+  cleanup();
   stop();
   clearAccessToken();
   resetPatientFile();
@@ -258,6 +279,197 @@ describe('a role changed while a prescription is being written (bug 45)', () => 
       expect(screen.getByTestId('patient-section-prescriptions')).not.toBeVisible();
       expect(drawer()).toBe(opened);
       expect(lines()).toEqual(typed);
+    },
+    15_000,
+  );
+});
+
+describe('a role changed while allergies are written in the prescription (bugs 45, 69)', () => {
+  const box = () => screen.queryByTestId('rx-sidekick-allergy-input');
+  const save = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(saveButton() as HTMLElement);
+  const allergic = (allergies: string[] | null) =>
+    patientFile({ patient: patientRecord({ allergies }) });
+
+  it('the right to edit the patient taken away: the typed allergy stays, is said, and holds no save for ever', async () => {
+    const { user, opened, typed } = await typeTwo('/create');
+    await user.type(box() as HTMLElement, 'Penicillin');
+    await roleBecomes(without('patient:update'));
+    expect(drawer()).toBe(opened);
+    expect(lines()).toEqual(typed);
+    expect(box()).toHaveValue('Penicillin');
+    expect(box()).toBeDisabled();
+
+    await save(user);
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `Your role no longer lets you change allergies: ${fsi('Penicillin')} was not saved. Save again to go on without it.`,
+        { id: 'rx-allergy-held' },
+      ),
+    );
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+    await save(user);
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1));
+    expect(updateAllergies).not.toHaveBeenCalled();
+  });
+
+  it('allergies the member may no longer see leave the drawer, those just written too', async () => {
+    vi.mocked(fetchPatientFile).mockResolvedValue(allergic(['Iodine']));
+    const { user, opened, typed } = await typeTwo('/create');
+    updateAllergies.mockResolvedValue({
+      ...patientRecord({ allergies: ['Iodine', 'Latex'] }),
+      updatedAt: '2026-12-29T10:00:00.000Z',
+    });
+    await user.type(box() as HTMLElement, 'Latex{Enter}');
+    await waitFor(() =>
+      expect(screen.getByTestId('rx-drawer-allergy-band')).toHaveTextContent('Latex'),
+    );
+    // The server hides them now; its clock on the file has not moved
+    vi.mocked(fetchPatientFile).mockResolvedValue(allergic(null));
+    await roleBecomes(without('patient:update', 'patient:clinical_record:read'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('rx-drawer-allergy-band')).toBeNull(),
+    );
+    expect(document.body).not.toHaveTextContent(/Iodine|Latex/);
+    expect(drawer()).toBe(opened);
+    expect(lines()).toEqual(typed);
+    await save(user);
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1));
+  });
+
+  it('the store’s compositions gone with their right: what they matched is not saved unsaid', async () => {
+    vi.mocked(fetchPatientFile).mockResolvedValue(allergic(['Sulfa drugs']));
+    rxWorld.medicines = [
+      {
+        id: 'med_septran0000000000000000',
+        name: 'Septran DS',
+        composition: 'Sulfamethoxazole 800 mg + Trimethoprim 160 mg',
+        stock: 6,
+      },
+    ];
+    const { user } = await typeTwo('/create');
+    await user.type(
+      await screen.findByTestId('rx-quick-line-input'),
+      'septran bd{Enter}',
+    );
+    expect(await screen.findByTestId('rx-items-allergy')).toBeVisible();
+    await roleBecomes(without('medicine:read'));
+    await waitFor(() => expect(screen.queryByTestId('rx-items-allergy')).toBeNull());
+    await save(user);
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^Not saved yet: what is in the medicines could not be checked/,
+        ),
+        { id: 'rx-allergy-held' },
+      ),
+    );
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+  });
+
+  /** "Penicillin" on its way to the patient, over an Amoxycillin line; the write answers when told. */
+  async function writePenicillin() {
+    const answer = Promise.withResolvers<ReturnType<typeof patientRecord>>();
+    updateAllergies.mockReturnValue(answer.promise);
+    const { user } = await typeTwo('/create');
+    await user.type(
+      screen.getByTestId('rx-quick-line-input'),
+      'Amoxycillin 500 bd{Enter}',
+    );
+    await user.type(box() as HTMLElement, 'Penicillin{Enter}');
+    await waitFor(() => expect(updateAllergies).toHaveBeenCalledTimes(1));
+    await roleBecomes(without('patient:update'));
+    await save(user);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    // Whatever the role is now, the save waits for what is already on its way
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+    return { user, answer };
+  }
+
+  it('an allergy still on its way when the right goes is waited for: it holds the medicine it matches', async () => {
+    const { answer } = await writePenicillin();
+    await act(async () =>
+      answer.resolve({
+        ...patientRecord({ allergies: ['Penicillin'] }),
+        updatedAt: '2026-12-29T10:00:00.000Z',
+      }),
+    );
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledWith(
+        expect.stringContaining('Amoxycillin 500'),
+        { id: 'rx-allergy-held' },
+      ),
+    );
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+  });
+
+  it('refused late, it is back in the box and said, before a save goes without it', async () => {
+    const { user, answer } = await writePenicillin();
+    await act(async () =>
+      answer.reject(
+        new HttpError('Forbidden', 403, '/x', 'PATCH', {
+          error: { reason: 'missing_permission' },
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        `Your role no longer lets you change allergies: ${fsi('Penicillin')} was not saved. Save again to go on without it.`,
+        { id: 'rx-allergy-held' },
+      ),
+    );
+    expect(box()).toHaveValue('Penicillin');
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+    await save(user);
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ['saves what matches nothing', 'Iodine', true],
+    ['still holds what its composition matches', 'Sulfa drugs', false],
+  ])(
+    'the medicines never read again after a role change: the save %s',
+    async (_what, allergy, isSaved) => {
+      vi.mocked(fetchPatientFile).mockResolvedValue(allergic([allergy]));
+      rxWorld.medicines = [
+        {
+          id: 'med_septran0000000000000000',
+          name: 'Septran DS',
+          composition: 'Sulfamethoxazole 800 mg + Trimethoprim 160 mg',
+          stock: 6,
+        },
+      ];
+      const { user } = await typeTwo('/create');
+      await user.type(screen.getByTestId('rx-quick-line-input'), 'septran bd{Enter}');
+      for (const read of [
+        rxServerApi.listRxMedicines,
+        rxServerApi.listPatientPrescriptions,
+      ]) {
+        const answers = read.getMockImplementation();
+        read.mockImplementation(() => new Promise<never>(() => undefined));
+        onTestFinished(() => {
+          if (answers) read.mockImplementation(answers as never);
+        });
+      }
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      act(() => {
+        queryClient.setQueryData(
+          meContextQueryKey,
+          contextOf(without('offering:export')),
+        );
+      });
+      // Past the deadline what was read under the old role is gone
+      await act(() => vi.advanceTimersByTimeAsync(10_500));
+      act(() => saveButton()?.click());
+      await act(() => vi.advanceTimersByTimeAsync(3_500));
+      expect(notifyMock.info).not.toHaveBeenCalled();
+      expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(isSaved ? 1 : 0);
+      if (!isSaved) {
+        expect(notifyMock.warning).toHaveBeenCalledWith(
+          expect.stringContaining('Septran DS'),
+          { id: 'rx-allergy-held' },
+        );
+      }
     },
     15_000,
   );

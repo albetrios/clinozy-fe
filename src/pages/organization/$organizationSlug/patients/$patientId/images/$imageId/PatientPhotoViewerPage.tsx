@@ -9,6 +9,7 @@ import {
 } from '@/lib/routes/patient-file-builders.ts';
 import type { PatientPhoto } from '@/shared/api/app/patient-images-contracts.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import {
   useFreshPhotoLinks,
   usePatientPhoto,
@@ -49,6 +50,7 @@ function usePhotoMeta(): (photo: PatientPhoto) => string {
 /** The viewer's links, each keeping the section's album and filter. */
 function useViewerLinks() {
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId } = usePatientFileContext();
   return {
@@ -65,12 +67,14 @@ function useViewerLinks() {
         search: true,
         replace: true,
       }),
-    section: (replace: boolean) =>
+    section: (replace: boolean) => {
+      if (!isStillAt()) return;
       void navigate({
         ...organizationPatientSection(organizationSlug, patientId, 'images'),
         search: true,
         replace,
-      }),
+      });
+    },
   };
 }
 

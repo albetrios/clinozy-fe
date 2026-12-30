@@ -76,9 +76,11 @@ const RX_PREFILL_NAME_MAX = 120;
 export interface PatientRxCreateSearch {
   /** The medicines a smart note recognised (AMBER A-F5): each a line of the new Rx. */
   medicines?: string[];
+  /** The member's kit a visit could not save in one tap (bug 69): its lines start the new Rx. */
+  kit?: string;
 }
 
-/** Parse New prescription's params: up to ten medicine names, blanks dropped. */
+/** Parse New prescription's params: up to ten medicine names, blanks dropped, and a kit's id. */
 export function validatePatientRxCreateSearch(
   search: Record<string, unknown>,
 ): PatientRxCreateSearch {
@@ -86,5 +88,8 @@ export function validatePatientRxCreateSearch(
     .map((name) => textOf(name).slice(0, RX_PREFILL_NAME_MAX))
     .filter(Boolean)
     .slice(0, RX_PREFILL_LIMIT);
-  return { medicines: names.length > 0 ? names : undefined };
+  return {
+    medicines: names.length > 0 ? names : undefined,
+    kit: textOf(search.kit) || undefined,
+  };
 }

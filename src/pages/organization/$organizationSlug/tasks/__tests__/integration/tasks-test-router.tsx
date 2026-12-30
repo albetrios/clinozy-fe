@@ -9,6 +9,7 @@ import {
   useLocation,
   useNavigate,
   useParams,
+  useSearch,
 } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import { type ReactNode, useCallback } from 'react';
@@ -132,6 +133,7 @@ export function resetTasksRoutes() {
 export function useTasksDialogRouteStub() {
   const { organizationSlug = '', taskId } = useParams({ strict: false });
   const pathname = useLocation({ select: (location) => location.pathname });
+  const search: Record<string, unknown> = useSearch({ strict: false });
   const navigate = useNavigate();
   const close = useCallback(() => {
     void navigate({
@@ -148,7 +150,10 @@ export function useTasksDialogRouteStub() {
     };
   }
   if (pathname.endsWith('/create')) {
-    return { dialog: { kind: 'create', prefill: {} }, close };
+    return {
+      dialog: { kind: 'create', prefill: validateTaskCreateSearch(search) },
+      close,
+    };
   }
   return { dialog: { kind: 'none' }, close };
 }

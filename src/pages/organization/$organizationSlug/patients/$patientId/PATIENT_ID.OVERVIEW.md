@@ -12,8 +12,10 @@ code beside it — `patient:clinical_record:read` (Clinical notes, Photos, Repor
 file's write gates are `patient_prescription:create`, `patient_treatment:create` and
 `patient:private_album:read` (`passesPatientFileGate`; View-as previews by role). The
 billing sections also need Payments view; an Accountant (billing
-view, no Patients view — Q-F1, AMBER A-F14) is sent to `invoices/` and sees the rail's
-identity only. A section the member may not open goes to the first one they may, or back to
+view, no Patients view — Q-F1, AMBER A-F14) is sent to `invoices/`. A member who reads the billing
+sections and none of the care ones (the Accountant) sees the rail's identity only
+(`hasShortPatientPanel`); everyone else gets each part by its own permission (bug 71) — the Feedback row, how the patient
+feels, with the medical details (`readsMedicalDetails`, PF26). A section the member may not open goes to the first one they may, or back to
 the list with the permission toast.
 
 ## The screen (L-42)
@@ -36,8 +38,10 @@ A column on `canvas` inside the room gutter (`PatientFileLayout.tsx`):
   (`usePreferences().patientFilePins`, default Clinical notes · Visits · Prescriptions ·
   Invoices — D26). A bottom sheet on a phone.
 - **Main card** — the rail (`components/PatientRail/`, 288px: identity; Reach — the
-  primary number, the person's other numbers and Instagram, masked; About — gender and age,
-  birthday, the language tag, address, consents; Up next — the next visit, what she owes for a
+  primary number, the person's other numbers and Instagram, masked; the allergies (listed, "No known allergies" or "Not asked yet" — `readsMedicalDetails`,
+  nothing for anyone else); About — gender and age,
+  birthday, the language tag, address, consents; Up next — the next visit for a member who reads
+  the bookings (`appointment:read`; hidden, never "Not booked", without it), what she owes for a
   member who sees billing (the server's `meta.due_total`, masked with the file, its eye, and
   Collect — Receive payment, `payment:create` — or "All paid · nothing due"; no credit to give
   back — G-P8) and the feedback row) and the open section. The rail and the breadcrumb show from `lg`
@@ -47,6 +51,17 @@ A column on `canvas` inside the room gutter (`PatientFileLayout.tsx`):
   the Leads chat's width, on the person's activity (`person: { kind: 'contact' }`). A link's `activity` decides and becomes the session's state
   (`useUIStore.fileActivityOpen`); with none, open from `md` and closed on a phone, where
   it replaces the main card (`hooks/usePatientFileActivity/`).
+
+The file's body is mounted once per patient (`key={patientId}`): another patient's file starts with
+empty boxes and drawers, also when both files are already read, while one patient's sections keep what
+was typed. A save answered after the next file opened is still saved for its own patient, and leaves
+the open file as it is (`@/shared/hooks/useIsStillAt/`); picked photos go to the patient they were
+picked for.
+
+What the file says of her whole record — "All paid", "Not booked", "No invoices yet" and the like — is
+for a member who sees every branch. Where clinozy-be answers `meta.covers_every_branch: false`, it reads
+"at your branch" (`useOwnBranchesOnly`, `ownBranchesOnly` on the invoices' reads; bug 72), and never
+that another branch has something. An answer without the field reads as before.
 
 The file's money mask (Q-F4) is one flag held by the layout — masked by default, never
 persisted, reset per patient — handed down with the file through
@@ -78,8 +93,9 @@ Every section is a leaf island rendered through the family frame
 `notes/` (Team notes). `edit/` is Edit patient over the section it opened from
 (`?from=`, AMBER A-F1), and so are the check-in and review drawers — `check-ins/create/`,
 `check-ins/$checkInId/edit/`, `reviews/create/`, `reviews/$reviewId/edit/` (`S:44–47`; L-43),
-Clinical notes behind them by default (`shared/hooks/usePatientFileDialog/` reads `from` and
-goes back). Prescriptions, Treatments and Reports carry their records' URL-driven
+over the page `from` names when the member may see it, else Clinical notes when they may, else the
+first page they may (`sectionBehindForm`, bug 68: a form is never closed because of the page behind
+it; `shared/hooks/usePatientFileDialog/` goes back there). Prescriptions, Treatments and Reports carry their records' URL-driven
 dialogs (`S:35–39, 42–43`; L-45), which render nothing — the section reads the URL
 (`shared/hooks/usePatientRecordRoute/`) and opens its drawer. `src/app/routes/routeTree.tsx`
 loads all of them through ONE lazy module, `patient-id.sections.ts`, so the entry chunk carries
@@ -104,7 +120,7 @@ one loader for the whole file.
 | `hooks/usePatientFileNavigation/`        | The file's links: sections, the list, Start visit / Resume (the flow; the walk-in's heads-up opens a later booking), Edit patient, Book / Reschedule, Collect (Receive payment), Feedback, history chips.                                                               |
 | `hooks/useEscapeBack/`                   | Esc back to the list when nothing else handled it.                                                                                                                                                                                                                      |
 | `shared/patient-file-context.ts`         | The file's context for its sections and drawers (`usePatientFileContext`).                                                                                                                                                                                              |
-| `shared/patient-file-nav.ts`             | Section tones, icons and groups; the tab strip; pin toggling; the section a URL shows.                                                                                                                                                                                  |
+| `shared/patient-file-nav.ts`             | Section tones, icons and groups; the tab strip; pin toggling; the section a URL shows, and the one behind a file-level form.                                                                                                                                            |
 | `shared/patient-file.constants.ts`       | `PATIENT_FILE_NS` / `PATIENT_FILE_KEYS` — the section names.                                                                                                                                                                                                            |
 | `shared/hooks/usePatientFileActions/`    | The Add-to-record items the member may use and what each runs (Invoice and Payment on `payment:create`; "Nothing due" from the server's due); each section's primary item. An item that lands in a section (Photo, Report) is offered only to a member who may open it. |
 | `shared/hooks/usePatientPhotoUpload/`    | The photo uploads and the hidden picker and camera: drop, paste, "Upload images", the strip, "Take photo", the Add menu's "Photo".                                                                                                                                      |
@@ -116,12 +132,13 @@ one loader for the whole file.
 | `shared/components/PatientStaffPicker/`  | The record drawers' Doctor / Therapist picker over the team (no doctor or therapist roles to read — M41), and who a new record starts with (`useDefaultStaff`).                                                                                                         |
 | `shared/hooks/usePatientRecordRoute/`    | Which record dialog a section's URL opens (create · view · edit), the refusal and not-found returns, a failed read's `failure`, and the close.                                                                                                                          |
 | `shared/hooks/useSectionFailure/`        | A section's or a card's failed read: the `failure` to draw in the empty state's place, or the toast over what is on screen.                                                                                                                                             |
-| `shared/hooks/usePatientFileDialog/`     | A file-level drawer route's section behind it (`?from=`, Clinical notes by default), its way back, and its refusal.                                                                                                                                                     |
+| `shared/hooks/usePatientFileDialog/`     | A file-level drawer route's section behind it (`sectionBehindForm`: `?from=`, else Clinical notes, else the first the member may see), its way back, and its refusal.                                                                                                   |
 | `shared/hooks/useVisitFlowReturn/`       | The visit flow's place in the URL (`?visit=open`, `from=today`): the open visit a drawer opened from the flow writes at, its way back to the flow, and the flow's exits (Today when Today opened it; L-64).                                                             |
 | `shared/components/CheckInDrawer/`       | Visit / Aftercare check-in (`check-ins/*`, L-43): its form, steps, head and save.                                                                                                                                                                                       |
 | `shared/components/ReviewDrawer/`        | Log a review (`reviews/*`, L-43): its form, steps and save with the files' upload.                                                                                                                                                                                      |
 | `shared/components/PatientSectionTable/` | The section tables' frame (L-43b): the shared table with Export (`patient:export`, a billing section's `payment:export`; View-as the role's `export` ability), the empty state, the people cells and the day formats.                                                   |
 | `shared/hooks/useStaffLookup/`           | The team member a record names — its doctor, therapist, author — as a chip, by membership id; an optimistic write as the signed-in member.                                                                                                                              |
+| `shared/components/SectionBehindForm/`   | The section behind a file-level form, on its own: loading (a changed role may put another there), or failed (it says so, with a retry), the form keeps what was typed.                                                                                                  |
 | `shared/patient-feedback.ts`             | The feedback words and tones the rail, the Feedback card and the drawers share (counts, "Followed …", score and rating tones).                                                                                                                                          |
 | `shared/patient-clinical.ts`             | The four clinical lists, the note kind each holds (findings and safety checks have no card) and the chip shape — each chip one clinical note.                                                                                                                           |
 | `shared/hooks/useClinicalLists/`         | The chip cards' state on `useClinicalNotes` (a refused chip's words go back into their box): one POST per chip, a delete with reason `not_needed` per removal with Undo = restore — the chip cards, the Overview's Clinical card and smart note.                        |

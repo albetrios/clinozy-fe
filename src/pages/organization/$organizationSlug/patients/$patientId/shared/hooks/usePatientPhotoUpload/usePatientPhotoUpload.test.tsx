@@ -89,15 +89,18 @@ describe('usePatientPhotoUpload', () => {
           image('notes.pdf', 'application/pdf'),
           image('IMG_2.webp', 'image/webp'),
           image('IMG_3.png', 'image/png'),
+          // A Windows JPG: the browser reads the ending as image/jpeg (bug 67).
+          image('WhatsApp face.jfif'),
         ],
         'lhr',
       ),
     );
-    expect(tray.pending).toHaveLength(2);
+    expect(tray.pending).toHaveLength(3);
     await act(() => tray.pending[0]?.());
     expect(notifyMock.success).not.toHaveBeenCalled();
     await act(() => tray.pending[1]?.());
-    expect(notifyMock.success).toHaveBeenCalledWith('2 photos uploaded to LHR');
+    await act(() => tray.pending[2]?.());
+    expect(notifyMock.success).toHaveBeenCalledWith('3 photos uploaded to LHR');
     expect(attachPatientImage).toHaveBeenCalledWith({
       patientId: PATIENT_ID,
       fileKey: 'uploads/IMG_1.jpg',

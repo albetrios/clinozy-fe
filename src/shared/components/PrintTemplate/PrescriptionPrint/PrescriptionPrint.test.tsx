@@ -16,11 +16,11 @@ import { PrescriptionPrint, type PrescriptionPrintProps } from './PrescriptionPr
 /** The fixture records behind one printed prescription, as a screen would pass them. */
 function propsFor(
   seq: number,
-  overrides: Partial<Prescription> = {},
+  overrides: Partial<Prescription & PrescriptionPrintProps['prescription']> = {},
 ): PrescriptionPrintProps {
   const found = appFixtures.prescriptions.snapshot((row) => row.seq === seq)[0];
   if (!found) throw new Error(`Rx #${seq}`);
-  const prescription = { ...found, ...overrides };
+  const prescription = { status: 'approved' as const, ...found, ...overrides };
   const patient = appFixtures.patients.snapshot(
     (row) => row.id === prescription.patientId,
   )[0];
@@ -78,6 +78,36 @@ describe('PrescriptionPrint', () => {
     useLocaleStore.setState({ formatLocale: 'en-US' });
   });
 
+  it('says DRAFT on a draft — a banner, and a mark down the whole sheet (bug 70)', async () => {
+    const { container } = render(
+      <PrescriptionPrint {...propsFor(500, { status: 'draft' })} />,
+    );
+    const sheet = screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.prescription);
+    const banner = within(sheet).getByTestId(PRINT_TEMPLATE_TEST_IDS.prescriptionDraft);
+    expect(banner).toHaveTextContent('DRAFT');
+    expect(banner).toHaveTextContent('Not approved by a doctor yet');
+    // Drawn with a border and dark words: a print without background colours keeps them.
+    expect(banner).toHaveClass('border-foreground', 'text-foreground');
+    // Black on paper even where the screen is dark; important, as the main utilities outrank a sheet.
+    expect(banner).toHaveClass('print:border-[black]!', 'print:text-[black]!');
+    expect(banner.className).not.toMatch(/\bbg-/);
+    // The mark repeats, so any part of the sheet that prints carries the word.
+    const mark = within(sheet).getByTestId(PRINT_TEMPLATE_TEST_IDS.draftMark);
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(mark).toHaveClass('print:text-[black]');
+    expect(mark.textContent).toMatch(/^(DRAFT){3,}$/);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('prints an approved one without the word (bug 70)', () => {
+    render(<PrescriptionPrint {...propsFor(500, { status: 'approved' })} />);
+    const sheet = screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.prescription);
+    expect(sheet).not.toHaveTextContent(/draft/i);
+    expect(
+      within(sheet).queryByTestId(PRINT_TEMPLATE_TEST_IDS.draftMark),
+    ).not.toBeInTheDocument();
+  });
+
   it('prints the patient and the prescription details (H:457–468)', () => {
     render(<PrescriptionPrint {...propsFor(500)} />);
     expect(screen.getByText('Patient Information')).toBeInTheDocument();
@@ -100,6 +130,22 @@ describe('PrescriptionPrint', () => {
       ['Clonix-B Lotion', '', 'Morning & night', 'Scalp', '1', ''],
       ['Densyl-AD Shampoo', '', 'Thrice a week', '', '1', ''],
     ]);
+  });
+
+  it('marks a draft in the paper’s own language from an Arabic screen too (bugs 41, 70)', () => {
+    useLocaleStore.setState({ locale: 'ar', formatLocale: 'ar-SA' });
+    render(
+      <div dir="rtl">
+        <PrescriptionPrint {...propsFor(500, { status: 'draft' })} />
+      </div>,
+    );
+    const mark = screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.draftMark);
+    expect(mark.textContent).toMatch(/^(DRAFT){3,}$/);
+    expect(
+      screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.prescriptionDraft),
+    ).toHaveTextContent('DRAFTNot approved by a doctor yet');
+    expect(mark.closest('[dir]')).toHaveAttribute('dir', 'ltr');
+    useLocaleStore.setState({ locale: 'en' });
   });
 
   it('prints a dose left to right with the digits 0-9 from an Arabic screen', () => {

@@ -17,6 +17,7 @@ import {
 import { PaymentReverseConfirm } from '@/shared/components/PaymentReverseConfirm/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useLedgerRowActions } from '@/shared/hooks/useLedgerRowActions/index.ts';
+import { useOwnBranchesOnly } from '@/shared/hooks/useOwnBranchesOnly/index.ts';
 import { usePatientPayments } from '@/shared/hooks/usePayments/index.ts';
 
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
@@ -50,6 +51,9 @@ export function PatientPaymentsPage() {
   const { patientId } = usePatientFileContext();
   const payments = usePatientPayments(patientId);
   const rows = payments.data ?? [];
+  const branches = useOwnBranchesOnly(
+    payments.isSuccess && rows.length === 0 ? { list: 'payments', patientId } : null,
+  );
   const failure = useSectionFailure(payments, {
     hasRows: rows.length > 0,
     listId: `patient-payments:${patientId}`,
@@ -85,8 +89,13 @@ export function PatientPaymentsPage() {
       <PatientSectionTable
         section="payments"
         table={table}
-        loading={payments.isPending}
+        loading={payments.isPending || branches.isPending}
         failure={failure}
+        emptyTitle={
+          branches.ownBranchesOnly
+            ? t(PATIENT_TABLE_KEYS.payments.emptyAtYourBranch)
+            : undefined
+        }
         countLabel={
           rows.length > 0
             ? t(PATIENT_TABLE_KEYS.payments.count, { count: rows.length })

@@ -28,6 +28,7 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import type { CrudMutationOptions } from '@/shared/hooks/useCreate/index.ts';
+import { isReadRefused, useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 /** How long the kits, the store's medicines and the sheet's clinic are reused. */
@@ -106,10 +107,40 @@ export function usePrescriptionKits({ enabled = true }: { enabled?: boolean } = 
   });
 }
 
+/** The store's medicines — one key and fetch for the drawer and a check that waits. */
+const rxMedicinesQuery = (organizationId: string | null) => ({
+  queryKey: prescriptionQueryKeys.medicines(organizationId),
+  queryFn: listRxMedicines,
+  staleTime: CATALOG_STALE_MS,
+});
+
+/**
+ * Read the store's medicines now, with their compositions: the copy {@link useRxCatalog} keeps
+ * while it is fresh, else the server's. None without `medicine:read`; a failed read rejects.
+ */
+export function useLoadRxMedicines() {
+  const queryClient = useQueryClient();
+  const organizationId = useOrganizationId();
+  const { readsMedicines } = usePrescriptionAccess();
+  return async () => {
+    if (!readsMedicines) return [];
+    const store = await readNow(queryClient, rxMedicinesQuery(organizationId));
+    return rxCatalogOf(store, []).medicines;
+  };
+}
+
+/** A read that failed, or was not asked for, brings nothing. */
+const NONE: readonly never[] = [];
+
 /** The Rx drawer's medicines while they are being read. */
 export interface RxCatalogRead {
-  /** Undefined until the patient's prescriptions (and the store, when read) have answered. */
+  /**
+   * Undefined until the patient's prescriptions (and the store, when read) have answered once;
+   * the last copy stays while they are read again.
+   */
   data: RxCatalog | undefined;
+  /** The store could not be read: no composition is known, only the names. */
+  isStoreUnread: boolean;
 }
 
 /**
@@ -124,18 +155,32 @@ export function useRxCatalog(patientId: string): RxCatalogRead {
   const reads = readsMedicines && patientId !== '';
   const prescriptions = usePatientPrescriptions(patientId);
   const store = useAppQuery({
-    queryKey: prescriptionQueryKeys.medicines(organizationId),
-    queryFn: listRxMedicines,
+    ...rxMedicinesQuery(organizationId),
     enabled: reads && organizationId !== null,
-    staleTime: CATALOG_STALE_MS,
   });
-  // Settled, not succeeded: a failed read never keeps the doctor from writing a name as typed.
-  const ready = !prescriptions.isPending && !(reads && store.isPending);
-  const data = useMemo(
-    () => (ready ? rxCatalogOf(store.data ?? [], prescriptions.data ?? []) : undefined),
-    [ready, store.data, prescriptions.data],
+  // After a changed role both are read again from nothing, on a dead connection for ever: the last
+  // copy stands meanwhile. The store's goes with the right to read it.
+  const keptPrescriptions = useKeptRecord(
+    patientId,
+    prescriptions.data,
+    isReadRefused(prescriptions.error),
   );
-  return { data };
+  const storeData = reads ? store.data : undefined;
+  const keptStore = useKeptRecord(
+    (reads && organizationId) || undefined,
+    storeData,
+    isReadRefused(store.error),
+  );
+  const lines = prescriptions.isPending
+    ? keptPrescriptions
+    : (prescriptions.data ?? NONE);
+  // Settled, not succeeded: a failed read never keeps the doctor from writing a name as typed.
+  const medicines = reads && store.isPending ? keptStore : (storeData ?? NONE);
+  const data = useMemo(
+    () => (medicines && lines ? rxCatalogOf(medicines, lines) : undefined),
+    [medicines, lines],
+  );
+  return { data, isStoreUnread: reads && store.isError && store.data === undefined };
 }
 
 /** The printed sheet's clinic read — one key and fetch for the hook and a print that waits. */

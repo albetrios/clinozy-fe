@@ -14,6 +14,7 @@ vi.mock('@/shared/notify/index.ts', () => ({
 }));
 
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { isFormLeft } from '@/shared/hooks/useIsStillAt/index.ts';
 
 import { useDrawerSave } from './useDrawerSave.ts';
 
@@ -54,6 +55,29 @@ function renderSave(options: {
 describe('useDrawerSave', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+  });
+
+  it('tells what a landed save closes whether its form is still there (bug 62)', async () => {
+    const left: boolean[] = [];
+    const open = renderSave({ write: async () => 'saved' });
+    open.onDone.mockImplementation(() => left.push(isFormLeft()));
+    await act(() => open.result.current.drawer.save());
+
+    let answer: () => void = () => undefined;
+    const gone = renderSave({
+      write: () =>
+        new Promise((resolve) => {
+          answer = () => resolve('saved');
+        }),
+    });
+    gone.onDone.mockImplementation(() => left.push(isFormLeft()));
+    const saving = gone.result.current.drawer.save();
+    gone.unmount();
+    answer();
+    await saving;
+    expect(left).toEqual([false, true]);
+    // Said for that one call alone.
+    expect(isFormLeft()).toBe(false);
   });
 
   it('a stale save toasts our own words — never the server’s user id and time — with Reload, which loads the record again', async () => {

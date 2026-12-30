@@ -83,6 +83,11 @@ export interface PatientCheckIn {
   nextPlan: string | null;
   /** The offerings it put in the plan as Planned (TR10). */
   nextOfferingIds: string[];
+  /**
+   * The asked offerings the plan already held, so not planned again — in a create's answer alone,
+   * and absent from an older server's.
+   */
+  heldOfferingIds?: string[];
   /** `YYYY-MM-DD`. */
   date: string;
   /** Worse, or a score of 4 or less, with nothing logged yet (the server's, TR9). */
@@ -224,6 +229,9 @@ type ApiCheckInRow = NonNullable<
 type ApiCheckIn = NonNullable<
   ApiData<'/app/patients/{patient_id}/check-ins/{patient_check_in_id}', 'get'>
 >;
+type ApiCreatedCheckIn = NonNullable<
+  ApiData<'/app/patients/{patient_id}/check-ins', 'post'>
+>;
 type ApiReviewRow = NonNullable<
   ApiData<'/app/patients/{patient_id}/reviews', 'get'>
 >[number];
@@ -282,6 +290,11 @@ export const checkInRowWire = wireSchema<ApiCheckInRow>()(z.object(checkInFields
 
 /** One check-in (`GET …/check-ins/:patient_check_in_id`, and every write's answer). */
 export const checkInWire = wireSchema<ApiCheckIn>()(z.object(checkInFieldsWire));
+
+/** A new check-in's answer (`POST …/check-ins`): also what the plan already held. */
+export const createdCheckInWire = wireSchema<ApiCreatedCheckIn>()(
+  z.object({ ...checkInFieldsWire, held_offering_ids: z.array(z.string()).optional() }),
+);
 
 /** A review list row (`GET …/reviews`). */
 export const reviewRowWire = wireSchema<ApiReviewRow>()(z.object(reviewFieldsWire));

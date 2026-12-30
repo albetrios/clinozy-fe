@@ -470,6 +470,9 @@ export function rxQtyFor(dose: string, days: number | null): number | null {
 
 // ── Adding a medicine ──
 
+/** The most medicines one prescription holds — clinozy-be's `PATIENT_PRESCRIPTION_ITEMS_MAX`. */
+export const RX_LINES_MAX = 30;
+
 /** What a line is added with: the parsed shorthand's place and timing as values. */
 function shorthandFields(values: RxLineValues): Partial<RxFormLine> {
   const fields: Partial<RxFormLine> = {};
@@ -541,25 +544,76 @@ export function withRxLine(items: readonly RxFormLine[], line: RxFormLine): RxFo
 }
 
 /**
- * The drawer's starting form: an edit's prescription, else a new one — with
- * a line for each medicine a smart note named (AMBER A-F5).
+ * The lines after adding several, in order, after the written ones (`withRxLine`); a form of
+ * blank rows only holds just them.
+ */
+export function withRxLines(
+  items: readonly RxFormLine[],
+  lines: readonly RxFormLine[],
+): RxFormLine[] {
+  const written = items.every(isBlankRxLine) && lines.length > 0 ? [] : [...items];
+  return lines.reduce(withRxLine, written);
+}
+
+/** A name without case and spaces. */
+const medicineKey = (name: string) => name.replace(/\s+/g, '').toLowerCase();
+
+/**
+ * The lines whose medicine no written line holds — by the store's id, or by the name without
+ * case and spaces. Read against the form alone: a medicine a kit lists twice stays twice.
+ */
+export function missingRxLines(
+  items: readonly RxFormLine[],
+  lines: readonly RxFormLine[],
+): RxFormLine[] {
+  const written = namedRxLines(items);
+  const ids = new Set(written.map((item) => item.medicineId).filter((id) => id !== null));
+  const names = new Set(written.map((item) => medicineKey(item.medicineName)));
+  return namedRxLines(lines).filter(
+    (line) =>
+      !(line.medicineId !== null && ids.has(line.medicineId)) &&
+      !names.has(medicineKey(line.medicineName)),
+  );
+}
+
+/**
+ * The drawer's starting form: an edit's prescription, else a new one — with a visit's kit's lines
+ * (bug 69), or a line for each medicine a smart note named (AMBER A-F5).
  */
 export function initialRxForm({
   prescription,
   today,
   doctorId,
-  medicines,
+  medicines = [],
+  kitItems = [],
   catalog,
 }: {
   prescription: PrescriptionRecord | null;
   today: string;
   doctorId: string | null;
-  medicines: readonly string[];
+  medicines?: readonly string[];
+  kitItems?: readonly PrescriptionItem[];
   catalog: readonly RxLineMedicine[];
 }): RxFormValues {
   if (prescription) return rxFormOf(prescription);
-  return rxFormWithMedicines(newRxForm(today, doctorId), medicines, catalog);
+  const form = newRxForm(today, doctorId);
+  const kitLines = kitItems.map((item) => rxRepeatedLineOf(item));
+  const filled = rxFormWithMedicines(
+    kitLines.length > 0 ? { ...form, items: kitLines } : form,
+    medicines,
+    catalog,
+  );
+  return { ...filled, items: filled.items.slice(0, RX_LINES_MAX) };
 }
+
+/** How many medicines handed to a new prescription did not fit it ({@link RX_LINES_MAX}). */
+export const rxLeftOutOf = ({
+  medicines = [],
+  kitItems = [],
+}: {
+  medicines?: readonly string[];
+  kitItems?: readonly PrescriptionItem[];
+}): number => Math.max(0, kitItems.length + medicines.length - RX_LINES_MAX);
 
 /**
  * A new prescription opened from a smart note (AMBER A-F5): a line for each

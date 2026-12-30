@@ -6,6 +6,10 @@ import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { LOCALE_KEYS, LOCALE_NS } from '@/lib/i18n/locale.constants.ts';
 import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import {
+  type PatientAllergies,
+  patientAllergiesOf,
+} from '@/shared/api/app/patient-allergies.ts';
 import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
@@ -245,7 +249,10 @@ function useSteps(records: VisitFlowRecords, money: ShowMoney) {
  */
 export function VisitFlow({ visit }: { visit: VisitRecord }) {
   const { t } = useTranslation(VISIT_FLOW_NS);
-  const { masked } = usePatientFileContext();
+  const { masked, file } = usePatientFileContext();
+  const allergies: PatientAllergies = file
+    ? patientAllergiesOf(file.patient)
+    : { state: 'hidden' };
   const formatRupees = useRupeeFormat();
   const money: ShowMoney = (rupees) => (masked ? t(K.masked) : formatRupees(rupees));
   const { records, actions } = useVisitFlow(visit);
@@ -255,7 +262,7 @@ export function VisitFlow({ visit }: { visit: VisitRecord }) {
   const paused = visit.pausedAt !== null;
   const bodies: Readonly<Record<VisitFlowStep, ReactNode>> = {
     checks: records.checks?.data ? (
-      <ChecksStep checks={records.checks.data} actions={actions} />
+      <ChecksStep checks={records.checks.data} allergies={allergies} actions={actions} />
     ) : null,
     rx: <RxStep kits={records.kits} actions={actions} />,
     treatment: (

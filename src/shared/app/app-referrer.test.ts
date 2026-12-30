@@ -258,6 +258,7 @@ describe('crossRoomDialogOf (A-P1)', () => {
     [`invoices/${INVOICE}`, 'invoice'],
     [`invoices/${INVOICE}/edit`, 'invoiceEdit'],
     ['medical/sales/create', 'saleCreate'],
+    [`patients/${PATIENT}/edit`, 'patientEdit'],
   ] as const;
 
   it('knows no booking drawer by a UUID — a booking is a public id', () => {
@@ -270,6 +271,16 @@ describe('crossRoomDialogOf (A-P1)', () => {
     expect(crossRoomDialogOf({ [CROSS_ROOM_PARAM]: path }, 'acme')?.route.name).toBe(
       name,
     );
+  });
+
+  it('opens Edit patient over the Patients list alone (bug 68)', () => {
+    const edit = (from: string) =>
+      crossRoomNavigation(at(`patients/${PATIENT}/edit`, { from }));
+    expect(edit('patients')?.href).toMatch(/^\/organization\/acme\/patients\?dialog=/);
+    // A section of the file, though the ledger has the same name; another room; outside the app.
+    for (const from of ['payments', 'visits', 'today', '', '//evil.example']) {
+      expect(edit(from)).toBeNull();
+    }
   });
 
   it('covers every cross-room drawer route', () => {

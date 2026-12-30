@@ -9,12 +9,14 @@ import { useTranslation } from 'react-i18next';
 
 import { organizationPrescriptionEdit } from '@/lib/routes/patient-file-builders.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
-import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import {
   fetchPrescription,
   prescriptionQueryKeys,
 } from '@/shared/api/app/prescriptions-api.ts';
-import type { PrescriptionRecord } from '@/shared/api/app/prescriptions-contracts.ts';
+import type {
+  PrescriptionKit,
+  PrescriptionRecord,
+} from '@/shared/api/app/prescriptions-contracts.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
@@ -29,7 +31,10 @@ import {
 import { useRightLostNotice } from '@/shared/hooks/useRightLostNotice/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
-import { validatePatientRxCreateSearch } from '../patient-id.dialog-search.ts';
+import {
+  type PatientRxCreateSearch,
+  validatePatientRxCreateSearch,
+} from '../patient-id.dialog-search.ts';
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
 import {
   PATIENT_SECTION_TABLE_IDS,
@@ -45,6 +50,7 @@ import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import {
   PrescriptionDrawer,
   type PrescriptionDrawerAccess,
+  type PrescriptionDrawerProps,
   RxDeleteConfirm,
 } from './components/PrescriptionDrawer/index.ts';
 import { RxPrintPreview, useRxSheet } from './components/RxPrintPreview/index.ts';
@@ -97,6 +103,21 @@ function RxDrawerUnread({
   );
 }
 
+/** What a new prescription starts with: a smart note's medicines, or a visit's kit (bug 69). */
+function newRxStart(
+  prescription: PrescriptionRecord | null,
+  search: PatientRxCreateSearch,
+  kits: readonly PrescriptionKit[] = [],
+): Pick<PrescriptionDrawerProps, 'medicines' | 'kitItems' | 'isKitMissing'> {
+  if (prescription) return {};
+  const kit = kits.find((one) => one.id === search.kit);
+  return {
+    medicines: search.medicines,
+    kitItems: kit?.items,
+    isKitMissing: search.kit !== undefined && !kit,
+  };
+}
+
 /**
  * What the drawer starts from: the patient's prescriptions, the medicines, the member's kits and
  * the default doctor. Once all have answered (and the visit, `ready`) it is `opened` for good:
@@ -112,6 +133,9 @@ function useRxDrawerData(
     listId: `patient-prescriptions:${patientId}`,
   });
   const catalog = useRxCatalog(patientId);
+  // The compositions go with the right to read them: what they matched is checked by name alone now.
+  const { readsMedicines } = usePrescriptionAccess();
+  const hasLostStore = useOpenedOnce(readsMedicines) && !readsMedicines;
   // A member's kits list for a member who writes (`patient_prescription:create`).
   const kits = usePrescriptionKits({ enabled: writes });
   const doctor = useDefaultStaff('doctor', history.data?.[0]?.doctorId);
@@ -124,6 +148,7 @@ function useRxDrawerData(
     failure: opened ? null : failure,
     history: history.data ?? NO_PRESCRIPTIONS,
     catalog: catalog.data,
+    isStoreUnread: catalog.isStoreUnread || hasLostStore,
     kits: kits.data ?? [],
     doctorId: doctor.id,
   };
@@ -181,16 +206,15 @@ function RxDrawerHost({
   return (
     <PrescriptionDrawer
       prescription={prescription}
-      patient={{ id: patientId, name: patientName(file.patient), seq: file.patient.seq }}
+      patient={file.patient}
       history={data.history}
       catalog={data.catalog}
+      isStoreUnread={data.isStoreUnread}
       kits={data.kits}
       defaultDoctorId={data.doctorId}
       access={access}
       today={today}
-      medicines={prescription ? undefined : search.medicines}
-      // The file's read: null when the member may not see them (no guard).
-      allergies={file.patient.allergies}
+      {...newRxStart(prescription, search, data.kits)}
       visit={
         flow.visit
           ? {
@@ -291,6 +315,7 @@ export function PatientPrescriptionsPage() {
     writes: rx.writes,
     approves: rx.approves,
     deletes: rx.deletes,
+    editsPatient: appAccess.canCode('patient:update'),
     sells: appAccess.isResolved && appAccess.can('medical', 'create'),
   };
   const route = usePatientRecordRoute<PrescriptionRecord>({

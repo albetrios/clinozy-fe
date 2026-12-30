@@ -6,12 +6,17 @@ import { axe } from 'vitest-axe';
 const { uploadFileMock } = vi.hoisted(() => ({ uploadFileMock: vi.fn() }));
 vi.mock('@/shared/api/uploads-api.ts', () => ({ uploadFile: uploadFileMock }));
 
+import i18n from '@/lib/i18n/i18n.ts';
+import { ensureNamespace } from '@/lib/i18n/load-namespace.ts';
+import hindiErrors from '@/locales/hi/errors.json';
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetTitle,
 } from '@/shared/components/ui/sheet.tsx';
+import { AppError } from '@/shared/errors/AppError.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import {
   UPLOAD_ROW_LEAVE_MS,
   useUploadQueueStore,
@@ -199,6 +204,57 @@ describe('UploadTray', () => {
     await flush();
 
     expect(within(rowFor('scalp.jpg')).getByText('Couldn’t attach')).toBeInTheDocument();
+  });
+
+  // Bug 67: a refused file says why, and offers only what can help.
+  it('says why a file was refused, with Remove and no Retry, announced once', async () => {
+    const { container } = await renderTray();
+    queue([file('face..jpg', 'image/jpeg', 2048), file('b.jpg', 'image/jpeg', 2048)]);
+    upload(0).fail(
+      new AppError('UPLOAD_INVALID_FILE_NAME', 400, 'UPLOAD_INVALID_FILE_NAME'),
+    );
+    await flush();
+
+    const failed = rowFor('face..jpg');
+    const reason = within(failed).getByTestId('upload-tray-reason');
+    expect(reason).toHaveTextContent(/^Rename the file and try again/);
+    // The whole reason reads: it wraps, nothing cuts it.
+    expect(reason.className).not.toMatch(/truncate|line-clamp/);
+    expect(within(failed).queryByTestId('upload-tray-retry')).toBeNull();
+    expect(within(failed).getByTestId('upload-tray-remove')).toBeInTheDocument();
+
+    const spoken = screen.getByTestId('upload-tray-failures');
+    expect(spoken).toHaveAttribute('aria-live', 'polite');
+    // Only what is added is read, so the next failure never repeats this one.
+    expect(spoken).toHaveAttribute('aria-relevant', 'additions');
+    expect(spoken).toHaveAttribute('aria-atomic', 'false');
+    expect(spoken).toHaveTextContent(/^face\.\.jpg: Rename the file/);
+    const [first] = spoken.children;
+    upload(1).fail(new HttpError('x', 503, '/uploads', 'POST'));
+    await flush();
+    expect(spoken.children).toHaveLength(2);
+    expect(spoken.children[0]).toBe(first);
+    expect(within(rowFor('b.jpg')).getByTestId('upload-tray-retry')).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('says the reason in the app’s language, also when that changes', async () => {
+    await renderTray();
+    queue([file('notes.jpg', 'image/jpeg', 2048)]);
+    upload(0).fail(
+      new AppError('UPLOAD_CONTENT_MISMATCH', 400, 'UPLOAD_CONTENT_MISMATCH'),
+    );
+    await flush();
+    const reason = () => screen.getByTestId('upload-tray-reason').textContent;
+    const english = reason();
+    await ensureNamespace('hi', 'errors');
+    try {
+      await act(() => i18n.changeLanguage('hi'));
+      expect(reason()).toBe(hindiErrors.frontend.upload.contentMismatch);
+      expect(reason()).not.toBe(english);
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
   });
 
   it('drops a failed row on Remove and closes when it was the last', async () => {

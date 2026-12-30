@@ -200,6 +200,16 @@ function sessionInput(props: InvoiceDrawerProps) {
   };
 }
 
+/** What the drawer is about — the saved invoice, or who and what a new one starts from. */
+function subjectOf(props: InvoiceDrawerProps): string {
+  if (props.mode === 'edit') return props.detail.invoice.id;
+  const { copyOf, patientId, contactId, prescriptionId, appointmentId } =
+    props.prefill ?? {};
+  return [copyOf?.invoice.id, patientId, contactId, prescriptionId, appointmentId].join(
+    ':',
+  );
+}
+
 /** The save's toast: an edit's, a copy's ("Copied as #788") or a new invoice's. */
 function saveToastKind(input: ReturnType<typeof sessionInput>) {
   if (input.editing) return 'edit';
@@ -729,6 +739,6 @@ export function InvoiceDeleteConfirm({
  * form.
  */
 export function InvoiceDrawer(props: InvoiceDrawerProps) {
-  const { session } = useDrawerSession(props.open);
+  const { session } = useDrawerSession(props.open, subjectOf(props));
   return <InvoiceDrawerSession key={session} {...props} />;
 }

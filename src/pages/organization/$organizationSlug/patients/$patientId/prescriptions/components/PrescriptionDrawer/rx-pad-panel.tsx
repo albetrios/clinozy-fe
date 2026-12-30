@@ -9,8 +9,8 @@ import { Button } from '@/shared/components/ui/button.tsx';
 import { Textarea } from '@/shared/components/ui/textarea.tsx';
 import { Check, ClipboardList, Plus, TriangleAlert, X } from '@/shared/icons/index.ts';
 
+import { rxAllergyMatches } from '../../../shared/rx-allergy.ts';
 import { RX_KEYS, RX_NS, RX_TEST_IDS } from '../../prescriptions.constants.ts';
-import { rxAllergyMatches } from './rx-allergy.ts';
 import { emptyRxLine, rxIsSkinMedicine } from './rx-form.ts';
 import {
   type ReadableRxPadLine,
@@ -139,8 +139,11 @@ export interface RxPadPanelProps {
   catalog: readonly RxCatalogMedicine[];
   /** The patient's allergies: a line that matches one is marked as it is read. */
   allergies: readonly string[] | null;
-  /** Adds the readable lines to the form (the drawer writes and toasts). */
-  onAdd: (lines: readonly ReadableRxPadLine[]) => void;
+  /**
+   * Adds the readable lines to the form (the drawer writes and toasts) and says how many fitted;
+   * `unread` counts the lines the Pad holds past the ones it reads.
+   */
+  onAdd: (lines: readonly ReadableRxPadLine[], unread: number) => number;
   onClose: () => void;
   /** The panel's root — the drawer's Esc closes the Pad, not the drawer, while it has the focus. */
   panelRef?: Ref<HTMLElement>;
@@ -154,7 +157,8 @@ export interface RxPadPanelProps {
  * quick line's shorthand. A live preview reads each line as it is typed — the
  * medicine it found with its stock, a name added as typed, or a line it
  * skips — with the shorthand's pills and an allergy mark; "Add N medicines"
- * (or ⌘/Ctrl ↵) adds the readable lines and empties the pad. It never saves.
+ * (or ⌘/Ctrl ↵) adds the readable lines and empties the pad — but for the lines a
+ * full prescription has no room for. It never saves.
  */
 export function RxPadPanel({
   catalog,
@@ -194,8 +198,11 @@ export function RxPadPanel({
 
   const add = () => {
     if (readable.length === 0) return;
-    onAdd(readable);
-    setText('');
+    const added = onAdd(readable, pad.unread.length);
+    // What did not fit stays written.
+    setText(
+      [...readable.slice(added).map((line) => line.text), ...pad.unread].join('\n'),
+    );
     inputRef.current?.focus();
   };
 
@@ -273,7 +280,7 @@ export function RxPadPanel({
           ))
         )}
       </ol>
-      {pad.overflow > 0 ? (
+      {pad.unread.length > 0 ? (
         <p
           data-testid={`${ID}-overflow`}
           className="text-caption text-tone-butter-foreground"

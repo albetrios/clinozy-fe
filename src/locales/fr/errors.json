@@ -134,7 +134,14 @@
       "storageUnreachable": "Impossible d'envoyer le fichier vers le stockage. Vérifiez votre connexion et réessayez ; si le problème persiste, contactez le support.",
       "storageRejected": "Le stockage a refusé le fichier. Réessayez de l'envoyer.",
       "notConfirmed": "Le fichier n'a pas pu être vérifié après l'envoi. Réessayez de l'envoyer.",
-      "invalidFileName": "Renommez le fichier et réessayez : son nom ne peut pas contenir de barres obliques, « .. » ni de caractères de contrôle."
+      "invalidFileName": "Renommez le fichier et réessayez : son nom ne peut pas contenir de barres obliques, « .. » ni de caractères de contrôle.",
+      "contentMismatch": "Le contenu ne correspond pas au nom du fichier. Enregistrez-le à nouveau et choisissez le nouveau.",
+      "empty": "Ce fichier est vide. Choisissez-en un autre.",
+      "nameEnding": "La fin du nom ne correspond pas au fichier. Renommez-le, par exemple en .jpg, et choisissez-le à nouveau.",
+      "recordChanged": "Quelqu'un a modifié cette fiche en même temps. Réessayez.",
+      "tooLarge": "Ce fichier est trop volumineux. Choisissez-en un plus petit.",
+      "tooManyWaiting": "Trop d'envois sont en attente. Patientez quelques minutes, puis réessayez.",
+      "typeNotAllowed": "Ce type de fichier ne peut pas être envoyé. Choisissez un JPG, un PNG ou un PDF."
     },
     "viewAs": {
       "readOnly": "L’aperçu est en lecture seule : rien n’a été enregistré. Quittez l’aperçu pour faire des modifications."

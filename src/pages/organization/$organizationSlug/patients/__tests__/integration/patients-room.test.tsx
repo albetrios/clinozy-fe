@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -198,7 +198,7 @@ describe('the Patients room (KICKOFF §6.5)', () => {
     expect(router.state.location.search).toMatchObject({ activity: 'open' });
   });
 
-  it('offers New invoice, Edit and Delete on a row — no Collect without its dues — and opens Edit over the file', async () => {
+  it('offers New invoice, Edit and Delete on a row — no Collect without its dues — and opens Edit over the list', async () => {
     const user = userEvent.setup();
     const { router } = renderPatientsRoutes(PATIENTS, PatientsPage);
     await waitFor(() => expect(rows()).toHaveLength(4));
@@ -209,9 +209,41 @@ describe('the Patients room (KICKOFF §6.5)', () => {
     expect(dharti.queryByTestId('patients-row-action-collect')).toBeNull();
     await user.click(dharti.getByTestId('patients-row-action-edit'));
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe(`${PATIENTS}/${DHARTI.id}/edit`),
+      expect(shownLocation(router).pathname).toBe(`${PATIENTS}/${DHARTI.id}/edit`),
     );
+    // The list stays the page behind it (bug 68).
+    expect(router.state.location.pathname).toBe(PATIENTS);
   });
+
+  it.each(['save', 'save-and-add'])(
+    'leaves the next new patient’s form alone when the last one is saved late — %s (bug 62)',
+    async (press) => {
+      const user = userEvent.setup();
+      let answer: () => void = () => undefined;
+      const save = vi.mocked(createPatient).getMockImplementation();
+      vi.mocked(createPatient).mockImplementationOnce(async (input) => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return (await save?.(input)) as Awaited<ReturnType<typeof createPatient>>;
+      });
+      const { router } = renderPatientsRoutes(`${PATIENTS}/create`, PatientsPage);
+      await user.type(await screen.findByLabelText(/First name/), 'Chetan');
+      await user.type(screen.getByLabelText(/^Mobile/), '9812345678');
+      await user.click(screen.getByTestId(`patient-drawer-${press}`));
+      await waitFor(() => expect(createPatient).toHaveBeenCalledTimes(1));
+
+      await act(() => router.navigate({ href: PATIENTS }));
+      await act(() => router.navigate({ href: `${PATIENTS}/create` }));
+      const name = await screen.findByLabelText(/First name/);
+      await user.type(name, 'Divya');
+      await act(async () => answer());
+      await waitFor(() => expect(notifyMock.success).toHaveBeenCalled());
+      expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(`${PATIENTS}/create`);
+      expect(screen.getByLabelText(/First name/)).toHaveValue('Divya');
+    },
+  );
 
   it('bills a patient from the row: the Invoice drawer over the list, by her public id', async () => {
     const user = userEvent.setup();

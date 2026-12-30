@@ -22,6 +22,7 @@ import { RX_KEYS, RX_NS, RX_TEST_IDS } from '../../prescriptions.constants.ts';
 import {
   emptyRxLine,
   namedRxLines,
+  RX_LINES_MAX,
   type RxFormLine,
   type RxFormValues,
   rxIsSkinLine,
@@ -37,8 +38,9 @@ import {
   RxNoteLine,
 } from './rx-item-cells.tsx';
 import { RxMedicineCell } from './rx-medicine-cell.tsx';
-import { type ReadableRxPadLine, withRxPadLines } from './rx-pad.ts';
+import { type ReadableRxPadLine, rxPadFormLine } from './rx-pad.ts';
 import { RxPadPanel } from './rx-pad-panel.tsx';
+import { useRxAddLines } from './use-rx-add-lines.ts';
 import { useRxQuickLine } from './use-rx-quick-line.ts';
 
 const K = RX_KEYS;
@@ -340,11 +342,11 @@ export function RxMedicinesField({
   const { columns, rowDetail } = useRxColumns({ form, catalog, readOnly, oneLine });
   const padId = useId();
   // The Pad adds its lines as the quick line adds one: a blank row first, the last dosage.
-  const addPadLines = (lines: readonly ReadableRxPadLine[]) => {
-    form.setValue('items', withRxPadLines(form.getValues('items'), lines), {
-      shouldDirty: true,
-    });
-    notify.success(t(K.pad.added, { count: lines.length }));
+  const { addLines, sayFull } = useRxAddLines(form);
+  const addPadLines = (lines: readonly ReadableRxPadLine[], unread: number) => {
+    const { length: count } = addLines(lines.map(rxPadFormLine), unread);
+    if (count > 0) notify.success(t(K.pad.added, { count }));
+    return count;
   };
   const toolbar = readOnly ? undefined : (
     <div className="flex flex-col gap-2.5">
@@ -400,6 +402,8 @@ export function RxMedicinesField({
         newRow={emptyRxLine}
         addLabel={t(K.items.addMedicine)}
         minRows={1}
+        maxRows={RX_LINES_MAX}
+        onMaxRows={sayFull}
         readOnly={readOnly}
         rowDetail={rowDetail}
         rowFooter={rowFooter}

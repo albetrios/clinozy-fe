@@ -24,6 +24,7 @@ import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import {
   LEAD_TOASTS_KEYS,
   useAssignLead,
@@ -171,6 +172,7 @@ export function LeadsPage() {
   const [pane, setPane] = useState<LeadDrawerPane>('chat');
   const access = useAppAccess();
   const navigate = useAppNavigate();
+  const isStillAt = useIsStillAt();
   const { organizationSlug = '', leadId } = useParams({ strict: false });
   const pathname = useLocation({ select: (location) => location.pathname });
   const claim = useClaimLead();
@@ -257,12 +259,14 @@ export function LeadsPage() {
     };
   };
 
-  const closeDrawer = () =>
+  const closeDrawer = () => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationLeads(organizationSlug),
       search: withoutPrefill,
       hash: true,
     });
+  };
   const isCreateRefused = useCreateRefusal({
     path: dialog.kind === 'create' ? 'create' : null,
     allowed: access.isResolved ? canCreate : undefined,

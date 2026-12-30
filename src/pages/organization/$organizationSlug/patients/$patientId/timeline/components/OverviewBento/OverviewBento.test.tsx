@@ -1,9 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
+import type { Role } from '@/shared/api/app/app-schema.ts';
 import type {
   ClinicalNote,
   ClinicalNoteKind,
@@ -17,18 +18,22 @@ import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import {
   PATIENT_FILE_SECTIONS,
   type PatientFileSectionSlug,
+  viewablePatientFileSections,
 } from '@/shared/app/patient-file-sections.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { clearDrafts } from '@/shared/hooks/useKeptDraft/index.ts';
 import { resetOutboxes } from '@/shared/hooks/useThread/index.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
+import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 import {
   APPOINTMENT_TODAY,
   appointmentRow,
   DOCTOR_NISHA,
 } from '@/tests/utils/appointment-doubles.ts';
+import { fsi } from '@/tests/utils/bidi-marks.ts';
 import {
   patientFile,
+  patientRecord,
   TEST_CONTACT_ID,
   TEST_PATIENT_ID,
 } from '@/tests/utils/patient-doubles.ts';
@@ -45,6 +50,10 @@ import { OverviewBento } from './OverviewBento.tsx';
 import type * as SmartNoteModule from './smart-note.ts';
 import { loadSmartNoteReading } from './smart-note.ts';
 
+vi.mock('@/shared/api/app/own-branches-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchOwnBranchesOnly: async () => false,
+}));
 vi.mock('./smart-note.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof SmartNoteModule>();
   return { ...actual, loadSmartNoteReading: vi.fn(actual.loadSmartNoteReading) };
@@ -354,9 +363,11 @@ async function openBento({
   masked = true,
   toggleMasked,
   photos,
+  allergies = [],
 }: {
+  allergies?: string[];
   photos?: PatientPhotoUploads;
-  role?: 'admin' | 'owner' | 'doctor';
+  role?: Role;
   codes?: readonly OrganizationPermission[];
   viewable?: readonly PatientFileSectionSlug[];
   nextVisit?: boolean;
@@ -378,6 +389,7 @@ async function openBento({
       ...(photos ? { photos } : {}),
       section: 'timeline',
       file: patientFile({
+        patient: patientRecord({ allergies }),
         nextVisit: nextVisit
           ? {
               appointmentId: 'appt_next0000000000000000',
@@ -392,6 +404,7 @@ async function openBento({
   await screen.findByTestId('access-resolved');
   return { user, ...view };
 }
+type BentoRouter = Awaited<ReturnType<typeof openBento>>['router'];
 const card = (name: string) => screen.findByTestId(`overview-card-${name}`);
 const path = (router: ReturnType<typeof renderInPatientFile>['router']) =>
   shownLocation(router).pathname;
@@ -546,6 +559,77 @@ describe('OverviewBento (KICKOFF §6.6 Overview, H:769–779)', () => {
     expect(listPatientReports).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      'owner',
+      'clinical visits treatments packages prescriptions photos reports billing notes',
+    ],
+    [
+      'admin',
+      'clinical visits treatments packages prescriptions photos reports billing notes',
+    ],
+    [
+      'doctor',
+      'clinical visits treatments packages prescriptions photos reports billing notes',
+    ],
+    [
+      'therapist',
+      'clinical visits treatments packages prescriptions photos reports notes',
+    ],
+    ['front_desk', 'visits treatments packages billing notes'],
+    [
+      'counsellor',
+      'clinical visits treatments packages prescriptions photos reports billing notes',
+    ],
+    ['pharmacist', 'visits packages prescriptions billing notes'],
+    ['accountant', 'packages billing'],
+    ['marketing', 'packages notes'],
+  ] as const)(
+    'shows a %s the cards their codes read, no other (bug 71)',
+    async (role, cards) => {
+      const codes: readonly string[] = PRESET_CODES[role];
+      await openBento({
+        role,
+        viewable: viewablePatientFileSections({
+          patients: codes.includes('patient:read'),
+          billing: codes.includes('payment:read'),
+          canCode: (code) => codes.includes(code),
+        }),
+      });
+      await card('packages');
+      const shown = [
+        ...screen.getByTestId('overview-bento').querySelectorAll('[data-testid]'),
+      ]
+        .map(
+          (node) =>
+            /^overview-card-([a-z]+)$/.exec(node.getAttribute('data-testid') ?? '')?.[1],
+        )
+        .filter(Boolean);
+      expect(shown).toEqual(cards.split(' '));
+    },
+  );
+
+  it('says the allergies on the Clinical card (bug 69)', async () => {
+    await openBento({ allergies: ['Penicillin'] });
+    expect(
+      within(await card('clinical')).getByTestId('overview-card-clinical-allergies-chip'),
+    ).toHaveTextContent('Penicillin');
+  });
+
+  it('does not say "No photos yet" where the Private album is not theirs to see (bug 71)', async () => {
+    vi.mocked(listPatientPhotos).mockResolvedValue({
+      rows: [],
+      next: null,
+      hasMore: false,
+      total: 0,
+      albumCounts: { general: 0, lhr: 0, private: null },
+    });
+    await openBento({ codes: READS_ONLY });
+    const photos = await card('photos');
+    expect(await within(photos).findByText('No photos you can see')).toBeInTheDocument();
+    expect(within(photos).queryByText(/No photos yet/)).not.toBeInTheDocument();
+  });
+
   it('leaves the clinical writes and the composer out for a member who may not', async () => {
     await openBento({ codes: READS_ONLY });
     await card('clinical');
@@ -633,6 +717,87 @@ describe('OverviewBento (KICKOFF §6.6 Overview, H:769–779)', () => {
       expect(notifyMock.success).toHaveBeenCalledWith('1 item added from your note'),
     );
     expect(within(clinical).getByText('Acne')).toBeInTheDocument();
+  });
+
+  describe('a smart note read after the person left (bug 62)', () => {
+    /** "Add" pressed while the language's words load; `load` lets them come, or fail. */
+    async function addAndLeave(
+      user: UserEvent,
+      router: BentoRouter,
+      typed: string,
+      to = `${FILE}/visits`,
+    ) {
+      let answer: () => void = () => undefined;
+      const real = vi.mocked(loadSmartNoteReading).getMockImplementation();
+      vi.mocked(loadSmartNoteReading).mockImplementationOnce(async (locale) => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return (await real?.(locale)) as Awaited<ReturnType<typeof loadSmartNoteReading>>;
+      });
+      const input = await screen.findByTestId('overview-smart-note');
+      await user.type(input, `${typed}{Enter}`);
+      await act(() => router.navigate({ href: to }));
+      await act(async () => answer());
+      return input;
+    }
+
+    it('gives the medicines back to the note, counts what was saved, and says so', async () => {
+      const { user, router } = await openBento();
+      const input = await addAndLeave(user, router, 'hair fall, flubolt 400');
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledWith('1 item added from your note'),
+      );
+      expect(notifyMock.info).toHaveBeenCalledExactlyOnceWith(
+        `The medicines are kept in ${fsi('Priya Shah')}’s smart note`,
+      );
+      expect(input).toHaveValue('Flubolt 400');
+      expect(path(router)).toBe(`${FILE}/visits`);
+    });
+
+    it.each([
+      ['a bill', '?dialog=invoices%2Fcreate'],
+      ['Settings', '#settings'],
+    ])(
+      'does the same when %s was opened over the Overview meanwhile',
+      async (_name, over) => {
+        const { user, router } = await openBento();
+        const page = `${path(router)}${over}`;
+        const input = await addAndLeave(user, router, 'hair fall, flubolt 400', page);
+        await waitFor(() => expect(notifyMock.info).toHaveBeenCalled());
+        expect(router.state.location.href).toBe(page);
+        expect(input).toHaveValue('Flubolt 400');
+        expect(notifyMock.success).toHaveBeenCalledWith('1 item added from your note');
+      },
+    );
+
+    it('claims nothing added when the note named medicines alone', async () => {
+      const { user, router } = await openBento();
+      const input = await addAndLeave(user, router, 'flubolt 400');
+      await waitFor(() => expect(notifyMock.info).toHaveBeenCalled());
+      expect(notifyMock.success).not.toHaveBeenCalled();
+      expect(input).toHaveValue('Flubolt 400');
+    });
+
+    it('does the same from the failure’s Retry, on the note as it stands then', async () => {
+      const { user, router } = await openBento();
+      vi.mocked(loadSmartNoteReading).mockRejectedValueOnce(new Error('offline'));
+      const input = await screen.findByTestId('overview-smart-note');
+      await user.type(input, 'flubolt 400{Enter}');
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+      await user.type(input, ', hair fall');
+      await act(() => router.navigate({ href: `${FILE}/visits` }));
+      const [, options] = notifyMock.error.mock.calls[0] as [
+        string,
+        { action: { onClick: () => void } },
+      ];
+      await act(async () => options.action.onClick());
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledWith('1 item added from your note'),
+      );
+      expect(input).toHaveValue('Flubolt 400');
+      expect(path(router)).toBe(`${FILE}/visits`);
+    });
   });
 
   it('opens New prescription with a line for each medicine a smart note names', async () => {

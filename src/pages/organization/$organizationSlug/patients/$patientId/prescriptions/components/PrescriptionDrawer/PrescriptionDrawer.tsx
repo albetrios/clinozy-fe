@@ -9,6 +9,7 @@ import { isolateValues } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { PrescriptionItem, Tone } from '@/shared/api/app/app-schema.ts';
 import { localDateOf } from '@/shared/api/app/app-time.ts';
+import { patientName, type PatientRecord } from '@/shared/api/app/patients-contracts.ts';
 import {
   fetchPrescription,
   prescriptionQueryKeys,
@@ -26,10 +27,7 @@ import {
   type DrawerBadge,
   RecordDrawer,
 } from '@/shared/components/RecordDrawer/index.ts';
-import {
-  resetFormInPlace,
-  useEditingRecord,
-} from '@/shared/hooks/useEditingRecord/index.ts';
+import { useEditingRecord } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
@@ -59,9 +57,11 @@ import {
   type RxPadState,
 } from './rx-medicines-field.tsx';
 import { RxNotesFields, RxPrescriptionFields } from './rx-steps.tsx';
+import { type RxAllergyGuard, useRxAllergyGuard } from './use-rx-allergy-guard.tsx';
 import { type RxComposer, useRxComposer } from './use-rx-composer.tsx';
 import { rxSaveLabelKey, rxVisitMode, useRxDone } from './use-rx-done.tsx';
 import { useRxSave } from './use-rx-save.ts';
+import { useRxStartNotices } from './use-rx-start-notices.ts';
 
 const K = RX_KEYS;
 
@@ -175,6 +175,8 @@ export interface PrescriptionDrawerAccess {
   approves: boolean;
   /** Delete a draft (`patient_prescription:delete`). */
   deletes: boolean;
+  /** Change the patient (`patient:update`) — their allergies, in the Rx check panel (bug 69). */
+  editsPatient: boolean;
   /** Start a medical sale (Medical's create) — of an approved prescription only. */
   sells: boolean;
 }
@@ -183,8 +185,11 @@ export interface PrescriptionDrawerAccess {
 export interface PrescriptionDrawerProps {
   /** The prescription an edit opens; null for a new one. */
   prescription: PrescriptionRecord | null;
-  /** The patient: their name and number head the drawer. */
-  patient: { id: string; name: string; seq: number };
+  /**
+   * The patient as the file reads them: their name and number head the drawer, their allergies are
+   * the composer's guard (feat-prescription-composer D8) — none when the member may not see them.
+   */
+  patient: PatientRecord;
   /** The patient's prescriptions, newest first — "Repeat last Rx #500". */
   history: readonly PrescriptionRecord[];
   catalog: RxCatalog | undefined;
@@ -196,11 +201,12 @@ export interface PrescriptionDrawerProps {
   today: string;
   /** A smart note's medicines (AMBER A-F5): a new prescription starts with a line each. */
   medicines?: readonly string[];
-  /**
-   * The patient's allergies (the file's read; feat-prescription-composer D8): the band, the
-   * sidekick and the save's confirm. Null when the member may not see them — no guard.
-   */
-  allergies?: readonly string[] | null;
+  /** A kit the visit could not save in one tap (bug 69): a new prescription starts with its lines. */
+  kitItems?: readonly PrescriptionItem[];
+  /** The kit handed over is gone, or not the member's: the drawer says so and starts without it. */
+  isKitMissing?: boolean;
+  /** The store's medicines could not be read: no composition to check against the allergies. */
+  isStoreUnread?: boolean;
   /**
    * Written in the visit flow (`?visit=open`, the flow's "Write prescription"; L-64):
    * a new Rx is tied to the open visit's booking — Today's pharmacy lane — an
@@ -214,18 +220,18 @@ export interface PrescriptionDrawerProps {
 }
 
 /**
- * The Quick fill chips (H:4810): Print (an edit — kept on an approved one), Repeat last Rx
- * (new), and the member's own kits, each copying its lines into the form.
+ * The Quick fill chips (H:4810): Print (an approved one, bug 70), Repeat last Rx
+ * (new), and the member's own kits — each adds what the form does not hold yet (`RxComposer.fill`).
  */
 function quickFillItems({
-  form,
+  fill,
   prescription,
   last,
   kits,
   print,
   t,
 }: {
-  form: UseFormReturn<RxFormValues>;
+  fill: RxComposer['fill'];
   prescription: PrescriptionRecord | null;
   last: PrescriptionRecord | undefined;
   kits: readonly PrescriptionKit[];
@@ -234,14 +240,8 @@ function quickFillItems({
 }): QuickFillItem[] {
   const linesOf = (lines: readonly PrescriptionItem[]) =>
     lines.map((item) => rxRepeatedLineOf(item));
-  const fill = (values: Partial<RxFormValues>) =>
-    resetFormInPlace(
-      form,
-      { ...form.getValues(), ...values },
-      { keepDefaultValues: true, keepErrors: true },
-    );
   const items: QuickFillItem[] = [];
-  if (prescription) {
+  if (prescription?.status === 'approved') {
     items.push({
       id: 'print',
       label: t(K.quickFill.print),
@@ -249,12 +249,12 @@ function quickFillItems({
       keepWhenReadOnly: true,
       onSelect: print,
     });
-  } else if (last) {
+  } else if (!prescription && last) {
     items.push({
       id: 'repeat',
       label: t(K.quickFill.repeat, { number: displayId.prescription(last.seq) }),
       tone: 'sky',
-      onSelect: () => fill({ items: linesOf(last.items), advice: last.advice ?? '' }),
+      onSelect: () => fill({ lines: linesOf(last.items), advice: last.advice }),
     });
   }
   kits.forEach((kit, index) => {
@@ -262,7 +262,7 @@ function quickFillItems({
       id: `kit-${kit.id}`,
       label: kit.name,
       tone: RX_KIT_TONES[index % RX_KIT_TONES.length],
-      onSelect: () => fill({ items: linesOf(kit.items) }),
+      onSelect: () => fill({ lines: linesOf(kit.items) }),
     });
   });
   return items;
@@ -338,6 +338,7 @@ function useRxDrawerSave({
   patientId,
   visit,
   approves,
+  holdBack,
   onStep,
   onClose,
 }: {
@@ -347,6 +348,7 @@ function useRxDrawerSave({
   patientId: string;
   visit: PrescriptionDrawerProps['visit'];
   approves: boolean;
+  holdBack: RxAllergyGuard['holdBack'];
   onStep: (step: string) => void;
   onClose: () => void;
 }) {
@@ -359,6 +361,7 @@ function useRxDrawerSave({
     patientId,
     appointmentId,
     approves,
+    holdBack,
     onStep,
     onStale: record ? () => void reload() : undefined,
     onDone: useRxDone({
@@ -386,7 +389,7 @@ function useRxDrawerSave({
  * `patient-file.md:105–121, 349–358`): 1040px, "New prescription" / "Edit
  * prescription" + "#500", "Dharti Galani · #3508", the medicine count (sage),
  * the status (Draft · Approved) and the doctor; Quick fill "Print prescription"
- * (edit) · "Repeat last Rx #500" (new) · the member's kits; three steps. An
+ * (approved) · "Repeat last Rx #500" (new) · the member's kits; three steps. An
  * approver's save is "Save & approve" (Q19), anyone else's writes a draft — no
  * medicine: "Add a medicine" — and "Save & sell" approves and hands the
  * prescription to a new medical sale (`?prescription=`, PRD Flow 2: a sale fills
@@ -401,8 +404,10 @@ export function PrescriptionDrawer({
   defaultDoctorId,
   access,
   today,
-  medicines: smartNoteMedicines = [],
-  allergies = null,
+  medicines,
+  kitItems,
+  isKitMissing,
+  isStoreUnread,
   visit,
   onClose,
 }: PrescriptionDrawerProps) {
@@ -412,10 +417,12 @@ export function PrescriptionDrawer({
       prescription,
       today,
       doctorId: defaultDoctorId,
-      medicines: smartNoteMedicines,
+      medicines,
+      kitItems,
       catalog: catalog?.medicines ?? [],
     }),
   });
+  useRxStartNotices({ prescription, medicines, kitItems, isKitMissing });
   const { record, reload } = useEditingRecord({
     record: prescription,
     form,
@@ -428,6 +435,16 @@ export function PrescriptionDrawer({
   const [deleting, setDeleting] = useState(false);
   const mode = rxDrawerMode(record, access);
   const header = useRxHeader(values, mode.status);
+  const guard = useRxAllergyGuard({
+    form,
+    items: values.items,
+    patient,
+    catalog,
+    isStoreUnread,
+    writable: mode.writable,
+    editsAllergies: access.editsPatient,
+    openMedicines: () => setStep('medicines'),
+  });
   const { saveState, save, saveLabel, print } = useRxDrawerSave({
     form,
     record,
@@ -435,6 +452,7 @@ export function PrescriptionDrawer({
     patientId: patient.id,
     visit,
     approves: access.approves,
+    holdBack: guard.holdBack,
     onStep: setStep,
     onClose,
   });
@@ -443,12 +461,11 @@ export function PrescriptionDrawer({
     items: values.items,
     record,
     history,
-    catalog,
-    allergies,
+    guard,
+    isWriting: saveState === 'saving',
     writable: mode.writable,
+    editsAllergies: access.editsPatient,
     focusLine: record === null && step === 'medicines',
-    openMedicines: () => setStep('medicines'),
-    save: (sell) => void save(sell),
   });
   const steps = useRxSteps({
     form,
@@ -461,7 +478,7 @@ export function PrescriptionDrawer({
     composer: {
       pad: composer.pad,
       padRefs: composer.padRefs,
-      allergies,
+      allergies: composer.allergies,
       quickLineRef: composer.quickLineRef,
       focusesLine: composer.focusesLine,
       rowFooter: composer.rowFooter,
@@ -477,12 +494,15 @@ export function PrescriptionDrawer({
         tag={record ? displayId.prescription(record.seq) : undefined}
         sub={t(
           K.sub,
-          isolateValues({ name: patient.name, id: displayId.patient(patient.seq) }),
+          isolateValues({
+            name: patientName(patient),
+            id: displayId.patient(patient.seq),
+          }),
         )}
         badges={header.badges}
         band={composer.band}
         quickFill={quickFillItems({
-          form,
+          fill: composer.fill,
           prescription: record,
           last: history[0],
           kits,
@@ -503,12 +523,12 @@ export function PrescriptionDrawer({
         readOnly={!mode.writable}
         readOnlyReason={mode.readOnlyReason}
         saveLabel={saveLabel}
-        onSave={() => composer.save(false)}
-        saveState={saveState}
+        onSave={() => void save(false)}
+        saveState={guard.isChecking ? 'saving' : saveState}
         saveAndAddLabel={mode.sellable ? t(K.save.sell) : undefined}
-        onSaveAndAdd={mode.sellable ? () => composer.save(true) : undefined}
+        onSaveAndAdd={mode.sellable ? () => void save(true) : undefined}
         onDelete={mode.deletable ? () => setDeleting(true) : undefined}
-        dirty={isDirty}
+        dirty={isDirty || composer.hasUnsavedAllergy}
         testId={RX_TEST_IDS.drawer}
       >
         {mode.draft ? null : (

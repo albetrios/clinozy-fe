@@ -26,6 +26,7 @@ import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { isReadRefused, useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import {
   usePatientPhoto,
@@ -332,17 +333,20 @@ export function PatientPhotoDetailsPage() {
   const { t } = useTranslation(PATIENT_PHOTOS_NS);
   const { organizationSlug = '', imageId = '' } = useParams({ strict: false });
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { patientId } = usePatientFileContext();
   const read = usePatientPhoto(patientId, imageId);
   const visits = usePhotoVisits();
   // The drawer opens once access has answered — never read-only for a moment first.
   const { resolved } = usePhotoAccess();
-  const close = () =>
+  const close = () => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationPatientSection(organizationSlug, patientId, 'images'),
       search: true,
       replace: true,
     });
+  };
   useMissingPhoto(imageId, read.error, close);
   const photo = useKeptRecord(imageId, read.data, isReadRefused(read.error));
   if (!resolved) return null;

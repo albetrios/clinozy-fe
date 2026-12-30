@@ -7,6 +7,7 @@ import {
   UPLOAD_TRAY_KEYS,
   UPLOAD_TRAY_NS,
 } from '@/shared/components/UploadTray/upload-tray.constants.ts';
+import { type UploadFailure, uploadFailureOf } from '@/shared/errors/upload-failure.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { guardUnsentWork } from '@/shared/tenancy/guard-unsent-work.ts';
@@ -37,6 +38,8 @@ export interface UploadRow {
   status: UploadRowStatus;
   /** The step that failed, so the row can name it and Retry resumes there. */
   failedStep: UploadStep | null;
+  /** Why it stopped, and whether Retry can help; null while it has not. */
+  failure: UploadFailure | null;
 }
 
 /** How a batch — the files handed over together — stands once none of them is moving. */
@@ -45,7 +48,7 @@ export interface UploadBatchOutcome {
   total: number;
   /** Files uploaded and attached. */
   uploaded: number;
-  /** Files that stopped and wait in the tray for Retry. */
+  /** Files that stopped and wait in the tray for Retry or Remove. */
   failed: number;
   /** Failed files the user removed from the tray. */
   removed: number;
@@ -89,7 +92,10 @@ interface UploadQueueState {
     target: UploadTarget,
     organizationId: string | undefined,
   ) => void;
-  /** Run a failed row again from the step that failed; anything else is ignored. */
+  /**
+   * Run a failed row again from the step that failed; anything else — a refused file too, which
+   * would only be refused again — is ignored.
+   */
   retry: (id: string) => void;
   /** Drop a failed row the user has given up on; a moving row cannot be dropped. */
   dismiss: (id: string) => void;
@@ -223,7 +229,7 @@ function scheduleLeave(id: string): void {
 
 /** The upload step: storage write plus confirm. Resolves to the key, or `null` once failed. */
 async function storeBytes(id: string, job: UploadJob): Promise<string | null> {
-  patchRow(id, { status: 'uploading', progress: 0, failedStep: null });
+  patchRow(id, { status: 'uploading', progress: 0, failedStep: null, failure: null });
   try {
     const { key } = await uploadFile({
       file: job.file,
@@ -235,8 +241,9 @@ async function storeBytes(id: string, job: UploadJob): Promise<string | null> {
     job.key = key;
     job.batch.keys[job.place] = key;
     return key;
-  } catch {
-    settle(id, job, { status: 'failed', failedStep: 'upload' });
+  } catch (error) {
+    const failure = uploadFailureOf(error);
+    settle(id, job, { status: 'failed', failedStep: 'upload', failure });
     return null;
   }
 }
@@ -255,12 +262,13 @@ async function runRow(id: string): Promise<void> {
   const key = job.key ?? (await storeBytes(id, job));
   // Failed (and said so), or cleared while the bytes moved — nothing to hand over.
   if (key === null || jobs.get(id) !== job) return;
-  patchRow(id, { status: 'attaching', progress: 99, failedStep: null });
+  patchRow(id, { status: 'attaching', progress: 99, failedStep: null, failure: null });
   try {
     const pickedOrder = job.batch.keys.filter((confirmed) => confirmed !== null);
     await job.batch.target.onUploaded(key, job.file, pickedOrder);
-  } catch {
-    settle(id, job, { status: 'failed', failedStep: 'attach' });
+  } catch (error) {
+    const failure = uploadFailureOf(error);
+    settle(id, job, { status: 'failed', failedStep: 'attach', failure });
     return;
   }
   settle(id, job, { status: 'done', progress: 100 });
@@ -312,6 +320,7 @@ export const useUploadQueueStore = create<UploadQueueState>((set, get) => ({
         progress: 0,
         status: 'queued',
         failedStep: null,
+        failure: null,
       };
     });
     set((state) => ({ rows: [...state.rows, ...added] }));
@@ -321,13 +330,14 @@ export const useUploadQueueStore = create<UploadQueueState>((set, get) => ({
     const row = get().rows.find((candidate) => candidate.id === id);
     const job = jobs.get(id);
     // A retry while the row is already queued or moving is the same press twice: ignore it.
-    if (row?.status !== 'failed' || !job) return;
+    if (row?.status !== 'failed' || !row.failure?.canRetry || !job) return;
     job.batch.failed -= 1;
     job.batch.pending += 1;
     patchRow(id, {
       status: 'queued',
       progress: job.key === null ? 0 : 99,
       failedStep: null,
+      failure: null,
     });
     pump();
   },
@@ -399,7 +409,7 @@ export function uploadQueueSummary(state: Pick<UploadQueueState, 'rows' | 'depar
 }
 
 // A file that is not stored and attached yet lives only in this tab — a failed one behind its
-// Retry too — so an automatic update waits until every row is done or given up.
+// Retry or its reason too — so an automatic update waits until every row is done or given up.
 let release: (() => void) | null = null;
 useUploadQueueStore.subscribe(({ rows }) => {
   if (rows.some((row) => row.status !== 'done')) release ??= holdUnfinishedWork();

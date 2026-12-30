@@ -17,6 +17,7 @@ import {
   organizationSupplierEdit,
 } from '@/lib/routes/medical-builders.ts';
 import { referrerHref, safeReferrer } from '@/shared/app/app-referrer.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 
 import type { MedicalCreateSearch } from '../../../medical.dialog-search.ts';
 import { validateMedicalSearch } from '../../../medical.search.ts';
@@ -36,18 +37,21 @@ const listSearch = (current: Record<string, unknown>) => validateMedicalSearch(c
  */
 export function useMedicalNav() {
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { organizationSlug = '' } = useParams({ strict: false });
 
   return useMemo(() => {
     const slug = organizationSlug;
     /** Back to a tab's list, keeping its search, filters and sort. */
-    const close = (tab: MedicalTab) =>
+    const close = (tab: MedicalTab) => {
+      if (!isStillAt()) return;
       void navigate({
         ...organizationMedicalTab(slug, tab),
         search: listSearch,
         hash: true,
         replace: true,
       });
+    };
     return {
       organizationSlug: slug,
       close,
@@ -62,7 +66,7 @@ export function useMedicalNav() {
           close(tab);
           return;
         }
-        void navigate({ href: referrerHref(slug, room), replace: true });
+        if (isStillAt()) void navigate({ href: referrerHref(slug, room), replace: true });
       },
       /** Another tab, fresh. */
       tab: (tab: MedicalTab) => void navigate(organizationMedicalTab(slug, tab)),
@@ -104,5 +108,5 @@ export function useMedicalNav() {
       mrVisit: (id: string) =>
         void navigate({ ...organizationMrVisitCreate(slug, id), search: listSearch }),
     };
-  }, [navigate, organizationSlug]);
+  }, [isStillAt, navigate, organizationSlug]);
 }

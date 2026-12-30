@@ -328,7 +328,7 @@ const loadPatientFile = localizedRoute(
 type PatientFileModule = Awaited<ReturnType<typeof loadPatientFile>>;
 type PatientFileRoutes = Omit<
   PatientFileModule,
-  'PATIENT_FILE_SECTION_PAGES' | 'PATIENT_FILE_DIALOG_PAGES'
+  'PATIENT_FILE_SECTION_CODE' | 'PATIENT_FILE_SECTION_PAGES' | 'PATIENT_FILE_DIALOG_PAGES'
 >;
 const patientFileComponent = (name: keyof PatientFileRoutes) =>
   lazyRouteComponent(async () => {
@@ -1048,11 +1048,18 @@ function patientFileDrawerRoute<const Path extends string, Search>(
   });
 }
 
-const organizationPatientEditRoute = patientFileDrawerRoute(
-  'edit',
-  'PatientFileEdit',
-  dialogSearch<PatientFileDialogSearch>(),
-);
+const organizationPatientEditRoute = createRoute({
+  getParentRoute: () => organizationPatientFileRoute,
+  path: 'edit',
+  validateSearch: dialogSearch<PatientFileDialogSearch>(),
+  staticData: DIALOG_STATIC_DATA,
+  // Opened from the Patients list (`from=patients`), it goes back to stand over it (bug 68).
+  beforeLoad: async ({ location, preload }) => {
+    if (!preload) (await loadDialogRoutes()).handOverToReferrer(location);
+  },
+  component: patientFileComponent('PatientFileEdit'),
+  errorComponent: RouteErrorBoundary,
+});
 const organizationCheckInCreateRoute = patientFileDrawerRoute(
   'check-ins/create',
   'PatientCheckInCreate',

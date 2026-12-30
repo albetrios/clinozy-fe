@@ -11,6 +11,7 @@ import {
   type StockCreateTab,
   type StockTab,
 } from '@/lib/routes/stock-builders.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 
 import type { StockCreateSearch } from '../../../stock.dialog-search.ts';
 import { validateStockSearch } from '../../../stock.search.ts';
@@ -26,6 +27,7 @@ const listSearch = (current: Record<string, unknown>) => validateStockSearch(cur
  */
 export function useStockNav() {
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { organizationSlug = '' } = useParams({ strict: false });
 
   return useMemo(() => {
@@ -33,13 +35,15 @@ export function useStockNav() {
     return {
       organizationSlug: slug,
       /** Back to a tab's list, keeping its search, filters and sort. */
-      close: (tab: StockTab) =>
+      close: (tab: StockTab) => {
+        if (!isStillAt()) return;
         void navigate({
           ...organizationStockTab(slug, tab),
           search: listSearch,
           hash: true,
           replace: true,
-        }),
+        });
+      },
       /** A create drawer over its own tab, with its prefill. */
       create: (tab: StockCreateTab, search: StockCreateSearch = {}) =>
         void navigate({ ...organizationStockCreate(slug, tab), search }),
@@ -57,5 +61,5 @@ export function useStockNav() {
           search: listSearch,
         }),
     };
-  }, [navigate, organizationSlug]);
+  }, [isStillAt, navigate, organizationSlug]);
 }

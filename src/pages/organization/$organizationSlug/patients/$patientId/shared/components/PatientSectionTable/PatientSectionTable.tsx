@@ -41,6 +41,8 @@ export interface PatientSectionTableProps<TRow extends { id: string }> {
   loading: boolean;
   /** The read failed with nothing to show: the reason stands in the empty state's place. */
   failure: LoadFailure | null;
+  /** The empty state's words, where the section's own do not hold ("No invoices at your branch"). */
+  emptyTitle?: string;
   /** The footer's count ("3 appointments", "2 invoices · ₹1,500 due"). */
   countLabel?: string;
   /** The row showing every column (H:4746–4760: 760 · 1100 · 1330 · 1120). */
@@ -74,6 +76,7 @@ export function PatientSectionTable<TRow extends { id: string }>({
   table,
   loading,
   failure,
+  emptyTitle,
   countLabel,
   minWidth,
   onRowClick,
@@ -130,7 +133,7 @@ export function PatientSectionTable<TRow extends { id: string }>({
               onClearFilters={() => undefined}
               tone={PATIENT_FILE_SECTION_TONES[section]}
               icon={<Icon />}
-              title={t(K[section].empty)}
+              title={emptyTitle ?? t(K[section].empty)}
               description=""
               label={t(PATIENT_FILE_KEYS.sections[section])}
             />

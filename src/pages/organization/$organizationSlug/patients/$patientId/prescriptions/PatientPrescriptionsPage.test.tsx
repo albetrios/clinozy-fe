@@ -47,6 +47,13 @@ vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
   readViewportTier: () => viewport.tier,
 }));
 
+vi.mock('@/shared/api/app/patient-file-api.ts', async (importOriginal) => {
+  const { patientFile: file } = await import('@/tests/utils/patient-doubles.ts');
+  return {
+    ...(await importOriginal<object>()),
+    fetchPatientFile: vi.fn(async () => file()),
+  };
+});
 vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import('./__tests__/integration/prescription-doubles.ts')).rxServerApi,
@@ -147,13 +154,13 @@ describe('PatientPrescriptionsPage', () => {
     expect(await screen.findByTestId('rx-drawer')).toBeInTheDocument();
   });
 
-  it('prints a row’s sheet and copies it as today’s draft', async () => {
+  it('prints an approved row’s sheet — a draft offers no Print (bug 70) — and copies one as today’s draft', async () => {
     const user = userEvent.setup();
     renderPrescriptions(url(''));
     await rows();
-    const [print] = screen.getAllByTestId(action('print'));
-    if (!print) throw new Error('no print');
-    await user.click(print);
+    const prints = screen.getAllByTestId(action('print'));
+    expect(prints).toHaveLength(1);
+    await user.click(prints[0] as HTMLElement);
     await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
     expect(rxServerApi.fetchRxSheetClinic).toHaveBeenCalled();
 
@@ -253,6 +260,41 @@ describe('PatientPrescriptionsPage', () => {
     expect(printMock).toHaveBeenCalledTimes(1);
     await user.click(within(preview).getByTestId('rx-print-preview-close'));
     await waitFor(() => expect(router.state.location.pathname).toBe(url('')));
+  });
+
+  it('previews a draft with DRAFT on its sheet and no Print (bug 70)', async () => {
+    const { baseElement } = renderPrescriptions(url(`/${TEST_PRESCRIPTION_ID}`));
+    const preview = await screen.findByTestId('rx-print-preview');
+    expect(
+      within(preview).getByText(`Print preview · Prescription ${lri('#500')} · Draft`),
+    ).toBeVisible();
+    // The browser's own Print and any PDF take the page as it stands: the sheet says it.
+    const sheet = await within(preview).findByTestId('prescription-print');
+    expect(within(sheet).getByTestId('prescription-print-draft')).toHaveTextContent(
+      'DRAFT',
+    );
+    expect(sheet).toHaveTextContent('Flubolt 400');
+    expect(
+      within(preview).queryByTestId('rx-print-preview-print'),
+    ).not.toBeInTheDocument();
+    expect(await axeForDialog(baseElement)).toHaveNoViolations();
+  });
+
+  it('still says Draft after a colleague approved it: no Print there, the approved sheet in the preview (bug 70)', async () => {
+    const user = userEvent.setup();
+    renderPrescriptions(url(''));
+    const [draft] = await rows();
+    if (!draft) throw new Error('no row');
+    // Approved elsewhere since the list was read.
+    rxWorld.prescriptions = [prescriptionRecord({ status: 'approved' }), APPROVED];
+    expect(within(draft).getAllByText('Draft').length).toBeGreaterThan(0);
+    expect(within(draft).queryByTestId(action('print'))).not.toBeInTheDocument();
+    await user.click(within(draft).getByTestId(action('preview')));
+    const preview = await screen.findByTestId('rx-print-preview');
+    const sheet = await within(preview).findByTestId('prescription-print');
+    expect(sheet).not.toHaveTextContent('DRAFT');
+    await user.click(within(preview).getByTestId('rx-print-preview-print'));
+    expect(printMock).toHaveBeenCalledTimes(1);
   });
 
   it('says in the preview that the clinic on the sheet could not be read (bug 83)', async () => {

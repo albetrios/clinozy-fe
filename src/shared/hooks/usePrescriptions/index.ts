@@ -8,6 +8,7 @@ export {
   type RxCatalogRead,
   useCreatePrescription,
   useDeletePrescription,
+  useLoadRxMedicines,
   useLoadRxSheetClinic,
   usePatientPrescriptions,
   usePrescriptionAccess,

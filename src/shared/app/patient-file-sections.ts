@@ -76,6 +76,34 @@ export function viewablePatientFileSections(access: {
   });
 }
 
+/** The care sections: the ones that ask a read code of their own. */
+const PATIENT_FILE_CARE_SECTIONS = PATIENT_FILE_SECTIONS.filter(
+  (section) => section in SECTION_READ_CODES,
+);
+
+/**
+ * Whether the member reads every care section. For one who does not, clinozy-be leaves out what
+ * they may not read without saying so: an empty list is then not "none yet" (bug 71).
+ */
+export function readsWholeCare(viewable: readonly PatientFileSectionSlug[]): boolean {
+  return PATIENT_FILE_CARE_SECTIONS.every((section) => viewable.includes(section));
+}
+
+/**
+ * Whether the file's side panel is the short one — who the patient is, nothing else (Q-F1, A-F14):
+ * for a member who reads the billing sections and none of the care ones (each care section asks
+ * its own read code), an Accountant. So too while the member's sections are not known.
+ */
+export function hasShortPatientPanel(
+  viewable: readonly PatientFileSectionSlug[],
+): boolean {
+  if (viewable.length === 0) return true;
+  const readsCare = PATIENT_FILE_CARE_SECTIONS.some((section) =>
+    viewable.includes(section),
+  );
+  return viewable.some(isBillingSection) && !readsCare;
+}
+
 /** A gate on the file's records: writing a prescription or a treatment, the Private album. */
 export type PatientFileGate = 'prescriptions' | 'treatments' | 'privateAlbum';
 

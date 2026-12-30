@@ -15,6 +15,7 @@ import {
   usePersonAppointments,
 } from '@/shared/hooks/useAppointments/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
+import { useOwnBranchesOnly } from '@/shared/hooks/useOwnBranchesOnly/index.ts';
 import { usePatientPackages } from '@/shared/hooks/usePatientPackages/index.ts';
 import { usePatientPrescriptions } from '@/shared/hooks/usePrescriptions/index.ts';
 import { usePatientTreatments } from '@/shared/hooks/useTreatments/index.ts';
@@ -79,11 +80,24 @@ function NextVisitTile({ visit }: { visit: PatientNextVisit }) {
   );
 }
 
+/** What no booking says: "No visits yet" — or "at your branch", over the reader's branches only. */
+function useNoVisits(
+  visits: Pick<ReturnType<typeof usePersonAppointments>, 'data'>,
+  contactId: string | undefined,
+): { title: string; isPending: boolean } {
+  const { t } = useTranslation(TIMELINE_NS);
+  const { ownBranchesOnly, isPending } = useOwnBranchesOnly(
+    contactId && visits.data?.length === 0 ? { list: 'appointments', contactId } : null,
+  );
+  const K = TIMELINE_KEYS.visits;
+  return { title: t(ownBranchesOnly ? K.emptyAtYourBranch : K.empty), isPending };
+}
+
 /**
  * Visits (H:771, H:4990–4991): "Book", or "Reschedule" the next visit; the
  * next visit's tile (the file's read); the person's last three completed
  * bookings with their status (`GET /app/appointments?contact_id=`) — each
- * opening Visits; "No visits yet".
+ * opening Visits; "No visits yet" — over the reader's branches only, "No visits at your branch".
  */
 export function VisitsBentoCard({
   onOpen,
@@ -95,10 +109,12 @@ export function VisitsBentoCard({
 }) {
   const { t } = useTranslation([TIMELINE_NS, APP_NS]);
   const { patientId, file } = usePatientFileContext();
+  const contactId = file?.patient.contactId;
   // The card shows its own failure (BentoReadState), as every card here.
-  const visits = usePersonAppointments(file?.patient.contactId, { notifyOnError: false });
+  const visits = usePersonAppointments(contactId, { notifyOnError: false });
   const slot = useAppointmentSlotLabel();
   const rows = visits.data ?? [];
+  const none = useNoVisits(visits, contactId);
   const failure = useSectionFailure(visits, {
     hasRows: rows.length > 0,
     listId: `patient-visits:${patientId}`,
@@ -154,11 +170,11 @@ export function VisitsBentoCard({
         </div>
       ) : null}
       <BentoReadState
-        read={{ ...visits, failure }}
+        read={{ ...visits, failure, isPending: visits.isPending || none.isPending }}
         // The next visit is the file's: it says nothing of a past that could not be read.
         empty={rows.length === 0 && (!next || failure !== null)}
         label={title}
-        emptyTitle={t(TIMELINE_KEYS.visits.empty)}
+        emptyTitle={none.title}
         section="visits"
         testId={testId}
         emptyAction={onBook ? { label: t(TIMELINE_KEYS.visits.book), run: onBook } : null}

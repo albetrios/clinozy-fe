@@ -64,6 +64,8 @@
     "days_many": "{{count}} يومًا",
     "days_other": "{{count}} يوم",
     "details": "تفاصيل الوصفة",
+    "draft": "مسودة",
+    "draftNote": "لم يعتمدها الطبيب بعد",
     "date": "التاريخ:",
     "number": "رقم الوصفة:",
     "doctor": "الطبيب:",

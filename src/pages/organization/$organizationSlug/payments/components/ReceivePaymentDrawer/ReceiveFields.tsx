@@ -21,6 +21,7 @@ import {
 import { SkeletonBar } from '@/shared/components/SkeletonRows/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { SplitRowsField, splitsTotal } from '@/shared/forms/SplitRowsField/index.ts';
+import { useOwnBranchesOnly } from '@/shared/hooks/useOwnBranchesOnly/index.ts';
 import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 
 import { PAYMENTS_KEYS, PAYMENTS_NS } from '../../payments.constants.ts';
@@ -83,11 +84,34 @@ function InertChip({ label, testId }: { label: string; testId: string }) {
   );
 }
 
+/** The picked patient owes nothing — "at your branch" where the invoices are theirs only (bug 72). */
+function NothingDueChip({ patientId, testId }: { patientId: string; testId: string }) {
+  const { t } = useTranslation(PAYMENTS_NS);
+  const { ownBranchesOnly, isPending } = useOwnBranchesOnly({
+    list: 'invoices',
+    patientId,
+  });
+  if (isPending) {
+    return (
+      <span aria-busy="true" data-testid={`${testId}-loading`}>
+        <SkeletonBar shimmer className="h-6 w-28 rounded-full" />
+      </span>
+    );
+  }
+  return (
+    <InertChip
+      label={t(ownBranchesOnly ? K.nothingDueAtYourBranch : K.nothingDue)}
+      testId={testId}
+    />
+  );
+}
+
 /**
  * "Against invoice": the open invoices as chips, peach once picked, each typed in its tooltip;
  * the picked one again clears it — an advance.
  */
 function InvoiceChips({
+  patientId,
   invoices,
   picked,
   onPick,
@@ -95,6 +119,7 @@ function InvoiceChips({
   editing,
   testId,
 }: {
+  patientId: string | null;
   invoices: ReceiveInvoices;
   picked: string | null;
   onPick: (invoice: ReceiveInvoiceChoice | null) => void;
@@ -126,7 +151,11 @@ function InvoiceChips({
   }
   const { choices } = invoices;
   if (choices.length === 0) {
-    return <InertChip label={t(editing ? K.advance : K.nothingDue)} testId={testId} />;
+    return editing || !patientId ? (
+      <InertChip label={t(K.advance)} testId={testId} />
+    ) : (
+      <NothingDueChip patientId={patientId} testId={testId} />
+    );
   }
   return (
     <DrawerChips
@@ -244,6 +273,7 @@ export function ReceiveFields({
         }
       >
         <InvoiceChips
+          patientId={values.patientId}
           invoices={invoices}
           picked={values.invoiceId}
           onPick={onInvoice}

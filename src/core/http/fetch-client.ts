@@ -51,6 +51,8 @@ interface PaginationMeta {
 export interface ResponseMeta {
   request_id?: string;
   pagination?: PaginationMeta;
+  /** A branch's records: whether the list is over every branch of the clinic (`isOwnBranchesOnly`). */
+  covers_every_branch?: boolean;
 }
 /** What every apiClient method resolves to: the unwrapped payload + its meta. */
 export interface HttpResponse<T> {

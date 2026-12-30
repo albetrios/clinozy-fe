@@ -304,6 +304,34 @@ describe('the feedback writes', () => {
     });
   });
 
+  it('reads the asked offerings the plan already held — none named by an older server (bug 65)', async () => {
+    const input = {
+      ...FIELDS,
+      appointmentId: null,
+      treatmentId: null,
+      date: '2026-10-10',
+      nextOfferingIds: ['off_a', 'off_b'],
+    };
+    const save = () => createCheckIn({ patientId: PATIENT, input, idempotencyKey: KEY });
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: {
+        ...checkInRow(),
+        next_offering_ids: ['off_a'],
+        held_offering_ids: ['off_b'],
+      },
+      meta: { request_id: 'r' },
+    });
+    await expect(save()).resolves.toMatchObject({
+      nextOfferingIds: ['off_a'],
+      heldOfferingIds: ['off_b'],
+    });
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: checkInRow(),
+      meta: { request_id: 'r' },
+    });
+    expect((await save()).heldOfferingIds).toBeUndefined();
+  });
+
   it('changes a check-in stale-checked, without next offerings', async () => {
     vi.mocked(api.patch).mockResolvedValue({
       data: checkInRow(),

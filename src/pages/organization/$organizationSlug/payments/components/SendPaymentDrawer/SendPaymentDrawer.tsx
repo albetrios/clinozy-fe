@@ -625,7 +625,10 @@ const NO_BILLS: SendBills = { bills: null, failure: null };
  */
 export function SendPaymentDrawer(props: SendPaymentDrawerProps) {
   const { t } = useTranslation(PAYMENTS_NS);
-  const { session, restart, fresh } = useDrawerSession(props.open);
+  const { session, restart, fresh } = useDrawerSession(
+    props.open,
+    props.mode === 'edit' ? props.entry.id : props.bill,
+  );
   const { openBranches, isPending } = useBranches();
   const { preferences } = usePreferences();
   const [today] = useState(() => appToday());

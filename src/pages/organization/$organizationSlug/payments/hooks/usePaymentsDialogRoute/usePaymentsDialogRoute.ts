@@ -16,6 +16,7 @@ import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteLocation } from '@/shared/hooks/useCrossRoomDialog/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -134,6 +135,7 @@ export function usePaymentsDialogRoute(): PaymentsDialogRouteState {
   });
   const { organizationSlug = '', paymentId } = params;
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const { t } = useTranslation(PAYMENTS_NS);
   const access = usePaymentAccess();
   const organizationId = useOrganizationStore((state) => state.organizationId);
@@ -143,6 +145,7 @@ export function usePaymentsDialogRoute(): PaymentsDialogRouteState {
       crossRoom.close();
       return;
     }
+    if (!isStillAt()) return;
     void navigate({
       ...organizationPayments(organizationSlug),
       // The ledger's own params only: the drawer's (`patient`, `bill` …) close with it.
@@ -150,7 +153,7 @@ export function usePaymentsDialogRoute(): PaymentsDialogRouteState {
       hash: true,
       replace: true,
     });
-  }, [crossRoom, navigate, organizationSlug]);
+  }, [crossRoom, isStillAt, navigate, organizationSlug]);
 
   const entry = useDialogRouteRecord({
     id: paymentId,
@@ -179,11 +182,12 @@ export function usePaymentsDialogRoute(): PaymentsDialogRouteState {
     : '';
   const close = useCallback(() => {
     if (from && !crossRoom) {
+      if (!isStillAt()) return;
       void navigate({ href: referrerHref(organizationSlug, from) });
       return;
     }
     backToLedger();
-  }, [crossRoom, from, navigate, organizationSlug, backToLedger]);
+  }, [crossRoom, from, isStillAt, navigate, organizationSlug, backToLedger]);
 
   if (paymentId !== undefined) {
     if (!entry.isOpen || lockedEntry) return { dialog: { kind: 'none' }, close };

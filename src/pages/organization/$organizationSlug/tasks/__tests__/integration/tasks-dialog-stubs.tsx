@@ -2,8 +2,8 @@
  * Stand-ins for the drawers the Tasks page mounts over its list — the task
  * drawer and New task — so the list's suites (`TasksPage.test.tsx`,
  * `tasks-room.test.tsx`) test the list, the toolbar and the rules on their
- * own; the drawers have their own suites. New task's stand-in saves one task
- * by hand. The dialog-route reader's stand-in is `useTasksDialogRouteStub`
+ * own; the drawers have their own suites. New task's stand-in takes a
+ * title and saves one task by hand. The dialog-route reader's stand-in is `useTasksDialogRouteStub`
  * (`tasks-test-router.tsx`).
  */
 import type { TaskRecord } from '@/shared/api/app/tasks-contracts.ts';
@@ -18,6 +18,7 @@ export function NewTaskDrawerStub({
 }) {
   return (
     <div data-testid="new-task-drawer">
+      <input aria-label="Title" />
       <button
         type="button"
         onClick={() =>

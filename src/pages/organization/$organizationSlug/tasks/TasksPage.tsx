@@ -335,6 +335,8 @@ export function TasksPage() {
       />
       {dialog.kind === 'create' ? (
         <NewTaskDrawer
+          // Another person's task starts empty.
+          key={`${dialog.prefill.lead ?? ''}:${dialog.prefill.contact ?? ''}`}
           prefill={dialog.prefill}
           onClose={close}
           onCreated={newTask.onCreated}

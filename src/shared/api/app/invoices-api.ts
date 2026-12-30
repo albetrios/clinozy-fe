@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
-import { pageOf } from '@/core/http/pagination.ts';
+import { isOwnBranchesOnly, pageOf } from '@/core/http/pagination.ts';
 import { queryClient, readNow } from '@/core/http/queryClient.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -138,6 +138,7 @@ export async function listInvoices(
     rows: recordsOf(response.data),
     ...pageOf(response.meta?.pagination),
     totals: totalsOf(response.meta),
+    ownBranchesOnly: isOwnBranchesOnly(response.meta),
   };
 }
 
@@ -172,7 +173,8 @@ export function listOpenInvoices(patientId: string): Promise<InvoiceRecord[]> {
 /**
  * What a person owes and has paid over all their invoices (`meta.due_total`, `meta.paid_total`,
  * D81) and how many there are (`estimated_total` — the patient file's "2 invoices · ₹4,800 due")
- * — one read of one row; nothing when the answer leaves the totals out.
+ * — one read of one row, and whether it is over the reader's branches only; nothing when the
+ * answer leaves the totals out.
  */
 export async function fetchInvoiceTotals(
   params: Pick<InvoiceListParams, 'patientId' | 'contactId'>,
@@ -181,8 +183,13 @@ export async function fetchInvoiceTotals(
     query: { ...invoiceFilterQuery(params), limit: 1 },
   });
   const totals = totalsOf(response.meta);
+  if (!totals) return null;
   const count = pageOf(response.meta?.pagination).total;
-  return totals && count !== null ? { ...totals, count } : totals;
+  return {
+    ...totals,
+    ...(count === null ? {} : { count }),
+    ...(isOwnBranchesOnly(response.meta) ? { ownBranchesOnly: true } : {}),
+  };
 }
 
 // ── One invoice ──

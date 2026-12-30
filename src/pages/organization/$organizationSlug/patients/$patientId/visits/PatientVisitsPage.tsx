@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { APPOINTMENT_STATUS_TONES } from '@/shared/app/app-tones.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
 import { usePersonAppointments } from '@/shared/hooks/useAppointments/index.ts';
+import { useOwnBranchesOnly } from '@/shared/hooks/useOwnBranchesOnly/index.ts';
 
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
 import {
@@ -37,6 +38,11 @@ export function PatientVisitsPage() {
     notifyOnError: false,
   });
   const rows = visits.data ?? [];
+  const branches = useOwnBranchesOnly(
+    visits.isSuccess && rows.length === 0
+      ? { list: 'appointments', contactId: file?.patient.contactId ?? '' }
+      : null,
+  );
   const failure = useSectionFailure(visits, {
     hasRows: rows.length > 0,
     listId: `patient-visits:${patientId}`,
@@ -58,8 +64,13 @@ export function PatientVisitsPage() {
       <PatientSectionTable
         section="visits"
         table={table}
-        loading={visits.isPending}
+        loading={visits.isPending || branches.isPending}
         failure={failure}
+        emptyTitle={
+          branches.ownBranchesOnly
+            ? t(PATIENT_TABLE_KEYS.visits.emptyAtYourBranch)
+            : undefined
+        }
         countLabel={
           rows.length > 0
             ? t(PATIENT_TABLE_KEYS.visits.count, { count: rows.length })

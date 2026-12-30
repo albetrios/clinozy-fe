@@ -5,6 +5,7 @@ import { organizationPatients } from '@/lib/routes/patients-builders.ts';
 import type { PatientDrawerPrefill } from '@/shared/components/PatientDrawer/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 
 import { validatePatientCreateSearch } from '../../patients.dialog-search.ts';
 import { validatePatientsSearch } from '../../patients.search.ts';
@@ -35,16 +36,18 @@ export function usePatientsDialogRoute(): PatientsDialogRouteState {
   const pathname = useLocation({ select: (location) => location.pathname });
   const search: Record<string, unknown> = useSearch({ strict: false });
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const access = useAppAccess();
 
   const close = useCallback(() => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationPatients(organizationSlug),
       search: (current: Record<string, unknown>) => validatePatientsSearch(current),
       hash: true,
       replace: true,
     });
-  }, [navigate, organizationSlug]);
+  }, [isStillAt, navigate, organizationSlug]);
 
   const isCreate = CREATE_PATH.test(pathname);
   const refused = useCreateRefusal({

@@ -13,6 +13,7 @@ import {
 } from '@/shared/components/ui/popover.tsx';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group.tsx';
 import { useHoldUnfinishedWork } from '@/shared/hooks/useHoldUnfinishedWork/index.ts';
+import { isFormLeft } from '@/shared/hooks/useIsStillAt/index.ts';
 import { useSaveAttempt } from '@/shared/hooks/useSaveAttempt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -283,8 +284,12 @@ function UseBody({
       if (!said) notify.error(refusal(error));
       return;
     }
-    done();
-    onClose();
+    // Closed meanwhile, another item's popover may be open.
+    done({
+      run: () => {
+        if (!isFormLeft()) onClose();
+      },
+    });
     // "… used · 2 tube left": what is left is the server's (`quantity_after`).
     undo(
       t(K.used, {

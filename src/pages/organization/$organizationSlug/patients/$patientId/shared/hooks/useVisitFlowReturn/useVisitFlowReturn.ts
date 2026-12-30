@@ -10,6 +10,7 @@ import {
 } from '@/shared/api/app/visits-contracts.ts';
 import { APP_SECTION_ROUTES } from '@/shared/app/app-home.ts';
 import { VISIT_REFERRER } from '@/shared/app/app-referrer.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 import { isReadRefused, useKeptRecord } from '@/shared/hooks/useKeptRecord/index.ts';
 import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
 import { useTodayMoves } from '@/shared/hooks/useTodayFloor/index.ts';
@@ -102,6 +103,7 @@ export function useVisitFlowReturn(): VisitFlowReturn {
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId } = usePatientFileContext();
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
   const inFlow = search.visit === 'open';
   const fromToday = search.from === VISIT_REFERRER;
   const open = useOpenVisit(inFlow ? patientId : '');
@@ -115,14 +117,16 @@ export function useVisitFlowReturn(): VisitFlowReturn {
   const advanceAfter = useAdvanceAfter(patientId, visit);
 
   const backToFlow = useCallback(() => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationPatientSection(organizationSlug, patientId, 'timeline'),
       search: visitFlowSearch(fromToday ? VISIT_REFERRER : undefined),
       replace: true,
     });
-  }, [navigate, organizationSlug, patientId, fromToday]);
+  }, [isStillAt, navigate, organizationSlug, patientId, fromToday]);
 
   const leaveFlow = useCallback(() => {
+    if (!isStillAt()) return;
     if (fromToday) {
       void navigate({ to: APP_SECTION_ROUTES.today, params: { organizationSlug } });
       return;
@@ -132,7 +136,7 @@ export function useVisitFlowReturn(): VisitFlowReturn {
       search: {},
       replace: true,
     });
-  }, [navigate, organizationSlug, patientId, fromToday]);
+  }, [isStillAt, navigate, organizationSlug, patientId, fromToday]);
 
   return {
     inFlow,

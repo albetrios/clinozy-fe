@@ -39,6 +39,8 @@ export const TIMELINE_KEYS = {
     /** The placeholder's example in the UI language — one the note reads (L-64). */
     smartExample: 'timeline.clinical.smartExample',
     add: 'timeline.clinical.add',
+    /** Read after the person left: its medicines are back in the note. */
+    medicinesKept: 'timeline.clinical.medicinesKept',
     /** "Nothing added yet" — an empty list's panel (the chip cards' own words). */
     empty: 'clinical.empty',
     /** "3 items added from your note" (plural). */
@@ -49,10 +51,13 @@ export const TIMELINE_KEYS = {
     book: 'rail.book',
     reschedule: 'rail.reschedule',
     empty: 'timeline.visits.empty',
+    emptyAtYourBranch: 'timeline.visits.emptyAtYourBranch',
   },
   photos: {
     upload: 'timeline.photos.upload',
     empty: 'timeline.photos.empty',
+    /** The Private album is not theirs to see. */
+    emptyPartly: 'timeline.photos.emptyPartly',
     /** "Add photos" — the card's first tile. */
     add: 'timeline.photos.add',
     /** The empty card's drop zone: "Drop photos here or click to upload" over its line. */
@@ -102,6 +107,9 @@ export const TIMELINE_KEYS = {
     sub: 'timeline.billing.sub',
     collect: 'timeline.billing.collect',
     empty: 'tables.invoices.empty',
+    emptyAtYourBranch: 'tables.invoices.emptyAtYourBranch',
+    /** Under the sums: they are over the reader's branches only (bug 72). */
+    atYourBranch: 'atYourBranch',
   },
   reports: {
     new: 'section.primary.reports',
@@ -137,6 +145,8 @@ export const TIMELINE_KEYS = {
     masked: 'timeline.activity.masked',
     loadMore: 'feedback.loadMore',
     empty: 'timeline.activity.empty',
+    /** Some of the stream is not theirs to read. */
+    emptyPartly: 'timeline.activity.emptyPartly',
   },
 } as const;
 

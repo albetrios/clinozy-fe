@@ -84,6 +84,7 @@ export const PAYMENTS_KEYS = {
     invoiceChip: 'receive.invoiceChip',
     pickPatientFirst: 'receive.pickPatientFirst',
     nothingDue: 'receive.nothingDue',
+    nothingDueAtYourBranch: 'receive.nothingDueAtYourBranch',
     amount: 'receive.amount',
     /** "Split · add a mode" — the field draws the "+". */
     split: 'receive.split',
@@ -203,6 +204,7 @@ export const PAYMENTS_KEYS = {
     adjustedOn: 'pending.adjustedOn',
     /** "Nothing due for Tanvi Shah to adjust against". */
     nothingDue: 'pending.nothingDue',
+    nothingDueAtYourBranch: 'pending.nothingDueAtYourBranch',
     /** "₹200 adjusted". */
     adjusted: 'pending.adjusted',
     /**

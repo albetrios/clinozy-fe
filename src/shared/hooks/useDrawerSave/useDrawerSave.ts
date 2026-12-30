@@ -134,8 +134,10 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
     form.clearErrors();
     try {
       const outcome = await write(another);
-      done({ staysOpen: staysOpen?.(outcome) ?? false });
-      onDone(outcome, another);
+      done({
+        staysOpen: staysOpen?.(outcome) ?? false,
+        run: () => onDone(outcome, another),
+      });
     } catch (error) {
       const said = fail(error, {
         retry: () => void latestRun.current(another, false),

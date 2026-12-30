@@ -132,6 +132,7 @@ import {
   TEST_MONEY_CONTACT_ID,
   TEST_MONEY_PATIENT_ID,
 } from '@/tests/utils/payments-doubles.ts';
+import { renderTurning } from '@/tests/utils/render-turning.tsx';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 const viewport = vi.hoisted(() => ({ tier: 'desktop' as ViewportTier }));
@@ -1586,6 +1587,28 @@ describe('InvoiceDrawer — Medical sale (§6.7, §6.9)', () => {
     });
     expect(notifyMock.success).toHaveBeenCalledWith('Medical invoice #978 created');
     expect(createInvoice).not.toHaveBeenCalled();
+  });
+});
+describe('InvoiceDrawer — another patient while it is open (bug 62)', () => {
+  it('starts a new invoice, nothing typed for the last patient left', async () => {
+    const user = setUser();
+    signIn();
+    const billFor = (patientId: string) => (
+      <InvoiceDrawer
+        mode="create"
+        open
+        prefill={{ patientId }}
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />
+    );
+    const { turnTo } = renderTurning(TEST_MONEY_PATIENT_ID, billFor);
+    await panel();
+    await quickAdd(user, 'peel 1');
+    expect(await screen.findAllByTestId('invoice-drawer-items-row')).toHaveLength(1);
+    turnTo('pat_bharat000000000000000');
+    await panel();
+    expect(screen.queryAllByTestId('invoice-drawer-items-row')).toHaveLength(0);
   });
 });
 describe('InvoiceDrawer — phone (below md)', () => {

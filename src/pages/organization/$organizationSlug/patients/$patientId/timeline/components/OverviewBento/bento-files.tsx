@@ -2,12 +2,17 @@ import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
-import type { PatientPhotoAlbum } from '@/shared/api/app/patient-images-contracts.ts';
+import type {
+  PatientPhoto,
+  PatientPhotoAlbum,
+} from '@/shared/api/app/patient-images-contracts.ts';
 import { photoName } from '@/shared/api/app/patient-images-contracts.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
+import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
 import { PersonAvatar, shortPersonName } from '@/shared/components/Cells/index.ts';
 import { DrawerInput } from '@/shared/components/DrawerField/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import {
   CONTACT_NOTE_MAX,
@@ -101,6 +106,61 @@ function PhotosDropZone({ onClick, testId }: { onClick: () => void; testId: stri
   );
 }
 
+/** One photo of the card: its thumbnail with its album's pill, opening Photos on that album. */
+function PhotoTile({
+  photo,
+  onAlbum,
+  onLinkFailed,
+  testId,
+}: {
+  photo: PatientPhoto;
+  onAlbum: (album: PatientPhotoAlbum) => void;
+  onLinkFailed: ReturnType<typeof useFreshPhotoLinks>;
+  testId: string;
+}) {
+  const { t } = useTranslation(TIMELINE_NS);
+  const album = t(TIMELINE_KEYS.photos.albums[photo.album]);
+  return (
+    <button
+      type="button"
+      onClick={() => onAlbum(photo.album)}
+      title={photoName(photo)}
+      // The album chip it shows, then the photo (WCAG 2.5.3 Label in Name).
+      aria-label={`${album} · ${photoName(photo)}`}
+      data-testid={testId}
+      className="bg-muted hover:border-muted-foreground relative aspect-square overflow-hidden rounded-lg border transition-colors"
+    >
+      <PhotoThumb src={photo.thumbnailUrl} onLinkFailed={onLinkFailed} />
+      <span
+        data-slot="pill"
+        className="bg-card/90 text-tiny text-muted-foreground-strong absolute start-1 bottom-1 flex h-4.5 items-center rounded-full px-1.5 font-medium"
+      >
+        {album}
+      </span>
+    </button>
+  );
+}
+
+/** The card's photos in a grid, after the "Add photos" tile of a member who uploads; nothing without one. */
+function PhotoTiles({
+  photos,
+  onUpload,
+  ...tile
+}: Omit<Parameters<typeof PhotoTile>[0], 'photo'> & {
+  photos: readonly PatientPhoto[];
+  onUpload: (() => void) | null;
+}) {
+  if (photos.length === 0) return null;
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
+      {onUpload ? <AddPhotosTile onClick={onUpload} /> : null}
+      {photos.map((photo) => (
+        <PhotoTile key={photo.id} photo={photo} {...tile} />
+      ))}
+    </div>
+  );
+}
+
 /**
  * Photos (H:772, H:4992): the newest eight (`GET …/images`, one page) — each the
  * photo from its `thumbnail_url` (the thumbnail, else the full photo — D86), named for the reader, with its album's pill,
@@ -108,7 +168,8 @@ function PhotosDropZone({ onClick, testId }: { onClick: () => void; testId: stri
  * uploads it is an upload target too (change-patient-overview-photos): "Upload"
  * in the head, an "Add photos" tile before the thumbnails, files dropped on the
  * card or an image pasted on the Overview filed in General, and — with no photo
- * yet — the card one drop zone. A reader keeps "No photos yet · upload the first".
+ * yet — the card one drop zone. A reader keeps "No photos yet · upload the first" — or, where the
+ * Private album is not theirs to see, "No photos you can see".
  */
 export function PhotosBentoCard({
   onOpen,
@@ -123,6 +184,7 @@ export function PhotosBentoCard({
   const { t } = useTranslation(TIMELINE_NS);
   const { patientId, photos: uploads } = usePatientFileContext();
   // The server leaves the Private album out for a member who may not open it.
+  const privateAlbum = passesPatientFileGate(useAppAccess(), 'privateAlbum');
   const photos = usePatientPhotos(patientId, { limit: THUMBS });
   const onLinkFailed = useFreshPhotoLinks(patientId);
   const toGeneral = onUpload
@@ -162,34 +224,13 @@ export function PhotosBentoCard({
         }
         onOpen={onOpen}
       >
-        {rows.length > 0 ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
-            {onUpload ? <AddPhotosTile onClick={onUpload} /> : null}
-            {rows.map((photo) => {
-              const album = t(TIMELINE_KEYS.photos.albums[photo.album]);
-              return (
-                <button
-                  key={photo.id}
-                  type="button"
-                  onClick={() => onAlbum(photo.album)}
-                  title={photoName(photo)}
-                  // The album chip it shows, then the photo (WCAG 2.5.3 Label in Name).
-                  aria-label={`${album} · ${photoName(photo)}`}
-                  data-testid={`${testId}-thumb`}
-                  className="bg-muted hover:border-muted-foreground relative aspect-square overflow-hidden rounded-lg border transition-colors"
-                >
-                  <PhotoThumb src={photo.thumbnailUrl} onLinkFailed={onLinkFailed} />
-                  <span
-                    data-slot="pill"
-                    className="bg-card/90 text-tiny text-muted-foreground-strong absolute start-1 bottom-1 flex h-4.5 items-center rounded-full px-1.5 font-medium"
-                  >
-                    {album}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
+        <PhotoTiles
+          photos={rows}
+          onUpload={onUpload}
+          onAlbum={onAlbum}
+          onLinkFailed={onLinkFailed}
+          testId={`${testId}-thumb`}
+        />
         {emptyDropZone ? (
           <PhotosDropZone onClick={onUpload} testId={`${testId}-empty`} />
         ) : (
@@ -197,7 +238,11 @@ export function PhotosBentoCard({
             read={{ ...photos, failure }}
             empty={rows.length === 0}
             label={title}
-            emptyTitle={t(TIMELINE_KEYS.photos.empty)}
+            emptyTitle={t(
+              privateAlbum
+                ? TIMELINE_KEYS.photos.empty
+                : TIMELINE_KEYS.photos.emptyPartly,
+            )}
             section="images"
             testId={testId}
           />

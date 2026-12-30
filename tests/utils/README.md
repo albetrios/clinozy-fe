@@ -18,6 +18,18 @@ test('renders component', () => {
 - `initialEntries?: string[]` — initial route entries (default: `['/']`)
 - `queryClient?: QueryClient` — custom client (default: fresh, no retries)
 
+## renderTurning
+
+A surface that stays mounted while what it is about changes — a drawer whose URL moves from one
+patient to the next. `turnTo` draws the next subject; nothing typed for the first may be left.
+
+```tsx
+import { renderTurning } from '@/tests/utils/render-turning.tsx';
+
+const { turnTo } = renderTurning(asha, (patient) => <Drawer patient={patient} />);
+turnTo(bharat);
+```
+
 ## renderWithQueryClient
 
 The same fresh QueryClient without the router — synchronous, for a unit that needs

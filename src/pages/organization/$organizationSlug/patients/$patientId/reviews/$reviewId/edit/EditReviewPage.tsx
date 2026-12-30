@@ -9,13 +9,13 @@ import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
-import { PATIENT_FILE_SECTION_PAGES } from '../../../patient-id.sections.ts';
 import {
   REVIEW_KEYS,
   REVIEW_NS,
   REVIEW_TEST_ID,
   ReviewDrawer,
 } from '../../../shared/components/ReviewDrawer/index.ts';
+import { SectionBehindForm } from '../../../shared/components/SectionBehindForm/index.ts';
 import { usePatientFileDialog } from '../../../shared/hooks/usePatientFileDialog/index.ts';
 import { useReviewAccess } from '../../../shared/hooks/useReviewAccess/index.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
@@ -45,11 +45,10 @@ export function EditReviewPage() {
     onMissing: back,
   });
   const [today] = useState(() => appToday());
-  const Section = PATIENT_FILE_SECTION_PAGES[behind];
 
   return (
     <>
-      <Section />
+      <SectionBehindForm section={behind} />
       {isAllowed && failure ? (
         <RecordDrawerPending
           open

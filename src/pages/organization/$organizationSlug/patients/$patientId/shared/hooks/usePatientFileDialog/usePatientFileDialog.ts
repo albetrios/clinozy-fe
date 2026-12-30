@@ -2,17 +2,20 @@ import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-
 import { useCallback } from 'react';
 
 import { organizationPatientSection } from '@/lib/routes/patient-file-builders.ts';
-import {
-  isPatientFileSection,
-  type PatientFileSectionSlug,
-} from '@/shared/app/patient-file-sections.ts';
+import type { PatientFileSectionSlug } from '@/shared/app/patient-file-sections.ts';
 import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 
 import { validatePatientFileDialogSearch } from '../../../patient-id.dialog-search.ts';
+import { usePatientFileContext } from '../../patient-file-context.ts';
+import { sectionBehindForm } from '../../patient-file-nav.ts';
+
+/** Every file-level form's URL ends in what it does (`edit`, `reviews/create`). */
+const FORM_PATH = /\/(?:create|edit)\/?$/;
 
 /** What a file-level dialog route reads (`edit/`, `check-ins/*`, `reviews/*`). */
 export interface PatientFileDialog {
-  /** The section it opened over: `?from=` when that names one, else Clinical notes (`S:34`, A-F1). */
+  /** The section behind it — one the member may see (`sectionBehindForm`: `?from=`, A-F1). */
   behind: PatientFileSectionSlug;
   /** Back to that section, replacing the dialog's URL. */
   back: () => void;
@@ -34,17 +37,27 @@ export function usePatientFileDialog({
   const search = validatePatientFileDialogSearch(useSearch({ strict: false }));
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
-  const behind = isPatientFileSection(search.from) ? search.from : 'overview';
+  const isStillAt = useIsStillAt();
+  const { viewable } = usePatientFileContext();
+  const behind = sectionBehindForm(search.from, viewable);
 
   const back = useCallback(() => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationPatientSection(organizationSlug, patientId, behind),
       hash: true,
       replace: true,
     });
-  }, [navigate, organizationSlug, patientId, behind]);
+  }, [isStillAt, navigate, organizationSlug, patientId, behind]);
 
-  const refused = useCreateRefusal({ path: pathname, allowed: canOpen, close: back });
+  // On its way back the URL is the section's already, a render before this one goes.
+  const isForm = FORM_PATH.test(pathname);
+  const refused = useCreateRefusal({
+    path: isForm ? pathname : null,
+    allowed: canOpen,
+    close: back,
+  });
 
-  return { behind, back, isAllowed: canOpen !== undefined && !refused };
+  const isAllowed = isForm ? canOpen !== undefined && !refused : canOpen === true;
+  return { behind, back, isAllowed };
 }

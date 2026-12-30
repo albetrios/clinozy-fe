@@ -134,7 +134,14 @@
       "storageUnreachable": "Impossibile inviare il file all'archivio. Controlla la connessione e riprova; se il problema persiste, contatta l'assistenza.",
       "storageRejected": "L'archivio ha rifiutato il file. Prova a caricarlo di nuovo.",
       "notConfirmed": "Impossibile verificare il file dopo il caricamento. Prova a caricarlo di nuovo.",
-      "invalidFileName": "Rinomina il file e riprova: il nome non può contenere barre, «..» o caratteri di controllo."
+      "invalidFileName": "Rinomina il file e riprova: il nome non può contenere barre, «..» o caratteri di controllo.",
+      "contentMismatch": "Il contenuto non corrisponde al nome del file. Salvalo di nuovo e scegli il nuovo file.",
+      "empty": "Questo file è vuoto. Scegline un altro.",
+      "nameEnding": "La fine del nome non corrisponde al file. Rinominalo, per esempio in .jpg, e sceglilo di nuovo.",
+      "recordChanged": "Qualcuno ha modificato questa scheda nello stesso momento. Riprova.",
+      "tooLarge": "Questo file è troppo grande. Scegline uno più piccolo.",
+      "tooManyWaiting": "Ci sono troppi caricamenti in attesa. Aspetta qualche minuto e riprova.",
+      "typeNotAllowed": "Questo tipo di file non può essere caricato. Scegli un JPG, PNG o PDF."
     },
     "viewAs": {
       "readOnly": "L’anteprima è di sola lettura, quindi non è stato salvato nulla. Esci dall’anteprima per apportare modifiche."

@@ -88,6 +88,8 @@ export function SaleDrawers() {
     const back = crossRoom ? close : () => nav.closeTo('sales', prefill.from);
     return (
       <NewSaleDrawer
+        // Another prescription or buyer is another sale, its write's key included.
+        key={`${prefill.prescription ?? ''}:${prefill.customer ?? ''}`}
         prescriptionId={prefill.prescription ?? null}
         customer={prefill.customer}
         onClose={back}

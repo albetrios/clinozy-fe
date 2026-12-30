@@ -18,6 +18,7 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { ledgerRow } from '@/tests/utils/payments-doubles.ts';
+import { renderTurning } from '@/tests/utils/render-turning.tsx';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 
 import { SendPaymentDrawer } from './SendPaymentDrawer.tsx';
@@ -367,6 +368,18 @@ describe('SendPaymentDrawer — the bill photo needs payment:update', () => {
 });
 
 describe('SendPaymentDrawer — edit (S:1710)', () => {
+  it('starts over on another entry, nothing typed for the last one left (bug 62)', async () => {
+    const user = setUser();
+    const edit = (entry: typeof TEA) => (
+      <SendPaymentDrawer open mode="edit" entry={entry} onClose={vi.fn()} />
+    );
+    const { turnTo } = renderTurning(TEA, edit);
+    await screen.findByText('Edit payment out');
+    await user.type(part('note'), ' for Monday');
+    turnTo({ ...TEA, id: 'pay_other000000000000000000', note: 'Courier' });
+    await waitFor(() => expect(part('note')).toHaveValue('Courier'));
+  });
+
   it('saves an open day’s expense — what changed, against the read — its day fixed', async () => {
     const user = setUser();
     const onClose = vi.fn();

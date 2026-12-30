@@ -1,6 +1,7 @@
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
+import { isolateValues } from '@/lib/bidi-isolate.ts';
 import {
   organizationPrescriptionCreate,
   organizationTreatmentCreate,
@@ -10,9 +11,11 @@ import {
   type PatientPackageRow,
   purchaseToSpend,
 } from '@/shared/api/app/patient-packages-contracts.ts';
-import type {
-  PrescriptionKit,
-  PrescriptionRecord,
+import { patientName } from '@/shared/api/app/patients-contracts.ts';
+import {
+  type PrescriptionKit,
+  type PrescriptionRecord,
+  rxRepeatedItems,
 } from '@/shared/api/app/prescriptions-contracts.ts';
 import { sessionNumberOf } from '@/shared/api/app/treatment-sessions.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
@@ -30,6 +33,7 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
 import { useMoveAppointment } from '@/shared/hooks/useAppointments/index.ts';
 import { useInvoiceList } from '@/shared/hooks/useInvoices/index.ts';
+import { useIsUncovered } from '@/shared/hooks/useIsStillAt/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
@@ -54,12 +58,14 @@ import {
 import { notify } from '@/shared/notify/index.ts';
 
 import { useDefaultStaff } from '../../../shared/components/PatientStaffPicker/index.ts';
+import { useRxAllergyCheck } from '../../../shared/hooks/useRxAllergyCheck/index.ts';
 import {
   useVisitFlowReturn,
   type VisitFlowReturn,
   visitFlowSearch,
 } from '../../../shared/hooks/useVisitFlowReturn/index.ts';
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
+import type { RxAllergyMatch } from '../../../shared/rx-allergy.ts';
 import { VISIT_FLOW_KEYS, VISIT_FLOW_NS } from './visit-flow.constants.ts';
 import {
   isVisitBilled,
@@ -71,6 +77,9 @@ import {
 } from './visit-flow.ts';
 
 const K = VISIT_FLOW_KEYS;
+
+/** A second tap within this many ms is the first one's, even when the save was faster. */
+const DOUBLE_TAP_MS = 500;
 
 /** One step's read: its state once read, whether it is loading or failed, and its Retry. */
 export interface VisitFlowRead<T> {
@@ -113,7 +122,10 @@ export interface VisitFlowActions {
   toggleCheck?: (check: VisitCheck) => void;
   /** A check whose write is in flight — its tile waits. */
   checkSaving: (check: VisitCheck) => boolean;
-  /** One tap from a kit saves an Rx at the visit (the Rx gate; approved for an approver, Q19). */
+  /**
+   * One tap from a kit saves an Rx at the visit (the Rx gate; approved for an approver, Q19) — one
+   * that matches an allergy, or cannot be checked, opens New prescription instead (bug 69).
+   */
   prescribeKit?: (kit: PrescriptionKit) => void;
   writeRx?: () => void;
   /** "⚡ Repeat" — the last session again (the treatments gate). */
@@ -380,6 +392,17 @@ function useVisitMoves({
   };
 }
 
+/** One write per tap: the key stays taken for {@link DOUBLE_TAP_MS}; a failed one frees it at once. */
+function useOncePerTap() {
+  const once = useSingleFlight();
+  return (key: string, action: () => Promise<unknown>) =>
+    void once(key, async () => {
+      const tapOver = new Promise((resolve) => setTimeout(resolve, DOUBLE_TAP_MS));
+      await action();
+      await tapOver;
+    });
+}
+
 /**
  * Prescription and Treatment: a kit's Rx in one tap and "Write prescription" (the Rx gate), "⚡
  * Repeat" and "New treatment" (the treatments gate) — the treatment waiting for the checks
@@ -397,10 +420,12 @@ function useRecordActions({
   const { t } = useTranslation(VISIT_FLOW_NS);
   const navigate = useAppNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
-  const { patientId } = usePatientFileContext();
+  const { patientId, file } = usePatientFileContext();
   const createRx = useCreatePrescription();
   const createNext = useCreateNextTreatment();
-  const once = useSingleFlight();
+  const once = useOncePerTap();
+  const checkAllergies = useRxAllergyCheck();
+  const isUncovered = useIsUncovered();
   const doctor = useDefaultStaff('doctor', visit.booking.doctorId);
   const { appointmentId } = visit;
   // The drawers keep the flow open behind them and close back to it.
@@ -422,33 +447,59 @@ function useRecordActions({
   const { lastTreatment } = records;
   const doctorId = doctor.id;
 
-  const prescribe = (doctorId: string, kit: PrescriptionKit) =>
-    void once('prescription', () =>
-      createRx.mutateAsync(
-        {
-          patientId,
-          appointmentId,
-          approve: can.rx.approves,
-          fields: {
-            doctorId,
-            date: appToday(),
-            items: kit.items,
-            advice: null,
-            labReport: null,
-            procedureToday: null,
-          },
-        },
-        {
-          onSuccess: () => {
-            flow.advanceAfter('prescription');
-            notify.success(t(K.rx.prescribed, { name: kit.name }));
-          },
-        },
-      ),
+  /** The kit in New prescription at the visit, where its warning is answered — and why. */
+  const openWithKit = async (kit: PrescriptionKit, match: RxAllergyMatch | null) => {
+    notify.warning(
+      match
+        ? t(
+            K.rx.allergy,
+            isolateValues({
+              name: kit.name,
+              medicine: match.medicineName,
+              allergies: match.allergies.join(', '),
+            }),
+          )
+        : t(K.rx.unchecked, isolateValues({ name: kit.name })),
+      // Read over another page, "the patient" would be the one open there.
+      ...(isUncovered() || !file ? [] : [{ description: patientName(file.patient) }]),
     );
+    if (!isUncovered()) return;
+    await navigate({
+      ...organizationPrescriptionCreate(organizationSlug, patientId),
+      search: { ...inFlow, kit: kit.id },
+    });
+  };
+  const saveKit = (doctorId: string, kit: PrescriptionKit) =>
+    createRx.mutateAsync(
+      {
+        patientId,
+        appointmentId,
+        approve: can.rx.approves,
+        fields: {
+          doctorId,
+          date: appToday(),
+          items: rxRepeatedItems(kit.items),
+          advice: null,
+          labReport: null,
+          procedureToday: null,
+        },
+      },
+      {
+        onSuccess: () => {
+          flow.advanceAfter('prescription');
+          notify.success(t(K.rx.prescribed, { name: kit.name }));
+        },
+      },
+    );
+  const prescribe = (doctorId: string, kit: PrescriptionKit) =>
+    once('prescription', async () => {
+      const check = await checkAllergies(kit.items);
+      if (check.state === 'clear') await saveKit(doctorId, kit);
+      else await openWithKit(kit, check.state === 'matches' ? check.match : null);
+    });
 
   const repeat = (last: TreatmentRecord) =>
-    void once('treatment', () =>
+    once('treatment', () =>
       createNext.mutateAsync(
         { patientId, after: last, input: repeatedSession(last, appointmentId) },
         {

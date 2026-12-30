@@ -49,7 +49,8 @@ activity. The
   §5.4); case and accents fold, a short word must stand alone, Chinese, Japanese and Korean
   match anywhere. The Rx catalogue's medicines it names open New prescription with a line each
   (`prescriptions/create?medicines=`, AMBER A-F5) — never an Rx saved silently, the Rx gate
-  deciding. "Added" is said once the chips are saved; a refused one's words come back into the box, and
+  deciding. "Added" is said once the chips are saved; a refused one's words come back into the box —
+  so do the medicines when the person left before the note was read — and
   the half-typed note is kept while another section is open. "Nothing recognised yet" otherwise; words that cannot load say so, with a Retry.
   The placeholder's example is the locale's own (`timeline.clinical.smartExample`).
 - **Activity timeline** (H:4840–4864, AMBER A-F7; §6 #2): no feed of its own — the person's
@@ -75,7 +76,7 @@ activity. The
   session used and the Rx's follow-up when there was one) — the booking's own routes — then five
   open step cards, the first unfinished one current: **Check-in & safety** (three ticking checks,
   each a `safety_check` clinical note at the visit; optimistic, an untick deletes the note with
-  reason `not_needed`), **Prescription** (the member's one-tap kits saving an Rx at the visit,
+  reason `not_needed`), **Prescription** (the member's one-tap kits saving an Rx at the visit — one that matches an allergy, or cannot be checked, opens New prescription instead —
   approved for an approver — Q19 — and "Write prescription") and **Treatment** ("⚡ Repeat" the
   last session, on its package while it has a session left, else on another active purchase of the
   same offering — a renewed package, a treatment paid ahead — the one that ends first
@@ -132,7 +133,7 @@ one lazy module (`../patient-id.sections.ts`).
 | `components/OverviewBento/smart-note.ts`           | The smart note's keys, per-locale loaders, fold and reader.                                                                                                                                                                                                                    |
 | `components/OverviewBento/smart-note-words/`       | One dictionary per locale (English the prototype's; the rest machine-translated, for native review).                                                                                                                                                                           |
 | `components/OverviewBento/use-smart-note.ts`       | The smart note's text and "Add".                                                                                                                                                                                                                                               |
-| `components/ActivityTimeline/ActivityTimeline.tsx` | The card on the person's stream: the view tabs, the day headings, the rows and what each opens, "Load more".                                                                                                                                                                   |
+| `components/ActivityTimeline/ActivityTimeline.tsx` | The card on the person's stream: the view tabs, the day headings, the rows and what each opens, "Load more"; empty, "No activity yet" or, where some records are hidden from the member, "No activity you can see".                                                            |
 | `components/ActivityTimeline/activity-timeline.ts` | The views and the stream filter each asks for, a row's tile by its record, the money mask, the day rows.                                                                                                                                                                       |
 | `components/VisitFlow/VisitFlow.tsx`               | The visit flow: its head (Pause, Resume, Complete visit) and the five step cards with their status lines (amounts masked with the file).                                                                                                                                       |
 | `components/VisitFlow/flow-steps.tsx`              | Each step's controls: the checks, the kits, Repeat / New treatment, Create invoice from visit / Custom invoice, Collect; a failed read's Retry.                                                                                                                                |

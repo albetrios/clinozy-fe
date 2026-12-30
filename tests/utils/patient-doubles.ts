@@ -30,6 +30,7 @@ export function patientRow(overrides: Partial<PatientRow> = {}): PatientRow {
     notes: null,
     leadId: null,
     allergies: [],
+    hasNoKnownAllergies: false,
     contraindications: [],
     createdAt: '2026-09-20T05:00:00.000Z',
     updatedAt: '2026-10-01T08:00:00.000Z',

@@ -48,6 +48,8 @@ export interface PrintPreviewProps {
   title: string;
   /** The A4 sheet (`InvoicePrint`, `PrescriptionPrint`) — shown, and what Print prints. */
   sheet: ReactElement;
+  /** Whether it may be printed (default): a draft is shown without "Print / Save PDF". */
+  printable?: boolean;
   /** Close, the backdrop, Esc. */
   onClose: () => void;
   /** Root test id; `-close` and `-print` derive from it. */
@@ -63,7 +65,13 @@ export interface PrintPreviewProps {
  * header keeping 56px clear at its end. The backdrop and Esc close it; focus
  * starts on the title and goes back where it was, as on the record drawers.
  */
-export function PrintPreview({ title, sheet, onClose, testId }: PrintPreviewProps) {
+export function PrintPreview({
+  title,
+  sheet,
+  printable = true,
+  onClose,
+  testId,
+}: PrintPreviewProps) {
   const { t } = useTranslation(PRINT_PREVIEW_NS);
   const copyReady = usePrintCopy();
   const [bodyRef, bodyWidth] = useElementWidth<HTMLDivElement>();
@@ -105,15 +113,17 @@ export function PrintPreview({ title, sheet, onClose, testId }: PrintPreviewProp
           >
             {t(PRINT_PREVIEW_KEYS.close)}
           </Button>
-          <Button
-            type="button"
-            onClick={() => void printDocument(sheet)}
-            data-testid={`${testId}-print`}
-            className="h-9 flex-none"
-          >
-            <Printer aria-hidden="true" className="size-4" />
-            {t(PRINT_PREVIEW_KEYS.print)}
-          </Button>
+          {printable ? (
+            <Button
+              type="button"
+              onClick={() => void printDocument(sheet)}
+              data-testid={`${testId}-print`}
+              className="h-9 flex-none"
+            >
+              <Printer aria-hidden="true" className="size-4" />
+              {t(PRINT_PREVIEW_KEYS.print)}
+            </Button>
+          ) : null}
         </div>
         <div ref={bodyRef} className="bg-muted min-h-0 flex-1 overflow-auto px-5 py-6">
           <div

@@ -571,7 +571,12 @@ function createStart(
  * view only; more than is due now (`409 more_than_due`) outlines the rows.
  */
 export function ReceivePaymentDrawer(props: ReceivePaymentDrawerProps) {
-  const { session } = useDrawerSession(props.open);
+  const { session } = useDrawerSession(
+    props.open,
+    props.mode === 'edit'
+      ? props.entry.id
+      : [props.prefill?.patient, props.prefill?.invoice].join(':'),
+  );
   const { openBranches, isPending } = useBranches();
   const { preferences } = usePreferences();
   const prefill = props.mode === 'create' ? props.prefill : null;

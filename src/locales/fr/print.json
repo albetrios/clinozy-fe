@@ -58,6 +58,8 @@
     "days_many": "{{count}} jours",
     "days_other": "{{count}} jours",
     "details": "Détails de l'ordonnance",
+    "draft": "BROUILLON",
+    "draftNote": "Pas encore validée par un médecin",
     "date": "Date :",
     "number": "Ordonnance n° :",
     "doctor": "Médecin :",

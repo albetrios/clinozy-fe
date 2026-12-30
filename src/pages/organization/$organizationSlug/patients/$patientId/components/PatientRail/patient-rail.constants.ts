@@ -40,6 +40,10 @@ export const PATIENT_RAIL_KEYS = {
   book: 'rail.book',
   notBooked: 'rail.notBooked',
   noUpcoming: 'rail.noUpcoming',
+  /** Said for the reader's branches only (bug 72) — of any other, nothing. */
+  notBookedAtYourBranch: 'rail.notBookedAtYourBranch',
+  nothingDueAtYourBranch: 'rail.nothingDueAtYourBranch',
+  atYourBranch: 'atYourBranch',
   /** "₹ ••••" — what she owes while the file is masked (Q-F4). */
   maskedAmount: 'timeline.activity.masked',
   showAmount: 'rail.showAmount',

@@ -22,6 +22,20 @@ describe('useDrawerSession', () => {
     expect(result.current.fresh).toBe(false);
   });
 
+  it('moves on when the open drawer turns to another record, dropping "add another"', () => {
+    const { result, rerender } = renderHook(
+      ({ subject }) => useDrawerSession(true, subject),
+      { initialProps: { subject: 'pat_asha' } },
+    );
+    act(() => result.current.restart());
+    const asha = result.current.session;
+    rerender({ subject: 'pat_asha' });
+    expect(result.current.session).toBe(asha);
+    rerender({ subject: 'pat_bharat' });
+    expect(result.current.session).toBe(asha + 1);
+    expect(result.current.fresh).toBe(false);
+  });
+
   it('restarts blank after "Create & add another", until the next opening', () => {
     const { result, rerender } = renderHook(({ open }) => useDrawerSession(open), {
       initialProps: { open: true },

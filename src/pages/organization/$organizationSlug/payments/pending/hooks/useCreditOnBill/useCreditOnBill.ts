@@ -8,6 +8,7 @@ import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { CreditRow } from '@/shared/api/app/credits-contracts.ts';
 import { invoiceQueryKeys, listOpenInvoices } from '@/shared/api/app/invoices-api.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
+import { fetchOwnBranchesOnly } from '@/shared/api/app/own-branches-api.ts';
 import {
   apiErrorReason,
   mapWriteError,
@@ -98,7 +99,16 @@ export function useCreditOnBill(): (credit: CreditRow) => Promise<void> {
       return;
     }
     if (!invoice) {
-      notify.info(t(K.nothingDue, { name: credit.partyName }));
+      // Over the reader's branches only, "nothing due" is theirs alone (bug 72).
+      const ownBranchesOnly = await fetchOwnBranchesOnly({
+        list: 'invoices',
+        patientId: credit.patientId ?? '',
+      }).catch(() => false);
+      notify.info(
+        t(ownBranchesOnly ? K.nothingDueAtYourBranch : K.nothingDue, {
+          name: credit.partyName,
+        }),
+      );
       return;
     }
     const amount = onBillAmount(credit, invoice);

@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "at your branch",
   "manifest": {
     "title": "Patient file"
   },
@@ -68,7 +69,8 @@
       "invoice": "Invoice",
       "payment": "Payment"
     },
-    "nothingDue": "Nothing due for {{name}}"
+    "nothingDue": "Nothing due for {{name}}",
+    "nothingDueAtYourBranch": "Nothing due for {{name}} at your branch"
   },
   "section": {
     "primary": {
@@ -116,6 +118,7 @@
     "book": "Book",
     "notBooked": "Not booked",
     "noUpcoming": "No upcoming visit",
+    "notBookedAtYourBranch": "Not booked at your branch",
     "feedback": "Feedback",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ on {{source}}",
@@ -128,7 +131,8 @@
     "showAmount": "Show amount",
     "hideAmount": "Hide amount",
     "collect": "Collect",
-    "allPaid": "All paid · nothing due"
+    "allPaid": "All paid · nothing due",
+    "nothingDueAtYourBranch": "Nothing due at your branch"
   },
   "photos": {
     "albums": {
@@ -303,7 +307,10 @@
     "medicines_other": "{{count}} medicines",
     "quickFill": {
       "print": "Print prescription",
-      "repeat": "Repeat last Rx {{number}}"
+      "repeat": "Repeat last Rx {{number}}",
+      "adviceAdded": "Notes added",
+      "nothingNew": "Nothing new to add — these medicines are already in this prescription",
+      "kitMissing": "That kit could not be opened. Add the medicines here."
     },
     "steps": {
       "prescription": "Prescription",
@@ -429,6 +436,7 @@
       "noMedicine": "Add a medicine",
       "lineRefused": "{{medicine}} · {{field}} was not accepted. Change it and save again.",
       "saved": "Prescription saved",
+      "notSaved": "Prescription for {{name}} not saved",
       "savedNumber": "Prescription {{number}} saved",
       "approve": "Save & approve",
       "approvedNumber": "Prescription {{number}} approved"
@@ -443,6 +451,11 @@
       "approved": "Approved"
     },
     "approvedNote": "Approved · an approved prescription can’t be changed",
+    "limit": {
+      "full": "{{max}} medicines is the most one prescription holds.",
+      "notAdded_one": "{{max}} medicines is the most one prescription holds. {{count}} was not added.",
+      "notAdded_other": "{{max}} medicines is the most one prescription holds. {{count}} were not added."
+    },
     "rightLost": "Your role no longer lets you write prescriptions. What you typed stays here to read, but it can’t be saved.",
     "pad": {
       "toggle": "Pad",
@@ -470,7 +483,6 @@
     "sidekick": {
       "label": "Rx check",
       "allergies": "Allergies",
-      "noAllergies": "No allergies recorded",
       "matches": "{{medicine}} matches {{allergies}}",
       "since": "Since Rx {{number}} · {{date}}",
       "first": "First prescription for this patient",
@@ -487,6 +499,7 @@
       "reads": "What the patient reads",
       "readsEmpty": "Medicines show here in plain words as you add them",
       "summary": {
+        "notAsked": "Allergies not asked yet",
         "allergy_one": "{{count}} allergy match",
         "allergy_other": "{{count}} allergy matches",
         "changes_one": "{{count}} change since Rx {{number}}",
@@ -529,7 +542,11 @@
       "removeLabel": "Remove {{medicine}}",
       "kept": "Kept knowingly despite the {{allergies}} allergy",
       "undo": "Undo",
-      "held": "{{medicine}} matches an allergy — keep it or remove it first"
+      "held": "{{medicine}} matches an allergy — keep it or remove it first",
+      "reading": "Still reading the medicines to check the allergies. Try again in a moment.",
+      "unchecked": "Not saved yet: what is in the medicines could not be checked against the patient’s allergies. Save again to go on.",
+      "finishTyping": "Finish the allergy, then save again.",
+      "rightLost": "Your role no longer lets you change allergies: {{allergy}} was not saved. Save again to go on without it."
     },
     "allDays": {
       "label": "All medicines"
@@ -747,8 +764,8 @@
       "noName": "Name the report",
       "saved": "Report saved",
       "uploaded": "Report uploaded",
-      "missing_one": "{{name}} · {{count}} file missing · Retry in the upload box",
-      "missing_other": "{{name}} · {{count}} files missing · Retry in the upload box",
+      "missing_one": "{{name}} · {{count}} file missing · See why in the upload box",
+      "missing_other": "{{name}} · {{count}} files missing · See why in the upload box",
       "files_one": "{{count}} file",
       "files_other": "{{count}} files"
     },
@@ -898,6 +915,7 @@
     "noFeel": "Pick how it is now",
     "saved": "Check-in saved for {{name}}",
     "added": " · {{count}} added to suggestions",
+    "held": " · {{count}} already in the plan",
     "callBack": " · doctor call-back task created",
     "updated": "Check-in updated",
     "record": "Check-in",
@@ -963,14 +981,17 @@
       "records": "appointments",
       "count_one": "{{count}} appointment",
       "count_other": "{{count}} appointments",
-      "empty": "No appointments yet"
+      "empty": "No appointments yet",
+      "emptyAtYourBranch": "No appointments at your branch"
     },
     "prescriptions": {
       "records": "prescriptions",
       "count_one": "{{count}} prescription",
       "count_other": "{{count}} prescriptions",
       "empty": "No prescriptions yet",
-      "copied": "Prescription copied"
+      "copied": "Prescription copied",
+      "copiedAllergy": "Prescription copied as a draft. {{medicine}} matches the patient’s allergy to {{allergies}}.",
+      "copiedUnchecked": "Prescription copied as a draft. Its medicines could not be checked against the patient’s allergies."
     },
     "treatments": {
       "records": "treatments",
@@ -998,6 +1019,7 @@
       "count_one": "{{count}} invoice",
       "count_other": "{{count}} invoices",
       "empty": "No invoices yet",
+      "emptyAtYourBranch": "No invoices at your branch",
       "countDue_one": "{{count}} invoice · {{due}} due",
       "countDue_other": "{{count}} invoices · {{due}} due",
       "itemCount_one": "{{count}} item",
@@ -1010,6 +1032,7 @@
       "count_one": "{{count}} transaction",
       "count_other": "{{count}} transactions",
       "empty": "No payments yet",
+      "emptyAtYourBranch": "No payments at your branch",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1072,14 +1095,17 @@
       "add": "Add",
       "added_one": "{{count}} item added from your note",
       "added_other": "{{count}} items added from your note",
-      "nothing": "Nothing recognised yet"
+      "nothing": "Nothing recognised yet",
+      "medicinesKept": "The medicines are kept in {{name}}’s smart note"
     },
     "visits": {
-      "empty": "No visits yet"
+      "empty": "No visits yet",
+      "emptyAtYourBranch": "No visits at your branch"
     },
     "photos": {
       "upload": "Upload",
       "empty": "No photos yet · upload the first",
+      "emptyPartly": "No photos you can see",
       "add": "Add photos",
       "drop": "Drop photos here or click to upload",
       "dropBody": "JPG or PNG up to 10 MB · paste works too"
@@ -1107,6 +1133,7 @@
       "filtersLabel": "Activity filters",
       "notes": "Notes",
       "empty": "No activity yet",
+      "emptyPartly": "No activity you can see",
       "masked": "₹ ••••"
     },
     "billing": {
@@ -1154,7 +1181,9 @@
       "kit": "⚡ {{name}}",
       "write": "Write prescription",
       "empty": "One tap from a kit, or write one",
-      "prescribed": "{{name}} prescribed"
+      "prescribed": "{{name}} prescribed",
+      "allergy": "{{name}} is not saved yet: {{medicine}} matches the patient’s allergy to {{allergies}}.",
+      "unchecked": "{{name}} is not saved yet: its medicines could not be checked against the patient’s allergies."
     },
     "treatment": {
       "repeat": "⚡ Repeat · {{name}} · session {{session}}",

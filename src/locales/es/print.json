@@ -58,6 +58,8 @@
     "days_many": "{{count}} días",
     "days_other": "{{count}} días",
     "details": "Detalles de la receta",
+    "draft": "BORRADOR",
+    "draftNote": "Aún no aprobada por un médico",
     "date": "Fecha:",
     "number": "Receta n.º:",
     "doctor": "Médico:",

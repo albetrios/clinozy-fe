@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  createBrowserHistory,
   createMemoryHistory,
   createRootRoute,
   createRoute,
@@ -72,6 +73,12 @@ export function patientFileUrl(patientId: string, rest = ''): string {
   return `/organization/acme/patients/${patientId}${rest}`;
 }
 
+/** The browser's history, opened at `url`. */
+function browserHistoryAt(url: string) {
+  window.history.pushState(null, '', url);
+  return createBrowserHistory();
+}
+
 /**
  * The patient file as `routeTree.tsx` registers it — the layout with its
  * search schema, the eleven sections, Edit patient, the index and unknown
@@ -86,10 +93,13 @@ export function renderPatientFile(
   {
     role = 'admin',
     codes = PRESET_CODES[role],
+    browser = false,
     client,
   }: {
     role?: Role;
     codes?: readonly OrganizationPermission[];
+    /** On the browser's own history, whose Back a drawer can hold (memory history's cannot). */
+    browser?: boolean;
     /** The app's own client, for a test of what the app does to its cache. */
     client?: QueryClient;
   } = {},
@@ -207,7 +217,9 @@ export function renderPatientFile(
       list,
       elsewhere,
     ]),
-    history: createMemoryHistory({ initialEntries: [url] }),
+    history: browser
+      ? browserHistoryAt(url)
+      : createMemoryHistory({ initialEntries: [url] }),
   });
   const queryClient = client ?? testQueryClient();
   const view = render(

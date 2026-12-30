@@ -56,6 +56,8 @@
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
     "details": "Prescription Details",
+    "draft": "DRAFT",
+    "draftNote": "Not approved by a doctor yet",
     "date": "Date:",
     "number": "Prescription #:",
     "doctor": "Doctor:",

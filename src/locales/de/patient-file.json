@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "in Ihrer Filiale",
   "manifest": {
     "title": "Patientenakte"
   },
@@ -68,7 +69,8 @@
       "invoice": "Rechnung",
       "payment": "Zahlung"
     },
-    "nothingDue": "Für {{name}} ist nichts offen"
+    "nothingDue": "Für {{name}} ist nichts offen",
+    "nothingDueAtYourBranch": "Für {{name}} ist in Ihrer Filiale nichts offen"
   },
   "section": {
     "primary": {
@@ -116,6 +118,7 @@
     "book": "Buchen",
     "notBooked": "Nicht gebucht",
     "noUpcoming": "Kein anstehender Besuch",
+    "notBookedAtYourBranch": "In Ihrer Filiale nicht gebucht",
     "feedback": "Feedback",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ auf {{source}}",
@@ -128,7 +131,8 @@
     "showAmount": "Betrag anzeigen",
     "hideAmount": "Betrag ausblenden",
     "collect": "Kassieren",
-    "allPaid": "Alles bezahlt · nichts offen"
+    "allPaid": "Alles bezahlt · nichts offen",
+    "nothingDueAtYourBranch": "In Ihrer Filiale nichts offen"
   },
   "photos": {
     "albums": {
@@ -303,7 +307,10 @@
     "medicines_other": "{{count}} Medikamente",
     "quickFill": {
       "print": "Rezept drucken",
-      "repeat": "Letztes Rezept {{number}} wiederholen"
+      "repeat": "Letztes Rezept {{number}} wiederholen",
+      "adviceAdded": "Notizen hinzugefügt",
+      "nothingNew": "Nichts Neues hinzuzufügen – diese Medikamente stehen schon in diesem Rezept",
+      "kitMissing": "Dieses Set konnte nicht geöffnet werden. Fügen Sie die Medikamente hier hinzu."
     },
     "steps": {
       "prescription": "Rezept",
@@ -429,6 +436,7 @@
       "noMedicine": "Fügen Sie ein Medikament hinzu",
       "lineRefused": "{{medicine}} · „{{field}}“ wurde nicht angenommen. Bitte ändern und erneut speichern.",
       "saved": "Rezept gespeichert",
+      "notSaved": "Rezept für {{name}} nicht gespeichert",
       "savedNumber": "Rezept {{number}} gespeichert",
       "approve": "Speichern & freigeben",
       "approvedNumber": "Rezept {{number}} freigegeben"
@@ -443,6 +451,11 @@
       "approved": "Freigegeben"
     },
     "approvedNote": "Freigegeben · ein freigegebenes Rezept kann nicht geändert werden",
+    "limit": {
+      "full": "Ein Rezept fasst höchstens {{max}} Medikamente.",
+      "notAdded_one": "Ein Rezept fasst höchstens {{max}} Medikamente. {{count}} wurde nicht hinzugefügt.",
+      "notAdded_other": "Ein Rezept fasst höchstens {{max}} Medikamente. {{count}} wurden nicht hinzugefügt."
+    },
     "rightLost": "Ihre Rolle erlaubt es Ihnen nicht mehr, Rezepte zu schreiben. Ihre Eingaben bleiben hier lesbar, können aber nicht gespeichert werden.",
     "pad": {
       "toggle": "Block",
@@ -470,7 +483,6 @@
     "sidekick": {
       "label": "Rx-Prüfung",
       "allergies": "Allergien",
-      "noAllergies": "Keine Allergien erfasst",
       "matches": "{{medicine}} passt zu {{allergies}}",
       "since": "Seit Rezept {{number}} · {{date}}",
       "first": "Erstes Rezept für diese Person",
@@ -487,6 +499,7 @@
       "reads": "Was die Person liest",
       "readsEmpty": "Medikamente erscheinen hier in einfachen Worten, sobald du sie hinzufügst",
       "summary": {
+        "notAsked": "Noch nicht nach Allergien gefragt",
         "allergy_one": "{{count}} Allergie-Treffer",
         "allergy_other": "{{count}} Allergie-Treffer",
         "changes_one": "{{count}} Änderung seit Rezept {{number}}",
@@ -529,7 +542,11 @@
       "removeLabel": "{{medicine}} entfernen",
       "kept": "Bewusst behalten trotz Allergie gegen {{allergies}}",
       "undo": "Rückgängig",
-      "held": "{{medicine}} passt zu einer Allergie — erst behalten oder entfernen"
+      "held": "{{medicine}} passt zu einer Allergie — erst behalten oder entfernen",
+      "reading": "Die Medikamente werden für die Allergieprüfung noch geladen. Versuchen Sie es gleich noch einmal.",
+      "unchecked": "Noch nicht gespeichert: Die Inhaltsstoffe der Medikamente konnten nicht mit den Allergien des Patienten abgeglichen werden. Speichern Sie erneut, um fortzufahren.",
+      "finishTyping": "Schreiben Sie die Allergie zu Ende und speichern Sie dann erneut.",
+      "rightLost": "Ihre Rolle erlaubt das Ändern von Allergien nicht mehr: {{allergy}} wurde nicht gespeichert. Speichern Sie erneut, um ohne diese Angabe fortzufahren."
     },
     "allDays": {
       "label": "Alle Medikamente"
@@ -747,8 +764,8 @@
       "noName": "Benennen Sie den Befund",
       "saved": "Befund gespeichert",
       "uploaded": "Befund hochgeladen",
-      "missing_one": "{{name}} · {{count}} Datei fehlt · In der Upload-Box erneut versuchen",
-      "missing_other": "{{name}} · {{count}} Dateien fehlen · In der Upload-Box erneut versuchen",
+      "missing_one": "{{name}} · {{count}} Datei fehlt · Grund steht in der Upload-Box",
+      "missing_other": "{{name}} · {{count}} Dateien fehlen · Grund steht in der Upload-Box",
       "files_one": "{{count}} Datei",
       "files_other": "{{count}} Dateien"
     },
@@ -898,6 +915,7 @@
     "noFeel": "Wählen Sie, wie es jetzt ist",
     "saved": "Check-in für {{name}} gespeichert",
     "added": " · {{count}} zu den Vorschlägen hinzugefügt",
+    "held": " · {{count}} bereits im Plan",
     "callBack": " · Rückruf-Aufgabe für den Arzt erstellt",
     "updated": "Check-in aktualisiert",
     "record": "Check-in",
@@ -963,14 +981,17 @@
       "records": "Termine",
       "count_one": "{{count}} Termin",
       "count_other": "{{count}} Termine",
-      "empty": "Noch keine Termine"
+      "empty": "Noch keine Termine",
+      "emptyAtYourBranch": "Keine Termine in Ihrer Filiale"
     },
     "prescriptions": {
       "records": "Rezepte",
       "count_one": "{{count}} Rezept",
       "count_other": "{{count}} Rezepte",
       "empty": "Noch keine Rezepte",
-      "copied": "Rezept kopiert"
+      "copied": "Rezept kopiert",
+      "copiedAllergy": "Rezept als Entwurf kopiert. {{medicine}} passt zur Allergie des Patienten gegen {{allergies}}.",
+      "copiedUnchecked": "Rezept als Entwurf kopiert. Die Medikamente konnten nicht mit den Allergien des Patienten abgeglichen werden."
     },
     "treatments": {
       "records": "Behandlungen",
@@ -998,6 +1019,7 @@
       "count_one": "{{count}} Rechnung",
       "count_other": "{{count}} Rechnungen",
       "empty": "Noch keine Rechnungen",
+      "emptyAtYourBranch": "Keine Rechnungen in Ihrer Filiale",
       "countDue_one": "{{count}} Rechnung · {{due}} offen",
       "countDue_other": "{{count}} Rechnungen · {{due}} offen",
       "itemCount_one": "{{count}} Position",
@@ -1010,6 +1032,7 @@
       "count_one": "{{count}} Buchung",
       "count_other": "{{count}} Buchungen",
       "empty": "Noch keine Zahlungen",
+      "emptyAtYourBranch": "Keine Zahlungen in Ihrer Filiale",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1072,14 +1095,17 @@
       "add": "Hinzufügen",
       "added_one": "{{count}} Eintrag aus Ihrer Notiz hinzugefügt",
       "added_other": "{{count}} Einträge aus Ihrer Notiz hinzugefügt",
-      "nothing": "Noch nichts erkannt"
+      "nothing": "Noch nichts erkannt",
+      "medicinesKept": "Die Medikamente bleiben in der smarten Notiz von {{name}}"
     },
     "visits": {
-      "empty": "Noch keine Besuche"
+      "empty": "Noch keine Besuche",
+      "emptyAtYourBranch": "Keine Besuche in Ihrer Filiale"
     },
     "photos": {
       "upload": "Hochladen",
       "empty": "Noch keine Fotos · laden Sie das erste hoch",
+      "emptyPartly": "Keine Fotos, die Sie sehen können",
       "add": "Fotos hinzufügen",
       "drop": "Fotos hierher ziehen oder zum Hochladen klicken",
       "dropBody": "JPG oder PNG bis 10 MB · Einfügen geht auch"
@@ -1107,6 +1133,7 @@
       "filtersLabel": "Aktivitätsfilter",
       "notes": "Notizen",
       "empty": "Noch keine Aktivität",
+      "emptyPartly": "Keine Aktivität, die Sie sehen können",
       "masked": "₹ ••••"
     },
     "billing": {
@@ -1154,7 +1181,9 @@
       "kit": "⚡ {{name}}",
       "write": "Rezept schreiben",
       "empty": "Mit einem Tippen aus einem Set – oder selbst schreiben",
-      "prescribed": "{{name}} verordnet"
+      "prescribed": "{{name}} verordnet",
+      "allergy": "{{name}} ist noch nicht gespeichert: {{medicine}} passt zur Allergie des Patienten gegen {{allergies}}.",
+      "unchecked": "{{name}} ist noch nicht gespeichert: Die Medikamente konnten nicht mit den Allergien des Patienten abgeglichen werden."
     },
     "treatment": {
       "repeat": "⚡ Wiederholen · {{name}} · Sitzung {{session}}",

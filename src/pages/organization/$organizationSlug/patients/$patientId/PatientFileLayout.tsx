@@ -13,8 +13,13 @@ import { organizationPatientSection } from '@/lib/routes/patient-file-builders.t
 import { organizationPatients } from '@/lib/routes/patients-builders.ts';
 import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { cn } from '@/lib/utils.ts';
+import {
+  patientAllergiesOf,
+  readsMedicalDetails,
+} from '@/shared/api/app/patient-allergies.ts';
 import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import {
+  hasShortPatientPanel,
   type PatientFileSectionSlug,
   viewablePatientFileSections,
 } from '@/shared/app/patient-file-sections.ts';
@@ -131,7 +136,8 @@ function useViewableSections() {
  * A section the member may not open — a billing section without billing view,
  * a clinical one for an Accountant — goes to the first they may (an Accountant
  * lands on Invoices, A-F14); with none, back to the list with the permission
- * toast.
+ * toast. A form over the file is never sent away for the page behind it: that
+ * page is one they may open (`sectionBehindForm`).
  */
 function useSectionGuard(
   section: PatientFileSectionSlug | null,
@@ -207,8 +213,10 @@ function PatientFileBody({
   const phone = useViewportTier() === 'phone';
   const { preferences, update } = usePreferences();
   const { items } = usePatientFileActions();
+  const access = useAppAccess();
   const { section, viewable, masked, toggleMasked } = usePatientFileContext();
   const go = usePatientFileNavigation();
+  const readsMedical = readsMedicalDetails(access);
 
   return (
     <>
@@ -240,7 +248,12 @@ function PatientFileBody({
         >
           <PatientRail
             file={file}
-            limited={!viewable.includes('overview')}
+            limited={hasShortPatientPanel(viewable)}
+            readsVisits={viewable.includes('visits')}
+            readsMedical={readsMedical}
+            allergies={
+              readsMedical ? patientAllergiesOf(file.patient) : { state: 'hidden' }
+            }
             onEditContact={go.editContact}
             actions={go.railActions}
             // What she owes — for a member who sees billing (Q-F1), masked with the file.
@@ -298,7 +311,10 @@ export function PatientFileLayout() {
   const fileActivity = usePatientFileActivity(search.activity);
   const activity = stream.reads ? fileActivity : { open: false, toggle: undefined };
   const sections = useViewableSections();
-  const section = patientFileSectionOf(pathname, patientId, search.from);
+  const section = patientFileSectionOf(pathname, patientId, {
+    from: search.from,
+    viewable: sections.viewable,
+  });
 
   const go = useMemo(
     () => ({
@@ -369,7 +385,8 @@ export function PatientFileLayout() {
         >
           {file ? (
             <div hidden={!query.data} className={query.data ? 'contents' : undefined}>
-              <PatientFileBody file={file} activity={activity} />
+              {/* A new body per patient: nothing typed for one is left over for the next (bug 62). */}
+              <PatientFileBody key={patientId} file={file} activity={activity} />
             </div>
           ) : null}
           {failure ? <FileFailure failure={failure} /> : null}

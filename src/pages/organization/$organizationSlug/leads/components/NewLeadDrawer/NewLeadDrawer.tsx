@@ -131,8 +131,7 @@ function useCreate(
     setRefused(false);
     try {
       const created = await create.mutateAsync(input);
-      attempt.done();
-      onCreated(created);
+      attempt.done({ run: () => onCreated(created) });
     } catch (error) {
       if (attempt.fail(error, { retry: () => void latestSave.current() })) return;
       setRefused(true);

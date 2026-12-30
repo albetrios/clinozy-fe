@@ -6,6 +6,7 @@ import { organizationPatientSection } from '@/lib/routes/patient-file-builders.t
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useCreateRefusal } from '@/shared/hooks/useCreateRefusal/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
+import { useIsStillAt } from '@/shared/hooks/useIsStillAt/index.ts';
 
 /** The sections whose records open as URL-driven dialogs over them (`S:35–43`). */
 export type PatientRecordSection = 'prescriptions' | 'treatments' | 'reports';
@@ -60,14 +61,16 @@ export function usePatientRecordRoute<T>({
   const { organizationSlug = '', patientId = '' } = useParams({ strict: false });
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
+  const isStillAt = useIsStillAt();
 
   const close = useCallback(() => {
+    if (!isStillAt()) return;
     void navigate({
       ...organizationPatientSection(organizationSlug, patientId, section),
       hash: true,
       replace: true,
     });
-  }, [navigate, organizationSlug, patientId, section]);
+  }, [isStillAt, navigate, organizationSlug, patientId, section]);
 
   const record = useDialogRouteRecord({
     id,

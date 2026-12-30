@@ -134,7 +134,14 @@
       "storageUnreachable": "No se pudo enviar el archivo al almacenamiento. Revisa tu conexión e inténtalo de nuevo; si sigue fallando, contacta con soporte.",
       "storageRejected": "El almacenamiento rechazó el archivo. Vuelve a subirlo.",
       "notConfirmed": "No se pudo verificar el archivo tras subirlo. Vuelve a subirlo.",
-      "invalidFileName": "Cambia el nombre del archivo e inténtalo de nuevo: no puede contener barras, «..» ni caracteres de control."
+      "invalidFileName": "Cambia el nombre del archivo e inténtalo de nuevo: no puede contener barras, «..» ni caracteres de control.",
+      "contentMismatch": "El contenido no coincide con el nombre del archivo. Guárdalo de nuevo y elige el nuevo.",
+      "empty": "Este archivo está vacío. Elige otro.",
+      "nameEnding": "El final del nombre no coincide con el archivo. Cámbialo, por ejemplo a .jpg, y vuelve a elegirlo.",
+      "recordChanged": "Alguien cambió este registro al mismo tiempo. Inténtalo de nuevo.",
+      "tooLarge": "Este archivo es demasiado grande. Elige uno más pequeño.",
+      "tooManyWaiting": "Hay demasiadas subidas en espera. Espera unos minutos e inténtalo de nuevo.",
+      "typeNotAllowed": "Este tipo de archivo no se puede subir. Elige un JPG, PNG o PDF."
     },
     "viewAs": {
       "readOnly": "La vista previa es de solo lectura, así que no se guardó nada. Sal de la vista previa para hacer cambios."

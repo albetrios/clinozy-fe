@@ -1,4 +1,5 @@
 {
+  "atYourBranch": "sur votre site",
   "manifest": {
     "title": "Dossier patient"
   },
@@ -68,7 +69,8 @@
       "invoice": "Facture",
       "payment": "Paiement"
     },
-    "nothingDue": "Rien à régler pour {{name}}"
+    "nothingDue": "Rien à régler pour {{name}}",
+    "nothingDueAtYourBranch": "Rien à régler pour {{name}} sur votre site"
   },
   "section": {
     "primary": {
@@ -119,6 +121,7 @@
     "book": "Réserver",
     "notBooked": "Non réservé",
     "noUpcoming": "Aucune visite à venir",
+    "notBookedAtYourBranch": "Non réservé sur votre site",
     "feedback": "Avis",
     "feedbackScore": "{{feel}} · {{score}}/10",
     "feedbackReview": "{{rating}}★ sur {{source}}",
@@ -133,7 +136,8 @@
     "showAmount": "Afficher le montant",
     "hideAmount": "Masquer le montant",
     "collect": "Encaisser",
-    "allPaid": "Tout est réglé · rien à payer"
+    "allPaid": "Tout est réglé · rien à payer",
+    "nothingDueAtYourBranch": "Rien à payer sur votre site"
   },
   "photos": {
     "albums": {
@@ -314,7 +318,10 @@
     "medicines_other": "{{count}} médicaments",
     "quickFill": {
       "print": "Imprimer l’ordonnance",
-      "repeat": "Reprendre la dernière ordonnance {{number}}"
+      "repeat": "Reprendre la dernière ordonnance {{number}}",
+      "adviceAdded": "Notes ajoutées",
+      "nothingNew": "Rien de nouveau à ajouter : ces médicaments sont déjà dans cette ordonnance",
+      "kitMissing": "Ce kit n’a pas pu être ouvert. Ajoutez les médicaments ici."
     },
     "steps": {
       "prescription": "Ordonnance",
@@ -443,6 +450,7 @@
       "noMedicine": "Ajoutez un médicament",
       "lineRefused": "{{medicine}} · « {{field}} » n’a pas été accepté. Modifiez-le et enregistrez à nouveau.",
       "saved": "Ordonnance enregistrée",
+      "notSaved": "Ordonnance de {{name}} non enregistrée",
       "savedNumber": "Ordonnance {{number}} enregistrée",
       "approve": "Enregistrer et valider",
       "approvedNumber": "Ordonnance {{number}} validée"
@@ -457,6 +465,12 @@
       "approved": "Validée"
     },
     "approvedNote": "Validée · une ordonnance validée ne peut pas être modifiée",
+    "limit": {
+      "full": "Une ordonnance contient au plus {{max}} médicaments.",
+      "notAdded_one": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’a pas été ajouté.",
+      "notAdded_many": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’ont pas été ajoutés.",
+      "notAdded_other": "Une ordonnance contient au plus {{max}} médicaments. {{count}} n’ont pas été ajoutés."
+    },
     "rightLost": "Votre rôle ne vous permet plus de rédiger des ordonnances. Votre saisie reste lisible ici, mais ne peut pas être enregistrée.",
     "pad": {
       "toggle": "Bloc",
@@ -487,7 +501,6 @@
     "sidekick": {
       "label": "Contrôle Rx",
       "allergies": "Allergies",
-      "noAllergies": "Aucune allergie enregistrée",
       "matches": "{{medicine}} correspond à {{allergies}}",
       "since": "Depuis l’ordonnance {{number}} · {{date}}",
       "first": "Première ordonnance de ce patient",
@@ -504,6 +517,7 @@
       "reads": "Ce que lit le patient",
       "readsEmpty": "Les médicaments s’affichent ici en mots simples dès leur ajout",
       "summary": {
+        "notAsked": "Allergies pas encore demandées",
         "allergy_one": "{{count}} allergie concernée",
         "allergy_many": "{{count}} allergies concernées",
         "allergy_other": "{{count}} allergies concernées",
@@ -549,7 +563,11 @@
       "removeLabel": "Retirer {{medicine}}",
       "kept": "Gardé en connaissance de cause malgré l’allergie à {{allergies}}",
       "undo": "Annuler",
-      "held": "{{medicine}} correspond à une allergie — gardez-le ou retirez-le d’abord"
+      "held": "{{medicine}} correspond à une allergie — gardez-le ou retirez-le d’abord",
+      "reading": "Les médicaments sont encore en cours de chargement pour vérifier les allergies. Réessayez dans un instant.",
+      "unchecked": "Pas encore enregistré : la composition des médicaments n’a pas pu être vérifiée avec les allergies du patient. Enregistrez à nouveau pour continuer.",
+      "finishTyping": "Terminez de saisir l’allergie, puis enregistrez à nouveau.",
+      "rightLost": "Votre rôle ne permet plus de modifier les allergies : {{allergy}} n’a pas été enregistré. Enregistrez à nouveau pour continuer sans."
     },
     "allDays": {
       "label": "Tous les médicaments"
@@ -767,9 +785,9 @@
       "noName": "Nommez le compte rendu",
       "saved": "Compte rendu enregistré",
       "uploaded": "Compte rendu importé",
-      "missing_one": "{{name}} · {{count}} fichier manquant · Réessayez dans la fenêtre des importations",
-      "missing_many": "{{name}} · {{count}} de fichiers manquants · Réessayez dans la fenêtre des importations",
-      "missing_other": "{{name}} · {{count}} fichiers manquants · Réessayez dans la fenêtre des importations",
+      "missing_one": "{{name}} · {{count}} fichier manquant · Voyez pourquoi dans la fenêtre des importations",
+      "missing_many": "{{name}} · {{count}} de fichiers manquants · Voyez pourquoi dans la fenêtre des importations",
+      "missing_other": "{{name}} · {{count}} fichiers manquants · Voyez pourquoi dans la fenêtre des importations",
       "files_one": "{{count}} fichier",
       "files_many": "{{count}} de fichiers",
       "files_other": "{{count}} fichiers"
@@ -925,6 +943,7 @@
     "noFeel": "Choisissez où en est le patient",
     "saved": "Suivi enregistré pour {{name}}",
     "added": " · {{count}} ajoutés aux suggestions",
+    "held": " · {{count}} déjà dans le plan",
     "callBack": " · tâche de rappel du médecin créée",
     "updated": "Suivi mis à jour",
     "record": "Suivi",
@@ -993,7 +1012,8 @@
       "count_one": "{{count}} rendez-vous",
       "count_many": "{{count}} rendez-vous",
       "count_other": "{{count}} rendez-vous",
-      "empty": "Aucun rendez-vous pour le moment"
+      "empty": "Aucun rendez-vous pour le moment",
+      "emptyAtYourBranch": "Aucun rendez-vous sur votre site"
     },
     "prescriptions": {
       "records": "ordonnances",
@@ -1001,7 +1021,9 @@
       "count_many": "{{count}} ordonnances",
       "count_other": "{{count}} ordonnances",
       "empty": "Aucune ordonnance pour le moment",
-      "copied": "Ordonnance copiée"
+      "copied": "Ordonnance copiée",
+      "copiedAllergy": "Ordonnance copiée en brouillon. {{medicine}} correspond à l’allergie du patient ({{allergies}}).",
+      "copiedUnchecked": "Ordonnance copiée en brouillon. Ses médicaments n’ont pas pu être vérifiés avec les allergies du patient."
     },
     "treatments": {
       "records": "soins",
@@ -1033,6 +1055,7 @@
       "count_many": "{{count}} factures",
       "count_other": "{{count}} factures",
       "empty": "Aucune facture pour le moment",
+      "emptyAtYourBranch": "Aucune facture sur votre site",
       "countDue_one": "{{count}} facture · {{due}} dû",
       "countDue_many": "{{count}} factures · {{due}} dû",
       "countDue_other": "{{count}} factures · {{due}} dû",
@@ -1048,6 +1071,7 @@
       "count_many": "{{count}} opérations",
       "count_other": "{{count}} opérations",
       "empty": "Aucun paiement pour le moment",
+      "emptyAtYourBranch": "Aucun paiement sur votre site",
       "received": "+ {{amount}}",
       "paid": "− {{amount}}"
     },
@@ -1111,14 +1135,17 @@
       "added_one": "{{count}} élément ajouté depuis votre note",
       "added_many": "{{count}} d’éléments ajoutés depuis votre note",
       "added_other": "{{count}} éléments ajoutés depuis votre note",
-      "nothing": "Rien de reconnu pour le moment"
+      "nothing": "Rien de reconnu pour le moment",
+      "medicinesKept": "Les médicaments restent dans la note intelligente de {{name}}"
     },
     "visits": {
-      "empty": "Aucune visite pour le moment"
+      "empty": "Aucune visite pour le moment",
+      "emptyAtYourBranch": "Aucune visite sur votre site"
     },
     "photos": {
       "upload": "Importer",
       "empty": "Aucune photo pour le moment · importez la première",
+      "emptyPartly": "Aucune photo que vous puissiez voir",
       "add": "Ajouter des photos",
       "drop": "Déposez les photos ici ou cliquez pour importer",
       "dropBody": "JPG ou PNG jusqu’à 10 Mo · le collage fonctionne aussi"
@@ -1146,6 +1173,7 @@
       "filtersLabel": "Filtres d’activité",
       "notes": "Notes",
       "empty": "Aucune activité pour le moment",
+      "emptyPartly": "Aucune activité que vous puissiez voir",
       "masked": "₹ ••••"
     },
     "billing": {
@@ -1194,7 +1222,9 @@
       "kit": "⚡ {{name}}",
       "write": "Rédiger une ordonnance",
       "empty": "En un geste depuis un kit, ou rédigez-en une",
-      "prescribed": "{{name}} prescrit"
+      "prescribed": "{{name}} prescrit",
+      "allergy": "{{name}} n’est pas encore enregistré : {{medicine}} correspond à l’allergie du patient ({{allergies}}).",
+      "unchecked": "{{name}} n’est pas encore enregistré : ses médicaments n’ont pas pu être vérifiés avec les allergies du patient."
     },
     "treatment": {
       "repeat": "⚡ Répéter · {{name}} · séance {{session}}",

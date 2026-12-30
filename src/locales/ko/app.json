@@ -316,6 +316,8 @@
       "ageYears": "나이(세)",
       "agePlaceholder": "예: 34",
       "ageHint": "추정 · 매년 늘어남",
+      "ageFromDate": "생년월일로 계산 · 나이를 바꾸지 않으면 생년월일이 그대로 유지됩니다",
+      "ageStays": "날짜를 선택할 때까지 나이 {{age}}세가 유지됩니다",
       "types": "환자 유형",
       "typesHint": "여러 개 선택 가능",
       "status": "상태",
@@ -1715,6 +1717,25 @@
     "inStock": "재고 {{stock}}",
     "expired_other": "{{stock}} 기한 만료",
     "packEquivalent": "= {{packs}}"
+  },
+  "allergies": {
+    "label": "알레르기",
+    "placeholder": "예: 페니실린",
+    "add": "추가",
+    "remove": "{{name}} 삭제",
+    "noneKnown": "알려진 알레르기 없음",
+    "notAsked": "아직 묻지 않음",
+    "removeFirst": "이 항목을 선택하려면 먼저 알레르기를 삭제하세요",
+    "changed": "그사이 다른 사람이 이 환자 정보를 변경했습니다. 목록을 확인한 후 다시 시도하세요.",
+    "problems": {
+      "tooLong": "알레르기는 하나당 {{max}}자 이내로 입력하세요",
+      "tooMany": "알레르기는 최대 {{max}}개입니다"
+    },
+    "said": {
+      "added": "{{names}} 추가됨",
+      "removed": "{{name}} 삭제됨",
+      "already": "이미 목록에 있습니다"
+    }
   },
   "settingsNotes": {
     "apiKeyNameTooLong": "{{max}}자 이하로 입력하세요.",
