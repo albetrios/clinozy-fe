@@ -5422,6 +5422,7 @@ export interface operations {
                             visit_stage_changed_at?: string | null;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             pagination: {
                                 estimated_total?: number;
                                 has_more?: boolean;
@@ -10791,6 +10792,7 @@ export interface operations {
                             updated_at?: string;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             due_total?: number;
                             pagination: {
                                 estimated_total?: number;
@@ -12920,6 +12922,7 @@ export interface operations {
                             updated_at?: string;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             pagination: {
                                 estimated_total?: number;
                                 has_more?: boolean;
@@ -18167,6 +18170,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18249,6 +18253,7 @@ export interface operations {
                     /** Format: date-time */
                     follow_up_at?: string | null;
                     has_data_consent?: boolean;
+                    has_no_known_allergies?: boolean;
                     has_photo_consent?: boolean;
                     home_branch_id: string;
                     notes?: string | null;
@@ -18278,6 +18283,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18337,6 +18343,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18419,6 +18426,7 @@ export interface operations {
                     /** Format: date-time */
                     follow_up_at?: string | null;
                     has_data_consent?: boolean;
+                    has_no_known_allergies?: boolean;
                     has_photo_consent?: boolean;
                     home_branch_id?: string;
                     notes?: string | null;
@@ -18448,6 +18456,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -18622,6 +18631,7 @@ export interface operations {
                             /** @enum {string|null} */
                             followed?: "fully" | "mostly" | "partly" | "not_at_all" | null;
                             followed_note?: string | null;
+                            held_offering_ids?: string[];
                             id?: string;
                             needs_action?: boolean;
                             next_offering_ids?: string[];
@@ -21264,6 +21274,7 @@ export interface operations {
                             /** Format: date-time */
                             follow_up_at?: string | null;
                             has_data_consent?: boolean;
+                            has_no_known_allergies?: boolean | null;
                             has_photo_consent?: boolean;
                             home_branch_id?: string;
                             id?: string;
@@ -22443,6 +22454,7 @@ export interface operations {
                             updated_at?: string;
                         }[];
                         meta?: {
+                            covers_every_branch?: boolean;
                             pagination: {
                                 estimated_total?: number;
                                 has_more?: boolean;
