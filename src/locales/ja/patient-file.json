@@ -695,7 +695,6 @@
     "package": {
       "label": "パッケージから",
       "hint": "保存すると1回分を使用します",
-      "option": "{{name}} · {{total}} 回中 {{used}} 回使用",
       "usedCount": "{{total}} 回中 {{used}} 回使用",
       "numbered": "パッケージで決まります",
       "uses": "{{name}} を1回使用"

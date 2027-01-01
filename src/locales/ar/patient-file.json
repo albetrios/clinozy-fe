@@ -174,7 +174,7 @@
       "none": "غير مرتبطة بزيارة",
       "noneSub": "مرفوعة من الملف",
       "visit": "{{day}} · {{service}}",
-      "visitSub": "⁦#{{seq}}⁩ · {{status}}"
+      "visitSub": "\u2066#{{seq}}\u2069 · {{status}}"
     },
     "sizes": {
       "label": "حجم الصور المصغّرة",
@@ -800,7 +800,6 @@
     "package": {
       "label": "من باقة",
       "hint": "الحفظ يستخدم إحدى جلساتها",
-      "option": "{{name}} · استُخدمت {{used}} من {{total}}",
       "usedCount": "استُخدمت {{used}} من {{total}}",
       "numbered": "تحدده الباقة",
       "uses": "يستخدم جلسة واحدة من {{name}}"

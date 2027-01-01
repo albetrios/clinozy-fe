@@ -256,8 +256,9 @@ Motion is **subtle, fast, and purposeful** — it orients, it doesn't perform.
   opacity fade** so copy stays visible if animation is skipped or reduced-motion
   short-circuits duration. A flush room's frame fills `<main>` above the phone's
   tab bar and scrolls itself when its content is taller, so while the rise plays
-  (`data-replaying`, set by `useReplayedAnimation`) the frame clips its vertical
-  overflow — the 6px never flashes the frame's scrollbar. `accordion` for
+  (`data-replaying`, set by `useReplayedAnimation`) the frame hides its vertical
+  overflow (`hidden`, not `clip`, so its scroll offset survives) — the 6px never
+  flashes the frame's scrollbar. `accordion` for
   disclosure; `shimmer` for skeleton loading. Overlays use the shadcn enter/exit
   utilities (`tw-animate-css`). The sign-in stage is the one ambient motion —
   the **tour**: one patient (Riya) through seven chapters, each in its room's tone —

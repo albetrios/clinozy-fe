@@ -78,7 +78,7 @@ export function useTodayFloorView(): TodayFloorView {
   // Until the codes are known the floor is asked for (the usual first paint); once they are, a
   // member without the code never asks — an answer they may not have would read as an empty clinic.
   const mayReadFloor = !access.isResolved || access.can('appointments', 'view');
-  const readsFloor = access.isResolved && mayReadFloor;
+  const floorKnownReadable = access.isResolved && mayReadFloor;
   const readsEnquiries = access.can('leads', 'view');
   const params = { branchIds };
   const options = { enabled: !branchesPending, notifyOnError: false };
@@ -91,7 +91,7 @@ export function useTodayFloorView(): TodayFloorView {
     enabled: options.enabled && readsEnquiries,
   });
   const enquiriesPending = readsEnquiries && enquiries.isPending;
-  const floorPending = !access.isResolved || (readsFloor && floor.isPending);
+  const floorPending = !access.isResolved || (floorKnownReadable && floor.isPending);
   const { refetch: refetchFloor } = floor;
   const { refetch: refetchEnquiries } = enquiries;
   const retry = useCallback(() => {
@@ -99,7 +99,7 @@ export function useTodayFloorView(): TodayFloorView {
     void refetchEnquiries();
   }, [refetchFloor, refetchEnquiries]);
   const bookings = useListLoadError(
-    readInput(readsFloor, floor, {
+    readInput(floorKnownReadable, floor, {
       isPending: floorPending,
       refetch: retry,
       shows: mayReadFloor,

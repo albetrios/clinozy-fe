@@ -429,7 +429,10 @@ function ComposerActions({
 }) {
   const messaging = mode === 'whatsapp' || mode === 'instagram';
   return (
-    <div className="flex items-center gap-0.5 px-1.5 pt-1 pb-1.5">
+    <div
+      data-slot="chat-composer-bar"
+      className="flex items-center gap-0.5 px-1.5 pt-1 pb-1.5"
+    >
       {messaging ? (
         <Tooltip>
           <TooltipTrigger asChild>

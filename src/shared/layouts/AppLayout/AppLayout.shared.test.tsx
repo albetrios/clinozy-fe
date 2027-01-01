@@ -122,9 +122,9 @@ describe('AppMain — scroll restore across a remount', () => {
 });
 
 describe('AppMain — the room frame while the page rises', () => {
-  const FRAME_CLIP = 'has-[>[data-replaying]]:overflow-y-clip';
+  const FRAME_CLIP = 'has-[>[data-replaying]]:overflow-y-hidden';
 
-  it('clips a flush room’s frame vertically only while the rise plays', async () => {
+  it('hides a flush room’s vertical overflow only while the rise plays', async () => {
     const view = renderWithProviders(<AppMain flush />);
     const main = await view.findByTestId('main-content');
     const frame = main.firstElementChild;

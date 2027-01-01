@@ -67,13 +67,18 @@ describe('Report a bug trigger placement', () => {
     );
   });
 
-  // The patient file's chat ends in Send in that corner — on a phone (bug 25) and on a
-  // tablet and desktop too, where its wrapper is a `card` (bug 139): keyed on the chat
-  // column itself, at every width.
-  it('steps aside at every width while a chat column shows', () => {
-    const outsideMedia = rules.replace(/@media[^{]*\{[\s\S]*?\n\}/g, '');
-    expect(outsideMedia).toMatch(
-      /:root:has\(\s*\[data-slot='chat-column'\][\s\S]{0,300}\[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
+  // The patient file's chat ends in Send in that corner. On a phone it is a full-width
+  // sheet and the trigger steps aside (bug 25); from `md` it is a panel, so the trigger
+  // stays and the composer's bottom bar keeps its end free (bug 139).
+  it('steps aside on a phone while a chat column shows', () => {
+    expect(rules).toMatch(
+      /@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='chat-column'\]\)\s+\[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
+    );
+  });
+
+  it('keeps the chat composer\u2019s end clear of the trigger from md, outside a modal', () => {
+    expect(rules).toMatch(
+      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\):not\(:has\(\[data-slot\$='-overlay'\]\)\)\s+\[data-slot='chat-column'\]\s+\[data-slot='chat-composer-bar'\]\s*\{\s*padding-inline-end:\s*3\.25rem/,
     );
   });
 

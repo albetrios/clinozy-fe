@@ -432,13 +432,15 @@ export function AppMain({ flush = false }: { flush?: boolean } = {}) {
           changes for it. The page's 6px rise would push the room past the
           bottom and flash the frame's scrollbar for the length of the motion:
           while the rise plays (`data-replaying`, set by `useReplayedAnimation`)
-          the frame clips its vertical overflow instead, and scrolls again the
-          moment it settles. */}
+          the frame hides its vertical overflow instead, and scrolls again the
+          moment it settles. `hidden`, not `clip`: the frame stays a scroll
+          container, so its scroll offset survives the rise and a restore
+          written meanwhile (SHELL-1) lands. */}
       <div
         className={cn(
           layoutMainClassName(layoutWidth),
           flush &&
-            'flex min-h-0 flex-1 flex-col overflow-y-auto has-[>[data-replaying]]:overflow-y-clip',
+            'flex min-h-0 flex-1 flex-col overflow-y-auto has-[>[data-replaying]]:overflow-y-hidden',
         )}
       >
         <SectionErrorBoundary

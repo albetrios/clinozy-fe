@@ -852,6 +852,47 @@ describe('InvoiceDrawer — Quick fill on clinozy-be', () => {
       ]),
     );
   });
+
+  it('keeps a plan chip’s count whole beside a name that truncates (lane 15 #116)', async () => {
+    signIn();
+    const row = (id: string, name: string, quantity: number) => ({
+      id,
+      offeringId: id === 'osug_peel0000000000000000' ? TEST_PEEL_ID : TEST_LHR_ID,
+      name,
+      quantity,
+      price: null,
+      status: 'planned' as const,
+      reason: null,
+      sourceLabel: 'Patient file',
+      suggestedById: null,
+      invoicedQuantity: 0,
+      isFullyInvoiced: false,
+      isBelowLowestPrice: false,
+      createdAt: '2026-10-01T05:00:00.000Z',
+      updatedAt: '2026-10-01T05:00:00.000Z',
+    });
+    vi.mocked(fetchPlan).mockResolvedValue({
+      planTotal: 0,
+      suggestions: [
+        row('osug_peel0000000000000000', 'Research Peel', 2),
+        row('osug_lhr00000000000000000', 'LHR Full Face', 1),
+      ],
+    });
+    renderCreate({ patientId: TEST_MONEY_PATIENT_ID });
+    const two = await screen.findByTestId(
+      'invoice-drawer-quick-fill-plan-osug_peel0000000000000000',
+    );
+    expect(two).toHaveAccessibleName('Plan · Research Peel · ×2');
+    expect(two.querySelector('[data-slot="quick-fill-label"]')).toHaveClass('truncate');
+    expect(two.querySelector('[data-slot="quick-fill-detail"]')).toHaveTextContent(
+      '· ×2',
+    );
+    const one = screen.getByTestId(
+      'invoice-drawer-quick-fill-plan-osug_lhr00000000000000000',
+    );
+    expect(one).toHaveAccessibleName('Plan · LHR Full Face');
+    expect(one.querySelector('[data-slot="quick-fill-detail"]')).toBeNull();
+  });
 });
 
 /** The visit "Create invoice from visit" bills (D156). */

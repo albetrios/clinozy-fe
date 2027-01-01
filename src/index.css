@@ -1703,6 +1703,24 @@
     display: none;
   }
 }
+/* The patient file's Activity chat ends in that corner too — its composer's
+   "Send WhatsApp" (bug 139). On a phone the chat is a full-width sheet, so the
+   trigger steps aside while it shows. From `md` the chat is a panel at the
+   page's end: the trigger stays, and the composer's bottom bar keeps the
+   trigger's 44px plus an 8px gap free at its end, as a table's footer does. A
+   chat inside a modal needs neither: the overlay hides the trigger. */
+@media (max-width: 47.9375rem) {
+  :root:has([data-slot='chat-column']) [data-slot='feedback-trigger'] {
+    display: none;
+  }
+}
+@media (min-width: 48rem) {
+  :root:has([data-slot='feedback-trigger']):not(:has([data-slot$='-overlay']))
+    [data-slot='chat-column']
+    [data-slot='chat-composer-bar'] {
+    padding-inline-end: 3.25rem;
+  }
+}
 /* A list table's 44px footer runs along the bottom of the screen from `md` (the
    table fills the room), so its end — "N columns in rows · Show all", or the
    bulk bar's last action — sat under the trigger. The footer (the table card's
@@ -1731,14 +1749,6 @@
     [data-slot='photo-viewer']
   )
   [data-slot='feedback-trigger'] {
-  display: none;
-}
-/* It steps aside at every width too while a chat column shows outside a modal
-   — the patient file's Activity — whose composer ends in that corner ("Send
-   WhatsApp"): the phone sheet, the tablet and the desktop panel alike. Keyed on
-   the column, not the Activity's wrapper, which is a `card` from `md`. The
-   trigger is back the moment the chat closes. */
-:root:has([data-slot='chat-column']) [data-slot='feedback-trigger'] {
   display: none;
 }
 
