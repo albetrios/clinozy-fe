@@ -9,7 +9,7 @@
 | Opened | 2027-01-01 |
 | Branch | fix/prints-prescriptions-and-bills |
 | Baseline | none |
-| Status | done |
+| Status | frozen |
 | Summary | Iteration 18 of the bug list: a removed medicine never blocks a prescription, the Rx Pad loses nothing, every printed page names its paper, the real follow-up date, refunded and due amounts said, a used credit told as a credit, and orders that say what came |
 | Drop placed | 2027-01-01 |
 | Drop source | /home/user/it18/drop |
@@ -24,3 +24,4 @@
 - 2027-01-01 · ready-for-approval → approved · — · Claude
 - 2027-01-01 · approved → implementing · — · Claude
 - 2027-01-01 · implementing → done · — · Claude
+- 2027-01-01 · done → frozen · — · Claude
