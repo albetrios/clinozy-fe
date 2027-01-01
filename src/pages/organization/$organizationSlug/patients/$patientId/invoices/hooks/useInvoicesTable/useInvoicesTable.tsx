@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
+import { invoiceShownStatus } from '@/shared/app/app-invoice-status.ts';
 import {
   INVOICE_STATUS_TONES,
   INVOICE_TYPE_TONES,
@@ -29,6 +30,7 @@ import {
   type StaffChip,
   useStaffLookup,
 } from '../../../shared/hooks/useStaffLookup/index.ts';
+import { INVOICES_KEYS } from '../../invoices.constants.ts';
 
 const keys = PATIENT_TABLE_KEYS;
 const rowOf = (original: unknown) => original as InvoiceRecord;
@@ -38,8 +40,12 @@ const rowOf = (original: unknown) => original as InvoiceRecord;
  * and its type) · Items (the billed names over the remark, or "1 item") · Team
  * (hidden) · Bill · Paid / due · Status · Date, 1120px in all — every figure
  * the server's, in rupees (`total`, `paid_amount`, `due_amount`,
- * `payment_status`). On a phone Items leads, Bill is the key and Paid / due,
- * the invoice, the status and the date fold under it.
+ * `payment_status`, `refunded_amount`). On a phone Items leads, Bill is the key
+ * and Paid / due ("₹1,000 paid · ₹3,130 due", "₹4,130 due" when nothing is
+ * paid — bug 200), the invoice, the status and the date fold under it. A bill
+ * with a refund says "Refunded" (none of its money kept) or "Part refunded",
+ * and its Paid / due names what was given back ("₹700 paid · ₹300 refunded ·
+ * nothing due", bug 197) — from the invoice alone, the same for every role.
  */
 function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
   const { t } = useTranslation(PATIENT_TABLE_NS);
@@ -49,7 +55,46 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
   const formatRupees = useRupeeFormat();
   const type = (invoice: InvoiceRecord) => tApp(APP_KEYS.invoiceTypes[invoice.type]);
   const status = (invoice: InvoiceRecord) =>
-    tApp(APP_KEYS.invoiceStatuses[invoice.status]);
+    tApp(APP_KEYS.invoiceStatuses[invoiceShownStatus(invoice)]);
+  const tone = (invoice: InvoiceRecord) =>
+    INVOICE_STATUS_TONES[invoiceShownStatus(invoice)];
+  const amounts = ({ paid, refunded, due }: InvoiceRecord) => ({
+    paid: formatRupees(paid),
+    refunded: formatRupees(refunded),
+    due: formatRupees(due),
+  });
+  /** What was given back and what is due — the cell's caption under a refunded bill's Paid. */
+  const refundedCaption = (invoice: InvoiceRecord) =>
+    t(
+      invoice.due > 0 ? INVOICES_KEYS.refundedDue : INVOICES_KEYS.refundedNothingDue,
+      amounts(invoice),
+    );
+  /** The folded Paid / due: every figure on one line, none of them a lone "₹0". */
+  const paidDue = (invoice: InvoiceRecord) => {
+    const { paid, refunded, due } = invoice;
+    if (refunded > 0) {
+      if (paid <= 0) return refundedCaption(invoice);
+      const key =
+        due > 0 ? INVOICES_KEYS.paidRefundedDue : INVOICES_KEYS.paidRefundedNothingDue;
+      return t(key, amounts(invoice));
+    }
+    if (paid <= 0) {
+      // Nothing paid: what is due alone, or "Nothing due" for a zero-total bill — never "₹0 paid".
+      return due > 0
+        ? t(INVOICES_KEYS.paidNone, amounts(invoice))
+        : t(keys.invoices.nothingDue);
+    }
+    return t(
+      due > 0 ? INVOICES_KEYS.paidDue : INVOICES_KEYS.paidNothingDue,
+      amounts(invoice),
+    );
+  };
+  const dueCaption = (invoice: InvoiceRecord) => {
+    if (invoice.refunded > 0) return refundedCaption(invoice);
+    return invoice.due > 0
+      ? t(keys.invoices.due, { amount: formatRupees(invoice.due) })
+      : t(keys.invoices.nothingDue);
+  };
   const items = (invoice: InvoiceRecord) =>
     invoice.items.map((line) => line.name).join(', ');
   const team = (invoice: InvoiceRecord) =>
@@ -134,14 +179,18 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
                 due > 0 ? 'text-tone-blush-foreground' : 'text-tone-sage-foreground',
               )}
             >
-              {due > 0
-                ? t(keys.invoices.due, { amount: formatRupees(due) })
-                : t(keys.invoices.nothingDue)}
+              {dueCaption(row.original)}
             </span>
           </span>
         );
       },
-      meta: { track: '130px', align: 'end' },
+      meta: {
+        track: '130px',
+        align: 'end',
+        // Folded, one line carries every figure — never a lone "₹0" (bug 200), and what a refund
+        // gave back (bug 197). The CSV's Paid / due cell is this text too (`exportTableCsv`).
+        foldValue: (original) => paidDue(rowOf(original)),
+      },
     },
     {
       id: 'status',
@@ -149,7 +198,7 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
       header: t(keys.columns.status),
       enableSorting: false,
       cell: ({ row }) => (
-        <TonePill tone={INVOICE_STATUS_TONES[row.original.status]} dot>
+        <TonePill tone={tone(row.original)} dot>
           {status(row.original)}
         </TonePill>
       ),
@@ -158,7 +207,7 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
         kind: 'badges',
         foldValue: (original) => ({
           value: status(rowOf(original)),
-          dotClassName: TONE_CLASSES[INVOICE_STATUS_TONES[rowOf(original).status]].fill,
+          dotClassName: TONE_CLASSES[tone(rowOf(original))].fill,
         }),
       },
     },

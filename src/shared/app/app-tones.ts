@@ -1,4 +1,3 @@
-import type { InvoiceStatus } from '@/shared/api/app/app-money.ts';
 import type {
   AppointmentStatus,
   CheckinFeel,
@@ -25,6 +24,8 @@ import type {
 } from '@/shared/api/app/app-schema.ts';
 import type { LeadRecordSource } from '@/shared/api/app/leads-fixture-contracts.ts';
 import type { OfferStatus } from '@/shared/api/app/offerings-contracts.ts';
+
+import type { InvoiceShownStatus } from './app-invoice-status.ts';
 
 /**
  * Each clinic section's tone — one per section, never shared (`shell.md:42`). Branches takes
@@ -247,11 +248,20 @@ export const INVOICE_TYPE_TONES: Readonly<Record<InvoiceType, Tone>> = {
   consultation: 'lav',
 };
 
-/** An invoice status's pill (`pyStatus`, H:3633): Paid sage, Partly paid butter, Due blush. */
-export const INVOICE_STATUS_TONES: Readonly<Record<InvoiceStatus, Tone>> = {
+/**
+ * An invoice's pill by the status it shows (`invoiceShownStatus`; `pyStatus`, H:3633): Paid
+ * sage, Partly paid butter, Due blush — and a bill whose money was given back (bug 197):
+ * Refunded plum, Part refunded peach. Neither is stone (a stone row edge reads disabled), a type
+ * tone (Clinic sky, Medical sage, Consultation lav) or a green beside Paid's sage (mint, lime),
+ * so a refund never looks like another status or the type pill beside it; both pass WCAG AA
+ * (`preset-contrast.test.ts`).
+ */
+export const INVOICE_STATUS_TONES: Readonly<Record<InvoiceShownStatus, Tone>> = {
   paid: 'sage',
   partial: 'butter',
   unpaid: 'blush',
+  refunded: 'plum',
+  partRefunded: 'peach',
 };
 
 /** Which way a credit goes (`payments.md:45`): Give blush, Take sky. */

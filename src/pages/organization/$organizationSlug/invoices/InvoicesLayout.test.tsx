@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { isValidElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,14 @@ vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
   previewInvoice: vi.fn(),
   previewInvoiceChange: vi.fn(),
   updateInvoice: vi.fn(),
+}));
+vi.mock('@/shared/api/app/credits-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  settleCredit: vi.fn(),
+}));
+vi.mock('@/shared/api/app/payments-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  reversePayment: vi.fn(),
 }));
 vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -34,7 +42,9 @@ vi.mock('@/shared/tenancy/my-membership.ts', async (importOriginal) => ({
   findMyMembershipId: vi.fn(),
 }));
 
+import { HTTP } from '@/core/config/constants.ts';
 import * as branchesApi from '@/shared/api/app/branches-api.ts';
+import { settleCredit } from '@/shared/api/app/credits-api.ts';
 import { fetchTeamDirectory } from '@/shared/api/app/directory-api.ts';
 import {
   fetchInvoice,
@@ -47,8 +57,11 @@ import {
 import type { InvoiceDetail } from '@/shared/api/app/invoices-contracts.ts';
 import { fetchAllOfferings, fetchAllOffers } from '@/shared/api/app/offerings-api.ts';
 import { fetchPatient } from '@/shared/api/app/patients-api.ts';
+import { reversePayment } from '@/shared/api/app/payments-api.ts';
 import { fetchPlan } from '@/shared/api/app/plan-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { useSettleCredit } from '@/shared/hooks/useCredits/index.ts';
+import { useReversePayment } from '@/shared/hooks/usePayments/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { findMyMembershipId } from '@/shared/tenancy/my-membership.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
@@ -62,9 +75,12 @@ import {
 } from '@/tests/utils/invoice-doubles.ts';
 import { patientRecord } from '@/tests/utils/patient-doubles.ts';
 import {
+  creditRow,
   invoiceRecord,
+  ledgerRow,
   TEST_INVOICE_ID,
   TEST_MONEY_AUTHOR_ID,
+  TEST_MONEY_BRANCH_ID,
   TEST_MONEY_CONTACT_ID,
   TEST_MONEY_PATIENT_ID,
 } from '@/tests/utils/payments-doubles.ts';
@@ -73,6 +89,7 @@ import {
   renderInvoicesRoutes,
   resetInvoicesRoutes,
 } from './__tests__/integration/invoices-test-router.tsx';
+import { InvoicesLayout } from './InvoicesLayout.tsx';
 
 const viewport = vi.hoisted(() => ({ tier: 'desktop' as ViewportTier }));
 vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
@@ -306,6 +323,110 @@ describe('InvoicesLayout — the invoice routes over the ledger (KICKOFF §4, §
     vi.mocked(fetchInvoice).mockResolvedValue(stored);
     await user.click(retry);
     expect(await screen.findByTestId('invoice-drawer-tag')).toHaveTextContent('#5');
+  });
+
+  it('reopens Edit invoice after a refund or its undo on the Payments pages on the server’s money — never the cached Paid (bug 197)', async () => {
+    let record = invoiceRecord({ paid: 500, refunded: 0, due: 0, status: 'paid' });
+    const bumped = (changes: Partial<typeof record>) => ({
+      ...record,
+      ...changes,
+      updatedAt: new Date(Date.parse(record.updatedAt) + 60_000).toISOString(),
+    });
+    stored = invoiceDetail(record);
+    // The server: the change preview reads the invoice as stored — paid + refunded = total (D93).
+    vi.mocked(previewInvoiceChange).mockImplementation(async ({ invoice }) =>
+      invoicePreview(
+        [
+          {
+            id: invoice.items[0]?.id ?? null,
+            offeringId: 'off_3f4nzxf53tfyf9k6hlna1',
+            name: 'Consultation',
+            qty: 1,
+            rate: 500,
+            gstPct: 0,
+          },
+        ],
+        { type: 'consultation', paid: invoice.paid, refunded: invoice.refunded, due: 0 },
+      ),
+    );
+    vi.mocked(settleCredit).mockImplementation(async () => {
+      record = bumped({ paid: 0, refunded: 500 });
+      stored = invoiceDetail(record);
+      return {
+        credit: creditRow(),
+        amount: 500,
+        paymentSeq: 7,
+        invoiceSeq: 5,
+        creditNoteSeq: 1,
+      };
+    });
+    vi.mocked(reversePayment).mockImplementation(async () => {
+      record = bumped({ paid: 500, refunded: 0 });
+      stored = invoiceDetail(record);
+      return ledgerRow();
+    });
+    // The Payments pages' refund and its undo, as the rooms run them, beside the island's host.
+    const writes: {
+      settle?: ReturnType<typeof useSettleCredit>;
+      reverse?: ReturnType<typeof useReversePayment>;
+    } = {};
+    function Host() {
+      writes.settle = useSettleCredit();
+      writes.reverse = useReversePayment();
+      return <InvoicesLayout />;
+    }
+    const edit = `${BASE}/${TEST_INVOICE_ID}/edit`;
+    const { router, queryClient } = renderInvoicesRoutes(edit, { host: Host });
+    // As the app's client: an answered read stays fresh five minutes (`HTTP.STALE_TIME`).
+    queryClient.setDefaultOptions({
+      ...queryClient.getDefaultOptions(),
+      queries: { ...queryClient.getDefaultOptions().queries, staleTime: HTTP.STALE_TIME },
+    });
+    const payment = () => screen.getByTestId('invoice-drawer-step-payment');
+    const badges = () => screen.getByTestId('invoice-drawer-badges');
+    await waitFor(() => expect(payment()).toHaveTextContent('Paid ₹500 · due ₹0'));
+    expect(badges()).toHaveTextContent('Fully paid');
+
+    /** Close, run the write while nothing reads the invoice, reopen on a read the test holds. */
+    const reopenAfter = async (write: () => Promise<unknown>) => {
+      await act(() => router.navigate({ to: BASE }));
+      await waitFor(() => expect(screen.queryByTestId('invoice-drawer')).toBeNull());
+      await act(write);
+      let answer: () => void = () => undefined;
+      vi.mocked(fetchInvoice).mockImplementationOnce(
+        () =>
+          new Promise<InvoiceDetail>((resolve) => {
+            answer = () => resolve(stored);
+          }),
+      );
+      await act(() => router.navigate({ to: edit }));
+      // The reopened drawer waits on its own read: the shell, never the cached invoice.
+      expect(await screen.findByTestId('invoice-drawer-skeleton')).toBeInTheDocument();
+      expect(screen.queryByTestId('invoice-drawer-step-payment')).toBeNull();
+      await act(async () => answer());
+    };
+
+    await reopenAfter(() =>
+      writes.settle!.mutateAsync({
+        credit: creditRow(),
+        settlement: {
+          action: 'give_back',
+          branchId: TEST_MONEY_BRANCH_ID,
+          splits: [{ mode: 'cash', amount: 500 }],
+        },
+      }),
+    );
+    await waitFor(() =>
+      expect(payment()).toHaveTextContent('Paid ₹0 · refunded ₹500 · due ₹0'),
+    );
+    expect(badges()).toHaveTextContent('Refunded');
+    expect(badges()).not.toHaveTextContent('Fully paid');
+
+    await reopenAfter(() =>
+      writes.reverse!.mutateAsync({ id: 'pay_refund', reason: 'Mistake' }),
+    );
+    await waitFor(() => expect(payment()).toHaveTextContent('Paid ₹500 · due ₹0'));
+    expect(badges()).toHaveTextContent('Fully paid');
   });
 
   it('shows nothing of its own at the bare route — the ledger alone', async () => {

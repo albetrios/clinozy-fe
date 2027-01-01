@@ -2,11 +2,17 @@ import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 
-import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
+import {
+  invoicePartyOf,
+  type InvoiceRecord,
+  invoiceWire as invoiceWireSchema,
+  toInvoiceRecord,
+} from '@/shared/api/app/invoices-contracts.ts';
+import { invoiceCreditNotes } from '@/shared/app/app-invoice-status.ts';
 import { PRINT_TEMPLATE_TEST_IDS } from '@/shared/components/PrintTemplate/print-template.constants.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { invoiceDetail, TEST_PEEL_ID } from '@/tests/utils/invoice-doubles.ts';
-import { invoiceRecord } from '@/tests/utils/payments-doubles.ts';
+import { invoiceRecord, invoiceWire } from '@/tests/utils/payments-doubles.ts';
 
 import { InvoicePrint, type InvoicePrintProps } from './InvoicePrint.tsx';
 
@@ -241,6 +247,95 @@ describe('InvoicePrint', () => {
     );
   });
 
+  it('prints a bill whose money was all given back as REFUNDED, the refund and its credit note, nothing due (bug 197)', () => {
+    render(
+      <InvoicePrint
+        {...propsFor(peelInvoice({ paid: 0, refunded: 3505.66, due: 0, status: 'paid' }))}
+        creditNotes={[1]}
+      />,
+    );
+    expect(field('Status:')).toHaveTextContent('Refunded');
+    const summary = screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.invoiceSummary);
+    expect(within(summary).getByText('Refunded:').nextElementSibling).toHaveTextContent(
+      '₹3,505.66',
+    );
+    expect(
+      within(summary).getByText('Credit note:').nextElementSibling,
+    ).toHaveTextContent('CN-001');
+    expect(
+      within(summary).getByText('Balance Due:').nextElementSibling,
+    ).toHaveTextContent('₹0.00');
+  });
+
+  it('prints a part refund as PART REFUNDED with the amount given back and every credit note', () => {
+    render(
+      <InvoicePrint
+        {...propsFor(
+          peelInvoice({ paid: 2505.66, refunded: 1000, due: 0, status: 'paid' }),
+        )}
+        creditNotes={[1, 12]}
+      />,
+    );
+    expect(field('Status:')).toHaveTextContent('Part refunded');
+    const summary = screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.invoiceSummary);
+    expect(within(summary).getByText('Refunded:').nextElementSibling).toHaveTextContent(
+      '₹1,000.00',
+    );
+    expect(
+      within(summary).getByText('Credit notes:').nextElementSibling,
+    ).toHaveTextContent('CN-001, CN-012');
+  });
+
+  it('prints what came in above a refund, so Bill − Received = Balance and the refund reads inside it', () => {
+    // ₹3,505.66 billed and paid, ₹1,000 of it given back: ₹2,505.66 kept, nothing due.
+    render(
+      <InvoicePrint
+        {...propsFor(
+          peelInvoice({ paid: 2505.66, refunded: 1000, due: 0, status: 'paid' }),
+        )}
+        creditNotes={[1]}
+      />,
+    );
+    const summary = screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.invoiceSummary);
+    const received = within(summary).getByText('Received:');
+    expect(received.nextElementSibling).toHaveTextContent('₹3,505.66');
+    const refunded = within(summary).getByText('Refunded:');
+    // Received sits right above Refunded.
+    expect(received.parentElement?.nextElementSibling).toBe(refunded.parentElement);
+    expect(
+      within(summary).getByText('Balance Due:').nextElementSibling,
+    ).toHaveTextContent('₹0.00');
+  });
+
+  it('names a return kept as store credit on its own line, the bill still Paid with no refund (MD33)', () => {
+    render(
+      <InvoicePrint
+        {...propsFor(peelInvoice({ paid: 3505.66, due: 0, status: 'paid' }))}
+        storeCreditNotes={[9]}
+      />,
+    );
+    expect(field('Status:')).toHaveTextContent('Paid');
+    const summary = screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.invoiceSummary);
+    expect(
+      within(summary).getByText('Store credit note:').nextElementSibling,
+    ).toHaveTextContent('CN-009');
+    expect(within(summary).queryByText('Refunded:')).toBeNull();
+    expect(within(summary).queryByText('Received:')).toBeNull();
+  });
+
+  it('prints a normal bill with no refund line and no credit note', () => {
+    render(
+      <InvoicePrint
+        {...propsFor(peelInvoice({ paid: 3505.66, due: 0, status: 'paid' }))}
+        creditNotes={[]}
+      />,
+    );
+    expect(field('Status:')).toHaveTextContent('Paid');
+    expect(screen.queryByText('Refunded:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Received:')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Credit notes?:$/)).not.toBeInTheDocument();
+  });
+
   it('prints the Remark as the note, else "No additional notes"', () => {
     const { unmount } = render(
       <InvoicePrint {...propsFor(peelInvoice({ remark: 'Free first visit' }))} />,
@@ -446,5 +541,109 @@ describe('InvoicePrint', () => {
   it('has no axe violations', async () => {
     const { container } = render(<InvoicePrint {...propsFor()} />);
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/** The running line every page after the first prints, as its page rules carry it. */
+const runningLineOf = (container: HTMLElement) =>
+  /@top-left \{ content: "([^"]*)"/.exec(
+    container.querySelector('style[data-slot="print-page-rules"]')?.textContent ?? '',
+  )?.[1];
+
+describe('InvoicePrint — a bill saved before iteration 18 (160)', () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ formatLocale: 'en-IN', currencyCode: 'INR' });
+  });
+
+  afterEach(() => {
+    useLocaleStore.setState({
+      formatLocale: 'en-US',
+      currencyCode: 'USD',
+      numberStyle: 'auto',
+    });
+  });
+
+  /**
+   * The sheet as the drawer builds it (`invoiceSheet`) from a bill read through the real schema:
+   * its party from its contact, no live credit notes read (`creditNotes` undefined) and the
+   * ledger's refunds — an old bill's refunded money still sits in `paid` with `refunded` 0 (D93).
+   */
+  function oldBillProps(
+    patch: Record<string, unknown>,
+    payments: Parameters<typeof invoiceCreditNotes>[0]['payments'] = [],
+  ): InvoicePrintProps {
+    const invoice = toInvoiceRecord(invoiceWireSchema.parse(invoiceWire(patch)));
+    const notes = invoiceCreditNotes({
+      refunded: invoice.refunded,
+      payments,
+      creditNotes: undefined,
+    });
+    const { sheet } = invoiceDetail(invoice);
+    return {
+      invoice,
+      party: invoicePartyOf(invoice),
+      organization: sheet.organization,
+      branch: { ...sheet.branch, gstNumber: null },
+      creditNotes: notes.refunds,
+      storeCreditNotes: notes.storeCredit,
+    };
+  }
+
+  const OLD_PAID = {
+    invoice_date: '2025-03-14',
+    paid_amount: 500,
+    refunded_amount: 0,
+    due_amount: 0,
+    payment_status: 'paid',
+    is_settled: true,
+    remark: null,
+    created_by_membership_id: null,
+  };
+
+  it('prints a walk-in bill with no contact: the dash in the running line, never "undefined" or "null"', () => {
+    const { container } = render(
+      <InvoicePrint
+        {...oldBillProps({ ...OLD_PAID, contact: null, patient_id: null })}
+      />,
+    );
+    expect(screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.invoice)).toBeInTheDocument();
+    expect(runningLineOf(container)).toBe('— · 2026-27/0005 · 14/03/2025 (continued)');
+    expect(field('Name:')).toHaveTextContent('—');
+    expect(field('Phone:')).toHaveTextContent('—');
+    expect(screen.getByText('No additional notes')).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/undefined|null|NaN/);
+  });
+
+  it('names the contact of a bill without a patient file in the running line', () => {
+    const { container } = render(
+      <InvoicePrint {...oldBillProps({ ...OLD_PAID, patient_id: null })} />,
+    );
+    const name = screen.getByText('Name:').nextElementSibling?.textContent ?? '';
+    expect(name).not.toBe('—');
+    expect(runningLineOf(container)).toBe(
+      `${name} · 2026-27/0005 · 14/03/2025 (continued)`,
+    );
+    expect(container.textContent).not.toMatch(/undefined|null|NaN/);
+  });
+
+  it('prints no refund and no credit note line while refunded is 0 — even with a refund on the ledger', () => {
+    const { container } = render(
+      <InvoicePrint
+        {...oldBillProps(OLD_PAID, [
+          {
+            id: 'pay_oldrefund0000000000000',
+            kind: 'refund',
+            creditNoteSeq: 3,
+            reversedByPaymentId: null,
+          },
+        ])}
+      />,
+    );
+    expect(screen.queryByText('Refunded:')).toBeNull();
+    expect(screen.queryByText('Received:')).toBeNull();
+    expect(screen.queryByText(/Credit notes?:/)).toBeNull();
+    expect(screen.queryByText(/Store credit notes?:/)).toBeNull();
+    expect(container.textContent).not.toMatch(/CN-/);
+    expect(container.textContent).not.toMatch(/undefined|null|NaN/);
   });
 });

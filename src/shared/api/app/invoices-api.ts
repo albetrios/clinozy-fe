@@ -11,6 +11,8 @@ import {
   type ClinicInvoiceType,
   invoiceChangeOf,
   invoiceCreateBodyOf,
+  type InvoiceCreditNote,
+  invoiceCreditNoteWire,
   type InvoiceDetail,
   type InvoiceInput,
   invoiceListMetaWire,
@@ -31,6 +33,7 @@ import {
   type InvoiceTotals,
   invoiceWire,
   planLinkedLines,
+  toInvoiceCreditNote,
   toInvoicePreview,
   toInvoiceRecord,
   toInvoiceSheetBranch,
@@ -219,13 +222,52 @@ async function sheetOf(branchId: string): Promise<InvoiceSheet> {
   };
 }
 
-/** An invoice with what reads beside it: its party, its ledger entries and the sheet. */
-async function detailOf(invoice: InvoiceRecord): Promise<InvoiceDetail> {
-  const [payments, sheet] = await Promise.all([
+/** An invoice's live credit notes, oldest first (every page) — a refund's or a store credit's. */
+export async function listInvoiceCreditNotes(
+  invoiceId: string,
+): Promise<InvoiceCreditNote[]> {
+  return collectAllPages(async (after) => {
+    const response = await api.get('/app/invoices/{invoice_id}/credit-notes', {
+      params: { invoice_id: invoiceId },
+      query: { limit: ALL_PAGE_SIZE, after: after ?? undefined, order: 'asc' },
+    });
+    return {
+      rows: z
+        .array(invoiceCreditNoteWire)
+        .parse(response.data ?? [])
+        .map(toInvoiceCreditNote),
+      next: pageOf(response.meta?.pagination).next,
+    };
+  }, 'invoice credit notes');
+}
+
+/**
+ * An invoice with what reads beside it: its party, its ledger entries, its credit notes (a store
+ * credit writes one with no ledger entry, MD33) and the sheet. The credit notes are optional: a
+ * failed read leaves them out (the print then names the refunds' notes from the ledger), and a
+ * save reads none — a new bill has none, and the drawer and print read the detail again.
+ */
+async function detailOf({
+  invoice,
+  withCreditNotes,
+}: {
+  invoice: InvoiceRecord;
+  withCreditNotes: boolean;
+}): Promise<InvoiceDetail> {
+  const [payments, creditNotes, sheet] = await Promise.all([
     listInvoicePayments(invoice.id),
+    withCreditNotes
+      ? listInvoiceCreditNotes(invoice.id).catch(() => undefined)
+      : Promise.resolve(undefined),
     sheetOf(invoice.branchId),
   ]);
-  return { invoice, party: invoicePartyOf(invoice), payments, sheet };
+  return {
+    invoice,
+    party: invoicePartyOf(invoice),
+    payments,
+    ...(creditNotes ? { creditNotes } : {}),
+    sheet,
+  };
 }
 
 /**
@@ -236,7 +278,10 @@ export async function fetchInvoice(invoiceId: string): Promise<InvoiceDetail> {
   const response = await api.get('/app/invoices/{invoice_id}', {
     params: { invoice_id: invoiceId },
   });
-  return detailOf(toInvoiceRecord(invoiceWire.parse(response.data)));
+  return detailOf({
+    invoice: toInvoiceRecord(invoiceWire.parse(response.data)),
+    withCreditNotes: true,
+  });
 }
 
 // ── Quick fill ──
@@ -325,10 +370,16 @@ export async function previewInvoiceChange({
 
 // ── Writes ──
 
-/** A saved invoice as the drawer reads it back, with how many plan rows it bills. */
+/**
+ * A saved invoice as the drawer reads it back, with how many plan rows it bills — no credit notes:
+ * the drawer takes only the invoice from it, and a failed note read must not fail a written save.
+ */
 async function saveResultOf(data: unknown): Promise<InvoiceSaveResult> {
   const invoice = toInvoiceRecord(invoiceWire.parse(data));
-  return { detail: await detailOf(invoice), planLinked: planLinkedLines(invoice) };
+  return {
+    detail: await detailOf({ invoice, withCreditNotes: false }),
+    planLinked: planLinkedLines(invoice),
+  };
 }
 
 /**
@@ -366,7 +417,10 @@ export async function updateInvoice({
 }): Promise<InvoiceSaveResult> {
   const change = invoiceChangeOf(invoice, input);
   if (Object.keys(change).length === 0) {
-    return { detail: await detailOf(invoice), planLinked: planLinkedLines(invoice) };
+    return {
+      detail: await detailOf({ invoice, withCreditNotes: false }),
+      planLinked: planLinkedLines(invoice),
+    };
   }
   const response = await api.patch('/app/invoices/{invoice_id}', {
     params: { invoice_id: invoice.id },

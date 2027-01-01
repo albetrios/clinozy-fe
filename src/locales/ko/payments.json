@@ -299,6 +299,7 @@
     "noInvoice": "청구서 없음",
     "invoicePaid": "{{bill}} · 결제 완료",
     "invoiceDue": "{{bill}} · 미수 {{due}}",
+    "invoiceStatus": "{{bill}} · {{status}}",
     "settleBy": "정산 기한",
     "note": "메모",
     "notePlaceholder": {

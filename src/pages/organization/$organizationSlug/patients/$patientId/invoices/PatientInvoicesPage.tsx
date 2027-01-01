@@ -10,6 +10,7 @@ import type {
   InvoiceRecord,
   InvoiceTotals,
 } from '@/shared/api/app/invoices-contracts.ts';
+import { invoiceShownStatus } from '@/shared/app/app-invoice-status.ts';
 import { INVOICE_STATUS_TONES } from '@/shared/app/app-tones.ts';
 import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChooser/index.ts';
 import {
@@ -118,7 +119,7 @@ export function PatientInvoicesPage() {
         countLabel={countLabel}
         minWidth={1120}
         onRowClick={row.open}
-        rowTone={(invoice) => INVOICE_STATUS_TONES[invoice.status]}
+        rowTone={(invoice) => INVOICE_STATUS_TONES[invoiceShownStatus(invoice)]}
         rowActions={row.actions}
         paging={invoices}
       />

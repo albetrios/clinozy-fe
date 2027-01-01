@@ -113,6 +113,8 @@ export const INVOICE_DRAWER_KEYS = {
     amount: 'invoiceDrawer.payment.amount',
     addMode: 'invoiceDrawer.payment.addMode',
     paidTotal: 'invoiceDrawer.payment.paidTotal',
+    /** A saved bill with a refund (bug 197): "Paid ₹400 · refunded ₹100 · due ₹0". */
+    paidRefundedTotal: 'invoiceDrawer.payment.paidRefundedTotal',
   },
   totals: {
     label: 'invoiceDrawer.totals.label',
@@ -168,6 +170,8 @@ export const INVOICE_DRAWER_KEYS = {
     dayClosed: 'invoiceDrawer.refusals.dayClosed',
     settled: 'invoiceDrawer.refusals.settled',
     belowPaid: 'invoiceDrawer.refusals.belowPaid',
+    /** A bill with a refund: its floor is what came in, refunds included (bug 197). */
+    belowReceived: 'invoiceDrawer.refusals.belowReceived',
     offeringInUse: 'invoiceDrawer.refusals.offeringInUse',
     treatmentBilled: 'invoiceDrawer.refusals.treatmentBilled',
     saleBillChanged: 'invoiceDrawer.refusals.saleBillChanged',
