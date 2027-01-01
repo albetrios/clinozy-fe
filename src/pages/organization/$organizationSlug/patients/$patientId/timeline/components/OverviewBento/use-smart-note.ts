@@ -28,8 +28,22 @@ import { TIMELINE_KEYS, TIMELINE_NS } from '../../timeline.constants.ts';
 import {
   loadSmartNoteReading,
   parseSmartNote,
+  type SmartNoteChip,
   type SmartNoteReading,
 } from './smart-note.ts';
+
+/**
+ * What a refused chip's note gives back: the parts of `typed` the refused chips came from, each
+ * once, in the order they were typed — a chip without one gives its label.
+ */
+function typedParts(typed: string, refused: readonly SmartNoteChip[]): string {
+  const at = (part: string) => {
+    const index = typed.indexOf(part);
+    return index === -1 ? typed.length : index;
+  };
+  const parts = [...new Set(refused.map((chip) => chip.source || chip.text))];
+  return parts.sort((one, other) => at(one) - at(other)).join(', ');
+}
 
 /** The smart note's text and what "Add" does with it. */
 export interface SmartNote {
@@ -52,7 +66,9 @@ export interface SmartNote {
  * language's words load while the note is typed; if they cannot, "Add" says
  * so with a Retry rather than claim it recognised nothing. Read after the person left the page, or opened a form over it, its
  * medicines stay in the note, and it says so (bug 62). The text is the
- * patient's, kept while another section is open.
+ * patient's, kept while another section is open. What it read leaves the box,
+ * what it did not understand stays (bug 103); a refused save gives back the
+ * part that was typed, and "added" counts only what the server kept (bug 102).
  */
 export function useSmartNote(lists: ClinicalLists): SmartNote {
   const { t } = useTranslation(TIMELINE_NS);
@@ -66,7 +82,8 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
   const catalog = useRxCatalog(writesRx ? patientId : '');
   const draftKey = smartNoteDraftKey(patientId);
   const [note, setNote] = useKeptDraft(draftKey);
-  // One "Add" at a time: Enter and the button can both fire while the words load.
+  // One "Add" at a time — until its saves are answered: Enter and the button can both fire,
+  // and a slow line must not send a chip twice (bug 102).
   const applying = useRef(false);
 
   useEffect(() => {
@@ -74,9 +91,25 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
     loadSmartNoteReading(locale).catch(() => undefined);
   }, [locale]);
 
-  const apply = async () => {
-    if (applying.current) return;
-    applying.current = true;
+  /** The medicines a note named: kept in it (and said so), or New prescription with a line each. */
+  const sendMedicines = (medicines: string[], keeps: boolean) => {
+    if (keeps) {
+      notify.info(
+        t(
+          TIMELINE_KEYS.clinical.medicinesKept,
+          isolateValues({ name: file ? patientName(file.patient) : '' }),
+        ),
+      );
+    } else if (medicines.length > 0) {
+      void navigate({
+        ...organizationPrescriptionCreate(organizationSlug, patientId),
+        search: { medicines },
+      });
+    }
+  };
+
+  /** Read the note and file what it names — `applying` held by the caller. */
+  const fileNote = async () => {
     // As it stands now: a failure's Retry may come after more was typed.
     const typed = readDraft(draftKey);
     let reading: SmartNoteReading;
@@ -91,8 +124,6 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
         },
       });
       return;
-    } finally {
-      applying.current = false;
     }
     const names = writesRx ? (catalog.data?.medicines ?? []).map((row) => row.name) : [];
     const found = parseSmartNote(typed, names, reading);
@@ -105,30 +136,36 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
     // Left meanwhile, or a form opened over the page: New prescription must not take its place, so
     // the note keeps its medicines.
     const keepsMedicines = medicines.length > 0 && !isUncovered();
-    // What was typed while the words loaded stays.
-    if (readDraft(draftKey) === typed) {
-      setNote('');
+    // What was typed while the words loaded stays; what was read leaves the box, the words it did
+    // not understand stay in it (bug 103).
+    const cleared = readDraft(draftKey) === typed;
+    if (cleared) {
+      setNote(found.leftover);
       if (keepsMedicines) giveBackDraft(draftKey, medicines.join(', '));
     }
     const added = keepsMedicines ? found.chips.length : count;
-    // "Added" is said once it is true; the words of a refused one come back into the box.
-    void lists.addAll(found.chips).then((refused) => {
-      if (added > refused) {
-        notify.success(t(TIMELINE_KEYS.clinical.added, { count: added - refused }));
-      }
-    });
-    if (keepsMedicines) {
-      notify.info(
-        t(
-          TIMELINE_KEYS.clinical.medicinesKept,
-          isolateValues({ name: file ? patientName(file.patient) : '' }),
-        ),
-      );
-    } else if (medicines.length > 0) {
-      void navigate({
-        ...organizationPrescriptionCreate(organizationSlug, patientId),
-        search: { medicines },
-      });
+    // The chips show at once, as saving; each is its own note.
+    const saving = lists.addAll(found.chips);
+    sendMedicines(medicines, keepsMedicines);
+    // "Added" is said once it is true; the typed part of a refused one comes back into the box
+    // (bug 102), each part once, before whatever is there now — never only its chip's label.
+    const refused = await saving;
+    if (cleared && refused.length > 0) {
+      giveBackDraft(draftKey, typedParts(typed, refused));
+    }
+    if (added > refused.length) {
+      notify.success(t(TIMELINE_KEYS.clinical.added, { count: added - refused.length }));
+    }
+  };
+
+  const apply = async () => {
+    // Held until every save has its answer: a second "Add" meanwhile sends nothing twice.
+    if (applying.current) return;
+    applying.current = true;
+    try {
+      await fileNote();
+    } finally {
+      applying.current = false;
     }
   };
 
