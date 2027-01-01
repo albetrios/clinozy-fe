@@ -38,4 +38,11 @@ export const WORDS: SmartNoteDictionary = {
     laser: ['激光'],
     microneedling: ['微针'],
   },
+  negations: {
+    before: ['无', '没有', '否认', '未见'],
+    adjacent: ['不', '未'],
+    stop: ['但', '但是', '不过', '所以', '然后', '开始'],
+    pseudo: ['不明显', '未改善', '无改善', '无好转', '不仅'],
+    medicineBefore: ['停用', '停止'],
+  },
 };
