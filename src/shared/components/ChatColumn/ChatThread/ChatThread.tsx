@@ -408,6 +408,9 @@ export interface ChatThreadProps {
   selfName?: string | null;
 }
 
+/** How far above the newest line still counts as reading it — a line's worth. */
+const BOTTOM_SLACK_PX = 48;
+
 /**
  * The thread (KICKOFF §3.5): `bg-canvas`, newest at the bottom, the divider
  * above the first line, contact-history chips merged with the conversation,
@@ -433,13 +436,29 @@ export function ChatThread({
 }: ChatThreadProps) {
   const { t } = format;
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Whether the reader is at the newest line — until they scroll up, they are.
+  const atBottomRef = useRef(true);
+  const outboxCountRef = useRef(0);
   const lineCount = entries.length;
-  // Newest at the bottom: open there, and follow each new line.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `lineCount` IS the trigger — a new line scrolls to it; the effect reads only the ref
-  useLayoutEffect(() => {
+  const outboxCount = entries.filter((entry) => entry.kind === 'outbox').length;
+  const onScroll = () => {
     const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [lineCount]);
+    if (!element) return;
+    const below = element.scrollHeight - element.scrollTop - element.clientHeight;
+    atBottomRef.current = below <= BOTTOM_SLACK_PX;
+  };
+  // Newest at the bottom: open there and follow each new line — but a line read in while someone
+  // reads older messages (a colleague's save, bug 209) leaves them where they are. Their own
+  // message still takes them down to it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `lineCount` and `outboxCount` ARE the trigger — a new line scrolls to it; the effect reads only refs
+  useLayoutEffect(() => {
+    const sentHere = outboxCount > outboxCountRef.current;
+    outboxCountRef.current = outboxCount;
+    const element = scrollRef.current;
+    if (!element || !(atBottomRef.current || sentHere)) return;
+    element.scrollTop = element.scrollHeight;
+    atBottomRef.current = true;
+  }, [lineCount, outboxCount]);
 
   /**
    * A team member as a meta line names them: "Riya S.", "Riya S. · call",
@@ -506,6 +525,7 @@ export function ChatThread({
   return (
     <div
       ref={scrollRef}
+      onScroll={onScroll}
       role="log"
       aria-label={t(keys.thread)}
       data-testid={ids.thread}

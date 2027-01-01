@@ -196,4 +196,24 @@ describe('the writes', () => {
     await act(() => result.current.restore.mutateAsync(TEST_CREDIT_ID));
     expect(restoreCredit).toHaveBeenCalledWith(TEST_CREDIT_ID, expect.any(String));
   });
+
+  // Bug 209: a delete refreshes the money reads beside Pending — the Activity column's thread
+  // included — but not the deleted credit's own read, which would only answer 404.
+  it('refreshes every money read on a delete — the Activity column too — not the credit’s own read', async () => {
+    vi.mocked(deleteCredit).mockResolvedValue(undefined);
+    const thread = ['app', 'messages', 'org_test', 'thread', 'contact:con_test'];
+    const detail = creditQueryKeys.detail('org_test', TEST_CREDIT_ID);
+    client.setQueryData(thread, { messages: [] });
+    client.setQueryData(invoiceQueryKeys.all, []);
+    client.setQueryData(detail, creditRow());
+    const { result } = renderHook(() => useDeleteCredit(), { wrapper });
+
+    await act(() =>
+      result.current.mutateAsync({ id: TEST_CREDIT_ID, reason: 'duplicate', note: null }),
+    );
+
+    expect(client.getQueryState(thread)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(invoiceQueryKeys.all)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(detail)?.isInvalidated).toBe(false);
+  });
 });

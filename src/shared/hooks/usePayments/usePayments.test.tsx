@@ -32,6 +32,7 @@ vi.mock('@/shared/hooks/useAppAccess/index.ts', () => ({
 vi.mock('@/shared/notify/index.ts', () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn(), undo: vi.fn() },
 }));
+import { contactActivityQueryKeys } from '@/shared/api/app/contact-activities-api.ts';
 import { creditQueryKeys } from '@/shared/api/app/credits-api.ts';
 import {
   fetchAllInvoices,
@@ -93,6 +94,19 @@ const RECEIPT: ReceivePaymentInput = {
 };
 
 let client: QueryClient;
+
+/** The Activity column's thread of one person (`messageQueryKeys.thread`) and their stream. */
+const THREAD_KEY = ['app', 'messages', 'org_test', 'thread', 'contact:con_test'] as const;
+const STREAM_KEY = contactActivityQueryKeys.contact('org_test', TEST_MONEY_CONTACT_ID);
+
+/** Seed the person's thread and stream as read, fresh — the column open beside the save. */
+function seedActivity() {
+  client.setQueryData(THREAD_KEY, { messages: [] });
+  client.setQueryData(STREAM_KEY, { pages: [], pageParams: [] });
+}
+
+const isStale = (queryKey: readonly unknown[]) =>
+  client.getQueryState(queryKey)?.isInvalidated ?? false;
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
@@ -121,6 +135,20 @@ describe('MONEY_WRITE_KEYS', () => {
         patientQueryKeys.all,
       ]),
     );
+  });
+
+  // Bug 209: the Activity column reads the thread (`['app','messages', org, 'thread', …]`);
+  // the invoice and credit writes reuse these keys, so every bill, payment, refund and credit.
+  it('refreshes the person’s thread and stream — the Activity column beside the save', async () => {
+    seedActivity();
+    expect(isStale(THREAD_KEY)).toBe(false);
+
+    for (const queryKey of MONEY_WRITE_KEYS) {
+      await client.invalidateQueries({ queryKey });
+    }
+
+    expect(isStale(THREAD_KEY)).toBe(true);
+    expect(isStale(STREAM_KEY)).toBe(true);
   });
 });
 
@@ -247,6 +275,36 @@ describe('the writes', () => {
       patch: { note: 'Moved' },
       idempotencyKey: expect.any(String),
     });
+  });
+
+  it('reads the Activity column again after a receipt, a change, a reversal and a restore', async () => {
+    vi.mocked(receivePayment).mockResolvedValue(ledgerRow());
+    vi.mocked(updatePayment).mockResolvedValue(ledgerRow());
+    vi.mocked(reversePayment).mockResolvedValue(ledgerRow({ kind: 'reversal' }));
+    vi.mocked(restorePayment).mockResolvedValue(ledgerRow());
+    const { result } = renderHook(
+      () => ({
+        receive: useReceivePayment(),
+        update: useUpdatePayment(),
+        reverse: useReversePayment(),
+        restore: useRestorePayment(),
+      }),
+      { wrapper },
+    );
+    const writes = [
+      () => result.current.receive.mutateAsync(RECEIPT),
+      () =>
+        result.current.update.mutateAsync({ record: ledgerRow(), patch: { note: 'x' } }),
+      () => result.current.reverse.mutateAsync({ id: TEST_PAYMENT_ID, reason: 'Refund' }),
+      () => result.current.restore.mutateAsync(TEST_PAYMENT_ID),
+    ];
+
+    for (const write of writes) {
+      seedActivity();
+      await act(write);
+      expect(isStale(THREAD_KEY)).toBe(true);
+      expect(isStale(STREAM_KEY)).toBe(true);
+    }
   });
 
   it('takes a deleted entry out of every ledger page at once, puts it back with restore', async () => {
