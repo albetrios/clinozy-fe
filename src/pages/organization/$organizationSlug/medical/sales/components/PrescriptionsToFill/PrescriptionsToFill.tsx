@@ -51,13 +51,13 @@ export function PrescriptionsToFill({ onPick }: PrescriptionsToFillProps) {
   const dates = useMedicalDates();
   const organizationId = useOrganizationId();
   const firstPage = usePrescriptionsToFill().data;
-  // An older server without the count: the first page is what is known.
+  // An older server without the count: the first page is what is known, and
+  // while more pages follow it is a floor ("20+"), never told as all of them.
   const count = firstPage?.total ?? firstPage?.rows.length ?? 0;
   if (!firstPage || (count === 0 && firstPage.rows.length === 0)) return null;
-  const label = t(MEDICAL_KEYS.viewActions.prescriptions, {
-    count,
-    number: formatNumber(count),
-  });
+  const atLeast = firstPage.total == null && firstPage.next != null;
+  const number = `${formatNumber(count)}${atLeast ? '+' : ''}`;
+  const label = t(MEDICAL_KEYS.viewActions.prescriptions, { count, number });
   const optionOf = (rx: PrescriptionToFill): PickerOption<PrescriptionToFill> => ({
     key: rx.id,
     label: rx.patientName,
@@ -77,7 +77,7 @@ export function PrescriptionsToFill({ onPick }: PrescriptionsToFillProps) {
       label={label}
       searchPlaceholder={tDrawer(MEDICAL_DRAWER_KEYS.prescriptions.search, {
         count,
-        number: formatNumber(count),
+        number,
       })}
       value={null}
       loadOptionsKey={medicalQueryKeys.prescriptionsToFill(organizationId)}

@@ -130,6 +130,26 @@ describe('PrescriptionsToFill (medical.md:417–431)', () => {
     expect(listPrescriptionsToFill).toHaveBeenCalledWith({ q: '', after: 'page_two' });
   });
 
+  it('an older server with no count: the first page reads as "20+", never as all (bug 211)', async () => {
+    vi.mocked(listPrescriptionsToFill).mockResolvedValue(
+      pageOf(WAITING.slice(0, 20), null, 'page_two'),
+    );
+    renderMedicalDrawer(<PrescriptionsToFill onPick={vi.fn()} />);
+    expect(await screen.findByTestId(TRIGGER)).toHaveAccessibleName(
+      'Prescriptions to fill · 20+',
+    );
+  });
+
+  it('an older server with no count and no more pages: the rows are all of them (bug 211)', async () => {
+    vi.mocked(listPrescriptionsToFill).mockResolvedValue(
+      pageOf(WAITING.slice(0, 3), null),
+    );
+    renderMedicalDrawer(<PrescriptionsToFill onPick={vi.fn()} />);
+    expect(await screen.findByTestId(TRIGGER)).toHaveAccessibleName(
+      'Prescriptions to fill · 3',
+    );
+  });
+
   it('finds a patient by name on the server, beyond the rows loaded (bug 211)', async () => {
     answerWaiting();
     const user = setup();
