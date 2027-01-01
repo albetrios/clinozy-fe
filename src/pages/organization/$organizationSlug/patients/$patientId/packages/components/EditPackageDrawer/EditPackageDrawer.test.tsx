@@ -40,6 +40,17 @@ import { updatePatientPackage } from '@/shared/api/app/patient-packages-api.ts';
 
 import { EditPackageDrawer } from './EditPackageDrawer.tsx';
 
+// The fixtures are dated 2026: the clock stays there, so a date reads the same in any year
+// (the year is written only for another year than today's).
+const FIXTURES_TODAY = new Date('2026-10-04T05:00:00.000Z');
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FIXTURES_TODAY);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 /** Priya's LHR Full Face: 2 of 7 used, valid till 24 Sep 2027. */
 const LHR: PatientPackageRow = {
   id: 'poff_lhr0000000000000000000',

@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PRODUCT_NAME } from '@/lib/product-identity.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
@@ -11,6 +11,17 @@ import {
   useTaskDueAtWords,
   useTaskDueLabel,
 } from './useTaskDueLabel.ts';
+
+// The fixtures are dated 2026: the clock stays there, so a date reads the same in any year
+// (the year is written only for another year than today's).
+const FIXTURES_TODAY = new Date('2026-10-04T05:00:00.000Z');
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FIXTURES_TODAY);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /** 10:30 in the clinic (Asia/Kolkata) on Sun 4 Oct 2026. */
 const NOW = new Date('2026-10-04T05:00:00.000Z');
