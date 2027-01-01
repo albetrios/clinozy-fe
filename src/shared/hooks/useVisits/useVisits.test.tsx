@@ -8,11 +8,13 @@ import type { ClinicalNote } from '@/shared/api/app/clinical-notes-contracts.ts'
 import { fetchPatientFile } from '@/shared/api/app/patient-file-api.ts';
 import {
   fetchOpenVisit,
+  fetchVisit,
   fetchVisitCheckNotes,
   recordVisitCheck,
   removeVisitCheck,
   setVisitPaused,
   startVisit,
+  visitQueryKeys,
 } from '@/shared/api/app/visits-api.ts';
 import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
 import { useMyMembershipId } from '@/shared/hooks/useMyMembership/index.ts';
@@ -57,6 +59,7 @@ vi.mock('@/shared/api/app/patient-file-api.ts', async (importOriginal) => ({
 vi.mock('@/shared/api/app/visits-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchOpenVisit: vi.fn(),
+  fetchVisit: vi.fn(),
   fetchVisitCheckNotes: vi.fn(),
   recordVisitCheck: vi.fn(),
   removeVisitCheck: vi.fn(async () => undefined),
@@ -121,6 +124,7 @@ afterEach(() => {
   client.clear();
   vi.mocked(startVisit).mockClear();
   vi.mocked(fetchOpenVisit).mockReset();
+  vi.mocked(fetchVisit).mockReset();
   vi.mocked(fetchVisitCheckNotes).mockReset();
   vi.mocked(recordVisitCheck).mockReset();
   vi.mocked(removeVisitCheck).mockClear();
@@ -131,7 +135,7 @@ describe('useOpenVisit', () => {
   it('reads the open visit of the file’s person, once the file has answered', async () => {
     const { result } = renderHook(() => useOpenVisit(TEST_PATIENT_ID), { wrapper });
     await waitFor(() => expect(result.current.data).toEqual(VISIT));
-    expect(fetchPatientFile).toHaveBeenCalledWith(TEST_PATIENT_ID);
+    expect(fetchPatientFile).toHaveBeenCalledWith(TEST_PATIENT_ID, expect.any(Object));
     expect(fetchOpenVisit).toHaveBeenCalledWith(TEST_CONTACT_ID);
   });
 
@@ -141,6 +145,45 @@ describe('useOpenVisit', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBeNull();
     expect(fetchOpenVisit).not.toHaveBeenCalled();
+  });
+
+  it('reads the visit the link names — the second of two — never the day’s first (bug 187)', async () => {
+    const PEEL_ID = 'appt_priyapeel000000000000';
+    const peel: VisitRecord = { ...VISIT, appointmentId: PEEL_ID, stage: 'treatment' };
+    vi.mocked(fetchVisit).mockResolvedValue(peel);
+    const { result } = renderHook(() => useOpenVisit(TEST_PATIENT_ID, PEEL_ID), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.data).toEqual(peel));
+    expect(fetchVisit).toHaveBeenCalledWith({
+      appointmentId: PEEL_ID,
+      contactId: TEST_CONTACT_ID,
+    });
+    expect(fetchOpenVisit).not.toHaveBeenCalled();
+  });
+
+  it('answers none for a named visit that is not open — no fallback to another', async () => {
+    vi.mocked(fetchVisit).mockResolvedValue(null);
+    const { result } = renderHook(
+      () => useOpenVisit(TEST_PATIENT_ID, 'appt_closed000000000000000'),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
+    expect(fetchOpenVisit).not.toHaveBeenCalled();
+  });
+
+  it('reads a named visit again when a booking write refreshes the visits (stage, complete)', async () => {
+    const PEEL_ID = 'appt_priyapeel000000000000';
+    vi.mocked(fetchVisit).mockResolvedValue({ ...VISIT, appointmentId: PEEL_ID });
+    const { result } = renderHook(() => useOpenVisit(TEST_PATIENT_ID, PEEL_ID), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.data?.appointmentId).toBe(PEEL_ID));
+    vi.mocked(fetchVisit).mockResolvedValue(null);
+    await act(() => client.invalidateQueries({ queryKey: visitQueryKeys.all }));
+    await waitFor(() => expect(result.current.data).toBeNull());
+    expect(fetchVisit).toHaveBeenCalledTimes(2);
   });
 
   it('is idle without a patient, and without an organization', async () => {

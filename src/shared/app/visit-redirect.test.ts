@@ -31,25 +31,25 @@ beforeEach(() => {
 });
 
 describe('patientVisitTarget (L-64)', () => {
-  it('is the patient’s Overview with the visit flow open and Today the way back', () => {
+  it('is the patient’s Overview with the visit flow open on its visit and Today the way back', () => {
     expect(VISIT_REFERRER).toBe('today');
-    expect(patientVisitTarget('acme', 'P1')).toEqual({
+    expect(patientVisitTarget('acme', 'P1', BOOKING_ID)).toEqual({
       to: TIMELINE,
       params: { organizationSlug: 'acme', patientId: 'P1' },
-      search: { visit: 'open', from: 'today' },
+      search: { visit: 'open', appointment: BOOKING_ID, from: 'today' },
     });
   });
 });
 
 describe('visitRedirect — an old Visit link, read as its booking (L-64)', () => {
-  it('lands on the booking’s patient’s page with the flow open, replacing the old link', async () => {
+  it('lands on the booking’s patient’s page with the flow open on that visit (bug 187), replacing the old link', async () => {
     vi.mocked(fetchAppointment).mockResolvedValue(
       appointmentRow({ id: BOOKING_ID, patientId: TEST_PATIENT_ID }),
     );
     expect(await visitRedirect('acme', BOOKING_ID)).toEqual({
       to: TIMELINE,
       params: { organizationSlug: 'acme', patientId: TEST_PATIENT_ID },
-      search: { visit: 'open', from: 'today' },
+      search: { visit: 'open', appointment: BOOKING_ID, from: 'today' },
       replace: true,
     });
     expect(fetchAppointment).toHaveBeenCalledWith(BOOKING_ID);

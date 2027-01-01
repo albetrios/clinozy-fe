@@ -1,4 +1,5 @@
 import { useParams, useSearch } from '@tanstack/react-router';
+import { useState } from 'react';
 
 import { organizationAppointment } from '@/lib/routes/appointments-builders.ts';
 import {
@@ -10,7 +11,9 @@ import type {
   PatientFile,
   PatientNextVisit,
 } from '@/shared/api/app/patient-file-contracts.ts';
+import { isOpenVisit } from '@/shared/api/app/visits-api.ts';
 import { appCommandNavigation } from '@/shared/app/app-command-targets.ts';
+import { APP_SECTION_ROUTES } from '@/shared/app/app-home.ts';
 import {
   PATIENT_FILE_DEFAULT_SECTION,
   type PatientFileSectionSlug,
@@ -18,13 +21,18 @@ import {
 import type { ChatHistoryTarget } from '@/shared/components/ChatColumn/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
+import { usePersonAppointments } from '@/shared/hooks/useAppointments/index.ts';
 import { useIsUncovered } from '@/shared/hooks/useIsStillAt/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
+import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { useOpenVisit, useStartVisit } from '@/shared/hooks/useVisits/index.ts';
 
 import type { RailUpNextActions } from '../../components/PatientRail/index.ts';
+import { validatePatientFileSearch } from '../../patient-id.search.ts';
 import { useDefaultStaff } from '../../shared/components/PatientStaffPicker/index.ts';
 import { usePatientFileActions } from '../../shared/hooks/usePatientFileActions/index.ts';
+import { useReviewAccess } from '../../shared/hooks/useReviewAccess/index.ts';
+import { feedbackSectionOf } from '../../shared/patient-feedback.ts';
 import { usePatientFileContext } from '../../shared/patient-file-context.ts';
 
 /**
@@ -51,6 +59,90 @@ function useStartVisitAction({
   return () => start.mutate({ patientId, doctorId: doctor.id }, { onSuccess: onStarted });
 }
 
+/**
+ * The sections that read an `appointment` search key of their own — Photos' visit filter
+ * (`images.search.ts`). The visit the flow was on is not carried to them: it would change what
+ * they show (bug 187). The feedback drawers read one too, but they are no section.
+ */
+const SECTIONS_WITH_OWN_APPOINTMENT: readonly PatientFileSectionSlug[] = ['images'];
+
+/**
+ * The visit the flow was on, as the link keeps it (bug 187) — none on a section whose
+ * `appointment` is its own (Photos' visit filter).
+ */
+function flowVisitOf(
+  section: PatientFileSectionSlug | null | undefined,
+  appointment: string | undefined,
+): string | undefined {
+  return section && SECTIONS_WITH_OWN_APPOINTMENT.includes(section)
+    ? undefined
+    : appointment;
+}
+
+/** The search a section opens with: the flow's visit, unless the section reads that key itself. */
+function sectionSearch(
+  target: PatientFileSectionSlug,
+  flowVisit: string | undefined,
+): { appointment?: string } {
+  return flowVisit && !SECTIONS_WITH_OWN_APPOINTMENT.includes(target)
+    ? { appointment: flowVisit }
+    : {};
+}
+
+/**
+ * "Visit in progress · Resume" (bug 187, VC12): back to the open visit the link names
+ * (`appointment`, kept from section to section); else, the press reads the person's bookings
+ * afresh — a second visit checked in on another device counts — and goes back to the one open
+ * visit or, with more than one open, to Today, where each visit has its own card: never silently
+ * the first (a choice in the file bar would be a new control and new words). A count that cannot be
+ * read goes to Today too. One press, one navigation while the read runs (`busy`). Undefined while
+ * no visit is open.
+ */
+function useResume({
+  patientId,
+  named,
+  toFlow,
+  toToday,
+}: {
+  patientId: string;
+  named: string | undefined;
+  toFlow: (appointmentId: string) => void;
+  toToday: () => void;
+}): { resume?: () => void; busy: boolean } {
+  const { file } = usePatientFileContext();
+  const first = useOpenVisit(patientId).data ?? null;
+  const namedVisit = useOpenVisit(named ? patientId : '', named).data ?? null;
+  const contactId = file?.patient.contactId;
+  // Read only on a press — the Visits section's read, asked again whatever its cache says.
+  const bookings = usePersonAppointments(contactId, {
+    enabled: false,
+    notifyOnError: false,
+  });
+  const once = useSingleFlight();
+  const [busy, setBusy] = useState(false);
+  if (namedVisit) return { resume: () => toFlow(namedVisit.appointmentId), busy: false };
+  if (!first) return { busy: false };
+  const countAndGo = async () => {
+    if (!contactId) {
+      toFlow(first.appointmentId);
+      return;
+    }
+    setBusy(true);
+    try {
+      const fresh = await bookings.refetch();
+      // The one open-visit rule — the visit read's.
+      const open = (fresh.data ?? []).filter((booking) =>
+        isOpenVisit({ status: booking.status, appointment_date: booking.date }),
+      );
+      if (fresh.isError || open.length > 1) toToday();
+      else toFlow(first.appointmentId);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { resume: () => void once('resume', countAndGo), busy };
+}
+
 /** Where the file's own links go — each hidden (undefined) when the member can't. */
 export interface PatientFileNavigation {
   openSection: (section: PatientFileSectionSlug) => void;
@@ -62,11 +154,20 @@ export interface PatientFileNavigation {
    * (`timeline?visit=open`). Hidden while a visit is open.
    */
   startVisit?: () => void;
-  /** "Visit in progress · Resume": back to the flow — while a visit is open and the flow isn't showing. */
+  /**
+   * "Visit in progress · Resume": back to the flow on the open visit it names (bug 187) — while a
+   * visit is open and the flow isn't showing.
+   */
   resumeVisit?: () => void;
+  /** Resume is reading the bookings before it goes — the button shows busy (bug 187). */
+  resuming: boolean;
   /** The rail's "Edit contact" → `edit/` over this section (A-F1). */
   editContact?: () => void;
-  /** The rail's Up next: Book / Reschedule, Collect, Feedback. */
+  /**
+   * The rail's Up next: Book / Reschedule, Collect, Feedback — the Feedback row opens the section
+   * with the member's Feedback card: Clinical notes, or the Overview for a member who logs reviews
+   * but may not open Clinical notes (bug 165, VC9).
+   */
   railActions: RailUpNextActions;
   /** A history chip in the Activity column: the appointment or the section. */
   openHistory: (target: ChatHistoryTarget) => void;
@@ -85,24 +186,32 @@ export interface PatientFileNavigation {
 export function usePatientFileNavigation(): PatientFileNavigation {
   const navigate = useAppNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
-  const search: { visit?: 'open' } = useSearch({ strict: false });
+  const rawSearch: Record<string, unknown> = useSearch({ strict: false });
+  const search = validatePatientFileSearch(rawSearch);
   const { patientId, file, section, viewable } = usePatientFileContext();
   const access = useAppAccess();
   const money = usePaymentAccess();
   const actions = usePatientFileActions();
+  const reviews = useReviewAccess();
   const openVisit = useOpenVisit(patientId).data ?? null;
+  // The visit the flow was on (bug 187): kept from section to section, so Resume finds it again.
+  const flowVisit = flowVisitOf(section, search.appointment);
+  const feedbackSection = feedbackSectionOf(viewable, reviews);
   const isInFile = useIsUncovered(
     `/organization/${organizationSlug}/patients/${patientId}`,
   );
   const flowShowing = section === PATIENT_FILE_DEFAULT_SECTION && search.visit === 'open';
-  const toFlow = () =>
+  // The flow on a visit (bug 187): Resume names the open visit; Start visit, the one it opened.
+  const toFlow = (appointmentId?: string) =>
     void navigate({
       ...organizationPatientSection(
         organizationSlug,
         patientId,
         PATIENT_FILE_DEFAULT_SECTION,
       ),
-      search: { visit: 'open' },
+      search: appointmentId
+        ? { visit: 'open', appointment: appointmentId }
+        : { visit: 'open' },
     });
   const referrer = section ? `patients/${patientId}/${section}` : null;
   const from = referrer ? { from: referrer } : {};
@@ -110,7 +219,17 @@ export function usePatientFileNavigation(): PatientFileNavigation {
     access.isResolved && access.can(area, action);
 
   const openSection = (target: PatientFileSectionSlug) =>
-    void navigate(organizationPatientSection(organizationSlug, patientId, target));
+    void navigate({
+      ...organizationPatientSection(organizationSlug, patientId, target),
+      search: sectionSearch(target, flowVisit),
+    });
+  const resumeAction = useResume({
+    patientId,
+    named: flowVisit,
+    toFlow,
+    toToday: () =>
+      void navigate({ to: APP_SECTION_ROUTES.today, params: { organizationSlug } }),
+  });
   const book = () =>
     void navigate(
       appCommandNavigation('newAppointment', {
@@ -166,14 +285,13 @@ export function usePatientFileNavigation(): PatientFileNavigation {
           search: from,
         }),
     }),
-    resumeVisit: openVisit && !flowShowing ? toFlow : undefined,
+    resumeVisit: flowShowing ? undefined : resumeAction.resume,
+    resuming: resumeAction.busy,
     editContact: can('patients', 'edit') ? editContact : undefined,
     railActions: {
       onBook: canBook ? bookOrReschedule : undefined,
       onCollect: money.canCreate ? collect : undefined,
-      onFeedback: viewable.includes('overview')
-        ? () => openSection('overview')
-        : undefined,
+      onFeedback: feedbackSection ? () => openSection(feedbackSection) : undefined,
     },
     openHistory,
     bookAppointment: canBook ? book : undefined,

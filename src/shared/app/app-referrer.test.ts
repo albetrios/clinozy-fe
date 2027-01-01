@@ -87,6 +87,28 @@ describe('visitFlowReferrer (L-64)', () => {
     expect(isAllowedReferrer(visitFlowReferrer(PATIENT, true))).toBe(true);
     expect(isAllowedReferrer(visitFlowReferrer(PATIENT, false))).toBe(true);
   });
+
+  it('names the visit the flow is on, so a drawer closes back to that visit (bug 187)', () => {
+    expect(visitFlowReferrer(PATIENT, true, BOOKING)).toBe(
+      `patients/${PATIENT}/timeline?visit=open&appointment=${BOOKING}&from=today`,
+    );
+    expect(visitFlowReferrer(PATIENT, false, BOOKING)).toBe(
+      `patients/${PATIENT}/timeline?visit=open&appointment=${BOOKING}`,
+    );
+    expect(isAllowedReferrer(visitFlowReferrer(PATIENT, true, BOOKING))).toBe(true);
+    expect(isAllowedReferrer(visitFlowReferrer(PATIENT, false, BOOKING))).toBe(true);
+    // Only a booking's id, and nothing after `from`.
+    expect(
+      isAllowedReferrer(
+        `patients/${PATIENT}/timeline?visit=open&appointment=//evil.example`,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedReferrer(
+        `patients/${PATIENT}/timeline?visit=open&appointment=${LEAD}&from=today`,
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('PATIENT_FILE_REFERRER', () => {
@@ -189,6 +211,21 @@ describe('crossRoomNavigation (A-P1)', () => {
     ]) {
       expect(crossRoomNavigation(target, current)?.href.startsWith(fresh)).toBe(true);
     }
+  });
+
+  it('returns a drawer the flow opened into the same visit (bug 187)', () => {
+    const flow = visitFlowReferrer(PATIENT, true, BOOKING);
+    const target = at('invoices/create', { patient: PATIENT, from: flow });
+    const fresh = crossRoomNavigation(target, {
+      pathname: `${ORG}/patients/${PATIENT}/prescriptions/create`,
+      search: {},
+    });
+    expect(searchOf(fresh?.href ?? '')).toEqual({
+      visit: 'open',
+      appointment: BOOKING,
+      from: 'today',
+      [CROSS_ROOM_PARAM]: `invoices/create${target.searchStr}`,
+    });
   });
 
   it('opens a drawer the visit flow opened over the flow, which it returns into', () => {

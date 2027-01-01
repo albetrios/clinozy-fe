@@ -8,6 +8,8 @@ vi.mock('./appointments-api.ts', async (importOriginal) => ({
   moveAppointment: vi.fn(async () => undefined),
 }));
 import { api } from '@/core/http/api.ts';
+import { appToday } from '@/shared/api/app/app-time.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import {
   APPOINTMENT_NOW,
   APPOINTMENT_TODAY,
@@ -21,7 +23,9 @@ import { clinicalNoteQueryKeys } from './clinical-notes-api.ts';
 import { patientFileQueryKeys } from './patient-file-api.ts';
 import {
   fetchOpenVisit,
+  fetchVisit,
   fetchVisitCheckNotes,
+  isOpenVisit,
   recordVisitCheck,
   removeVisitCheck,
   setVisitPaused,
@@ -131,6 +135,17 @@ describe('the visit query keys', () => {
   });
 });
 
+describe('isOpenVisit — the one open-visit rule', () => {
+  it('is a booking checked in today, and nothing else', () => {
+    const today = appToday();
+    expect(isOpenVisit({ status: 'checked_in', appointment_date: today })).toBe(true);
+    expect(isOpenVisit({ status: 'booked', appointment_date: today })).toBe(false);
+    expect(isOpenVisit({ status: 'checked_in', appointment_date: '2000-01-01' })).toBe(
+      false,
+    );
+  });
+});
+
 describe('fetchOpenVisit', () => {
   it('asks for the person’s booking checked in today and reads it as the visit', async () => {
     vi.mocked(api.get).mockResolvedValue({ data: [visitWireRow()] } as never);
@@ -154,6 +169,73 @@ describe('fetchOpenVisit', () => {
   it('is null when nothing is checked in today', async () => {
     vi.mocked(api.get).mockResolvedValue({ data: [] } as never);
     expect(await fetchOpenVisit(TEST_CONTACT_ID)).toBeNull();
+  });
+});
+
+describe('fetchVisit — the visit a link names (bug 187)', () => {
+  const PEEL_ID = 'appt_priyapeel000000000000';
+  const named = { appointmentId: PEEL_ID, contactId: TEST_CONTACT_ID };
+
+  it('reads that booking — not the day’s first — as the visit while it is checked in', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: visitWireRow({
+        id: PEEL_ID,
+        type: 'treatment',
+        service_label: 'Chemical peel',
+        start_time: '16:30',
+        visit_stage: 'treatment',
+      }),
+    } as never);
+    const visit = await fetchVisit(named);
+    expect(api.get).toHaveBeenCalledWith('/app/appointments/{appointment_id}', {
+      params: { appointment_id: PEEL_ID },
+    });
+    expect(visit).toMatchObject({
+      appointmentId: PEEL_ID,
+      stage: 'treatment',
+      booking: { serviceLabel: 'Chemical peel', startTime: '16:30' },
+    });
+  });
+
+  it('is null for a visit that closed meanwhile — a closed booking has no stage', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: visitWireRow({ id: PEEL_ID, status: 'completed', visit_stage: null }),
+    } as never);
+    expect(await fetchVisit(named)).toBeNull();
+  });
+
+  it('is null for a booking left checked in on an earlier day — the open-visit rule', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: visitWireRow({ id: PEEL_ID, appointment_date: '2026-10-02' }),
+    } as never);
+    expect(APPOINTMENT_TODAY).not.toBe('2026-10-02');
+    expect(await fetchVisit(named)).toBeNull();
+  });
+
+  it('is null for another person’s visit — a hand-edited link', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: visitWireRow({ id: PEEL_ID, contact_id: 'cnt_someoneelse0000000000' }),
+    } as never);
+    expect(await fetchVisit(named)).toBeNull();
+  });
+
+  it.each([404, 400, 403])('is null for an id the server answers %i', async (status) => {
+    vi.mocked(api.get).mockRejectedValue(
+      new HttpError('No', status, '/app/appointments/x', 'GET'),
+    );
+    expect(await fetchVisit(named)).toBeNull();
+  });
+
+  it('throws any other failure', async () => {
+    const failure = new HttpError('Server error', 500, '/app/appointments/x', 'GET');
+    vi.mocked(api.get).mockRejectedValue(failure);
+    await expect(fetchVisit(named)).rejects.toBe(failure);
+  });
+
+  it('keeps its read under the visits prefix, so stage moves and Complete refresh it', () => {
+    expect(visitQueryKeys.one('org_test', TEST_CONTACT_ID, PEEL_ID).slice(0, 3)).toEqual([
+      ...visitQueryKeys.all,
+    ]);
   });
 });
 

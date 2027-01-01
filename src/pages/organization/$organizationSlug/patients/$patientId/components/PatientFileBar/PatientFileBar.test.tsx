@@ -179,6 +179,13 @@ describe('PatientFileBar', () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
+  it('shows Resume busy while it counts the open visits — one press only (bug 187)', async () => {
+    renderBar({ onResumeVisit: vi.fn(), resuming: true });
+    const resume = await screen.findByText('Visit in progress · Resume');
+    expect(resume).toHaveAttribute('aria-busy', 'true');
+    expect(resume).toBeDisabled();
+  });
+
   it('opens the sections popover and closes it on a pick', async () => {
     const user = userEvent.setup();
     const { onOpenSection } = renderBar();

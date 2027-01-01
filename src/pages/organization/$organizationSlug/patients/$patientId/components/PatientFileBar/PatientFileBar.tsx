@@ -131,6 +131,8 @@ export interface PatientFileBarProps {
   onStartVisit?: () => void;
   /** "Visit in progress · Resume" — while the patient has an open Visit away from its flow (A-F4). */
   onResumeVisit?: () => void;
+  /** Resume is counting the open visits before it goes (bug 187): busy, one press only. */
+  resuming?: boolean;
 }
 
 /** A control with the app's tooltip (never on a phone). */
@@ -210,6 +212,7 @@ export function PatientFileBar({
   onToggleActivity,
   onStartVisit,
   onResumeVisit,
+  resuming = false,
 }: PatientFileBarProps) {
   const { t } = useTranslation([PATIENT_FILE_BAR_NS, PATIENT_SECTIONS_POPOVER_NS]);
   const [sectionsOpen, setSectionsOpen] = useState(false);
@@ -291,8 +294,10 @@ export function PatientFileBar({
         <button
           type="button"
           onClick={onResumeVisit}
+          disabled={resuming}
+          aria-busy={resuming}
           data-slot="pill"
-          className="bg-tone-sage text-tone-sage-foreground col-span-3 row-start-3 inline-flex h-6 max-w-full flex-none items-center gap-1.5 justify-self-start rounded-full px-2.5 text-xs font-medium whitespace-nowrap"
+          className="bg-tone-sage text-tone-sage-foreground col-span-3 row-start-3 inline-flex h-6 max-w-full flex-none items-center gap-1.5 justify-self-start rounded-full px-2.5 text-xs font-medium whitespace-nowrap disabled:opacity-50"
         >
           <span aria-hidden="true" className="bg-success size-1.75 rounded-full" />
           {t(K.visitPill)}

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
+import { isHttpError, isNotFound } from '@/shared/errors/HttpError.ts';
 
 import { appToday } from './app-time.ts';
 import { appointmentQueryKeys, moveAppointment } from './appointments-api.ts';
@@ -8,6 +9,7 @@ import {
   APPOINTMENT_TYPE_MINUTES,
   APPOINTMENT_TYPE_SERVICES,
   appointmentRowWire,
+  appointmentWire,
 } from './appointments-contracts.ts';
 import { clinicalNoteQueryKeys, deleteClinicalNote } from './clinical-notes-api.ts';
 import {
@@ -43,6 +45,12 @@ export const visitQueryKeys = {
   /** A person's visit open today. */
   open: (organizationId: string | null, contactId: string) =>
     [...visitQueryKeys.all, organizationId, 'open', contactId] as const,
+  /**
+   * One visit a link names (`?appointment=`, bug 187) — under the same prefix, so the stage
+   * moves and the complete that refresh the open visit refresh it too.
+   */
+  one: (organizationId: string | null, contactId: string, appointmentId: string) =>
+    [...visitQueryKeys.all, organizationId, 'one', contactId, appointmentId] as const,
   /** A visit's safety checks — under the clinical notes' prefix, which every note write refreshes. */
   checks: (organizationId: string | null, patientId: string, appointmentId: string) =>
     [
@@ -77,12 +85,63 @@ async function readTodaysBookings(contactId: string, status: string) {
   return response.data ?? [];
 }
 
+/** The status of a booking whose visit is open. */
+const OPEN_VISIT_STATUS = 'checked_in';
+
+/**
+ * The one "open visit" rule: a booking checked in today. The list read asks the server for
+ * exactly these; a booking read by id (a named link, bug 187) is held to the same rule, so one
+ * left checked in on an earlier day is no visit. The patient file counts a person's open visits
+ * by it too (Resume, bug 187).
+ */
+export function isOpenVisit(booking: {
+  status: string;
+  appointment_date: string;
+}): boolean {
+  return booking.status === OPEN_VISIT_STATUS && booking.appointment_date === appToday();
+}
+
 /** The person's visit open today — their booking checked in today — or null. */
 export async function fetchOpenVisit(contactId: string): Promise<VisitRecord | null> {
-  const [row] = z
+  const row = z
     .array(visitWire)
-    .parse(await readTodaysBookings(contactId, 'checked_in'));
+    .parse(await readTodaysBookings(contactId, OPEN_VISIT_STATUS))
+    .find(isOpenVisit);
   return row ? toVisitRecord(row) : null;
+}
+
+/**
+ * The visit a link names (`GET /app/appointments/:appointment_id`, bug 187): that booking while
+ * it is an open visit ({@link isOpenVisit}: checked in today) and the person's — the file's — else null, never another visit. A closed
+ * visit, another person's, an id the server doesn't know (404), that is no booking's (400) or
+ * that the member may not read (403) is null; any other failure is thrown.
+ */
+export async function fetchVisit({
+  appointmentId,
+  contactId,
+}: {
+  appointmentId: string;
+  contactId: string;
+}): Promise<VisitRecord | null> {
+  let data: unknown;
+  try {
+    data = (
+      await api.get('/app/appointments/{appointment_id}', {
+        params: { appointment_id: appointmentId },
+      })
+    ).data;
+  } catch (error) {
+    // Unknown (404), no booking's id (400) or not the member's to read (403): no visit — never a
+    // toast over the file.
+    if (isNotFound(error) || (isHttpError(error) && [400, 403].includes(error.status))) {
+      return null;
+    }
+    throw error;
+  }
+  // A closed booking has no visit stage: read it as a booking first, as a visit only when open.
+  const booking = appointmentWire.parse(data);
+  if (!isOpenVisit(booking) || booking.contact_id !== contactId) return null;
+  return toVisitRecord(visitWire.parse(data));
 }
 
 /** Who a Start visit is for and, should it need a walk-in, where and with whom. */

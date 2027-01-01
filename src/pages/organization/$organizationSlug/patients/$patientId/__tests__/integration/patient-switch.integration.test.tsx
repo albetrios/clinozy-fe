@@ -8,7 +8,7 @@ import { fetchPatientFile } from '@/shared/api/app/patient-file-api.ts';
 import { attachPatientImage } from '@/shared/api/app/patient-images-api.ts';
 import type * as TreatmentsApi from '@/shared/api/app/treatments-api.ts';
 import { createTreatment } from '@/shared/api/app/treatments-api.ts';
-import { startVisit } from '@/shared/api/app/visits-api.ts';
+import { fetchVisit, startVisit } from '@/shared/api/app/visits-api.ts';
 import { clearDrafts } from '@/shared/hooks/useKeptDraft/kept-drafts.ts';
 import { DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
 import { patientFile, patientRecord } from '@/tests/utils/patient-doubles.ts';
@@ -73,6 +73,8 @@ vi.mock('@/shared/api/app/treatments-api.ts', async (importOriginal) => ({
 vi.mock('@/shared/api/app/visits-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchOpenVisit: vi.fn(async () => null),
+  // The server's answer to a named visit of another person (bug 187): none.
+  fetchVisit: vi.fn(async () => null),
   startVisit: vi.fn(),
 }));
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn() }));
@@ -376,5 +378,24 @@ describe('a save answered after the next patient’s file opened (slow internet)
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(at()).toBe(bharat('/visits'));
+  });
+});
+
+describe('a link naming one patient’s visit (bug 187)', () => {
+  const ASHA_VISIT = 'appt_ashapeel0000000000000';
+
+  it('opens in another patient’s file without the flow — never their own visit instead', async () => {
+    const { go, router } = await openBoth('/visits');
+    await go(bharat(`/timeline?visit=open&appointment=${ASHA_VISIT}&from=today`));
+    // The visit is asked for as Bharat's person's: the server's booking is Asha's, so none.
+    await waitFor(() =>
+      expect(fetchVisit).toHaveBeenCalledWith({
+        appointmentId: ASHA_VISIT,
+        contactId: 'con_bharat000000000000000',
+      }),
+    );
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(router.state.location.pathname).toBe(bharat('/timeline'));
+    expect(screen.queryByTestId('visit-flow')).not.toBeInTheDocument();
   });
 });
