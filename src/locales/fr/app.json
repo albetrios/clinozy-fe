@@ -1472,7 +1472,7 @@
     "presets": {
       "print": "Imprimer la facture",
       "plan": "Plan · {{name}}",
-      "planQty": "Plan · {{name}} ×{{count}}",
+      "planCount": "×{{count}}",
       "package": "Forfait · {{name}}",
       "repeat": "Répéter #{{seq}}",
       "consultation": "Nouvelle consultation · {{amount}}",

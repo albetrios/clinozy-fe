@@ -738,6 +738,7 @@
       "label": "Depuis un forfait",
       "hint": "l’enregistrement utilise une de ses séances",
       "option": "{{name}} · {{used}} sur {{total}} utilisées",
+      "usedCount": "{{used}} sur {{total}} utilisées",
       "numbered": "Fixé par le forfait",
       "uses": "Utilise 1 séance de {{name}}"
     },

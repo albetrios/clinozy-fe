@@ -1432,7 +1432,7 @@
     "presets": {
       "print": "請求書を印刷",
       "plan": "プラン · {{name}}",
-      "planQty": "プラン · {{name}} ×{{count}}",
+      "planCount": "×{{count}}",
       "package": "パッケージ · {{name}}",
       "repeat": "#{{seq}} を繰り返す",
       "consultation": "新規診察 · {{amount}}",

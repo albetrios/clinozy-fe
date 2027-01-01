@@ -61,6 +61,45 @@ describe('QuickFillRow', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
+  // Bug 116: a long package name ran the chip off a phone screen. The chip is capped at the
+  // row, the name truncates, and a detail ("0 of 8 used") stays whole after it.
+  it('keeps a long chip inside the row: the label truncates, the detail stays whole', () => {
+    const name = 'Full body laser hair reduction – 8 sessions with free touch-up';
+    render(
+      <QuickFillRow
+        items={[{ id: 'pack', label: name, detail: '0 of 8 used', onSelect: vi.fn() }]}
+        testId="tr"
+      />,
+    );
+
+    const chip = screen.getByTestId('tr-quick-fill-pack');
+    expect(chip).toHaveClass('max-w-full', 'min-w-0');
+    const label = chip.querySelector('[data-slot="quick-fill-label"]');
+    expect(label).toHaveTextContent(name);
+    expect(label).toHaveClass('min-w-0', 'truncate');
+    const detail = chip.querySelector('[data-slot="quick-fill-detail"]');
+    expect(detail).toHaveTextContent('0 of 8 used');
+    expect(detail).toHaveClass('flex-none');
+    expect(chip.querySelector('svg')).toHaveClass('flex-none');
+    // The full text stays reachable: the tooltip and the accessible name.
+    expect(chip).toHaveAttribute('title', `${name} · 0 of 8 used`);
+    expect(chip).toHaveAccessibleName(`${name} · 0 of 8 used`);
+  });
+
+  it('shows the full label as the tooltip when the preset has no description', () => {
+    render(<QuickFillRow items={items()} testId="of" />);
+
+    expect(screen.getByTestId('of-quick-fill-consult')).toHaveAttribute(
+      'title',
+      'Consultation',
+    );
+    expect(
+      screen
+        .getByTestId('of-quick-fill-consult')
+        .querySelector('[data-slot="quick-fill-detail"]'),
+    ).toBeNull();
+  });
+
   it('renders nothing without presets', () => {
     const { container } = render(<QuickFillRow items={[]} testId="of" />);
     expect(container).toBeEmptyDOMElement();

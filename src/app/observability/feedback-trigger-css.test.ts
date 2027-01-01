@@ -60,11 +60,29 @@ describe('Report a bug trigger placement', () => {
   });
 
   // Month on a phone keeps "New" in its toolbar, so no fab is mounted — and the trigger
-  // would pop into the freed corner, over the month's last days (bug 24). The patient file's
-  // chat ends in Send there (bug 25).
-  it('steps aside on a phone while the Month or the patient chat is shown', () => {
+  // would pop into the freed corner, over the month's last days (bug 24).
+  it('steps aside on a phone while the Month is shown', () => {
     expect(rules).toMatch(
-      /@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='fab'\], \[data-view='month'\], \[data-slot='patient-activity'\]\)\s+\[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
+      /@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='fab'\], \[data-view='month'\]\)\s+\[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
+    );
+  });
+
+  // The patient file's chat ends in Send in that corner — on a phone (bug 25) and on a
+  // tablet and desktop too, where its wrapper is a `card` (bug 139): keyed on the chat
+  // column itself, at every width.
+  it('steps aside at every width while a chat column shows', () => {
+    const outsideMedia = rules.replace(/@media[^{]*\{[\s\S]*?\n\}/g, '');
+    expect(outsideMedia).toMatch(
+      /:root:has\(\s*\[data-slot='chat-column'\][\s\S]{0,300}\[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
+    );
+  });
+
+  // From `md` a list table's footer runs along the bottom of the screen, its end
+  // ("N columns in rows · Show all") under the trigger (bug 139): the footer keeps the
+  // trigger's 44px plus a gap free at its end.
+  it('keeps a list table footer\u2019s end clear of the trigger from md', () => {
+    expect(rules).toMatch(
+      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\) \[data-slot='card'\] > \[role='table'\] \+ \* \{\s*padding-inline-end: 3\.25rem;/,
     );
   });
 

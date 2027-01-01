@@ -738,6 +738,7 @@
       "label": "Del paquete",
       "hint": "al guardar se usa una de sus sesiones",
       "option": "{{name}} · {{used}} de {{total}} usadas",
+      "usedCount": "{{used}} de {{total}} usadas",
       "numbered": "Lo fija el paquete",
       "uses": "Usa 1 sesión de {{name}}"
     },

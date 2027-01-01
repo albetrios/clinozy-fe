@@ -1452,7 +1452,7 @@
     "presets": {
       "print": "Print invoice",
       "plan": "Plan · {{name}}",
-      "planQty": "Plan · {{name}} ×{{count}}",
+      "planCount": "×{{count}}",
       "package": "Package · {{name}}",
       "repeat": "Repeat #{{seq}}",
       "consultation": "New consultation · {{amount}}",

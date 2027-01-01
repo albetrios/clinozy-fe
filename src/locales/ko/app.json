@@ -1432,7 +1432,7 @@
     "presets": {
       "print": "청구서 인쇄",
       "plan": "플랜 · {{name}}",
-      "planQty": "플랜 · {{name}} ×{{count}}",
+      "planCount": "×{{count}}",
       "package": "패키지 · {{name}}",
       "repeat": "#{{seq}} 반복",
       "consultation": "신규 상담 · {{amount}}",

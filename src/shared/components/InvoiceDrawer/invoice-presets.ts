@@ -76,10 +76,9 @@ function planPresets(input: InvoiceQuickFillInput, t: TFunction): QuickFillItem[
     return [
       {
         id: `plan-${row.id}`,
-        label:
-          left > 1
-            ? t(K.planQty, { name: item.label, count: left })
-            : t(K.plan, { name: item.label }),
+        label: t(K.plan, { name: item.label }),
+        // "×2" stays whole while a long offering's name truncates on a phone.
+        ...(left > 1 ? { detail: t(K.planCount, { count: left }) } : {}),
         tone: 'lav',
         onSelect: () =>
           form.setValue(

@@ -1697,12 +1697,19 @@
 }
 /* A floating "New" owns the same corner on a phone (a primary action beats a
    feedback button), so the trigger steps aside while one is mounted — and
-   while Appointments shows its Month, whose last days reach that corner, or
-   the patient file its chat, whose Send does. */
+   while Appointments shows its Month, whose last days reach that corner. */
 @media (max-width: 47.9375rem) {
-  :root:has([data-slot='fab'], [data-view='month'], [data-slot='patient-activity'])
-    [data-slot='feedback-trigger'] {
+  :root:has([data-slot='fab'], [data-view='month']) [data-slot='feedback-trigger'] {
     display: none;
+  }
+}
+/* A list table's 44px footer runs along the bottom of the screen from `md` (the
+   table fills the room), so its end — "N columns in rows · Show all", or the
+   bulk bar's last action — sat under the trigger. The footer (the table card's
+   part after its grid) keeps the trigger's 44px plus an 8px gap free at its end. */
+@media (min-width: 48rem) {
+  :root:has([data-slot='feedback-trigger']) [data-slot='card'] > [role='table'] + * {
+    padding-inline-end: 3.25rem;
   }
 }
 /* At every width the trigger also steps aside for:
@@ -1724,6 +1731,14 @@
     [data-slot='photo-viewer']
   )
   [data-slot='feedback-trigger'] {
+  display: none;
+}
+/* It steps aside at every width too while a chat column shows outside a modal
+   — the patient file's Activity — whose composer ends in that corner ("Send
+   WhatsApp"): the phone sheet, the tablet and the desktop panel alike. Keyed on
+   the column, not the Activity's wrapper, which is a `card` from `md`. The
+   trigger is back the moment the chat closes. */
+:root:has([data-slot='chat-column']) [data-slot='feedback-trigger'] {
   display: none;
 }
 

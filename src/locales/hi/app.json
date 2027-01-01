@@ -1452,7 +1452,7 @@
     "presets": {
       "print": "इनवॉइस प्रिंट करें",
       "plan": "प्लान · {{name}}",
-      "planQty": "प्लान · {{name}} ×{{count}}",
+      "planCount": "×{{count}}",
       "package": "पैकेज · {{name}}",
       "repeat": "#{{seq}} दोहराएँ",
       "consultation": "नया कंसल्टेशन · {{amount}}",

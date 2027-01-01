@@ -56,6 +56,37 @@ function PickAny({ ordered = false }: { ordered?: boolean }) {
 }
 
 describe('DrawerChips — the drawer’s chip field (H:905)', () => {
+  it('keeps a chip’s detail whole while its long label truncates (lane 15 #116)', () => {
+    render(
+      <DrawerChips
+        label="From package"
+        options={[
+          {
+            value: 'pack',
+            label: 'Full body laser hair reduction – 8 sessions with free touch-up',
+            detail: '0 of 8 used',
+            tone: 'mint',
+          },
+        ]}
+        value={null}
+        onChange={() => undefined}
+        testId="package"
+      />,
+    );
+    const chip = screen.getByTestId('package-pack');
+    expect(chip).toHaveClass('max-w-full', 'min-w-0');
+    expect(chip).toHaveAccessibleName(
+      'Full body laser hair reduction – 8 sessions with free touch-up · 0 of 8 used',
+    );
+    expect(chip).toHaveAttribute(
+      'title',
+      'Full body laser hair reduction – 8 sessions with free touch-up · 0 of 8 used',
+    );
+    const detail = chip.querySelector('[data-slot="chip-detail"]');
+    expect(detail).toHaveClass('flex-none');
+    expect(detail?.previousElementSibling).toHaveClass('min-w-0', 'truncate');
+  });
+
   it('names the group by its label and draws each chip in its tone', () => {
     render(<OnePick />);
     const group = screen.getByRole('group', { name: 'Gender' });

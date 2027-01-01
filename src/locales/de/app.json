@@ -1452,7 +1452,7 @@
     "presets": {
       "print": "Rechnung drucken",
       "plan": "Plan · {{name}}",
-      "planQty": "Plan · {{name}} ×{{count}}",
+      "planCount": "×{{count}}",
       "package": "Paket · {{name}}",
       "repeat": "#{{seq}} wiederholen",
       "consultation": "Neue Konsultation · {{amount}}",

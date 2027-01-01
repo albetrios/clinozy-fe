@@ -696,6 +696,7 @@
       "label": "패키지에서",
       "hint": "저장하면 1회를 사용합니다",
       "option": "{{name}} · {{total}}회 중 {{used}}회 사용",
+      "usedCount": "{{total}}회 중 {{used}}회 사용",
       "numbered": "패키지에서 정해집니다",
       "uses": "{{name}} 1회 사용"
     },

@@ -1472,7 +1472,7 @@
     "presets": {
       "print": "Stampa fattura",
       "plan": "Piano · {{name}}",
-      "planQty": "Piano · {{name}} ×{{count}}",
+      "planCount": "×{{count}}",
       "package": "Pacchetto · {{name}}",
       "repeat": "Ripeti #{{seq}}",
       "consultation": "Nuovo consulto · {{amount}}",

@@ -738,6 +738,7 @@
       "label": "Do pacote",
       "hint": "ao salvar, usa uma de suas sessões",
       "option": "{{name}} · {{used}} de {{total}} usadas",
+      "usedCount": "{{used}} de {{total}} usadas",
       "numbered": "Definido pelo pacote",
       "uses": "Usa 1 sessão de {{name}}"
     },

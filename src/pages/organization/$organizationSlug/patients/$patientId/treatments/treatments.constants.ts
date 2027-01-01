@@ -23,6 +23,8 @@ export const TREATMENT_KEYS = {
     hint: 'treatment.package.hint',
     /** "LHR Full Face · B4G7 · 1 of 7 used" — the server's counts; also its Quick fill chip. */
     option: 'treatment.package.option',
+    /** "1 of 7 used" — a package chip's count, never cut on a phone. */
+    usedCount: 'treatment.package.usedCount',
     /** The session number while the server takes it from the package. */
     numbered: 'treatment.package.numbered',
     /** An edit's line: "Uses 1 session of LHR Full Face · B4G7". */
