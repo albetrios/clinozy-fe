@@ -88,12 +88,9 @@ function renderDrawer(row: PatientPackageRow = LHR) {
 const save = () => screen.getByTestId('package-drawer-save');
 const sessions = () => screen.getByTestId('package-drawer-sessions');
 
-/** The clinic clock: 10 Oct 2026, so the package's validity (24 Sep 2027) is next year's. */
-const NOW = new Date('2026-10-10T04:30:00.000Z');
-
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
-  vi.setSystemTime(NOW);
+  // The validity shows its year only outside the current one: keep the clock in 2026 (broke on 1 Jan 2027).
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-10T05:00:00.000Z') });
   signInTestMember();
   for (const fn of Object.values(notifyMock)) fn.mockReset();
   vi.mocked(updatePatientPackage).mockImplementation(async ({ change }) => ({

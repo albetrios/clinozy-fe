@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
+import { branchIdsQuery } from '@/shared/api/app/app-list-filters.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 
 import { appToday } from './app-time.ts';
@@ -68,10 +69,6 @@ export const todayQueryKeys = {
       normalizeTodayFloorParams(params),
     ] as const,
 };
-
-/** The branches filter as the API takes it: a comma list, or none for every branch. */
-const branchIdsQuery = (branchIds: readonly string[]) =>
-  branchIds.length > 0 ? branchIds.join(',') : undefined;
 
 /** Every open booking of the day in the branches, by start time. */
 async function readFloorAppointments({

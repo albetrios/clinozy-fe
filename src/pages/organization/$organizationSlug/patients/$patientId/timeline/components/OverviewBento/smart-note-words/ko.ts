@@ -38,4 +38,12 @@ export const WORDS: SmartNoteDictionary = {
     laser: ['레이저'],
     microneedling: ['마이크로니들링', 'MTS'],
   },
+  negations: {
+    after: ['없음', '없고', '없다', '없습니다', '없어', '아님'],
+    stop: ['하지만', '그러나', '그래서', '시작'],
+    pseudo: ['호전 없음', '호전없음', '개선 없음', '변화 없음'],
+    medicineAfter: ['중단', '중지'],
+    particles: ['이', '가', '은', '는', '도'],
+    joiners: ['과', '와', ','],
+  },
 };

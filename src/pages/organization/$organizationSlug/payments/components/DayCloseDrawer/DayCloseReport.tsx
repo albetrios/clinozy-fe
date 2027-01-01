@@ -188,7 +188,7 @@ function ReportStrip({ view }: { view: DayCloseView }) {
       </StripCell>
       <StripCell label={t(K.cashCounted)} testId={`${T}-counted`}>
         <StripFigure>{formatRupees(view.countedCash ?? 0)}</StripFigure>
-        <StripSub>
+        <StripSub figure={view.autoClosed ? undefined : expected}>
           {view.autoClosed ? t(K.takenAsExpected) : t(K.expected, { amount: expected })}
         </StripSub>
       </StripCell>

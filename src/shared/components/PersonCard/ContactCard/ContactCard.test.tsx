@@ -66,12 +66,9 @@ function renderContent(data: ContactCardData, actions: ContactCardActions = {}) 
   return { ...utils, close };
 }
 
-/** The clinic clock the card reads dates against: 10 Oct 2026, so a June review is this year's. */
-const NOW = new Date('2026-10-10T04:30:00.000Z');
-
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
+  // Ages and "this year" read the clock: keep it in the fixtures' year (these broke on 1 Jan 2027).
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-01T06:30:00.000Z') });
   useLocaleStore.setState({ formatLocale: 'en-IN' });
 });
 
