@@ -5,9 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { presetOfRole } from '@/shared/api/app/access-contracts.ts';
 import type * as BranchesApiModule from '@/shared/api/app/branches-api.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
+import {
+  fetchMyPreferences,
+  saveMyPreferences,
+} from '@/shared/api/app/preferences-api.ts';
 import { teamMemberOf } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import type * as OrganizationApiModule from '@/shared/api/organization-api.ts';
+import type { RoleSummary } from '@/shared/api/organization-contracts.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { useTeam } from '@/shared/hooks/useTeam/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
@@ -15,6 +20,7 @@ import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
+import { fixtureActiveBranches } from '@/tests/utils/app-shell-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { renderWithProviders } from '@/tests/utils/renderWithProviders.tsx';
 import { member, PLATFORM_ROLES } from '@/tests/utils/team-doubles.ts';
@@ -33,6 +39,7 @@ const api = vi.hoisted(() => ({
   listRoles: vi.fn(),
   getRolePermissions: vi.fn(),
   updateMember: vi.fn(),
+  inviteMember: vi.fn(),
 }));
 const writes = vi.hoisted(() => ({ resend: vi.fn() }));
 vi.mock('@/shared/hooks/useInvitations/index.ts', async (importOriginal) => ({
@@ -88,7 +95,9 @@ beforeEach(() => {
   });
   api.getRolePermissions.mockImplementation(codesOf);
   branchesApi.fetchActiveBranches.mockReset();
-  branchesApi.fetchActiveBranches.mockResolvedValue([]);
+  // The fixture clinic's branches, as the app shell's doubles answer them; a test that needs
+  // its own sets them.
+  branchesApi.fetchActiveBranches.mockImplementation(() => fixtureActiveBranches());
 });
 afterEach(() => {
   useOrganizationStore.getState().clearPermissions();
@@ -352,6 +361,168 @@ describe('UserDrawer — Edit user', () => {
       }),
     );
     errorToast.mockRestore();
+  });
+
+  describe('taking a doctor off branches where they still have visits to come (#202)', () => {
+    /** The fixture clinic's first two open branches — the doctor works at both. */
+    async function twoBranches() {
+      const [main, other] = await fixtureActiveBranches();
+      if (!(main && other)) throw new Error('the fixture clinic has two open branches');
+      return { main, other };
+    }
+    const doctorAt = (branchIds: string[], name = 'Dr. Nitin Rao') =>
+      member('nitin', 'nitin@cresence.skin', [PLATFORM_ROLES.doctor], {
+        name,
+        branchIds,
+      });
+
+    /** Save the doctor's drawer once — `clicks` at once — with what clinozy-be answers. */
+    async function saveDoctor(
+      removedBranches: unknown,
+      clicks = 1,
+      name?: string,
+      roles: RoleSummary[] = [PLATFORM_ROLES.doctor],
+    ) {
+      const user = userEvent.setup();
+      const onSaved = vi.fn();
+      warningSpy?.mockRestore();
+      const warning = vi.spyOn(notify, 'warning').mockReturnValue('');
+      warningSpy = warning;
+      const { main, other } = await twoBranches();
+      const doctor = {
+        ...doctorAt([main.id, other.id], name),
+        roleIds: roles.map((role) => role.id),
+        roleId: roles[0]?.id ?? '',
+      };
+      api.listMembers.mockResolvedValue({ rows: [doctor], next: null, hasMore: false });
+      api.updateMember.mockResolvedValue(
+        removedBranches === undefined ? doctor : { ...doctor, removedBranches },
+      );
+      const view = renderWithProviders(
+        <OpenedUser membershipId={doctor.id} onSaved={onSaved} />,
+      );
+      await screen.findByTestId('user-drawer-step-profile');
+      const panel = screen.getByTestId('user-drawer');
+      await user.click(within(panel).getByTestId('user-drawer-colour-butter'));
+      const save = within(panel).getByTestId('user-drawer-save');
+      await Promise.all(Array.from({ length: clicks }, () => user.click(save)));
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      return { ...view, warning, doctor };
+    }
+
+    let warningSpy: { mockRestore: () => void } | null = null;
+    afterEach(() => {
+      warningSpy?.mockRestore();
+      warningSpy = null;
+    });
+
+    it('says how many for each branch left, by name and branch, linking to their visits', async () => {
+      const { main: first, other: second } = await twoBranches();
+      // The header shows another branch: the link must not open an empty list.
+      await saveMyPreferences({ branchFilter: [second.id] });
+      const { warning, router, doctor } = await saveDoctor([
+        { branchId: first.id, comingVisits: 3 },
+        { branchId: second.id, comingVisits: 1 },
+      ]);
+      expect(warning).toHaveBeenCalledTimes(2);
+      const [main, north] = warning.mock.calls as unknown as [
+        string,
+        { action: { label: string; onClick: () => void } },
+      ][];
+      expect(main?.[0]).toContain('Dr. Nitin Rao');
+      expect(main?.[0]).toContain('still has 3 coming visits at');
+      expect(main?.[0]).toContain(first.name);
+      expect(north?.[0]).toContain('still has 1 coming visit at');
+      expect(north?.[0]).toContain(second.name);
+      for (const [message] of warning.mock.calls)
+        expect(message).not.toMatch(/mem_|brn_/);
+      expect(main?.[1]).toMatchObject({
+        id: `user-coming-visits-${doctor.id}-${first.id}`,
+      });
+      expect(main?.[1].action.label).toBe('See visits');
+      await act(async () => main?.[1].action.onClick());
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/organization/acme/appointments'),
+      );
+      expect(router.state.location.search).toEqual({ doctor: doctor.id });
+      // The header's branch filter is now the branch they left, saved as a pick there is.
+      await waitFor(async () =>
+        expect((await fetchMyPreferences()).branchFilter).toEqual([first.id]),
+      );
+    });
+
+    it('says "a branch they left" for a branch the screen cannot name, and "A team member" with no name', async () => {
+      const { warning } = await saveDoctor(
+        [{ branchId: 'brn_gone00000000000000000', comingVisits: 2 }],
+        1,
+        '',
+      );
+      expect(warning).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('still has 2 coming visits at'),
+        expect.anything(),
+      );
+      const [message] = warning.mock.calls[0] as [string];
+      expect(message).toContain('A team member');
+      expect(message).toContain('a branch they left');
+      expect(message).not.toMatch(/mem_|brn_/);
+    });
+
+    it('a therapist: says how many, with no link — the list finds visits by doctor only', async () => {
+      const { main } = await twoBranches();
+      const { warning } = await saveDoctor(
+        [{ branchId: main.id, comingVisits: 2 }],
+        1,
+        'Meera Joshi',
+        [PLATFORM_ROLES.therapist],
+      );
+      expect(warning).toHaveBeenCalledTimes(1);
+      const [message, options] = warning.mock.calls[0] as unknown as [string, object];
+      expect(message).toContain('Meera Joshi still has 2 coming visits at');
+      expect(message).toContain('pick someone else');
+      expect(options).not.toHaveProperty('action');
+    });
+
+    it('the invite path says it too, from the invite’s answer', async () => {
+      const user = userEvent.setup();
+      warningSpy = vi.spyOn(notify, 'warning').mockReturnValue('');
+      const { main } = await twoBranches();
+      const invited = member('kavya', 'kavya@clinic.com', [PLATFORM_ROLES.doctor], {
+        status: 'invited',
+        branchIds: [],
+      });
+      api.inviteMember.mockResolvedValue({
+        ...invited,
+        removedBranches: [{ branchId: main.id, comingVisits: 4 }],
+      });
+      const panel = await openCreate();
+      await user.click(within(panel).getByTestId('user-drawer-quick-fill-doctor'));
+      await user.type(within(panel).getByTestId('user-drawer-email'), 'kavya@clinic.com');
+      await user.click(within(panel).getByTestId('user-drawer-save'));
+      await waitFor(() => expect(api.inviteMember).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(notify.warning).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining('still has 4 coming visits at'),
+          expect.objectContaining({ id: `user-coming-visits-${invited.id}-${main.id}` }),
+        ),
+      );
+      expect(vi.mocked(notify.warning).mock.calls[0]?.[0]).toContain(main.name);
+    });
+
+    it('says nothing more for a branch with none, a repeated save that left none, or an older server', async () => {
+      const { main } = await twoBranches();
+      for (const answer of [[{ branchId: main.id, comingVisits: 0 }], [], undefined]) {
+        const { warning, unmount } = await saveDoctor(answer);
+        expect(warning).not.toHaveBeenCalled();
+        unmount();
+      }
+    });
+
+    it('a double click saves once and says it once', async () => {
+      const { main } = await twoBranches();
+      const { warning } = await saveDoctor([{ branchId: main.id, comingVisits: 2 }], 2);
+      expect(api.updateMember).toHaveBeenCalledTimes(1);
+      expect(warning).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('shows the name read-only — the person sets it on their own profile — and the roles held', async () => {

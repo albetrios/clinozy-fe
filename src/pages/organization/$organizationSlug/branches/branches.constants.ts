@@ -117,8 +117,10 @@ export const BRANCHES_KEYS = {
       /** "sent when you ask a patient for a review after a payment". */
       reviewLink: 'drawer.hints.reviewLink',
       team: 'drawer.hints.team',
-      /** "preselected in forms here" — a default with someone to pick. */
+      /** "preselected in forms here" — the default doctor, with someone to pick (#199). */
       preselected: 'drawer.hints.preselected',
+      /** "gets the visit confirmation tasks here" — the default front desk (#199). */
+      deskTasks: 'drawer.hints.deskTasks',
       /** "add a doctor to the team first" … — nobody on the team holds the role. */
       addFirst: {
         doctor: 'drawer.hints.addFirst.doctor',
@@ -150,6 +152,16 @@ export const BRANCHES_KEYS = {
     /** "Vesu branch added" / "Vesu saved". */
     added: 'drawer.added',
     saved: 'drawer.saved',
+    /**
+     * After a save took someone off the branch who still has visits to come there (#202):
+     * "Dr. Nitin still has 3 coming visits at Vesu …" (plural by `count`), "A team member" when
+     * the Team does not name them, and the link to their visits.
+     */
+    comingVisits: {
+      message: 'drawer.comingVisits.message',
+      someone: 'drawer.comingVisits.someone',
+      see: 'drawer.comingVisits.see',
+    },
     /**
      * "Places & days" (KICKOFF §6.6, D23): the rooms, machines and holidays of an existing
      * branch, each row saved on its own. Keyed by list — `room`, `machine`, `holiday`.

@@ -15,6 +15,7 @@ import {
   OFFERING_DEFAULTS,
   offeringChangeOf,
   offeringsFor,
+  soldAtBranch,
 } from './offerings-contracts.ts';
 
 /** A refusal as the fetch client raises it. */
@@ -89,5 +90,17 @@ describe('what an invoice lists (KICKOFF §6.9 Items)', () => {
       'brn_this',
     );
     expect(elsewhere).toEqual([]);
+  });
+});
+
+describe('where an offering is sold (bug 198)', () => {
+  it('sells one without branches everywhere, one with branches only there', () => {
+    const everywhere = offeringRecord({ branchIds: [] });
+    const vesu = offeringRecord({ branchIds: ['brn_vesu0000000000000000'] });
+    expect(soldAtBranch(everywhere, 'brn_main0000000000000000')).toBe(true);
+    expect(soldAtBranch(vesu, 'brn_vesu0000000000000000')).toBe(true);
+    expect(soldAtBranch(vesu, 'brn_main0000000000000000')).toBe(false);
+    // No branch known yet holds nothing back.
+    expect(soldAtBranch(vesu, null)).toBe(true);
   });
 });

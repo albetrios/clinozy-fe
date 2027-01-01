@@ -138,7 +138,13 @@
     "mobileInvalid": "手机号需要 10 位数字",
     "noPlatformRole": "暂无可分配的角色 · 请联系管理员",
     "added": "已添加 {{name}}",
-    "saved": "已保存 {{name}}"
+    "saved": "已保存 {{name}}",
+    "comingVisits": {
+      "message_other": "{{name}} 在 {{branch}} 仍有 {{count}} 个待到访的预约。这些预约仍然保留；请改期或另选他人。",
+      "someone": "一位团队成员",
+      "someBranch": "之前的分院",
+      "see": "查看预约"
+    }
   },
   "deleteUser": {
     "title": "删除此用户?",

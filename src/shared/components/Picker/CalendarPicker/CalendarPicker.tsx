@@ -3,12 +3,13 @@ import type { Matcher } from 'react-day-picker';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils.ts';
-import { appToday, civilDateOf, localDateOf } from '@/shared/api/app/app-time.ts';
+import { civilDateOf, localDateOf } from '@/shared/api/app/app-time.ts';
 import { LocalizedCalendar } from '@/shared/components/LocalizedCalendar/index.ts';
 import { PICKER_KEYS, PICKER_NS } from '@/shared/components/Picker/picker.constants.ts';
 import type { PickerSize } from '@/shared/components/Picker/picker.types.ts';
 import { PickerSheet } from '@/shared/components/Picker/PickerSheet/index.ts';
 import { PickerTrigger } from '@/shared/components/Picker/PickerTrigger/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { Calendar } from '@/shared/icons/index.ts';
 
@@ -79,7 +80,7 @@ export function CalendarPicker({
   const { t } = useTranslation(PICKER_NS);
   const { formatDate } = useLocaleFormat();
   const [open, setOpen] = useState(false);
-  const [appDay] = useState(() => appToday());
+  const appDay = useAppToday();
   const today = localDateOf(todayProp ?? appDay);
   const selected = value ? localDateOf(value) : undefined;
   const name = label ?? t(PICKER_KEYS.date.label);

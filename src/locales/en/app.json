@@ -181,6 +181,9 @@
       "booked": "Booked {{id}} · {{day}} {{time}} · confirm request queued",
       "bookedQueued": "Booked {{id}} · {{day}} {{time}} · reminder queued",
       "bookedOnly": "Booked {{id}} · {{day}} {{time}}",
+      "bookedAt": "Booked {{id}} at {{branch}} · {{day}} {{time}} · confirm request queued",
+      "bookedAtQueued": "Booked {{id}} at {{branch}} · {{day}} {{time}} · reminder queued",
+      "bookedAtOnly": "Booked {{id}} at {{branch}} · {{day}} {{time}}",
       "moved": "{{id}} moved to {{day}} {{time}} · confirm request queued",
       "movedOnly": "{{id}} moved to {{day}} {{time}}",
       "updated": "{{id}} updated",
@@ -261,7 +264,14 @@
     }
   },
   "visits": {
-    "record": "Visit"
+    "record": "Visit",
+    "branchChoice": {
+      "title": "Which branch is this visit at?",
+      "description": "You work at more than one branch · pick where the patient is seen today",
+      "group": "Branch of the visit",
+      "homeBranch": "Patient’s home branch",
+      "confirm": "Start visit here"
+    }
   },
   "patientDelete": {
     "title": "Delete this patient?",
@@ -1155,6 +1165,7 @@
     },
     "details": {
       "title": "Appointment",
+      "lockedHint": "This visit has started · type, treatment, doctor and length can no longer change",
       "type": "Type",
       "typeGroup": "Appointment type",
       "types": {
@@ -1179,17 +1190,23 @@
       },
       "treatment": "Treatment",
       "pickTreatment": "Pick a treatment",
+      "notSold": "{{name}} (not sold any more)",
+      "notSoldHere": "{{name}} (not sold at this branch)",
+      "treatmentNotSold": "{{name}} is not sold at {{branch}} · pick another treatment",
+      "treatmentRetired": "{{name}} is no longer sold · pick another treatment",
       "searchTreatments": "Search treatments",
       "common": "Common",
       "fromOfferings": "From offerings",
       "branch": "Branch",
       "pickBranch": "Pick a branch",
-      "branchClosed": "Closed branch",
-      "branchClosedHint": "This branch is closed · pick another to move the visit",
+      "branchNotBookable": "Can’t book here",
+      "branchNotBookableHint": "This branch isn’t open to you for booking · pick another to move the visit",
       "doctor": "Doctor",
       "pickDoctor": "Pick a doctor",
       "searchDoctors": "Search doctors and therapists",
       "doctorInactive": "This doctor is not active · pick another doctor",
+      "notAtBranch": "{{name}} (not at this branch)",
+      "doctorLeftBranch": "{{name}} does not work at {{branch}} · pick another doctor",
       "length": "Length",
       "minutes": "{{minutes}} min",
       "minutesHint": "{{minutes}} minutes",
@@ -1218,7 +1235,8 @@
         "branchInactive": "This branch is not taking bookings",
         "closedDay": "The clinic is closed on this day · pick another date",
         "holiday": "Closed for {{label}} · pick another date",
-        "doctorOff": "The doctor is off on this day · pick another date or doctor"
+        "doctorOff": "The doctor is off on this day · pick another date or doctor",
+        "doctorNotAtBranch": "This doctor does not work at this branch · pick another doctor"
       },
       "am": "AM",
       "pm": "PM",
@@ -1226,7 +1244,9 @@
       "free": "{{time}} · free",
       "locked": "Locked",
       "lockedSummary": "{{day}} · {{time}} · locked after check-in",
-      "lockedToast": "Date & time are locked once the patient is checked in"
+      "lockedToast": "Date & time are locked once the patient is checked in",
+      "clearedLength": "{{time}} no longer fits a {{minutes}}-minute visit · pick a time",
+      "clearedPassed": "{{time}} has passed · pick a time"
     },
     "footer": {
       "pickTime": "Pick a time",
@@ -1241,6 +1261,7 @@
       "passed": "That time has passed · pick a future slot",
       "taken": "Just taken · pick another slot",
       "doctor": "Pick a doctor",
+      "noDoctorAtBranch": "No doctor works at this branch yet · add one in Settings › Branches",
       "branch": "No open branch to book at",
       "statusNotSaved": "Your changes are saved, but the visit is not {{status}} yet. Retry finishes it."
     },

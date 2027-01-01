@@ -230,7 +230,7 @@ function useStepPeeks(state: AppointmentFormState) {
   const doctor = state.staff.find((member) => member.id === draft.doctorId);
   const slot = draft.date && draft.time ? slotLabel(draft.date, draft.time) : null;
   // Said where it can change: the branch the visit moves to.
-  const branch = state.branches.find((item) => item.id === draft.branchId);
+  const branch = state.branches.find((item) => item.id === state.branchId);
   const details: DrawerPeekItem[] = [
     { kind: 'value', label: t(K.details.type), value: draft.serviceLabel.trim() },
     ...(state.branches.length > 0
@@ -238,7 +238,7 @@ function useStepPeeks(state: AppointmentFormState) {
           {
             kind: 'value' as const,
             label: t(K.details.branch),
-            value: branch?.name ?? t(K.details.branchClosed),
+            value: branch?.name ?? t(K.details.branchNotBookable),
           },
         ]
       : []),
@@ -308,11 +308,18 @@ export function StepsBlock({
           onChange={state.change}
           // Checked in, the visit is where it is.
           branches={locked ? undefined : state.branches}
+          branchId={state.branchId}
           staff={state.staff}
           doctorInactive={state.doctorInactive}
+          doctorAway={state.doctorAway}
+          soldElsewhere={state.soldElsewhere}
           treatments={state.treatments}
+          commonTreatments={state.commonTreatments}
+          savedTreatment={state.savedTreatment}
           consultationPromise={state.consultationPromise}
           disabled={state.inert}
+          // Checked in: the type, treatment, doctor and length are the visit's (bug 156).
+          locked={locked}
           idPrefix={idPrefix}
         />
         {locked ? null : (

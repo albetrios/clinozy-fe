@@ -1,7 +1,9 @@
 import { useCallback, useMemo } from 'react';
 
+import { appToday } from '@/shared/api/app/app-time.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
+import { useAppTimeZone } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import { useTodayEnquiries, useTodayFloor } from '@/shared/hooks/useTodayFloor/index.ts';
 
@@ -41,7 +43,9 @@ export function useTodayFloorView(): TodayFloorView {
   // Each lane is read only with its code: the floor `appointment:read`, the enquiries `lead:read`.
   const readsFloor = access.isResolved && access.can('appointments', 'view');
   const readsEnquiries = access.can('leads', 'view');
-  const params = { branchIds };
+  // The floor is the clinic's today: a zone changed in Settings reads the new day's floor.
+  const clinicZone = useAppTimeZone();
+  const params = { branchIds, date: appToday(new Date(), clinicZone) };
   const options = { enabled: !branchesPending, notifyOnError: false };
   const floor = useTodayFloor(params, options);
   const enquiries = useTodayEnquiries(params, {

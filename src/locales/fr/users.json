@@ -140,7 +140,15 @@
     "mobileInvalid": "Le mobile doit comporter 10 chiffres",
     "noPlatformRole": "Aucun rôle à attribuer pour l’instant · demandez à un administrateur",
     "added": "{{name}} ajouté",
-    "saved": "{{name}} enregistré"
+    "saved": "{{name}} enregistré",
+    "comingVisits": {
+      "message_one": "{{name}} a encore {{count}} visite à venir à {{branch}}. Elle reste réservée ; déplacez-la ou choisissez quelqu’un d’autre.",
+      "message_many": "{{name}} a encore {{count}} visites à venir à {{branch}}. Elles restent réservées ; déplacez-les ou choisissez quelqu’un d’autre.",
+      "message_other": "{{name}} a encore {{count}} visites à venir à {{branch}}. Elles restent réservées ; déplacez-les ou choisissez quelqu’un d’autre.",
+      "someone": "Un membre de l’équipe",
+      "someBranch": "un ancien établissement",
+      "see": "Voir les visites"
+    }
   },
   "deleteUser": {
     "title": "Supprimer cet utilisateur ?",

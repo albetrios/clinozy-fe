@@ -140,7 +140,15 @@
     "mobileInvalid": "El móvil necesita 10 dígitos",
     "noPlatformRole": "Aún no hay ningún rol que asignar · pregunta a un administrador",
     "added": "{{name}} añadido",
-    "saved": "{{name}} guardado"
+    "saved": "{{name}} guardado",
+    "comingVisits": {
+      "message_one": "{{name}} todavía tiene {{count}} cita próxima en {{branch}}. Sigue reservada; muévela o elige a otra persona.",
+      "message_many": "{{name}} todavía tiene {{count}} citas próximas en {{branch}}. Siguen reservadas; muévelas o elige a otra persona.",
+      "message_other": "{{name}} todavía tiene {{count}} citas próximas en {{branch}}. Siguen reservadas; muévelas o elige a otra persona.",
+      "someone": "Un miembro del equipo",
+      "someBranch": "una sucursal anterior",
+      "see": "Ver citas"
+    }
   },
   "deleteUser": {
     "title": "¿Eliminar este usuario?",

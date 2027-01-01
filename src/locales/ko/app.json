@@ -181,6 +181,9 @@
       "booked": "{{id}} 예약됨 · {{day}} {{time}} · 확인 요청이 대기열에 있습니다",
       "bookedQueued": "{{id}} 예약됨 · {{day}} {{time}} · 알림 예약됨",
       "bookedOnly": "{{id}} 예약됨 · {{day}} {{time}}",
+      "bookedAt": "{{id}} {{branch}}에 예약됨 · {{day}} {{time}} · 확인 요청이 대기열에 있습니다",
+      "bookedAtQueued": "{{id}} {{branch}}에 예약됨 · {{day}} {{time}} · 알림이 대기열에 있습니다",
+      "bookedAtOnly": "{{id}} {{branch}}에 예약됨 · {{day}} {{time}}",
       "moved": "{{id}} 이동됨 · {{day}} {{time}} · 확인 요청이 대기열에 있습니다",
       "movedOnly": "{{id}} 이동됨 · {{day}} {{time}}",
       "updated": "{{id}} 업데이트됨",
@@ -261,7 +264,14 @@
     }
   },
   "visits": {
-    "record": "방문"
+    "record": "방문",
+    "branchChoice": {
+      "title": "이 방문은 어느 지점인가요?",
+      "description": "여러 지점에서 근무하고 있습니다 · 오늘 환자를 진료하는 곳을 선택하세요",
+      "group": "방문 지점",
+      "homeBranch": "환자의 소속 지점",
+      "confirm": "여기서 방문 시작"
+    }
   },
   "patientDelete": {
     "title": "이 환자를 삭제할까요?",
@@ -1138,6 +1148,7 @@
     },
     "details": {
       "title": "예약",
+      "lockedHint": "이 방문은 시작되었습니다 · 유형, 시술, 의사, 소요 시간은 더 이상 변경할 수 없습니다",
       "type": "유형",
       "typeGroup": "예약 유형",
       "types": {
@@ -1162,17 +1173,23 @@
       },
       "treatment": "시술",
       "pickTreatment": "시술 선택",
+      "notSold": "{{name}} (판매 중단)",
+      "notSoldHere": "{{name}} (이 지점에서 판매하지 않음)",
+      "treatmentNotSold": "{{name}}은(는) {{branch}}에서 판매하지 않습니다 · 다른 시술을 선택하세요",
+      "treatmentRetired": "{{name}}은(는) 판매가 중단되었습니다 · 다른 시술을 선택하세요",
       "searchTreatments": "시술 검색",
       "common": "자주 쓰는 항목",
       "fromOfferings": "서비스에서",
       "branch": "지점",
       "pickBranch": "지점 선택",
-      "branchClosed": "닫힌 지점",
-      "branchClosedHint": "이 지점은 닫혔습니다 · 방문을 옮기려면 다른 지점을 선택하세요",
+      "branchNotBookable": "여기서는 예약할 수 없음",
+      "branchNotBookableHint": "이 지점은 예약할 수 없습니다 · 방문을 옮기려면 다른 지점을 고르세요",
       "doctor": "의사",
       "pickDoctor": "의사 선택",
       "searchDoctors": "의사 및 치료사 검색",
       "doctorInactive": "이 의사는 활성 상태가 아닙니다 · 다른 의사를 선택하세요",
+      "notAtBranch": "{{name}} (이 지점 소속 아님)",
+      "doctorLeftBranch": "{{name}} 님은 {{branch}}에서 근무하지 않습니다 · 다른 의사를 선택하세요",
       "length": "소요 시간",
       "minutes": "{{minutes}}분",
       "minutesHint": "{{minutes}}분",
@@ -1201,7 +1218,8 @@
         "branchInactive": "이 지점은 예약을 받지 않습니다",
         "closedDay": "이 날은 휴진입니다 · 다른 날짜를 선택하세요",
         "holiday": "{{label}} 휴진 · 다른 날짜를 선택하세요",
-        "doctorOff": "이 날은 의사가 근무하지 않습니다 · 다른 날짜나 의사를 선택하세요"
+        "doctorOff": "이 날은 의사가 근무하지 않습니다 · 다른 날짜나 의사를 선택하세요",
+        "doctorNotAtBranch": "이 의사는 이 지점에서 근무하지 않습니다 · 다른 의사를 선택하세요"
       },
       "am": "오전",
       "pm": "오후",
@@ -1209,7 +1227,9 @@
       "free": "{{time}} · 비어 있음",
       "locked": "잠김",
       "lockedSummary": "{{day}} · {{time}} · 체크인 후 잠김",
-      "lockedToast": "환자가 체크인하면 날짜와 시간이 잠깁니다"
+      "lockedToast": "환자가 체크인하면 날짜와 시간이 잠깁니다",
+      "clearedLength": "{{time}}에는 더 이상 {{minutes}}분 방문이 맞지 않습니다 · 시간을 선택하세요",
+      "clearedPassed": "{{time}}이(가) 지났습니다 · 시간을 선택하세요"
     },
     "footer": {
       "pickTime": "시간 선택",
@@ -1224,6 +1244,7 @@
       "passed": "지난 시간입니다 · 이후 시간을 선택하세요",
       "taken": "방금 예약되었습니다 · 다른 시간을 선택하세요",
       "doctor": "의사를 선택하세요",
+      "noDoctorAtBranch": "이 지점에 아직 의사가 없습니다 · 설정 › 지점에서 추가하세요",
       "branch": "예약할 수 있는 운영 중인 지점이 없습니다",
       "statusNotSaved": "변경 사항은 저장되었지만 상태 ‘{{status}}’은(는) 아직 저장되지 않았습니다. 다시 시도하면 완료됩니다."
     },

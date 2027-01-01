@@ -8,7 +8,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { organizationPrescriptionEdit } from '@/lib/routes/patient-file-builders.ts';
-import { appToday } from '@/shared/api/app/app-time.ts';
 import {
   fetchPrescription,
   prescriptionQueryKeys,
@@ -21,6 +20,7 @@ import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChoos
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import {
   usePatientPrescriptions,
@@ -188,7 +188,7 @@ function RxDrawerHost({
   const { patientId, file } = usePatientFileContext();
   // New prescription's route keeps the raw values (typed only); parsed here.
   const search = validatePatientRxCreateSearch(useSearch({ strict: false }));
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const flow = useVisitFlowReturn();
   const data = useRxDrawerData(patientId, { writes: access.writes, ready: flow.ready });
   const leave = flow.visit ? flow.backToFlow : onClose;

@@ -92,16 +92,29 @@ function useColumns(): ItemsColumn<AccountForm, 'rows'>[] {
       track: '100px',
       align: 'end',
       cell: ({ row }) => {
-        if (row.kind === 'credit') return <ItemsReadCell>{t(K.adjusted)}</ItemsReadCell>;
-        if (row.stage === 'paid') return <ItemsReadCell>{t(K.paid)}</ItemsReadCell>;
+        if (row.kind === 'credit') {
+          // Nothing left is used up, whatever an older answer calls it — never "₹0 left".
+          if (row.status === 'adjusted' || row.left <= 0)
+            return <ItemsReadCell wrap>{t(K.adjusted)}</ItemsReadCell>;
+          // Part set against orders: what is left, in the Credits tab's Open tone.
+          if (row.left < row.amount) {
+            return (
+              <ItemsReadCell wrap className={TONE_CLASSES.butter.ink}>
+                {t(K.left, { amount: formatRupees(row.left) })}
+              </ItemsReadCell>
+            );
+          }
+          return <ItemsReadCell wrap>{t(K.open)}</ItemsReadCell>;
+        }
+        if (row.stage === 'paid') return <ItemsReadCell wrap>{t(K.paid)}</ItemsReadCell>;
         if (row.due > 0) {
           return (
-            <ItemsReadCell className={TONE_CLASSES.blush.ink}>
+            <ItemsReadCell wrap className={TONE_CLASSES.blush.ink}>
               {t(K.due, { amount: formatRupees(row.due) })}
             </ItemsReadCell>
           );
         }
-        return <ItemsReadCell>{t(K.notBilled)}</ItemsReadCell>;
+        return <ItemsReadCell wrap>{t(K.notBilled)}</ItemsReadCell>;
       },
     },
   ];
@@ -111,8 +124,9 @@ function useColumns(): ItemsColumn<AccountForm, 'rows'>[] {
  * A supplier's Account (`medical.md:200`; H:5381): its orders and credits as
  * read-only item rows — Reference "PO #430 · T-82370" · Date · Stage in its
  * tone · Amount · Balance ("Not billed", "₹2,980 due" in blush, "Paid"; a
- * credit "Adjusted"). The shared items table draws them, so a phone wraps the
- * rows like every other.
+ * credit "Open" while none of it is used, "₹50 left" in butter once part is
+ * set against orders, "Adjusted" when used up). The shared items table draws
+ * them, so a phone wraps the rows like every other.
  */
 export function SupplierAccountRows({
   rows,

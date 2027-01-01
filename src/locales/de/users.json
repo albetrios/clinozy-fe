@@ -139,7 +139,14 @@
     "mobileInvalid": "Die Mobilnummer braucht 10 Ziffern",
     "noPlatformRole": "Es gibt noch keine Rolle, die vergeben werden kann · fragen Sie einen Administrator",
     "added": "{{name}} hinzugefügt",
-    "saved": "{{name}} gespeichert"
+    "saved": "{{name}} gespeichert",
+    "comingVisits": {
+      "message_one": "{{name}} hat noch {{count}} anstehenden Termin in {{branch}}. Er bleibt gebucht; verschieben Sie ihn oder wählen Sie jemand anderen.",
+      "message_other": "{{name}} hat noch {{count}} anstehende Termine in {{branch}}. Sie bleiben gebucht; verschieben Sie sie oder wählen Sie jemand anderen.",
+      "someone": "Ein Teammitglied",
+      "someBranch": "einer früheren Filiale",
+      "see": "Termine ansehen"
+    }
   },
   "deleteUser": {
     "title": "Diesen Benutzer löschen?",

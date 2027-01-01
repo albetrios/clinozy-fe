@@ -108,6 +108,7 @@
       "reviewLink": "enviado quando você pede uma avaliação a um paciente após um pagamento",
       "team": "quem trabalha aqui",
       "preselected": "pré-selecionado nos formulários daqui",
+      "deskTasks": "recebe aqui as tarefas de confirmar visitas",
       "addFirst": {
         "doctor": "adicione primeiro um médico à equipe",
         "desk": "adicione primeiro alguém da recepção à equipe",
@@ -136,6 +137,13 @@
     "reviewLinkInvalid": "Digite um link que comece com https://",
     "added": "Unidade {{name}} adicionada",
     "saved": "{{name}} salva",
+    "comingVisits": {
+      "message_one": "{{name}} ainda tem {{count}} consulta futura em {{branch}}. Ela continua marcada; remarque-a ou escolha outra pessoa.",
+      "message_many": "{{name}} ainda tem {{count}} consultas futuras em {{branch}}. Elas continuam marcadas; remarque-as ou escolha outra pessoa.",
+      "message_other": "{{name}} ainda tem {{count}} consultas futuras em {{branch}}. Elas continuam marcadas; remarque-as ou escolha outra pessoa.",
+      "someone": "Um membro da equipe",
+      "see": "Ver consultas"
+    },
     "contactMissing": "Adicione o telefone e o e-mail",
     "pinInvalid": "O código PIN precisa de 6 dígitos",
     "places": {

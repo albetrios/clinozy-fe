@@ -181,6 +181,9 @@
       "booked": "{{id}} を予約しました · {{day}} {{time}} · 確認依頼は送信待ちです",
       "bookedQueued": "{{id}} を予約しました · {{day}} {{time}} · リマインダーを予約しました",
       "bookedOnly": "{{id}} を予約しました · {{day}} {{time}}",
+      "bookedAt": "{{id}} を {{branch}} で予約しました · {{day}} {{time}} · 確認依頼は送信待ちです",
+      "bookedAtQueued": "{{id}} を {{branch}} で予約しました · {{day}} {{time}} · リマインダーは送信待ちです",
+      "bookedAtOnly": "{{id}} を {{branch}} で予約しました · {{day}} {{time}}",
       "moved": "{{id}} を {{day}} {{time}} に移動しました · 確認依頼は送信待ちです",
       "movedOnly": "{{id}} を {{day}} {{time}} に移動しました",
       "updated": "{{id}} を更新しました",
@@ -261,7 +264,14 @@
     }
   },
   "visits": {
-    "record": "来院"
+    "record": "来院",
+    "branchChoice": {
+      "title": "この来院はどの院ですか？",
+      "description": "複数の院に所属しています · 本日患者さんを診る院を選んでください",
+      "group": "来院の院",
+      "homeBranch": "患者さんの所属院",
+      "confirm": "ここで来院を開始"
+    }
   },
   "patientDelete": {
     "title": "この患者を削除しますか？",
@@ -1138,6 +1148,7 @@
     },
     "details": {
       "title": "予約",
+      "lockedHint": "この来院は開始済みです · 種類、施術、担当医、所要時間は変更できません",
       "type": "種類",
       "typeGroup": "予約の種類",
       "types": {
@@ -1162,17 +1173,23 @@
       },
       "treatment": "施術",
       "pickTreatment": "施術を選択",
+      "notSold": "{{name}}（販売終了）",
+      "notSoldHere": "{{name}}(この院では扱っていません)",
+      "treatmentNotSold": "{{name}} は {{branch}} では販売していません · 別の施術を選んでください",
+      "treatmentRetired": "{{name}} は販売終了しました · 別の施術を選んでください",
       "searchTreatments": "施術を検索",
       "common": "よく使う",
       "fromOfferings": "提供サービスから",
       "branch": "院",
       "pickBranch": "院を選択",
-      "branchClosed": "閉鎖した院",
-      "branchClosedHint": "この院は閉鎖されています · 予約を移すには別の院を選んでください",
+      "branchNotBookable": "ここでは予約できません",
+      "branchNotBookableHint": "この院はあなたの予約先になっていません · 来院を移すには別の院を選んでください",
       "doctor": "医師",
       "pickDoctor": "医師を選択",
       "searchDoctors": "医師・セラピストを検索",
       "doctorInactive": "この医師は現在有効ではありません · 別の医師を選んでください",
+      "notAtBranch": "{{name}}（この院の所属外）",
+      "doctorLeftBranch": "{{name}} は {{branch}} に所属していません · 別の医師を選んでください",
       "length": "所要時間",
       "minutes": "{{minutes}} 分",
       "minutesHint": "{{minutes}} 分",
@@ -1201,7 +1218,8 @@
         "branchInactive": "この院は予約を受け付けていません",
         "closedDay": "この日は休診日です · 別の日付を選んでください",
         "holiday": "{{label}}のため休診 · 別の日付を選んでください",
-        "doctorOff": "この日は医師が休みです · 別の日付か医師を選んでください"
+        "doctorOff": "この日は医師が休みです · 別の日付か医師を選んでください",
+        "doctorNotAtBranch": "この医師はこの院に所属していません · 別の医師を選んでください"
       },
       "am": "午前",
       "pm": "午後",
@@ -1209,7 +1227,9 @@
       "free": "{{time}} · 空き",
       "locked": "ロック中",
       "lockedSummary": "{{day}} · {{time}} · 受付後はロック",
-      "lockedToast": "患者の受付後は日時がロックされます"
+      "lockedToast": "患者の受付後は日時がロックされます",
+      "clearedLength": "{{time}} は {{minutes}} 分の来院に合わなくなりました · 時間を選んでください",
+      "clearedPassed": "{{time}} は過ぎました · 時間を選んでください"
     },
     "footer": {
       "pickTime": "時刻を選択",
@@ -1224,6 +1244,7 @@
       "passed": "その時刻は過ぎています · 今後の枠を選んでください",
       "taken": "ちょうど埋まりました · 別の枠を選んでください",
       "doctor": "医師を選んでください",
+      "noDoctorAtBranch": "この院にはまだ医師がいません · 設定 › 院 で追加してください",
       "branch": "予約できる営業中の院がありません",
       "statusNotSaved": "変更は保存されましたが、ステータス「{{status}}」はまだ保存されていません。再試行すると完了します。"
     },

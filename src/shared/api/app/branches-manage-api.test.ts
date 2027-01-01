@@ -80,7 +80,7 @@ describe('saveBranch', () => {
       save: { input: input(), memberIds: [ME, RIYA] },
       idempotencyKey: KEY,
     });
-    expect(saved).toEqual(appBranch());
+    expect(saved).toEqual({ branch: appBranch(), removedMembers: [] });
     expect(api.post).toHaveBeenCalledWith('/app/branches', {
       body: expect.objectContaining({
         name: 'Vesu',
@@ -119,5 +119,40 @@ describe('saveBranch', () => {
     await saveBranch({ save: { branch: appBranch(), input: input() } });
     expect(api.put).not.toHaveBeenCalled();
     expect(api.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says who an edit took off the branch, with the visits they still have to come there (#202)', async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      data: branchWireRow(),
+      meta: {
+        request_id: 'req_1',
+        removed_members: [
+          { membership_id: RIYA, upcoming_appointments: 3 },
+          { membership_id: ME, upcoming_appointments: 0 },
+        ],
+      },
+    } as never);
+    const saved = await saveBranch({
+      save: { branch: appBranch(), input: input(), memberIds: [] },
+    });
+    expect(saved.removedMembers).toEqual([
+      { membershipId: RIYA, comingVisits: 3 },
+      { membershipId: ME, comingVisits: 0 },
+    ]);
+  });
+
+  it('reads nobody removed from a server that does not say, or says it in another shape', async () => {
+    vi.mocked(api.patch).mockResolvedValueOnce({ data: branchWireRow() } as never);
+    const older = await saveBranch({ save: { branch: appBranch(), input: input() } });
+    expect(older).toEqual({ branch: appBranch(), removedMembers: [] });
+
+    vi.mocked(api.patch).mockResolvedValueOnce({
+      data: branchWireRow(),
+      meta: {
+        removed_members: [{ membership_id: RIYA, upcoming_appointments: 'three' }],
+      },
+    } as never);
+    const odd = await saveBranch({ save: { branch: appBranch(), input: input() } });
+    expect(odd.removedMembers).toEqual([]);
   });
 });

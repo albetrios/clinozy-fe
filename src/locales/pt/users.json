@@ -140,7 +140,15 @@
     "mobileInvalid": "O celular precisa de 10 dígitos",
     "noPlatformRole": "Ainda não há uma função para atribuir · peça a um administrador",
     "added": "{{name}} adicionado",
-    "saved": "{{name}} salvo"
+    "saved": "{{name}} salvo",
+    "comingVisits": {
+      "message_one": "{{name}} ainda tem {{count}} consulta futura em {{branch}}. Ela continua marcada; remarque-a ou escolha outra pessoa.",
+      "message_many": "{{name}} ainda tem {{count}} consultas futuras em {{branch}}. Elas continuam marcadas; remarque-as ou escolha outra pessoa.",
+      "message_other": "{{name}} ainda tem {{count}} consultas futuras em {{branch}}. Elas continuam marcadas; remarque-as ou escolha outra pessoa.",
+      "someone": "Um membro da equipe",
+      "someBranch": "uma unidade anterior",
+      "see": "Ver consultas"
+    }
   },
   "deleteUser": {
     "title": "Excluir este usuário?",

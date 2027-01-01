@@ -1,25 +1,25 @@
 import { zonedClockParts } from '@/lib/i18n/format.ts';
 
 import type { Weekday } from './app-schema.ts';
-import { APP_TIME_ZONE } from './app-time-zone.ts';
+import { getAppTimeZone } from './app-time-zone.ts';
 import { WEEK } from './app-week.ts';
 
 /**
  * The clinic clock. Calendar dates (`YYYY-MM-DD`) and clock times (`HH:mm`) in
  * the contract are clinic-local (`schema-routes.md` conventions); instants are
- * ISO UTC, read in {@link APP_TIME_ZONE}.
+ * ISO UTC, read in the clinic's timezone ({@link getAppTimeZone}, read at each call).
  */
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
 /** Today's clinic-local calendar date, `YYYY-MM-DD`. */
-export function appToday(now: Date = new Date(), timeZone = APP_TIME_ZONE): string {
+export function appToday(now: Date = new Date(), timeZone = getAppTimeZone()): string {
   const p = zonedClockParts(now, timeZone);
   return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
 }
 
 /** The clinic-local `HH:mm` of an instant. */
-export function appClockTime(instant: Date, timeZone = APP_TIME_ZONE): string {
+export function appClockTime(instant: Date, timeZone = getAppTimeZone()): string {
   const p = zonedClockParts(instant, timeZone);
   return `${pad(p.hour)}:${pad(p.minute)}`;
 }
@@ -153,7 +153,11 @@ function offsetMinutes(instant: Date, timeZone: string): number {
  * Around a clock change it answers as `new Date(local)` does: a time the clock skips moves
  * forward by the gap, a time it repeats is the first of the two.
  */
-export function appInstant(date: string, time: string, timeZone = APP_TIME_ZONE): string {
+export function appInstant(
+  date: string,
+  time: string,
+  timeZone = getAppTimeZone(),
+): string {
   const [year, month, day] = date.split('-').map(Number);
   const [hour, minute] = time.split(':').map(Number);
   const naive = Date.UTC(

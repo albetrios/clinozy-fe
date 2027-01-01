@@ -33,6 +33,9 @@ const myBranchWire = wireSchema<ApiMyBranch>()(
     working_days: z.array(weekdaySchema),
     // clinozy-be returns it to every member since feat-payment-celebration; absent before.
     review_link: z.string().nullish(),
+    // The branch's default doctor (`mem_…`), preselected where a visit is booked there; clinozy-be
+    // sends it since fix-booking-branches-and-doctors (null when unset), absent before.
+    default_doctor_membership_id: z.string().nullish(),
   }),
 );
 
@@ -49,6 +52,12 @@ export interface BranchOption {
   workingDays: Weekday[];
   /** The branch's Google review link (`https://…`); null when not set. */
   reviewLink: string | null;
+  /**
+   * The branch's default doctor (`mem_…`): the doctor a visit booked here starts with when the
+   * patient has no usual doctor. Null when none is set or the server does not send it; a test
+   * double may leave it out, which reads as none.
+   */
+  defaultDoctorId?: string | null;
 }
 
 /** A wire row as the rooms read it. */
@@ -62,6 +71,7 @@ function toBranchOption(row: z.output<typeof myBranchWire>): BranchOption {
     closesAt: row.closes_at,
     workingDays: row.working_days,
     reviewLink: row.review_link ?? null,
+    defaultDoctorId: row.default_doctor_membership_id ?? null,
   };
 }
 

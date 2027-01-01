@@ -809,4 +809,62 @@ describe('PurchaseOrderDrawer (medical.md:254–267)', () => {
     expect(chips).toHaveTextContent('Azelan 20% Cream · 1 pack + 4 left');
     expect(chips).toHaveTextContent('Arganlif Hair Serum 50 ml · 2 left');
   });
+
+  // Bug 117: one tap on "Reorder low stock" replaced every row of the order.
+  it('"Reorder low stock" on a saved order keeps its rows; the low ones come below; a second tap adds nothing', async () => {
+    const user = setup();
+    const onClose = vi.fn();
+    renderMedicalDrawer(
+      <PurchaseOrderDrawer mode="edit" order={ORDERED} open onClose={onClose} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    await waitFor(() => expect(fetchAllMedicines).toHaveBeenCalled());
+    await user.click(within(drawer).getByTestId(`${D}-quick-fill-reorder`));
+    await waitFor(() =>
+      expect(within(drawer).getAllByTestId(`${D}-lines-row`)).toHaveLength(4),
+    );
+    await user.click(within(drawer).getByTestId(`${D}-quick-fill-reorder`));
+    expect(within(drawer).getAllByTestId(`${D}-lines-row`)).toHaveLength(4);
+    expect(within(drawer).getAllByTestId(`${D}-lines-qty`)[0]).toHaveValue('10');
+    expect(within(drawer).getAllByTestId(`${D}-lines-free`)[0]).toHaveValue('1');
+    expect(within(drawer).getAllByTestId(`${D}-lines-rate`)[0]).toHaveValue('423.6');
+    expect(notifyMock.info).not.toHaveBeenCalled();
+
+    await user.click(within(drawer).getByTestId(`${D}-save`));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const input = vi.mocked(updatePurchaseOrder).mock.calls[0]?.[0].input;
+    expect(input?.items?.map((item) => [item.medicineId, item.qty, item.free])).toEqual([
+      [TEST_MEDICINE_ID, 10, 1],
+      ['med_arganlif0000000000000', 8, 0],
+      ['med_admosh000000000000000', 8, 0],
+      ['med_trichospire0000000000', 10, 0],
+    ]);
+  });
+
+  it('"Reorder low stock" on a full order loses nothing and says why nothing was added', async () => {
+    const user = setup();
+    const [line] = ORDERED.lines;
+    if (!line) throw new Error('expected a line');
+    const full = purchaseOrderRow({
+      ...ORDERED,
+      lines: Array.from({ length: 50 }, (_, index) => ({
+        ...line,
+        id: `mpoi_full${String(index).padStart(16, 'x')}`,
+        lineNo: index + 1,
+        medicineId: `med_full${String(index).padStart(17, 'x')}`,
+        medicineName: `Full ${String(index)}`,
+      })),
+    });
+    renderMedicalDrawer(
+      <PurchaseOrderDrawer mode="edit" order={full} open onClose={vi.fn()} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    await waitFor(() => expect(fetchAllMedicines).toHaveBeenCalled());
+    await user.click(within(drawer).getByTestId(`${D}-quick-fill-reorder`));
+    await waitFor(() =>
+      expect(notifyMock.info).toHaveBeenCalledWith('A purchase takes up to 50 items'),
+    );
+    expect(within(drawer).getAllByTestId(`${D}-lines-row`)).toHaveLength(50);
+    expect(within(drawer).getAllByTestId(`${D}-lines-qty`)[0]).toHaveValue('10');
+  });
 });

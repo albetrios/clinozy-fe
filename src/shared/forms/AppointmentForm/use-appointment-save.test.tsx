@@ -158,6 +158,18 @@ describe('saveProblem — the checks before the request (appointments.md:249)', 
   });
 });
 
+describe('saveProblem — a treatment still to pick (bug 105, bug 203)', () => {
+  it('asks for the treatment when step 1 left it empty, after who', () => {
+    const now = APPOINTMENT_NOW;
+    const empty = draft({ type: 'treatment', serviceLabel: '', offeringId: null });
+    expect(saveProblem('create', empty, null, now)).toBe('treatment');
+    expect(saveProblem('create', { ...empty, who: null }, null, now)).toBe('who');
+    expect(
+      saveProblem('create', { ...empty, serviceLabel: 'Peel' }, null, now),
+    ).toBeNull();
+  });
+});
+
 describe('useAppointmentSave — the write and its refusals', () => {
   let client: QueryClient;
   const wrapper = ({ children }: { children: ReactNode }) => (

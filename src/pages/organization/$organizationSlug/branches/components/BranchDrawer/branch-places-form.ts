@@ -3,11 +3,12 @@ import type { FieldValues, UseFormReturn, UseFormSetError } from 'react-hook-for
 import { z } from 'zod';
 
 import { alwaysWritesYear } from '@/lib/i18n/format.ts';
-import { appToday, localDateOf } from '@/shared/api/app/app-time.ts';
+import { localDateOf } from '@/shared/api/app/app-time.ts';
 import { BRANCH_PLACE_LIMITS } from '@/shared/api/app/branch-places-contracts.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import { isHttpError } from '@/shared/errors/HttpError.ts';
 import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
 import { BRANCHES_KEYS } from '../../branches.constants.ts';
@@ -195,7 +196,7 @@ export const PLACE_ROW_CLASS =
  */
 export function useHolidayDay() {
   const { formatDate, prefs } = useLocaleFormat();
-  const [thisYear] = useState(() => appToday().slice(0, 4));
+  const thisYear = useAppToday().slice(0, 4);
   return useCallback(
     (date: string) =>
       formatDate(

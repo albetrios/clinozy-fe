@@ -1,8 +1,10 @@
+import { useNavigate } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useId, useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { organizationAppointments } from '@/lib/routes/appointments-builders.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
@@ -11,15 +13,18 @@ import {
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { type HoursFormat, useHoursFormat } from '@/shared/hooks/useHoursFormat/index.ts';
 import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
+import { usePreferences } from '@/shared/hooks/usePreferences/index.ts';
 import {
   type RoleDirectory,
   useRoleDirectory,
 } from '@/shared/hooks/useRoleDirectory/index.ts';
-import { notify } from '@/shared/notify/index.ts';
+import { notify, TOAST_DURATION_MS } from '@/shared/notify/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import {
   BRANCH_DRAWER_TEST_ID,
@@ -49,7 +54,11 @@ import {
   BranchPlaceFields,
 } from './BranchDrawerFields.tsx';
 import { BranchPlacesFields } from './BranchPlacesFields.tsx';
-import { type BranchSaveOutcome, useBranchSave } from './use-branch-save.ts';
+import {
+  type BranchSaveOutcome,
+  type LeftWithVisits,
+  useBranchSave,
+} from './use-branch-save.ts';
 
 const K = BRANCHES_KEYS.drawer;
 
@@ -139,10 +148,54 @@ function missingKey(values: BranchFormValues): string {
   return missingPlaceFields(values).length > 0 ? K.addressMissing : K.contactMissing;
 }
 
+/**
+ * After a save took people off the branch (#202): one notice for each who still has visits to
+ * come there, as the doctor or the therapist — "Dr. Nitin still has 3 coming visits at Vesu …", with a link to the Appointments
+ * list of that doctor at that branch — for a doctor only: the list cannot find a therapist's visits (the header's branch filter set to it, saved as a pick there
+ * is). Nobody with none. One notice per person: a replayed answer replaces it.
+ */
+function useComingVisitsNotice() {
+  const { t } = useTranslation(BRANCHES_NS);
+  const navigate = useNavigate();
+  const organizationSlug = useOrganizationStore((state) => state.organizationSlug) ?? '';
+  const { openBranches } = useBranches();
+  const { update } = usePreferences();
+  return (branch: string, left: readonly LeftWithVisits[]) => {
+    for (const person of left) {
+      const message = t(K.comingVisits.message, {
+        count: person.count,
+        name: person.name ?? t(K.comingVisits.someone),
+        branch,
+      });
+      notify.warning(message, {
+        id: `branch-coming-visits-${person.branchId}-${person.membershipId}`,
+        duration: TOAST_DURATION_MS.error,
+        // The list finds visits by doctor only: no link for someone who cannot be one.
+        ...(person.isDoctor && {
+          action: {
+            label: t(K.comingVisits.see),
+            onClick: () => {
+              // The list is the header's branches too: show the branch they left, as a pick there does.
+              update({ branchFilter: openBranches.length > 1 ? [person.branchId] : [] });
+              void navigate({
+                ...organizationAppointments(organizationSlug),
+                search: { doctor: person.membershipId },
+              });
+            },
+          },
+        }),
+      });
+    }
+  };
+}
+
 /** What follows a save: its toast, then the caller's hand-off — or the row that was refused. */
 function useSaveOutcome(props: BranchDrawerProps, onRowsLeft: () => void) {
   const { t } = useTranslation(BRANCHES_NS);
+  const sayComingVisits = useComingVisitsNotice();
   return (outcome: BranchSaveOutcome) => {
+    if (outcome.kind === 'saved')
+      sayComingVisits(outcome.name, outcome.leftWithVisits ?? []);
     if (outcome.kind === 'saved' && outcome.rowsLeft) {
       onRowsLeft();
       notify.warning(t(K.places.notAdded, { name: outcome.name }));

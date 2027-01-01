@@ -17,7 +17,11 @@ import {
 } from './app-schema.ts';
 import { contactNameOf } from './contacts-contracts.ts';
 import type { DirectoryMember } from './directory-api.ts';
-import { type OfferingRecord, offeringsByName } from './offerings-contracts.ts';
+import {
+  type OfferingRecord,
+  offeringsByName,
+  soldAtBranch,
+} from './offerings-contracts.ts';
 
 /*
  * The Appointments domain on clinozy-be (KICKOFF §6.4; api-integration §5.3): a booking points
@@ -301,6 +305,9 @@ const APPOINTMENT_CLOSED_REASONS = [
   'holiday',
   'doctor_off',
   'doctor_inactive',
+  // The doctor does not work at the branch (bug 202): clinozy-be sends it since
+  // fix-booking-branches-and-doctors.
+  'doctor_not_at_branch',
 ] as const;
 /** One closed reason. */
 export type AppointmentClosedReason = (typeof APPOINTMENT_CLOSED_REASONS)[number];
@@ -357,6 +364,11 @@ export interface AppointmentTreatment {
   durationMin: number;
   specialty: OfferingSpecialty;
   tone: Tone;
+  /**
+   * The branches it is sold at; none is every branch (`soldAtBranch`, bug 198). A test double may
+   * leave it out, which reads as every branch.
+   */
+  branchIds?: string[];
 }
 
 /** The offering categories a session is recorded for: treatments and laser treatments (LHR). */
@@ -377,13 +389,27 @@ export function bookableTreatmentsOf(
     catalogue.filter(
       (offering) => SESSION_CATEGORIES.has(offering.category) && offering.isActive,
     ),
-  ).map(({ id, name, durationMin, specialty, tone }) => ({
+  ).map(({ id, name, durationMin, specialty, tone, branchIds }) => ({
     id,
     name,
     durationMin,
     specialty,
     tone,
+    branchIds,
   }));
+}
+
+/**
+ * The treatments a visit at a branch can be booked for (bug 198): the ones sold there
+ * ({@link soldAtBranch}) — all of them while the branch is not known.
+ */
+export function treatmentsSoldAt(
+  treatments: readonly AppointmentTreatment[],
+  branchId: string | null,
+): AppointmentTreatment[] {
+  return treatments.filter((treatment) =>
+    soldAtBranch({ branchIds: treatment.branchIds ?? [] }, branchId),
+  );
 }
 
 /** A name as two of them are compared: outer spaces, runs of spaces and case aside. */

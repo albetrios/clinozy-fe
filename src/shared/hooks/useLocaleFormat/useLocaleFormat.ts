@@ -14,6 +14,7 @@ import {
   resolvedTextDirection,
 } from '@/lib/i18n/intl-config.ts';
 import type { TextDirection } from '@/lib/i18n/locales.ts';
+import { useAppTimeZone } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import {
   localeFormatPrefs,
   useLocaleStore,
@@ -51,18 +52,23 @@ export function useLocaleFormat(): {
   const numberStyle = useLocaleStore((s) => s.numberStyle);
   const currencyDisplay = useLocaleStore((s) => s.currencyDisplay);
   const currencyCode = useLocaleStore((s) => s.currencyCode);
+  // With no zone picked (`auto`) instants read in the clinic's own zone: a change re-formats.
+  const clinicZone = useAppTimeZone();
   const prefs = useMemo(
     () =>
-      localeFormatPrefs({
-        locale,
-        formatLocale,
-        dateFormat,
-        hourCycle,
-        timeZone,
-        numberStyle,
-        currencyDisplay,
-        currencyCode,
-      }),
+      localeFormatPrefs(
+        {
+          locale,
+          formatLocale,
+          dateFormat,
+          hourCycle,
+          timeZone,
+          numberStyle,
+          currencyDisplay,
+          currencyCode,
+        },
+        clinicZone,
+      ),
     [
       locale,
       formatLocale,
@@ -72,6 +78,7 @@ export function useLocaleFormat(): {
       numberStyle,
       currencyDisplay,
       currencyCode,
+      clinicZone,
     ],
   );
 

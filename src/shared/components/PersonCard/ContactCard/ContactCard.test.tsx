@@ -67,10 +67,13 @@ function renderContent(data: ContactCardData, actions: ContactCardActions = {}) 
 }
 
 beforeEach(() => {
+  // Ages and "this year" read the clock: keep it in the fixtures' year (these broke on 1 Jan 2027).
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-01T06:30:00.000Z') });
   useLocaleStore.setState({ formatLocale: 'en-IN' });
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   useLocaleStore.setState({ formatLocale: 'en-US' });
   vi.unstubAllGlobals();
 });

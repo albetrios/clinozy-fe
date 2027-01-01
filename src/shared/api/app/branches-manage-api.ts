@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { api, type ApiData } from '@/core/http/api.ts';
+import type { operations } from '@/core/http/openapi-types.d.ts';
 import { wireSchema } from '@/core/http/wire-schema.ts';
 import { servedTone } from '@/shared/app/app-tone-label.ts';
 
@@ -104,6 +105,54 @@ export async function fetchBranches(): Promise<AppBranch[]> {
     .sort(byMainThenOpened);
 }
 
+/** The members `PUT`'s answer `meta`, which `ApiData` (the `data` only) does not reach. */
+type ApiTeamSaveMeta = NonNullable<
+  operations['putAppBranchesBybranch_idMembers']['responses'][200]['content']['application/json']['meta']
+>;
+
+/**
+ * `meta.removed_members` (#202): who a team save took off the branch, each with the visits still
+ * booked with them there from today on — those stay booked. Checked against the members `PUT`'s
+ * type; a branch edit's `PATCH` carries the same key when its team changed.
+ */
+const removedMembersWire = wireSchema<ApiTeamSaveMeta['removed_members']>()(
+  z.array(
+    z.object({
+      membership_id: z.string(),
+      upcoming_appointments: z.number().int().nonnegative(),
+    }),
+  ),
+);
+const teamSaveMetaWire = z.object({ removed_members: removedMembersWire });
+
+/** Someone a save took off the branch, and how many visits they still have to come there. */
+export interface RemovedBranchMember {
+  /** `mem_…` — named on screen from the Team, never shown. */
+  membershipId: string;
+  comingVisits: number;
+}
+
+/**
+ * Who a save's answer says it took off the branch. None from a server that does not say (an
+ * older one, or a save that changed no team), or says it in another shape — the save itself
+ * stands either way.
+ */
+function removedMembersOf(meta: unknown): RemovedBranchMember[] {
+  const parsed = teamSaveMetaWire.safeParse(meta ?? {});
+  if (!parsed.success) return [];
+  return parsed.data.removed_members.map((row) => ({
+    membershipId: row.membership_id,
+    comingVisits: row.upcoming_appointments,
+  }));
+}
+
+/** A saved branch, with who the save took off it. */
+export interface SavedBranch {
+  branch: AppBranch;
+  /** Empty when nobody left, or the server does not say. */
+  removedMembers: RemovedBranchMember[];
+}
+
 /** A save's fields on the wire. */
 function branchBody(input: BranchInput) {
   return {
@@ -136,7 +185,8 @@ function branchBody(input: BranchInput) {
  * team named → its creator, D13), an edit a `PATCH` (`branch:update`, with `expected_updated_at`:
  * `409 record_changed` when someone saved first). A name another branch has is a 409
  * (`branchNameExists`), closing one with visits to come `409 branch_has_coming_visits`; a broken
- * rule a 400 naming its field.
+ * rule a 400 naming its field. Answers the branch and who the save took off it
+ * (`meta.removed_members`, #202), with the visits they still have to come there.
  */
 export async function saveBranch({
   save: { branch, input, memberIds },
@@ -144,7 +194,7 @@ export async function saveBranch({
 }: {
   save: BranchSave;
   idempotencyKey?: string;
-}): Promise<AppBranch> {
+}): Promise<SavedBranch> {
   const body = {
     ...branchBody(input),
     ...(memberIds ? { membership_ids: [...memberIds] } : {}),
@@ -156,5 +206,8 @@ export async function saveBranch({
         idempotencyKey,
       })
     : await api.post('/app/branches', { body, idempotencyKey });
-  return toAppBranch(branchWire.parse(response.data));
+  return {
+    branch: toAppBranch(branchWire.parse(response.data)),
+    removedMembers: removedMembersOf(response.meta),
+  };
 }

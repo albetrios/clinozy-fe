@@ -4,7 +4,10 @@ import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { isolateJoin, isolateText } from '@/lib/bidi-isolate.ts';
-import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
+import {
+  type AppointmentTreatment,
+  treatmentsSoldAt,
+} from '@/shared/api/app/appointments-contracts.ts';
 import {
   canSpendSession,
   type PatientPackageRow,
@@ -88,6 +91,11 @@ export interface TreatmentDrawerProps {
   names: readonly AppointmentTreatment[] | null;
   /** The ids of every offering the clinic sells now, packages too; null when the read failed. */
   sold: ReadonlySet<string> | null;
+  /**
+   * The branch a new session is at — the visit's, else the header's: it offers only the treatments
+   * sold there (bug 198). Absent or null, every one.
+   */
+  branchId?: string | null;
   /** What a new treatment starts on (`treatmentStartOf`). */
   start: TreatmentStart | undefined;
   /** Who a new treatment starts with. */
@@ -393,6 +401,7 @@ export function TreatmentDrawer({
   packagesRead,
   names,
   sold,
+  branchId = null,
   start,
   staff,
   template,
@@ -461,7 +470,9 @@ export function TreatmentDrawer({
   const steps = useTreatmentSteps({
     form,
     values,
-    names: names ?? [],
+    // Bug 198: a new session offers only what its branch sells; an edit keeps every name, so an
+    // old session keeps its treatment.
+    names: opened === null ? treatmentsSoldAt(names ?? [], branchId) : (names ?? []),
     sold,
     packages: spendable,
     sessions,

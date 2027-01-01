@@ -45,6 +45,7 @@ import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { PICKER_KEYS, PICKER_NS } from '@/shared/components/Picker/picker.constants.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
+import { useBranches } from '@/shared/hooks/useBranches/index.ts';
 import {
   type CrudMutationOptions,
   withUndoToast,
@@ -380,14 +381,31 @@ export function useBookableTreatments() {
 
 // ── Writes ──
 
-/** "Booked #2870 · <day> <time>", with what the server sent the person. */
-function bookedToast(row: AppointmentRow, slot: { day: string; time: string }): string {
-  const values = { id: displayId.appointment(row.seq), ...slot };
-  if (row.reminder === 'confirm_requested') return appText(KEYS.toasts.booked, values);
-  if (row.reminder === 'reminder_queued') {
-    return appText(KEYS.toasts.bookedQueued, values);
-  }
-  return appText(KEYS.toasts.bookedOnly, values);
+/**
+ * The booking toasts that name the branch (bug 201), kept beside their one reader (the clinic
+ * vocabulary's `APP_KEYS.appointments.toasts` holds the ones without it).
+ */
+const BOOKED_AT_KEYS = {
+  booked: 'appointments.toasts.bookedAt',
+  bookedQueued: 'appointments.toasts.bookedAtQueued',
+  bookedOnly: 'appointments.toasts.bookedAtOnly',
+} as const;
+
+/**
+ * "Booked #2870 · <day> <time>", with what the server sent the person — "Booked #2870 at North · …"
+ * when the clinic has two or more open branches, so a visit booked at a branch the header does not
+ * show is still found (bug 201).
+ */
+function bookedToast(
+  row: AppointmentRow,
+  slot: { day: string; time: string },
+  branch: string | null,
+): string {
+  const values = { id: displayId.appointment(row.seq), ...slot, branch: branch ?? '' };
+  const keys = branch ? BOOKED_AT_KEYS : KEYS.toasts;
+  if (row.reminder === 'confirm_requested') return appText(keys.booked, values);
+  if (row.reminder === 'reminder_queued') return appText(keys.bookedQueued, values);
+  return appText(keys.bookedOnly, values);
 }
 
 /** What a booking sends: a new one's fields, or the booking a Copy starts from and its new slot. */
@@ -406,6 +424,11 @@ export function useBookAppointment(
 ) {
   const slotLabel = useAppointmentSlotLabel();
   const refreshTasks = useRefreshTasksAfterRules();
+  const { openBranches, isMultiBranch } = useBranches();
+  // Named only where there is more than one branch to be at.
+  const branchName = (branchId: string) =>
+    (isMultiBranch && openBranches.find((branch) => branch.id === branchId)?.name) ||
+    null;
   return useAppMutation<AppointmentRow, AppointmentBookVars>({
     mutationFn: (vars, action) => {
       if (vars.kind === 'new') return createAppointment({ input: vars.input, ...action });
@@ -413,7 +436,8 @@ export function useBookAppointment(
       return copyAppointment({ appointmentId, date, startTime, ...action });
     },
     invalidateKeys: APPOINTMENT_WRITE_KEYS,
-    successMessage: (row) => bookedToast(row, slotLabel(row.date, row.startTime)),
+    successMessage: (row) =>
+      bookedToast(row, slotLabel(row.date, row.startTime), branchName(row.branchId)),
     oneRecord: true,
     ...withTaskRulesRefresh(options, refreshTasks),
   });

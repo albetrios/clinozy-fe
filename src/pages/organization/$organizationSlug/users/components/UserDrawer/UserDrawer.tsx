@@ -1,9 +1,12 @@
+import { useNavigate } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useId, useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { organizationAppointments } from '@/lib/routes/appointments-builders.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
+import { doctorCapability } from '@/shared/api/app/doctor-roles.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { staffInitials } from '@/shared/api/app/users-contracts.ts';
 import { defaultBranchId } from '@/shared/app/app-branch.ts';
@@ -28,11 +31,16 @@ import {
   useRoleDirectory,
 } from '@/shared/hooks/useRoleDirectory/index.ts';
 import { usePlatformRoles } from '@/shared/hooks/useTeam/index.ts';
-import { notify } from '@/shared/notify/index.ts';
+import { notify, TOAST_DURATION_MS } from '@/shared/notify/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { USER_DRAWER_TEST_ID, USERS_KEYS, USERS_NS } from '../../users.constants.ts';
 import type { UserDeleteTarget } from '../UserDeleteConfirm/index.ts';
-import { type UserSaveOutcome, useUserSave } from './use-user-save.ts';
+import {
+  type LeftBranchWithVisits,
+  type UserSaveOutcome,
+  useUserSave,
+} from './use-user-save.ts';
 import { useUserDrawerView } from './user-drawer-view.ts';
 import {
   emptyUserForm,
@@ -167,13 +175,70 @@ function drawerChrome(
 }
 
 /**
+ * After a save took someone off branches (#202): one notice for each branch where they still
+ * have visits to come as the doctor or the therapist — "Dr. Nitin still has 3 coming visits at
+ * Main …". For someone who may be a doctor, a link to the Appointments list of that doctor at that
+ * branch (the header's branch filter set to it, saved as a pick there is); the list cannot find a
+ * therapist's visits, so there is none for anyone else. Nothing for a branch with none. One notice per branch: a
+ * replayed answer replaces it.
+ */
+function useComingVisitsNotice() {
+  const { t } = useTranslation(USERS_NS);
+  const navigate = useNavigate();
+  const organizationSlug = useOrganizationStore((state) => state.organizationSlug) ?? '';
+  const { openBranches } = useBranches();
+  const { update } = usePreferences();
+  const { preset } = useRoleDirectory();
+  /** Whether the roles held make them a possible doctor (Doctor or Owner). */
+  const isDoctor = (roleIds: readonly string[]) =>
+    doctorCapability(roleIds.map((id) => ({ id, preset: preset(id) })))({
+      roleIds: [...roleIds],
+    });
+  return (name: string, left: readonly LeftBranchWithVisits[]) => {
+    for (const { membershipId, branchId, count, roleIds } of left) {
+      const branch =
+        openBranches.find((row) => row.id === branchId)?.name ??
+        t(K.comingVisits.someBranch);
+      const message = t(K.comingVisits.message, {
+        count,
+        name: name || t(K.comingVisits.someone),
+        branch,
+      });
+      notify.warning(message, {
+        id: `user-coming-visits-${membershipId}-${branchId}`,
+        duration: TOAST_DURATION_MS.error,
+        // The list finds visits by doctor only: no link for someone who cannot be one.
+        ...(isDoctor(roleIds) && {
+          action: {
+            label: t(K.comingVisits.see),
+            onClick: () => {
+              // The list is the header's branches too: show the branch they left, as a pick there does.
+              update({ branchFilter: openBranches.length > 1 ? [branchId] : [] });
+              void navigate({
+                ...organizationAppointments(organizationSlug),
+                search: { doctor: membershipId },
+              });
+            },
+          },
+        }),
+      });
+    }
+  };
+}
+
+/**
  * What follows a save: its toast — the person's full name (D28) — then the caller's hand-off. An
  * edit with nothing to send (`unchanged`) closes quietly: nothing was saved, so no toast says it
  * was, and an info line about a no-op would only be noise on a drawer the person meant to leave.
  */
 function useSaveOutcome(props: UserDrawerProps, onAnother: () => void) {
   const { t } = useTranslation(USERS_NS);
+  const sayComingVisits = useComingVisitsNotice();
   return (outcome: UserSaveOutcome, another: boolean) => {
+    sayComingVisits(
+      outcome.name,
+      outcome.kind === 'unchanged' ? [] : (outcome.leftWithVisits ?? []),
+    );
     if (outcome.kind === 'added') notify.success(t(K.added, { name: outcome.name }));
     if (outcome.kind === 'saved') notify.success(t(K.saved, { name: outcome.name }));
     if (props.mode === 'edit') props.onSaved();

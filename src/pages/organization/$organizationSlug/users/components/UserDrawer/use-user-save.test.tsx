@@ -24,7 +24,9 @@ vi.mock('@/core/http/api.ts', () => ({
 }));
 
 import { api } from '@/core/http/api.ts';
+import { teamDirectoryQueryKey } from '@/shared/api/app/directory-api.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { useUserSave } from './use-user-save.ts';
 import { emptyUserForm, userFormOf, type UserFormValues } from './user-form.ts';
@@ -293,6 +295,29 @@ describe('useUserSave — the user drawer’s writes', () => {
       expect(init.body.phone).toBe('+919825044121');
       expect(init.body.branch_ids).toBeUndefined();
       expect(onDone).toHaveBeenCalledWith({ kind: 'saved', name: 'Riya Shah' }, false);
+    });
+
+    it('refreshes the team directory the booking forms’ doctor lists read, after an edit and an invite (#202)', async () => {
+      useOrganizationStore.getState().setOrganization('org_test', 'acme');
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      vi.mocked(api.patch).mockResolvedValue({
+        data: membershipWire({ status: 'active', branch_ids: [] }),
+      } as never);
+      const member = riya();
+      const edit = render({ member, values: { ...userFormOf(member), branchIds: [] } });
+      await act(() => edit.result.current.drawer.save());
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: teamDirectoryQueryKey('org_test'),
+      });
+
+      invalidate.mockClear();
+      vi.mocked(api.post).mockResolvedValue({ data: membershipWire() } as never);
+      const invite = render({ values: newUser() });
+      await act(() => invite.result.current.drawer.save());
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: teamDirectoryQueryKey('org_test'),
+      });
+      useOrganizationStore.getState().clearOrganization();
     });
 
     it('PATCHes only what changed, with the read’s updated_at', async () => {

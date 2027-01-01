@@ -38,4 +38,12 @@ export const WORDS: SmartNoteDictionary = {
     laser: ['レーザー'],
     microneedling: ['マイクロニードリング', 'ダーマペン'],
   },
+  negations: {
+    after: ['なし', '無し', 'ない', 'なく', 'ありません', '認めず'],
+    stop: ['しかし', 'けど', 'そのため', '開始'],
+    pseudo: ['改善なし', '改善しない', '改善せず', '治らない', '変化なし'],
+    medicineAfter: ['中止', '中断'],
+    particles: ['が', 'は', 'も', 'を'],
+    joiners: ['や', 'と', '、'],
+  },
 };
