@@ -65,7 +65,10 @@ export function useSupplierCreditColumns(): ColumnDef<
       header: t(keys.columns.packs),
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground-strong truncate">
+        <span
+          dir="auto"
+          className="text-muted-foreground-strong truncate [text-align:match-parent]"
+        >
           {packs(row.original)}
         </span>
       ),
@@ -137,7 +140,10 @@ export function useSupplierCreditColumns(): ColumnDef<
       header: t(keys.columns.since),
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground-strong truncate">
+        <span
+          dir="auto"
+          className="text-muted-foreground-strong truncate [text-align:match-parent]"
+        >
           {dates.when(row.original.createdAt)}
         </span>
       ),

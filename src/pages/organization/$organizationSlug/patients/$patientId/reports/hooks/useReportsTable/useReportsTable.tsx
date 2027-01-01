@@ -48,8 +48,16 @@ function useReportsColumns(): ColumnDef<DataTableFeatures, PatientReport>[] {
       enableHiding: false,
       cell: ({ row }) => (
         <span className="flex min-w-0 flex-col">
-          <span className="text-body truncate font-medium">{row.original.name}</span>
-          <span className="text-caption text-muted-foreground truncate">
+          <span
+            dir="auto"
+            className="text-body truncate [text-align:match-parent] font-medium"
+          >
+            {row.original.name}
+          </span>
+          <span
+            dir="auto"
+            className="text-caption text-muted-foreground truncate [text-align:match-parent]"
+          >
             {fileLine(row.original)}
           </span>
         </span>

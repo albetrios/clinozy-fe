@@ -162,7 +162,10 @@ function useTreatmentsColumns(): ColumnDef<DataTableFeatures, TreatmentRecord>[]
           >
             {row.original.name}
           </span>
-          <span className="text-caption text-muted-foreground truncate">
+          <span
+            dir="auto"
+            className="text-caption text-muted-foreground truncate [text-align:match-parent]"
+          >
             {template(row.original)}
           </span>
         </span>
@@ -227,7 +230,10 @@ function useTreatmentsColumns(): ColumnDef<DataTableFeatures, TreatmentRecord>[]
       header: t(keys.columns.details),
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-body text-muted-foreground-strong truncate">
+        <span
+          dir="auto"
+          className="text-body text-muted-foreground-strong truncate [text-align:match-parent]"
+        >
           {parts(row.original).details || '—'}
         </span>
       ),

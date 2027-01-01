@@ -117,7 +117,10 @@ export function useMrColumns(): ColumnDef<DataTableFeatures, MrRow>[] {
       header: t(keys.columns.samples),
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground-strong truncate">
+        <span
+          dir="auto"
+          className="text-muted-foreground-strong truncate [text-align:match-parent]"
+        >
           {row.original.samples ?? noValue}
         </span>
       ),

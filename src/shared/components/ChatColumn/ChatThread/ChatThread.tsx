@@ -136,7 +136,9 @@ function HistoryLine({
       >
         <Icon className="size-3" />
       </span>
-      <span className="min-w-0 truncate">{chip.text}</span>
+      <span dir="auto" className="min-w-0 truncate">
+        {chip.text}
+      </span>
       <span dir="auto" className="text-muted-foreground flex-none tabular-nums">
         {when}
       </span>
@@ -180,7 +182,9 @@ function SystemLine({ text, when }: { text: string; when: string }) {
         data-slot="pill"
         className={cn(LINE, 'rounded-full ps-3.5')}
       >
-        <span className="min-w-0 truncate">{text}</span>
+        <span dir="auto" className="min-w-0 truncate">
+          {text}
+        </span>
         <span dir="auto" className="text-muted-foreground flex-none tabular-nums">
           {when}
         </span>

@@ -411,7 +411,8 @@ export function TaskRow({
           PHONE_CELL.due,
         )}
       >
-        {due}
+        {/* An isolate in its own direction: "3:11 pm" read "pm 3:11" on an Arabic page. */}
+        <span dir="auto">{due}</span>
       </span>
     </div>
   );

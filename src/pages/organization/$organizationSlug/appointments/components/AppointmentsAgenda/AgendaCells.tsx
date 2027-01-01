@@ -126,7 +126,10 @@ export function DoctorCell({ row }: AgendaCell) {
             tone={doctor.tone}
             src={doctor.avatarUrl}
           />
-          <span className="text-detail min-w-0 truncate font-medium">
+          <span
+            dir="auto"
+            className="text-detail min-w-0 truncate [text-align:match-parent] font-medium"
+          >
             {shortPersonName(doctor.name)}
           </span>
         </span>

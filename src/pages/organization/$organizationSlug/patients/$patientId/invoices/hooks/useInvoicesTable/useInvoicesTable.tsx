@@ -88,8 +88,13 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
       enableSorting: false,
       cell: ({ row }) => (
         <span className="flex min-w-0 flex-col">
-          <span className="text-body truncate">{items(row.original)}</span>
-          <span className="text-caption text-muted-foreground truncate">
+          <span dir="auto" className="text-body truncate [text-align:match-parent]">
+            {items(row.original)}
+          </span>
+          <span
+            dir="auto"
+            className="text-caption text-muted-foreground truncate [text-align:match-parent]"
+          >
             {row.original.remark ??
               t(keys.invoices.itemCount, { count: row.original.items.length })}
           </span>

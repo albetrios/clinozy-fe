@@ -124,7 +124,10 @@ export function useCustomerCreditColumns(): ColumnDef<DataTableFeatures, CreditR
       header: t(keys.columns.since),
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground-strong truncate">
+        <span
+          dir="auto"
+          className="text-muted-foreground-strong truncate [text-align:match-parent]"
+        >
           {dates.when(row.original.createdAt)}
         </span>
       ),

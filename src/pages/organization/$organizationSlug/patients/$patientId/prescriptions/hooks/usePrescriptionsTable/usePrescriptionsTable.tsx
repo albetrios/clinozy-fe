@@ -103,9 +103,16 @@ function usePrescriptionsColumns(): ColumnDef<DataTableFeatures, PrescriptionRec
         const sub = directions(row.original);
         return (
           <span className="flex min-w-0 flex-col">
-            <span className="text-body truncate">{medicineNames(row.original)}</span>
+            <span dir="auto" className="text-body truncate [text-align:match-parent]">
+              {medicineNames(row.original)}
+            </span>
             {sub ? (
-              <span className="text-caption text-muted-foreground truncate">{sub}</span>
+              <span
+                dir="auto"
+                className="text-caption text-muted-foreground truncate [text-align:match-parent]"
+              >
+                {sub}
+              </span>
             ) : null}
           </span>
         );
@@ -126,7 +133,10 @@ function usePrescriptionsColumns(): ColumnDef<DataTableFeatures, PrescriptionRec
       header: t(keys.columns.notes),
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-body text-muted-foreground-strong truncate">
+        <span
+          dir="auto"
+          className="text-body text-muted-foreground-strong truncate [text-align:match-parent]"
+        >
           {prescriptionNotes(row.original) || '—'}
         </span>
       ),

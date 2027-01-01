@@ -127,7 +127,7 @@ describe('TaskRow (tasks.md:24–38)', () => {
     });
     expect(row).toHaveClass('border-s-now-indicator');
     expect(row).toHaveAttribute('data-overdue', 'true');
-    expect(within(row).getByText('40 min overdue')).toHaveClass(
+    expect(within(row).getByText('40 min overdue').closest('[role="cell"]')).toHaveClass(
       'text-destructive',
       'font-semibold',
     );
@@ -149,7 +149,11 @@ describe('TaskRow (tasks.md:24–38)', () => {
     expect(screen.queryByText(`${PRODUCT_NAME} can do this`)).toBeNull();
     expect(screen.getByText('✓ Booked a visit')).toHaveClass('text-success-strong');
     expect(screen.getByTestId('tasks-row')).toHaveClass('border-s-border');
-    expect(screen.getByText('Done · Now')).toHaveClass('text-muted-foreground');
+    expect(screen.getByText('Done · Now').closest('[role="cell"]')).toHaveClass(
+      'text-muted-foreground',
+    );
+    // The due words are an isolate in their own direction: "3:11 pm" read "pm 3:11" in Arabic.
+    expect(screen.getByText('Done · Now')).toHaveAttribute('dir', 'auto');
   });
 
   it('reads a task the server closed by its due cell alone — no "✓ Done by <product>" twice', () => {

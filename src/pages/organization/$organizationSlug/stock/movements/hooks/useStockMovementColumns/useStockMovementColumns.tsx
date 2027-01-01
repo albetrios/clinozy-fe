@@ -195,7 +195,10 @@ export function useStockMovementColumns({
       header: t(keys.columns.when),
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground-strong truncate">
+        <span
+          dir="auto"
+          className="text-muted-foreground-strong truncate [text-align:match-parent]"
+        >
           {when(row.original)}
         </span>
       ),
