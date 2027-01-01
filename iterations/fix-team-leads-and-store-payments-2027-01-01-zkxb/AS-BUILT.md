@@ -22,7 +22,7 @@ What was actually built, ledger row by ledger row, against the approved plan in
 ## Summary
 
 - **Planned, not built** (deferred, user OK): —
-- **Built, not planned:** the `useAppClock` year fix (TL18); a per-option `disabled` on `DrawerChips`.
+- **Built, not planned:** the `useAppClock` year fix (TL18) — main carried the same fix meanwhile, and the merge of main keeps main's, with one test's clock pin; a per-option `disabled` on `DrawerChips`.
 - **Follow-ups for the next iteration:** the Agenda re-reads five pages a tick; a row crossing the fifth page's end shows at the desk's next write or view (TL13).
 
 ## Standing deviations
