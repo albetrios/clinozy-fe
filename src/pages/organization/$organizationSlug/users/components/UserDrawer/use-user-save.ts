@@ -59,9 +59,15 @@ const SERVER_FIELDS: Readonly<Record<string, keyof UserFormValues>> = {
   status: 'active',
 };
 
-/** What a save ended with: a member invited, or one saved — by their name (an invitee's email). */
+/**
+ * What a save ended with: a member invited, one saved, or — an edit that changed nothing
+ * clinozy-be keeps — `unchanged`: nothing was sent, so nothing may read "saved". By their name (an
+ * invitee's email).
+ */
 export type UserSaveOutcome =
-  { kind: 'added'; name: string } | { kind: 'saved'; name: string };
+  | { kind: 'added'; name: string }
+  | { kind: 'saved'; name: string }
+  | { kind: 'unchanged'; name: string };
 
 /** Options of {@link useUserSave}. */
 export interface UseUserSaveOptions {
@@ -126,7 +132,8 @@ function useUserChecks() {
  * invitation (`useInviteMember` — the roles and every clinic detail in one call; one idempotency
  * key for the action, so a "Retry save" after a dropped answer never invites twice). Edit: one
  * `PATCH` of what changed, with the read's `updated_at` — the owner's roles and status, and your
- * own status, are never sent. One toast for the whole save — "<name> added" / "<name> saved"
+ * own status, are never sent; an edit with nothing to send sends nothing and answers `unchanged`.
+ * One toast for the whole save — "<name> added" / "<name> saved"
  * (D28). Checks first: a role, an email that reads as one, a mobile of ten digits. An email
  * already in the clinic outlines Email; a stale save says so in our own words and offers
  * "Reload". Answers the save and `record`, the member it saves against — read again on a Reload.
@@ -154,9 +161,8 @@ export function useUserSave({
     const values = form.getValues();
     if (record) {
       const change = userChangeOf(record, values, singleBranchId);
-      if (change) {
-        await update.mutateAsync({ membershipId: record.membershipId, change });
-      }
+      if (!change) return { kind: 'unchanged', name: record.name };
+      await update.mutateAsync({ membershipId: record.membershipId, change });
       return { kind: 'saved', name: record.name };
     }
     const created = await invite.mutateAsync(userInviteOf(values, singleBranchId));

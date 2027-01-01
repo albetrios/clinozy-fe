@@ -101,7 +101,10 @@
       "roles": "选择一个或多个 · 权限叠加",
       "branches": "工作地点",
       "days": "预约仅提供这些日子",
-      "name": "由本人在个人资料中设置"
+      "name": "由本人在个人资料中设置",
+      "emailInvited": "地址有误？删除此邀请并重新邀请",
+      "emailInvitedAsk": "地址有误？请能移除成员的人重新邀请",
+      "rolesBeyond": "{{roles}}：你只能授予自己拥有的权限"
     },
     "placeholders": {
       "name": "全名,例如 Dr. Nisha Mavani",
@@ -140,16 +143,8 @@
   "deleteUser": {
     "title": "删除此用户?",
     "pending": "正在移除 {{name}}…",
-    "removed": "已移除 {{name}}"
-  },
-  "leave": {
-    "title": "退出{{clinic}}？",
-    "description": "你将无法再访问{{clinic}}的各版块、记录和团队，并返回你的诊所列表。确认后几秒内可撤销。",
-    "confirm": "退出诊所",
-    "stay": "留下",
-    "pending": "正在退出{{clinic}}…",
-    "done": "你已退出{{clinic}}",
-    "clinicFallback": "此诊所"
+    "removed": "已移除 {{name}}",
+    "beyond": "{{name}} 拥有你没有的权限 · 请联系管理员"
   },
   "roles": {
     "label": "角色",

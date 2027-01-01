@@ -101,7 +101,10 @@
       "roles": "1つ以上選択 · アクセスは合算されます",
       "branches": "勤務する拠点",
       "days": "予約ではこの曜日だけが選べます",
-      "name": "本人がプロフィールで設定します"
+      "name": "本人がプロフィールで設定します",
+      "emailInvited": "アドレスが違いますか？この招待を削除して、もう一度招待してください",
+      "emailInvitedAsk": "アドレスが違いますか？メンバーを削除できる人に再招待を頼んでください",
+      "rolesBeyond": "{{roles}}：自分が持っている権限だけを付与できます"
     },
     "placeholders": {
       "name": "フルネーム(例: Dr. Nisha Mavani)",
@@ -140,16 +143,8 @@
   "deleteUser": {
     "title": "このユーザーを削除しますか?",
     "pending": "{{name}} を削除しています…",
-    "removed": "{{name}} を削除しました"
-  },
-  "leave": {
-    "title": "{{clinic}} を退出しますか？",
-    "description": "{{clinic}} のセクション、記録、チームにアクセスできなくなり、クリニックの一覧に戻ります。確認後数秒間は元に戻せます。",
-    "confirm": "クリニックを退出",
-    "stay": "とどまる",
-    "pending": "{{clinic}} を退出しています…",
-    "done": "{{clinic}} を退出しました",
-    "clinicFallback": "このクリニック"
+    "removed": "{{name}} を削除しました",
+    "beyond": "{{name}}さんにはあなたにない権限があります · 管理者に依頼してください"
   },
   "roles": {
     "label": "ロール",

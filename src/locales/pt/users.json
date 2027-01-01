@@ -103,7 +103,10 @@
       "roles": "escolha uma ou mais · os acessos se somam",
       "branches": "onde trabalha",
       "days": "Os agendamentos só oferecem estes dias",
-      "name": "definido pela pessoa no próprio perfil"
+      "name": "definido pela pessoa no próprio perfil",
+      "emailInvited": "Endereço errado? Exclua este convite e convide de novo",
+      "emailInvitedAsk": "Endereço errado? Peça a alguém que pode remover pessoas para convidar de novo",
+      "rolesBeyond": "{{roles}}: você só pode dar os acessos que tem"
     },
     "placeholders": {
       "name": "Nome completo, ex.: Dr. Nisha Mavani",
@@ -142,16 +145,8 @@
   "deleteUser": {
     "title": "Excluir este usuário?",
     "pending": "Removendo {{name}}…",
-    "removed": "{{name}} removido"
-  },
-  "leave": {
-    "title": "Sair de {{clinic}}?",
-    "description": "Você perderá o acesso a {{clinic}} — suas seções, registros e equipe — e voltará às suas clínicas. Você pode desfazer por alguns segundos após confirmar.",
-    "confirm": "Sair da clínica",
-    "stay": "Ficar",
-    "pending": "Saindo de {{clinic}}…",
-    "done": "Você saiu de {{clinic}}",
-    "clinicFallback": "esta clínica"
+    "removed": "{{name}} removido",
+    "beyond": "{{name}} tem acessos que você não tem · peça a um administrador"
   },
   "roles": {
     "label": "Funções",

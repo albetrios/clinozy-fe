@@ -259,13 +259,39 @@ describe('useUserSave — the user drawer’s writes', () => {
   });
 
   describe('an edit', () => {
-    it('sends nothing when nothing changed, and still reports the member saved', async () => {
+    it('sends nothing when nothing changed, and answers unchanged — never saved (#205)', async () => {
       const member = riya();
       const { result, onDone } = render({ member, values: userFormOf(member) });
 
       await act(() => result.current.drawer.save());
 
       expect(api.patch).not.toHaveBeenCalled();
+      expect(onDone).toHaveBeenCalledWith(
+        { kind: 'unchanged', name: 'Riya Shah' },
+        false,
+      );
+    });
+
+    it('with one open branch, a mobile edit sends no branch_ids: a closed branch is kept (#111)', async () => {
+      vi.mocked(api.patch).mockResolvedValue({
+        data: membershipWire({ status: 'active' }),
+      } as never);
+      // Riya works at Adajan, closed for a while: Vesu is the one open branch.
+      const member = riya({ branchIds: ['brn_adajan000000000000000'] });
+      const { result, onDone } = render({
+        member,
+        singleBranchId: VESU,
+        values: { ...userFormOf(member), phone: '9825044121' },
+      });
+
+      await act(() => result.current.drawer.save());
+
+      const [, init] = vi.mocked(api.patch).mock.lastCall as unknown as [
+        string,
+        { body: Record<string, unknown> },
+      ];
+      expect(init.body.phone).toBe('+919825044121');
+      expect(init.body.branch_ids).toBeUndefined();
       expect(onDone).toHaveBeenCalledWith({ kind: 'saved', name: 'Riya Shah' }, false);
     });
 

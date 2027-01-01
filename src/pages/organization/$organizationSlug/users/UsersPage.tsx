@@ -27,6 +27,7 @@ import {
   type RoomFilterFields,
   useRoomFilters,
 } from '@/shared/components/RoomToolbar/index.ts';
+import { notifyError } from '@/shared/errors/errorHandler.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
@@ -44,8 +45,9 @@ import {
   UserDeleteConfirm,
   type UserDeleteTarget,
 } from './components/UserDeleteConfirm/index.ts';
-import { UserDrawer } from './components/UserDrawer/index.ts';
+import { UserDrawer, type UserDrawerAccess } from './components/UserDrawer/index.ts';
 import { UserLeaveConfirm } from './components/UserLeaveConfirm/index.ts';
+import { type RoleReach, useRoleReach } from './hooks/useRoleReach/index.ts';
 import { useTeamTable } from './hooks/useTeamTable/index.ts';
 import { useUsersDialogRoute } from './hooks/useUsersDialogRoute/index.ts';
 import { RolesAccess } from './shared/components/RolesAccess/index.ts';
@@ -193,6 +195,14 @@ function TeamEmpty({
   );
 }
 
+/** The role ids whose codes the Team's role ordering needs: every role on offer and every member's. */
+function reachRoleIds(roles: RoleDirectory, members: readonly TeamMember[]): string[] {
+  return [
+    ...roles.roles.map((role) => role.id),
+    ...members.filter((member) => !member.isOwner).flatMap((member) => member.roleIds),
+  ];
+}
+
 /**
  * Who may do what on the Team (research-users §7): the `membership:*` codes in force — the
  * member's own, or the previewed role's.
@@ -206,12 +216,7 @@ function useTeamAccess() {
     // An invite gives roles: the picker needs `role:read` beside `membership:create` (team only).
     canInvite: can('create') && access.canCode('role:read'),
     canEdit: can('edit'),
-    /**
-     * Delete on a row — never your own or the owner's. Removing a joined member and cancelling an
-     * invited one's invitation are both `membership:delete`.
-     */
-    canDeleteMember: (member: TeamMember) =>
-      !(member.isSelf || member.isOwner) && can('delete'),
+    canDelete: can('delete'),
     /** Resend an invitation (`membership:update`) — an expired one too. */
     canResend: can('edit'),
     /**
@@ -222,6 +227,54 @@ function useTeamAccess() {
     canLeave: (member: TeamMember) => member.isSelf && !member.isOwner,
     // The client's CSV of the loaded rows: whoever reads the Team (no `membership:export`).
     canExport: can('view'),
+  };
+}
+
+/**
+ * The codes held against clinozy-be's role ordering (`reach`): a person is edited or deleted
+ * only by someone holding every code of their roles, and a role is given only by someone holding
+ * every code it grants. The owner's row is never someone else's to change.
+ */
+function teamGates(access: ReturnType<typeof useTeamAccess>, reach: RoleReach) {
+  return {
+    ...access,
+    /**
+     * The codes and the role ordering are known: a drawer waits for both — an edit never flashes
+     * view only, a New user never offers a role it then takes back.
+     */
+    drawerResolved: access.isResolved && reach.resolved,
+    /** Edit a member: `membership:update`, and the member known to be within reach. */
+    canEditMember: (member: TeamMember) =>
+      access.canEdit && reach.canManageMember(member) === true,
+    canGiveRole: reach.canGiveRole,
+    /**
+     * Delete on a row — never your own or the owner's, nor anyone known to be beyond your reach
+     * (one not known yet is checked on the click, {@link RoleReach.confirmManage}). Removing a
+     * joined member and cancelling an invited one's invitation are both `membership:delete`.
+     */
+    canDeleteMember: (member: TeamMember) =>
+      !(member.isSelf || member.isOwner) &&
+      access.canDelete &&
+      reach.canManageMember(member) !== false,
+    confirmManage: reach.confirmManage,
+  };
+}
+
+/**
+ * The Edit user drawer's access for `member` (none while the Team loads): someone beyond the
+ * viewer's reach — or the owner, for anyone else — opens view only, with no Delete.
+ */
+function editDrawerAccess(
+  gates: ReturnType<typeof teamGates>,
+  member: TeamMember | undefined,
+): UserDrawerAccess {
+  return {
+    resolved: gates.drawerResolved,
+    canWrite: member !== undefined && gates.canEditMember(member),
+    canDelete: member !== undefined && gates.canDeleteMember(member),
+    canLeave: member !== undefined && gates.canLeave(member),
+    canResend: gates.canResend,
+    canGiveRole: gates.canGiveRole,
   };
 }
 
@@ -246,10 +299,10 @@ export function UsersPage() {
   const search = validateUsersSearch(rawSearch);
   const { from } = validateUserEditSearch(rawSearch);
   const { patchSearch } = useDataTableUrlState(true);
-  const access = useTeamAccess();
   const team = useTeam();
   const { openBranches, isMultiBranch } = useBranches();
   const roles = useRoleDirectory();
+  const teamAccess = useTeamAccess();
   const filterFields = teamFilterFields(roles, openBranches, isMultiBranch);
   const filters = useRoomFilters(filterFields);
   const filterCopy = useTeamFilterCopy(roles, openBranches);
@@ -257,12 +310,17 @@ export function UsersPage() {
   const [deleting, setDeleting] = useState<UserDeleteTarget | null>(null);
   const [leaving, setLeaving] = useState<TeamMember | null>(null);
   const { dialog, close } = useUsersDialogRoute(team, {
-    canInvite: access.canInvite,
-    accessResolved: access.isResolved,
+    canInvite: teamAccess.canInvite,
+    accessResolved: teamAccess.isResolved,
     from,
     role: search.role,
   });
   const editing = dialog.kind === 'edit' ? dialog : undefined;
+  const reachRoles = useMemo(
+    () => reachRoleIds(roles, team.members),
+    [roles, team.members],
+  );
+  const access = teamGates(teamAccess, useRoleReach(reachRoles, editing?.member ?? null));
 
   const openEdit = (member: TeamMember) =>
     void navigate({
@@ -281,6 +339,16 @@ export function UsersPage() {
     multiBranch: isMultiBranch,
   });
 
+  /** Delete offered before the member's codes were read: read them, then confirm or say why not. */
+  const deleteIfWithinReach = async (member: TeamMember) => {
+    try {
+      if (await access.confirmManage(member)) setDeleting({ member });
+      else notify.info(t(USERS_KEYS.deleteUser.beyond, { name: member.name }));
+    } catch (error) {
+      notifyError(error);
+    }
+  };
+
   const rowActions = (member: TeamMember): DataTableRowAction[] => {
     const actions: DataTableRowAction[] = [
       {
@@ -297,7 +365,7 @@ export function UsersPage() {
         label: t(USERS_KEYS.rowActions.delete),
         icon: Trash,
         destructive: true,
-        onSelect: () => setDeleting({ member }),
+        onSelect: () => void deleteIfWithinReach(member),
       });
     }
     if (access.canLeave(member)) {
@@ -401,11 +469,12 @@ export function UsersPage() {
         mode="create"
         open={dialog.kind === 'create'}
         access={{
-          resolved: access.isResolved,
+          resolved: access.drawerResolved,
           canWrite: access.canInvite,
           canDelete: false,
           canLeave: false,
           canResend: false,
+          canGiveRole: access.canGiveRole,
         }}
         onClose={close}
         // The list stays; the new member shows at the top as "Invited" (D28).
@@ -416,13 +485,7 @@ export function UsersPage() {
         open={dialog.kind === 'edit'}
         member={editing?.member}
         failure={editing?.failure}
-        access={{
-          resolved: access.isResolved,
-          canWrite: access.canEdit,
-          canDelete: Boolean(editing?.member && access.canDeleteMember(editing.member)),
-          canLeave: Boolean(editing?.member && access.canLeave(editing.member)),
-          canResend: access.canResend,
-        }}
+        access={editDrawerAccess(access, editing?.member)}
         onClose={close}
         onSaved={close}
         onDelete={setDeleting}

@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { presetOfRole } from '@/shared/api/app/access-contracts.ts';
+import type * as BranchesApiModule from '@/shared/api/app/branches-api.ts';
+import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import { teamMemberOf } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import type * as OrganizationApiModule from '@/shared/api/organization-api.ts';
@@ -38,6 +40,12 @@ vi.mock('@/shared/hooks/useInvitations/index.ts', async (importOriginal) => ({
   useResendInvitation: () => ({ mutate: writes.resend, isPending: false }),
 }));
 
+const branchesApi = vi.hoisted(() => ({ fetchActiveBranches: vi.fn() }));
+vi.mock('@/shared/api/app/branches-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof BranchesApiModule>()),
+  ...branchesApi,
+}));
+
 vi.mock('@/shared/api/organization-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof OrganizationApiModule>()),
   ...api,
@@ -49,6 +57,7 @@ const ACCESS = {
   canDelete: false,
   canLeave: false,
   canResend: false,
+  canGiveRole: () => true,
 };
 
 /** A role's codes, as clinozy-be provisions the preset it is. */
@@ -78,6 +87,8 @@ beforeEach(() => {
     hasMore: false,
   });
   api.getRolePermissions.mockImplementation(codesOf);
+  branchesApi.fetchActiveBranches.mockReset();
+  branchesApi.fetchActiveBranches.mockResolvedValue([]);
 });
 afterEach(() => {
   useOrganizationStore.getState().clearPermissions();
@@ -487,4 +498,239 @@ describe('UserDrawer — the status badge says what the Team says', () => {
       );
     },
   );
+});
+
+/*
+ * Iteration 19 #205: an invitation's email could be typed over, and Save said "saved" while
+ * nothing was sent (clinozy-be's edit takes no email).
+ */
+describe('UserDrawer — the email is the sign-in id (#205)', () => {
+  const invited = member('ivy', 'ivy@exmaple.com', [PLATFORM_ROLES.front_desk], {
+    status: 'invited',
+    joinedAt: '',
+    invitation: { id: 'inv_ivy', expiresAt: '2999-01-01T00:00:00.000Z' },
+  });
+
+  it('locks an invited person’s email and says what to do with a wrong one', async () => {
+    const panel = await openEdit(teamMemberOf(invited, null), {
+      ...ACCESS,
+      canDelete: true,
+    });
+    expect(within(panel).getByTestId('user-drawer-email')).toHaveAttribute('readonly');
+    expect(panel).toHaveTextContent(
+      'Wrong address? Delete this invitation and invite again',
+    );
+  });
+
+  it('tells a viewer who may not delete the invitation to ask someone who can', async () => {
+    const panel = await openEdit(teamMemberOf(invited, null), {
+      ...ACCESS,
+      canDelete: false,
+    });
+    expect(within(panel).getByTestId('user-drawer-email')).toHaveAttribute('readonly');
+    expect(panel).toHaveTextContent(
+      'Wrong address? Ask someone who can remove people to invite again',
+    );
+    expect(panel).not.toHaveTextContent('Delete this invitation');
+  });
+
+  it('keeps a joined person’s email locked, without the invitation’s line', async () => {
+    const panel = await openEdit(
+      teamMemberOf(member('joy', 'joy@clinic.com', [PLATFORM_ROLES.doctor]), null),
+    );
+    expect(within(panel).getByTestId('user-drawer-email')).toHaveAttribute('readonly');
+    expect(panel).not.toHaveTextContent('Wrong address?');
+  });
+
+  it('leaves a new user’s email open', async () => {
+    const panel = await openCreate();
+    expect(within(panel).getByTestId('user-drawer-email')).not.toHaveAttribute(
+      'readonly',
+    );
+    expect(panel).not.toHaveTextContent('Wrong address?');
+  });
+
+  it('never says "saved" when nothing changed — even on a double click — and sends nothing', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const success = vi.spyOn(notify, 'success');
+    api.updateMember.mockReset();
+    api.listMembers.mockResolvedValue({ rows: [invited], next: null, hasMore: false });
+    renderWithProviders(<OpenedUser membershipId={invited.id} onSaved={onSaved} />);
+    await screen.findByTestId('user-drawer-step-profile');
+    const save = within(screen.getByTestId('user-drawer')).getByTestId(
+      'user-drawer-save',
+    );
+    await user.dblClick(save);
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(api.updateMember).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
+    success.mockRestore();
+  });
+
+  it('still saves an invited person’s mobile', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    api.updateMember.mockReset();
+    api.updateMember.mockResolvedValue(invited);
+    api.listMembers.mockResolvedValue({ rows: [invited], next: null, hasMore: false });
+    renderWithProviders(<OpenedUser membershipId={invited.id} onSaved={onSaved} />);
+    await screen.findByTestId('user-drawer-step-profile');
+    const panel = screen.getByTestId('user-drawer');
+    await user.type(within(panel).getByTestId('user-drawer-mobile'), '9825044121');
+    await user.click(within(panel).getByTestId('user-drawer-save'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(api.updateMember).toHaveBeenCalledWith(
+      expect.objectContaining({
+        change: { phone: '+919825044121', expectedUpdatedAt: invited.updatedAt },
+      }),
+    );
+  });
+});
+
+/*
+ * Iteration 19 #174: a manager whose role lacks a doctor's codes was offered Doctor, and
+ * clinozy-be refused the invitation ("You cannot grant a permission you do not hold").
+ */
+describe('UserDrawer — roles beyond the viewer’s own access (#174)', () => {
+  const doctorId = PLATFORM_ROLES.doctor.id;
+  const manager = { ...ACCESS, canGiveRole: (roleId: string) => roleId !== doctorId };
+
+  it('dims Doctor, names it under the chips with the reason, and does not take it', async () => {
+    const user = userEvent.setup();
+    const panel = await openCreate(manager);
+    const line = within(panel).getByTestId('user-drawer-roles-beyond');
+    expect(line).toHaveTextContent('Doctor: you can only give access you have yourself');
+    expect(line).not.toHaveTextContent('Front desk');
+    expect(within(panel).getByTestId(roleChip('doctor'))).toHaveAttribute(
+      'title',
+      'You can only give access you have yourself',
+    );
+    expect(within(panel).getByTestId(roleChip('doctor'))).toBeDisabled();
+    expect(within(panel).getByTestId(roleChip('front_desk'))).toBeEnabled();
+    expect(
+      within(panel).getByRole('group', { name: 'Roles' }),
+    ).toHaveAccessibleDescription('Doctor: you can only give access you have yourself');
+    await user.click(within(panel).getByTestId(roleChip('doctor')));
+    expect(within(panel).getByTestId(roleChip('doctor'))).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    // A role within reach is still picked.
+    await user.click(within(panel).getByTestId(roleChip('pharmacist')));
+    expect(within(panel).getByTestId(roleChip('pharmacist'))).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('Quick fill Doctor fills the week and pay, never the role it may not give', async () => {
+    const user = userEvent.setup();
+    const panel = await openCreate(manager);
+    await user.click(within(panel).getByTestId('user-drawer-quick-fill-doctor'));
+    expect(within(panel).getByTestId(roleChip('doctor'))).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(within(panel).getByTestId(roleChip('front_desk'))).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('shows no line when every role is within reach', async () => {
+    const panel = await openCreate();
+    expect(within(panel).queryByTestId('user-drawer-roles-beyond')).toBeNull();
+  });
+});
+
+/** An open branch, as the header picker reads it. */
+const branchOption = (id: string, name: string, isMain: boolean): BranchOption => ({
+  id,
+  name,
+  tone: isMain ? 'mint' : 'lav',
+  isMain,
+  opensAt: '10:00',
+  closesAt: '19:00',
+  workingDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+});
+
+/*
+ * Iteration 19 #111 (review): the branch chips only know open branches, and the branch set was
+ * read live while the form was open.
+ */
+describe('UserDrawer — branches closed for a while (#111)', () => {
+  const ADAJAN = branchOption('brn_adajan000000000000000', 'Adajan', true);
+  const VESU = branchOption('brn_vesu00000000000000000', 'Vesu', false);
+  const CLOSED = 'brn_closed000000000000000';
+
+  /** The Edit drawer over its own query client, saving through the mocked PATCH. */
+  async function openWithBranches(teamMember: TeamMember) {
+    const onSaved = vi.fn();
+    api.updateMember.mockReset();
+    api.updateMember.mockResolvedValue(teamMember);
+    const view = renderWithProviders(
+      <UserDrawer
+        mode="edit"
+        open
+        member={teamMember}
+        access={ACCESS}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+        onDelete={vi.fn()}
+        onLeave={vi.fn()}
+      />,
+    );
+    await screen.findByTestId('user-drawer-step-profile');
+    return { ...view, onSaved, panel: screen.getByTestId('user-drawer') };
+  }
+
+  it('picking an open branch keeps the closed one the person is on', async () => {
+    const user = userEvent.setup();
+    branchesApi.fetchActiveBranches.mockResolvedValue([ADAJAN, VESU]);
+    const { panel, onSaved } = await openWithBranches(
+      teamMemberOf(
+        member('kavya', 'kavya@clinic.com', [PLATFORM_ROLES.counsellor], {
+          branchIds: [ADAJAN.id, CLOSED],
+        }),
+        null,
+      ),
+    );
+    await user.click(await within(panel).findByTestId(`user-drawer-branches-${VESU.id}`));
+    await user.click(within(panel).getByTestId('user-drawer-save'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    const [{ change }] = api.updateMember.mock.lastCall as [
+      { change: { branchIds: string[] } },
+    ];
+    expect([...change.branchIds].sort()).toEqual([ADAJAN.id, CLOSED, VESU.id].sort());
+  });
+
+  it('a branch closing while the drawer is open does not drop the edit already made', async () => {
+    const user = userEvent.setup();
+    branchesApi.fetchActiveBranches.mockResolvedValue([ADAJAN, VESU]);
+    const success = vi.spyOn(notify, 'success');
+    const { panel, onSaved, queryClient } = await openWithBranches(
+      teamMemberOf(
+        member('kavya', 'kavya@clinic.com', [PLATFORM_ROLES.counsellor], {
+          name: 'Kavya Rao',
+          branchIds: [ADAJAN.id],
+        }),
+        null,
+      ),
+    );
+    await user.click(await within(panel).findByTestId(`user-drawer-branches-${VESU.id}`));
+    // Vesu closes behind the open form: one open branch is left.
+    branchesApi.fetchActiveBranches.mockResolvedValue([ADAJAN]);
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(branchesApi.fetchActiveBranches).toHaveBeenCalledTimes(2));
+    await user.click(within(panel).getByTestId('user-drawer-save'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(api.updateMember).toHaveBeenCalledWith(
+      expect.objectContaining({
+        change: expect.objectContaining({ branchIds: [ADAJAN.id, VESU.id] }),
+      }),
+    );
+    expect(success).toHaveBeenCalledWith('Kavya Rao saved');
+    success.mockRestore();
+  });
 });

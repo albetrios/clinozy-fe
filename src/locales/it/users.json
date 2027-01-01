@@ -103,7 +103,10 @@
       "roles": "scegline uno o più · gli accessi si sommano",
       "branches": "dove lavora",
       "days": "Gli appuntamenti offrono solo questi giorni",
-      "name": "lo imposta la persona nel proprio profilo"
+      "name": "lo imposta la persona nel proprio profilo",
+      "emailInvited": "Indirizzo sbagliato? Elimina questo invito e invita di nuovo",
+      "emailInvitedAsk": "Indirizzo sbagliato? Chiedi a chi può rimuovere le persone di invitare di nuovo",
+      "rolesBeyond": "{{roles}}: puoi dare solo gli accessi che hai tu"
     },
     "placeholders": {
       "name": "Nome completo, es. Dr. Nisha Mavani",
@@ -142,16 +145,8 @@
   "deleteUser": {
     "title": "Eliminare questo utente?",
     "pending": "Rimozione di {{name}}…",
-    "removed": "{{name}} rimosso"
-  },
-  "leave": {
-    "title": "Lasciare {{clinic}}?",
-    "description": "Perderai l’accesso a {{clinic}} — le sue sezioni, i dati e il team — e tornerai alle tue cliniche. Potrai annullare per alcuni secondi dopo la conferma.",
-    "confirm": "Lascia la clinica",
-    "stay": "Resta",
-    "pending": "Uscita da {{clinic}}…",
-    "done": "Hai lasciato {{clinic}}",
-    "clinicFallback": "questa clinica"
+    "removed": "{{name}} rimosso",
+    "beyond": "{{name}} ha accessi che tu non hai · chiedi a un amministratore"
   },
   "roles": {
     "label": "Ruoli",
