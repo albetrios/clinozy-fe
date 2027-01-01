@@ -88,7 +88,12 @@ export function useClinicTimeZone(): void {
     notifyAppTimeZone();
   }, [appliedFor]);
   // Leaving the clinic area puts the default back.
-  useLayoutEffect(() => () => void setAppTimeZone(APP_TIME_ZONE), []);
+  useLayoutEffect(
+    () => () => {
+      setAppTimeZone(APP_TIME_ZONE);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (profileZone === undefined || organizationId === null) return;

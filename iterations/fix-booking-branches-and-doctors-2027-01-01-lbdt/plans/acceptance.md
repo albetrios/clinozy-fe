@@ -109,7 +109,6 @@ is sold everywhere.
 - `AppointmentForm.test.tsx` › lists a treatment only where it is sold, and clears it when the branch changes
 - `AppointmentForm.test.tsx` › keeps an old visit's treatment that is not sold at its branch
 - `TreatmentDrawer.test.tsx` › New treatment — only what the branch sells (bug 198)
-- `treatment-names.test.ts`
 - `offerings-contracts.test.ts` › sells one without branches everywhere, one with branches only there
 - The refusals and the move: clinozy-be A-7
 

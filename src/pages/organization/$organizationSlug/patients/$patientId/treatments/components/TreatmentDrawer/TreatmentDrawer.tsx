@@ -4,7 +4,10 @@ import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { isolateJoin, isolateText } from '@/lib/bidi-isolate.ts';
-import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
+import {
+  type AppointmentTreatment,
+  treatmentsSoldAt,
+} from '@/shared/api/app/appointments-contracts.ts';
 import {
   canSpendSession,
   type PatientPackageRow,
@@ -48,7 +51,6 @@ import {
   type TreatmentStart,
   withTemplate,
 } from './treatment-form.ts';
-import { namesOffered } from './treatment-names.ts';
 import { TreatmentReverseConfirm } from './treatment-reverse-confirm.tsx';
 import {
   TreatmentAftercareFields,
@@ -468,7 +470,9 @@ export function TreatmentDrawer({
   const steps = useTreatmentSteps({
     form,
     values,
-    names: namesOffered(names ?? [], { branchId, editing: opened !== null }),
+    // Bug 198: a new session offers only what its branch sells; an edit keeps every name, so an
+    // old session keeps its treatment.
+    names: opened === null ? treatmentsSoldAt(names ?? [], branchId) : (names ?? []),
     sold,
     packages: spendable,
     sessions,

@@ -3,16 +3,14 @@ import { useState } from 'react';
 import { PUBLIC_ID } from '@/lib/routes/search-params.ts';
 import { clockMinutes } from '@/shared/api/app/app-time.ts';
 import { isAppointmentSlotLocked } from '@/shared/api/app/appointment-status.ts';
-import type {
-  AppointmentRow,
-  AppointmentSlotParams,
-  AppointmentSlotStep,
-  AppointmentStaff,
-  AppointmentTreatment,
-} from '@/shared/api/app/appointments-contracts.ts';
 import {
   APPOINTMENT_SLOT_STEPS,
+  type AppointmentRow,
   type AppointmentSlotDay,
+  type AppointmentSlotParams,
+  type AppointmentSlotStep,
+  type AppointmentStaff,
+  type AppointmentTreatment,
   treatmentsSoldAt,
 } from '@/shared/api/app/appointments-contracts.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
