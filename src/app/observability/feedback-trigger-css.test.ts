@@ -86,7 +86,7 @@ describe('Report a bug trigger placement', () => {
   // ("N columns in rows · Show all") under the trigger (bug 139): the footer keeps the
   // trigger's 44px plus a gap free at its end — but not while the patient file's chat
   // shows: the chat takes that corner, and the 52px left a tablet's "2 invoices · ₹19,060
-  // due" some 50px (bug 136).
+  // due" some 50px.
   // The footer is 48px while the trigger shows, so the trigger (16px up, 44px tall) never
   // reaches the last row above the footer (card 12px up: 12 + 48 ≥ 16 + 44).
   it('keeps a list table footer\u2019s end clear of the trigger from md, unless the chat shows', () => {

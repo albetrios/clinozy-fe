@@ -159,7 +159,6 @@
       "showAll_one": "{{count}} Spalte in Zeilen · Alle anzeigen",
       "showAll_other": "{{count}} Spalten in Zeilen · Alle anzeigen",
       "showAllHint": "Alle Spalten nebeneinander zeigen (scrollt seitlich)",
-      "showAllShort": "Alle anzeigen",
       "fitToWidth": "An Breite anpassen",
       "fitToWidthHint": "Zusätzliche Spalten in jede Zeile falten"
     },

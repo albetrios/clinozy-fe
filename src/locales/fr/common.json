@@ -160,7 +160,6 @@
       "showAll_many": "{{count}} colonnes dans les lignes · Tout afficher",
       "showAll_other": "{{count}} colonnes dans les lignes · Tout afficher",
       "showAllHint": "Afficher toutes les colonnes côte à côte (défilement horizontal)",
-      "showAllShort": "Tout afficher",
       "fitToWidth": "Ajuster à la largeur",
       "fitToWidthHint": "Replier les colonnes en trop dans chaque ligne"
     },

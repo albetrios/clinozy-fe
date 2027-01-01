@@ -26,8 +26,6 @@ export const TABLE_KEYS = {
   fold: {
     showAll: 'table.fold.showAll',
     showAllHint: 'table.fold.showAllHint',
-    /** "Show all" alone, for a footer too narrow for the count beside it. */
-    showAllShort: 'table.fold.showAllShort',
     fitToWidth: 'table.fold.fitToWidth',
     fitToWidthHint: 'table.fold.fitToWidthHint',
   },
