@@ -169,7 +169,7 @@ function resolveErrorMessage(message: string): string | undefined {
  * The most people a lead's team holds besides its owner — clinozy-be's
  * `LEAD_INVOLVED_MEMBERSHIPS_MAX`; an eleventh add is a `409 lead_involved_full`.
  */
-export const LEAD_TEAM_LIMIT = 10;
+const LEAD_TEAM_LIMIT = 10;
 
 /**
  * A lead refusal said from its `error.details` in the page's language (bug 175): the open lead by

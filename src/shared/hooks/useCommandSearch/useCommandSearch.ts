@@ -1,4 +1,5 @@
 import { keepPreviousData } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import {
   commandSearchQueryKeys,
@@ -53,6 +54,17 @@ function answerFor(
     : undefined;
 }
 
+/**
+ * Asking again failed, and the answer on screen is still one read before this menu opened: it is
+ * not the answer (`isFetchedAfterMount` counts a failure too, so the read's own time says it).
+ */
+function isKeptAndFailed(
+  search: { isError: boolean; data: unknown; dataUpdatedAt: number },
+  openedAt: number,
+): boolean {
+  return search.isError && search.data !== undefined && search.dataUpdatedAt < openedAt;
+}
+
 /** One query extends or shortens the other ("dha" → "dhar", "dhar" → "dha"). */
 function isRelated(a: string, b: string): boolean {
   const left = a.toLowerCase();
@@ -72,7 +84,9 @@ function isRelated(a: string, b: string): boolean {
  * An answer kept from before (an earlier opening, or an earlier visit to the same words) stays on
  * screen while it is asked again — the list does not blink — but it is `waiting`, not
  * `answered`, until the fresh answer lands: the menu says no "No matches" on it, and ↵ waits for
- * the fresh answer and picks from that, so a lead deleted meanwhile is never opened.
+ * the fresh answer and picks from that, so a lead deleted meanwhile is never opened. When that
+ * fresh request fails, the kept answer is no answer either: the search has `failed` (the read's
+ * own toast says so), its rows leave the menu and ↵ picks nobody.
  */
 export function useCommandSearch(
   query: string,
@@ -89,6 +103,8 @@ export function useCommandSearch(
   const organizationId = useOrganizationId();
   const typed = query.trim();
   const live = enabled && isCommandSearchQuery(typed);
+  /** When this menu opened: an answer read before it is one kept from an earlier opening. */
+  const [openedAt] = useState(() => Date.now());
   const search = useAppQuery<Answer>({
     queryKey: commandSearchQueryKeys.search(
       organizationId,
@@ -111,8 +127,12 @@ export function useCommandSearch(
   // The cached answer of these very words, from before this menu asked for them: on screen, but
   // not the answer until the one being asked lands (`isFetchedAfterMount` counts per query key).
   const keptFromBefore = search.isFetching && !search.isFetchedAfterMount;
+  const keptAndFailed = isKeptAndFailed(search, openedAt);
   return {
-    data: live && answer && isRelated(answer.query, typed) ? answer.result : undefined,
+    data:
+      live && answer && !keptAndFailed && isRelated(answer.query, typed)
+        ? answer.result
+        : undefined,
     isSearching: live && (isPending || search.isFetching),
     answer: searchAnswerOf({
       live,
@@ -121,6 +141,7 @@ export function useCommandSearch(
         hasData: answer !== undefined,
         isPlaceholderData: search.isPlaceholderData || keptFromBefore,
         isError: search.isError,
+        isKeptFromBefore: keptAndFailed,
       },
     }),
   };

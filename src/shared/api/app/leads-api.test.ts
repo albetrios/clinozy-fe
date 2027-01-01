@@ -473,13 +473,13 @@ describe('updateLead', () => {
 
     await updateLead({
       leadId: LEAD_ID,
-      fields: { involvedIds: [RIYA, NIDHI] },
+      fields: { ownerId: RIYA },
       idempotencyKey: 'key-toggle',
     });
 
     expect(api.patch).toHaveBeenCalledWith('/app/leads/{lead_id}', {
       params: { lead_id: LEAD_ID },
-      body: { involved_membership_ids: [RIYA, NIDHI] },
+      body: { owner_membership_id: RIYA },
       idempotencyKey: 'key-toggle',
     });
     expect(lastPatchBody().expected_updated_at).toBeUndefined();
@@ -488,7 +488,19 @@ describe('updateLead', () => {
   it('names every field the API’s way', async () => {
     vi.mocked(api.patch).mockResolvedValueOnce({ data: leadRow() } as never);
     await updateLead({ leadId: LEAD_ID, fields: FIELDS, idempotencyKey: 'key-all' });
-    expect(lastPatchBody()).toEqual(FIELDS_BODY);
+    expect(lastPatchBody()).toEqual(
+      Object.fromEntries(
+        Object.entries(FIELDS_BODY).filter(([key]) => key !== 'involved_membership_ids'),
+      ),
+    );
+  });
+
+  it('never writes the whole team: a change carries no involved list (bug 123)', async () => {
+    vi.mocked(api.patch).mockResolvedValueOnce({ data: leadRow() } as never);
+    // A caller holding a whole lead's fields, as read earlier, the team among them.
+    const stale: Partial<LeadFields> = { notes: 'x', involvedIds: [RIYA] };
+    await updateLead({ leadId: LEAD_ID, fields: stale, idempotencyKey: 'key-stale' });
+    expect(lastPatchBody()).toEqual({ notes: 'x' });
   });
 });
 

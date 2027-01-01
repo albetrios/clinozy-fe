@@ -1,6 +1,7 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 
+import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
 import { organizationLead } from '@/lib/routes/leads-builders.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
@@ -23,6 +24,7 @@ import {
   updateLead,
 } from '@/shared/api/app/leads-api.ts';
 import type {
+  LeadChange,
   LeadFields,
   LeadListParams,
   LeadRecord,
@@ -165,7 +167,8 @@ export function useCreateLead(
 ) {
   return useAppMutation<LeadRecord, LeadCreateVars>({
     mutationFn: (vars, action) => createLead({ ...vars, ...action }),
-    invalidateKeys: [leadQueryKeys.all, contactQueryKeys.all],
+    // A new lead can bring its follow-up task and a line in the person's activity.
+    invalidateKeys: LEAD_STATUS_WRITE_KEYS,
     successMessage: (lead) =>
       leadToast(LEAD_TOASTS_KEYS.created, { id: displayId.lead(lead.leadNumber) }),
     ...options,
@@ -175,7 +178,8 @@ export function useCreateLead(
 /** What a lead save sends. */
 export interface LeadUpdateVars {
   lead: LeadRecord;
-  fields: Partial<LeadFields>;
+  /** The changed fields — never the team (a person joins or leaves with {@link useSetLeadInvolved}). */
+  fields: LeadChange;
 }
 
 /**
@@ -288,29 +292,54 @@ export function useMoveLead() {
 }
 
 /**
- * A Reopen refused because the person has a newer open lead (`409 lead_open_exists`, bug 175):
- * the toast names it by its number and opens it ("Open #48"). No button outside the app's
- * router (a test host); any other refusal keeps the standard toast.
+ * The way on from a `409 lead_open_exists` (bug 175) — a Reopen, a new lead for a person who
+ * already has one: the button opens the person's open lead, "Open #48" ("Open" when the refusal
+ * carries no number), and the words name it without asking to open it — the button does. It
+ * needs `details.lead_id`, which the server sends only for a lead the member may open; without
+ * it, `undefined`: the standard words, which say what to do without a button. Any other refusal
+ * is `undefined` too.
+ */
+export function openLeadRefusalNotice(
+  error: unknown,
+  open: (leadId: string) => void,
+): RefusalNotice | undefined {
+  if (apiErrorReason(error) !== 'lead_open_exists') return undefined;
+  const { lead_id: leadId, lead_number: leadNumber } = apiErrorDetails(error);
+  if (typeof leadId !== 'string') return undefined;
+  const numbered = typeof leadNumber === 'number';
+  return {
+    ...(numbered && {
+      message: i18n.t(ERRORS_KEYS.api.reasons.leadOpenExists, {
+        ns: ERRORS_NS,
+        context: 'brief',
+        number: leadNumber,
+      }),
+    }),
+    action: {
+      label: numbered
+        ? leadToast(LEAD_TOASTS_KEYS.openLead, { id: displayId.lead(leadNumber) })
+        : leadToast(LEAD_TOASTS_KEYS.open),
+      onClick: () => open(leadId),
+    },
+  };
+}
+
+/**
+ * {@link openLeadRefusalNotice} opening the lead through the app's router. No button outside the
+ * router (a test host).
  */
 function useOpenLeadNotice(): (error: unknown) => RefusalNotice | undefined {
   const router = useRouter({ warn: false });
   const organizationSlug = useOrganizationStore((state) => state.organizationSlug);
   return (error) => {
-    if (apiErrorReason(error) !== 'lead_open_exists') return undefined;
-    const { lead_id: leadId, lead_number: leadNumber } = apiErrorDetails(error);
-    if (typeof leadId !== 'string' || typeof leadNumber !== 'number') return undefined;
     if (!(router && organizationSlug)) return undefined;
-    return {
-      action: {
-        label: leadToast(LEAD_TOASTS_KEYS.openLead, { id: displayId.lead(leadNumber) }),
-        onClick: () =>
-          void router.navigate({
-            ...organizationLead(organizationSlug, leadId),
-            search: true,
-            hash: true,
-          }),
-      },
-    };
+    return openLeadRefusalNotice(error, (leadId) => {
+      void router.navigate({
+        ...organizationLead(organizationSlug, leadId),
+        search: true,
+        hash: true,
+      });
+    });
   };
 }
 
@@ -417,7 +446,8 @@ export function useReleaseLead(
 ) {
   return useAppMutation<LeadRecord, LeadRecord>({
     mutationFn: (lead, action) => releaseLead(lead.id, action.idempotencyKey),
-    invalidateKeys: [leadQueryKeys.all],
+    // A release moves the lead's claim task too (the same keys as a claim).
+    invalidateKeys: LEAD_WRITE_KEYS,
     successMessage: () => leadToast(LEAD_TOASTS_KEYS.released),
     ...options,
   });
@@ -512,7 +542,8 @@ export function useDeleteLead(options: CrudMutationOptions<void, LeadDeleteVars>
 export function useRestoreLead(options: CrudMutationOptions<LeadRecord, string> = {}) {
   return useAppMutation<LeadRecord, string>({
     mutationFn: (id, action) => restoreLead(id, action.idempotencyKey),
-    invalidateKeys: [leadQueryKeys.all, contactQueryKeys.all],
+    // A restored lead is open again: its tasks and the person's activity come back with it.
+    invalidateKeys: LEAD_STATUS_WRITE_KEYS,
     ...options,
   });
 }

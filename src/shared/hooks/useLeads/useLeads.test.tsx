@@ -24,6 +24,7 @@ import {
   updateLead,
 } from '@/shared/api/app/leads-api.ts';
 import type { LeadFields, LeadRecord } from '@/shared/api/app/leads-contracts.ts';
+import { messageQueryKeys } from '@/shared/api/app/messages-api.ts';
 import { taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type * as NotifyModule from '@/shared/notify/index.ts';
@@ -33,6 +34,7 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 
 import {
+  openLeadRefusalNotice,
   useAssignLead,
   useClaimLead,
   useCreateLead,
@@ -742,6 +744,38 @@ describe('useReleaseLead', () => {
     );
     expect(notify.undo).not.toHaveBeenCalled();
   });
+
+  it('reads the lead’s tasks and activity again too — a release moves its claim task', async () => {
+    const TASKS = [...taskQueryKeys.all, 'list', 'org_test'];
+    const MESSAGES = [...messageQueryKeys.all, 'list', 'org_test'];
+    client.setQueryData(TASKS, []);
+    client.setQueryData(MESSAGES, []);
+    const { result } = renderHook(() => useReleaseLead(), { wrapper });
+    await act(() => result.current.mutateAsync(POONAM));
+    expect(client.getQueryState(TASKS)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(MESSAGES)?.isInvalidated).toBe(true);
+  });
+});
+
+describe('a create and a restore read what a status write reads', () => {
+  it('the tasks and the activity a new or restored lead brings are read again', async () => {
+    const TASKS = [...taskQueryKeys.all, 'list', 'org_test'];
+    const { result } = renderHook(
+      () => ({ create: useCreateLead(), restore: useRestoreLead() }),
+      { wrapper },
+    );
+    client.setQueryData(TASKS, []);
+    await act(() =>
+      result.current.create.mutateAsync({
+        person: { contactId: 'con_hetal0000000000000000' },
+        fields: NEW_FIELDS,
+      }),
+    );
+    expect(client.getQueryState(TASKS)?.isInvalidated).toBe(true);
+    client.setQueryData(TASKS, []);
+    await act(() => result.current.restore.mutateAsync(KABIR.id));
+    expect(client.getQueryState(TASKS)?.isInvalidated).toBe(true);
+  });
 });
 
 /** A refusal as clinozy-be sends it: the reason, its words and its `details`. */
@@ -1136,7 +1170,8 @@ describe('useMoveLead — Reopen refused for a newer open lead (bug 175)', () =>
         .catch(() => undefined);
     });
     const [message, options] = vi.mocked(notify.error).mock.calls[0] ?? [];
-    expect(message).toBe('This person already has an open lead, #25. Open that one.');
+    // The words name the lead; the button carries the action.
+    expect(message).toBe('This person already has an open lead, #25.');
     expect(options?.action?.label).toBe('Open #25');
     options?.action?.onClick();
     expect(routerDouble.navigate).toHaveBeenCalledWith(
@@ -1173,17 +1208,79 @@ describe('useMoveLead — Reopen refused for a newer open lead (bug 175)', () =>
         .mutateAsync({ lead: { ...ANAYA, status: 'lost' }, status: 'follow_up' })
         .catch(() => undefined);
     });
-    const [, options] = vi.mocked(notify.error).mock.calls[0] ?? [];
+    const [message, options] = vi.mocked(notify.error).mock.calls[0] ?? [];
     expect(options?.action).toBeUndefined();
+    // Without a button the words never ask to open it.
+    expect(message).toBe(
+      'This person already has an open lead, #25. Carry on in that lead instead.',
+    );
+  });
+
+  it('the lead’s id without its number still opens it: "Open"', async () => {
+    vi.mocked(updateLead).mockRejectedValueOnce(
+      refusal(409, 'lead_open_exists', 'Anaya Desai already has an open lead', {
+        lead_id: 'lead_open000000000000000',
+      }),
+    );
+    const { result } = renderHook(() => useMoveLead(), { wrapper });
+    await act(async () => {
+      await result.current
+        .mutateAsync({ lead: { ...ANAYA, status: 'lost' }, status: 'follow_up' })
+        .catch(() => undefined);
+    });
+    const [message, options] = vi.mocked(notify.error).mock.calls[0] ?? [];
+    expect(message).toBe('Anaya Desai already has an open lead');
+    expect(options?.action?.label).toBe('Open');
+    options?.action?.onClick();
+    expect(routerDouble.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: { organizationSlug: 'acme', leadId: 'lead_open000000000000000' },
+      }),
+    );
+  });
+});
+
+describe('openLeadRefusalNotice — one way to the open lead (bug 175 review)', () => {
+  it('needs the lead’s id; the number only names it', () => {
+    const open = vi.fn();
+    const named = openLeadRefusalNotice(
+      refusal(409, 'lead_open_exists', 'x', { lead_id: 'lead_a', lead_number: 48 }),
+      open,
+    );
+    expect(named?.message).toBe('This person already has an open lead, #48.');
+    expect(named?.action?.label).toBe('Open #48');
+    named?.action?.onClick();
+    expect(open).toHaveBeenCalledWith('lead_a');
+    expect(
+      openLeadRefusalNotice(
+        refusal(409, 'lead_open_exists', 'x', { lead_number: 48 }),
+        open,
+      ),
+    ).toBeUndefined();
+    expect(
+      openLeadRefusalNotice(refusal(409, 'lead_held', 'x', { lead_id: 'lead_a' }), open),
+    ).toBeUndefined();
   });
 });
 
 describe('Arabic lead refusals (bug 175 review)', () => {
   it('name the holder without a gendered verb, and ask politely', () => {
-    const { leadHeld, leadHeldBy, leadOpenExists, leadTeamFull } = arErrors.api.reasons;
+    const {
+      leadHeld,
+      leadHeldBy,
+      leadOpenExists,
+      leadOpenExists_brief: leadOpenExistsBrief,
+      leadTeamFull,
+    } = arErrors.api.reasons;
     expect(leadHeld).toContain('محجوز لدى {{owner}} حتى {{date}}، {{time}}');
     expect(leadHeldBy).toContain('محجوز لدى {{owner}}');
-    for (const text of [leadHeld, leadHeldBy, leadOpenExists, leadTeamFull]) {
+    for (const text of [
+      leadHeld,
+      leadHeldBy,
+      leadOpenExists,
+      leadOpenExistsBrief,
+      leadTeamFull,
+    ]) {
       // No verb aimed at a man or a woman: no "he holds", no bare "try" / "open it" / "remove".
       expect(text).not.toMatch(/\{\{owner\}\} [يت]حجز|(^|\s)(حاول|افتحه|أزل)(\s|\.|$)/);
     }

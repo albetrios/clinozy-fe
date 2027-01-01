@@ -517,8 +517,10 @@ describe('NewLeadDrawer (KICKOFF §6.3)', () => {
 
     await waitFor(() =>
       expect(notify.error).toHaveBeenCalledWith(
-        'This person already has an open lead, #48. Open that one.',
-        expect.objectContaining({ action: expect.objectContaining({ label: 'Open' }) }),
+        'This person already has an open lead, #48.',
+        expect.objectContaining({
+          action: expect.objectContaining({ label: 'Open #48' }),
+        }),
       ),
     );
     expect(fetchContact).not.toHaveBeenCalled();

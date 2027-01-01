@@ -323,6 +323,31 @@ describe('useCommandSearch — an answer kept from before is not the answer (rev
     expect(second.result.current.answer).toBe('answered');
   });
 
+  it('a kept answer whose fresh request fails is a failed search — its rows are not offered', async () => {
+    server.people = [
+      { ...person('Rhea Shah', 3), openLeadId: 'lead_rheashah000000000000' },
+    ];
+    const first = renderSearch('rhe');
+    await waitFor(() => expect(first.result.current.answer).toBe('answered'));
+    first.unmount();
+    // A later opening, a moment after: the lead is deleted and the fresh request fails.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+    let fail: () => void = () => undefined;
+    server.hold = () =>
+      new Promise<void>((_resolve, reject) => {
+        fail = () => reject(new Error('offline'));
+      });
+
+    const second = renderSearch('rhe');
+    expect(second.result.current.answer).toBe('waiting');
+    await waitFor(() => expect(searchSpy).toHaveBeenCalledTimes(2));
+    await act(async () => fail());
+
+    await waitFor(() => expect(second.result.current.isSearching).toBe(false));
+    expect(second.result.current.answer).toBe('failed');
+    expect(second.result.current.data).toBeUndefined();
+  });
+
   it('an answer that lands late never stands in for the query as typed', async () => {
     server.people = [person('Priya Agarwal', 8), person('Priyanka Rao', 9)];
     const release = holdAnswers();

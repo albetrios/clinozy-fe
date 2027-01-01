@@ -92,7 +92,8 @@
       "leadHeld": "{{owner}} détient ce prospect jusqu’au {{date}}, {{time}}. Réessayez ensuite.",
       "leadHeldBy": "{{owner}} détient ce prospect. Réessayez quand sa réservation prend fin.",
       "leadClosed": "Ce prospect est clôturé, il ne peut donc pas être pris. Il affiche maintenant où il en est.",
-      "leadOpenExists": "Cette personne a déjà un prospect ouvert, #{{number}}. Ouvrez celui-ci.",
+      "leadOpenExists": "Cette personne a déjà un prospect ouvert, #{{number}}. Poursuivez plutôt dans celui-ci.",
+      "leadOpenExists_brief": "Cette personne a déjà un prospect ouvert, #{{number}}.",
       "leadTeamFull": "{{max}} personnes travaillent déjà sur ce prospect. Retirez d’abord quelqu’un."
     }
   },

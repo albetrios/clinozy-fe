@@ -92,7 +92,8 @@
       "leadHeld": "{{owner}} holds this lead until {{date}}, {{time}}. Try again after that.",
       "leadHeldBy": "{{owner}} holds this lead. Try again when their hold ends.",
       "leadClosed": "This lead is closed, so it can’t be claimed. It now shows where it stands.",
-      "leadOpenExists": "This person already has an open lead, #{{number}}. Open that one.",
+      "leadOpenExists": "This person already has an open lead, #{{number}}. Carry on in that lead instead.",
+      "leadOpenExists_brief": "This person already has an open lead, #{{number}}.",
       "leadTeamFull": "This lead already has {{max}} people working on it. Take someone off first."
     }
   },

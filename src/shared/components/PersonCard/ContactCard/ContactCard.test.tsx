@@ -67,10 +67,14 @@ function renderContent(data: ContactCardData, actions: ContactCardActions = {}) 
 }
 
 beforeEach(() => {
+  // The fixtures' dates are in 2026; a date drops its year only in the current year.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-07-01T06:30:00.000Z'));
   useLocaleStore.setState({ formatLocale: 'en-IN' });
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   useLocaleStore.setState({ formatLocale: 'en-US' });
   vi.unstubAllGlobals();
 });

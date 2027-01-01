@@ -5,7 +5,7 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
@@ -64,7 +64,10 @@ interface OptimisticQueriesConfig<TVars> {
    * Take back only this write's own change from a cached value, instead of putting the whole
    * snapshot back — for writes that run side by side on one record (the "+" on two people of a
    * lead): a snapshot taken before the other write's patch would wipe it. The record is not read
-   * again while another write of the hook is still on its way (that one's answer reads it).
+   * again while another write of the hook is still on its way (that one's answer reads it). With
+   * `serialize`, a refusal puts back what the server last confirmed for the press's line — the
+   * last landed press (`update`), else the line as it was before its first press (`undo`) — not
+   * the opposite of the refused press.
    */
   undo?: (data: unknown, vars: TVars) => unknown;
 }
@@ -170,7 +173,9 @@ export interface AppMutationOptions<TData, TVars, TCache = unknown, TRow = unkno
    * idempotency key — a later press never replays an earlier one's answer — and a double click
    * joins only the last press still on its way, never an earlier one with a press between them.
    * A write that arrives before the last press of its line reads nothing again (the last one
-   * does). Calls on different lines run side by side. Object variables only.
+   * does); one that lands while another line has a press on its way only marks the lists old, so
+   * that press's chip stays until the last answer reads them. Calls on different lines run side by
+   * side. Object variables only; read on each call, so an inline arrow is fine.
    */
   serialize?: (vars: TVars) => string;
 }
@@ -178,6 +183,8 @@ export interface AppMutationOptions<TData, TVars, TCache = unknown, TRow = unkno
 /** One press of a {@link AppMutationOptions.serialize} line: what it waits for, and its key. */
 interface LinePress {
   line: string;
+  /** The variables the press was sent with. */
+  vars: unknown;
   /** Settles once the press before it in the line has its answer. */
   previous: Promise<unknown>;
   idempotencyKey: string;
@@ -199,6 +206,11 @@ interface LineTail<TData> {
 class PressLines<TData> {
   private readonly presses = new WeakMap<object, LinePress>();
   private readonly tails = new Map<string, LineTail<TData>>();
+  /**
+   * What the server last confirmed of each line with a press on its way: the last press that
+   * landed, else the first press of the run — the line as it was before it is that press undone.
+   */
+  private readonly confirmed = new Map<string, { vars: unknown; landed: boolean }>();
 
   /** The press these variables belong to, when they belong to a line. */
   pressOf(vars: unknown): LinePress | undefined {
@@ -214,6 +226,41 @@ class PressLines<TData> {
   /** Another line than this press's has a press on its way. */
   othersOnTheirWay(): boolean {
     return this.tails.size > 1;
+  }
+
+  /**
+   * A press landed while another line had one on its way, so the lists were only marked old: the
+   * last press to settle reads them.
+   */
+  private deferredRead = false;
+
+  /**
+   * A write landed: what it does to the lists. A later press of its line is on its way — that
+   * one's answer reads them (`none`: a read now would flip the press on screen back for a moment).
+   * A press of another line is on its way — `mark` them old without reading: a read now would drop
+   * that press's chip until its own answer. Else `read`.
+   */
+  landed(vars: unknown): 'read' | 'mark' | 'none' {
+    const press = this.pressOf(vars);
+    if (!press) return 'read';
+    this.confirmed.set(press.line, { vars: press.vars, landed: true });
+    if (this.isOvertaken(vars)) return 'none';
+    this.deferredRead = this.othersOnTheirWay();
+    return this.deferredRead ? 'mark' : 'read';
+  }
+
+  /** A refused press settles last, after a landed one only marked the lists old: read them now. */
+  readsWhenRefused(vars: unknown): boolean {
+    if (!this.deferredRead || !this.pressOf(vars)) return false;
+    if (this.isOvertaken(vars) || this.othersOnTheirWay()) return false;
+    this.deferredRead = false;
+    return true;
+  }
+
+  /** What the server last confirmed for this press's line; `undefined` outside a line. */
+  confirmedOf(vars: unknown): { vars: unknown; landed: boolean } | undefined {
+    const press = this.pressOf(vars);
+    return press ? this.confirmed.get(press.line) : undefined;
   }
 
   /**
@@ -238,15 +285,20 @@ class PressLines<TData> {
     if (tail && variablesKey !== null && tail.variablesKey === variablesKey) {
       return join(tail.promise);
     }
+    const pressVars = { ...vars };
     const press: LinePress = {
       line,
+      vars: pressVars,
       previous: tail ? tail.promise.catch(() => undefined) : Promise.resolve(),
       idempotencyKey: crypto.randomUUID(),
     };
-    const pressVars = { ...vars };
     this.presses.set(pressVars, press);
+    // A run's first press: the line before it is that press undone, until one lands.
+    if (!tail) this.confirmed.set(line, { vars: pressVars, landed: false });
     const promise = start(pressVars).finally(() => {
-      if (this.tails.get(line)?.press === press) this.tails.delete(line);
+      if (this.tails.get(line)?.press !== press) return;
+      this.tails.delete(line);
+      this.confirmed.delete(line);
     });
     this.tails.set(line, { press, variablesKey, promise });
     return promise;
@@ -254,28 +306,40 @@ class PressLines<TData> {
 }
 
 /**
- * Take back one press's own change on the current data (`optimisticQueries.undo`) — unless a later
- * press of its line decides what shows. Read the record again only when nothing else of the hook
- * is on its way: a read now would drop the chip another press still shows; that one's answer reads it.
+ * Take back a refused press on the current data (`optimisticQueries.undo`) — unless a later press
+ * of its line decides what shows. In a line, what shows is what the server last confirmed for it:
+ * the last press that landed, else the line before its first press — never merely the opposite of
+ * the refused press (a refused "+" overtaken by a refused "×" leaves the member off, as the server
+ * has them). Read the record again only when nothing else of the hook is on its way: a read now
+ * would drop the chip another press still shows; that one's answer reads it.
  */
 function undoPress<TVars>({
   queryClient,
   lines,
-  undo,
+  queries,
   vars,
   keys,
 }: {
   queryClient: QueryClient;
-  lines: Pick<PressLines<unknown>, 'isOvertaken' | 'othersOnTheirWay'>;
-  undo: ((data: unknown, vars: TVars) => unknown) | undefined;
+  lines: Pick<PressLines<unknown>, 'isOvertaken' | 'othersOnTheirWay' | 'confirmedOf'>;
+  queries: OptimisticQueriesConfig<TVars> | undefined;
   vars: TVars;
   keys: QueryKey[];
 }) {
-  if (!undo || lines.isOvertaken(vars)) return;
+  const undo = queries?.undo;
+  if (!queries || !undo || lines.isOvertaken(vars)) return;
   const othersOnTheirWay = lines.othersOnTheirWay();
+  const confirmed = lines.confirmedOf(vars);
+  const restore = (data: unknown): unknown => {
+    if (!confirmed) return undo(data, vars);
+    const confirmedVars = confirmed.vars as TVars;
+    return confirmed.landed
+      ? queries.update(data, confirmedVars)
+      : undo(data, confirmedVars);
+  };
   for (const key of keys) {
     queryClient.setQueryData(key, (data: unknown) =>
-      data === undefined ? data : undo(data, vars),
+      data === undefined ? data : restore(data),
     );
     void queryClient.invalidateQueries({
       queryKey: key,
@@ -558,6 +622,11 @@ export function useAppMutation<
   const failedRef = useRef<{ key: string; opening: boolean | string } | null>(null);
   /** `serialize`: the presses of each line, in order. */
   const linesRef = useRef(new PressLines<TData>());
+  /** The latest `serialize`, so an inline arrow keeps `mutate` the same across renders. */
+  const serializeRef = useRef(serialize);
+  useLayoutEffect(() => {
+    serializeRef.current = serialize;
+  });
   /** Reads again what a stale refusal found behind the server — run when the form closes. */
   const behindRef = useRef<(() => void) | null>(null);
   useEffect(() => () => behindRef.current?.(), []);
@@ -640,16 +709,18 @@ export function useAppMutation<
       // One record: the values tried before it landed belong to the same finished action.
       if (options.oneRecord) actionKeysRef.current.clear();
       else if (doneKey !== null) actionKeysRef.current.delete(doneKey);
-      // A later press of the same line is on its way: its answer reads the record, not this one's
-      // (a read now would flip the press on screen back to this one for a moment).
-      const overtaken = linesRef.current.isOvertaken(vars);
+      // A press of a line: a later one, or one of another line, still on its way reads the lists.
+      const read = linesRef.current.landed(vars);
       // Marked stale synchronously, refetched in the background. Awaiting
       // `invalidateQueries` waits for every active observer to finish refetching
       // — and `isPending` stays true for all of it, so a button bound to it
       // spins through the write AND every list that depends on it. The lists
       // have their own `isFetching`; the button's job ended with the write (X-4).
-      for (const queryKey of overtaken ? [] : (options.invalidateKeys ?? [])) {
-        void queryClient.invalidateQueries({ queryKey });
+      for (const queryKey of read === 'none' ? [] : (options.invalidateKeys ?? [])) {
+        void queryClient.invalidateQueries({
+          queryKey,
+          ...(read === 'mark' && { refetchType: 'none' as const }),
+        });
       }
       if (options.successMessage !== undefined) {
         notify.success(
@@ -667,11 +738,13 @@ export function useAppMutation<
         undoPress({
           queryClient,
           lines: linesRef.current,
-          undo: optimisticQueries?.undo,
+          queries: optimisticQueries,
           vars,
           keys: context.keys,
         });
       }
+      // The last press to settle, refused, reads what an earlier landed one only marked old.
+      if (linesRef.current.readsWhenRefused(vars)) refetchKeys();
       // Refused because the clinic's plan went read-only: me/context says so
       // too by now, so read it again and the shell's plan notice shows beside
       // the toast instead of a minute later.
@@ -759,10 +832,17 @@ export function useAppMutation<
       // wearing a different hat: a caller that clears a busy flag in
       // `onSettled` (a notification row, a confirm dialog) never hears back,
       // and the row it locked stays locked for the rest of the session.
-      const line =
-        serialize && typeof vars === 'object' && vars !== null
-          ? serialize(vars as TVars)
-          : undefined;
+      const lineOf = serializeRef.current;
+      let line: string | undefined;
+      try {
+        line =
+          lineOf && typeof vars === 'object' && vars !== null
+            ? lineOf(vars as TVars)
+            : undefined;
+      } catch (error) {
+        // `mutate` never throws: a failing `serialize` settles this call as a failure.
+        return deliverTo(Promise.reject(error as Error));
+      }
       if (line !== undefined) {
         return linesRef.current.send({
           line,
@@ -794,7 +874,7 @@ export function useAppMutation<
       if (key !== null) pending.set(key, promise);
       return promise;
     },
-    [mutateAsync, queryClient, serialize],
+    [mutateAsync, queryClient],
   );
 
   const guardedMutate = useCallback<typeof mutation.mutate>(

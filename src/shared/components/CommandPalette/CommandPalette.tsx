@@ -48,8 +48,12 @@ import { usePlatformCommandGroups } from './platform-command-groups.ts';
 /** The empty line (H:2675): 32px 16px, centred, 13px muted. */
 const EMPTY_CLASS = 'text-muted-foreground text-body px-4 py-8 text-center';
 
-/** "More matches — keep typing" under the list: 12px muted, inset as a row's text. */
-const MORE_CLASS = 'text-muted-foreground px-4 py-2 text-xs empty:py-0';
+/**
+ * "More matches — keep typing" under the list: 12px muted, inset as a row's text. With nothing to
+ * say the live region stays mounted but takes no room (sr-only), reusing classes the app already
+ * ships so the first-paint CSS does not grow.
+ */
+const MORE_CLASS = 'text-muted-foreground px-4 py-2 text-xs';
 
 /**
  * Global command palette powered by cmdk.
@@ -141,7 +145,8 @@ function PersonalCommandMenu() {
  * What the menu shows around its rows. The design's empty query shows Actions alone (H:4600);
  * the platform rows join once typing — or at once, when the clinic has nothing to offer — and
  * the patient finder lists patients alone. The clinic's empty line names what it searches, and
- * waits for the search to answer: "No matches" never flashes ahead of the rows.
+ * waits for the search to answer: "No matches" never flashes ahead of the rows, and gives way to
+ * "More matches — keep typing" when the answer's people were all dropped but more match.
  */
 function useMenuLines(appCommands: AppCommandGroups, typed: string) {
   const { t } = useTranslation(LAYOUT_NS);
@@ -150,14 +155,18 @@ function useMenuLines(appCommands: AppCommandGroups, typed: string) {
   if (prescribe) {
     return {
       showPlatform: false,
-      empty: typed && !appCommands.isSearching ? prescribe.empty : null,
+      empty:
+        typed && !appCommands.isSearching && !appCommands.more ? prescribe.empty : null,
       hint: isCommandSearchQuery(typed) ? null : prescribe.hint,
     };
   }
   const searching = appCommands.searchable;
   let empty: string | null = t(LAYOUT_KEYS.app.commandPalette.empty);
   if (searching) {
-    empty = typed && !appCommands.isSearching ? tMenu(COMMAND_MENU_KEYS.empty) : null;
+    empty =
+      typed && !appCommands.isSearching && !appCommands.more
+        ? tMenu(COMMAND_MENU_KEYS.empty)
+        : null;
   }
   return {
     showPlatform: typed !== '' || appCommands.groups.length === 0,
@@ -277,7 +286,11 @@ function CommandMenu({
       {inOrganization ? (
         // Outside the listbox (it holds options alone) and always mounted, so screen readers hear
         // the line come and go; cmdk's ↑↓ and ↵ pass it by (bug 170).
-        <p role="status" aria-live="polite" className={MORE_CLASS}>
+        <p
+          role="status"
+          aria-live="polite"
+          className={appCommands.more ? MORE_CLASS : 'sr-only'}
+        >
           {appCommands.more ? (
             <span data-testid="command-palette-more">{appCommands.more}</span>
           ) : null}

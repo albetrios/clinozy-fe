@@ -297,7 +297,9 @@ describe('lead refusals in plain words (bugs 123, 168, 175)', () => {
         lead_number: 25,
       }),
     );
-    expect(message).toBe('This person already has an open lead, #25. Open that one.');
+    expect(message).toBe(
+      'This person already has an open lead, #25. Carry on in that lead instead.',
+    );
     expect(message).not.toContain('lead_');
   });
 

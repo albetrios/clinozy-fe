@@ -92,7 +92,8 @@
       "leadHeld": "{{owner}} tiene este lead hasta el {{date}}, {{time}}. Inténtalo de nuevo después.",
       "leadHeldBy": "{{owner}} tiene este lead. Inténtalo de nuevo cuando termine su reserva.",
       "leadClosed": "Este lead está cerrado, así que no se puede reclamar. Ahora muestra su estado actual.",
-      "leadOpenExists": "Esta persona ya tiene un lead abierto, #{{number}}. Abre ese.",
+      "leadOpenExists": "Esta persona ya tiene un lead abierto, #{{number}}. Continúa en ese.",
+      "leadOpenExists_brief": "Esta persona ya tiene un lead abierto, #{{number}}.",
       "leadTeamFull": "Este lead ya tiene {{max}} personas trabajando en él. Quita a alguien primero."
     }
   },

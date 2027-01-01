@@ -13,6 +13,7 @@ import { contactBodyOf } from './contacts-contracts.ts';
 import {
   type ApiLeadCreate,
   leadBodyOf,
+  type LeadChange,
   type LeadFields,
   type LeadListParams,
   type LeadRecord,
@@ -149,7 +150,12 @@ export async function createLead({
       ? { contact_id: person.contactId }
       : { contact: contactBodyOf(person.contact) };
   const response = await api.post('/app/leads', {
-    body: { ...who, ...leadBodyOf(fields) },
+    // The team the lead starts with: a create is the one write that sends the whole list.
+    body: {
+      ...who,
+      ...leadBodyOf(fields),
+      involved_membership_ids: fields.involvedIds,
+    },
     idempotencyKey,
   });
   return toLeadRecord(leadWire.parse(response.data));
@@ -166,7 +172,7 @@ export async function updateLead({
   idempotencyKey,
 }: {
   leadId: string;
-  fields: Partial<LeadFields>;
+  fields: LeadChange;
   expectedUpdatedAt?: string;
   idempotencyKey: string;
 }): Promise<LeadRecord> {

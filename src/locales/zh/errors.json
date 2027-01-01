@@ -92,7 +92,8 @@
       "leadHeld": "{{owner}} 持有此线索至 {{date}} {{time}}，请在那之后再试。",
       "leadHeldBy": "{{owner}} 持有此线索，请在其持有结束后再试。",
       "leadClosed": "此线索已关闭，无法认领。现在显示的是它的当前状态。",
-      "leadOpenExists": "此人已有一个进行中的线索 #{{number}}，请打开那一个。",
+      "leadOpenExists": "此人已有一个进行中的线索 #{{number}}，请在那条线索中继续跟进。",
+      "leadOpenExists_brief": "此人已有一个进行中的线索 #{{number}}。",
       "leadTeamFull": "此线索已有 {{max}} 人在跟进，请先移除一人。"
     }
   },

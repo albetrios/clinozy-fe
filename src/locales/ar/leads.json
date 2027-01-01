@@ -12,7 +12,7 @@
     "claimedUnowned": "المسؤولية عن {{name}} لديك الآن",
     "released": "أُتيح للفريق · يمكن لأي شخص استلامه",
     "assigned": "المسؤولية الآن لدى {{name}}",
-    "openLead": "افتح {{id}}"
+    "openLead": "فتح {{id}}"
   },
   "list": {
     "records": "العملاء المحتملين",

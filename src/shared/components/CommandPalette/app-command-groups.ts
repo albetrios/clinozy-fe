@@ -142,8 +142,9 @@ export interface AppCommandGroups {
   prescribe?: PrescribeMode;
   /**
    * "More matches — keep typing": more people match than the search answers with (bug 170) —
-   * only for the answer to the words as typed, and only beside a person it shows. A polite live
-   * line under the list, never a row — ↑↓ and ↵ pass it by.
+   * only for the answer to the words as typed. It stands in for "No matches" when every person
+   * of the answer was dropped (none the access in force opens). A polite live line under the
+   * list, never a row — ↑↓ and ↵ pass it by.
    */
   more?: string;
 }
@@ -339,7 +340,7 @@ export function useAppCommandGroups({
     searchable,
     isSearching: search.isSearching,
     answer: search.answer,
-    ...moreLine(t, { search, shown: peopleRows.length, hasMore: hits?.hasMore }),
+    ...moreLine(t, { search, hasMore: hits?.hasMore }),
   };
 }
 
@@ -362,23 +363,21 @@ function peopleToAsk({
 
 /**
  * The "keep typing" line: more people match than the search answers with — said only for the
- * answer to the words as typed (not one kept from before or from shorter words), and only beside
- * a person it shows, so never with "No matches".
+ * answer to the words as typed (not one kept from before or from shorter words). With no person
+ * of the answer shown (View-as dropped them all) it is said instead of "No matches": there are
+ * matches, further on.
  */
 function moreLine(
   t: TFunction,
   {
     search,
-    shown,
     hasMore,
   }: {
     search: ReturnType<typeof useCommandSearch>;
-    /** The person rows on screen. */
-    shown: number;
     hasMore: boolean | undefined;
   },
 ): { more?: string } {
-  return hasMore && search.answer === 'answered' && shown > 0
+  return hasMore && search.answer === 'answered'
     ? { more: t(COMMAND_MENU_KEYS.more) }
     : {};
 }
@@ -509,7 +508,7 @@ function usePrescribeCommands({
       searchable: true,
       isSearching: search.isSearching,
       answer: search.answer,
-      ...moreLine(t, { search, shown: found.length, hasMore: hits?.hasMore }),
+      ...moreLine(t, { search, hasMore: hits?.hasMore }),
       prescribe: {
         chip: t(keys.chip),
         leave: t(keys.leave),

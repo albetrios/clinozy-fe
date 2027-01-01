@@ -677,16 +677,17 @@ describe('the "more" line and a kept answer (review of bugs 170 and 172)', () =>
     expect(more()).toBeNull();
   });
 
-  it('never says "more" when no person of the answer is shown', async () => {
+  it('says "more matches", not "No matches", when every person of the answer is dropped but more match', async () => {
     signIn('therapist');
-    // An answer of people the therapist cannot open, with more behind it.
+    // An answer of people the therapist cannot open (a View-as preview), with more behind it.
     answers.override = { people: PRIYA_LEADS, hasMore: true };
     const { user } = await renderMenu();
     await user.type(search(), 'priya');
 
-    await waitFor(() => expect(noMatches()).not.toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(more()).not.toBeNull(), { timeout: 3000 });
+    expect(more()).toHaveTextContent('More matches — keep typing');
     expect(peopleShown()).toEqual([]);
-    expect(more()).toBeNull();
+    expect(noMatches()).toBeNull();
   });
 
   it('a lead deleted since the last opening is shown while asked again, but ↵ waits and opens the fresh first', async () => {
@@ -717,6 +718,33 @@ describe('the "more" line and a kept answer (review of bugs 170 and 172)', () =>
         `/organization/acme/leads/${PRIYA_LEADS[1]?.openLeadId}`,
       ),
     );
+  });
+
+  it('a kept answer whose fresh request fails offers nobody: ↵ opens no lead deleted meanwhile', async () => {
+    signIn('front_desk');
+    const { router, user } = await renderMenu();
+    await user.type(search(), 'priya');
+    await waitFor(() => expect(peopleShown()[0]).toBe(PRIYA_LEADS[0]?.id), {
+      timeout: 3000,
+    });
+
+    // A colleague deletes Priya Agarwal's lead; the menu opens again and the fresh request fails.
+    answers.gone.add(PRIYA_LEADS[0]?.id ?? '');
+    const failing = new Map<string, () => void>();
+    answers.hold = (query) =>
+      new Promise<void>((_resolve, reject) => {
+        failing.set(query, () => reject(new Error('offline')));
+      });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await reopen();
+    await user.type(search(), 'priya');
+    await waitFor(() => expect(failing.has('priya')).toBe(true), { timeout: 3000 });
+    await act(async () => failing.get('priya')?.());
+
+    await waitFor(() => expect(peopleShown()).toEqual([]));
+    await user.keyboard('{Enter}');
+    expect(router.state.location.pathname).toBe('/organization/acme/today');
+    expect(useUIStore.getState().commandPaletteOpen).toBe(true);
   });
 
   it('a kept "nobody" is not said again while a colleague’s new person is asked for', async () => {
