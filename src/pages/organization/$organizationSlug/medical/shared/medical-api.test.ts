@@ -212,6 +212,39 @@ describe('Sales', () => {
     });
   });
 
+  it('the header’s branches ride the list, its count and the reminders as `branch_id`; All sends none (D32)', async () => {
+    const MAIN = 'brn_main00000000000000000';
+    const VESU = 'brn_vesu00000000000000000';
+    expect(saleListQuery({ branchIds: [MAIN, VESU] }, TODAY)).toMatchObject({
+      branch_id: `${MAIN},${VESU}`,
+    });
+    expect(saleListQuery({ branchIds: [] }, TODAY).branch_id).toBeUndefined();
+    expect(saleListQuery({}, TODAY).branch_id).toBeUndefined();
+
+    answer({
+      '/app/medical-sales': () => page([]),
+      '/app/medical-sales/dues': () => page([]),
+      '/tenancy/organization': () => ({ data: { name: 'Skin Studio' } }),
+    });
+    await listMedicalSales({ branchIds: [MAIN] });
+    expect(queryOf('/app/medical-sales')).toMatchObject({ branch_id: MAIN });
+    await medicalListSummary('sales', { status: 'unpaid', branchIds: [MAIN] }, TODAY);
+    expect(queryOf('/app/medical-sales')).toMatchObject({
+      branch_id: MAIN,
+      status: 'unpaid',
+      limit: 1,
+    });
+    await listSaleReminders({ branchIds: [MAIN] }, TODAY);
+    expect(queryOf('/app/medical-sales/dues')).toMatchObject({ branch_id: MAIN });
+
+    await listMedicalSales({});
+    expect(queryOf('/app/medical-sales')?.branch_id).toBeUndefined();
+    await medicalListSummary('sales', {}, TODAY);
+    expect(queryOf('/app/medical-sales')?.branch_id).toBeUndefined();
+    await listSaleReminders({}, TODAY);
+    expect(queryOf('/app/medical-sales/dues')?.branch_id).toBeUndefined();
+  });
+
   it('the reminders: who owes, from the clinic — a sale without a buyer has no one', async () => {
     answer({
       '/app/medical-sales/dues': () =>
@@ -233,6 +266,35 @@ describe('Sales', () => {
         sales: [{ id: TEST_SALE_ID, seq: 978, due: 1300, soldAt: expect.any(String) }],
       },
     ]);
+    // An older server without `meta.summary`: the rows are the totals.
+    expect(reminders.customerCount).toBe(1);
+    expect(reminders.dueTotal).toBe(1300);
+  });
+
+  it('the reminders’ totals count every buyer who owes, past the 100 rows listed (bug 211)', async () => {
+    const hundredRows = Array.from({ length: 100 }, (_, index) =>
+      saleDueWire({
+        contact: {
+          id: `con_owes${String(index).padStart(16, '0')}`,
+          name: `Buyer ${index}`,
+          primary_phone: '',
+        },
+        due_total: 100,
+      }),
+    );
+    answer({
+      '/app/medical-sales/dues': () =>
+        page(hundredRows, null, { summary: { customer_count: 106, due_total: 10_800 } }),
+      '/tenancy/organization': () => ({ data: { name: 'Skin Studio' } }),
+    });
+    const reminders = await listSaleReminders({ branchIds: ['brn_main'] }, TODAY);
+    expect(queryOf('/app/medical-sales/dues')).toMatchObject({
+      limit: 100,
+      branch_id: 'brn_main',
+    });
+    expect(reminders.customers).toHaveLength(100);
+    expect(reminders.customerCount).toBe(106);
+    expect(reminders.dueTotal).toBe(10_800);
   });
 
   it('Prescriptions to fill: the approved ones no sale has filled, with their patient', async () => {
@@ -242,13 +304,15 @@ describe('Sales', () => {
     });
     const queue = await listPrescriptionsToFill();
     expect(queryOf('/app/patient-prescriptions')).toEqual({
-      limit: 20,
+      limit: 50,
       status: 'approved',
       is_filled: 'false',
       sort: 'prescription_date',
       order: 'desc',
+      q: undefined,
+      after: undefined,
     });
-    expect(queue).toEqual([
+    expect(queue.rows).toEqual([
       {
         id: TEST_PRESCRIPTION_ID,
         seq: 58,
@@ -259,6 +323,38 @@ describe('Sales', () => {
         medicines: ['Azelaic gel 15g'],
       },
     ]);
+  });
+
+  it('Prescriptions to fill pages and searches on the server, counting every one waiting (bug 211)', async () => {
+    answer({
+      '/app/patient-prescriptions': () => ({
+        ...page([prescriptionToFillWire()], 'cursor_next'),
+        meta: {
+          request_id: 'req',
+          pagination: {
+            per_page: 50,
+            next: 'cursor_next',
+            has_more: true,
+            estimated_total: 73,
+          },
+        },
+      }),
+    });
+    const first = await listPrescriptionsToFill({ q: '  Priya ' });
+    expect(queryOf('/app/patient-prescriptions')).toMatchObject({
+      limit: 50,
+      q: 'Priya',
+      after: undefined,
+      sort: 'prescription_date',
+      order: 'desc',
+    });
+    expect(first.total).toBe(73);
+    expect(first.next).toBe('cursor_next');
+    await listPrescriptionsToFill({ q: 'Priya', after: 'cursor_next' });
+    expect(queryOf('/app/patient-prescriptions')).toMatchObject({
+      q: 'Priya',
+      after: 'cursor_next',
+    });
   });
 });
 
@@ -375,6 +471,8 @@ describe('Suppliers', () => {
         batchNo: '026-312',
         date: '2026-10-08',
         amount: 840,
+        status: 'open',
+        left: 840,
       },
       {
         kind: 'order',
@@ -386,6 +484,37 @@ describe('Suppliers', () => {
         amount: 4236,
         due: 827,
       },
+    ]);
+  });
+
+  it('an Account credit carries its state and what is left — unused, part-used, used up', async () => {
+    answer({
+      '/app/medical-purchase-orders': () => page([]),
+      '/app/suppliers/{supplier_id}/credits': () =>
+        page([
+          supplierCreditWire({ id: 'scr_unused000000000000000' }),
+          // ₹100.10 with ₹50.05 set against an order: ₹50.05 left, never a float tail.
+          supplierCreditWire({
+            id: 'scr_halfused0000000000000',
+            amount: 100.1,
+            applied_amount: 50.05,
+          }),
+          supplierCreditWire({
+            id: 'scr_usedup000000000000000',
+            applied_amount: 840,
+            status: 'adjusted',
+          }),
+        ]),
+    });
+    const credits = await fetchSupplierAccount(TEST_SUPPLIER_ID);
+    expect(
+      credits.map((row) =>
+        row.kind === 'credit' ? [row.id, row.status, row.left] : [row.id],
+      ),
+    ).toEqual([
+      ['scr_unused000000000000000', 'open', 840],
+      ['scr_halfused0000000000000', 'open', 50.05],
+      ['scr_usedup000000000000000', 'adjusted', 0],
     ]);
   });
 

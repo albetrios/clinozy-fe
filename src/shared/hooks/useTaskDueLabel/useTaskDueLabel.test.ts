@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PRODUCT_NAME } from '@/lib/product-identity.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
@@ -31,7 +31,14 @@ function label(task: TaskDueLabelInput): string {
 }
 
 const initialHourCycle = useLocaleStore.getState().hourCycle;
-afterEach(() => useLocaleStore.setState({ hourCycle: initialHourCycle }));
+// The labels drop the year within the current one: the clock stays in 2026 (these broke on 1 Jan 2027).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  useLocaleStore.setState({ hourCycle: initialHourCycle });
+});
 
 describe('useTaskDueLabel (tasks.md:58, 309)', () => {
   it('says how late an overdue task is — minutes, hours, days', () => {

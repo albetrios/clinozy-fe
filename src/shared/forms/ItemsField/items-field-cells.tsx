@@ -762,6 +762,12 @@ export interface ItemsReadCellProps {
   children: ReactNode;
   /** The row's own name or figure, in full weight; the rest are muted. */
   strong?: boolean;
+  /**
+   * Let the text take a second line instead of ending in "…" — for a narrow
+   * column whose words are a figure and its translated label (a balance).
+   * It breaks between words first, inside one only when no line holds it.
+   */
+  wrap?: boolean;
   className?: string;
 }
 
@@ -773,12 +779,14 @@ export interface ItemsReadCellProps {
 export function ItemsReadCell({
   children,
   strong = false,
+  wrap = false,
   className,
 }: ItemsReadCellProps) {
   return (
     <span
       className={cn(
-        'text-body min-w-0 truncate tabular-nums',
+        'text-body min-w-0 tabular-nums',
+        wrap ? '[overflow-wrap:anywhere]' : 'truncate',
         strong ? 'text-foreground font-medium' : 'text-muted-foreground-strong',
         className,
       )}

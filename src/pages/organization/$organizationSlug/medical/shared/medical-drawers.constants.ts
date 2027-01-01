@@ -137,6 +137,10 @@ export const MEDICAL_DRAWER_KEYS = {
       credit: 'drawers.supplier.account.credit',
       creditStage: 'drawers.supplier.account.creditStage',
       adjusted: 'drawers.supplier.account.adjusted',
+      /** A credit nothing has been set against yet. */
+      open: 'drawers.supplier.account.open',
+      /** "₹50 left" — a part-used credit, what is still to set against orders. */
+      left: 'drawers.supplier.account.left',
     },
     quickFill: {
       newOrder: 'drawers.supplier.quickFill.newOrder',
@@ -480,6 +484,8 @@ export const MEDICAL_DRAWER_KEYS = {
   prescriptions: {
     /** "Rx #500 · 17 Sep 2026 · Flubolt 400, Clonix-B Lotion". */
     sub: 'drawers.prescriptions.sub',
+    /** The list's search, counting every one waiting: "23 waiting · search name, mobile or Rx". */
+    search: 'drawers.prescriptions.search',
   },
   /**
    * "Send payment reminders" (`medical.md:17`; Q-M6 — the prototype toasts
@@ -492,6 +498,8 @@ export const MEDICAL_DRAWER_KEYS = {
     summary: 'drawers.reminders.summary',
     /** What the buttons do — open WhatsApp or the phone; the user sends. */
     hint: 'drawers.reminders.hint',
+    /** "Showing the 100 who owe most — …": the list stops at its limit while more owe (bug 211). */
+    topShown: 'drawers.reminders.topShown',
     /** "₹563 due · Sale #983". */
     dueOne: 'drawers.reminders.dueOne',
     /** "₹1,226 due · 2 sales". */

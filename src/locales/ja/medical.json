@@ -36,7 +36,7 @@
     "reorderLow": "在庫少を再発注",
     "sellAllDiscount": "すべて 20% オフで販売",
     "removeDiscount": "期限間近の割引を解除",
-    "prescriptions": "未調剤の処方",
+    "prescriptions": "未調剤の処方 · {{number}}",
     "paymentReminders": "支払いリマインダーを送信",
     "payAllReceived": "受領分をすべて支払う · {{amount}}",
     "gstSummary": "GST サマリー"
@@ -404,7 +404,9 @@
         "paid": "支払済み",
         "credit": "クレジット · {{batch}}",
         "creditStage": "クレジット",
-        "adjusted": "相殺済み"
+        "adjusted": "相殺済み",
+        "open": "未充当",
+        "left": "残り {{amount}}"
       },
       "quickFill": {
         "newOrder": "新しい発注",
@@ -755,12 +757,14 @@
       "enterPackPrice": "1 パックの価格を入力してください"
     },
     "prescriptions": {
-      "sub": "処方 {{rx}} · {{date}} · {{medicines}}"
+      "sub": "処方 {{rx}} · {{date}} · {{medicines}}",
+      "search_other": "{{number}} 件待ち · 名前・携帯・処方番号で検索"
     },
     "reminders": {
       "title": "支払いリマインダー",
-      "summary_other": "{{count}} 人の顧客に {{amount}} の未払いがあります",
+      "summary_other": "{{number}} 人の顧客に {{amount}} の未払いがあります",
       "hint": "WhatsApp がリマインダー入力済みで開きます。送信は WhatsApp で行ってください。",
+      "topShown": "未払いの多い上位 {{number}} 人を表示中 — 残りは検索か作成日で絞り込んでください。",
       "dueOne": "{{amount}} 未払い · 販売 #{{seq}}",
       "dueMany_other": "{{amount}} 未払い · {{count}} 件の販売",
       "noPhone": "電話番号が保存されていません",

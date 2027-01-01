@@ -1,5 +1,5 @@
 import { cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ensureNamespace } from '@/lib/i18n/load-namespace.ts';
 import { appInstant } from '@/shared/api/app/app-time.ts';
@@ -29,10 +29,13 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  // A date shows its year only outside the current one: the clock stays in 2026 with the cases.
+  vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
   useLocaleStore.setState({ formatLocale: 'en-GB', hourCycle: 'h12' });
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   useLocaleStore.setState({
     formatLocale: initial.formatLocale,

@@ -27,6 +27,13 @@ export function readBranchFilter(value: unknown): string[] | undefined {
   return listOf(value, (entry) => entry === ALL_BRANCHES || PUBLIC_ID.test(entry));
 }
 
+/**
+ * A Branches pick as the API takes it (`branch_id` / `branch_ids`): the ids comma-joined, none
+ * when nothing is picked — the server then reads every branch the member can see.
+ */
+export const branchIdsQuery = (branchIds: readonly string[] | undefined) =>
+  branchIds?.length ? branchIds.join(',') : undefined;
+
 /** The Created presets ("Any" is no filter). */
 export const CREATED_PRESETS = [
   'today',

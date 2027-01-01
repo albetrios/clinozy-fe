@@ -431,6 +431,34 @@ describe('Day close — the working day (payments.md:73–80; Q-G5)', () => {
     expect(await axeForDialog(screen.getByTestId(D))).toHaveNoViolations();
   });
 
+  it('wraps the expected and accepted lines at every width, never splitting the amount', async () => {
+    vi.mocked(fetchDayClose).mockResolvedValue(
+      openView({ cashIn: 127122.65, expectedCash: 127122.65 }),
+    );
+    await openDayClose();
+    const amount = within(part('strip-cash')).getByText('₹1,27,122.65', {
+      selector: '.text-caption > span',
+    });
+    const expected = amount.parentElement as HTMLElement;
+    expect(expected).toHaveTextContent('Expected in drawer ₹1,27,122.65');
+    expect(amount.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['inline-block', 'max-w-full']),
+    );
+    const accepted = within(part('strip-opening')).getByText(
+      'Accepted by Nisha S. · 9:12 am',
+    );
+    for (const line of [expected, accepted, accepted.parentElement as HTMLElement]) {
+      const classes = line.className.split(/\s+/);
+      expect(classes).not.toContain('truncate');
+      expect(classes).not.toContain('md:truncate');
+    }
+    const acceptedRow = (accepted.parentElement as HTMLElement).className.split(/\s+/);
+    expect(acceptedRow).toContain('items-start');
+    expect(
+      acceptedRow.some((name) => name.startsWith('md:') || name.startsWith('max-md:')),
+    ).toBe(false);
+  });
+
   it('nets a negative mode with a minus, and shows Credit only when it moved', async () => {
     vi.mocked(fetchDayClose).mockResolvedValue(
       openView({ netByMode: { cash: -120, upi: 0, card: 0, credit: 50 } }),
@@ -579,6 +607,24 @@ describe('Day close — the closed day (H:5117–5121)', () => {
     expect(report).not.toHaveTextContent('Opening cash ₹0.00');
     expect(screen.queryByTestId(`${D}-close-day`)).not.toBeInTheDocument();
     expect(await axeForDialog(screen.getByTestId(D))).toHaveNoViolations();
+  });
+
+  it('wraps the report’s sub lines at every width, never splitting the amount', async () => {
+    vi.mocked(fetchDayClose).mockResolvedValue(
+      closedView({ cashIn: 127122.65, expectedCash: 127122.65 }),
+    );
+    await openDayClose({ date: YESTERDAY });
+    const amount = within(part('report-counted')).getByText('₹1,27,122.65', {
+      selector: '.text-caption > span',
+    });
+    const expected = amount.parentElement as HTMLElement;
+    expect(expected).toHaveTextContent('Expected ₹1,27,122.65');
+    expect(amount.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['inline-block', 'max-w-full']),
+    );
+    const classes = expected.className.split(/\s+/);
+    expect(classes).not.toContain('truncate');
+    expect(classes).not.toContain('md:truncate');
   });
 
   it('reads a day the worker closed as force-closed: opened automatically, not counted', async () => {

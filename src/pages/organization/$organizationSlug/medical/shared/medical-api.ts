@@ -2,8 +2,9 @@ import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
 import { pageOf } from '@/core/http/pagination.ts';
+import { paiseOfRupees, rupeesOfPaise } from '@/lib/number-text.ts';
 import { createdRangeOf } from '@/shared/api/app/app-filter-ranges.ts';
-import type { CreatedFilter } from '@/shared/api/app/app-list-filters.ts';
+import { branchIdsQuery, type CreatedFilter } from '@/shared/api/app/app-list-filters.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
 import { invoiceSheetOrganizationWire } from '@/shared/api/app/invoices-contracts.ts';
 import { MEDICAL_ROOM_QUERY_KEY } from '@/shared/api/app/medicines-api.ts';
@@ -27,6 +28,7 @@ import {
   type PurchaseOrderRow,
   type PurchaseOrderSheet,
   purchaseOrderWire,
+  saleDuesMetaWire,
   saleDueWire,
   type SaleListParams,
   type SaleReminders,
@@ -168,13 +170,14 @@ const SALE_SORTS = {
 
 /** The Sales filters as the API takes them, on the clinic's `today`. */
 function saleFilterQuery(
-  params: Pick<SaleListParams, 'q' | 'status' | 'created'>,
+  params: Pick<SaleListParams, 'q' | 'status' | 'created' | 'branchIds'>,
   today: string,
 ) {
   return {
     q: searchOf(params.q),
     status: params.status,
     ...createdQuery(params.created, today),
+    branch_id: branchIdsQuery(params.branchIds),
   };
 }
 
@@ -221,7 +224,7 @@ async function clinicName(): Promise<string> {
 
 /**
  * Who "Send payment reminders" lists (`GET /app/medical-sales/dues`, MD25): each customer with
- * unpaid sales the list's search and Created match, what they owe and those sales, the largest due
+ * unpaid sales the list's search, Created and header branches match, what they owe and those sales, the largest due
  * first; a sale with no buyer on record has no one to remind. The clinic's name comes with them,
  * for the message. Nothing is sent by the app (D167).
  */
@@ -235,47 +238,68 @@ export async function listSaleReminders(
         limit: REMINDERS_LIMIT,
         q: searchOf(params.q),
         ...createdQuery(params.created, today),
+        branch_id: branchIdsQuery(params.branchIds),
       },
     }),
     clinicName(),
   ]);
+  const customers = z
+    .array(saleDueWire)
+    .parse(response.data ?? [])
+    .flatMap((row) => {
+      const reminder = toSaleReminder(row);
+      return reminder ? [reminder] : [];
+    });
+  const meta = saleDuesMetaWire.safeParse(response.meta);
   return {
     clinicName: name,
-    customers: z
-      .array(saleDueWire)
-      .parse(response.data ?? [])
-      .flatMap((row) => {
-        const reminder = toSaleReminder(row);
-        return reminder ? [reminder] : [];
-      }),
+    customers,
+    // A server without the totals: what the rows sum to is all there is to say.
+    customerCount: meta.success ? meta.data.summary.customer_count : customers.length,
+    dueTotal: meta.success
+      ? meta.data.summary.due_total
+      : customers.reduce((sum, reminder) => sum + reminder.due, 0),
   };
 }
 
-/** How many prescriptions "Prescriptions to fill" lists. */
-const TO_FILL_LIMIT = 20;
+/** What "Prescriptions to fill" searches and where its next page starts. */
+export interface PrescriptionsToFillParams {
+  /** A prescription number, or a patient's name or mobile; none when blank. */
+  q?: string;
+  /** The cursor of the page to read; none for the first. */
+  after?: string;
+}
 
 /**
- * "Prescriptions to fill" — the approved prescriptions no live sale has filled yet, the latest
- * first, at most 20 (`GET /app/patient-prescriptions?status=approved&is_filled=false`), each with
- * its patient (MD29).
+ * "Prescriptions to fill" — one page of the approved prescriptions no live sale has filled yet,
+ * the latest first (`GET /app/patient-prescriptions?status=approved&is_filled=false`), each with
+ * its patient (MD29). `q` finds a prescription number or a patient's name or mobile; the first
+ * page's `total` counts every match, and `next` reads on.
  */
-export async function listPrescriptionsToFill(): Promise<PrescriptionToFill[]> {
+export async function listPrescriptionsToFill(
+  params: PrescriptionsToFillParams = {},
+): Promise<MedicalPage<PrescriptionToFill>> {
   const response = await api.get('/app/patient-prescriptions', {
     query: {
-      limit: TO_FILL_LIMIT,
+      limit: PAGE_SIZE,
       status: 'approved',
       is_filled: 'false',
       sort: 'prescription_date',
       order: 'desc',
+      q: searchOf(params.q),
+      after: params.after,
     },
   });
-  return z
-    .array(prescriptionToFillWire)
-    .parse(response.data ?? [])
-    .flatMap((row) => {
-      const prescription = toPrescriptionToFill(row);
-      return prescription ? [prescription] : [];
-    });
+  return {
+    rows: z
+      .array(prescriptionToFillWire)
+      .parse(response.data ?? [])
+      .flatMap((row) => {
+        const prescription = toPrescriptionToFill(row);
+        return prescription ? [prescription] : [];
+      }),
+    ...pageOf(response.meta?.pagination),
+  };
 }
 
 // ── Purchase orders ──
@@ -518,7 +542,8 @@ function fetchAllSupplierOrders(supplierId: string): Promise<PurchaseOrderRow[]>
 
 /**
  * A supplier's Account (`medical.md:200`): every live order — its stage, total and what is still
- * owed on it — and every credit it gave for returned stock ("Credit · 026-312"), latest first.
+ * owed on it — and every credit it gave for returned stock ("Credit · 026-312"), with its state
+ * (Open or Adjusted) and what is left of it to set against orders, latest first.
  */
 export async function fetchSupplierAccount(id: string): Promise<SupplierAccountRow[]> {
   const [orders, credits] = await Promise.all([
@@ -533,6 +558,14 @@ export async function fetchSupplierAccount(id: string): Promise<SupplierAccountR
       // The clinic's day of the instant — its UTC date is the day before until 05:30 IST.
       date: appToday(new Date(credit.createdAt)),
       amount: credit.amount,
+      status: credit.status,
+      // In paise, so a part-used ₹100.10 credit never reads ₹50.050000000000004 left.
+      left:
+        credit.status === 'adjusted'
+          ? 0
+          : rupeesOfPaise(
+              Math.max(0, paiseOfRupees(credit.amount) - paiseOfRupees(credit.applied)),
+            ),
     })),
     ...orders.map((order) => ({
       kind: 'order' as const,

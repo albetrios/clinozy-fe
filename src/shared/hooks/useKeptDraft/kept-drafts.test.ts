@@ -1,10 +1,20 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/shared/auth/token.ts', () => ({ getAccessToken: () => 'a-token' }));
 
 import { hasUnfinishedWork } from '@/lib/unfinished-work.ts';
+import { guardUnsentWork } from '@/shared/tenancy/guard-unsent-work.ts';
 
 import { clearDrafts, giveBackDraft, readDraft, writeDraft } from './kept-drafts.ts';
 
 afterEach(() => clearDrafts());
+
+/** Whether reloading or closing the tab would ask first. */
+function asksBeforeLeaving(): boolean {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
 
 describe('composer drafts', () => {
   it('keeps each thread’s unsent text apart', () => {
@@ -44,5 +54,28 @@ describe('composer drafts', () => {
     writeDraft('lead:a', 'Hi');
     clearDrafts();
     expect(readDraft('lead:a')).toBe('');
+  });
+
+  it('asks before a reload or close while a box holds kept words, as they live in memory only (bug 102)', () => {
+    expect(asksBeforeLeaving()).toBe(false);
+    giveBackDraft('note:a', 'Hair fall 2 months');
+    expect(asksBeforeLeaving()).toBe(true);
+    writeDraft('note:b', 'PRP');
+    writeDraft('note:a', '');
+    expect(asksBeforeLeaving()).toBe(true);
+    writeDraft('note:b', '   ');
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  it('keeps asking after a write on its way settles while a box still holds words (bug 102)', async () => {
+    const sending = Promise.withResolvers<void>();
+    guardUnsentWork(sending.promise);
+    writeDraft('note:a', 'typed during the save');
+    sending.resolve();
+    await sending.promise;
+    await Promise.resolve();
+    expect(asksBeforeLeaving()).toBe(true);
+    writeDraft('note:a', '');
+    expect(asksBeforeLeaving()).toBe(false);
   });
 });

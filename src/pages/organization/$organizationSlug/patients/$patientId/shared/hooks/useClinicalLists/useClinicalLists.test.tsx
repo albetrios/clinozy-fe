@@ -188,7 +188,7 @@ describe('useClinicalLists (GET / POST / DELETE …/clinical-notes)', () => {
   it('adds a smart note’s chips — one note each, a chip a list holds (any case) skipped', async () => {
     const { result } = renderLists();
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    let refused: Promise<number> = Promise.resolve(-1);
+    let refused: Promise<readonly unknown[]> = Promise.resolve([{}]);
     act(() => {
       refused = result.current.addAll([
         { field: 'complaints', text: 'Hair fall' },
@@ -212,7 +212,7 @@ describe('useClinicalLists (GET / POST / DELETE …/clinical-notes)', () => {
         ['PRP', false, true],
       ]),
     );
-    expect(await refused).toBe(0);
+    expect(await refused).toEqual([]);
   });
 
   it('asks before the tab closes while a chip is saving', async () => {
@@ -228,29 +228,91 @@ describe('useClinicalLists (GET / POST / DELETE …/clinical-notes)', () => {
     clearAccessToken();
   });
 
-  it('gives a refused chip’s words back to the box they came from (bug 74)', async () => {
+  it('resolves a smart note’s add with the refused entries, giving nothing back itself (bug 102)', async () => {
     const { result } = renderLists();
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    vi.mocked(createClinicalNote).mockRejectedValue(new Error('refused'));
-    giveBackDraft(smartNoteDraftKey(TEST_PATIENT_ID), 'follow up');
-    await act(async () => {
-      expect(
-        await result.current.addAll([
-          { field: 'complaints', text: 'Hair fall' },
-          { field: 'treatmentSuggestions', text: 'PRP' },
-        ]),
-      ).toBe(2);
+    vi.mocked(createClinicalNote).mockImplementation(async ({ kind, text }) => {
+      if (text === 'PRP') throw new Error('offline');
+      server.next += 1;
+      const created = note(`pcn_new${server.next}`, kind, text);
+      server.notes.push(created);
+      return created;
     });
-    // Before what was typed since, so neither is lost.
-    const given = readDraft(smartNoteDraftKey(TEST_PATIENT_ID));
-    expect(given).toContain('Hair fall');
-    expect(given).toContain('PRP');
-    expect(given.endsWith('follow up')).toBe(true);
+    giveBackDraft(smartNoteDraftKey(TEST_PATIENT_ID), 'follow up');
+    const hairFall = {
+      field: 'complaints',
+      text: 'Hair fall',
+      source: 'hair fall 2 months',
+    } as const;
+    const prp = {
+      field: 'treatmentSuggestions',
+      text: 'PRP',
+      source: 'suggest PRP',
+    } as const;
+    await act(async () => {
+      expect(await result.current.addAll([hairFall, prp])).toEqual([prp]);
+    });
+    // The smart note gives back what was typed itself — the box holds only what it held.
+    expect(readDraft(smartNoteDraftKey(TEST_PATIENT_ID))).toBe('follow up');
+  });
 
-    act(() => result.current.add('complaints', 'Acne'));
+  it('gives a refused chip’s words back to its own box, in each of the four lists, claiming nothing (bug 74, 102)', async () => {
+    const { result } = renderLists();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    vi.mocked(createClinicalNote).mockRejectedValue(new Error('offline'));
+    const fields = [
+      'complaints',
+      'diagnosis',
+      'treatmentSuggestions',
+      'futureSuggestions',
+    ] as const;
+    for (const field of fields) {
+      giveBackDraft(clinicalDraftKey(TEST_PATIENT_ID, field), 'typed since');
+      act(() => result.current.add(field, `Refused ${field}`));
+      // Shown at once as saving — not as saved.
+      expect(result.current.items(field).at(-1)).toMatchObject({
+        text: `Refused ${field}`,
+        pending: true,
+      });
+    }
+    for (const field of fields) {
+      await waitFor(() =>
+        expect(readDraft(clinicalDraftKey(TEST_PATIENT_ID, field))).toBe(
+          `Refused ${field}; typed since`,
+        ),
+      );
+      expect(result.current.items(field).some((chip) => chip.pending)).toBe(false);
+    }
+    expect(notify.success).not.toHaveBeenCalled();
+  });
+
+  it('posts a chip once when it is added twice before the lists re-render (bug 102)', async () => {
+    const { result } = renderLists();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    let refusedTwice: Promise<readonly unknown[]> = Promise.resolve([]);
+    act(() => {
+      result.current.add('complaints', 'Acne');
+      result.current.add('complaints', 'acne');
+      void result.current.addAll([{ field: 'complaints', text: 'ACNE' }]);
+      void result.current.addAll([{ field: 'diagnosis', text: 'Melasma' }]);
+      refusedTwice = result.current.addAll([{ field: 'diagnosis', text: 'Melasma' }]);
+    });
+    await waitFor(() => expect(createClinicalNote).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      expect(await refusedTwice).toEqual([]);
+    });
     await waitFor(() =>
-      expect(readDraft(clinicalDraftKey(TEST_PATIENT_ID, 'complaints'))).toBe('Acne'),
+      expect(result.current.items('diagnosis').map((chip) => chip.pending)).toEqual([
+        false,
+      ]),
     );
+    expect(createClinicalNote).toHaveBeenCalledTimes(2);
+    // Once the first has landed, a new add of the same words is a repeat the card skips itself.
+    expect(chipsOf(result.current, 'complaints').map(([text]) => text)).toEqual([
+      'Tanning on face',
+      'Uneven skin tone',
+      'Acne',
+    ]);
   });
 
   it('adds nothing when every chip is already there', async () => {
