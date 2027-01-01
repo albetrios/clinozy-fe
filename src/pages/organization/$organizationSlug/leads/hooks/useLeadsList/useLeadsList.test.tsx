@@ -20,7 +20,8 @@ import {
   seededLeadsWorld,
 } from '../../__tests__/integration/leads-test-data.ts';
 import { renderLeadsRoutes } from '../../__tests__/integration/leads-test-router.tsx';
-import { type LeadsListState, useLeadsList } from './useLeadsList.ts';
+import { validateLeadsSearch } from '../../leads.search.ts';
+import { LEADS_FILTER_KEYS, type LeadsListState, useLeadsList } from './useLeadsList.ts';
 
 const world = vi.hoisted(() => ({}) as LeadsWorld);
 /** The membership read, held open until a test lets it answer. */
@@ -209,5 +210,39 @@ describe('useLeadsList', () => {
       expect(router.state.location.search).toEqual({ view: 'all', sort: 'name:asc' }),
     );
     expect(state().filtered).toBe(false);
+  });
+
+  it('counts Age alone as a filter, and Clear filters empties it — the view and sort stay (bug 120)', async () => {
+    const { router } = renderLeadsRoutes(
+      `${LEADS}?view=all&age=senior&sort=name:asc`,
+      Probe,
+    );
+    await waitFor(() => expect(state().search.age).toBe('senior'));
+    expect(state().filtered).toBe(true);
+    act(() => state().clearFilters());
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ view: 'all', sort: 'name:asc' }),
+    );
+    expect(state().filtered).toBe(false);
+  });
+
+  it('tells a clinic with no leads apart from a filter that matches none', async () => {
+    world.leads = [];
+    renderLeadsRoutes(`${LEADS}?view=all`, Probe);
+    await waitFor(() => expect(listLeads).toHaveBeenCalled());
+    await waitFor(() => expect(state().loading).toBe(false));
+    expect(state().list.rows).toEqual([]);
+    expect(state().filtered).toBe(false);
+  });
+});
+
+describe('LEADS_FILTER_KEYS', () => {
+  it('is every key the search schema answers but the view and the sort (bug 120)', () => {
+    // Read from the schema itself, not from the list under test: a key the schema
+    // gains is a filter unless it is the tab or the sort.
+    const schemaKeys = Object.keys(validateLeadsSearch({}));
+    expect(schemaKeys).toContain('age');
+    const expected = schemaKeys.filter((key) => key !== 'view' && key !== 'sort').sort();
+    expect([...LEADS_FILTER_KEYS].sort()).toEqual(expected);
   });
 });
