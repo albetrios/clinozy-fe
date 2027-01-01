@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { isolateValues } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
@@ -102,12 +103,15 @@ export function TeamStatusCell({ member }: { member: TeamMember }) {
           >
             {status === 'expired'
               ? t(USERS_KEYS.status.expired)
-              : t(USERS_KEYS.status.expires, {
-                  date: formatDate(invitation.expiresAt, {
-                    day: 'numeric',
-                    month: 'short',
+              : t(
+                  USERS_KEYS.status.expires,
+                  isolateValues({
+                    date: formatDate(invitation.expiresAt, {
+                      day: 'numeric',
+                      month: 'short',
+                    }),
                   }),
-                })}
+                )}
           </span>
         ) : null}
       </span>

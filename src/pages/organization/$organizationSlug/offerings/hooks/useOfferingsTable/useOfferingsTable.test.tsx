@@ -35,6 +35,30 @@ function foldColumns(table: ReturnType<typeof useTable>) {
   ];
 }
 
+/** A one-package table: its description decides what the sessions fold says. */
+const packageTable = (description: string | null) => {
+  const rows = offeringRows(
+    [
+      offeringRecord({
+        category: 'package',
+        sessions: 6,
+        validityDays: 180,
+        description,
+      }),
+    ],
+    [],
+    { branchId: null, openBranchIds: [] },
+  );
+  return renderHook(() =>
+    useOfferingsTable({
+      rows,
+      sort: undefined,
+      onSortChange: vi.fn(),
+      catalogue: { branches: [] },
+    }),
+  ).result.current;
+};
+
 describe('useOfferingsTable (KICKOFF §6.11 Offerings tab)', () => {
   it('declares the columns in order, Updated hidden by default', () => {
     const { result } = renderHook(() => useTable());
@@ -112,27 +136,25 @@ describe('useOfferingsTable (KICKOFF §6.11 Offerings tab)', () => {
   });
 
   // A folded cell keeps its second line (bug 136); the file keeps the one value.
-  it('folds a discount beside the price; the sessions fold their count alone (validity is the primary cell’s line)', () => {
-    const rows = offeringRows(
-      [offeringRecord({ category: 'package', sessions: 6, validityDays: 180 })],
-      [],
-      { branchId: null, openBranchIds: [] },
-    );
-    const { result } = renderHook(() =>
-      useOfferingsTable({
-        rows,
-        sort: undefined,
-        onSortChange: vi.fn(),
-        catalogue: { branches: [] },
-      }),
-    );
-    const meta = (id: string) => result.current.getColumn(id)?.columnDef.meta;
-    const [peel] = result.current.getRowModel().rows;
-    const price = meta('price')?.foldValue?.(peel?.original);
-    expect(price).toMatch(/ · .*2,000/);
+  it('folds a discount beside the price and the validity beside the sessions, said once', () => {
+    const described = packageTable('Six sittings for the full face');
+    const meta = (id: string) => described.getColumn(id)?.columnDef.meta;
+    const [peel] = described.getRowModel().rows;
+    expect(meta('price')?.foldValue?.(peel?.original)).toMatch(/ · .*2,000/);
     expect(meta('price')?.exportValue?.(peel?.original)).not.toContain(' · ');
-    expect(meta('sessions')?.foldValue?.(peel?.original)).toMatch(/6/);
-    expect(meta('sessions')?.foldValue?.(peel?.original)).not.toContain('180');
+    // A description fills the primary cell's second line: the validity folds with the sessions.
+    expect(meta('sessions')?.foldValue?.(peel?.original)).toMatch(/^6 sessions · .*180/);
+    expect(meta('sessions')?.exportValue?.(peel?.original)).toMatch(/^6 sessions$/);
+  });
+
+  it('folds the sessions alone when the primary cell already names the validity', () => {
+    // Without a description the second line says it already: the fold keeps the count alone.
+    const bare = packageTable(null);
+    const [plain] = bare.getRowModel().rows;
+    const folded = bare
+      .getColumn('sessions')
+      ?.columnDef.meta?.foldValue?.(plain?.original);
+    expect(folded).toMatch(/^6 sessions$/);
   });
 
   it('writes the sort to the URL through the header cycle', () => {

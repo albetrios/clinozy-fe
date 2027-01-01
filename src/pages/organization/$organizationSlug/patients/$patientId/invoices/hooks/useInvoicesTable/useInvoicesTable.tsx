@@ -1,6 +1,7 @@
 import { type ColumnDef, useTable } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 
+import { isolateValues } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
@@ -140,7 +141,7 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
               )}
             >
               {due > 0
-                ? t(keys.invoices.due, { amount: formatRupees(due) })
+                ? t(keys.invoices.due, isolateValues({ amount: formatRupees(due) }))
                 : t(keys.invoices.nothingDue)}
             </span>
           </span>
@@ -155,7 +156,7 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
         foldValue: ({ paid, due }) =>
           `${formatRupees(paid)} · ${
             due > 0
-              ? t(keys.invoices.due, { amount: formatRupees(due) })
+              ? t(keys.invoices.due, isolateValues({ amount: formatRupees(due) }))
               : t(keys.invoices.nothingDue)
           }`,
       },

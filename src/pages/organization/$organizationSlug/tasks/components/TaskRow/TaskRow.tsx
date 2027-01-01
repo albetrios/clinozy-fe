@@ -246,7 +246,10 @@ function ContactCell({
         patient={patient}
       />
       <span className="flex min-w-0 flex-col leading-[1.3]">
-        <span dir="auto" className="text-body truncate leading-[1.3] font-medium">
+        <span
+          dir="auto"
+          className="text-body truncate [text-align:match-parent] leading-[1.3] font-medium"
+        >
           {person.name}
         </span>
         {chip}
@@ -288,7 +291,7 @@ function TaskCell({ row, handled }: { row: TaskRowRecord; handled: boolean }) {
       {row.why ? (
         <span
           dir="auto"
-          className="text-muted-foreground-strong truncate text-xs leading-[1.3]"
+          className="text-muted-foreground-strong truncate [text-align:match-parent] text-xs leading-[1.3]"
         >
           {row.why}
         </span>
@@ -300,7 +303,7 @@ function TaskCell({ row, handled }: { row: TaskRowRecord; handled: boolean }) {
       ) : null}
       {result ? (
         <span className="text-success-strong truncate text-xs leading-[1.3]">
-          {t(TASKS_KEYS.row.result, { result })}
+          {t(TASKS_KEYS.row.result, isolateValues({ result }))}
         </span>
       ) : null}
     </>

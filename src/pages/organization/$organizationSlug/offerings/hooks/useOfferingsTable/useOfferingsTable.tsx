@@ -178,9 +178,21 @@ function useOfferingColumns(
       cell: ({ row }) => <OfferingSessionsCell row={row.original} />,
       meta: {
         track: '130px',
-        // The validity is already the primary cell's second line (OfferingCells), so the
-        // folded value keeps the count alone.
+        // Folded, the value keeps how long the sessions stay valid — unless the primary
+        // cell's second line already says it (no description: `text.sub`), so it is never
+        // said twice; the file keeps the count.
         foldValue: (original) => {
+          const offering = rowOf(original);
+          const sessions = text.sessions(
+            offering.sessions,
+            offering.priced.extraSessions,
+          );
+          if (!offering.description) return sessions;
+          return [sessions, text.validFor(offering.validityDays)]
+            .filter(Boolean)
+            .join(' · ');
+        },
+        exportValue: (original) => {
           const offering = rowOf(original);
           return text.sessions(offering.sessions, offering.priced.extraSessions);
         },

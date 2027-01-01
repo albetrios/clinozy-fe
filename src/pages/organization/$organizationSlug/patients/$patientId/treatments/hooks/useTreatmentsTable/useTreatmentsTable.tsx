@@ -154,8 +154,9 @@ function useTreatmentsColumns(): ColumnDef<DataTableFeatures, TreatmentRecord>[]
       cell: ({ row }) => (
         <span className="flex min-w-0 flex-col">
           <span
+            dir="auto"
             className={cn(
-              'text-body truncate font-medium',
+              'text-body truncate [text-align:match-parent] font-medium',
               // A reversed session stays in the file, struck through.
               row.original.status === 'reversed' && 'text-muted-foreground line-through',
             )}

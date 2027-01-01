@@ -147,7 +147,9 @@ describe('TaskRow (tasks.md:24–38)', () => {
       { due: 'Done · Now', handled: true },
     );
     expect(screen.queryByText(`${PRODUCT_NAME} can do this`)).toBeNull();
-    expect(screen.getByText('✓ Booked a visit')).toHaveClass('text-success-strong');
+    expect(screen.getByText(`✓ ${fsi('Booked a visit')}`)).toHaveClass(
+      'text-success-strong',
+    );
     expect(screen.getByTestId('tasks-row')).toHaveClass('border-s-border');
     expect(screen.getByText('Done · Now').closest('[role="cell"]')).toHaveClass(
       'text-muted-foreground',
