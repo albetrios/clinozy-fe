@@ -344,8 +344,13 @@ export function AppMain({ flush = false }: { flush?: boolean } = {}) {
 
   useEffect(() => {
     bindScrollResetToSession();
-    const el = mainRef.current;
-    if (!el) return;
+    const main = mainRef.current;
+    if (!main) return;
+    // A flush room scrolls inside its frame, which ends above the tab bar (see below); every
+    // other page scrolls `<main>` itself. The offset is carried for whichever one scrolls.
+    const el =
+      (main.dataset.flush ? (main.firstElementChild as HTMLElement | null) : null) ??
+      main;
     const target = lastMainScrollTop;
     let restoring = target > 0;
     let written: number | null = null;
@@ -372,15 +377,19 @@ export function AppMain({ flush = false }: { flush?: boolean } = {}) {
 
     // Save continuously rather than on unmount: during a remount React can
     // mount the replacement before the outgoing instance's cleanup runs, and a
-    // value written then arrives one commit too late to be read.
-    const onScroll = () => {
+    // value written then arrives one commit too late to be read. Heard in the
+    // capture phase on `<main>` (a scroll does not bubble), from `<main>` or the
+    // room frame — whichever scrolls — never from a scroller inside the page.
+    const onScroll = (event: Event) => {
+      const source = event.target;
+      if (source !== main && source !== main.firstElementChild) return;
       if (restoring || frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        lastMainScrollTop = el.scrollTop;
+        lastMainScrollTop = (source as HTMLElement).scrollTop;
       });
     };
-    el.addEventListener('scroll', onScroll, { passive: true });
+    main.addEventListener('scroll', onScroll, { capture: true, passive: true });
 
     apply();
     if (restoring && typeof ResizeObserver !== 'undefined') {
@@ -390,7 +399,7 @@ export function AppMain({ flush = false }: { flush?: boolean } = {}) {
     }
 
     return () => {
-      el.removeEventListener('scroll', onScroll);
+      main.removeEventListener('scroll', onScroll, { capture: true });
       if (frame) cancelAnimationFrame(frame);
       observer?.disconnect();
     };
@@ -413,17 +422,23 @@ export function AppMain({ flush = false }: { flush?: boolean } = {}) {
       data-layout-width={layoutWidth}
       data-flush={flush || undefined}
     >
-      {/* A flush room fills `<main>` exactly, so the page's 6px rise would push
-          it past the bottom and flash `<main>`'s scrollbar for the length of
-          the motion. While the rise plays (`data-replaying`, set by
-          `useReplayedAnimation`) the frame clips its vertical overflow — `clip`,
-          not `hidden`: no new scroll container, sticky headers keep sticking —
-          and lets go the moment it settles, so a room taller than a short
-          screen still scrolls. */}
+      {/* A flush room fills `<main>`'s content box exactly — which stops above
+          the phone's tab bar, `<main>`'s bottom padding — and scrolls there
+          itself: a room taller than the screen (Today on a phone, which has no
+          scroller of its own) would otherwise run out of the frame, past the
+          padding, under the tab bar, where its last controls could not be
+          reached (the padding only follows the frame, not what overflows it).
+          A room with its own scroller never overflows the frame, so nothing
+          changes for it. The page's 6px rise would push the room past the
+          bottom and flash the frame's scrollbar for the length of the motion:
+          while the rise plays (`data-replaying`, set by `useReplayedAnimation`)
+          the frame clips its vertical overflow instead, and scrolls again the
+          moment it settles. */}
       <div
         className={cn(
           layoutMainClassName(layoutWidth),
-          flush && 'flex min-h-0 flex-1 flex-col has-[>[data-replaying]]:overflow-y-clip',
+          flush &&
+            'flex min-h-0 flex-1 flex-col overflow-y-auto has-[>[data-replaying]]:overflow-y-clip',
         )}
       >
         <SectionErrorBoundary

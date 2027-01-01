@@ -224,17 +224,22 @@ function QueueCard({
           {dueLabel(row, now)}
         </span>
       </div>
-      <p className={cn('text-body leading-[normal] font-medium', ink.title)}>
+      {/* Typed words (title, why, owner) break inside the card rather than run past it. */}
+      <p
+        className={cn('text-body leading-[normal] font-medium wrap-anywhere', ink.title)}
+      >
         {row.title}
       </p>
-      {row.why ? <p className={cn('text-xs leading-[1.4]', ink.why)}>{row.why}</p> : null}
+      {row.why ? (
+        <p className={cn('text-xs leading-[1.4] wrap-anywhere', ink.why)}>{row.why}</p>
+      ) : null}
       {row.isWhyHidden ? (
         <p className={cn('text-xs leading-[1.4] italic', ink.meta)}>
           {tTasks(APP_KEYS.hiddenForRole, { ns: APP_NS })}
         </p>
       ) : null}
       {owner ? (
-        <p className={cn('text-caption leading-[normal]', ink.meta)}>
+        <p className={cn('text-caption leading-[normal] wrap-anywhere', ink.meta)}>
           {t(TODAY_KEYS.queue.owner, { name: owner })}
         </p>
       ) : null}

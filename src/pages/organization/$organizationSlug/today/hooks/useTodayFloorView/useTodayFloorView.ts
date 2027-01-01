@@ -15,10 +15,46 @@ import {
 /** Both reads share one toast: a floor that fails over its last copy says so once. */
 const LIST_ID = 'today-floor';
 
+/**
+ * One read as `useListLoadError` takes it: an error counts only when the member `reads` it, and
+ * rows show only while they may (`shows`, default `reads`) — a View-as preview keeps the member's
+ * own cached floor, which the previewed role must not see.
+ */
+function readInput<Row>(
+  reads: boolean,
+  query: {
+    isError: boolean;
+    error: unknown;
+    errorUpdateCount: number;
+    data: readonly Row[] | undefined;
+    isFetching: boolean;
+  },
+  {
+    isPending,
+    refetch,
+    shows = reads,
+  }: { isPending: boolean; refetch: () => void; shows?: boolean },
+) {
+  return {
+    isError: reads && query.isError,
+    error: query.error,
+    errorUpdateCount: reads ? query.errorUpdateCount : 0,
+    refetch,
+    rows: shows ? query.data : undefined,
+    isPending,
+    isFetching: query.isFetching,
+  };
+}
+
 /** What the room shows of the floor. */
 export interface TodayFloorView {
   lanes: TodayLanes;
-  /** The pulse's counts; null while the day's bookings could not be read. */
+  /**
+   * Whether the member may read the floor (`appointment:read`; true until their codes are known).
+   * Without it the pulse counts nothing — an unread floor left out, never shown at 0 (D163).
+   */
+  readsFloor: boolean;
+  /** The pulse's counts; null while the day's bookings could not be read, or may not be. */
   pulse: ReturnType<typeof todayPulse> | null;
   /** The reads that failed with nothing to show: their lanes say why, and claim no count. */
   failures: TodayFloorFailures;
@@ -39,11 +75,17 @@ export function useTodayFloorView(): TodayFloorView {
   const { branchIds, isPending: branchesPending } = useBranchFilter();
   const access = useAppAccess();
   // Each lane is read only with its code: the floor `appointment:read`, the enquiries `lead:read`.
-  const readsFloor = access.isResolved && access.can('appointments', 'view');
+  // Until the codes are known the floor is asked for (the usual first paint); once they are, a
+  // member without the code never asks — an answer they may not have would read as an empty clinic.
+  const mayReadFloor = !access.isResolved || access.can('appointments', 'view');
+  const readsFloor = access.isResolved && mayReadFloor;
   const readsEnquiries = access.can('leads', 'view');
   const params = { branchIds };
   const options = { enabled: !branchesPending, notifyOnError: false };
-  const floor = useTodayFloor(params, options);
+  const floor = useTodayFloor(params, {
+    ...options,
+    enabled: options.enabled && mayReadFloor,
+  });
   const enquiries = useTodayEnquiries(params, {
     ...options,
     enabled: options.enabled && readsEnquiries,
@@ -57,27 +99,15 @@ export function useTodayFloorView(): TodayFloorView {
     void refetchEnquiries();
   }, [refetchFloor, refetchEnquiries]);
   const bookings = useListLoadError(
-    {
-      isError: readsFloor && floor.isError,
-      error: floor.error,
-      errorUpdateCount: readsFloor ? floor.errorUpdateCount : 0,
-      refetch: retry,
-      rows: floor.data,
+    readInput(readsFloor, floor, {
       isPending: floorPending,
-      isFetching: floor.isFetching,
-    },
+      refetch: retry,
+      shows: mayReadFloor,
+    }),
     LIST_ID,
   );
   const asked = useListLoadError(
-    {
-      isError: readsEnquiries && enquiries.isError,
-      error: enquiries.error,
-      errorUpdateCount: readsEnquiries ? enquiries.errorUpdateCount : 0,
-      refetch: retry,
-      rows: enquiries.data,
-      isPending: enquiriesPending,
-      isFetching: enquiries.isFetching,
-    },
+    readInput(readsEnquiries, enquiries, { isPending: enquiriesPending, refetch: retry }),
     LIST_ID,
   );
   const lanes = useMemo(
@@ -86,7 +116,8 @@ export function useTodayFloorView(): TodayFloorView {
   );
   return {
     lanes,
-    pulse: bookings.failure ? null : todayPulse(lanes),
+    readsFloor: mayReadFloor,
+    pulse: bookings.failure || !mayReadFloor ? null : todayPulse(lanes),
     failures: { floor: bookings.failure, enquiries: asked.failure },
     loading: (floorPending && !bookings.failure) || (enquiriesPending && !asked.failure),
   };

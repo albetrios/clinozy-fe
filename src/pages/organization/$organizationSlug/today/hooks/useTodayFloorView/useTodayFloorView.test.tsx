@@ -20,10 +20,13 @@ vi.mock('@/shared/api/app/today-api.ts', async (importOriginal) => ({
   fetchTodayEnquiries: vi.fn(),
 }));
 /** Whether the member sees Leads — the Enquiries lane's read. */
-const access = vi.hoisted(() => ({ leads: true }));
+const access = vi.hoisted(() => ({ leads: true, appointments: true }));
 vi.mock('@/shared/hooks/useAppAccess/index.ts', () => ({
   useAppAccess: () => ({
-    can: (section: string) => section !== 'leads' || access.leads,
+    can: (section: string) =>
+      section === 'leads'
+        ? access.leads
+        : section !== 'appointments' || access.appointments,
     canCode: () => false,
     isResolved: true,
   }),
@@ -38,6 +41,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   access.leads = true;
+  access.appointments = true;
   const { rows, enquiries } = seededFloor();
   vi.mocked(fetchTodayFloor).mockResolvedValue(rows);
   vi.mocked(fetchTodayEnquiries).mockResolvedValue(enquiries);
@@ -52,6 +56,7 @@ describe('useTodayFloorView (KICKOFF §6.2 Route and data, States)', () => {
     expect(result.current.loading).toBe(true);
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.pulse).toEqual({ inClinic: 7, waiting: 3, arriving: 2 });
+    expect(result.current.readsFloor).toBe(true);
     expect(result.current.lanes.enquiries.map((card) => card.name)).toEqual([
       'Ishaan Verma',
       'Anaya Desai',
@@ -81,6 +86,19 @@ describe('useTodayFloorView (KICKOFF §6.2 Route and data, States)', () => {
     act(() => result.current.failures.floor?.onRetry?.());
     await waitFor(() => expect(result.current.pulse?.waiting).toBe(3));
     expect(result.current.failures.floor).toBeNull();
+  });
+
+  it('never reads the floor, nor counts it, for a member without appointment:read (D163)', async () => {
+    access.appointments = false;
+    const { result } = renderHook(() => useTodayFloorView(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(fetchTodayFloor).not.toHaveBeenCalled();
+    expect(result.current.readsFloor).toBe(false);
+    expect(result.current.pulse).toBeNull();
+    expect(result.current.failures.floor).toBeNull();
+    // Marketing keeps the Enquiries lane.
+    expect(result.current.lanes.enquiries.length).toBeGreaterThan(0);
+    expect(result.current.lanes.waiting).toHaveLength(0);
   });
 
   it('answers why the enquiries could not be read, the floor kept', async () => {

@@ -17,6 +17,11 @@ export interface TodayGreetingProps {
   now: Date;
   /** The pulse's counts (`todayPulse`); null while the floor could not be read — "—", never 0. */
   counts: { inClinic: number; waiting: number; arriving: number } | null;
+  /**
+   * Whether the member may read the floor (`appointment:read`). Without it the pulse is the day and
+   * the time alone: a count they cannot see is left out, never shown at 0 (D163). Default true.
+   */
+  readsFloor?: boolean;
   /** "New booking" — absent without Leads Create (§3.7). */
   onNewBooking?: () => void;
   /** "Walk-in" — the command menu; absent without Appointments Create (F4, D163). */
@@ -32,6 +37,7 @@ const BUTTON =
  * <first name>" on the clinic-local clock — the screen's title, so it is the
  * page's h1 — the pulse ("6 in clinic · 2 waiting · 3 arriving · Sat 3 Oct,
  * 10:42", the clinic's day and time in the viewer's format and hour cycle),
+ * — only the day and time for a member who cannot read the floor —
  * then "New booking" and "Walk-in" pushed to the inline end. One baseline row
  * that wraps: three lines on a phone.
  */
@@ -39,6 +45,7 @@ export function TodayGreeting({
   firstName,
   now,
   counts,
+  readsFloor = true,
   onNewBooking,
   onWalkIn,
 }: TodayGreetingProps) {
@@ -61,7 +68,8 @@ export function TodayGreeting({
     <div className="flex flex-none flex-wrap items-baseline gap-3.5">
       <h1
         data-testid={TODAY_TEST_IDS.greeting}
-        className="font-heading text-greeting font-semibold"
+        // A long first name breaks inside the row rather than run off a phone.
+        className="font-heading text-greeting min-w-0 font-semibold wrap-anywhere"
       >
         {t(TODAY_KEYS.greeting[part], { name })}
       </h1>
@@ -69,13 +77,15 @@ export function TodayGreeting({
         data-testid={TODAY_TEST_IDS.pulse}
         className="text-body text-muted-foreground-strong leading-[normal] tabular-nums"
       >
-        {t(TODAY_KEYS.pulse, {
-          inClinic: countText(counts?.inClinic),
-          waiting: countText(counts?.waiting),
-          arriving: countText(counts?.arriving),
-          day,
-          time: clock.wallTime(today, time),
-        })}
+        {readsFloor
+          ? t(TODAY_KEYS.pulse, {
+              inClinic: countText(counts?.inClinic),
+              waiting: countText(counts?.waiting),
+              arriving: countText(counts?.arriving),
+              day,
+              time: clock.wallTime(today, time),
+            })
+          : t(TODAY_KEYS.pulseDay, { day, time: clock.wallTime(today, time) })}
       </p>
       <span aria-hidden="true" className="flex-1" />
       {onNewBooking ? (

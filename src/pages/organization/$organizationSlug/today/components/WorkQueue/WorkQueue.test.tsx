@@ -160,6 +160,15 @@ describe('WorkQueue (KICKOFF §6.2 Work queue aside; one task model, Q-T3)', () 
     );
   });
 
+  it('breaks a long typed word inside the card — title, why and owner (bug 119)', async () => {
+    const word = 'Venkatanarasimharajuvaripeta';
+    renderQueue({ entries: [open({ title: `Call ${word}`, why: `${word} asked` })] });
+    const card = await screen.findByTestId('today-queue-card');
+    expect(within(card).getByText(`Call ${word}`)).toHaveClass('wrap-anywhere');
+    expect(within(card).getByText(`${word} asked`)).toHaveClass('wrap-anywhere');
+    expect(within(card).getByText('Owner: Riya (you)')).toHaveClass('wrap-anywhere');
+  });
+
   it('records an outcome, and waits while one is on its way', async () => {
     const user = userEvent.setup();
     const onOutcome = vi.fn();

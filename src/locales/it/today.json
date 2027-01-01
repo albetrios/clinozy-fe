@@ -9,6 +9,7 @@
     "nobody": "a tutti"
   },
   "pulse": "{{inClinic}} in clinica · {{waiting}} in attesa · {{arriving}} in arrivo · {{day}}, {{time}}",
+  "pulseDay": "{{day}}, {{time}}",
   "newBooking": "Nuova prenotazione",
   "walkIn": "Senza appuntamento",
   "loading": "Caricamento della giornata",
