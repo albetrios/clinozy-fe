@@ -58,7 +58,12 @@ interface OptimisticInfiniteConfig<TVars, TRow> {
 interface OptimisticQueriesConfig<TVars> {
   /** Prefix key matching every cached query to patch. */
   queryKey: QueryKey;
-  /** The next value of one cached query (never called for a query with no data yet). */
+  /**
+   * The next value of one cached query (never called for a query with no data yet). Must be
+   * idempotent — applying it twice with the same vars gives what applying it once did ("set the
+   * member on", not "toggle"): with `undo` and `serialize`, a refusal re-applies the line's last
+   * confirmed press to data that may already show it.
+   */
   update: (data: unknown, vars: TVars) => unknown;
   /**
    * Take back only this write's own change from a cached value, instead of putting the whole
@@ -67,7 +72,8 @@ interface OptimisticQueriesConfig<TVars> {
    * again while another write of the hook is still on its way (that one's answer reads it). With
    * `serialize`, a refusal puts back what the server last confirmed for the press's line — the
    * last landed press (`update`), else the line as it was before its first press (`undo`) — not
-   * the opposite of the refused press.
+   * the opposite of the refused press. So `update` and `undo` must both be idempotent: either may
+   * be applied to data that already shows its result.
    */
   undo?: (data: unknown, vars: TVars) => unknown;
 }
@@ -236,20 +242,27 @@ class PressLines<TData> {
 
   /**
    * A write landed: what it does to the lists. A later press of its line is on its way — that
-   * one's answer reads them (`none`: a read now would flip the press on screen back for a moment).
-   * A press of another line is on its way — `mark` them old without reading: a read now would drop
-   * that press's chip until its own answer. Else `read`.
+   * one's answer reads them (`none`: a read now would flip the press on screen back for a moment),
+   * whether it lands or is refused. A press of another line is on its way — `mark` them old without
+   * reading: a read now would drop that press's chip until its own answer. Else `read`. Whenever
+   * the read is left to a later press, the last press to settle reads them, refused or not.
    */
   landed(vars: unknown): 'read' | 'mark' | 'none' {
     const press = this.pressOf(vars);
     if (!press) return 'read';
     this.confirmed.set(press.line, { vars: press.vars, landed: true });
-    if (this.isOvertaken(vars)) return 'none';
+    if (this.isOvertaken(vars)) {
+      this.deferredRead = true;
+      return 'none';
+    }
     this.deferredRead = this.othersOnTheirWay();
     return this.deferredRead ? 'mark' : 'read';
   }
 
-  /** A refused press settles last, after a landed one only marked the lists old: read them now. */
+  /**
+   * A refused press settles last, after a landed one left the lists unread (overtaken in its line)
+   * or only marked them old (another line on its way): read them now.
+   */
   readsWhenRefused(vars: unknown): boolean {
     if (!this.deferredRead || !this.pressOf(vars)) return false;
     if (this.isOvertaken(vars) || this.othersOnTheirWay()) return false;
@@ -396,6 +409,30 @@ function notifyRefusal({
   notify.error(words, {
     ...toastArgs(toastId)[0],
     ...(notice.action && { action: notice.action }),
+  });
+}
+
+/** A failed write's toast, when the hook shows it (`notifyOnError`). */
+function reportFailure({
+  options,
+  error,
+  reload,
+}: {
+  options: Pick<
+    AppMutationOptions<never, never>,
+    'notifyOnError' | 'refusalNotice' | 'toastId'
+  >;
+  error: unknown;
+  reload: (() => void) | null;
+}) {
+  // Step-up-required is a flow signal, not a user-facing failure — the
+  // caller opens the StepUpDialog and retries, so a toast would be noise.
+  if (options.notifyOnError === false || isStepUpRequiredError(error)) return;
+  notifyRefusal({
+    error,
+    reload,
+    notice: options.refusalNotice?.(error),
+    toastId: options.toastId,
   });
 }
 
@@ -609,7 +646,7 @@ export function useAppMutation<
   TRow = unknown,
 >(options: AppMutationOptions<TData, TVars, TCache, TRow>) {
   const queryClient = useQueryClient();
-  const { optimistic, optimisticInfinite, optimisticQueries, serialize } = options;
+  const { optimistic, optimisticInfinite, optimisticQueries } = options;
   /** In-flight requests on this hook instance, keyed by their variables. */
   const inFlightRef = useRef(new Map<string, Promise<TData>>());
   /**
@@ -622,10 +659,13 @@ export function useAppMutation<
   const failedRef = useRef<{ key: string; opening: boolean | string } | null>(null);
   /** `serialize`: the presses of each line, in order. */
   const linesRef = useRef(new PressLines<TData>());
-  /** The latest `serialize`, so an inline arrow keeps `mutate` the same across renders. */
-  const serializeRef = useRef(serialize);
+  /**
+   * The latest options (`serialize`, the toast's), so inline arrows keep `mutate` the same across
+   * renders.
+   */
+  const optionsRef = useRef(options);
   useLayoutEffect(() => {
-    serializeRef.current = serialize;
+    optionsRef.current = options;
   });
   /** Reads again what a stale refusal found behind the server — run when the form closes. */
   const behindRef = useRef<(() => void) | null>(null);
@@ -751,17 +791,7 @@ export function useAppMutation<
       if (apiErrorReason(error) === ORGANIZATION_READ_ONLY_REASON) {
         void queryClient.invalidateQueries({ queryKey: meContextQueryKey });
       }
-      const reload = catchUpAfter(error);
-      // Step-up-required is a flow signal, not a user-facing failure — the
-      // caller opens the StepUpDialog and retries, so a toast would be noise.
-      if (options.notifyOnError !== false && !isStepUpRequiredError(error)) {
-        notifyRefusal({
-          error,
-          reload,
-          notice: options.refusalNotice?.(error),
-          toastId: options.toastId,
-        });
-      }
+      reportFailure({ options, error, reload: catchUpAfter(error) });
     },
   });
 
@@ -832,7 +862,7 @@ export function useAppMutation<
       // wearing a different hat: a caller that clears a busy flag in
       // `onSettled` (a notification row, a confirm dialog) never hears back,
       // and the row it locked stays locked for the rest of the session.
-      const lineOf = serializeRef.current;
+      const lineOf = optionsRef.current.serialize;
       let line: string | undefined;
       try {
         line =
@@ -840,7 +870,13 @@ export function useAppMutation<
             ? lineOf(vars as TVars)
             : undefined;
       } catch (error) {
-        // `mutate` never throws: a failing `serialize` settles this call as a failure.
+        // `mutate` never throws: a failing `serialize` settles this call as a failure, reported
+        // as any failed write is — the toast (unless the screen shows it) and the console.
+        console.error(
+          '[useAppMutation] `serialize` threw; the write was not sent',
+          error,
+        );
+        reportFailure({ options: optionsRef.current, error, reload: null });
         return deliverTo(Promise.reject(error as Error));
       }
       if (line !== undefined) {

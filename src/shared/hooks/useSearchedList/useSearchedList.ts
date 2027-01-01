@@ -29,9 +29,10 @@ export function searchAnswerOf({
     isPlaceholderData: boolean;
     isError: boolean;
     /**
-     * The rows are a cached answer from before this list asked for the words (an earlier
-     * opening): asking again failed, so they are no answer — a person since deleted would be
-     * picked. An answer this list got keeps standing when a later read of it fails.
+     * The rows are a cached answer from before this list last asked for the words (an earlier
+     * opening, or an earlier ask of the same words): asking again failed, so they are no answer
+     * — a person since deleted would be picked. An answer to the current ask keeps standing when
+     * a later background read of it fails.
      */
     isKeptFromBefore?: boolean;
   };

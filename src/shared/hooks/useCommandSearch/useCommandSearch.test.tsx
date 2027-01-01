@@ -348,6 +348,32 @@ describe('useCommandSearch — an answer kept from before is not the answer (rev
     expect(second.result.current.data).toBeUndefined();
   });
 
+  it('an earlier answer to the same words, in the same opening, whose re-ask fails is no answer either', async () => {
+    const { result, rerender } = renderSearch('dha');
+    await waitFor(() => expect(result.current.answer).toBe('answered'));
+    expect(names(result.current.data)).toEqual(['Dharti Galani']);
+
+    rerender({ query: 'dhar', on: true, kind: 'everyone' });
+    await waitFor(() => expect(searchSpy).toHaveBeenCalledWith('dhar'));
+    await waitFor(() => expect(result.current.answer).toBe('answered'));
+
+    // Back to "dha": its answer is cached from earlier in this opening, and asking again fails.
+    let fail: () => void = () => undefined;
+    server.hold = () =>
+      new Promise<void>((_resolve, reject) => {
+        fail = () => reject(new Error('offline'));
+      });
+    rerender({ query: 'dha', on: true, kind: 'everyone' });
+    await waitFor(() => expect(searchSpy).toHaveBeenCalledTimes(3));
+    expect(result.current.answer).toBe('waiting');
+    await act(async () => fail());
+
+    await waitFor(() => expect(result.current.isSearching).toBe(false));
+    expect(result.current.answer).toBe('failed');
+    // ↵ picks from `data`: nothing to open.
+    expect(result.current.data).toBeUndefined();
+  });
+
   it('an answer that lands late never stands in for the query as typed', async () => {
     server.people = [person('Priya Agarwal', 8), person('Priyanka Rao', 9)];
     const release = holdAnswers();

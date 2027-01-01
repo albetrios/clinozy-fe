@@ -55,14 +55,34 @@ function answerFor(
 }
 
 /**
- * Asking again failed, and the answer on screen is still one read before this menu opened: it is
- * not the answer (`isFetchedAfterMount` counts a failure too, so the read's own time says it).
+ * Asking again failed, and the answer on screen is still the one the cache held when the words
+ * were last asked — from an earlier opening, or an earlier visit to the same words in this one: it
+ * is not the answer (`isFetchedAfterMount` counts a failure too, so the read's own time says it).
+ * An answer that landed since then is newer than `cachedWhenAsked`.
  */
 function isKeptAndFailed(
   search: { isError: boolean; data: unknown; dataUpdatedAt: number },
-  openedAt: number,
+  cachedWhenAsked: number,
 ): boolean {
-  return search.isError && search.data !== undefined && search.dataUpdatedAt < openedAt;
+  return (
+    search.isError && search.data !== undefined && search.dataUpdatedAt <= cachedWhenAsked
+  );
+}
+
+/**
+ * The time of the answer the cache held for the ask in force when it was asked — at this menu's
+ * opening, and whenever the debounce settles on other words (or the clinic or the kind of people
+ * changes): that answer, and only that one, is kept from before.
+ */
+function useCachedWhenAsked(
+  queryKey: readonly unknown[],
+  search: { dataUpdatedAt: number },
+): number {
+  const asked = JSON.stringify(queryKey);
+  const [ask, setAsk] = useState(() => ({ asked, cachedAt: search.dataUpdatedAt }));
+  if (ask.asked === asked) return ask.cachedAt;
+  setAsk({ asked, cachedAt: search.dataUpdatedAt });
+  return search.dataUpdatedAt;
 }
 
 /** One query extends or shortens the other ("dha" → "dhar", "dhar" → "dha"). */
@@ -86,7 +106,10 @@ function isRelated(a: string, b: string): boolean {
  * `answered`, until the fresh answer lands: the menu says no "No matches" on it, and ↵ waits for
  * the fresh answer and picks from that, so a lead deleted meanwhile is never opened. When that
  * fresh request fails, the kept answer is no answer either: the search has `failed` (the read's
- * own toast says so), its rows leave the menu and ↵ picks nobody.
+ * own toast says so), its rows leave the menu and ↵ picks nobody. "From before" is measured
+ * against the moment the words were last asked, not the opening: "dha", "dhar", then back to
+ * "dha" with the re-ask failing drops "dha"'s first answer too. An answer that landed after the
+ * words were asked keeps standing when a later read of the same words fails.
  */
 export function useCommandSearch(
   query: string,
@@ -103,14 +126,13 @@ export function useCommandSearch(
   const organizationId = useOrganizationId();
   const typed = query.trim();
   const live = enabled && isCommandSearchQuery(typed);
-  /** When this menu opened: an answer read before it is one kept from an earlier opening. */
-  const [openedAt] = useState(() => Date.now());
+  const queryKey = commandSearchQueryKeys.search(
+    organizationId,
+    debounced.toLowerCase(),
+    people,
+  );
   const search = useAppQuery<Answer>({
-    queryKey: commandSearchQueryKeys.search(
-      organizationId,
-      debounced.toLowerCase(),
-      people,
-    ),
+    queryKey,
     queryFn: async () => ({
       organizationId,
       people,
@@ -127,7 +149,7 @@ export function useCommandSearch(
   // The cached answer of these very words, from before this menu asked for them: on screen, but
   // not the answer until the one being asked lands (`isFetchedAfterMount` counts per query key).
   const keptFromBefore = search.isFetching && !search.isFetchedAfterMount;
-  const keptAndFailed = isKeptAndFailed(search, openedAt);
+  const keptAndFailed = isKeptAndFailed(search, useCachedWhenAsked(queryKey, search));
   return {
     data:
       live && answer && !keptAndFailed && isRelated(answer.query, typed)
