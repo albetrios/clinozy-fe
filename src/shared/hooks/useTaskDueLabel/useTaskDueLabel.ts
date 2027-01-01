@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText, isolateValues } from '@/lib/bidi-isolate.ts';
 import { appClockTime, appToday } from '@/shared/api/app/app-time.ts';
 import {
   type TaskDueAt,
@@ -57,6 +58,9 @@ function useDueAtWords(sameDay = false): (label: TaskDueAt, now: Date) => string
   );
 }
 
+/** A bidi isolate mark: the words already isolate their data. */
+const ISOLATE_MARK = /[\u2066-\u2069]/;
+
 /**
  * A picked clinic-local day and time in the due label's words, read at `now`
  * ("5:00 pm" today, "7 Oct 3:30 pm") — what New task's toast names.
@@ -94,11 +98,15 @@ export function useTaskDueLabel({ sameDay = false }: { sameDay?: boolean } = {})
           return t(TASK_DUE_KEYS.overdue[label.unit], { count: label.count });
         case 'soon':
           return t(TASK_DUE_KEYS.soon[label.unit], { count: label.count });
-        case 'at':
-          return atWords(label, now);
+        case 'at': {
+          // A bare "3:11 pm" took the page's direction on an Arabic line: "pm 3:11" (lane 15).
+          // "Tomorrow 3:30 pm" already isolates its time beside the day word.
+          const words = atWords(label, now);
+          return ISOLATE_MARK.test(words) ? words : isolateText(words);
+        }
         case 'snoozed':
           return label.label
-            ? t(TASK_DUE_KEYS.snoozed, { label: label.label })
+            ? t(TASK_DUE_KEYS.snoozed, isolateValues({ label: label.label }))
             : t(TASK_DUE_KEYS.snoozedPlain);
         case 'doneByClinozy':
           return t(TASK_DUE_KEYS.doneByClinozy);
@@ -107,12 +115,12 @@ export function useTaskDueLabel({ sameDay = false }: { sameDay?: boolean } = {})
             return t(TASK_DUE_KEYS.doneNow);
           }
           const at = new Date(label.at);
-          return t(TASK_DUE_KEYS.done, {
-            time: clock.wallMoment(appToday(at), appClockTime(at), {
-              now,
-              sameDay,
+          return t(
+            TASK_DUE_KEYS.done,
+            isolateValues({
+              time: clock.wallMoment(appToday(at), appClockTime(at), { now, sameDay }),
             }),
-          });
+          );
         }
       }
     },

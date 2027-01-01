@@ -182,7 +182,9 @@ describe('the Tasks room on clinozy-be (KICKOFF §6.10)', () => {
       expect(router.state.location.search).toMatchObject({ tab: 'snoozed' }),
     );
     await waitFor(() => expect(titles()).toEqual(['Has Faizan arrived?']));
-    expect(rowOf('Has Faizan arrived?')).toHaveTextContent('Snoozed · Running late');
+    expect(rowOf('Has Faizan arrived?')).toHaveTextContent(
+      `Snoozed · ${fsi('Running late')}`,
+    );
     await user.click(screen.getByTestId('tasks-tab-done'));
     await user.keyboard('{Enter}');
     await waitFor(() => expect(titles()).toContain('Confirm Walkin’s visit'));

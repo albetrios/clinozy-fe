@@ -105,7 +105,7 @@ describe('useTaskDueLabel under today (the Today aside, Tasks’ "Due today")', 
   it('reads today’s times bare and still names any other day', () => {
     useLocaleStore.setState({ hourCycle: 'h23' });
     const { result } = renderHook(() => useTaskDueLabel({ sameDay: true }));
-    expect(result.current(open(at(721)), NOW)).toBe('22:31');
+    expect(result.current(open(at(721)), NOW)).toBe(fsi('22:31'));
     // Another day is named, its time isolated beside the day word.
     expect(result.current(open('2026-10-05T12:30:00.000Z'), NOW)).toBe(
       `Tomorrow ${fsi('18:00')}`,
@@ -120,7 +120,7 @@ describe('useTaskDueLabel under today (the Today aside, Tasks’ "Due today")', 
         },
         NOW,
       ),
-    ).toBe('Done · 09:00');
+    ).toBe(`Done · ${fsi('09:00')}`);
   });
 });
 

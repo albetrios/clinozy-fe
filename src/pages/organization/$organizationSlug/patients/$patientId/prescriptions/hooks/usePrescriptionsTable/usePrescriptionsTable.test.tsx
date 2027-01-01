@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useDevicePrefsStore } from '@/shared/store/useDevicePrefsStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
+import { lri } from '@/tests/utils/bidi-marks.ts';
 
 import {
   prescriptionLine,
@@ -95,7 +96,7 @@ describe('usePrescriptionsTable (H:4753)', () => {
           : null}
       </QueryClientProvider>,
     );
-    expect(container).toHaveTextContent('1-0-0 · After meal · 7 days');
+    expect(container).toHaveTextContent(`${lri('1-0-0')} · After meal · 7 days`);
   });
 
   // Folded under the date (a tablet beside the chat, bug 136) the value keeps those
@@ -106,7 +107,9 @@ describe('usePrescriptionsTable (H:4753)', () => {
     });
     const { result } = renderHook(() => usePrescriptionsTable([withDays]), { wrapper });
     const meta = result.current.getColumn('medicines')?.columnDef.meta;
-    expect(meta?.foldValue?.(withDays)).toBe('Flubolt 400 · 1-0-0 · After meal · 7 days');
+    expect(meta?.foldValue?.(withDays)).toBe(
+      `Flubolt 400 · ${lri('1-0-0')} · After meal · 7 days`,
+    );
     expect(meta?.exportValue?.(withDays)).toBe('Flubolt 400');
   });
 

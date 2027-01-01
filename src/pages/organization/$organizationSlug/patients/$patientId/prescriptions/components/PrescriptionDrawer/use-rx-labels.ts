@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import type { RxTiming } from '@/shared/api/app/app-schema.ts';
 
 import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
@@ -21,7 +22,10 @@ const isPlace = (value: string): value is RxPlaceKey =>
 /** A line's values in the drawer's words: its dose, timing, place and days, and all of them. */
 export function useRxLabels() {
   const { t } = useTranslation(RX_NS);
-  const dose = (value: string) => (value === 'sos' ? t(K.dose.sos) : value);
+  // A dose pattern is morning-afternoon-night and always reads left to right: on an Arabic
+  // line its digits joined the right-to-left run and "1-0-0" showed as "0-0-1" (lane 15).
+  const dose = (value: string) =>
+    value === 'sos' ? t(K.dose.sos) : isolateText(value, 'ltr');
   const when = (value: string) => {
     const typed = typedText(value);
     if (typed !== null) return typed;
