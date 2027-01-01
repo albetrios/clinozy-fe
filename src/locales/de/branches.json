@@ -106,6 +106,7 @@
       "reviewLink": "wird gesendet, wenn Sie nach einer Zahlung um eine Bewertung bitten",
       "team": "wer hier arbeitet",
       "preselected": "in Formularen hier vorausgewählt",
+      "deskTasks": "erhält hier die Aufgaben zur Besuchsbestätigung",
       "addFirst": {
         "doctor": "fügen Sie zuerst einen Arzt zum Team hinzu",
         "desk": "fügen Sie zuerst jemanden vom Empfang zum Team hinzu",
@@ -134,6 +135,12 @@
     "reviewLinkInvalid": "Geben Sie einen Link ein, der mit https:// beginnt",
     "added": "Filiale {{name}} hinzugefügt",
     "saved": "{{name}} gespeichert",
+    "comingVisits": {
+      "message_one": "{{name}} hat noch {{count}} anstehenden Termin in {{branch}}. Er bleibt gebucht; verschieben Sie ihn oder wählen Sie jemand anderen.",
+      "message_other": "{{name}} hat noch {{count}} anstehende Termine in {{branch}}. Sie bleiben gebucht; verschieben Sie sie oder wählen Sie jemand anderen.",
+      "someone": "Ein Teammitglied",
+      "see": "Termine ansehen"
+    },
     "contactMissing": "Telefon und E-Mail angeben",
     "pinInvalid": "Die PIN braucht 6 Ziffern",
     "places": {

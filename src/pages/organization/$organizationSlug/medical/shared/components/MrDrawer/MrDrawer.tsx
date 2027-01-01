@@ -2,7 +2,6 @@ import { useId, useState } from 'react';
 import { Controller, useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { appToday } from '@/shared/api/app/app-time.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import {
   phoneDigitsOf,
@@ -29,6 +28,7 @@ import {
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
@@ -146,7 +146,7 @@ interface BodyProps {
 /** MR: Name* · Phone · Next visit (`medical.md:228–230`). */
 function MrFields({ form, idPrefix, testId }: BodyProps) {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const field = useDrawerFieldIds(form, idPrefix);
   const name = field('name');
   const phone = field('phone');

@@ -23,7 +23,10 @@ import {
   slotDay,
   TEST_BRANCH_ID,
 } from '@/tests/utils/appointment-doubles.ts';
-import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
+import {
+  offeringRecord,
+  TEST_OFFERING_BRANCH_ID,
+} from '@/tests/utils/offering-doubles.ts';
 
 import {
   appointmentListQuery,
@@ -45,6 +48,7 @@ import {
   type AppointmentMoveRoute,
   bookableTreatmentsOf,
   offeringNamed,
+  treatmentsSoldAt,
 } from './appointments-contracts.ts';
 import { fetchMemberNames, fetchTeamDirectory } from './directory-api.ts';
 
@@ -667,6 +671,7 @@ describe('bookableTreatmentsOf (the form’s "From offerings")', () => {
         durationMin: 60,
         specialty: 'skin',
         tone: 'mint',
+        branchIds: [TEST_OFFERING_BRANCH_ID],
       },
       {
         id: 'off_laser00000000000000',
@@ -674,6 +679,7 @@ describe('bookableTreatmentsOf (the form’s "From offerings")', () => {
         durationMin: 30,
         specialty: 'skin',
         tone: 'sage',
+        branchIds: [TEST_OFFERING_BRANCH_ID],
       },
       {
         id: 'off_peel0000000000000000',
@@ -681,8 +687,25 @@ describe('bookableTreatmentsOf (the form’s "From offerings")', () => {
         durationMin: 45,
         specialty: 'skin',
         tone: 'sage',
+        branchIds: [TEST_OFFERING_BRANCH_ID],
       },
     ]);
+  });
+
+  it('keeps where each is sold, and lists at a branch only what it sells (bug 198)', () => {
+    const everywhere = offeringRecord({ id: 'off_peel0000000000000000', branchIds: [] });
+    const vesuOnly = offeringRecord({
+      id: 'off_pico0000000000000000',
+      name: 'Pico laser toning',
+      branchIds: [TEST_OFFERING_BRANCH_ID],
+    });
+    const listed = bookableTreatmentsOf([everywhere, vesuOnly]);
+    expect(treatmentsSoldAt(listed, OTHER_BRANCH_ID).map((item) => item.id)).toEqual([
+      everywhere.id,
+    ]);
+    expect(treatmentsSoldAt(listed, TEST_OFFERING_BRANCH_ID)).toHaveLength(2);
+    // No branch known yet: nothing is held back.
+    expect(treatmentsSoldAt(listed, null)).toHaveLength(2);
   });
 });
 

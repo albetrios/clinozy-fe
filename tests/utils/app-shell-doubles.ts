@@ -9,6 +9,7 @@
  * them and test the real calls against a mocked `api`.
  */
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
+import type { DirectoryRole } from '@/shared/api/app/directory-api.ts';
 import type { AppPreferences } from '@/shared/api/app/preferences-api.ts';
 import type { AuthUser } from '@/shared/auth/types.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
@@ -65,4 +66,19 @@ export async function fixtureActiveBranches(): Promise<BranchOption[]> {
       workingDays: branch.workingDays,
       reviewLink: null,
     }));
+}
+
+/** `fetchRoleDirectory` for every test: the clinic's Doctor role, which the team doubles hold. */
+export async function fixtureRoleDirectory(): Promise<DirectoryRole[]> {
+  const { TEST_DOCTOR_ROLE_ID } = await import('./appointment-doubles.ts');
+  return [
+    {
+      id: TEST_DOCTOR_ROLE_ID,
+      name: 'Doctor',
+      tone: 'sky',
+      isSystem: true,
+      isLocked: false,
+      preset: 'doctor',
+    },
+  ];
 }

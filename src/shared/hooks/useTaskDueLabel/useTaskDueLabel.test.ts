@@ -137,6 +137,23 @@ describe('useTaskDueAtWords', () => {
   });
 });
 
+describe('read at `now`, whatever the real date', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('writes no year for a date in the year of `now`, even once the real year has turned', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-01T06:00:00.000Z'));
+    useLocaleStore.setState({ hourCycle: 'h23' });
+    expect(label(open('2026-10-07T10:00:00.000Z'))).toMatch(/^(Oct 7|7 Oct) 15:30$/);
+    const { result } = renderHook(() => useTaskDueAtWords());
+    expect(withoutBidiMarks(result.current('2026-10-07', '15:30', NOW))).toMatch(
+      /^(Oct 7|7 Oct) 15:30$/,
+    );
+  });
+});
+
 describe('useTaskDayTimeWords', () => {
   it('words the day and the time apart', () => {
     useLocaleStore.setState({ hourCycle: 'h23' });

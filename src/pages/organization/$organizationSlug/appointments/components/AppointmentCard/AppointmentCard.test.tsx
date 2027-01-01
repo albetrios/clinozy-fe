@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { appInstant } from '@/shared/api/app/app-time.ts';
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import type * as AppointmentsApiModule from '@/shared/api/app/appointments-api.ts';
 import { cancelAppointment, moveAppointment } from '@/shared/api/app/appointments-api.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
@@ -189,6 +190,36 @@ describe('AppointmentCardContent (appointments.md:149–163)', () => {
         expect.objectContaining({ onUndo: expect.any(Function) }),
       ),
     );
+  });
+
+  it("offers Check in on the clinic's own visit day — and moves with the clinic zone", async () => {
+    // 19:00 UTC: already the 4th in India (00:30), still the 3rd in Dubai (23:00).
+    vi.setSystemTime(new Date('2026-10-03T19:00:00.000Z'));
+    try {
+      const visit = booking({
+        status: 'confirmed',
+        date: '2026-10-04',
+        startTime: '11:30',
+      });
+      world.rows = [visit];
+      renderCard(visit);
+      expect(await screen.findByTestId('appointment-card-next')).toHaveTextContent(
+        'Check in',
+      );
+      act(() => {
+        setAppTimeZone('Asia/Dubai');
+      });
+      // Not the visit day yet in Dubai: no Check in.
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId('appointment-card-next')?.textContent ?? '',
+        ).not.toContain('Check in'),
+      );
+    } finally {
+      act(() => {
+        setAppTimeZone(APP_TIME_ZONE);
+      });
+    }
   });
 
   it('hands "Cancel" to the status popover’s cancel view — no cancel of its own', async () => {

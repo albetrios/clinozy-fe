@@ -1,9 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
-import { appToday } from '@/shared/api/app/app-time.ts';
 import {
   addBranchHoliday,
   addBranchPlace,
@@ -25,6 +23,7 @@ import type {
 import { roomNamesQueryKey } from '@/shared/api/app/directory-api.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { BRANCHES_KEYS, BRANCHES_NS } from '../../branches.constants.ts';
@@ -39,7 +38,7 @@ const K = BRANCHES_KEYS.drawer.places;
 export function useBranchPlaces(branchId: string | null) {
   const organizationId = useOrganizationId();
   // The clinic's today when the drawer opened: the holidays from it on.
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const id = branchId ?? '';
   const enabled = organizationId !== null && branchId !== null;
   const rooms = useAppQuery({

@@ -1,5 +1,7 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 
 import { useDayLabel } from './useDayLabel.ts';
 
@@ -31,5 +33,23 @@ describe('useDayLabel', () => {
     );
     expect(result.current('2026-10-03')).toBe('3 Oct');
     expect(result.current('2026-10-02')).toBe('2 Oct');
+  });
+
+  it("names the clinic's own today, and moves with the clinic zone", () => {
+    // 19:00 UTC: 00:30 on the 4th in India, 23:00 on the 3rd in Dubai.
+    vi.setSystemTime(new Date('2026-10-03T19:00:00Z'));
+    try {
+      const { result } = renderHook(() => useDayLabel());
+      expect(result.current('2026-10-04')).toBe('Today');
+      act(() => {
+        setAppTimeZone('Asia/Dubai');
+      });
+      expect(result.current('2026-10-03')).toBe('Today');
+      expect(result.current('2026-10-04')).toBe('4 Oct');
+    } finally {
+      act(() => {
+        setAppTimeZone(APP_TIME_ZONE);
+      });
+    }
   });
 });

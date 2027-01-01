@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { CreditDirection } from '@/shared/api/app/app-schema.ts';
-import { appToday } from '@/shared/api/app/app-time.ts';
 import { creditQueryKeys, fetchCredit } from '@/shared/api/app/credits-api.ts';
 import type { CreditRow } from '@/shared/api/app/credits-contracts.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
@@ -15,6 +14,7 @@ import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import type { HttpError } from '@/shared/errors/HttpError.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useCreateCredit, useUpdateCredit } from '@/shared/hooks/useCredits/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
@@ -310,7 +310,7 @@ function CreditSession({
 }) {
   const { t } = useTranslation(PAYMENTS_NS);
   const idPrefix = `credit-${useId().replace(/:/g, '')}`;
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const [locked, setLocked] = useState(false);
   const { readOnly, readOnlyReason, canDelete } = useDrawerAccess(props, locked);
 

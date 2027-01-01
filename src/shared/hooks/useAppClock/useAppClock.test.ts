@@ -1,9 +1,10 @@
-import { cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '@/lib/i18n/i18n.ts';
 import { ensureNamespace } from '@/lib/i18n/load-namespace.ts';
 import { addCivilDays, appToday } from '@/shared/api/app/app-time.ts';
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { fsi, withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
 
@@ -149,6 +150,31 @@ describe('useAppClock', () => {
     expect(result.current.wallTime('2026-10-03', '15:30')).toMatch(/^3:30\s?pm$/i);
   });
 
+  describe('read at a `now` passed in, in another year than the real date', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      // The real date has turned the year: 1 Jan 2027.
+      vi.setSystemTime(new Date('2027-01-01T06:00:00.000Z'));
+    });
+
+    it('writes the year against that `now`, not against the real date', () => {
+      useLocaleStore.setState({
+        formatLocale: 'en-GB',
+        hourCycle: 'h23',
+        timeZone: 'auto',
+      });
+      const { result } = renderHook(() => useAppClock());
+      const then = new Date('2026-10-04T05:00:00.000Z');
+      expect(plain(result.current.wallMoment('2026-10-07', '15:30', { now: then }))).toBe(
+        '7 Oct 15:30',
+      );
+      expect(plain(result.current.wallDay('2027-01-20', then))).toBe('20 Jan 2027');
+      expect(plain(result.current.day('2026-10-09', then))).toBe('9 Oct');
+      // Read at the real date, October is last year's.
+      expect(plain(result.current.wallDay('2026-10-07'))).toBe('7 Oct 2026');
+    });
+  });
+
   describe('moments on Monday 5 Oct 2026, 11:30 in the clinic', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] });
@@ -271,6 +297,55 @@ describe('useAppClock', () => {
       const { moment } = render();
       // Now is 02:00 on Monday in New York; 18:40 UTC on the 4th is Sunday 2:40 pm there.
       expect(moment('2026-10-04T18:40:00.000Z')).toBe('Yesterday 2:40 pm');
+    });
+
+    describe('in a clinic whose Timezone is Dubai (10:00 there, 11:30 in India)', () => {
+      afterEach(() => {
+        act(() => {
+          setAppTimeZone(APP_TIME_ZONE);
+        });
+      });
+
+      it('reads now and today in the clinic’s zone when the viewer picked none', () => {
+        useLocaleStore.setState({
+          formatLocale: 'en-GB',
+          hourCycle: 'h23',
+          timeZone: 'auto',
+        });
+        setAppTimeZone('Asia/Dubai');
+        const { result } = renderHook(() => useAppClock());
+        // 20:30 UTC on the 4th is 00:30 on the 5th in Dubai (still the 4th's 02:00 in India: no).
+        expect(result.current.dayOf('2026-10-04T20:30:00.000Z')).toBe('2026-10-05');
+        expect(plain(result.current.time('2026-10-05T06:00:00.000Z'))).toBe('10:00');
+        expect(plain(result.current.moment('2026-10-05T06:00:00.000Z'))).toBe(
+          'Today 10:00',
+        );
+      });
+
+      it('keeps to the clinic’s own zone for a message, whatever the viewer picked', () => {
+        useLocaleStore.setState({
+          formatLocale: 'en-GB',
+          hourCycle: 'h23',
+          timeZone: 'America/New_York',
+        });
+        setAppTimeZone('Asia/Dubai');
+        const { result } = renderHook(() => useAppClock({ clinicTime: true }));
+        expect(plain(result.current.time('2026-10-05T06:00:00.000Z'))).toBe('10:00');
+      });
+
+      it('moves with a zone changed in Settings, without a reload', () => {
+        useLocaleStore.setState({
+          formatLocale: 'en-GB',
+          hourCycle: 'h23',
+          timeZone: 'auto',
+        });
+        const { result } = renderHook(() => useAppClock());
+        expect(plain(result.current.time('2026-10-05T06:00:00.000Z'))).toBe('11:30');
+        act(() => {
+          setAppTimeZone('Asia/Dubai');
+        });
+        expect(plain(result.current.time('2026-10-05T06:00:00.000Z'))).toBe('10:00');
+      });
     });
 
     it('speaks the member’s language and format locale (German)', async () => {

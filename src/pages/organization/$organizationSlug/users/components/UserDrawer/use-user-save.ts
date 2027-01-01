@@ -3,8 +3,10 @@ import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { readNow } from '@/core/http/queryClient.ts';
+import { teamDirectoryQueryKey } from '@/shared/api/app/directory-api.ts';
 import { fetchAllMembers, teamMemberOf } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
+import type { SavedMember } from '@/shared/api/organization-api.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
@@ -16,6 +18,7 @@ import {
 import { useInviteMember } from '@/shared/hooks/useInvitations/index.ts';
 import { useUpdateMember } from '@/shared/hooks/useMembers/index.ts';
 import { notify } from '@/shared/notify/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { USERS_KEYS, USERS_NS } from '../../users.constants.ts';
 import {
@@ -59,9 +62,41 @@ const SERVER_FIELDS: Readonly<Record<string, keyof UserFormValues>> = {
   status: 'active',
 };
 
-/** What a save ended with: a member invited, or one saved — by their name (an invitee's email). */
-export type UserSaveOutcome =
-  { kind: 'added'; name: string } | { kind: 'saved'; name: string };
+/** A branch a save took the member off where they still have visits to come (#202). */
+export interface LeftBranchWithVisits {
+  /** Who left it — the saved member (`mem_…`), for the link to their visits. */
+  membershipId: string;
+  branchId: string;
+  count: number;
+  /** The roles they hold after the save — whether the notice may link to their visits by doctor. */
+  roleIds: readonly string[];
+}
+
+/**
+ * What a save ended with: a member invited, or one saved — by their name (an invitee's email) —
+ * with the branches the save took them off where visits are still to come there (only those with
+ * one or more; none when nothing changed, or the server does not say).
+ */
+export type UserSaveOutcome = {
+  kind: 'added' | 'saved';
+  name: string;
+  leftWithVisits?: LeftBranchWithVisits[];
+};
+
+/** The branches a save's answer says it took them off, with visits still to come there. */
+function leftWithVisitsOf(saved: SavedMember): {
+  leftWithVisits?: LeftBranchWithVisits[];
+} {
+  const left = (saved.removedBranches ?? [])
+    .filter((row) => row.comingVisits > 0)
+    .map((row) => ({
+      membershipId: saved.id,
+      branchId: row.branchId,
+      count: row.comingVisits,
+      roleIds: saved.roleIds,
+    }));
+  return left.length > 0 ? { leftWithVisits: left } : {};
+}
 
 /** Options of {@link useUserSave}. */
 export interface UseUserSaveOptions {
@@ -130,6 +165,8 @@ function useUserChecks() {
  * (D28). Checks first: a role, an email that reads as one, a mobile of ten digits. An email
  * already in the clinic outlines Email; a stale save says so in our own words and offers
  * "Reload". Answers the save and `record`, the member it saves against — read again on a Reload.
+ * The outcome names the branches the save took them off with visits still to come there (#202),
+ * for the drawer to say so.
  */
 export function useUserSave({
   form,
@@ -150,17 +187,26 @@ export function useUserSave({
     read: readTeamMember(queryClient),
   });
 
+  const organizationId = useOrganizationStore((state) => state.organizationId);
+  // A member's roles and branches decide the booking forms' doctor lists (#202): refresh them.
+  const refreshDirectory = () =>
+    queryClient.invalidateQueries({ queryKey: teamDirectoryQueryKey(organizationId) });
+
   const write = async (): Promise<UserSaveOutcome> => {
     const values = form.getValues();
     if (record) {
       const change = userChangeOf(record, values, singleBranchId);
-      if (change) {
-        await update.mutateAsync({ membershipId: record.membershipId, change });
-      }
-      return { kind: 'saved', name: record.name };
+      if (!change) return { kind: 'saved', name: record.name };
+      const saved = await update.mutateAsync({
+        membershipId: record.membershipId,
+        change,
+      });
+      void refreshDirectory();
+      return { kind: 'saved', name: record.name, ...leftWithVisitsOf(saved) };
     }
     const created = await invite.mutateAsync(userInviteOf(values, singleBranchId));
-    return { kind: 'added', name: created.name };
+    void refreshDirectory();
+    return { kind: 'added', name: created.name, ...leftWithVisitsOf(created) };
   };
 
   const drawerSave = useDrawerSave<UserFormValues, UserSaveOutcome>({

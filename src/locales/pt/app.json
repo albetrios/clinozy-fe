@@ -181,6 +181,9 @@
       "booked": "Agendada {{id}} · {{day}} {{time}} · pedido de confirmação na fila",
       "bookedQueued": "Agendada {{id}} · {{day}} {{time}} · lembrete na fila",
       "bookedOnly": "Agendada {{id}} · {{day}} {{time}}",
+      "bookedAt": "Agendada {{id}} em {{branch}} · {{day}} {{time}} · pedido de confirmação na fila",
+      "bookedAtQueued": "Agendada {{id}} em {{branch}} · {{day}} {{time}} · lembrete na fila",
+      "bookedAtOnly": "Agendada {{id}} em {{branch}} · {{day}} {{time}}",
       "moved": "{{id}} movida para {{day}} {{time}} · pedido de confirmação na fila",
       "movedOnly": "{{id}} movida para {{day}} {{time}}",
       "updated": "{{id}} atualizada",
@@ -261,7 +264,14 @@
     }
   },
   "visits": {
-    "record": "Visita"
+    "record": "Visita",
+    "branchChoice": {
+      "title": "Em qual unidade é esta visita?",
+      "description": "Você trabalha em mais de uma unidade · escolha onde o paciente é atendido hoje",
+      "group": "Unidade da visita",
+      "homeBranch": "Unidade do paciente",
+      "confirm": "Iniciar a visita aqui"
+    }
   },
   "patientDelete": {
     "title": "Excluir este paciente?",
@@ -1172,6 +1182,7 @@
     },
     "details": {
       "title": "Consulta",
+      "lockedHint": "Esta visita já começou · tipo, tratamento, médico e duração não podem mais ser alterados",
       "type": "Tipo",
       "typeGroup": "Tipo de consulta",
       "types": {
@@ -1196,17 +1207,23 @@
       },
       "treatment": "Tratamento",
       "pickTreatment": "Escolha um tratamento",
+      "notSold": "{{name}} (não é mais vendido)",
+      "notSoldHere": "{{name}} (não vendido nesta unidade)",
+      "treatmentNotSold": "{{name}} não é vendido em {{branch}} · escolha outro tratamento",
+      "treatmentRetired": "{{name}} não é mais vendido · escolha outro tratamento",
       "searchTreatments": "Buscar tratamentos",
       "common": "Comuns",
       "fromOfferings": "Dos serviços",
       "branch": "Unidade",
       "pickBranch": "Escolha uma unidade",
-      "branchClosed": "Unidade fechada",
-      "branchClosedHint": "Esta unidade está fechada · escolha outra para mover a consulta",
+      "branchNotBookable": "Não é possível agendar aqui",
+      "branchNotBookableHint": "Esta unidade não está aberta para seus agendamentos · escolha outra para mover a visita",
       "doctor": "Médico",
       "pickDoctor": "Escolha um médico",
       "searchDoctors": "Buscar médicos e terapeutas",
       "doctorInactive": "Este médico não está ativo · escolha outro médico",
+      "notAtBranch": "{{name}} (não atende nesta unidade)",
+      "doctorLeftBranch": "{{name}} não atende em {{branch}} · escolha outro médico",
       "length": "Duração",
       "minutes": "{{minutes}} min",
       "minutesHint": "{{minutes}} minutos",
@@ -1235,7 +1252,8 @@
         "branchInactive": "Esta unidade não aceita agendamentos",
         "closedDay": "A clínica fecha neste dia · escolha outra data",
         "holiday": "Fechado por {{label}} · escolha outra data",
-        "doctorOff": "O médico não atende neste dia · escolha outra data ou outro médico"
+        "doctorOff": "O médico não atende neste dia · escolha outra data ou outro médico",
+        "doctorNotAtBranch": "Este médico não atende nesta unidade · escolha outro médico"
       },
       "am": "AM",
       "pm": "PM",
@@ -1243,7 +1261,9 @@
       "free": "{{time}} · livre",
       "locked": "Bloqueado",
       "lockedSummary": "{{day}} · {{time}} · bloqueado após o check-in",
-      "lockedToast": "Data e hora ficam bloqueadas após o check-in do paciente"
+      "lockedToast": "Data e hora ficam bloqueadas após o check-in do paciente",
+      "clearedLength": "{{time}} não serve mais para uma visita de {{minutes}} minutos · escolha um horário",
+      "clearedPassed": "{{time}} já passou · escolha um horário"
     },
     "footer": {
       "pickTime": "Escolha um horário",
@@ -1258,6 +1278,7 @@
       "passed": "Esse horário já passou · escolha um horário futuro",
       "taken": "Acabou de ser ocupado · escolha outro horário",
       "doctor": "Escolha um médico",
+      "noDoctorAtBranch": "Nenhum médico atende nesta unidade ainda · adicione um em Configurações › Unidades",
       "branch": "Nenhuma unidade aberta para agendar",
       "statusNotSaved": "Suas alterações foram salvas, mas o status “{{status}}” ainda não. Tentar de novo conclui."
     },

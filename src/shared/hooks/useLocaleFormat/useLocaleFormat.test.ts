@@ -1,12 +1,16 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 
 import { useLocaleFormat } from './useLocaleFormat.ts';
 
 describe('useLocaleFormat', () => {
   afterEach(() => {
+    act(() => {
+      setAppTimeZone(APP_TIME_ZONE);
+    });
     useLocaleStore.setState({
       locale: 'en',
       formatLocale: 'en-US',
@@ -84,5 +88,42 @@ describe('useLocaleFormat', () => {
     rerender();
     const nyc = result.current.formatDate(sample);
     expect(tokyo).not.toBe(nyc);
+  });
+
+  describe("with no zone picked, the clinic's own Timezone (Settings › Clinic)", () => {
+    // 09:59 UTC: 13:59 in Dubai, 15:29 in India.
+    const at = '2026-10-03T09:59:00.000Z';
+    const clockOptions: Intl.DateTimeFormatOptions = {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    };
+
+    it('shows a Dubai clinic’s time, not India’s', () => {
+      useLocaleStore.setState({ formatLocale: 'en-GB', timeZone: 'auto' });
+      setAppTimeZone('Asia/Dubai');
+      const { result } = renderHook(() => useLocaleFormat());
+      expect(result.current.prefs.timeZone).toBe('Asia/Dubai');
+      expect(result.current.formatDate(at, clockOptions)).toBe('13:59');
+    });
+
+    it('keeps India time for an India clinic, and a zone the viewer picked', () => {
+      useLocaleStore.setState({ formatLocale: 'en-GB', timeZone: 'auto' });
+      const { result } = renderHook(() => useLocaleFormat());
+      expect(result.current.formatDate(at, clockOptions)).toBe('15:29');
+      setAppTimeZone('Asia/Dubai');
+      act(() => useLocaleStore.setState({ timeZone: 'Asia/Tokyo' }));
+      expect(result.current.formatDate(at, clockOptions)).toBe('18:59');
+    });
+
+    it('moves with a zone changed in Settings, without a reload', () => {
+      useLocaleStore.setState({ formatLocale: 'en-GB', timeZone: 'auto' });
+      const { result } = renderHook(() => useLocaleFormat());
+      expect(result.current.formatDate(at, clockOptions)).toBe('15:29');
+      act(() => {
+        setAppTimeZone('Asia/Dubai');
+      });
+      expect(result.current.formatDate(at, clockOptions)).toBe('13:59');
+    });
   });
 });

@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { alwaysWritesYear } from '@/lib/i18n/format.ts';
-import { appToday, localDateOf } from '@/shared/api/app/app-time.ts';
+import { localDateOf } from '@/shared/api/app/app-time.ts';
 import { PICKER_KEYS, PICKER_NS } from '@/shared/components/Picker/picker.constants.ts';
 import { Picker } from '@/shared/components/Picker/Picker.tsx';
 import type {
@@ -10,6 +10,7 @@ import type {
   PickerSize,
 } from '@/shared/components/Picker/picker.types.ts';
 import { filterPickerOptions } from '@/shared/components/Picker/picker-rows.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
 import {
@@ -39,7 +40,7 @@ export interface DatePickerProps {
   min?: string;
   /** Latest date offered or accepted, `YYYY-MM-DD`. */
   max?: string;
-  /** Today's civil date (default: the clinic's, Asia/Kolkata). */
+  /** Today's civil date (default: the clinic's, in its own Timezone — `useAppToday`). */
   today?: string;
   clearable?: boolean;
   /** Trigger size (default `sm`, as the design's date dropdown). */
@@ -84,7 +85,7 @@ export function DatePicker({
 }: DatePickerProps) {
   const { t } = useTranslation(PICKER_NS);
   const { formatDate, prefs } = useLocaleFormat();
-  const [appDay] = useState(() => appToday());
+  const appDay = useAppToday();
   const today = todayProp ?? appDay;
 
   const format = useMemo<DateOptionFormat>(
