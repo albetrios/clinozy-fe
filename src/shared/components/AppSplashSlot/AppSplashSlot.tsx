@@ -1,5 +1,5 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -13,9 +13,9 @@ import {
 } from '@/lib/app-splash.ts';
 import { zonedClockParts } from '@/lib/i18n/format.ts';
 import { cn } from '@/lib/utils.ts';
-import { APP_TIME_ZONE } from '@/shared/api/app/app-time-zone.ts';
 import { greetingFor } from '@/shared/app/app-greeting.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { useAppTimeZone } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { useOnlineStatus } from '@/shared/hooks/useOnlineStatus/index.ts';
 import { type MeContext, meContextQueryKey } from '@/shared/tenancy/me-context.ts';
@@ -109,15 +109,17 @@ function SplashBlock({
       animation.startTime = timing.at;
     }
   }, [timing.at]);
-  // The clinic-local calendar, read once: a greeting must not flip mid-splash.
-  const [weekday] = useState(() => {
-    const clinic = zonedClockParts(new Date(), APP_TIME_ZONE);
+  // The clinic-local calendar, read once per clinic zone: the greeting never flips mid-splash on
+  // its own, but a clinic zone known only now (Settings › Clinic › Timezone) puts its day right.
+  const clinicZone = useAppTimeZone();
+  const weekday = useMemo(() => {
+    const clinic = zonedClockParts(new Date(), clinicZone);
     return formatDate(
       new Date(clinic.year, clinic.month - 1, clinic.day),
       { weekday: 'long' },
       { civilDay: true },
     );
-  });
+  }, [clinicZone, formatDate]);
 
   return (
     <div
@@ -197,7 +199,12 @@ export function AppSplashSlot({ offlineAtMount, greets }: AppSplashSlotProps) {
     [awaitingSession],
   );
 
-  const [appHour] = useState(() => zonedClockParts(new Date(), APP_TIME_ZONE).hour);
+  // The clinic's hour, read once per clinic zone — as the weekday in the block.
+  const clinicZone = useAppTimeZone();
+  const appHour = useMemo(
+    () => zonedClockParts(new Date(), clinicZone).hour,
+    [clinicZone],
+  );
   const greeting =
     greets && firstName
       ? t(SPLASH_KEYS.greeting[greetingFor(appHour)], { name: firstName })

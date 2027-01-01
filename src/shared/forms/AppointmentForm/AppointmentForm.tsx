@@ -132,6 +132,57 @@ function useCopiedToast(state: AppointmentFormState) {
   }, [copying, t]);
 }
 
+/** One id, so a second cleared time replaces the first notice. */
+const TIME_CLEARED_TOAST_ID = 'appointment-time-cleared';
+
+/**
+ * A picked time the form cleared is said, not only shown (bug 118): "6:30 pm no longer fits a
+ * 60-minute visit · pick a time", or that it has passed — once each, politely.
+ */
+function useTimeClearedNotice(state: AppointmentFormState) {
+  const { t } = useTranslation(APPOINTMENT_FORM_NS);
+  const slotLabel = useAppointmentSlotLabel();
+  const cleared = state.timeCleared;
+  // Once per clearing: a new render of the same one says nothing again.
+  const said = useRef<AppointmentFormState['timeCleared']>(null);
+  useEffect(() => {
+    if (!cleared || said.current === cleared) return;
+    said.current = cleared;
+    const time = slotLabel(cleared.date, cleared.time).time;
+    const key = cleared.reason === 'passed' ? K.slot.clearedPassed : K.slot.clearedLength;
+    notify.info(t(key, { time, minutes: cleared.minutes }), {
+      id: TIME_CLEARED_TOAST_ID,
+    });
+  }, [cleared, slotLabel, t]);
+}
+
+/** One id, so a second cleared pick replaces the first notice. */
+const PICK_CLEARED_TOAST_ID = 'appointment-pick-cleared';
+
+/**
+ * A doctor or a treatment the form cleared is said, not only shown (bugs 198, 202, 203): "Dr. Nitin
+ * does not work at Main · pick another doctor", "Pico laser toning is not sold at Main · pick
+ * another treatment", or that it is no longer sold — once each clearing.
+ */
+function usePicksClearedNotice(state: AppointmentFormState) {
+  const { t } = useTranslation(APPOINTMENT_FORM_NS);
+  const cleared = state.picksCleared;
+  const said = useRef<AppointmentFormState['picksCleared']>(null);
+  useEffect(() => {
+    if (!cleared || said.current === cleared) return;
+    said.current = cleared;
+    const keys = {
+      doctor: K.details.doctorLeftBranch,
+      treatment: K.details.treatmentNotSold,
+      retired: K.details.treatmentRetired,
+    } as const;
+    const text = cleared
+      .map((pick) => t(keys[pick.kind], { name: pick.name, branch: pick.branch }))
+      .join('\n');
+    notify.info(text, { id: PICK_CLEARED_TOAST_ID });
+  }, [cleared, t]);
+}
+
 /** Where the form leaves to — it closes first, then navigates. */
 function useFormExits(
   onClose: () => void,
@@ -236,8 +287,13 @@ function useFormSave(
     draft: state.draft,
     doctorInactive: state.doctorInactive,
     onProblem: (problem) => {
-      if (problem === 'doctor' || problem === 'doctorInactive') ui.setOpenStep('details');
-      else if ((problem === 'slot' || problem === 'passed') && !state.locked) {
+      if (
+        problem === 'doctor' ||
+        problem === 'doctorInactive' ||
+        problem === 'treatment'
+      ) {
+        ui.setOpenStep('details');
+      } else if ((problem === 'slot' || problem === 'passed') && !state.locked) {
         ui.setOpenStep('slot');
       }
     },
@@ -286,6 +342,8 @@ function AppointmentFormSession(props: SessionProps) {
   const state = useAppointmentFormState(props);
   const { ui, asking, closeCancel } = useFormUi(state);
   useCopiedToast(state);
+  useTimeClearedNotice(state);
+  usePicksClearedNotice(state);
   const leaveRef = useRef<((exit: () => void) => void) | null>(null);
   /**
    * Every way out this form starts itself, through the drawer's own: held while a save runs, and

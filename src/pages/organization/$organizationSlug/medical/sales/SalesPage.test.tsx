@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -36,12 +36,19 @@ import * as branchesApi from '@/shared/api/app/branches-api.ts';
 import { fetchTeamDirectory } from '@/shared/api/app/directory-api.ts';
 import { fetchInvoice } from '@/shared/api/app/invoices-api.ts';
 import { fetchAllMedicines } from '@/shared/api/app/medicines-api.ts';
+import {
+  type AppPreferences,
+  preferencesQueryKeys,
+  saveMyPreferences,
+} from '@/shared/api/app/preferences-api.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { findMyMembershipId } from '@/shared/tenancy/my-membership.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import {
   INVOICE_TEST_BRANCHES,
   INVOICE_TEST_TEAM,
   invoiceDetail,
+  TEST_VESU_BRANCH_ID,
 } from '@/tests/utils/invoice-doubles.ts';
 import {
   medicalPage,
@@ -55,7 +62,7 @@ import {
   TEST_PRESCRIPTION_ID,
   TEST_SALE_ID,
 } from '@/tests/utils/medical-doubles.ts';
-import { ledgerRow } from '@/tests/utils/payments-doubles.ts';
+import { ledgerRow, TEST_MONEY_BRANCH_ID } from '@/tests/utils/payments-doubles.ts';
 
 import {
   renderMedicalRoutes,
@@ -123,7 +130,11 @@ beforeEach(() => {
     if (!sale) throw new Error(`no sale ${id}`);
     return sale;
   });
-  vi.mocked(listPrescriptionsToFill).mockResolvedValue([prescriptionToFill()]);
+  vi.mocked(listPrescriptionsToFill).mockResolvedValue({
+    rows: [prescriptionToFill()],
+    next: null,
+    total: 1,
+  });
   vi.mocked(listSaleReminders).mockResolvedValue({
     clinicName: 'Cresence Skin',
     customers: [
@@ -138,6 +149,8 @@ beforeEach(() => {
         sales: [{ id: TEST_SALE_ID, seq: 978, due: 1300, soldAt: UNPAID.soldAt }],
       },
     ],
+    customerCount: 1,
+    dueTotal: 1300,
   });
   vi.mocked(collectSale).mockResolvedValue(ledgerRow({ amount: 1300 }));
   vi.mocked(fetchInvoice).mockResolvedValue(invoiceDetail());
@@ -306,6 +319,81 @@ describe('SalesPage', () => {
     expect(
       screen.queryByTestId('medical-sales-view-action-reminders'),
     ).not.toBeInTheDocument();
+  });
+
+  it('reads the header’s branch (D32): the list, its count and the reminders carry it; All carries none', async () => {
+    await saveMyPreferences({ branchFilter: [TEST_MONEY_BRANCH_ID] });
+    const user = setup();
+    renderMedicalRoutes(`${ROOM}?status=unpaid`, { sales: SalesPage });
+    await waitFor(() =>
+      expect(listMedicalSales).toHaveBeenCalledWith(
+        { status: 'unpaid', branchIds: [TEST_MONEY_BRANCH_ID] },
+        undefined,
+      ),
+    );
+    // Never read for every branch first, while the pick was still loading.
+    for (const [params] of vi.mocked(listMedicalSales).mock.calls) {
+      expect(params?.branchIds).toEqual([TEST_MONEY_BRANCH_ID]);
+    }
+    await waitFor(() =>
+      expect(medicalListSummary).toHaveBeenCalledWith('sales', {
+        status: 'unpaid',
+        branchIds: [TEST_MONEY_BRANCH_ID],
+      }),
+    );
+    for (const [, params] of vi.mocked(medicalListSummary).mock.calls) {
+      expect(params).toMatchObject({ branchIds: [TEST_MONEY_BRANCH_ID] });
+    }
+    await user.click(await screen.findByTestId('medical-sales-view-action-reminders'));
+    expect(listSaleReminders).toHaveBeenCalledWith({
+      status: 'unpaid',
+      branchIds: [TEST_MONEY_BRANCH_ID],
+    });
+    for (const [params] of vi.mocked(listSaleReminders).mock.calls) {
+      expect(params?.branchIds).toEqual([TEST_MONEY_BRANCH_ID]);
+    }
+  });
+
+  it('a branch switched while the list loads never shows the old branch’s sales', async () => {
+    await saveMyPreferences({ branchFilter: [TEST_MONEY_BRANCH_ID] });
+    let answerMain: (
+      page: Awaited<ReturnType<typeof listMedicalSales>>,
+    ) => void = () => {};
+    vi.mocked(listMedicalSales).mockImplementation((params = {}) =>
+      params.branchIds?.[0] === TEST_MONEY_BRANCH_ID
+        ? new Promise((resolve) => {
+            answerMain = resolve;
+          })
+        : Promise.resolve(medicalPage([PAID])),
+    );
+    const { queryClient } = renderMedicalRoutes(ROOM, { sales: SalesPage });
+    await waitFor(() =>
+      expect(listMedicalSales).toHaveBeenCalledWith(
+        { branchIds: [TEST_MONEY_BRANCH_ID] },
+        undefined,
+      ),
+    );
+    const key = preferencesQueryKeys.mine(useOrganizationStore.getState().organizationId);
+    act(() => {
+      queryClient.setQueryData<AppPreferences>(key, (previous) =>
+        previous ? { ...previous, branchFilter: [TEST_VESU_BRANCH_ID] } : previous,
+      );
+    });
+    await waitFor(() =>
+      expect(listMedicalSales).toHaveBeenLastCalledWith(
+        { branchIds: [TEST_VESU_BRANCH_ID] },
+        undefined,
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByTestId('medical-sales-table-row')).toHaveLength(1),
+    );
+    // The first branch's read answers late: it stays under its own key.
+    await act(async () => answerMain(medicalPage([UNPAID, RETURNED])));
+    const rows = screen.getAllByTestId('medical-sales-table-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('Rhea Shah');
+    expect(screen.queryByText('Priya Shah')).not.toBeInTheDocument();
   });
 
   it('New sale is the Invoice drawer with Medical locked, closing back to the room it came from', async () => {

@@ -1,11 +1,10 @@
 import { useParams } from '@tanstack/react-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { appToday } from '@/shared/api/app/app-time.ts';
 import { feedbackQueryKeys, fetchReview } from '@/shared/api/app/feedback-api.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -44,7 +43,7 @@ export function EditReviewPage() {
     recordLabel: t(REVIEW_KEYS.record),
     onMissing: back,
   });
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
 
   return (
     <>

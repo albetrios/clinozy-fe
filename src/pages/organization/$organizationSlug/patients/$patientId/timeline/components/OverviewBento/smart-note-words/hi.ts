@@ -37,4 +37,11 @@ export const WORDS: SmartNoteDictionary = {
     laser: ['लेज़र'],
     microneedling: ['माइक्रोनीडलिंग'],
   },
+  negations: {
+    before: ['बिना', 'कोई', 'ना'],
+    after: ['नहीं', 'नही'],
+    stop: ['लेकिन', 'मगर', 'इसलिए', 'फिर', 'शुरू'],
+    pseudo: ['सुधार नहीं', 'कोई सुधार नहीं', 'आराम नहीं', 'न केवल'],
+    medicineAfter: ['बंद करें', 'बंद किया', 'से एलर्जी'],
+  },
 };

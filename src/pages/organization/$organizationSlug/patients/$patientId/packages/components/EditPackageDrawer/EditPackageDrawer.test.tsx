@@ -100,6 +100,8 @@ const save = () => screen.getByTestId('package-drawer-save');
 const sessions = () => screen.getByTestId('package-drawer-sessions');
 
 beforeEach(() => {
+  // The validity shows its year only outside the current one: keep the clock in 2026 (broke on 1 Jan 2027).
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-10T05:00:00.000Z') });
   signInTestMember();
   for (const fn of Object.values(notifyMock)) fn.mockReset();
   vi.mocked(updatePatientPackage).mockImplementation(async ({ change }) => ({
@@ -109,6 +111,7 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.resetAllMocks();
 });
 

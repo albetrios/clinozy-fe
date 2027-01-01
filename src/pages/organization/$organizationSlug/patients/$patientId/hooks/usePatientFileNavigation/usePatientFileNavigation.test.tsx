@@ -3,12 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
+import { fetchTeamDirectory } from '@/shared/api/app/directory-api.ts';
 import type { PatientNextVisit } from '@/shared/api/app/patient-file-contracts.ts';
 import { viewablePatientFileSections } from '@/shared/app/patient-file-sections.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { useUIStore } from '@/shared/store/useUIStore/index.ts';
+import { DOCTOR_NISHA, teamDoctor } from '@/tests/utils/appointment-doubles.ts';
 import {
   patientFile,
+  patientRecord,
   TEST_CONTACT_ID,
   TEST_PATIENT_ID,
 } from '@/tests/utils/patient-doubles.ts';
@@ -24,18 +27,35 @@ import { usePatientFileNavigation } from './usePatientFileNavigation.ts';
 // their own reads and writes are `useVisits`' to test.
 const visits = vi.hoisted(() => ({
   open: null as { appointmentId: string } | null,
-  start: (() => undefined) as (vars: { patientId: string }) => void,
+  start: (() => undefined) as (vars: {
+    patientId: string;
+    doctorId?: string | null;
+  }) => void,
 }));
 vi.mock('@/shared/hooks/useVisits/index.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useOpenVisit: () => ({ data: visits.open }),
   useStartVisit: () => ({
-    mutate: (vars: { patientId: string }, options?: { onSuccess?: () => void }) => {
+    mutate: (
+      vars: { patientId: string; doctorId?: string | null },
+      options?: { onSuccess?: () => void },
+    ) => {
       visits.start(vars);
       visits.open = { appointmentId: 'appt_priya000000000000000' };
       options?.onSuccess?.();
     },
   }),
+}));
+
+// The team: its first member by name is the accountant (bug 156 / 199).
+const ACCOUNTANT = teamDoctor({
+  id: 'mem_accountant0000000000',
+  name: 'Aarti Accountant',
+  initials: 'AA',
+});
+vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchTeamDirectory: vi.fn(),
 }));
 
 // What she owes, for the Add menu's Payment — its own reads are `useInvoices`' to test.
@@ -123,6 +143,7 @@ function signedInWith(codes: OrganizationPermission[]) {
 beforeEach(() => {
   visits.open = null;
   visits.start = vi.fn();
+  vi.mocked(fetchTeamDirectory).mockResolvedValue([ACCOUNTANT, DOCTOR_NISHA]);
 });
 afterEach(() => {
   resetPatientFile();
@@ -141,6 +162,19 @@ describe('usePatientFileNavigation', () => {
     );
     expect(started.pathname).toBe(`${FILE}/timeline`);
     expect(started.search).toEqual({ visit: 'open' });
+  });
+
+  it('leaves the walk-in’s doctor to Start visit — never the first of the team (bug 156)', async () => {
+    // No usual doctor, and the team's first member by name is the accountant: the file names no
+    // doctor, and Start visit chooses (usual → branch default → a doctor), never the accountant.
+    await follow('startVisit');
+    expect(visits.start).toHaveBeenLastCalledWith({ patientId: TEST_PATIENT_ID });
+
+    visits.open = null;
+    await follow('startVisit', {
+      file: patientFile({ patient: patientRecord({ doctorId: DOCTOR_NISHA.id }) }),
+    });
+    expect(visits.start).toHaveBeenLastCalledWith({ patientId: TEST_PATIENT_ID });
   });
 
   it('offers Resume instead of Start visit while a visit is open', async () => {

@@ -36,7 +36,7 @@
     "reorderLow": "Reorder low stock",
     "sellAllDiscount": "Sell all at 20% off",
     "removeDiscount": "Remove near-expiry discount",
-    "prescriptions": "Prescriptions to fill",
+    "prescriptions": "Prescriptions to fill · {{number}}",
     "paymentReminders": "Send payment reminders",
     "payAllReceived": "Pay all received · {{amount}}",
     "gstSummary": "GST summary"
@@ -424,7 +424,9 @@
         "paid": "Paid",
         "credit": "Credit · {{batch}}",
         "creditStage": "Credit",
-        "adjusted": "Adjusted"
+        "adjusted": "Adjusted",
+        "open": "Open",
+        "left": "{{amount}} left"
       },
       "quickFill": {
         "newOrder": "New purchase order",
@@ -782,13 +784,16 @@
       "enterPackPrice": "Enter the price of one pack"
     },
     "prescriptions": {
-      "sub": "Rx {{rx}} · {{date}} · {{medicines}}"
+      "sub": "Rx {{rx}} · {{date}} · {{medicines}}",
+      "search_one": "{{number}} waiting · search name, mobile or Rx",
+      "search_other": "{{number}} waiting · search name, mobile or Rx"
     },
     "reminders": {
       "title": "Payment reminders",
-      "summary_one": "{{count}} customer owes {{amount}}",
-      "summary_other": "{{count}} customers owe {{amount}}",
+      "summary_one": "{{number}} customer owes {{amount}}",
+      "summary_other": "{{number}} customers owe {{amount}}",
       "hint": "WhatsApp opens with the reminder typed — you send it from there.",
+      "topShown": "Showing the {{number}} who owe most — search or Created narrows the list to reach the rest.",
       "dueOne": "{{amount}} due · Sale #{{seq}}",
       "dueMany_one": "{{amount}} due · {{count}} sale",
       "dueMany_other": "{{amount}} due · {{count}} sales",

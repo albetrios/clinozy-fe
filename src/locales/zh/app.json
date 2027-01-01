@@ -181,6 +181,9 @@
       "booked": "已预约 {{id}} · {{day}} {{time}} · 确认请求已排队",
       "bookedQueued": "已预约 {{id}} · {{day}} {{time}} · 提醒已排队",
       "bookedOnly": "已预约 {{id}} · {{day}} {{time}}",
+      "bookedAt": "已在 {{branch}} 预约 {{id}} · {{day}} {{time}} · 确认请求已排队",
+      "bookedAtQueued": "已在 {{branch}} 预约 {{id}} · {{day}} {{time}} · 提醒已排队",
+      "bookedAtOnly": "已在 {{branch}} 预约 {{id}} · {{day}} {{time}}",
       "moved": "{{id}} 已改到 {{day}} {{time}} · 确认请求已排队",
       "movedOnly": "{{id}} 已改到 {{day}} {{time}}",
       "updated": "{{id}} 已更新",
@@ -261,7 +264,14 @@
     }
   },
   "visits": {
-    "record": "就诊"
+    "record": "就诊",
+    "branchChoice": {
+      "title": "这次就诊在哪个分院？",
+      "description": "您在多个分院工作 · 请选择今天接诊患者的地方",
+      "group": "就诊分院",
+      "homeBranch": "患者所属分院",
+      "confirm": "在此开始就诊"
+    }
   },
   "patientDelete": {
     "title": "删除此患者？",
@@ -1140,6 +1150,7 @@
     },
     "details": {
       "title": "预约",
+      "lockedHint": "此次就诊已开始 · 类型、疗程、医生和时长不能再更改",
       "type": "类型",
       "typeGroup": "预约类型",
       "types": {
@@ -1164,17 +1175,23 @@
       },
       "treatment": "治疗",
       "pickTreatment": "选择治疗",
+      "notSold": "{{name}}（已停售）",
+      "notSoldHere": "{{name}}(此分店不售)",
+      "treatmentNotSold": "{{branch}} 不提供 {{name}} · 请选择其他项目",
+      "treatmentRetired": "{{name}} 已停售 · 请选择其他项目",
       "searchTreatments": "搜索治疗",
       "common": "常用",
       "fromOfferings": "来自服务项目",
       "branch": "分院",
       "pickBranch": "选择分院",
-      "branchClosed": "已关闭的分院",
-      "branchClosedHint": "该分院已关闭 · 请选择其他分院以转移预约",
+      "branchNotBookable": "无法在此预约",
+      "branchNotBookableHint": "此分店不对你开放预约 · 请选择其他分店来移动此到访",
       "doctor": "医生",
       "pickDoctor": "选择医生",
       "searchDoctors": "搜索医生和治疗师",
       "doctorInactive": "该医生未启用 · 请选择其他医生",
+      "notAtBranch": "{{name}}（不在此分店）",
+      "doctorLeftBranch": "{{name}} 不在 {{branch}} 出诊 · 请选择其他医生",
       "length": "时长",
       "minutes": "{{minutes}} 分钟",
       "minutesHint": "{{minutes}} 分钟",
@@ -1203,7 +1220,8 @@
         "branchInactive": "该分院不接受预约",
         "closedDay": "诊所当天休息 · 请选择其他日期",
         "holiday": "{{label}}休息 · 请选择其他日期",
-        "doctorOff": "医生当天不出诊 · 请选择其他日期或医生"
+        "doctorOff": "医生当天不出诊 · 请选择其他日期或医生",
+        "doctorNotAtBranch": "该医生不在此分店出诊 · 请选择其他医生"
       },
       "am": "上午",
       "pm": "下午",
@@ -1211,7 +1229,9 @@
       "free": "{{time}} · 空闲",
       "locked": "已锁定",
       "lockedSummary": "{{day}} · {{time}} · 签到后锁定",
-      "lockedToast": "患者签到后日期和时间即被锁定"
+      "lockedToast": "患者签到后日期和时间即被锁定",
+      "clearedLength": "{{time}} 已放不下 {{minutes}} 分钟的就诊 · 请选择时间",
+      "clearedPassed": "{{time}} 已过 · 请选择时间"
     },
     "footer": {
       "pickTime": "选择时间",
@@ -1226,6 +1246,7 @@
       "passed": "该时间已过 · 请选择之后的时段",
       "taken": "刚被约走 · 请选择其他时段",
       "doctor": "请选择医生",
+      "noDoctorAtBranch": "此分店还没有医生 · 请在 设置 › 分店 中添加",
       "branch": "没有可预约的营业分院",
       "statusNotSaved": "您的更改已保存，但状态“{{status}}”尚未保存。重试即可完成。"
     },

@@ -104,6 +104,7 @@
       "reviewLink": "付款后邀请患者评价时发送",
       "team": "谁在这里工作",
       "preselected": "在此处的表单中预先选中",
+      "deskTasks": "负责此分店的到访确认任务",
       "addFirst": {
         "doctor": "请先把一位医生加入团队",
         "desk": "请先把一位前台加入团队",
@@ -132,6 +133,11 @@
     "reviewLinkInvalid": "请输入以 https:// 开头的链接",
     "added": "已添加 {{name}} 分院",
     "saved": "已保存 {{name}}",
+    "comingVisits": {
+      "message_other": "{{name}} 在 {{branch}} 仍有 {{count}} 个待到访的预约。这些预约仍然保留；请改期或另选他人。",
+      "someone": "一位团队成员",
+      "see": "查看预约"
+    },
     "contactMissing": "请填写电话和邮箱",
     "pinInvalid": "PIN 码需为 6 位数字",
     "places": {

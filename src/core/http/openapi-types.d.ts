@@ -7432,6 +7432,10 @@ export interface operations {
                             working_days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
                         };
                         meta?: {
+                            removed_members: {
+                                membership_id: string;
+                                upcoming_appointments: number;
+                            }[];
                             request_id: string;
                         };
                     };
@@ -7467,9 +7471,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            address_line_one?: string;
+                            address_line_two?: string | null;
+                            area?: string;
+                            city?: string;
                             gst_number?: string | null;
                             id?: string;
+                            name?: string;
                             phone?: string;
+                            postal_code?: string;
+                            state?: string;
                         };
                         meta?: {
                             request_id: string;
@@ -8147,6 +8158,10 @@ export interface operations {
                             membership_id?: string;
                         }[];
                         meta?: {
+                            removed_members: {
+                                membership_id: string;
+                                upcoming_appointments: number;
+                            }[];
                             request_id: string;
                         };
                     };
@@ -8478,6 +8493,10 @@ export interface operations {
                             area?: string;
                             city?: string;
                             closes_at?: string;
+                            default_doctor_membership_id?: string | null;
+                            default_front_desk_membership_id?: string | null;
+                            default_pharmacist_membership_id?: string | null;
+                            default_therapist_membership_id?: string | null;
                             gst_number?: string | null;
                             id?: string;
                             is_main?: boolean;
@@ -10228,12 +10247,16 @@ export interface operations {
                             difference_reason?: string | null;
                             entry_count?: number;
                             events?: {
+                                counted_cash?: number | null;
+                                difference_reason?: string | null;
+                                expected_cash?: number | null;
                                 id?: string;
                                 /** @enum {string} */
-                                kind?: "opened" | "recounted" | "closed" | "auto_closed" | "reopened";
+                                kind?: "opened" | "recounted" | "carried" | "closed" | "auto_closed" | "reopened";
                                 membership_id?: string | null;
                                 /** Format: date-time */
                                 occurred_at?: string;
+                                opening_cash?: number | null;
                                 text?: string | null;
                             }[];
                             expected_cash?: number | null;
@@ -10327,12 +10350,16 @@ export interface operations {
                             difference_reason?: string | null;
                             entry_count?: number;
                             events?: {
+                                counted_cash?: number | null;
+                                difference_reason?: string | null;
+                                expected_cash?: number | null;
                                 id?: string;
                                 /** @enum {string} */
-                                kind?: "opened" | "recounted" | "closed" | "auto_closed" | "reopened";
+                                kind?: "opened" | "recounted" | "carried" | "closed" | "auto_closed" | "reopened";
                                 membership_id?: string | null;
                                 /** Format: date-time */
                                 occurred_at?: string;
+                                opening_cash?: number | null;
                                 text?: string | null;
                             }[];
                             expected_cash?: number | null;
@@ -10412,12 +10439,16 @@ export interface operations {
                             difference_reason?: string | null;
                             entry_count?: number;
                             events?: {
+                                counted_cash?: number | null;
+                                difference_reason?: string | null;
+                                expected_cash?: number | null;
                                 id?: string;
                                 /** @enum {string} */
-                                kind?: "opened" | "recounted" | "closed" | "auto_closed" | "reopened";
+                                kind?: "opened" | "recounted" | "carried" | "closed" | "auto_closed" | "reopened";
                                 membership_id?: string | null;
                                 /** Format: date-time */
                                 occurred_at?: string;
+                                opening_cash?: number | null;
                                 text?: string | null;
                             }[];
                             expected_cash?: number | null;
@@ -10469,6 +10500,7 @@ export interface operations {
                 "application/json": {
                     counted_cash: number;
                     difference_reason?: string;
+                    expected_cash?: number;
                 };
             };
         };
@@ -10503,12 +10535,16 @@ export interface operations {
                             difference_reason?: string | null;
                             entry_count?: number;
                             events?: {
+                                counted_cash?: number | null;
+                                difference_reason?: string | null;
+                                expected_cash?: number | null;
                                 id?: string;
                                 /** @enum {string} */
-                                kind?: "opened" | "recounted" | "closed" | "auto_closed" | "reopened";
+                                kind?: "opened" | "recounted" | "carried" | "closed" | "auto_closed" | "reopened";
                                 membership_id?: string | null;
                                 /** Format: date-time */
                                 occurred_at?: string;
+                                opening_cash?: number | null;
                                 text?: string | null;
                             }[];
                             expected_cash?: number | null;
@@ -10597,12 +10633,16 @@ export interface operations {
                             difference_reason?: string | null;
                             entry_count?: number;
                             events?: {
+                                counted_cash?: number | null;
+                                difference_reason?: string | null;
+                                expected_cash?: number | null;
                                 id?: string;
                                 /** @enum {string} */
-                                kind?: "opened" | "recounted" | "closed" | "auto_closed" | "reopened";
+                                kind?: "opened" | "recounted" | "carried" | "closed" | "auto_closed" | "reopened";
                                 membership_id?: string | null;
                                 /** Format: date-time */
                                 occurred_at?: string;
+                                opening_cash?: number | null;
                                 text?: string | null;
                             }[];
                             expected_cash?: number | null;
@@ -10744,6 +10784,7 @@ export interface operations {
                             discount_total?: number;
                             due_amount?: number;
                             financial_year?: string;
+                            gst_number?: string | null;
                             gst_total?: number;
                             id?: string;
                             /** Format: date */
@@ -10880,6 +10921,7 @@ export interface operations {
                             discount_total?: number;
                             due_amount?: number;
                             financial_year?: string;
+                            gst_number?: string | null;
                             gst_total?: number;
                             id?: string;
                             /** Format: date */
@@ -10975,6 +11017,7 @@ export interface operations {
                             discount_total?: number;
                             due_amount?: number;
                             financial_year?: string;
+                            gst_number?: string | null;
                             gst_total?: number;
                             id?: string;
                             /** Format: date */
@@ -11126,6 +11169,7 @@ export interface operations {
                             discount_total?: number;
                             due_amount?: number;
                             financial_year?: string;
+                            gst_number?: string | null;
                             gst_total?: number;
                             id?: string;
                             /** Format: date */
@@ -11487,6 +11531,7 @@ export interface operations {
                             discount_total?: number;
                             due_amount?: number;
                             financial_year?: string;
+                            gst_number?: string | null;
                             gst_total?: number;
                             id?: string;
                             /** Format: date */
@@ -13042,6 +13087,7 @@ export interface operations {
                             created_by_membership_id?: string | null;
                             /** @enum {string} */
                             direction?: "give" | "take";
+                            given_back_amount?: number;
                             id?: string;
                             invoice_id?: string | null;
                             left_amount?: number;
@@ -13057,6 +13103,7 @@ export interface operations {
                             source_payment_id?: string | null;
                             /** @enum {string} */
                             status?: "open" | "given_back" | "got_back" | "used";
+                            undoable_given_back_amount?: number;
                             /** Format: date-time */
                             updated_at?: string;
                         }[];
@@ -15170,6 +15217,10 @@ export interface operations {
                         }[];
                         meta?: {
                             request_id: string;
+                            summary: {
+                                customer_count: number;
+                                due_total: number;
+                            };
                         };
                     };
                 };
@@ -23567,6 +23618,7 @@ export interface operations {
                             created_by_membership_id?: string | null;
                             /** @enum {string} */
                             direction?: "give" | "take";
+                            given_back_amount?: number;
                             id?: string;
                             invoice_id?: string | null;
                             left_amount?: number;
@@ -23582,6 +23634,7 @@ export interface operations {
                             source_payment_id?: string | null;
                             /** @enum {string} */
                             status?: "open" | "given_back" | "got_back" | "used";
+                            undoable_given_back_amount?: number;
                             /** Format: date-time */
                             updated_at?: string;
                         }[];
@@ -23651,6 +23704,7 @@ export interface operations {
                             created_by_membership_id?: string | null;
                             /** @enum {string} */
                             direction?: "give" | "take";
+                            given_back_amount?: number;
                             id?: string;
                             invoice_id?: string | null;
                             left_amount?: number;
@@ -23666,6 +23720,7 @@ export interface operations {
                             source_payment_id?: string | null;
                             /** @enum {string} */
                             status?: "open" | "given_back" | "got_back" | "used";
+                            undoable_given_back_amount?: number;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -23716,6 +23771,7 @@ export interface operations {
                             created_by_membership_id?: string | null;
                             /** @enum {string} */
                             direction?: "give" | "take";
+                            given_back_amount?: number;
                             id?: string;
                             invoice_id?: string | null;
                             left_amount?: number;
@@ -23731,6 +23787,7 @@ export interface operations {
                             source_payment_id?: string | null;
                             /** @enum {string} */
                             status?: "open" | "given_back" | "got_back" | "used";
+                            undoable_given_back_amount?: number;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -23830,6 +23887,7 @@ export interface operations {
                             created_by_membership_id?: string | null;
                             /** @enum {string} */
                             direction?: "give" | "take";
+                            given_back_amount?: number;
                             id?: string;
                             invoice_id?: string | null;
                             left_amount?: number;
@@ -23845,6 +23903,7 @@ export interface operations {
                             source_payment_id?: string | null;
                             /** @enum {string} */
                             status?: "open" | "given_back" | "got_back" | "used";
+                            undoable_given_back_amount?: number;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -23898,6 +23957,7 @@ export interface operations {
                             created_by_membership_id?: string | null;
                             /** @enum {string} */
                             direction?: "give" | "take";
+                            given_back_amount?: number;
                             id?: string;
                             invoice_id?: string | null;
                             left_amount?: number;
@@ -23913,6 +23973,7 @@ export interface operations {
                             source_payment_id?: string | null;
                             /** @enum {string} */
                             status?: "open" | "given_back" | "got_back" | "used";
+                            undoable_given_back_amount?: number;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -23983,6 +24044,7 @@ export interface operations {
                             created_by_membership_id?: string | null;
                             /** @enum {string} */
                             direction?: "give" | "take";
+                            given_back_amount?: number;
                             id?: string;
                             invoice_id?: string | null;
                             left_amount?: number;
@@ -23998,6 +24060,7 @@ export interface operations {
                             source_payment_id?: string | null;
                             /** @enum {string} */
                             status?: "open" | "given_back" | "got_back" | "used";
+                            undoable_given_back_amount?: number;
                             /** Format: date-time */
                             updated_at?: string;
                         };
@@ -31833,6 +31896,10 @@ export interface operations {
                             working_days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
                         };
                         meta?: {
+                            removed_branches: {
+                                branch_id: string;
+                                upcoming_appointments: number;
+                            }[];
                             request_id: string;
                         };
                     };
@@ -32035,6 +32102,10 @@ export interface operations {
                             working_days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
                         };
                         meta?: {
+                            removed_branches: {
+                                branch_id: string;
+                                upcoming_appointments: number;
+                            }[];
                             request_id: string;
                         };
                     };

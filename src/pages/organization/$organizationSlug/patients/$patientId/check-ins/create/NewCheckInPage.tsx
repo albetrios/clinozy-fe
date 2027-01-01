@@ -1,10 +1,9 @@
 import { useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
 
-import { appToday } from '@/shared/api/app/app-time.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { taskFollowOnOf } from '@/shared/app/task-follow-on.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useCloseTaskAfterForm } from '@/shared/hooks/useTaskFollowOn/index.ts';
 
 import { validatePatientFeedbackSearch } from '../../patient-id.dialog-search.ts';
@@ -28,7 +27,7 @@ export function NewCheckInPage() {
   const access = useAppAccess();
   const canEdit = access.isResolved ? access.can('patients', 'edit') : undefined;
   const { behind, back, isAllowed } = usePatientFileDialog({ canOpen: canEdit });
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const closeTask = useCloseTaskAfterForm();
 
   return (

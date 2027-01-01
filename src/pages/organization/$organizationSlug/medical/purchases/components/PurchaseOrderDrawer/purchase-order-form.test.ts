@@ -32,6 +32,7 @@ import {
   switchedLines,
   typedMedicineKey,
   typedMedicineName,
+  withReorderLines,
 } from './purchase-order-form.ts';
 
 const KR_ID = 'sup_krmedical000000000000';
@@ -286,6 +287,95 @@ describe('the purchase order’s form (medical.md:254–267)', () => {
       'items.0.rate': 'lines.0.rate',
       'items.1.rate': 'lines.2.rate',
       'items.1.newMedicineName': 'lines.2.medicineId',
+    });
+  });
+
+  // Bug 117: one tap on "Reorder low stock" replaced every row typed on the order.
+  describe('"Reorder low stock" on an order already begun (bug 117)', () => {
+    const SUNSTOP = medicineRow({ id: 'med_sunstop0000000000000', name: 'Sunstop Gel' });
+    const LIP_BALM = medicineRow({ id: 'med_lipbalm0000000000000', name: 'Lip Balm' });
+    const typedRows = () => [
+      {
+        ...emptyOrderLine(),
+        medicineId: SUNSTOP.id,
+        qty: 30,
+        free: 3,
+        rate: 24_500,
+        gst: '12',
+      },
+      {
+        ...emptyOrderLine(),
+        medicineId: typedMedicineKey('new foot cream'),
+        qty: 12,
+        rate: 9_000,
+      },
+      { ...emptyOrderLine(), medicineId: LIP_BALM.id, qty: 24, rate: 4_000, gst: '12' },
+    ];
+    const medicines = [SUNSTOP, LIP_BALM, UNCAP, ARGANLIF, TRICHOSPIRE];
+
+    it('keeps the typed rows with their packs, free packs and rates; the low medicines come below', () => {
+      const lines = typedRows();
+      const result = withReorderLines(lines, medicines, KR_ID, true);
+      expect(result.allFit).toBe(true);
+      expect(result.lines.slice(0, 3)).toEqual(lines);
+      expect(result.lines.slice(3).map((line) => line.medicineId)).toEqual([
+        ARGANLIF.id,
+        TRICHOSPIRE.id,
+      ]);
+    });
+
+    it('adds a low medicine already on the order once, and a second tap adds nothing', () => {
+      const typedLow = {
+        ...emptyOrderLine(),
+        medicineId: ARGANLIF.id,
+        qty: 2,
+        rate: 50_000,
+      };
+      const first = withReorderLines([typedLow], medicines, KR_ID, true);
+      expect(first.lines).toEqual([
+        typedLow,
+        reorderLines([TRICHOSPIRE], KR_ID, true)[0],
+      ]);
+      const second = withReorderLines(first.lines, medicines, KR_ID, true);
+      expect(second).toEqual({ lines: first.lines, allFit: true });
+    });
+
+    it('never adds a low medicine already typed by its name, whatever its case', () => {
+      const typedByName = {
+        ...emptyOrderLine(),
+        medicineId: typedMedicineKey(' arganlif hair SERUM 50 ml '),
+        qty: 3,
+        rate: 48_000,
+      };
+      const result = withReorderLines([typedByName], medicines, KR_ID, true);
+      expect(result.lines.map((line) => line.medicineId)).toEqual([
+        typedByName.medicineId,
+        TRICHOSPIRE.id,
+      ]);
+    });
+
+    it('drops an untouched blank row, keeps a blank row with a figure typed in it', () => {
+      const blank = emptyOrderLine();
+      const begun = { ...emptyOrderLine(), qty: 4 };
+      const result = withReorderLines([blank, begun], medicines, KR_ID, true);
+      expect(result.lines).toEqual([begun, ...reorderLines(medicines, KR_ID, true)]);
+    });
+
+    it('fills an empty order as before', () => {
+      expect(withReorderLines([], medicines, KR_ID, false)).toEqual({
+        lines: reorderLines(medicines, KR_ID, false),
+        allFit: true,
+      });
+    });
+
+    it('on a full order loses nothing and says not every low medicine fitted', () => {
+      const full = Array.from({ length: ORDER_LINES_MAX }, (_, index) => ({
+        ...emptyOrderLine(),
+        medicineId: typedMedicineKey(`item ${String(index)}`),
+        rate: 100,
+      }));
+      const result = withReorderLines(full, medicines, KR_ID, true);
+      expect(result).toEqual({ lines: full, allFit: false });
     });
   });
 });

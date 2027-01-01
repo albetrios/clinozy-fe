@@ -349,8 +349,14 @@ export function primeMedicalRoom() {
   vi.mocked(listSaleReminders).mockResolvedValue({
     clinicName: 'Cresence Skin',
     customers: [],
+    customerCount: 0,
+    dueTotal: 0,
   });
-  vi.mocked(listPrescriptionsToFill).mockResolvedValue([prescriptionToFill()]);
+  vi.mocked(listPrescriptionsToFill).mockResolvedValue({
+    rows: [prescriptionToFill()],
+    next: null,
+    total: 1,
+  });
 
   vi.mocked(listMedicines).mockResolvedValue(medicalPage(MEDICINE_ROWS));
   vi.mocked(fetchAllMedicines).mockResolvedValue(MEDICINE_ROWS);

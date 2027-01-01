@@ -43,6 +43,7 @@ export const MEDICAL_KEYS = {
     reorderLow: 'viewActions.reorderLow',
     sellAllDiscount: 'viewActions.sellAllDiscount',
     removeDiscount: 'viewActions.removeDiscount',
+    /** "Prescriptions to fill · 23" — every waiting one counted, not only the first page. */
     prescriptions: 'viewActions.prescriptions',
     /** Sales with Status Unpaid (`medical.md:17`, Q-M6). */
     paymentReminders: 'viewActions.paymentReminders',

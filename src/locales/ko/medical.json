@@ -36,7 +36,7 @@
     "reorderLow": "재고 부족 재주문",
     "sellAllDiscount": "모두 20% 할인 판매",
     "removeDiscount": "유효기간 임박 할인 해제",
-    "prescriptions": "조제할 처방전",
+    "prescriptions": "조제할 처방전 · {{number}}",
     "paymentReminders": "결제 알림 보내기",
     "payAllReceived": "입고분 모두 지불 · {{amount}}",
     "gstSummary": "GST 요약"
@@ -405,7 +405,9 @@
         "paid": "결제 완료",
         "credit": "크레딧 · {{batch}}",
         "creditStage": "크레딧",
-        "adjusted": "정산됨"
+        "adjusted": "정산됨",
+        "open": "미상계",
+        "left": "잔액 {{amount}}"
       },
       "quickFill": {
         "newOrder": "새 구매 주문",
@@ -758,12 +760,14 @@
       "enterPackPrice": "한 팩의 가격을 입력하세요"
     },
     "prescriptions": {
-      "sub": "처방 {{rx}} · {{date}} · {{medicines}}"
+      "sub": "처방 {{rx}} · {{date}} · {{medicines}}",
+      "search_other": "{{number}}건 대기 · 이름, 휴대폰, 처방전 번호 검색"
     },
     "reminders": {
       "title": "결제 알림",
-      "summary_other": "고객 {{count}}명이 {{amount}}을(를) 미결제 중입니다",
+      "summary_other": "고객 {{number}}명이 {{amount}}을(를) 미결제 중입니다",
       "hint": "WhatsApp이 알림이 작성된 상태로 열리며, 전송은 WhatsApp에서 직접 합니다.",
+      "topShown": "미수금이 많은 상위 {{number}}명을 표시 중 — 나머지는 검색이나 생성일로 목록을 좁혀 찾으세요.",
       "dueOne": "{{amount}} 미결제 · 판매 #{{seq}}",
       "dueMany_other": "{{amount}} 미결제 · 판매 {{count}}건",
       "noPhone": "저장된 전화번호 없음",

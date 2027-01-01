@@ -533,6 +533,47 @@ describe('useBookAppointment — a new booking', () => {
     await waitFor(() => expect(listAppointments).toHaveBeenCalledTimes(2));
   });
 
+  it('shows the visit on the board after booking it at a branch picked in the form (bug 201)', async () => {
+    const NORTH = 'brn_north000000000000000';
+    const SOUTH = 'brn_south000000000000000';
+    // The server answers a range for the header's branches only.
+    vi.mocked(fetchAppointmentRange).mockImplementation(async ({ from, to, branchIds }) =>
+      server.rows.filter(
+        (row) =>
+          row.date >= from &&
+          row.date <= to &&
+          (branchIds.length === 0 || branchIds.includes(row.branchId)),
+      ),
+    );
+    const { result } = renderHook(
+      () => ({
+        board: useAppointmentRange({
+          status: 'active',
+          branchIds: [NORTH, SOUTH],
+          from: APPOINTMENT_TOMORROW,
+          to: APPOINTMENT_TOMORROW,
+        }),
+        book: useBookAppointment(),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.board.isSuccess).toBe(true));
+    expect(result.current.board.data).toEqual([]);
+
+    await act(() =>
+      result.current.book.mutateAsync({
+        kind: 'new',
+        input: { ...NEW_BOOKING, branchId: SOUTH },
+      }),
+    );
+
+    await waitFor(() =>
+      expect(result.current.board.data?.map((row) => [row.id, row.branchId])).toEqual([
+        ['appt_meera0000000000000000', SOUTH],
+      ]),
+    );
+  });
+
   it.each([
     ['confirm_requested', ' · confirm request queued'],
     ['reminder_queued', ' · reminder queued'],

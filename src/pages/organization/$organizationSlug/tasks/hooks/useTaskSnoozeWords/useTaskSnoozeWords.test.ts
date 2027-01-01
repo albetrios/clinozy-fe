@@ -29,6 +29,8 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  // A date shows its year only outside the current one: the clock stays in 2026 with the cases.
+  vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
   useLocaleStore.setState({ formatLocale: 'en-GB', hourCycle: 'h12' });
   // The clock reads October 2026, as the dates do: a date of another year is written with its
   // year, so a test run in a later year must not see these as last year's.

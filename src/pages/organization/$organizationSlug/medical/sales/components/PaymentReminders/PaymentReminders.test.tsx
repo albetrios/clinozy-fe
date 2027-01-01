@@ -96,6 +96,8 @@ beforeEach(() => {
   vi.mocked(listSaleReminders).mockResolvedValue({
     clinicName: 'Cresence Skin',
     customers: [WALK_IN, DHARTI],
+    customerCount: 2,
+    dueTotal: 1789,
   });
 });
 afterEach(async () => {
@@ -119,6 +121,7 @@ describe('PaymentReminders (medical.md:17, Q-M6)', () => {
       '2 customers owe ₹1,789',
     );
     expect(panel).toHaveTextContent('WhatsApp opens with the reminder typed');
+    expect(within(panel).queryByTestId(`${PANEL}-top-shown`)).not.toBeInTheDocument();
     const [walkIn, dharti] = within(panel).getAllByTestId(`${PANEL}-row`);
     expect(walkIn).toHaveTextContent('Meera Joshi');
     expect(walkIn).toHaveTextContent('₹1,226 due · 2 sales · No phone saved');
@@ -126,6 +129,29 @@ describe('PaymentReminders (medical.md:17, Q-M6)', () => {
     expect(dharti).toHaveTextContent('₹563 due · Sale #978');
     expect(await axeForDialog(panel)).toHaveNoViolations();
     expect(listSaleReminders).toHaveBeenCalledWith({});
+  });
+
+  it('says how many owe and what, over every buyer — not only the 100 listed (bug 211)', async () => {
+    const listed = Array.from({ length: 100 }, (_, index) => ({
+      ...DHARTI,
+      customer: { ...DHARTI.customer, id: `con_owes${String(index).padStart(16, '0')}` },
+      due: 102,
+    }));
+    vi.mocked(listSaleReminders).mockResolvedValue({
+      clinicName: 'Cresence Skin',
+      customers: listed,
+      customerCount: 106,
+      dueTotal: 10_800,
+    });
+    const { panel } = await openPanel();
+    expect(within(panel).getAllByTestId(`${PANEL}-row`)).toHaveLength(100);
+    expect(within(panel).getByTestId(`${PANEL}-summary`)).toHaveTextContent(
+      '106 customers owe ₹10,800',
+    );
+    // The six who owe least are not lost in silence: the panel says where they are.
+    expect(within(panel).getByTestId(`${PANEL}-top-shown`)).toHaveTextContent(
+      'Showing the 100 who owe most — search or Created narrows the list to reach the rest.',
+    );
   });
 
   it('opens WhatsApp with the reminder typed and rings the customer — nothing is sent from here', async () => {
@@ -181,6 +207,8 @@ describe('PaymentReminders (medical.md:17, Q-M6)', () => {
     vi.mocked(listSaleReminders).mockResolvedValue({
       clinicName: 'Cresence Skin',
       customers: [],
+      customerCount: 0,
+      dueTotal: 0,
     });
     const view = renderMedicalDrawer(<PaymentReminders params={{}} />);
     await waitFor(() => expect(listSaleReminders).toHaveBeenCalled());

@@ -37,4 +37,31 @@ export const WORDS: SmartNoteDictionary = {
     laser: ['Laser'],
     microneedling: ['Microagulhamento', 'microneedling'],
   },
+  negations: {
+    before: ['não', 'sem', 'nega', 'nenhum', 'nenhuma', 'ausência de'],
+    stop: [
+      'mas',
+      'porém',
+      'exceto',
+      'então',
+      'iniciar',
+      'começar',
+      'sugerido',
+      'aconselhado',
+    ],
+    pseudo: ['sem melhora', 'sem melhoria', 'sem mudança', 'não só', 'não apenas'],
+    answers: ['não', 'nenhum', 'nenhuma', 'negativo'],
+    medicineBefore: [
+      'sem melhora com',
+      'sem resposta a',
+      'suspender',
+      'suspenso',
+      'evitar',
+      'alergia a',
+      'alérgico a',
+      'alérgica a',
+    ],
+  },
+  /** Portuguese "no" is "in the" ("dor no rosto"), never the English negation. */
+  ignoreEnglish: ['no'],
 };

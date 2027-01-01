@@ -1,4 +1,5 @@
 export {
+  type StartVisitResult,
   type StartVisitVars,
   useOpenVisit,
   useSetVisitCheck,

@@ -36,7 +36,7 @@
     "reorderLow": "Réapprovisionner le stock faible",
     "sellAllDiscount": "Tout vendre à −20 %",
     "removeDiscount": "Retirer la remise avant expiration",
-    "prescriptions": "Ordonnances à délivrer",
+    "prescriptions": "Ordonnances à délivrer · {{number}}",
     "paymentReminders": "Envoyer des rappels de paiement",
     "payAllReceived": "Payer tout le reçu · {{amount}}",
     "gstSummary": "Récapitulatif GST"
@@ -443,7 +443,9 @@
         "paid": "Payé",
         "credit": "Avoir · {{batch}}",
         "creditStage": "Avoir",
-        "adjusted": "Imputé"
+        "adjusted": "Imputé",
+        "open": "Ouvert",
+        "left": "{{amount}} restant"
       },
       "quickFill": {
         "newOrder": "Nouveau bon de commande",
@@ -806,14 +808,18 @@
       "enterPackPrice": "Saisissez le prix d’une boîte"
     },
     "prescriptions": {
-      "sub": "Ordonnance {{rx}} · {{date}} · {{medicines}}"
+      "sub": "Ordonnance {{rx}} · {{date}} · {{medicines}}",
+      "search_one": "{{number}} en attente · nom, mobile ou n° d’ordonnance",
+      "search_many": "{{number}} en attente · nom, mobile ou n° d’ordonnance",
+      "search_other": "{{number}} en attente · nom, mobile ou n° d’ordonnance"
     },
     "reminders": {
       "title": "Rappels de paiement",
-      "summary_one": "{{count}} client doit {{amount}}",
-      "summary_many": "{{count}} clients doivent {{amount}}",
-      "summary_other": "{{count}} clients doivent {{amount}}",
+      "summary_one": "{{number}} client doit {{amount}}",
+      "summary_many": "{{number}} clients doivent {{amount}}",
+      "summary_other": "{{number}} clients doivent {{amount}}",
       "hint": "WhatsApp s'ouvre avec le rappel rédigé : vous l'envoyez depuis WhatsApp.",
+      "topShown": "Les {{number}} qui doivent le plus sont affichés — la recherche ou Créé affinent la liste pour atteindre les autres.",
       "dueOne": "{{amount}} dû · Vente #{{seq}}",
       "dueMany_one": "{{amount}} dû · {{count}} vente",
       "dueMany_many": "{{amount}} dû · {{count}} ventes",

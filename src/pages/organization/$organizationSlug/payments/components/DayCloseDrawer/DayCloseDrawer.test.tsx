@@ -3,6 +3,7 @@ import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import { type BranchOption, fetchActiveBranches } from '@/shared/api/app/branches-api.ts';
 import {
   acceptOpeningCash,
@@ -279,6 +280,29 @@ afterEach(() => {
 });
 
 describe('Day close — the gate (payments.md:331; H:5114–5116)', () => {
+  it("opens the clinic's own today, and moves with the clinic zone; a picked day stays", async () => {
+    // 19:00 UTC on the 9th: already the 10th in India (00:30), still the 9th in Dubai (23:00).
+    vi.setSystemTime(new Date('2026-10-09T19:00:00Z'));
+    try {
+      const { unmount } = await openDayClose();
+      expect(fetchDayClose).toHaveBeenLastCalledWith(branch.id, TODAY);
+      act(() => {
+        setAppTimeZone('Asia/Dubai');
+      });
+      await waitFor(() =>
+        expect(fetchDayClose).toHaveBeenLastCalledWith(branch.id, YESTERDAY),
+      );
+      unmount();
+      // A day the member picked is kept, whatever the zone.
+      await openDayClose({ date: '2026-10-05' });
+      expect(fetchDayClose).toHaveBeenLastCalledWith(branch.id, '2026-10-05');
+    } finally {
+      act(() => {
+        setAppTimeZone(APP_TIME_ZONE);
+      });
+    }
+  });
+
   it('opens today on the opening clinozy-be would carry, with Recount and Accept', async () => {
     await openDayClose();
     expect(fetchDayClose).toHaveBeenCalledWith(branch.id, TODAY);
@@ -431,6 +455,34 @@ describe('Day close — the working day (payments.md:73–80; Q-G5)', () => {
     expect(await axeForDialog(screen.getByTestId(D))).toHaveNoViolations();
   });
 
+  it('wraps the expected and accepted lines at every width, never splitting the amount', async () => {
+    vi.mocked(fetchDayClose).mockResolvedValue(
+      openView({ cashIn: 127122.65, expectedCash: 127122.65 }),
+    );
+    await openDayClose();
+    const amount = within(part('strip-cash')).getByText('₹1,27,122.65', {
+      selector: '.text-caption > span',
+    });
+    const expected = amount.parentElement as HTMLElement;
+    expect(expected).toHaveTextContent('Expected in drawer ₹1,27,122.65');
+    expect(amount.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['inline-block', 'max-w-full']),
+    );
+    const accepted = within(part('strip-opening')).getByText(
+      'Accepted by Nisha S. · 9:12 am',
+    );
+    for (const line of [expected, accepted, accepted.parentElement as HTMLElement]) {
+      const classes = line.className.split(/\s+/);
+      expect(classes).not.toContain('truncate');
+      expect(classes).not.toContain('md:truncate');
+    }
+    const acceptedRow = (accepted.parentElement as HTMLElement).className.split(/\s+/);
+    expect(acceptedRow).toContain('items-start');
+    expect(
+      acceptedRow.some((name) => name.startsWith('md:') || name.startsWith('max-md:')),
+    ).toBe(false);
+  });
+
   it('nets a negative mode with a minus, and shows Credit only when it moved', async () => {
     vi.mocked(fetchDayClose).mockResolvedValue(
       openView({ netByMode: { cash: -120, upi: 0, card: 0, credit: 50 } }),
@@ -579,6 +631,24 @@ describe('Day close — the closed day (H:5117–5121)', () => {
     expect(report).not.toHaveTextContent('Opening cash ₹0.00');
     expect(screen.queryByTestId(`${D}-close-day`)).not.toBeInTheDocument();
     expect(await axeForDialog(screen.getByTestId(D))).toHaveNoViolations();
+  });
+
+  it('wraps the report’s sub lines at every width, never splitting the amount', async () => {
+    vi.mocked(fetchDayClose).mockResolvedValue(
+      closedView({ cashIn: 127122.65, expectedCash: 127122.65 }),
+    );
+    await openDayClose({ date: YESTERDAY });
+    const amount = within(part('report-counted')).getByText('₹1,27,122.65', {
+      selector: '.text-caption > span',
+    });
+    const expected = amount.parentElement as HTMLElement;
+    expect(expected).toHaveTextContent('Expected ₹1,27,122.65');
+    expect(amount.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['inline-block', 'max-w-full']),
+    );
+    const classes = expected.className.split(/\s+/);
+    expect(classes).not.toContain('truncate');
+    expect(classes).not.toContain('md:truncate');
   });
 
   it('reads a day the worker closed as force-closed: opened automatically, not counted', async () => {
