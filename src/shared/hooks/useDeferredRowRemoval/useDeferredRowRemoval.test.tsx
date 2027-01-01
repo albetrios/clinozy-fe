@@ -275,6 +275,41 @@ describe('useDeferredRowRemoval — the screen goes (bug 31)', () => {
     expect(notes()).toEqual([]);
   });
 
+  it('keeps a leave behind its full Undo when the screen goes (bug 206: Settings closed)', async () => {
+    const view = setup();
+    remove(view, 'a', { kind: 'leave' });
+    await pass(2_000);
+    view.unmount();
+    await pass(WINDOW_MS - 2_001);
+    expect(api.leaveOrganization).not.toHaveBeenCalled();
+    expect(notes()).toHaveLength(1);
+    await pass(1);
+    expect(api.leaveOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it('undoes a leave after its screen has gone, and sends nothing', async () => {
+    const view = setup();
+    remove(view, 'a', { kind: 'leave' });
+    await pass(2_000);
+    view.unmount();
+    await pass(3_000);
+    undo('a');
+    await pass(WINDOW_MS * 2);
+    expect(api.leaveOrganization).not.toHaveBeenCalled();
+    expect(notes()).toEqual([]);
+    expect(rowIds()).toEqual(['a', 'b']);
+  });
+
+  it('still sends a leave whose screen has gone when the person signs out or switches', async () => {
+    const view = setup();
+    remove(view, 'a', { kind: 'leave' });
+    view.unmount();
+    expect(api.leaveOrganization).not.toHaveBeenCalled();
+    await unsentWork.sendHeld?.();
+    expect(api.leaveOrganization).toHaveBeenCalledTimes(1);
+    expect(notes()).toEqual([]);
+  });
+
   it('tells a refusal after the unmount, and puts the row back', async () => {
     api.removeMember.mockRejectedValue(refusal(403, 'missing_permission'));
     const view = setup();

@@ -217,8 +217,8 @@ through [`useDeferredRowRemoval`](../../src/shared/hooks/useDeferredRowRemoval),
 drops the row from every cached variant of the list **immediately**, shows the shared
 undo toast, and sends the write once the window closes (5s in Settings, 10s in the Users
 room) — or as soon as the screen, the session or the page goes. It serves the Users room
-(`UserDeleteConfirm`, `UserLeaveConfirm`, Roles & access) and both org panels
-(`OrganizationMembersPanel`, `OrganizationRolesPanel`).
+(`UserDeleteConfirm`, Roles & access), the shared `LeaveClinicConfirm` (the Users room and
+Settings › Account) and both org panels (`OrganizationMembersPanel`, `OrganizationRolesPanel`).
 
 What it owns that a mutation's own `optimisticInfinite` patch cannot:
 
@@ -234,6 +234,9 @@ What it owns that a mutation's own `optimisticInfinite` patch cannot:
   request the browser finishes without the page; on a clinic switch or a sign-out, first and
   under the clinic it was confirmed in (`unsentWork.sendHeld`; waited for 10s and 3s at
   most). Hiding the tab sends nothing: Undo still works when the person comes back.
+- **A leave outlives its screen** (bug 206). It is the one removal the screen going does not
+  send: Settings › Account raises it, and closing Settings keeps its full 10s Undo. The page
+  going, a clinic switch and a sign-out still send it as above, so no timer is left behind.
 - **It is said only once it is true.** "Removing <name>…" stays until clinozy-be has
   answered, then "<name> removed". Only a 404 counts as done — someone else was first. A 409
   means busy and is asked again with a new key, except the one that says somebody holds the

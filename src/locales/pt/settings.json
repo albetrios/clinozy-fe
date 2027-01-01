@@ -540,5 +540,15 @@
         "confirm": "Confirmar cancelamento"
       }
     }
+  },
+  "leaveClinic": {
+    "title": "Sair de {{clinic}}?",
+    "description": "Você perderá o acesso a {{clinic}} — suas seções, registros e equipe — e voltará às suas clínicas. Você pode desfazer por alguns segundos após confirmar.",
+    "confirm": "Sair da clínica",
+    "stay": "Ficar",
+    "pending": "Saindo de {{clinic}}…",
+    "done": "Você saiu de {{clinic}}",
+    "clinicFallback": "esta clínica",
+    "body": "Você perderá o acesso a {{clinic}} — suas seções, registros e equipe. Sua conta continua; você pode ser convidado de novo."
   }
 }

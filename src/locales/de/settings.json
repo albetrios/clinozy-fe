@@ -535,5 +535,15 @@
         "confirm": "Kündigung bestätigen"
       }
     }
+  },
+  "leaveClinic": {
+    "title": "{{clinic}} verlassen?",
+    "description": "Sie verlieren den Zugriff auf {{clinic}} — ihre Bereiche, Daten und das Team — und kehren zu Ihren Kliniken zurück. Sie können kurz nach der Bestätigung rückgängig machen.",
+    "confirm": "Klinik verlassen",
+    "stay": "Bleiben",
+    "pending": "{{clinic}} wird verlassen…",
+    "done": "Sie haben {{clinic}} verlassen",
+    "clinicFallback": "diese Klinik",
+    "body": "Sie verlieren den Zugriff auf {{clinic}} — ihre Bereiche, Daten und das Team. Ihr Konto bleibt; Sie können erneut eingeladen werden."
   }
 }
