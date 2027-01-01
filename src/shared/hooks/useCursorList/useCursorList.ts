@@ -53,6 +53,12 @@ export interface CursorListResult<T, TPage extends ListPage<T> = ListPage<T>> {
 /** The last part of the key a poll reads the first page under — its own query, beside the list's. */
 const FIRST_PAGE_POLL = 'first-page-poll';
 
+/** The last part of the key a poll reads every loaded page under (`pollLoadedPages`). */
+const LOADED_PAGES_POLL = 'loaded-pages-poll';
+
+/** How many loaded pages a `pollLoadedPages` tick reads at most, by default. */
+const POLL_PAGE_LIMIT = 5;
+
 /** A row's `id` as text, or `null` for a row without one. */
 function rowIdOf(row: unknown): string | null {
   if (typeof row !== 'object' || row === null || !('id' in row)) return null;
@@ -108,6 +114,19 @@ function sameFirstPage(cached: ListPage<unknown> | undefined, fresh: ListPage<un
  * pages refresh with a write's invalidation, a retry or a new view. There is
  * no `maxPages` cap: clinozy-be's keyset lists only page forward, and TanStack
  * drops the FIRST page past the cap, which nothing could then load back.
+ *
+ * **`pollLoadedPages` reads every loaded page on a tick instead** — for a list where a change
+ * deep down must show within a tick too (the Agenda on a busy day: a visit moved on page two).
+ * The pages are read in order, each from the fresh one before it, and swapped in at once, so
+ * the rows on screen — and the scroll place — stay until the new ones are there. A tick is
+ * skipped while any fetch of the list is out, or while `pausePolling` says a write is out; an
+ * answer is dropped when a write paused it or patched the rows while it was out. The clock
+ * itself never restarts: a skipped tick waits for the next one. A row that moved to a later page
+ * between two of the tick's reads shows once, where it was read first.
+ *
+ * **Cost:** one request per page read, each after the one before — at most `pollPageLimit`
+ * (default 5) a tick. Loaded pages past the limit are kept as they are (less any row the fresh
+ * pages now hold) until a write's invalidation, a retry or a new view reads them.
  */
 export function useCursorList<T, TPage extends ListPage<T> = ListPage<T>>(args: {
   queryKey: QueryKey;
@@ -122,6 +141,21 @@ export function useCursorList<T, TPage extends ListPage<T> = ListPage<T>>(args: 
   refetchInterval?: number;
   /** Read every loaded page again when the window regains focus (default: TanStack's own). */
   refetchOnWindowFocus?: boolean;
+  /**
+   * A poll tick reads every loaded page, not the first alone (default: false) — see
+   * {@link useCursorList}.
+   */
+  pollLoadedPages?: boolean;
+  /**
+   * The most pages a `pollLoadedPages` tick reads (default 5); deeper loaded pages stay as they are.
+   */
+  pollPageLimit?: number;
+  /**
+   * Whether a write is out that a poll would undo on screen (its optimistic patch): the tick is
+   * skipped, and an answer that comes back while it is true is dropped. Read at each tick, so
+   * the clock keeps its pace (default: never paused).
+   */
+  pausePolling?: () => boolean;
 }): CursorListResult<T, TPage> {
   const queryClient = useQueryClient();
   const notifyOnError = args.notifyOnError ?? true;
@@ -141,14 +175,73 @@ export function useCursorList<T, TPage extends ListPage<T> = ListPage<T>>(args: 
 
   const { fetchNextPage, refetch: refetchLoadedPages } = query;
 
+  /**
+   * `pollLoadedPages`: the loaded pages up to `pollPageLimit`, in order, each from the fresh one
+   * before it, then the deeper loaded pages as they were. A row already read on an earlier page
+   * of this tick — it moved down between two reads — is left out of the later page, so no row
+   * shows twice.
+   */
+  const readLoadedPages = async (
+    loaded: InfiniteData<TPage, string | undefined>,
+  ): Promise<InfiniteData<TPage, string | undefined>> => {
+    const limit = Math.min(loaded.pages.length, args.pollPageLimit ?? POLL_PAGE_LIMIT);
+    const seen = new Set<string>();
+    const unseen = (page: TPage): TPage => {
+      const rows = page.rows.filter((row) => {
+        const id = rowIdOf(row);
+        if (id === null) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      return rows.length === page.rows.length ? page : { ...page, rows };
+    };
+    const pages: TPage[] = [];
+    const pageParams: (string | undefined)[] = [];
+    let after: string | undefined;
+    let more = true;
+    for (let index = 0; index < limit && more; index += 1) {
+      const page = await args.queryFn(after);
+      pages.push(unseen(page));
+      pageParams.push(after);
+      more = page.hasMore && Boolean(page.next);
+      after = page.next ?? undefined;
+    }
+    if (more && limit < loaded.pages.length) {
+      pages.push(...loaded.pages.slice(limit).map(unseen));
+      pageParams.push(...loaded.pageParams.slice(limit));
+    }
+    return { pages, pageParams };
+  };
+
   /** One poll tick: the first page alone, unless it is all there is or it moved. */
   const pollFirstPage = useEffectEvent(async () => {
     const queryKey = args.queryKey;
+    const paused = () => args.pausePolling?.() ?? false;
+    if (paused()) return;
     const state =
       queryClient.getQueryState<InfiniteData<TPage, string | undefined>>(queryKey);
     // A first load, a next page or a refetch is already out: its answer is as fresh.
     if (state?.fetchStatus !== 'idle') return;
     const loaded = state.data;
+    if (loaded && args.pollLoadedPages) {
+      let fresh: InfiniteData<TPage, string | undefined>;
+      try {
+        fresh = await queryClient.query({
+          queryKey: [...queryKey, LOADED_PAGES_POLL],
+          queryFn: () => readLoadedPages(loaded),
+          staleTime: 0,
+          gcTime: 0,
+          meta: { notifyOnError },
+        });
+      } catch {
+        return; // said by the query cache; the rows on screen stay
+      }
+      // A write went out, or a next page, a write's patch or a refetch landed: what it wrote stands.
+      if (paused() || queryClient.getQueryData(queryKey) !== loaded) return;
+      queryClient.setQueryData(queryKey, fresh);
+      return;
+    }
     if (!loaded || loaded.pages.length <= 1) {
       await refetchLoadedPages().catch(() => undefined);
       return;
@@ -168,7 +261,7 @@ export function useCursorList<T, TPage extends ListPage<T> = ListPage<T>>(args: 
       return; // said by the query cache; the rows on screen stay
     }
     // A next page, a write's patch or a refetch landed meanwhile: what it wrote stands.
-    if (queryClient.getQueryData(queryKey) !== loaded) return;
+    if (paused() || queryClient.getQueryData(queryKey) !== loaded) return;
     if (!sameFirstPage(loaded.pages[0], head)) {
       await refetchLoadedPages().catch(() => undefined);
       return;

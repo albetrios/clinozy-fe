@@ -1,5 +1,11 @@
-import { keepPreviousData } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import {
+  focusManager,
+  keepPreviousData,
+  type Mutation,
+  type RefetchOptions,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useCallback, useEffect, useEffectEvent } from 'react';
 
 import i18n from '@/lib/i18n/i18n.ts';
 import { clockTimeOptions } from '@/lib/i18n/intl-config.ts';
@@ -27,6 +33,7 @@ import {
   type AppointmentListParams,
   type AppointmentRangeParams,
   type AppointmentRow,
+  APPOINTMENTS_REFETCH_MS,
   type AppointmentSlotParams,
   type AppointmentStatusRoute,
   bookableTreatmentsOf,
@@ -186,20 +193,80 @@ export function withAppointmentStatus(
 // ── Reads ──
 
 /**
+ * Whether a write carries a booking — a status move, its undo, a cancel, a reinstate or an edit
+ * (their variables hold the booking as read). A new booking carries none and patches nothing.
+ */
+function isAppointmentWrite(
+  mutation: Mutation<unknown, Error, unknown, unknown>,
+): boolean {
+  const vars: unknown = mutation.state.variables;
+  if (isAppointmentRow(vars)) return true;
+  return (
+    typeof vars === 'object' &&
+    vars !== null &&
+    'appointment' in vars &&
+    isAppointmentRow(vars.appointment)
+  );
+}
+
+/**
+ * Whether a booking write is out — a 60 s tick then is skipped, since it would read the server's
+ * state from before the write and put it over the optimistic status on screen; the write's own
+ * refresh brings the answer. A function read at each tick, so the clock never restarts.
+ */
+function useAppointmentWriteOut(): () => boolean {
+  const queryClient = useQueryClient();
+  return useCallback(
+    () => queryClient.isMutating({ predicate: isAppointmentWrite }) > 0,
+    [queryClient],
+  );
+}
+
+/**
+ * The day counts' and the boards' 60 s poll (bug 166): a steady clock that reads the query again
+ * on each tick while the tab is visible — a tick that falls while a booking write is out is
+ * skipped, one while a read is already out joins it (`cancelRefetch: false`), and the next tick
+ * keeps its time. TanStack's `refetchInterval` cannot skip a tick without restarting its clock.
+ */
+function useAppointmentPoll(
+  refetch: (options: RefetchOptions) => Promise<unknown>,
+  enabled: boolean,
+): void {
+  const writeOut = useAppointmentWriteOut();
+  const tick = useEffectEvent(() => {
+    if (!focusManager.isFocused() || writeOut()) return;
+    // Joins a read already out (a write's refresh) rather than cancelling it for a second one.
+    void refetch({ cancelRefetch: false }).catch(() => undefined);
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const timer = setInterval(tick, APPOINTMENTS_REFETCH_MS);
+    return () => clearInterval(timer);
+  }, [enabled]);
+}
+
+/**
  * The Agenda (`GET /app/appointments`): from today on, or the one day picked in Filters, by
  * date and start — 50 a page (D7). While new params load the previous rows stay on screen.
+ * Every loaded page is read again each {@link APPOINTMENTS_REFETCH_MS} while the tab is visible —
+ * a visit another desk books, moves or cancels shows within a minute, on any page, without the
+ * rows or the scroll place jumping; a tick while this desk's booking write is out is skipped.
  */
 export function useAppointmentList(
   params: AppointmentListParams,
   options: AppointmentQueryOptions = {},
 ): CursorListResult<AppointmentRow> {
   const organizationId = useOrganizationId();
+  const writeOut = useAppointmentWriteOut();
   return useCursorList({
     queryKey: appointmentQueryKeys.list(organizationId, params),
     queryFn: async (after) => {
       const page = await listAppointments(params, after);
       return { rows: page.rows, next: page.next, hasMore: page.next !== null };
     },
+    refetchInterval: APPOINTMENTS_REFETCH_MS,
+    pollLoadedPages: true,
+    pausePolling: writeOut,
     enabled: (options.enabled ?? true) && organizationId !== null,
     notifyOnError: options.notifyOnError ?? true,
   });
@@ -215,22 +282,26 @@ export interface AppointmentCountsWindow {
 
 /**
  * Each day's counts for the Agenda's day headers — "<n> confirmed · <n> awaiting reply"
- * (`GET /app/appointments/daily-counts`); idle without a window.
+ * (`GET /app/appointments/daily-counts`); idle without a window. Read again every 60 s while the
+ * tab is visible (`useAppointmentPoll`).
  */
 export function useAppointmentDayCounts(
   window: AppointmentCountsWindow | null,
   options: AppointmentQueryOptions = {},
 ) {
   const organizationId = useOrganizationId();
-  return useAppQuery({
+  const enabled = window !== null && organizationId !== null && (options.enabled ?? true);
+  const query = useAppQuery({
     queryKey: window
       ? appointmentQueryKeys.counts(organizationId, window)
       : [...appointmentQueryKeys.all, organizationId, 'counts', 'none'],
     queryFn: () => (window ? fetchAppointmentDayCounts(window) : Promise.resolve([])),
-    enabled: window !== null && organizationId !== null && (options.enabled ?? true),
+    enabled,
     placeholderData: keepPreviousData,
     notifyOnError: options.notifyOnError ?? true,
   });
+  useAppointmentPoll(query.refetch, enabled);
+  return query;
 }
 
 /** A person's bookings, newest first — the patient file's Visits; idle without a contact. */
@@ -250,22 +321,27 @@ export function usePersonAppointments(
 /**
  * Every booking a Day, Week or Month board shows; idle without a range. A new range or filter
  * keeps the last board's bookings (`isPlaceholderData`) while it loads, so the board shows them
- * as the in-place skeleton instead of going blank (KICKOFF §6.4 States).
+ * as the in-place skeleton instead of going blank (KICKOFF §6.4 States). Read again every 60 s
+ * while the tab is visible (`useAppointmentPoll`), so another desk's bookings, moves and cancels
+ * show within a minute.
  */
 export function useAppointmentRange(
   params: AppointmentRangeParams | null,
   options: AppointmentQueryOptions = {},
 ) {
   const organizationId = useOrganizationId();
-  return useAppQuery({
+  const enabled = params !== null && organizationId !== null && (options.enabled ?? true);
+  const query = useAppQuery({
     queryKey: params
       ? appointmentQueryKeys.range(organizationId, params)
       : [...appointmentQueryKeys.all, organizationId, 'range', 'none'],
     queryFn: () => (params ? fetchAppointmentRange(params) : Promise.resolve([])),
-    enabled: params !== null && organizationId !== null && (options.enabled ?? true),
+    enabled,
     placeholderData: keepPreviousData,
     notifyOnError: options.notifyOnError ?? true,
   });
+  useAppointmentPoll(query.refetch, enabled);
+  return query;
 }
 
 /**

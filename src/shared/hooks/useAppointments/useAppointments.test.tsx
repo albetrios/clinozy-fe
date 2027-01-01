@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,6 +25,7 @@ import type {
   AppointmentRow,
   AppointmentStatusRoute,
 } from '@/shared/api/app/appointments-contracts.ts';
+import { APPOINTMENTS_REFETCH_MS } from '@/shared/api/app/appointments-contracts.ts';
 import type * as OfferingsApiModule from '@/shared/api/app/offerings-api.ts';
 import { fetchAllOfferings } from '@/shared/api/app/offerings-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
@@ -888,5 +889,214 @@ describe('the task rules after a booking write (D81 T7)', () => {
       result.current.move.mutateAsync({ appointment: RIYA, route: 'confirm' }),
     );
     await waitFor(() => expect(taskReads()).toBe(2), { timeout: 3_000 });
+  });
+});
+
+describe('the 60 s poll — another desk’s bookings show within a minute (bug 166)', () => {
+  /** The Agenda, the day counts and a Day board on one screen. */
+  function renderBoard() {
+    return renderHook(
+      () => ({
+        list: useAppointmentList({ status: 'active', branchIds: [TEST_BRANCH_ID] }),
+        counts: useAppointmentDayCounts({
+          from: APPOINTMENT_TOMORROW,
+          to: APPOINTMENT_TOMORROW,
+          branchIds: [TEST_BRANCH_ID],
+        }),
+        range: useAppointmentRange({
+          status: 'active',
+          branchIds: [TEST_BRANCH_ID],
+          from: APPOINTMENT_TOMORROW,
+          to: APPOINTMENT_TOMORROW,
+        }),
+        move: useMoveAppointment(),
+      }),
+      { wrapper },
+    );
+  }
+
+  /** Let the fake clock run `ms` forward. */
+  async function wait(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(APPOINTMENT_NOW);
+  });
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it('reads the Agenda, the day counts and the board again every 60 s, with the branch kept', async () => {
+    const { result } = renderBoard();
+    await waitFor(() => expect(result.current.list.rows).toEqual([RIYA]));
+    await waitFor(() => expect(result.current.range.data).toEqual([RIYA, KABIR]));
+    await waitFor(() => expect(result.current.counts.isSuccess).toBe(true));
+    vi.mocked(listAppointments).mockClear();
+    vi.mocked(fetchAppointmentRange).mockClear();
+    vi.mocked(fetchAppointmentDayCounts).mockClear();
+
+    // Another desk cancels Riya's visit on the server.
+    server.rows = server.rows.map((row) =>
+      row.id === RIYA.id ? { ...row, status: 'cancelled' } : row,
+    );
+    await wait(APPOINTMENTS_REFETCH_MS - 1_000);
+    expect(listAppointments).not.toHaveBeenCalled();
+
+    await wait(1_000);
+
+    await waitFor(() =>
+      expect(statusIn(result.current.list.rows, RIYA.id)).toBe('cancelled'),
+    );
+    await waitFor(() =>
+      expect(statusIn(result.current.range.data, RIYA.id)).toBe('cancelled'),
+    );
+    // One read each, the first page alone, still for the branch picked.
+    expect(listAppointments).toHaveBeenCalledTimes(1);
+    expect(listAppointments).toHaveBeenCalledWith(
+      { status: 'active', branchIds: [TEST_BRANCH_ID] },
+      undefined,
+    );
+    expect(fetchAppointmentRange).toHaveBeenCalledTimes(1);
+    expect(fetchAppointmentRange).toHaveBeenCalledWith(
+      expect.objectContaining({ branchIds: [TEST_BRANCH_ID] }),
+    );
+    expect(fetchAppointmentDayCounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads nothing while the tab is in the background', async () => {
+    const { result } = renderBoard();
+    await waitFor(() => expect(result.current.list.rows).toEqual([RIYA]));
+    await waitFor(() => expect(result.current.range.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.counts.isSuccess).toBe(true));
+    vi.mocked(listAppointments).mockClear();
+    vi.mocked(fetchAppointmentRange).mockClear();
+    vi.mocked(fetchAppointmentDayCounts).mockClear();
+
+    act(() => focusManager.setFocused(false));
+    await wait(APPOINTMENTS_REFETCH_MS * 3);
+
+    expect(listAppointments).not.toHaveBeenCalled();
+    expect(fetchAppointmentRange).not.toHaveBeenCalled();
+    expect(fetchAppointmentDayCounts).not.toHaveBeenCalled();
+  });
+
+  it('a poll due while a status move is out keeps the move on screen, then polls again', async () => {
+    const { result } = renderBoard();
+    await waitFor(() => expect(result.current.list.rows).toEqual([RIYA]));
+    await waitFor(() => expect(result.current.range.data).toEqual([RIYA, KABIR]));
+    const release = holdWrites();
+
+    let landed: Promise<unknown> = Promise.resolve();
+    act(() => {
+      landed = result.current.move.mutateAsync({ appointment: RIYA, route: 'confirm' });
+    });
+    await waitFor(() =>
+      expect(statusIn(result.current.list.rows, RIYA.id)).toBe('confirmed'),
+    );
+
+    // The tick is due while the server still holds the move: Riya is Scheduled there.
+    await wait(APPOINTMENTS_REFETCH_MS);
+
+    expect(statusIn(result.current.list.rows, RIYA.id)).toBe('confirmed');
+    expect(statusIn(result.current.range.data, RIYA.id)).toBe('confirmed');
+
+    release();
+    await act(() => landed);
+    await waitFor(() =>
+      expect(statusIn(result.current.range.data, RIYA.id)).toBe('confirmed'),
+    );
+
+    // Once the move is done, the poll runs again: another desk's cancel shows.
+    server.rows = server.rows.map((row) =>
+      row.id === RIYA.id ? { ...row, status: 'cancelled' } : row,
+    );
+    await wait(APPOINTMENTS_REFETCH_MS);
+    await waitFor(() =>
+      expect(statusIn(result.current.list.rows, RIYA.id)).toBe('cancelled'),
+    );
+    await waitFor(() =>
+      expect(statusIn(result.current.range.data, RIYA.id)).toBe('cancelled'),
+    );
+  });
+
+  it('shows a change on a deeper page of a busy day within a minute', async () => {
+    const { result } = renderBoard();
+    await waitFor(() => expect(result.current.list.rows).toEqual([RIYA]));
+    act(() => result.current.list.fetchNextPage());
+    await waitFor(() => expect(result.current.list.rows).toEqual([RIYA, KABIR]));
+
+    // Another desk cancels Kabir, on page two; page one is unchanged.
+    server.rows = server.rows.map((row) =>
+      row.id === KABIR.id ? { ...row, status: 'cancelled' } : row,
+    );
+    await wait(APPOINTMENTS_REFETCH_MS);
+
+    await waitFor(() =>
+      expect(statusIn(result.current.list.rows, KABIR.id)).toBe('cancelled'),
+    );
+    expect(result.current.list.rows.map((row) => row.id)).toEqual([RIYA.id, KABIR.id]);
+  });
+
+  it('keeps its minute ticks while the desk writes every 30 s', async () => {
+    const { result } = renderBoard();
+    await waitFor(() => expect(result.current.list.rows).toEqual([RIYA]));
+    await waitFor(() => expect(result.current.range.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.counts.isSuccess).toBe(true));
+    const reads = [listAppointments, fetchAppointmentRange, fetchAppointmentDayCounts];
+    let route: AppointmentStatusRoute = 'confirm';
+
+    for (let minute = 1; minute <= 3; minute += 1) {
+      // Two writes in the minute, at :15 and :45 — each refreshes the reads itself.
+      for (const gap of [15_000, 30_000]) {
+        await wait(gap);
+        await act(() =>
+          result.current.move.mutateAsync({ appointment: stored(RIYA.id), route }),
+        );
+        route = route === 'confirm' ? 'reinstate' : 'confirm';
+      }
+      await waitFor(() => expect(result.current.range.isFetching).toBe(false));
+      await waitFor(() => expect(result.current.list.isFetching).toBe(false));
+      for (const read of reads) vi.mocked(read).mockClear();
+
+      // The minute tick, with no write out: every read goes out again.
+      await wait(15_000);
+      for (const read of reads) {
+        await waitFor(() => expect(read).toHaveBeenCalled());
+      }
+    }
+  });
+
+  it('a tick while a read is out joins it — one request, not two', async () => {
+    const { result } = renderBoard();
+    await waitFor(() => expect(result.current.range.data).toEqual([RIYA, KABIR]));
+    await wait(APPOINTMENTS_REFETCH_MS - 1_000);
+
+    // A write's refresh reads the board again, and the answer is slow.
+    const held: { answer?: (rows: AppointmentRow[]) => void } = {};
+    vi.mocked(fetchAppointmentRange).mockClear();
+    vi.mocked(fetchAppointmentRange).mockImplementationOnce(
+      () =>
+        new Promise<AppointmentRow[]>((resolve) => {
+          held.answer = resolve;
+        }),
+    );
+    act(() => {
+      void client.invalidateQueries({ queryKey: appointmentQueryKeys.all });
+    });
+    await waitFor(() => expect(fetchAppointmentRange).toHaveBeenCalledTimes(1));
+
+    // The tick falls while it is out.
+    await wait(1_000);
+    await act(async () => {
+      held.answer?.([RIYA]);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    await waitFor(() => expect(result.current.range.data).toEqual([RIYA]));
+    expect(fetchAppointmentRange).toHaveBeenCalledTimes(1);
   });
 });

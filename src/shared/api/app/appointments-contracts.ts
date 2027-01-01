@@ -255,6 +255,13 @@ export function toAppointmentRecord(row: AppointmentWire): AppointmentRecord {
   };
 }
 
+/**
+ * How often the Agenda, its day counts and the Day, Week and Month boards read again while the tab
+ * is visible (a 60 s poll, as Today and Tasks) — another desk's booking, move or cancel shows up
+ * within about a minute (bug 166).
+ */
+export const APPOINTMENTS_REFETCH_MS = 60_000;
+
 // ── Lengths and slots ──
 
 /** Each type's default length in minutes (`S:1131–1135`): picking a type sets it. */
