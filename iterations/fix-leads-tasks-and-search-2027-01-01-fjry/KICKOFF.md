@@ -67,10 +67,10 @@ None from the brief.
 
 ## 9. The route — the ordered ledger
 
-| #   | Work item                                                                        | Kind       | Depends on         | Skill/driver                                                  | Acceptance                | Assignee | Status  |
-| --- | -------------------------------------------------------------------------------- | ---------- | ------------------ | ------------------------------------------------------------- | ------------------------- | -------- | ------- |
-| L-1 | W1 — "Retry send" and every answer with a record step keep the person's answer   | structural | —                  | fe-resilient-interactions, fe-test-generation                 | A-3                       | Claude   | planned |
-| L-2 | W2 — the New task form's words are true                                          | structural | —                  | fe-i18n-constants                                             | A-4                       | Claude   | planned |
-| L-3 | W3 — search finds every person the role may open, at once; Undo on a Booked lead | structural | clinozy-be S5      | fe-resilient-interactions, fe-i18n-constants                  | A-5, A-7, A-9             | Claude   | planned |
-| L-4 | W4 — one person on a lead's team; refusals that speak plainly; "Claim it"        | structural | L-3, clinozy-be S2 | fe-http-forms-errors, fe-locale-formatting, fe-i18n-constants | A-1, A-6, A-10            | Claude   | planned |
-| L-5 | Live replay, reviews, gates, close                                               | gate       | L-1 – L-4          | fe-before-commit-guard, fe-kickoff-iteration                  | A-1, A-3 – A-7, A-9, A-10 | Claude   | planned |
+| #   | Work item                                                                        | Kind       | Depends on         | Skill/driver                                                  | Acceptance                | Assignee | Status |
+| --- | -------------------------------------------------------------------------------- | ---------- | ------------------ | ------------------------------------------------------------- | ------------------------- | -------- | ------ |
+| L-1 | W1 — "Retry send" and every answer with a record step keep the person's answer   | structural | —                  | fe-resilient-interactions, fe-test-generation                 | A-3                       | Claude   | done   |
+| L-2 | W2 — the New task form's words are true                                          | structural | —                  | fe-i18n-constants                                             | A-4                       | Claude   | done   |
+| L-3 | W3 — search finds every person the role may open, at once; Undo on a Booked lead | structural | clinozy-be S5      | fe-resilient-interactions, fe-i18n-constants                  | A-5, A-7, A-9             | Claude   | done   |
+| L-4 | W4 — one person on a lead's team; refusals that speak plainly; "Claim it"        | structural | L-3, clinozy-be S2 | fe-http-forms-errors, fe-locale-formatting, fe-i18n-constants | A-1, A-6, A-10            | Claude   | done   |
+| L-5 | Live replay, reviews, gates, close                                               | gate       | L-1 – L-4          | fe-before-commit-guard, fe-kickoff-iteration                  | A-1, A-3 – A-7, A-9, A-10 | Claude   | open   |
