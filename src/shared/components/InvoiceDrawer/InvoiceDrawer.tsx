@@ -491,11 +491,11 @@ function useSessionParts(
     onStep,
     onStale: newRecord ? undefined : () => void session.reload(),
     onDone: (outcome) => {
+      // What is still due is the saved bill's, never the preview's (bug 193).
       const payment = paidNowReceived({
         kind: saveToastKind(input),
         sale,
         values: form.getValues(),
-        due: money.figures.due,
         fallbackBranchId,
         outcome,
       });
@@ -625,7 +625,8 @@ function InvoiceDrawerSession(props: InvoiceDrawerProps) {
         readOnlyReason={access.readOnlyReason}
         saveLabel={view.saveLabel}
         onSave={() => void parts.saving.save(false)}
-        saveState={parts.saving.saveState}
+        // A save waiting for the preview is a save already: "Saving…", every exit held (bug 193).
+        saveState={parts.saving.isHolding ? 'saving' : parts.saving.saveState}
         onDelete={access.canDelete ? () => setDeleting(true) : undefined}
         dirty={session.isDirty}
         testId={INVOICE_DRAWER_TEST_ID}

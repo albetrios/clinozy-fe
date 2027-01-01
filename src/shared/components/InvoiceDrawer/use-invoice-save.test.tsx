@@ -68,7 +68,7 @@ import {
 import type { InvoiceCatalogItem } from './invoice-lines.ts';
 import { draftFigures } from './sale-form.ts';
 import type { InvoiceCatalog } from './use-invoice-catalog.ts';
-import { useInvoiceSave } from './use-invoice-save.ts';
+import { PREVIEW_WAIT_MS, useInvoiceSave } from './use-invoice-save.ts';
 
 const GLYCOLAC = 'med_glycolac0000000000000';
 
@@ -314,15 +314,25 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
       expect(invoicesApi.createInvoice).toHaveBeenCalledOnce();
     });
 
-    it('leaves "Paid now" to the server while the preview is still being worked out', async () => {
-      invoicesApi.createInvoice.mockResolvedValue(savedAs(invoiceRecord()));
-      const { result } = render({
-        values: clinicInvoice(),
-        drawerFigures: figures({ status: 'pending', paidNow: 150_000 }),
-      });
-      await act(() => result.current.drawer.save());
-      expect(notifyMock.warning).not.toHaveBeenCalled();
-      expect(invoicesApi.createInvoice).toHaveBeenCalledOnce();
+    it('leaves "Paid now" to the server when the preview is never worked out in time', async () => {
+      vi.useFakeTimers();
+      try {
+        invoicesApi.createInvoice.mockResolvedValue(savedAs(invoiceRecord()));
+        const { result } = render({
+          values: clinicInvoice(),
+          drawerFigures: figures({ status: 'pending', paidNow: 150_000 }),
+        });
+        let saved: Promise<void> | undefined;
+        act(() => {
+          saved = result.current.drawer.save();
+        });
+        await act(() => vi.advanceTimersByTimeAsync(PREVIEW_WAIT_MS));
+        await act(() => saved);
+        expect(notifyMock.warning).not.toHaveBeenCalled();
+        expect(invoicesApi.createInvoice).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('keeps a line under its lowest price from going, naming the price only to a member who sees it', async () => {
@@ -346,6 +356,156 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
         'Research Peel is below its lowest price ₹1,500 · raise the final price',
       );
       expect(invoicesApi.createInvoice).not.toHaveBeenCalled();
+    });
+  });
+
+  // Bug 193: a save pressed while the preview is being worked out waits for it, and its checks
+  // read the figures it waited for — never the ones drawn when it was pressed.
+  describe('a save pressed while the preview is being worked out', () => {
+    function renderLive(start: InvoiceFigures) {
+      const onDone = vi.fn();
+      const view = renderHook(
+        ({ drawerFigures }: { drawerFigures: InvoiceFigures }) => {
+          const form = useForm<InvoiceFormValues>({
+            defaultValues: clinicInvoice({ paidNow: [{ mode: 'upi', amount: 354_000 }] }),
+          });
+          return useInvoiceSave({
+            form,
+            invoice: null,
+            sale: false,
+            saleWrite: null,
+            fallbackBranchId: TEST_VESU_BRANCH_ID,
+            catalog: catalog(),
+            figures: drawerFigures,
+            refusedRows: [],
+            floorVisible: false,
+            onStep: vi.fn(),
+            onDone,
+          });
+        },
+        { wrapper, initialProps: { drawerFigures: start } },
+      );
+      return { ...view, onDone };
+    }
+
+    /** The discount cleared a moment ago: the last preview still reads ₹3,540, all paid. */
+    const stale = figures({
+      status: 'pending',
+      bill: 354_000,
+      paidNow: 354_000,
+      dueBefore: 354_000,
+      due: 0,
+    });
+    /** Uma's bill without the ₹500 discount, as the preview then reads it: ₹4,130. */
+    const fresh = figures({
+      status: 'ready',
+      bill: 413_000,
+      paidNow: 354_000,
+      dueBefore: 413_000,
+      due: 59_000,
+    });
+
+    it('waits for the preview, then saves once — the outcome carries the saved bill’s due', async () => {
+      invoicesApi.createInvoice.mockResolvedValue(
+        savedAs(invoiceRecord({ total: 4130, paid: 3540, due: 590 })),
+      );
+      const { result, rerender, onDone } = renderLive(stale);
+      let saved: Promise<void> | undefined;
+      act(() => {
+        saved = result.current.save();
+      });
+      // A second press (Ctrl+Enter again) while it waits saves nothing more.
+      act(() => {
+        void result.current.save();
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(invoicesApi.createInvoice).not.toHaveBeenCalled();
+
+      rerender({ drawerFigures: fresh });
+      await act(() => saved);
+      expect(invoicesApi.createInvoice).toHaveBeenCalledOnce();
+      expect(onDone).toHaveBeenCalledOnce();
+      expect(onDone).toHaveBeenCalledWith(
+        expect.objectContaining({ total: 4130, due: 590 }),
+      );
+    });
+
+    it('refuses "Paid now" above the bill the preview then reads', async () => {
+      const { result, rerender } = renderLive(
+        figures({ status: 'pending', paidNow: 150_000 }),
+      );
+      let saved: Promise<void> | undefined;
+      act(() => {
+        saved = result.current.save();
+      });
+      rerender({ drawerFigures: figures({ status: 'ready', paidNow: 150_000 }) });
+      await act(() => saved);
+      expect(lastWarning()).toMatch(/^Paid ₹1,500 is more than the bill ₹1,180$/);
+      expect(invoicesApi.createInvoice).not.toHaveBeenCalled();
+    });
+
+    it('goes on past the time limit, the outcome still the saved bill’s', async () => {
+      vi.useFakeTimers();
+      try {
+        invoicesApi.createInvoice.mockResolvedValue(
+          savedAs(invoiceRecord({ total: 4130, paid: 3540, due: 590 })),
+        );
+        const { result, onDone } = renderLive(stale);
+        let saved: Promise<void> | undefined;
+        act(() => {
+          saved = result.current.save();
+        });
+        await act(() => vi.advanceTimersByTimeAsync(PREVIEW_WAIT_MS - 1));
+        expect(invoicesApi.createInvoice).not.toHaveBeenCalled();
+        await act(() => vi.advanceTimersByTimeAsync(1));
+        await act(() => saved);
+        expect(invoicesApi.createInvoice).toHaveBeenCalledOnce();
+        expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ due: 590 }));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('is holding while it waits for the preview — the drawer reads "Saving…"', async () => {
+      invoicesApi.createInvoice.mockResolvedValue(savedAs(invoiceRecord()));
+      const { result, rerender } = renderLive(stale);
+      let saved: Promise<void> | undefined;
+      act(() => {
+        saved = result.current.save();
+      });
+      expect(result.current.isHolding).toBe(true);
+      rerender({ drawerFigures: fresh });
+      await act(() => saved);
+      expect(invoicesApi.createInvoice).toHaveBeenCalledOnce();
+    });
+
+    it('sends nothing when the drawer closes while it waits — its timer cleared', async () => {
+      vi.useFakeTimers();
+      try {
+        const { result, unmount, onDone } = renderLive(stale);
+        let saved: Promise<void> | undefined;
+        act(() => {
+          saved = result.current.save();
+        });
+        expect(vi.getTimerCount()).toBeGreaterThan(0);
+        unmount();
+        expect(vi.getTimerCount()).toBe(0);
+        await vi.advanceTimersByTimeAsync(PREVIEW_WAIT_MS + 10);
+        await saved;
+        expect(invoicesApi.createInvoice).not.toHaveBeenCalled();
+        expect(onDone).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not wait when the preview is ready', async () => {
+      invoicesApi.createInvoice.mockResolvedValue(savedAs(invoiceRecord()));
+      const { result } = renderLive(figures({ paidNow: 100_000 }));
+      await act(() => result.current.save());
+      expect(invoicesApi.createInvoice).toHaveBeenCalledOnce();
     });
   });
 
@@ -389,6 +549,9 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
         seq: 6,
         type: 'clinic',
         planLinked: 2,
+        // The saved bill's figures, in rupees — what Payment received says is due.
+        total: 500,
+        due: 100,
       });
     });
 
@@ -475,6 +638,8 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
         seq: 901,
         type: 'medical',
         planLinked: 0,
+        total: null,
+        due: null,
       });
     });
 
