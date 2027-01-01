@@ -42,7 +42,8 @@ function typedParts(typed: string, refused: readonly SmartNoteChip[]): string {
     return index === -1 ? typed.length : index;
   };
   const parts = [...new Set(refused.map((chip) => chip.source || chip.text))];
-  return parts.sort((one, other) => at(one) - at(other)).join(', ');
+  parts.sort((one, other) => at(one) - at(other));
+  return parts.join(', ');
 }
 
 /** The smart note's text and what "Add" does with it. */
@@ -91,21 +92,23 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
     loadSmartNoteReading(locale).catch(() => undefined);
   }, [locale]);
 
-  /** The medicines a note named: kept in it (and said so), or New prescription with a line each. */
-  const sendMedicines = (medicines: string[], keeps: boolean) => {
-    if (keeps) {
-      notify.info(
-        t(
-          TIMELINE_KEYS.clinical.medicinesKept,
-          isolateValues({ name: file ? patientName(file.patient) : '' }),
-        ),
-      );
-    } else if (medicines.length > 0) {
-      void navigate({
-        ...organizationPrescriptionCreate(organizationSlug, patientId),
-        search: { medicines },
-      });
-    }
+  /** The medicines a note named stay in it: say so. */
+  const sayMedicinesKept = () => {
+    notify.info(
+      t(
+        TIMELINE_KEYS.clinical.medicinesKept,
+        isolateValues({ name: file ? patientName(file.patient) : '' }),
+      ),
+    );
+  };
+
+  /** New prescription with a line for each medicine the note named. */
+  const prescribeMedicines = (medicines: string[]) => {
+    if (medicines.length === 0) return;
+    void navigate({
+      ...organizationPrescriptionCreate(organizationSlug, patientId),
+      search: { medicines },
+    });
   };
 
   /** Read the note and file what it names — `applying` held by the caller. */
@@ -146,7 +149,8 @@ export function useSmartNote(lists: ClinicalLists): SmartNote {
     const added = keepsMedicines ? found.chips.length : count;
     // The chips show at once, as saving; each is its own note.
     const saving = lists.addAll(found.chips);
-    sendMedicines(medicines, keepsMedicines);
+    if (keepsMedicines) sayMedicinesKept();
+    else prescribeMedicines(medicines);
     // "Added" is said once it is true; the typed part of a refused one comes back into the box
     // (bug 102), each part once, before whatever is there now — never only its chip's label.
     const refused = await saving;
