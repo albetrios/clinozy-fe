@@ -4,7 +4,10 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as CommandSearchApiModule from '@/shared/api/app/command-search-api.ts';
-import type { CommandSearchPerson } from '@/shared/api/app/command-search-contracts.ts';
+import type {
+  CommandSearchPeople,
+  CommandSearchPerson,
+} from '@/shared/api/app/command-search-contracts.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { useCommandSearch } from './useCommandSearch.ts';
@@ -28,16 +31,20 @@ const person = (
 });
 
 /** The people on the server — a colleague may add one meanwhile. */
-const server = vi.hoisted(() => ({ people: [] as CommandSearchPerson[] }));
+const server = vi.hoisted(() => ({
+  people: [] as CommandSearchPerson[],
+  /** Holds the answer to a query until the test lets it go; none answers at once. */
+  hold: null as ((query: string) => Promise<void>) | null,
+}));
 const PEOPLE = [
   person('Dharti Galani', 1, 'pat_dharti0000000000000000'),
   person('Drashtik Baldha', 2),
   person('Rhea Shah', 3),
 ];
 
-const { searchSpy, patientsOnlyAsked } = vi.hoisted(() => ({
+const { searchSpy, peopleAsked } = vi.hoisted(() => ({
   searchSpy: vi.fn<(query: string) => void>(),
-  patientsOnlyAsked: vi.fn<(patientsOnly: boolean | undefined) => void>(),
+  peopleAsked: vi.fn<(people: CommandSearchPeople | undefined) => void>(),
 }));
 
 // `GET /app/contacts?q=` as a name match; the minimum is the real module's.
@@ -47,15 +54,19 @@ vi.mock('@/shared/api/app/command-search-api.ts', async (importOriginal) => {
     ...actual,
     searchAppCommands: async (
       query: string,
-      { patientsOnly }: { patientsOnly?: boolean } = {},
+      { people }: { people?: CommandSearchPeople } = {},
     ) => {
       searchSpy(query);
-      patientsOnlyAsked(patientsOnly);
+      peopleAsked(people);
       const q = query.trim().toLowerCase();
+      // What the server has when the question is asked — not when the answer lands.
+      const known = [...server.people];
+      await server.hold?.(query);
       return {
-        people: server.people.filter(
-          ({ name, patientId }) =>
-            (!patientsOnly || patientId !== null) &&
+        people: known.filter(
+          ({ name, patientId, openLeadId }) =>
+            (people !== 'patients' || patientId !== null) &&
+            (people !== 'leads' || openLeadId !== null) &&
             name
               .toLowerCase()
               .split(' ')
@@ -72,11 +83,15 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-function renderSearch(initial: string, enabled = true, patientsOnly = false) {
+function renderSearch(
+  initial: string,
+  enabled = true,
+  people: CommandSearchPeople = 'everyone',
+) {
   return renderHook(
-    ({ query, on, patients }) =>
-      useCommandSearch(query, { enabled: on, patientsOnly: patients }),
-    { wrapper, initialProps: { query: initial, on: enabled, patients: patientsOnly } },
+    ({ query, on, kind }: { query: string; on: boolean; kind: CommandSearchPeople }) =>
+      useCommandSearch(query, { enabled: on, people: kind }),
+    { wrapper, initialProps: { query: initial, on: enabled, kind: people } },
   );
 }
 
@@ -89,8 +104,9 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } },
   });
   searchSpy.mockClear();
-  patientsOnlyAsked.mockClear();
+  peopleAsked.mockClear();
   server.people = [...PEOPLE];
+  server.hold = null;
 });
 afterEach(() => {
   client.clear();
@@ -115,7 +131,7 @@ describe('useCommandSearch — one clinic at a time (bug 71)', () => {
 describe('useCommandSearch', () => {
   it('waits out the debounce, then answers the query as typed', async () => {
     const { result, rerender } = renderSearch('');
-    rerender({ query: 'dha', on: true, patients: false });
+    rerender({ query: 'dha', on: true, kind: 'everyone' });
 
     expect(result.current.isSearching).toBe(true);
     expect(result.current.data).toBeUndefined();
@@ -163,7 +179,7 @@ describe('useCommandSearch', () => {
     await waitFor(() => expect(result.current.isSearching).toBe(false));
     const first = names(result.current.data);
 
-    rerender({ query: 'dhar', on: true, patients: false });
+    rerender({ query: 'dhar', on: true, kind: 'everyone' });
 
     expect(result.current.isSearching).toBe(true);
     expect(names(result.current.data)).toEqual(first);
@@ -178,7 +194,7 @@ describe('useCommandSearch', () => {
     const { result, rerender } = renderSearch('rhe');
     await waitFor(() => expect(names(result.current.data)).toContain('Rhea Shah'));
 
-    rerender({ query: 'dha', on: true, patients: false });
+    rerender({ query: 'dha', on: true, kind: 'everyone' });
 
     expect(result.current.data).toBeUndefined();
     await waitFor(() => expect(names(result.current.data)).toContain('Dharti Galani'));
@@ -188,7 +204,7 @@ describe('useCommandSearch', () => {
     const { result, rerender } = renderSearch('dha');
     await waitFor(() => expect(result.current.data).toBeDefined());
 
-    rerender({ query: 'dh', on: true, patients: false });
+    rerender({ query: 'dh', on: true, kind: 'everyone' });
 
     expect(result.current).toEqual({
       data: undefined,
@@ -201,16 +217,16 @@ describe('useCommandSearch', () => {
 describe('useCommandSearch — patients only (bug 170)', () => {
   it('asks for patients alone, and never shows an answer of both kinds for it', async () => {
     const { result, rerender } = renderSearch('dr');
-    rerender({ query: 'dra', on: true, patients: false });
+    rerender({ query: 'dra', on: true, kind: 'everyone' });
     await waitFor(() => expect(names(result.current.data)).toEqual(['Drashtik Baldha']));
-    expect(patientsOnlyAsked).toHaveBeenLastCalledWith(false);
+    expect(peopleAsked).toHaveBeenLastCalledWith('everyone');
 
-    rerender({ query: 'dra', on: true, patients: true });
+    rerender({ query: 'dra', on: true, kind: 'patients' });
 
     // Drashtik has no patient file: the answer of both kinds must not stand in.
     expect(result.current.data).toBeUndefined();
     await waitFor(() => expect(result.current.isSearching).toBe(false));
-    expect(patientsOnlyAsked).toHaveBeenLastCalledWith(true);
+    expect(peopleAsked).toHaveBeenLastCalledWith('patients');
     expect(names(result.current.data)).toEqual([]);
   });
 });
@@ -230,5 +246,99 @@ describe('useCommandSearch — a fresh answer at every opening (bug 172)', () =>
       expect(names(second.result.current.data)).toEqual(['Rhea Shah', 'Rhea Mehta']),
     );
     expect(searchSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useCommandSearch — only the people the access in force opens (View-as, bug 170)', () => {
+  it('asks for people with an open lead alone, and never shows an answer of every kind for it', async () => {
+    server.people = [
+      person('Kiran Amin', 5, 'pat_kiranamin000000000000'),
+      { ...person('Kiran Zala', 6), openLeadId: 'lead_kiranzala000000000000' },
+    ];
+    const { result, rerender } = renderSearch('kir');
+    await waitFor(() => expect(names(result.current.data)).toHaveLength(2));
+
+    rerender({ query: 'kir', on: true, kind: 'leads' });
+
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() => expect(names(result.current.data)).toEqual(['Kiran Zala']));
+    expect(peopleAsked).toHaveBeenLastCalledWith('leads');
+  });
+});
+
+describe('useCommandSearch — an answer kept from before is not the answer (review of bug 172)', () => {
+  /** Hold every answer until `release(query)`. */
+  function holdAnswers() {
+    const held = new Map<string, () => void>();
+    server.hold = (query) =>
+      new Promise<void>((resolve) => {
+        held.set(query, resolve);
+      });
+    return async (query: string) => {
+      await waitFor(() => expect(held.has(query)).toBe(true));
+      await act(async () => held.get(query)?.());
+    };
+  }
+
+  it('shows the kept answer at a new opening but waits for the fresh one — a deleted lead is not picked', async () => {
+    server.people = [
+      { ...person('Rhea Shah', 3), openLeadId: 'lead_rheashah000000000000' },
+      person('Rhea Mehta', 4, 'pat_rheamehta000000000000'),
+    ];
+    const first = renderSearch('rhe');
+    await waitFor(() => expect(first.result.current.answer).toBe('answered'));
+    first.unmount();
+    // Someone deletes Rhea Shah's lead; the next opening asks again.
+    server.people = [person('Rhea Mehta', 4, 'pat_rheamehta000000000000')];
+    const release = holdAnswers();
+
+    const second = renderSearch('rhe');
+
+    // The kept rows stay up (no blink), but nothing may pick them as the answer yet.
+    expect(names(second.result.current.data)).toEqual(['Rhea Shah', 'Rhea Mehta']);
+    expect(second.result.current.isSearching).toBe(true);
+    expect(second.result.current.answer).toBe('waiting');
+
+    await release('rhe');
+    await waitFor(() => expect(second.result.current.answer).toBe('answered'));
+    expect(names(second.result.current.data)).toEqual(['Rhea Mehta']);
+  });
+
+  it('a kept empty answer waits too — "nobody" is not said before the fresh answer', async () => {
+    const first = renderSearch('ana');
+    await waitFor(() => expect(first.result.current.answer).toBe('answered'));
+    expect(names(first.result.current.data)).toEqual([]);
+    first.unmount();
+    server.people = [...PEOPLE, person('Anaya Desai', 7)];
+    const release = holdAnswers();
+
+    const second = renderSearch('ana');
+    expect(second.result.current.answer).toBe('waiting');
+    expect(second.result.current.isSearching).toBe(true);
+
+    await release('ana');
+    await waitFor(() =>
+      expect(names(second.result.current.data)).toEqual(['Anaya Desai']),
+    );
+    expect(second.result.current.answer).toBe('answered');
+  });
+
+  it('an answer that lands late never stands in for the query as typed', async () => {
+    server.people = [person('Priya Agarwal', 8), person('Priyanka Rao', 9)];
+    const release = holdAnswers();
+    const { result, rerender } = renderSearch('pri');
+    await waitFor(() => expect(searchSpy).toHaveBeenCalledWith('pri'));
+
+    rerender({ query: 'priyan', on: true, kind: 'everyone' });
+    await waitFor(() => expect(searchSpy).toHaveBeenCalledWith('priyan'));
+    await release('priyan');
+    await waitFor(() => expect(result.current.answer).toBe('answered'));
+    expect(names(result.current.data)).toEqual(['Priyanka Rao']);
+
+    // "pri"'s answer lands after "priyan"'s.
+    await release('pri');
+
+    expect(result.current.answer).toBe('answered');
+    expect(names(result.current.data)).toEqual(['Priyanka Rao']);
   });
 });

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
+import { contactQueryKeys } from '@/shared/api/app/contacts-api.ts';
 import type * as LeadsApiModule from '@/shared/api/app/leads-api.ts';
 import {
   claimLead,
@@ -450,6 +451,45 @@ describe('useMoveLead — Undo of a close on a Booked lead (bug 167)', () => {
     },
   );
 
+  it('says "<name> → Booked" when the server books it again — not the earlier follow-up time', async () => {
+    server.leads = [BOOKED, KABIR, POONAM];
+    const { result } = renderHook(() => useMoveLead(), { wrapper });
+    await act(() => result.current.mutateAsync({ lead: BOOKED, status: 'lost' }));
+    // The visit still stands: the server turns the Follow-up back into Booked.
+    vi.mocked(updateLead).mockImplementationOnce(async ({ leadId, fields }) =>
+      patchStored(leadId, { ...fields, status: 'appointment_scheduled' }),
+    );
+    const undo = vi.mocked(notify.undo).mock.calls[0]?.[1];
+
+    await act(async () => {
+      undo?.onUndo();
+    });
+
+    await waitFor(() => expect(notify.success).toHaveBeenCalledTimes(1));
+    expect(notify.success).toHaveBeenCalledWith('Anaya Desai → Booked');
+  });
+
+  it('a double click on Undo sends one move back — no second PATCH, no error', async () => {
+    server.leads = [BOOKED, KABIR, POONAM];
+    const { result } = renderHook(() => useMoveLead(), { wrapper });
+    await act(() => result.current.mutateAsync({ lead: BOOKED, status: 'lost' }));
+    const undo = vi.mocked(notify.undo).mock.calls[0]?.[1];
+
+    await act(async () => {
+      undo?.onUndo();
+      undo?.onUndo();
+    });
+    await waitFor(() => expect(notify.success).toHaveBeenCalledTimes(1));
+    // A late third click, once the first has landed, does nothing either.
+    await act(async () => {
+      undo?.onUndo();
+    });
+
+    expect(updateLead).toHaveBeenCalledTimes(2);
+    expect(notify.success).toHaveBeenCalledTimes(1);
+    expect(notify.error).not.toHaveBeenCalled();
+  });
+
   it.each(['contacted', 'follow_up', 'no_response'] as const)(
     'Undo from %s puts that status back as it was',
     async (before) => {
@@ -491,9 +531,9 @@ describe('⌘K’s search after a lead write (bug 172)', () => {
     expect(searchRefreshed()).toBe(true);
   });
 
-  it('a save, a move and an assignment refresh it', async () => {
+  it('a save and a move refresh it — they can open or close the lead', async () => {
     const { result } = renderHook(
-      () => ({ save: useUpdateLead(), move: useMoveLead(), assign: useAssignLead() }),
+      () => ({ save: useUpdateLead(), move: useMoveLead() }),
       { wrapper },
     );
     cached();
@@ -504,7 +544,17 @@ describe('⌘K’s search after a lead write (bug 172)', () => {
     cached();
     await act(() => result.current.move.mutateAsync({ lead: ANAYA, status: 'lost' }));
     expect(searchRefreshed()).toBe(true);
+  });
+
+  it('an assignment and an involved change leave the people alone — who can be opened is the same', async () => {
+    const { result } = renderHook(
+      () => ({ assign: useAssignLead(), involve: useSetLeadInvolved() }),
+      { wrapper },
+    );
+    const CONTACTS_LIST = [...contactQueryKeys.all, 'list', 'org_test'];
+    const contactsRefreshed = () => client.getQueryState(CONTACTS_LIST)?.isInvalidated;
     cached();
+    client.setQueryData(CONTACTS_LIST, []);
     await act(() =>
       result.current.assign.mutateAsync({
         lead: ANAYA,
@@ -512,7 +562,11 @@ describe('⌘K’s search after a lead write (bug 172)', () => {
         ownerName: 'Riya',
       }),
     );
-    expect(searchRefreshed()).toBe(true);
+    await act(() =>
+      result.current.involve.mutateAsync({ id: ANAYA.id, involvedIds: [RIYA, NIDHI] }),
+    );
+    expect(searchRefreshed()).toBe(false);
+    expect(contactsRefreshed()).toBe(false);
   });
 
   it('a deleted lead is no longer offered, and a restored one is again', async () => {

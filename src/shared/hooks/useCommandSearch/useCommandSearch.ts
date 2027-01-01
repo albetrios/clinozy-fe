@@ -5,7 +5,10 @@ import {
   isCommandSearchQuery,
   searchAppCommands,
 } from '@/shared/api/app/command-search-api.ts';
-import type { CommandSearchResult } from '@/shared/api/app/command-search-contracts.ts';
+import type {
+  CommandSearchPeople,
+  CommandSearchResult,
+} from '@/shared/api/app/command-search-contracts.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useDebouncedSearch } from '@/shared/hooks/useDebouncedValue/index.ts';
 import {
@@ -34,10 +37,20 @@ export interface CommandSearch {
 interface Answer {
   /** The clinic that answered: another clinic's people never stand in for this one's. */
   organizationId: string | null;
-  /** Patients alone were asked: an answer of both kinds never stands in for it, nor the reverse. */
-  patientsOnly: boolean;
+  /** The kind of people asked for: an answer of another kind never stands in for it. */
+  people: CommandSearchPeople;
   query: string;
   result: CommandSearchResult;
+}
+
+/** The answer when it is this clinic's and of the kind of people asked for, else none. */
+function answerFor(
+  data: Answer | undefined,
+  { organizationId, people }: Pick<Answer, 'organizationId' | 'people'>,
+): Answer | undefined {
+  return data?.organizationId === organizationId && data.people === people
+    ? data
+    : undefined;
 }
 
 /** One query extends or shortens the other ("dha" → "dhar", "dhar" → "dha"). */
@@ -49,23 +62,27 @@ function isRelated(a: string, b: string): boolean {
 
 /**
  * ⌘K's search (`commandSearch`; D158): the people `GET /app/contacts?q=` finds that the member
- * can open — patients alone with `patientsOnly` — debounced 250ms, once the query is one the
- * contacts search takes (3+ letters, 4+ digits or a contact number). The previous answer stays up
- * while the next one loads, so the group does not blink on every keystroke — but only when the
- * two queries are related, so "rhe"'s people never stand in for "dha", only from the clinic that
- * is open, and only for the same kind of people. An answer is never taken as fresh: the menu
- * mounts anew at every opening, so it asks again then — a colleague's new person is found — and
- * shows the last answer meanwhile (bug 172).
+ * can open — of the kind `people` names — debounced 250ms, once the query is one the contacts
+ * search takes (3+ letters, 4+ digits or a contact number). The previous answer stays up while
+ * the next one loads, so the group does not blink on every keystroke — but only when the two
+ * queries are related, so "rhe"'s people never stand in for "dha", only from the clinic that is
+ * open, and only for the same kind of people. An answer is never taken as fresh: the menu mounts
+ * anew at every opening, so it asks again then — a colleague's new person is found (bug 172).
+ *
+ * An answer kept from before (an earlier opening, or an earlier visit to the same words) stays on
+ * screen while it is asked again — the list does not blink — but it is `waiting`, not
+ * `answered`, until the fresh answer lands: the menu says no "No matches" on it, and ↵ waits for
+ * the fresh answer and picks from that, so a lead deleted meanwhile is never opened.
  */
 export function useCommandSearch(
   query: string,
   {
     enabled = true,
-    patientsOnly = false,
+    people = 'everyone',
   }: {
     enabled?: boolean;
-    /** Patients alone — the Write prescription finder, a member without Leads (bug 170). */
-    patientsOnly?: boolean;
+    /** The people the access in force can open — patients, leads or both (bug 170). */
+    people?: CommandSearchPeople;
   } = {},
 ): CommandSearch {
   const { debounced, isPending } = useDebouncedSearch(query, COMMAND_SEARCH_DEBOUNCE_MS);
@@ -76,13 +93,13 @@ export function useCommandSearch(
     queryKey: commandSearchQueryKeys.search(
       organizationId,
       debounced.toLowerCase(),
-      patientsOnly,
+      people,
     ),
     queryFn: async () => ({
       organizationId,
-      patientsOnly,
+      people,
       query: debounced,
-      result: await searchAppCommands(debounced, { patientsOnly }),
+      result: await searchAppCommands(debounced, { people }),
     }),
     enabled: enabled && isCommandSearchQuery(debounced),
     placeholderData: keepPreviousData,
@@ -90,11 +107,10 @@ export function useCommandSearch(
     // cached answer on screen meanwhile.
     staleTime: 0,
   });
-  const answer =
-    search.data?.organizationId === organizationId &&
-    search.data.patientsOnly === patientsOnly
-      ? search.data
-      : undefined;
+  const answer = answerFor(search.data, { organizationId, people });
+  // The cached answer of these very words, from before this menu asked for them: on screen, but
+  // not the answer until the one being asked lands (`isFetchedAfterMount` counts per query key).
+  const keptFromBefore = search.isFetching && !search.isFetchedAfterMount;
   return {
     data: live && answer && isRelated(answer.query, typed) ? answer.result : undefined,
     isSearching: live && (isPending || search.isFetching),
@@ -103,7 +119,7 @@ export function useCommandSearch(
       caughtUp: !isPending,
       query: {
         hasData: answer !== undefined,
-        isPlaceholderData: search.isPlaceholderData,
+        isPlaceholderData: search.isPlaceholderData || keptFromBefore,
         isError: search.isError,
       },
     }),

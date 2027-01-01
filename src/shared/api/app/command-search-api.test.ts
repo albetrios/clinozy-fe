@@ -102,13 +102,26 @@ describe('searchAppCommands', () => {
 
   it('asks only for the people the member can open, and only patients when told (bug 170)', async () => {
     vi.mocked(api.get).mockResolvedValue({ data: [contactRow()] } as never);
-    await searchAppCommands('priya', { patientsOnly: true });
+    await searchAppCommands('priya', { people: 'patients' });
     expect(api.get).toHaveBeenCalledWith('/app/contacts', {
       query: {
         q: 'priya',
         limit: COMMAND_SEARCH_LIMIT,
         is_openable: 'true',
         is_patient: 'true',
+      },
+    });
+  });
+
+  it('asks only for people with an open lead when the access in force views Leads alone (View-as, bug 170)', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: [contactRow()] } as never);
+    await searchAppCommands('priya', { people: 'leads' });
+    expect(api.get).toHaveBeenCalledWith('/app/contacts', {
+      query: {
+        q: 'priya',
+        limit: COMMAND_SEARCH_LIMIT,
+        is_openable: 'true',
+        has_open_lead: 'true',
       },
     });
   });

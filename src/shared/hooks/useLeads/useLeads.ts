@@ -44,16 +44,16 @@ function leadToast(key: string, values: Record<string, string> = {}): string {
   return i18n.t(key, { ns: LEAD_TOASTS_NS, ...values });
 }
 
+/** What a lead write changes: the leads, their tasks (a follow-up), the person's activity. */
+const LEAD_WRITE_KEYS = [leadQueryKeys.all, taskQueryKeys.all, messageQueryKeys.all];
+
 /**
- * What a lead write changes: the leads, their tasks (a follow-up), the person's activity, and the
- * people — the searches that name a person's open lead, ⌘K's among them (bug 172).
+ * What a write that can open or close a lead (its status, its branch) changes besides: the
+ * people — the searches that name a person's open lead and whom the member can open, ⌘K's among
+ * them (bug 172). An assignment or an involved change leaves who can be opened as it was, so it
+ * does not ask every contact search again.
  */
-const LEAD_WRITE_KEYS = [
-  leadQueryKeys.all,
-  taskQueryKeys.all,
-  messageQueryKeys.all,
-  contactQueryKeys.all,
-];
+const LEAD_STATUS_WRITE_KEYS = [...LEAD_WRITE_KEYS, contactQueryKeys.all];
 
 // ── Reads ──
 
@@ -180,7 +180,7 @@ export function useUpdateLead(
         expectedUpdatedAt: lead.updatedAt,
         ...action,
       }),
-    invalidateKeys: LEAD_WRITE_KEYS,
+    invalidateKeys: LEAD_STATUS_WRITE_KEYS,
     successMessage: (saved, { lead }) => {
       if (saved.status === lead.status) return leadToast(LEAD_TOASTS_KEYS.saved);
       const status = i18n.t(APP_KEYS.leads.statuses[saved.status], { ns: APP_NS });
@@ -216,7 +216,7 @@ function undoStatusOf(status: LeadStatus): LeadStatus {
  * the follow-up time when the move carries one, and Undo — which puts the status and the
  * follow-up time back as they were, against the move's own answer (someone who saved since gets
  * `record_changed`). A Booked lead comes back through Follow-up: the server sets Booked again from
- * its live booking, as nobody may set it by hand.
+ * its live booking, as nobody may set it by hand. Undo runs once per toast.
  */
 export function useMoveLead() {
   const clock = useAppClock();
@@ -228,11 +228,13 @@ export function useMoveLead() {
         expectedUpdatedAt: lead.updatedAt,
         ...action,
       }),
-    invalidateKeys: LEAD_WRITE_KEYS,
+    invalidateKeys: LEAD_STATUS_WRITE_KEYS,
     onSuccess: (saved, vars) => {
       const status = i18n.t(APP_KEYS.leads.statuses[saved.status], { ns: APP_NS });
+      // A lead the server books again (an Undo into Follow-up while the visit stands) reads
+      // "<name> → Booked": the follow-up time it carries is not the news.
       const message =
-        vars.followUpAt && saved.followUpAt
+        vars.followUpAt && saved.followUpAt && saved.status !== 'appointment_scheduled'
           ? leadToast(LEAD_TOASTS_KEYS.movedAt, {
               name: saved.name,
               status,
@@ -243,14 +245,19 @@ export function useMoveLead() {
         notify.success(message);
         return;
       }
+      // One move back per toast: a second click of Undo (a double click, a late one) sends nothing.
+      let undone = false;
       notify.undo(message, {
-        onUndo: () =>
+        onUndo: () => {
+          if (undone) return;
+          undone = true;
           mutation.mutate({
             lead: saved,
             status: undoStatusOf(vars.lead.status),
             followUpAt: vars.lead.followUpAt,
             undo: true,
-          }),
+          });
+        },
       });
     },
   });

@@ -14,7 +14,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageManifest } from '@/lib/routes/page-manifest.ts';
 import type { Role } from '@/shared/api/app/app-schema.ts';
 import type * as CommandSearchApiModule from '@/shared/api/app/command-search-api.ts';
-import type { CommandSearchPerson } from '@/shared/api/app/command-search-contracts.ts';
+import type {
+  CommandSearchPeople,
+  CommandSearchPerson,
+  CommandSearchResult,
+} from '@/shared/api/app/command-search-contracts.ts';
+import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { CROSS_ROOM_PARAM } from '@/shared/app/app-referrer.ts';
 import { APP_SECTION_ORDER } from '@/shared/app/app-sections.ts';
 import type { AuthUser } from '@/shared/auth/types.ts';
@@ -22,7 +27,11 @@ import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { useUIStore } from '@/shared/store/useUIStore/index.ts';
 import type * as MyOrganizationSummariesModule from '@/shared/tenancy/my-organization-summaries.ts';
-import { holdPreset, previewPreset } from '@/tests/utils/app-preset-codes.ts';
+import {
+  holdPreset,
+  PRESET_CODES,
+  previewPreset,
+} from '@/tests/utils/app-preset-codes.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { fsi, withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
 
@@ -114,6 +123,19 @@ const PRIYA_ZAVERI = person('priyazaveri', 'Priya Zaveri', {
   patientId: 'pat_priyazaveri00000000000',
   patientNumber: 3710,
 });
+/** Eight patients named Kiran ahead of the one lead (View-as a role with Leads alone). */
+const KIRAN_PATIENTS = ['Amin', 'Bose', 'Dave', 'Iyer', 'Jha', 'Mody', 'Naik', 'Pal'].map(
+  (surname, index) =>
+    person(`kiran${surname.toLowerCase()}`, `Kiran ${surname}`, {
+      contactNumber: 1800 + index,
+      patientId: `pat_kiran${surname.toLowerCase()}`.padEnd(26, '0'),
+      patientNumber: 3800 + index,
+    }),
+);
+const KIRAN_ZALA = person('kiranzala', 'Kiran Zala', {
+  contactNumber: 1810,
+  openLeadId: 'lead_kiranzala00000000000',
+});
 const PEOPLE = [
   DHARTI,
   RAVI,
@@ -123,30 +145,47 @@ const PEOPLE = [
   MEENAKSHI,
   ...PRIYA_LEADS,
   PRIYA_ZAVERI,
+  ...KIRAN_PATIENTS,
+  KIRAN_ZALA,
 ];
 
-/** Holds the answer to a query until the test lets it go; `null` answers at once. */
-const { answers, patientsOnlyAsked } = vi.hoisted(() => ({
-  answers: { hold: null as ((query: string) => Promise<void>) | null },
-  patientsOnlyAsked: vi.fn<(patientsOnly: boolean | undefined) => void>(),
+/**
+ * Holds the answer to a query until the test lets it go (`null` answers at once); `server` is
+ * what changed on clinozy-be meanwhile — people removed or added — and `override` a whole answer.
+ */
+const { answers, peopleAsked } = vi.hoisted(() => ({
+  answers: {
+    hold: null as ((query: string) => Promise<void>) | null,
+    gone: new Set<string>(),
+    added: [] as CommandSearchPerson[],
+    override: null as CommandSearchResult | null,
+  },
+  peopleAsked: vi.fn<(people: CommandSearchPeople | undefined) => void>(),
 }));
 
 // `GET /app/contacts?q=`: a name part starting with the query, best match first, eight at most
-// (`is_patient=true` keeps the patients); the minimum is the real module's.
+// (`is_patient=true` keeps the patients, `has_open_lead=true` the leads); the minimum is the real
+// module's. The server answers from what it has when asked.
 vi.mock('@/shared/api/app/command-search-api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof CommandSearchApiModule>();
   return {
     ...actual,
     searchAppCommands: async (
       query: string,
-      { patientsOnly }: { patientsOnly?: boolean } = {},
+      { people }: { people?: CommandSearchPeople } = {},
     ) => {
-      patientsOnlyAsked(patientsOnly);
+      peopleAsked(people);
+      const override = answers.override;
+      const known = [...PEOPLE, ...answers.added].filter(
+        (hit) => !answers.gone.has(hit.id),
+      );
       await answers.hold?.(query);
+      if (override) return override;
       const q = query.trim().toLowerCase();
-      const found = PEOPLE.filter(
-        ({ name, phone, patientId }) =>
-          (!patientsOnly || patientId !== null) &&
+      const found = known.filter(
+        ({ name, phone, patientId, openLeadId }) =>
+          (people !== 'patients' || patientId !== null) &&
+          (people !== 'leads' || openLeadId !== null) &&
           (phone.endsWith(q) ||
             name
               .toLowerCase()
@@ -262,7 +301,10 @@ const activeRow = () =>
 
 beforeEach(() => {
   answers.hold = null;
-  patientsOnlyAsked.mockClear();
+  answers.gone.clear();
+  answers.added = [];
+  answers.override = null;
+  peopleAsked.mockClear();
   tier.current = 'desktop';
   logoutMock.mockReset().mockResolvedValue(undefined);
   useAuthStore.setState({
@@ -531,8 +573,10 @@ describe('people past the first eight (bug 170)', () => {
       ).toBeVisible();
       expect(peopleShown()).toEqual([PRIYA_ZAVERI.id]);
       // A role without Leads asks the server for patients only: it never gets a lead.
-      expect(patientsOnlyAsked).toHaveBeenCalled();
-      expect(patientsOnlyAsked.mock.calls.every(([only]) => only === true)).toBe(true);
+      expect(peopleAsked).toHaveBeenCalled();
+      expect(peopleAsked.mock.calls.every(([people]) => people === 'patients')).toBe(
+        true,
+      );
     },
   );
 
@@ -553,7 +597,7 @@ describe('people past the first eight (bug 170)', () => {
         },
       ),
     ).toBeVisible();
-    expect(patientsOnlyAsked).toHaveBeenLastCalledWith(true);
+    expect(peopleAsked).toHaveBeenLastCalledWith('patients');
     expect(screen.queryByTestId('command-palette-more')).toBeNull();
   });
 
@@ -563,7 +607,7 @@ describe('people past the first eight (bug 170)', () => {
     await user.type(search(), 'priya');
 
     await waitFor(() => expect(peopleShown()).toHaveLength(8), { timeout: 3000 });
-    expect(patientsOnlyAsked).toHaveBeenLastCalledWith(false);
+    expect(peopleAsked).toHaveBeenLastCalledWith('everyone');
     const more = screen.getByTestId('command-palette-more');
     expect(more).toHaveTextContent('More matches — keep typing');
     // A line, not a row: ↑↓ and ↵ never land on it.
@@ -576,6 +620,173 @@ describe('people past the first eight (bug 170)', () => {
       timeout: 3000,
     });
     expect(screen.queryByTestId('command-palette-more')).toBeNull();
+  });
+});
+
+describe('the "more" line and a kept answer (review of bugs 170 and 172)', () => {
+  type Held = Map<string, () => void>;
+  let held: Held;
+  /** Hold every answer from now on until `release(query)`. */
+  const holdAnswers = () => {
+    held = new Map();
+    answers.hold = (query) =>
+      new Promise<void>((resolve) => {
+        held.set(query, resolve);
+      });
+  };
+  const release = async (query: string) => {
+    await waitFor(() => expect(held.has(query)).toBe(true));
+    await act(async () => held.get(query)?.());
+  };
+  const more = () => screen.queryByTestId('command-palette-more');
+  const noMatches = () => screen.queryByTestId('command-palette-empty');
+  /** Close the menu and open it again, as ⌘K twice would — the same query cache. */
+  const reopen = async () => {
+    act(() => useUIStore.setState({ commandPaletteOpen: false }));
+    act(() => useUIStore.setState({ commandPaletteOpen: true }));
+    await screen.findByTestId('command-palette-group-actions');
+  };
+
+  it('says "more matches" outside the listbox, in a polite live region screen readers hear', async () => {
+    signIn('front_desk');
+    const { user } = await renderMenu();
+    await user.type(search(), 'priya');
+
+    await waitFor(() => expect(more()).not.toBeNull(), { timeout: 3000 });
+    const line = more() as HTMLElement;
+    expect(line).toHaveTextContent('More matches — keep typing');
+    expect(line.closest('[role="listbox"]')).toBeNull();
+    expect(line.closest('[aria-live="polite"]')).not.toBeNull();
+  });
+
+  it('says it only for the answer to the words as typed, and never beside "No matches"', async () => {
+    signIn('front_desk');
+    const { user } = await renderMenu();
+    await user.type(search(), 'priya');
+    await waitFor(() => expect(more()).not.toBeNull(), { timeout: 3000 });
+
+    holdAnswers();
+    await user.type(search(), 'z');
+    // "priya"'s eight stay up while "priyaz" is asked — but its "more" is not this answer's.
+    await waitFor(() => expect(held.has('priyaz')).toBe(true), { timeout: 3000 });
+    expect(peopleShown()).toHaveLength(8);
+    expect(more()).toBeNull();
+
+    await release('priyaz');
+    await waitFor(() => expect(noMatches()).not.toBeNull());
+    expect(more()).toBeNull();
+  });
+
+  it('never says "more" when no person of the answer is shown', async () => {
+    signIn('therapist');
+    // An answer of people the therapist cannot open, with more behind it.
+    answers.override = { people: PRIYA_LEADS, hasMore: true };
+    const { user } = await renderMenu();
+    await user.type(search(), 'priya');
+
+    await waitFor(() => expect(noMatches()).not.toBeNull(), { timeout: 3000 });
+    expect(peopleShown()).toEqual([]);
+    expect(more()).toBeNull();
+  });
+
+  it('a lead deleted since the last opening is shown while asked again, but ↵ waits and opens the fresh first', async () => {
+    signIn('front_desk');
+    const { router, user } = await renderMenu();
+    await user.type(search(), 'priya');
+    await waitFor(() => expect(peopleShown()[0]).toBe(PRIYA_LEADS[0]?.id), {
+      timeout: 3000,
+    });
+
+    // A colleague deletes Priya Agarwal's lead; the menu opens again.
+    answers.gone.add(PRIYA_LEADS[0]?.id ?? '');
+    holdAnswers();
+    await reopen();
+    await user.type(search(), 'priya');
+    await waitFor(() => expect(held.has('priya')).toBe(true), { timeout: 3000 });
+
+    // The kept answer stays up — no blink, no "No matches" — but ↵ waits for the fresh one.
+    expect(peopleShown()[0]).toBe(PRIYA_LEADS[0]?.id);
+    expect(noMatches()).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(useUIStore.getState().commandPaletteOpen).toBe(true);
+    expect(router.state.location.pathname).toBe('/organization/acme/today');
+
+    await release('priya');
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/organization/acme/leads/${PRIYA_LEADS[1]?.openLeadId}`,
+      ),
+    );
+  });
+
+  it('a kept "nobody" is not said again while a colleague’s new person is asked for', async () => {
+    const { user } = await renderMenu();
+    await user.type(search(), 'rhea');
+    await waitFor(() => expect(noMatches()).not.toBeNull(), { timeout: 3000 });
+
+    const rhea = person('rhea', 'Rhea Shah', {
+      contactNumber: 1900,
+      patientId: 'pat_rhea000000000000000000',
+      patientNumber: 3900,
+    });
+    answers.added = [rhea];
+    holdAnswers();
+    await reopen();
+    await user.type(search(), 'rhea');
+    await waitFor(() => expect(held.has('rhea')).toBe(true), { timeout: 3000 });
+    expect(noMatches()).toBeNull();
+
+    await release('rhea');
+    await waitFor(() => expect(peopleShown()).toEqual([rhea.id]));
+    expect(noMatches()).toBeNull();
+  });
+});
+
+describe('View-as asks for the people the previewed role opens (review of bug 170)', () => {
+  const LEADS_ALONE_ROLE = 'rol_leadsalone00000000000';
+
+  /** Preview a role that views Leads but not Patients, as Users › Roles & access starts one. */
+  function previewLeadsAlone(client: QueryClient) {
+    const organizationId = useOrganizationStore.getState().organizationId;
+    const key = orgQueryKeys.rolePermissions(organizationId, LEADS_ALONE_ROLE);
+    client.setQueryDefaults(key, { staleTime: Number.POSITIVE_INFINITY });
+    client.setQueryData(
+      key,
+      PRESET_CODES.counsellor.filter((code) => !code.startsWith('patient')),
+    );
+    useUIStore.setState({ previewRole: LEADS_ALONE_ROLE });
+  }
+
+  it('an owner previewing a role with Leads alone finds the lead behind eight patients', async () => {
+    const { client, user } = await renderMenu();
+    await screen.findByTestId('command-palette-group-actions');
+    act(() => previewLeadsAlone(client));
+    await waitFor(() =>
+      expect(screen.queryByTestId('command-palette-action-new-patient')).toBeNull(),
+    );
+
+    await user.type(search(), 'kiran');
+
+    await waitFor(() => expect(peopleShown()).toEqual([KIRAN_ZALA.id]), {
+      timeout: 3000,
+    });
+    expect(peopleAsked).toHaveBeenLastCalledWith('leads');
+  });
+
+  it('an owner previewing a role without Leads asks for patients alone', async () => {
+    const { client, user } = await renderMenu();
+    await screen.findByTestId('command-palette-group-actions');
+    act(() => previewPreset(client, 'therapist'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('command-palette-action-new-lead')).toBeNull(),
+    );
+
+    await user.type(search(), 'priya');
+
+    await waitFor(() => expect(peopleShown()).toEqual([PRIYA_ZAVERI.id]), {
+      timeout: 3000,
+    });
+    expect(peopleAsked).toHaveBeenLastCalledWith('patients');
   });
 });
 

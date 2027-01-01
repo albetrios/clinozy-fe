@@ -48,8 +48,8 @@ import { usePlatformCommandGroups } from './platform-command-groups.ts';
 /** The empty line (H:2675): 32px 16px, centred, 13px muted. */
 const EMPTY_CLASS = 'text-muted-foreground text-body px-4 py-8 text-center';
 
-/** "More matches — keep typing" under the people: 12px muted, inset as a row's text. */
-const MORE_CLASS = 'text-muted-foreground px-2.5 py-2 text-xs';
+/** "More matches — keep typing" under the list: 12px muted, inset as a row's text. */
+const MORE_CLASS = 'text-muted-foreground px-4 py-2 text-xs empty:py-0';
 
 /**
  * Global command palette powered by cmdk.
@@ -251,13 +251,6 @@ function CommandMenu({
           <CommandPaletteGroup key={group.id} group={group} />
         ))}
 
-        {appCommands.more ? (
-          // A line, not a row: cmdk's ↑↓ and ↵ pass it by (bug 170).
-          <p data-testid="command-palette-more" className={MORE_CLASS}>
-            {appCommands.more}
-          </p>
-        ) : null}
-
         {showPlatform ? (
           <>
             {platform.leading.map((group) => (
@@ -280,6 +273,16 @@ function CommandMenu({
           </>
         ) : null}
       </CommandList>
+
+      {inOrganization ? (
+        // Outside the listbox (it holds options alone) and always mounted, so screen readers hear
+        // the line come and go; cmdk's ↑↓ and ↵ pass it by (bug 170).
+        <p role="status" aria-live="polite" className={MORE_CLASS}>
+          {appCommands.more ? (
+            <span data-testid="command-palette-more">{appCommands.more}</span>
+          ) : null}
+        </p>
+      ) : null}
 
       {inOrganization ? <CommandPaletteFooter hint={hint} /> : null}
     </Command>
