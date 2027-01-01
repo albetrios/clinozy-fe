@@ -162,13 +162,16 @@ export function useStockMovementColumns({
       meta: {
         track: '130px',
         kind: 'badges',
+        // Folded, the value keeps "Reverted" beside the type; the file keeps the type.
         foldValue: (original) => {
-          const type = words.movementType(rowOf(original).kind);
+          const movement = rowOf(original);
+          const type = words.movementType(movement.kind);
           return {
-            value: type.label,
+            value: movement.reverted ? `${type.label} · ${t(keys.reverted)}` : type.label,
             dotClassName: type.tone ? TONE_CLASSES[type.tone].fill : undefined,
           };
         },
+        exportValue: (original) => words.movementType(rowOf(original).kind).label,
       },
     },
     {

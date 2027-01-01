@@ -160,6 +160,7 @@
       "showAll_many": "{{count}} columnas en filas · Mostrar todo",
       "showAll_other": "{{count}} columnas en filas · Mostrar todo",
       "showAllHint": "Mostrar todas las columnas lado a lado (desplaza en horizontal)",
+      "showAllShort": "Mostrar todo",
       "fitToWidth": "Ajustar al ancho",
       "fitToWidthHint": "Plegar las columnas extra en cada fila"
     },

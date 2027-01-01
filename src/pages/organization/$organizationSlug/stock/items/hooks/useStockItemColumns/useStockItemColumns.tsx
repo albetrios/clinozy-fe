@@ -1,5 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
@@ -150,7 +151,16 @@ export function useStockItemColumns(): ColumnDef<DataTableFeatures, StockItemRow
         track: 'minmax(150px,1fr)',
         kind: 'person',
         defaultHidden: true,
-        foldValue: (original) => rowOf(original).vendor?.name ?? null,
+        // Folded, the value keeps the vendor's phone (whole on a right-to-left page); the
+        // file keeps the name.
+        foldValue: (original) => {
+          const vendor = rowOf(original).vendor;
+          if (!vendor) return null;
+          return vendor.phone
+            ? `${vendor.name} · ${isolateText(formatAppPhone(vendor.phone), 'ltr')}`
+            : vendor.name;
+        },
+        exportValue: (original) => rowOf(original).vendor?.name ?? null,
       },
     },
     {

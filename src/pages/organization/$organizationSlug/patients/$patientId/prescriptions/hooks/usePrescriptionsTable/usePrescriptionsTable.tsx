@@ -110,7 +110,15 @@ function usePrescriptionsColumns(): ColumnDef<DataTableFeatures, PrescriptionRec
           </span>
         );
       },
-      meta: { track: 'minmax(240px,2fr)' },
+      meta: {
+        track: 'minmax(240px,2fr)',
+        // Folded under the date (a tablet beside the chat), the value keeps the directions.
+        foldValue: (original) =>
+          [medicineNames(rowOf(original)), directions(rowOf(original))]
+            .filter(Boolean)
+            .join(' · '),
+        exportValue: (original) => medicineNames(rowOf(original)),
+      },
     },
     {
       id: 'notes',

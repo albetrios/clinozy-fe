@@ -114,10 +114,36 @@ describe('useLedgerTable (payments.md:29–30)', () => {
       dotClassName: expect.stringContaining('bg-tone-butter-foreground'),
     });
     expect(fold('when')).toMatch(/^Today \u206811:05/);
-    expect(fold('party')).toBe('Tea & snacks');
+    // From a tablet up the party folds with its sub line; the file keeps the name.
+    expect(fold('party')).toBe('Tea & snacks · Misc');
+    expect(result.current.getColumn('party')?.columnDef.meta?.exportValue?.(tea)).toBe(
+      'Tea & snacks',
+    );
     expect(fold('mode')).toMatchObject({ value: 'Cash' });
     expect(fold('amount')).toBe('− ₹260');
     expect(fold('by')).toBeNull();
+  });
+
+  // A folded cell keeps its second line (bug 136): When's last edit on a phone, where When
+  // folds; From / to's sub line on a tablet. As the primary each stays bare — the row's
+  // name in "Select <name>".
+  it('folds When with its last edit on a phone, and keeps the primary bare', () => {
+    const edited = rows[1] && {
+      ...rows[1],
+      // The double's edit: ₹100 cash became ₹100 cash + ₹50 UPI.
+      editCount: 1,
+      lastEdit: ledgerRow().lastEdit,
+    };
+    const desktop = renderHook(() => useLedgerTable(rows, 'payments'));
+    const when = (table: typeof desktop) =>
+      table.result.current.getColumn('when')?.columnDef.meta?.foldValue?.(edited);
+    expect(when(desktop)).not.toContain(' · ');
+    viewport.tier = 'phone';
+    const phone = renderHook(() => useLedgerTable(rows, 'payments'));
+    expect(when(phone)).toMatch(/^Today \u206811:05.* · .*50/);
+    expect(
+      phone.result.current.getColumn('party')?.columnDef.meta?.foldValue?.(edited),
+    ).toBe('Tea & snacks');
   });
 
   it('edges each row in its What tone', () => {

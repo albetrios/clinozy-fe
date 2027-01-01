@@ -87,7 +87,13 @@ export function usePurchaseOrderColumns(): ColumnDef<
       cell: ({ row }) => (
         <TextCell text={itemNames(row.original)} sub={itemsSub(row.original)} />
       ),
-      meta: { track: 'minmax(180px,1.2fr)' },
+      meta: {
+        track: 'minmax(180px,1.2fr)',
+        // Folded, the value keeps the item and free counts the cell shows under the names.
+        foldValue: (original) =>
+          `${itemNames(rowOf(original))} · ${itemsSub(rowOf(original))}`,
+        exportValue: (original) => itemNames(rowOf(original)),
+      },
     },
     {
       id: 'date',
@@ -141,13 +147,18 @@ export function usePurchaseOrderColumns(): ColumnDef<
       meta: {
         track: '150px',
         kind: 'badges',
+        // Folded, the value keeps "Part paid ₹…" beside the stage; the file keeps the stage.
         foldValue: (original) => {
           const order = rowOf(original);
+          const partPaid = order.stage === 'received' && order.paid > 0;
           return {
-            value: stageLabel(order),
+            value: partPaid
+              ? `${stageLabel(order)} · ${t(keys.partPaid, { amount: formatRupees(order.paid) })}`
+              : stageLabel(order),
             dotClassName: TONE_CLASSES[PURCHASE_STAGE_TONES[order.stage]].fill,
           };
         },
+        exportValue: (original) => stageLabel(rowOf(original)),
       },
     },
   ];

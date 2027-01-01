@@ -65,7 +65,10 @@ function useOfferColumns(
       meta: {
         track: '150px',
         priority: 1,
-        foldValue: (original) => labels.value(rowOf(original)),
+        // Folded, the value keeps the kind the cell shows under it; the file keeps the value.
+        foldValue: (original) =>
+          `${labels.value(rowOf(original))} · ${labels.kind(rowOf(original).kind)}`,
+        exportValue: (original) => labels.value(rowOf(original)),
       },
     },
     {
@@ -75,7 +78,12 @@ function useOfferColumns(
       cell: ({ row }) => <OfferAppliesCell offer={row.original} nameOf={nameOf} />,
       meta: {
         track: 'minmax(200px,1.4fr)',
-        foldValue: (original) => text.appliesTo(rowOf(original), nameOf),
+        // Folded, the value keeps the offer's note; the file keeps what it applies to.
+        foldValue: (original) =>
+          [text.appliesTo(rowOf(original), nameOf), rowOf(original).note]
+            .filter(Boolean)
+            .join(' · '),
+        exportValue: (original) => text.appliesTo(rowOf(original), nameOf),
       },
     },
     {
@@ -98,7 +106,11 @@ function useOfferColumns(
       cell: ({ row }) => <OfferValidCell row={row.original} today={catalogue.today} />,
       meta: {
         track: 'minmax(170px,1fr)',
-        foldValue: (original) => text.valid(rowOf(original)),
+        // Folded, the value keeps "Ends in 3 days" / "Over" / "Starts 5 Jan".
+        foldValue: (original) =>
+          [text.valid(rowOf(original)), text.validSub(rowOf(original), catalogue.today)]
+            .filter(Boolean)
+            .join(' · '),
         // The days alone: "Now" is only true on the day the file was made.
         exportValue: (original) => {
           const { startsOn, endsOn } = rowOf(original);

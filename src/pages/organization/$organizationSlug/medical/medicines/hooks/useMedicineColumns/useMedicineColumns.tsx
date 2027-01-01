@@ -211,7 +211,14 @@ export function useMedicineColumns(): ColumnDef<DataTableFeatures, MedicineRow>[
       meta: {
         track: '100px',
         align: 'end',
-        foldValue: (original) => formatRupees(rowOf(original).mrp),
+        // Folded, the value keeps the near-expiry discount; the file keeps the MRP alone.
+        foldValue: (original) => {
+          const medicine = rowOf(original);
+          return medicine.nearExpiryDiscountPct > 0 && medicine.stockParts.nearExpiry > 0
+            ? `${formatRupees(medicine.mrp)} · ${t(keys.discount, { pct: medicine.nearExpiryDiscountPct })}`
+            : formatRupees(medicine.mrp);
+        },
+        exportValue: (original) => formatRupees(rowOf(original).mrp),
       },
     },
     {
@@ -233,7 +240,12 @@ export function useMedicineColumns(): ColumnDef<DataTableFeatures, MedicineRow>[
         track: '150px',
         align: 'end',
         defaultHidden: true,
+        // Folded, the value keeps the supplier with the best rate; the file keeps the rate.
         foldValue: (original) => {
+          const best = rowOf(original).bestRate;
+          return best ? `${formatRupees(best.rate)} · ${best.supplierName}` : null;
+        },
+        exportValue: (original) => {
           const best = rowOf(original).bestRate;
           return best ? formatRupees(best.rate) : null;
         },

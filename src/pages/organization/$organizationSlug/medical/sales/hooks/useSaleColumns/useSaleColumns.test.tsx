@@ -68,9 +68,26 @@ describe('useSaleColumns', () => {
       result.current.find((column) => column.id === id)?.meta?.foldValue?.(sale);
     expect(fold('seq')).toBe('#978');
     expect(fold('bill')).toBe('₹1,300');
-    expect(fold('margin')).toBe('₹460');
+    // The margin keeps its percent, the cell's second line; the file keeps the rupees.
+    expect(fold('margin')).toBe('₹460 · 35%');
     expect(fold('status')).toMatchObject({ value: 'Unpaid' });
     expect(fold('when')).toMatch(/\d/);
+    const exported = (id: string, sale = saleRow()) =>
+      result.current.find((column) => column.id === id)?.meta?.exportValue?.(sale);
+    expect(exported('margin')).toBe('₹460');
+  });
+
+  it('folds the batches and a return into the meta line, not into the file', () => {
+    const { result } = renderHook(() => useSaleColumns());
+    const column = (id: string) => result.current.find((entry) => entry.id === id)?.meta;
+    const sale = saleRow();
+    const batchNo = sale.lines[0]?.batchNo ?? '';
+    const medicines = column('medicines');
+    expect(medicines?.foldValue?.(sale)).toContain(lri(batchNo));
+    expect(medicines?.exportValue?.(sale)).not.toContain(batchNo);
+    const returned = returnedSale(650);
+    expect(column('bill')?.foldValue?.(returned)).toMatch(/ · .*650/);
+    expect(column('bill')?.exportValue?.(returned)).not.toContain(' · ');
   });
 
   it('keeps each batch number whole after its label (right to left)', () => {

@@ -150,7 +150,11 @@ describe('usePatientsTable', () => {
     });
     expect(fold('status')).toMatchObject({ value: 'Regular' });
     expect(fold('conversion')).toMatchObject({ value: 'T-Converted' });
-    expect(fold('age')).toBe('30 yrs');
+    // The age keeps the cell's second line, the date of birth; the file keeps the age.
+    expect(fold('age')).toBe('30 yrs · 27 Oct 1995');
+    expect(
+      result.current.getColumn('age')?.columnDef.meta?.exportValue?.(dharti?.original),
+    ).toBe('30 yrs');
     expect(fold('followUp')).toMatchObject({
       dotClassName: expect.stringContaining('bg-tone-butter-foreground'),
     });

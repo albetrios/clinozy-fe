@@ -98,6 +98,18 @@ describe('usePrescriptionsTable (H:4753)', () => {
     expect(container).toHaveTextContent('1-0-0 · After meal · 7 days');
   });
 
+  // Folded under the date (a tablet beside the chat, bug 136) the value keeps those
+  // directions; the downloaded file keeps the names alone.
+  it('folds the medicines with their directions, the file with the names alone', () => {
+    const withDays = prescriptionRecord({
+      items: [prescriptionLine({ doseMorning: 1, doseNight: 0, days: 7 })],
+    });
+    const { result } = renderHook(() => usePrescriptionsTable([withDays]), { wrapper });
+    const meta = result.current.getColumn('medicines')?.columnDef.meta;
+    expect(meta?.foldValue?.(withDays)).toBe('Flubolt 400 · 1-0-0 · After meal · 7 days');
+    expect(meta?.exportValue?.(withDays)).toBe('Flubolt 400');
+  });
+
   it('tells a draft from an approved one in Status', () => {
     const { result } = renderHook(() => usePrescriptionsTable([RX, APPROVED]), {
       wrapper,

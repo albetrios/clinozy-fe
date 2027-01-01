@@ -84,10 +84,35 @@ describe('Report a bug trigger placement', () => {
 
   // From `md` a list table's footer runs along the bottom of the screen, its end
   // ("N columns in rows · Show all") under the trigger (bug 139): the footer keeps the
-  // trigger's 44px plus a gap free at its end.
-  it('keeps a list table footer\u2019s end clear of the trigger from md', () => {
+  // trigger's 44px plus a gap free at its end — but not while the patient file's chat
+  // shows: the chat takes that corner, and the 52px left a tablet's "2 invoices · ₹19,060
+  // due" some 50px (bug 136).
+  // The footer is 48px while the trigger shows, so the trigger (16px up, 44px tall) never
+  // reaches the last row above the footer (card 12px up: 12 + 48 ≥ 16 + 44).
+  it('keeps a list table footer\u2019s end clear of the trigger from md, unless the chat shows', () => {
     expect(rules).toMatch(
-      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\) \[data-slot='card'\] > \[role='table'\] \+ \* \{\s*padding-inline-end: 3\.25rem;/,
+      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\):not\(:has\(\[data-slot='chat-column'\]\)\)\s+\[data-slot='card'\]\s+>\s+\[role='table'\]\s+\+\s+\* \{\s*padding-inline-end: 3\.25rem;\s*min-height: 3rem;/,
+    );
+  });
+
+  // Tasks and Today's Work queue scroll to the bottom of the screen with no footer: their
+  // last row ended under the trigger (bug 139). Their scrollers end with its corner free.
+  it('lets a footerless list scroll its last row above the trigger from md', () => {
+    expect(rules).toMatch(
+      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\) \[data-trigger-clearance\] \{\s*padding-bottom: 4\.25rem;/,
+    );
+  });
+
+  // Rows ticked: below `md` the trigger steps up over the selection bar (bug 96). From `md`
+  // the bar fills the footer, which already keeps the trigger's corner, so the lift only
+  // landed it on the nearest row's Delete (bug 139): it stays put there.
+  it('lifts over the selection bar below md only', () => {
+    const bulk = readFileSync(
+      join(root, 'src/shared/components/DataTableBulkBar/data-table-bulk-bar.css'),
+      'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(bulk).toMatch(
+      /^\s*@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='bulk-bar'\]\) \[data-slot='feedback-trigger'\] \{\s*margin-bottom: 4\.5rem;\s*\}\s*\}\s*$/,
     );
   });
 

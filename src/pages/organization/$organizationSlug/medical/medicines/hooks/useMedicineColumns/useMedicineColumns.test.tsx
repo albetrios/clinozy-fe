@@ -46,7 +46,22 @@ describe('useMedicineColumns', () => {
     expect(fold('expiry')).toMatchObject({ value: expect.stringContaining('026-312') });
     expect(fold('margin')).toBe('35%');
     expect(fold('mrp')).toBe('₹650');
-    expect(fold('bestRate')).toBe('₹420');
+    // The best rate keeps its supplier, the cell's second line; the file keeps the rate.
+    expect(fold('bestRate')).toBe('₹420 · Ankur Pharma');
+    expect(
+      result.current.find((column) => column.id === 'bestRate')?.meta?.exportValue?.(row),
+    ).toBe('₹420');
     expect(fold('expiry', medicineRow({ nearest: null }))).toBe('No stock');
+  });
+
+  it('folds the near-expiry discount beside the MRP, not into the file', () => {
+    const row = medicineRow({
+      nearExpiryDiscountPct: 20,
+      stockParts: { sellable: 12, expired: 0, nearExpiry: 3 },
+    });
+    const { result } = renderHook(() => useMedicineColumns());
+    const mrp = result.current.find((column) => column.id === 'mrp')?.meta;
+    expect(mrp?.foldValue?.(row)).toMatch(/^₹650 · .*20/);
+    expect(mrp?.exportValue?.(row)).toBe('₹650');
   });
 });

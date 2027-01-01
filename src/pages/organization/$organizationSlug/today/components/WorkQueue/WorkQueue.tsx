@@ -338,7 +338,11 @@ export function WorkQueue({
           ))}
         </fieldset>
       </div>
-      <div className="flex flex-col gap-2 px-3 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto">
+      <div
+        // From `md` the list ends with the "Report a bug" trigger's corner free (index.css, bug 139).
+        data-trigger-clearance=""
+        className="flex flex-col gap-2 px-3 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
+      >
         {failure ? <RetryError {...failure} /> : null}
         {loading && !failure
           ? SKELETON_CARDS.map((key) => <QueueCardSkeleton key={key} />)

@@ -24,6 +24,7 @@ import {
 } from '@/shared/hooks/useDataTableUrlState/index.ts';
 import { useHiddenColumns } from '@/shared/hooks/useHiddenColumns/index.ts';
 import { useHoursFormat } from '@/shared/hooks/useHoursFormat/index.ts';
+import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import type { RoleDirectory } from '@/shared/hooks/useRoleDirectory/index.ts';
 
 import {
@@ -32,6 +33,7 @@ import {
   type TeamPill,
   TeamRolesCell,
   TeamStatusCell,
+  teamStatusOf,
   TeamTextCell,
   TeamUserCell,
 } from '../../components/TeamCells/index.ts';
@@ -74,6 +76,7 @@ function useTeamColumns({
 }: TeamColumnsInput): ColumnDef<DataTableFeatures, TeamMember>[] {
   const { t } = useTranslation(USERS_NS);
   const format = useHoursFormat();
+  const { formatDate } = useLocaleFormat();
   const branchById = new Map(branches.map((branch) => [branch.id, branch]));
 
   const rolePills = (member: TeamMember) => roles.pills(member.roleIds);
@@ -82,16 +85,36 @@ function useTeamColumns({
       const branch = branchById.get(id);
       return branch ? [{ id: branch.id, label: branch.name, tone: branch.tone }] : [];
     });
+  /** "Invited" / "Active" / "Inactive" — the status word, and the file's value. */
+  const statusWord = (member: TeamMember) => {
+    if (member.status === 'invited') return t(USERS_KEYS.status.invited);
+    return member.status === 'active'
+      ? t(USERS_KEYS.status.active)
+      : t(USERS_KEYS.status.inactive);
+  };
+  /** When an invitation expires — or that it has — the line `TeamStatusCell` shows. */
+  const invitationExpiry = (member: TeamMember) => {
+    if (!member.invitation) return '';
+    return teamStatusOf(member) === 'expired'
+      ? t(USERS_KEYS.status.expired)
+      : t(USERS_KEYS.status.expires, {
+          date: formatDate(member.invitation.expiresAt, {
+            day: 'numeric',
+            month: 'short',
+          }),
+        });
+  };
   const statusFold = (member: TeamMember): DataTableFoldValue => {
     if (member.status === 'invited') {
+      // Folded, an invitation keeps its expiry.
       return {
-        value: t(USERS_KEYS.status.invited),
+        value: [statusWord(member), invitationExpiry(member)].filter(Boolean).join(' · '),
         dotClassName: TONE_CLASSES.butter.fill,
       };
     }
     const active = member.status === 'active';
     return {
-      value: active ? t(USERS_KEYS.status.active) : t(USERS_KEYS.status.inactive),
+      value: statusWord(member),
       dotClassName: active ? TONE_CLASSES.sage.fill : 'bg-disabled',
       quiet: active,
     };
@@ -196,6 +219,7 @@ function useTeamColumns({
         track: '100px',
         kind: 'badges',
         foldValue: (original) => statusFold(rowOf(original)),
+        exportValue: (original) => statusWord(rowOf(original)),
       },
     },
     {

@@ -81,6 +81,13 @@ describe('WorkQueue (KICKOFF §6.2 Work queue aside; one task model, Q-T3)', () 
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  // From `md` the list ends with the Report a bug trigger's corner free (index.css, bug 139).
+  it('marks its card list to end clear of the Report a bug trigger', async () => {
+    renderQueue();
+    const card = await screen.findByTestId('today-queue-card');
+    expect(card.closest('[data-trigger-clearance]')).not.toBeNull();
+  });
+
   it('reds an overdue due label and names other owners — a role’s queue, or Anyone', async () => {
     renderQueue({
       entries: [

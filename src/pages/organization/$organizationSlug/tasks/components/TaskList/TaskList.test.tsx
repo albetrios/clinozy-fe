@@ -93,6 +93,15 @@ describe('TaskList (tasks.md:18–38)', () => {
     );
   });
 
+  // From `md` the list ends with the Report a bug trigger's corner free (index.css, bug 139):
+  // the scroller around the table carries the marker the rule keys on.
+  it('marks its scroller to end clear of the Report a bug trigger', () => {
+    renderList();
+    expect(
+      screen.getByRole('table', { name: 'To do' }).closest('[data-trigger-clearance]'),
+    ).not.toBeNull();
+  });
+
   it('words each row’s due label', () => {
     renderList();
     expect(

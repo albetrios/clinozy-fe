@@ -158,6 +158,7 @@
     "fold": {
       "showAll_other": "{{count}}列を行内に表示 · すべて表示",
       "showAllHint": "すべての列を横に並べて表示（横スクロール）",
+      "showAllShort": "すべて表示",
       "fitToWidth": "幅に合わせる",
       "fitToWidthHint": "入りきらない列を各行に折りたたむ"
     },

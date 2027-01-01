@@ -94,7 +94,15 @@ export function useSaleColumns(): ColumnDef<DataTableFeatures, SaleRow>[] {
       cell: ({ row }) => (
         <TextCell text={medicines(row.original)} sub={batches(row.original)} />
       ),
-      meta: { track: 'minmax(220px,1.6fr)' },
+      meta: {
+        track: 'minmax(220px,1.6fr)',
+        // Folded, the value keeps the batch numbers the cell shows under the names.
+        foldValue: (original) =>
+          [medicines(rowOf(original)), batches(rowOf(original))]
+            .filter(Boolean)
+            .join(' · '),
+        exportValue: (original) => medicines(rowOf(original)),
+      },
     },
     {
       id: 'bill',
@@ -116,7 +124,14 @@ export function useSaleColumns(): ColumnDef<DataTableFeatures, SaleRow>[] {
       meta: {
         track: '100px',
         align: 'end',
-        foldValue: (original) => formatRupees(rowOf(original).bill),
+        // Folded, the value keeps what was returned; the file keeps the bill alone.
+        foldValue: (original) => {
+          const { bill, returned } = rowOf(original);
+          return returned > 0
+            ? `${formatRupees(bill)} · ${t(keys.returned, { amount: formatRupees(returned) })}`
+            : formatRupees(bill);
+        },
+        exportValue: (original) => formatRupees(rowOf(original).bill),
       },
     },
     {
@@ -143,7 +158,14 @@ export function useSaleColumns(): ColumnDef<DataTableFeatures, SaleRow>[] {
         track: '100px',
         align: 'end',
         defaultHidden: true,
-        foldValue: (original) => formatRupees(rowOf(original).margin),
+        // Folded, the value keeps the margin's percent; the file keeps the amount alone.
+        foldValue: (original) => {
+          const { margin, marginPct } = rowOf(original);
+          return marginPct === null
+            ? formatRupees(margin)
+            : `${formatRupees(margin)} · ${t(MEDICAL_KEYS.table.percent, { value: Math.round(marginPct) })}`;
+        },
+        exportValue: (original) => formatRupees(rowOf(original).margin),
       },
     },
     {

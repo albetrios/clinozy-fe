@@ -159,6 +159,7 @@
       "showAll_one": "{{count}} column in rows · Show all",
       "showAll_other": "{{count}} columns in rows · Show all",
       "showAllHint": "Show every column side by side (scrolls sideways)",
+      "showAllShort": "Show all",
       "fitToWidth": "Fit to width",
       "fitToWidthHint": "Fold extra columns into each row"
     },

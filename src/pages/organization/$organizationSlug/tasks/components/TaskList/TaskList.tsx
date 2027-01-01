@@ -47,7 +47,8 @@ const SKELETON_ROW = 'h-14 border-b border-b-muted px-(--table-pad-x)';
  * The list's own scroller. Its end padding is the phone bottom stack above the
  * card — the floating "New task" and any notice pill publish their heights
  * (`index.css`, 0 where they do not show) — so the last row scrolls clear of
- * them.
+ * them. From `md` it keeps the "Report a bug" trigger's corner instead
+ * (`data-trigger-clearance`, index.css; bug 139).
  */
 const SCROLLER =
   'flex min-h-0 flex-1 flex-col overflow-auto pb-[calc(var(--floating-fab-height,0rem)+var(--floating-notice-height,0rem))]';
@@ -427,7 +428,7 @@ export function TaskList({
         className,
       )}
     >
-      <div ref={setScroller} className={SCROLLER}>
+      <div ref={setScroller} className={SCROLLER} data-trigger-clearance="">
         {body}
         {isFetchingNextPage ? (
           <SkeletonRows rows={LOADING_MORE_ROWS} avatar rowClassName={SKELETON_ROW} />

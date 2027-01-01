@@ -379,6 +379,16 @@ describe('DataTable — fold engine', () => {
 
     const toggle = screen.getByTestId('patients-table-fold-toggle');
     expect(toggle).toHaveTextContent('4 columns in rows · Show all');
+    // In a narrow footer (a patient file's table beside the chat, bug 136) the toggle says
+    // "Show all" alone — a container query on the footer row picks the words — and its
+    // name stays the full words, which contain what it shows.
+    expect(toggle).toHaveAccessibleName('4 columns in rows · Show all');
+    expect(toggle.closest('.\\@container')).not.toBeNull();
+    expect(within(toggle).getByText('Show all')).toHaveClass('@lg:hidden');
+    expect(within(toggle).getByText('4 columns in rows · Show all')).toHaveClass(
+      'hidden',
+      '@lg:inline',
+    );
 
     await user.click(toggle);
     expect(headerLabels()).toEqual([

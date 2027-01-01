@@ -160,6 +160,7 @@
       "showAll_many": "{{count}} colonne nelle righe · Mostra tutto",
       "showAll_other": "{{count}} colonne nelle righe · Mostra tutto",
       "showAllHint": "Mostra tutte le colonne affiancate (scorre in orizzontale)",
+      "showAllShort": "Mostra tutto",
       "fitToWidth": "Adatta alla larghezza",
       "fitToWidthHint": "Raccogli le colonne in più in ogni riga"
     },

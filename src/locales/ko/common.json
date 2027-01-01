@@ -158,6 +158,7 @@
     "fold": {
       "showAll_other": "{{count}}개 열이 행 안에 · 모두 표시",
       "showAllHint": "모든 열을 나란히 표시(가로 스크롤)",
+      "showAllShort": "모두 표시",
       "fitToWidth": "너비에 맞추기",
       "fitToWidthHint": "넘치는 열을 각 행에 접어 넣기"
     },

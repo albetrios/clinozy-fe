@@ -24,6 +24,7 @@ import {
 } from '../../../payments.constants.ts';
 import {
   creditReason,
+  creditSource,
   creditStateLabel,
   isOpenCredit,
   PendingAmountCell,
@@ -104,7 +105,15 @@ function usePendingColumns(): ColumnDef<DataTableFeatures, CreditRow>[] {
       meta: {
         track: '110px',
         align: 'end',
-        foldValue: (original) => formatRupees(rowOf(original).amount),
+        // Folded, the value keeps what was adjusted so far, as the cell does while the
+        // credit is open; the file keeps the amount alone.
+        foldValue: (original) => {
+          const credit = rowOf(original);
+          return credit.settled > 0 && isOpenCredit(credit)
+            ? `${formatRupees(credit.amount)} · ${t(PAYMENTS_KEYS.pending.adjusted, { amount: formatRupees(credit.settled) })}`
+            : formatRupees(credit.amount);
+        },
+        exportValue: (original) => formatRupees(rowOf(original).amount),
       },
     },
     {
@@ -115,7 +124,12 @@ function usePendingColumns(): ColumnDef<DataTableFeatures, CreditRow>[] {
       cell: ({ row }) => <PendingWhyCell credit={row.original} />,
       meta: {
         track: 'minmax(200px,1.5fr)',
-        foldValue: (original) => creditReason(rowOf(original), t),
+        // Folded, the value keeps where the credit came from, the cell's second line.
+        foldValue: (original) =>
+          [creditReason(rowOf(original), t), creditSource(rowOf(original), t)]
+            .filter(Boolean)
+            .join(' · '),
+        exportValue: (original) => creditReason(rowOf(original), t),
       },
     },
     {

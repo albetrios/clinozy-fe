@@ -1,6 +1,7 @@
 import { type ColumnDef, useTable } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 
+import { isolateText } from '@/lib/bidi-isolate.ts';
 import { TONE_CLASSES } from '@/shared/app/app-tones.ts';
 import {
   type DataTableFeatures,
@@ -57,8 +58,20 @@ function useBranchColumns(): ColumnDef<DataTableFeatures, BranchRow>[] {
       enableSorting: false,
       enableHiding: false,
       cell: ({ row }) => <BranchNameCell branch={row.original.branch} />,
-      // The phone row's key column: it leads, and never folds.
-      meta: { track: 'minmax(130px,.8fr)', kind: 'badges', priority: 1 },
+      // The phone row's key column: it leads, and never folds. Folded on a narrow
+      // tablet it is the last to go, and keeps its "Main" pill; the file keeps the name.
+      meta: {
+        track: 'minmax(130px,.8fr)',
+        kind: 'badges',
+        priority: 1,
+        foldValue: (original) => {
+          const { branch } = rowOf(original);
+          return branch.isMain
+            ? `${branch.name} · ${t(BRANCHES_KEYS.mainPill)}`
+            : branch.name;
+        },
+        exportValue: (original) => rowOf(original).branch.name,
+      },
     },
     {
       id: 'address',
@@ -87,7 +100,14 @@ function useBranchColumns(): ColumnDef<DataTableFeatures, BranchRow>[] {
       meta: {
         track: 'minmax(170px,1fr)',
         priority: 2,
-        foldValue: (original) => branchPhone(rowOf(original).branch),
+        // Folded, the value keeps the email under the phone; the file keeps the phone.
+        foldValue: (original) => {
+          const { branch } = rowOf(original);
+          return branch.email
+            ? `${branchPhone(branch)} · ${isolateText(branch.email, 'ltr')}`
+            : branchPhone(branch);
+        },
+        exportValue: (original) => branchPhone(rowOf(original).branch),
       },
     },
     {
@@ -126,7 +146,16 @@ function useBranchColumns(): ColumnDef<DataTableFeatures, BranchRow>[] {
       meta: {
         track: 'minmax(190px,1.1fr)',
         priority: 6,
-        foldValue: (original) =>
+        // Folded, the value keeps every default person, not only the first:
+        // "Doctor · Nisha, Desk · Ravi".
+        foldValue: (original) => {
+          const { defaults } = rowOf(original);
+          if (defaults.length === 0) return t(BRANCHES_KEYS.notSet);
+          return defaults
+            .map((entry) => branchDefaultsLines({ defaults: [entry] }, t)?.value ?? '')
+            .join(', ');
+        },
+        exportValue: (original) =>
           branchDefaultsLines(rowOf(original), t)?.value ?? t(BRANCHES_KEYS.notSet),
       },
     },
