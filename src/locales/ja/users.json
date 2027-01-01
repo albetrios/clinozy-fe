@@ -135,7 +135,13 @@
     "mobileInvalid": "携帯番号は10桁で入力してください",
     "noPlatformRole": "まだ割り当てられるロールがありません · 管理者に依頼してください",
     "added": "{{name}} を追加しました",
-    "saved": "{{name}} を保存しました"
+    "saved": "{{name}} を保存しました",
+    "comingVisits": {
+      "message_other": "{{name}} には {{branch}} でまだ {{count}} 件の今後の予約があります。予約はそのまま残ります。移動するか、別の担当者を選んでください。",
+      "someone": "チームメンバー",
+      "someBranch": "以前の拠点",
+      "see": "予約を見る"
+    }
   },
   "deleteUser": {
     "title": "このユーザーを削除しますか?",

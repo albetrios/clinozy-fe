@@ -14,6 +14,11 @@ import type * as BranchesApiModule from '@/shared/api/app/branches-api.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import type { AppBranch, BranchSave } from '@/shared/api/app/branches-contracts.ts';
 import type * as BranchesManageApiModule from '@/shared/api/app/branches-manage-api.ts';
+import type { SavedBranch } from '@/shared/api/app/branches-manage-api.ts';
+import {
+  fetchMyPreferences,
+  saveMyPreferences,
+} from '@/shared/api/app/preferences-api.ts';
 import type * as OrganizationApiModule from '@/shared/api/organization-api.ts';
 import type { Member } from '@/shared/api/organization-contracts.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
@@ -109,8 +114,20 @@ const VARACHHA = appBranch({
   createdAt: '2026-09-03T05:00:00.000Z',
 });
 
-/** What clinozy-be holds for the run: the three branches, the roster and Vesu’s visits to come. */
-const server = { branches: [] as AppBranch[], roster: [] as Member[], comingVisits: 0 };
+/**
+ * What clinozy-be holds for the run: the three branches, the roster, Vesu’s visits to come, and
+ * each member’s visits still to come there (#202) — what a team save answers for who it took off.
+ * `saysRemoved: false` is an older server, whose answer names nobody.
+ */
+const server = {
+  branches: [] as AppBranch[],
+  roster: [] as Member[],
+  comingVisits: 0,
+  visitsOf: {} as Record<string, number>,
+  saysRemoved: true,
+  /** Someone the answer names whom the Team the drawer read does not hold. */
+  alsoRemoved: [] as { membershipId: string; comingVisits: number }[],
+};
 
 const RIYA = member('riya', SELF.email, PLATFORM_ROLES.admin, {
   userId: SELF.userId,
@@ -121,7 +138,7 @@ const REENAL = member('reenal', 'reenal@cresence.skin', PLATFORM_ROLES.doctor, {
 });
 
 /** clinozy-be's save: a taken name is a reasonless 409; the team moves with the branch. */
-function serverSave({ save }: { save: BranchSave }): AppBranch {
+function serverSave({ save }: { save: BranchSave }): SavedBranch {
   const name = save.input.name.toLowerCase();
   const taken = server.branches.some(
     (row) => row.name.toLowerCase() === name && row.id !== save.branch?.id,
@@ -145,8 +162,23 @@ function serverSave({ save }: { save: BranchSave }): AppBranch {
     ? server.branches.map((row) => (row.id === saved.id ? saved : row))
     : [...server.branches, saved];
   // An edit that names no team keeps the one it has.
+  const had = server.roster.filter((person) => person.branchIds.includes(saved.id));
   if (save.memberIds || !before) serverTeam(saved.id, save.memberIds ?? []);
-  return saved;
+  const removedMembers = had
+    .filter(
+      (person) =>
+        !server.roster.some(
+          (now) => now.id === person.id && now.branchIds.includes(saved.id),
+        ),
+    )
+    .map((person) => ({
+      membershipId: person.id,
+      comingVisits: server.visitsOf[person.id] ?? 0,
+    }));
+  return {
+    branch: saved,
+    removedMembers: server.saysRemoved ? [...removedMembers, ...server.alsoRemoved] : [],
+  };
 }
 
 /** Who works at a branch, as one whole set. */
@@ -319,6 +351,9 @@ beforeEach(() => {
   server.branches = [ADAJAN, VESU, VARACHHA];
   server.roster = [RIYA, REENAL];
   server.comingVisits = 0;
+  server.visitsOf = {};
+  server.saysRemoved = true;
+  server.alsoRemoved = [];
   for (const fn of [...Object.values(notifyMock), ...Object.values(api)]) fn.mockReset();
   api.listMembers.mockImplementation(async () => ({
     rows: server.roster,
@@ -617,6 +652,154 @@ describe('the branch drawer — Edit branch', () => {
     expect(server.roster.find((person) => person.id === REENAL.id)?.branchIds).toContain(
       VARACHHA.id,
     );
+  });
+
+  it('promises only what the defaults do: the doctor is preselected, the front desk gets the confirmation tasks (#199)', async () => {
+    const user = userEvent.setup();
+    server.roster = [
+      RIYA,
+      REENAL,
+      member('farah', 'farah@cresence.skin', PLATFORM_ROLES.front_desk, {
+        branchIds: [VESU.id],
+      }),
+      member('tara', 'tara@cresence.skin', PLATFORM_ROLES.therapist, {
+        branchIds: [VESU.id],
+      }),
+      member('paul', 'paul@cresence.skin', PLATFORM_ROLES.pharmacist, {
+        branchIds: [VESU.id],
+      }),
+    ];
+    renderBranches(`/organization/acme/branches/${VESU.id}/edit`);
+    const panel = await drawer();
+    await user.click(within(panel).getByTestId('branch-drawer-step-people-trigger'));
+    await within(panel).findByTestId('branch-drawer-default-doctor');
+    expect(within(panel).getAllByText('preselected in forms here')).toHaveLength(1);
+    expect(
+      within(panel).getAllByText('gets the visit confirmation tasks here'),
+    ).toHaveLength(1);
+  });
+
+  describe('taking someone off the branch who still has visits to come there (#202)', () => {
+    /** Vesu's edit with Dr. Reenal taken off its team, saved once — `clicks` at once. */
+    async function takeReenalOff(clicks = 1) {
+      const user = userEvent.setup();
+      server.roster = [RIYA, { ...REENAL, name: 'Dr. Reenal Chaniyara' }];
+      const view = renderBranches(`/organization/acme/branches/${VESU.id}/edit`);
+      const panel = await drawer();
+      await user.click(within(panel).getByTestId('branch-drawer-step-people-trigger'));
+      await user.click(await within(panel).findByTestId('branch-drawer-team'));
+      await user.click(
+        await screen.findByTestId(`branch-drawer-team-option-${REENAL.id}`),
+      );
+      await user.keyboard('{Escape}');
+      const save = within(panel).getByTestId('branch-drawer-save');
+      await Promise.all(Array.from({ length: clicks }, () => user.click(save)));
+      await waitFor(() => expect(notifyMock.success).toHaveBeenCalledWith('Vesu saved'));
+      return view;
+    }
+
+    it('says how many, by name and branch, and links to that doctor’s visits', async () => {
+      server.visitsOf = { [REENAL.id]: 3 };
+      // The header shows another branch: the link must not open an empty list.
+      await saveMyPreferences({ branchFilter: [ADAJAN.id] });
+      const { router } = await takeReenalOff();
+      expect(sentSave().memberIds).toEqual([RIYA.id]);
+      expect(notifyMock.warning).toHaveBeenCalledTimes(1);
+      const [message, options] = notifyMock.warning.mock.calls[0] as [
+        string,
+        { action: { label: string; onClick: () => void } },
+      ];
+      expect(message).toContain('Dr. Reenal Chaniyara');
+      expect(message).toContain('still has 3 coming visits at');
+      expect(message).toContain('Vesu');
+      expect(message).toContain('They stay booked; move them or pick someone else.');
+      expect(message).not.toMatch(/mem_|brn_/);
+      expect(options).toMatchObject({
+        id: `branch-coming-visits-${VESU.id}-${REENAL.id}`,
+      });
+      expect(options.action.label).toBe('See visits');
+      await act(async () => options.action.onClick());
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/organization/acme/appointments'),
+      );
+      expect(router.state.location.search).toEqual({ doctor: REENAL.id });
+      // The header's branch filter is now the branch they left, saved as a pick there is.
+      await waitFor(async () =>
+        expect((await fetchMyPreferences()).branchFilter).toEqual([VESU.id]),
+      );
+    });
+
+    it('says “A team member” for someone the Team does not name', async () => {
+      server.alsoRemoved = [
+        { membershipId: 'mem_ghost0000000000000000', comingVisits: 2 },
+      ];
+      await takeReenalOff();
+      expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('A team member still has 2 coming visits at'),
+        expect.anything(),
+      );
+      expect(notifyMock.warning.mock.calls[0]?.[0]).not.toMatch(/mem_|brn_/);
+      // Not known as a doctor: the list could not find their visits, so no link.
+      expect(notifyMock.warning.mock.calls[0]?.[1]).not.toHaveProperty('action');
+    });
+
+    it('a therapist: says how many, with no link — the list finds visits by doctor only', async () => {
+      const user = userEvent.setup();
+      const meera = member('meera', 'meera@cresence.skin', PLATFORM_ROLES.therapist, {
+        name: 'Meera Joshi',
+        branchIds: [VESU.id],
+      });
+      server.roster = [RIYA, REENAL, meera];
+      server.visitsOf = { [meera.id]: 2 };
+      renderBranches(`/organization/acme/branches/${VESU.id}/edit`);
+      const panel = await drawer();
+      await user.click(within(panel).getByTestId('branch-drawer-step-people-trigger'));
+      await user.click(await within(panel).findByTestId('branch-drawer-team'));
+      await user.click(
+        await screen.findByTestId(`branch-drawer-team-option-${meera.id}`),
+      );
+      await user.keyboard('{Escape}');
+      await user.click(within(panel).getByTestId('branch-drawer-save'));
+      await waitFor(() => expect(notifyMock.success).toHaveBeenCalledWith('Vesu saved'));
+      expect(notifyMock.warning).toHaveBeenCalledTimes(1);
+      const [message, options] = notifyMock.warning.mock.calls[0] as [string, object];
+      expect(message).toContain('Meera Joshi');
+      expect(message).toContain('still has 2 coming visits at');
+      expect(message).toContain('pick someone else');
+      expect(options).toMatchObject({
+        id: `branch-coming-visits-${VESU.id}-${meera.id}`,
+      });
+      expect(options).not.toHaveProperty('action');
+    });
+
+    it('says “1 coming visit” for one', async () => {
+      server.visitsOf = { [REENAL.id]: 1 };
+      await takeReenalOff();
+      expect(notifyMock.warning).toHaveBeenCalledWith(
+        expect.stringContaining('still has 1 coming visit at'),
+        expect.anything(),
+      );
+      expect(notifyMock.warning.mock.calls[0]?.[0]).toContain('It stays booked');
+    });
+
+    it('says nothing more when they have none there', async () => {
+      await takeReenalOff();
+      expect(notifyMock.warning).not.toHaveBeenCalled();
+    });
+
+    it('an older server that names nobody: saved, nothing more', async () => {
+      server.visitsOf = { [REENAL.id]: 3 };
+      server.saysRemoved = false;
+      await takeReenalOff();
+      expect(notifyMock.warning).not.toHaveBeenCalled();
+    });
+
+    it('a double click saves once and says it once', async () => {
+      server.visitsOf = { [REENAL.id]: 2 };
+      await takeReenalOff(2);
+      expect(api.saveBranch).toHaveBeenCalledTimes(1);
+      expect(notifyMock.warning).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('a refused name changes nothing: the team stays as it was (bug 35)', async () => {

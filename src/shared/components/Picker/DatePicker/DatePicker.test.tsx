@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DATE_FORMAT_PREFERENCES } from '@/lib/i18n/intl-config.ts';
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 
@@ -50,6 +51,27 @@ function Controlled({
 afterEach(() => useLocaleStore.setState(useLocaleStore.getInitialState(), true));
 
 describe('DatePicker', () => {
+  it("reads today on the clinic's own clock, and again when the clinic zone changes", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 19:00 UTC: 00:30 on the 4th in India, 23:00 on the 3rd in Dubai.
+    vi.setSystemTime(new Date('2026-10-03T19:00:00.000Z'));
+    try {
+      renderWithClient(<DatePicker value="2026-10-04" onChange={() => {}} />);
+      expect(screen.getByTestId('date-picker')).toHaveAccessibleName(/^Date · Today · /);
+      act(() => {
+        setAppTimeZone('Asia/Dubai');
+      });
+      expect(screen.getByTestId('date-picker')).toHaveAccessibleName(
+        /^Date · Tomorrow · /,
+      );
+    } finally {
+      act(() => {
+        setAppTimeZone(APP_TIME_ZONE);
+      });
+      vi.useRealTimers();
+    }
+  });
+
   it('opens on today, grouped Today / Coming up / month, at 32px with the date search', async () => {
     const { user } = renderWithClient(<Controlled initial={TODAY} />);
     const trigger = screen.getByTestId('date-picker');

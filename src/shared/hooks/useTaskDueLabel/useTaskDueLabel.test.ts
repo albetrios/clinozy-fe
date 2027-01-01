@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PRODUCT_NAME } from '@/lib/product-identity.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
@@ -31,9 +31,13 @@ function label(task: TaskDueLabelInput): string {
 }
 
 const initialHourCycle = useLocaleStore.getState().hourCycle;
+// The labels drop the year within the current one: the clock stays in 2026 (these broke on 1 Jan 2027).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+});
 afterEach(() => {
-  useLocaleStore.setState({ hourCycle: initialHourCycle });
   vi.useRealTimers();
+  useLocaleStore.setState({ hourCycle: initialHourCycle });
 });
 
 describe('useTaskDueLabel (tasks.md:58, 309)', () => {
@@ -49,10 +53,6 @@ describe('useTaskDueLabel (tasks.md:58, 309)', () => {
   });
 
   it('names the clinic day and the time beyond that by the rooms’ one time rule', () => {
-    // A date in another year shows its year, judged by the clock's own today; pin it to NOW so
-    // the case does not turn with the calendar (it broke on 2027-01-01).
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(NOW);
     useLocaleStore.setState({ hourCycle: 'h12' });
     // 22:31 tonight: "Today" with the time (tasks.md:58).
     expect(label(open(at(721)))).toMatch(/^Today 10:31\s?pm$/i);
@@ -124,10 +124,6 @@ describe('useTaskDueLabel under today (the Today aside, Tasks’ "Due today")', 
 
 describe('useTaskDueAtWords', () => {
   it('words a picked day and time the way the due label does', () => {
-    // A date in another year shows its year, judged by the clock's own today; pin it to NOW so
-    // the case does not turn with the calendar (it broke on 2027-01-01).
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(NOW);
     useLocaleStore.setState({ hourCycle: 'h23' });
     const { result } = renderHook(() => useTaskDueAtWords());
     // The time is an isolated token beside its day word.
@@ -135,6 +131,23 @@ describe('useTaskDueAtWords', () => {
     expect(withoutBidiMarks(result.current('2026-10-05', '11:00', NOW))).toBe(
       'Tomorrow 11:00',
     );
+    expect(withoutBidiMarks(result.current('2026-10-07', '15:30', NOW))).toMatch(
+      /^(Oct 7|7 Oct) 15:30$/,
+    );
+  });
+});
+
+describe('read at `now`, whatever the real date', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('writes no year for a date in the year of `now`, even once the real year has turned', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-01T06:00:00.000Z'));
+    useLocaleStore.setState({ hourCycle: 'h23' });
+    expect(label(open('2026-10-07T10:00:00.000Z'))).toMatch(/^(Oct 7|7 Oct) 15:30$/);
+    const { result } = renderHook(() => useTaskDueAtWords());
     expect(withoutBidiMarks(result.current('2026-10-07', '15:30', NOW))).toMatch(
       /^(Oct 7|7 Oct) 15:30$/,
     );

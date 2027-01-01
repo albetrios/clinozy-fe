@@ -310,6 +310,14 @@ export const supplierWire = wireSchema<ApiSupplier>()(
 /** `GET /app/suppliers`' footer: the payable of every supplier the filters match. */
 export const supplierListMetaWire = z.object({ payable_total: z.number() });
 
+/**
+ * `GET /app/medical-sales/dues`' totals: how many buyers owe and what they owe together, over
+ * every buyer the filters match — the rows stop at the read's limit, these do not.
+ */
+export const saleDuesMetaWire = z.object({
+  summary: z.object({ customer_count: z.number().int(), due_total: z.number() }),
+});
+
 /** One manufacturer as `GET /app/manufacturers[/:manufacturer_id]` answers it. */
 export const manufacturerWire = wireSchema<ApiManufacturer>()(
   z.object({
@@ -586,13 +594,18 @@ type SaleStatusFilter = 'unpaid' | 'paid' | 'returned';
 /** The Sales columns the server sorts by (`medical.md:31`). */
 type SaleSortKey = 'seq' | 'customer' | 'bill';
 
-/** The Sales read's params: the customer, "S-983" or a medicine; Status; Created; the sort. */
+/**
+ * The Sales read's params: the customer, "S-983" or a medicine; Status; Created; the sort; and
+ * the branches picked in the header (none = every branch the member can see).
+ */
 export interface SaleListParams {
   q?: string;
   status?: SaleStatusFilter;
   created?: CreatedFilter;
   sort?: SaleSortKey;
   order?: SortOrder;
+  /** The header's branches (`brn_…`); none or empty = All. */
+  branchIds?: string[];
 }
 
 /** A customer the store is owed by, as "Send payment reminders" lists them (`medical.md:17`). */
@@ -639,6 +652,10 @@ export function toPrescriptionToFill(
 export interface SaleReminders {
   clinicName: string;
   customers: SaleReminder[];
+  /** How many customers owe, all of them — `customers` stops at the read's limit. */
+  customerCount: number;
+  /** Σ what every one of them owes, rupees. */
+  dueTotal: number;
 }
 
 /** A dues row as a reminder — none for a sale with no buyer on record. */
@@ -973,6 +990,10 @@ export type SupplierAccountRow =
       date: string;
       /** The credit, rupees (shown as a minus). */
       amount: number;
+      /** Open until fully set against the supplier's orders, then Adjusted. */
+      status: SupplierCreditRow['status'];
+      /** What is still to be set against orders, rupees (0 once Adjusted). */
+      left: number;
     };
 
 // ── Supplier credits ──

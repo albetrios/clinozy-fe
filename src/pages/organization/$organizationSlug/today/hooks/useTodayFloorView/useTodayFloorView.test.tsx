@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import { fetchTodayEnquiries, fetchTodayFloor } from '@/shared/api/app/today-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import { notify } from '@/shared/notify/index.ts';
@@ -47,6 +48,32 @@ afterEach(() => {
 });
 
 describe('useTodayFloorView (KICKOFF §6.2 Route and data, States)', () => {
+  it("reads the clinic's own today, and the new day's floor when the clinic zone changes", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 19:00 UTC: already the 4th in India (00:30), still the 3rd in Dubai (23:00).
+    vi.setSystemTime(new Date('2026-10-03T19:00:00.000Z'));
+    try {
+      const { result } = renderHook(() => useTodayFloorView(), { wrapper });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(vi.mocked(fetchTodayFloor).mock.calls.at(-1)?.[0]).toMatchObject({
+        date: '2026-10-04',
+      });
+      act(() => {
+        setAppTimeZone('Asia/Dubai');
+      });
+      await waitFor(() =>
+        expect(vi.mocked(fetchTodayFloor).mock.calls.at(-1)?.[0]).toMatchObject({
+          date: '2026-10-03',
+        }),
+      );
+    } finally {
+      act(() => {
+        setAppTimeZone(APP_TIME_ZONE);
+      });
+      vi.useRealTimers();
+    }
+  });
+
   it('reads the floor into lanes and the pulse, loading until both reads land', async () => {
     const { result } = renderHook(() => useTodayFloorView(), { wrapper });
     expect(result.current.loading).toBe(true);

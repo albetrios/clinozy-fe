@@ -68,6 +68,7 @@ import {
   reorderLines,
   reorderSupplier,
   typedMedicineName,
+  withReorderLines,
 } from './purchase-order-form.ts';
 import {
   ItemsFields,
@@ -368,17 +369,15 @@ function OrderSession({
             label: t(K.quickFill.reorder),
             tone: 'butter',
             onSelect: () => {
-              form.setValue(
-                'lines',
-                reorderLines(
-                  medicines,
-                  form.getValues('supplierId'),
-                  form.getValues('gstInclusive'),
-                ),
-                {
-                  shouldDirty: true,
-                },
+              // Keeps what is typed; adds only the low medicines not on the order yet (bug 117).
+              const { lines, allFit } = withReorderLines(
+                form.getValues('lines'),
+                medicines,
+                form.getValues('supplierId'),
+                form.getValues('gstInclusive'),
               );
+              form.setValue('lines', lines, { shouldDirty: true });
+              if (!allFit) notify.info(linesProblemMessage('tooMany', t));
               setOpenStep('items');
             },
           },

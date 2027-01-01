@@ -8,7 +8,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { organizationReport } from '@/lib/routes/patient-file-builders.ts';
-import { appToday } from '@/shared/api/app/app-time.ts';
 import {
   fetchPatientReport,
   patientReportQueryKeys,
@@ -19,6 +18,7 @@ import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChoos
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { usePatientReports } from '@/shared/hooks/usePatientReports/index.ts';
 import { FileIcon, Trash } from '@/shared/icons/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -137,7 +137,7 @@ export function PatientReportsPage() {
   const { patientId, file } = usePatientFileContext();
   const organizationId = useOrganizationStore((state) => state.organizationId);
   const access = useAppAccess();
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const canWrite = access.isResolved && access.can('patients', 'edit');
   const canDelete = canWrite && access.can('patients', 'delete');
   const route = usePatientRecordRoute<PatientReport>({

@@ -70,6 +70,8 @@ export const APPOINTMENT_FORM_KEYS = {
   },
   details: {
     title: 'appointmentForm.details.title',
+    /** Checked in: why type, treatment, doctor and length no longer change (bug 156). */
+    lockedHint: 'appointmentForm.details.lockedHint',
     type: 'appointmentForm.details.type',
     typeGroup: 'appointmentForm.details.typeGroup',
     types: TYPE_KEYS('appointmentForm.details.types'),
@@ -85,19 +87,35 @@ export const APPOINTMENT_FORM_KEYS = {
     },
     treatment: 'appointmentForm.details.treatment',
     pickTreatment: 'appointmentForm.details.pickTreatment',
+    /** A saved visit's treatment no longer on the list: "<name> (not sold any more)" (bug 203). */
+    notSold: 'appointmentForm.details.notSold',
+    /** "{{name}} (not sold at this branch)" — an old visit's treatment another branch sells. */
+    notSoldHere: 'appointmentForm.details.notSoldHere',
     searchTreatments: 'appointmentForm.details.searchTreatments',
     common: 'appointmentForm.details.common',
     fromOfferings: 'appointmentForm.details.fromOfferings',
     branch: 'appointmentForm.details.branch',
     pickBranch: 'appointmentForm.details.pickBranch',
     /** The booking's own branch, no longer open: its name is no longer read. */
-    branchClosed: 'appointmentForm.details.branchClosed',
-    branchClosedHint: 'appointmentForm.details.branchClosedHint',
+    /**
+     * "Can't book here" — a booking's branch off the open list: closed, or not the member's (the
+     * website cannot tell which, so it claims neither).
+     */
+    branchNotBookable: 'appointmentForm.details.branchNotBookable',
+    branchNotBookableHint: 'appointmentForm.details.branchNotBookableHint',
     doctor: 'appointmentForm.details.doctor',
     pickDoctor: 'appointmentForm.details.pickDoctor',
     searchDoctors: 'appointmentForm.details.searchDoctors',
     /** The booking's doctor is suspended or has left: under the field, in place of the times, on save. */
     doctorInactive: 'appointmentForm.details.doctorInactive',
+    /** An old visit's doctor who no longer works at its branch: "<name> (not at this branch)" (bug 202). */
+    notAtBranch: 'appointmentForm.details.notAtBranch',
+    /** A new branch the picked doctor does not work at: the pick is cleared and said (bug 202). */
+    doctorLeftBranch: 'appointmentForm.details.doctorLeftBranch',
+    /** A new branch that does not sell the picked treatment: cleared and said (bug 198). */
+    treatmentNotSold: 'appointmentForm.details.treatmentNotSold',
+    /** The picked treatment was switched off meanwhile: cleared and said (bug 203). */
+    treatmentRetired: 'appointmentForm.details.treatmentRetired',
     length: 'appointmentForm.details.length',
     /** "<n> min" on a chip, "<n> minutes" its tooltip. */
     minutes: 'appointmentForm.details.minutes',
@@ -133,6 +151,8 @@ export const APPOINTMENT_FORM_KEYS = {
       closedDay: 'appointmentForm.slot.closed.closedDay',
       holiday: 'appointmentForm.slot.closed.holiday',
       doctorOff: 'appointmentForm.slot.closed.doctorOff',
+      /** The doctor does not work at the branch (bug 202). */
+      doctorNotAtBranch: 'appointmentForm.slot.closed.doctorNotAtBranch',
     },
     am: 'appointmentForm.slot.am',
     pm: 'appointmentForm.slot.pm',
@@ -142,6 +162,10 @@ export const APPOINTMENT_FORM_KEYS = {
     locked: 'appointmentForm.slot.locked',
     lockedSummary: 'appointmentForm.slot.lockedSummary',
     lockedToast: 'appointmentForm.slot.lockedToast',
+    /** A picked time a new length no longer fits: "<time> no longer fits a <n>-minute visit · …". */
+    clearedLength: 'appointmentForm.slot.clearedLength',
+    /** A picked time whose start passed: "<time> has passed · pick a time". */
+    clearedPassed: 'appointmentForm.slot.clearedPassed',
   },
   footer: {
     pickTime: 'appointmentForm.footer.pickTime',
@@ -156,6 +180,8 @@ export const APPOINTMENT_FORM_KEYS = {
     passed: 'appointmentForm.validation.passed',
     taken: 'appointmentForm.validation.taken',
     doctor: 'appointmentForm.validation.doctor',
+    /** Start visit with nobody at the branch who can be the doctor (bug 199). */
+    noDoctorAtBranch: 'appointmentForm.validation.noDoctorAtBranch',
     /** No open branch to book at. */
     branch: 'appointmentForm.validation.branch',
     /** The fields are saved, the status move after them is not. */
@@ -202,6 +228,8 @@ export const APPOINTMENT_FORM_TEST_IDS = {
   detailsToggle: 'appointment-form-details-toggle',
   /** Step 1's "Next: Date & time →". */
   detailsNext: 'appointment-form-details-next',
+  /** Checked in: the line saying why step 1's slot fields are fixed. */
+  detailsLocked: 'appointment-form-details-locked',
   type: 'appointment-form-type',
   treatment: 'appointment-form-treatment',
   branch: 'appointment-form-branch',

@@ -29,10 +29,13 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  // A date shows its year only outside the current one: the clock stays in 2026 with the cases.
+  vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
   useLocaleStore.setState({ formatLocale: 'en-GB', hourCycle: 'h12' });
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.useRealTimers();
   useLocaleStore.setState({

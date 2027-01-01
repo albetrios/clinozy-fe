@@ -36,7 +36,7 @@
     "reorderLow": "Repor estoque baixo",
     "sellAllDiscount": "Vender tudo com 20% de desconto",
     "removeDiscount": "Remover desconto por validade",
-    "prescriptions": "Receitas a atender",
+    "prescriptions": "Receitas a atender · {{number}}",
     "paymentReminders": "Enviar lembretes de pagamento",
     "payAllReceived": "Pagar todo o recebido · {{amount}}",
     "gstSummary": "Resumo de GST"
@@ -442,7 +442,9 @@
         "paid": "Pago",
         "credit": "Crédito · {{batch}}",
         "creditStage": "Crédito",
-        "adjusted": "Abatido"
+        "adjusted": "Abatido",
+        "open": "Aberto",
+        "left": "Restam {{amount}}"
       },
       "quickFill": {
         "newOrder": "Novo pedido de compra",
@@ -803,14 +805,18 @@
       "enterPackPrice": "Informe o preço de uma embalagem"
     },
     "prescriptions": {
-      "sub": "Receita {{rx}} · {{date}} · {{medicines}}"
+      "sub": "Receita {{rx}} · {{date}} · {{medicines}}",
+      "search_one": "{{number}} pendente · busque nome, celular ou receita",
+      "search_many": "{{number}} pendentes · busque nome, celular ou receita",
+      "search_other": "{{number}} pendentes · busque nome, celular ou receita"
     },
     "reminders": {
       "title": "Lembretes de pagamento",
-      "summary_one": "{{count}} cliente deve {{amount}}",
-      "summary_many": "{{count}} clientes devem {{amount}}",
-      "summary_other": "{{count}} clientes devem {{amount}}",
+      "summary_one": "{{number}} cliente deve {{amount}}",
+      "summary_many": "{{number}} clientes devem {{amount}}",
+      "summary_other": "{{number}} clientes devem {{amount}}",
       "hint": "O WhatsApp abre com o lembrete pronto; você envia por lá.",
+      "topShown": "Mostrando os {{number}} que mais devem — a busca ou Criado filtram a lista para chegar aos demais.",
       "dueOne": "{{amount}} em aberto · Venda #{{seq}}",
       "dueMany_one": "{{amount}} em aberto · {{count}} venda",
       "dueMany_many": "{{amount}} em aberto · {{count}} vendas",

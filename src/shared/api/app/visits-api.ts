@@ -144,30 +144,46 @@ export async function fetchVisit({
   return toVisitRecord(visitWire.parse(data));
 }
 
-/** Who a Start visit is for and, should it need a walk-in, where and with whom. */
-interface StartVisitInput {
-  contactId: string;
-  /** The walk-in's branch — the patient's home branch. */
+/** Where and with whom a walk-in is booked, and the key its write is sent with. */
+export interface WalkInPlace {
+  /** The walk-in's branch — one the member works at. */
   branchId: string;
   /** The walk-in's doctor (a membership id). */
   doctorId: string;
+  /** The walk-in's own key: it names the body it was made for (branch and doctor). */
   idempotencyKey: string;
 }
 
-/** What a Start visit did: the visit was already open, today's booking checked in, or a walk-in booked. */
-export type StartVisitOutcome = 'open' | 'checked_in' | 'walk_in';
+/** Who a Start visit is for and, should it need a walk-in, how to find where and with whom. */
+interface StartVisitInput {
+  contactId: string;
+  /**
+   * The walk-in's branch and doctor, asked for only when neither an open visit nor a booking of
+   * today is found: a check-in never waits on them, nor fails for them. Null when the person
+   * dismissed the choice — nothing is booked. May throw to refuse the walk-in in plain words.
+   */
+  walkIn: () => Promise<WalkInPlace | null>;
+  /** The check-in's key. */
+  idempotencyKey: string;
+}
+
+/**
+ * What a Start visit did: the visit was already open, today's booking checked in, a walk-in
+ * booked — or nothing, the person having dismissed the walk-in's branch choice.
+ */
+export type StartVisitOutcome = 'open' | 'checked_in' | 'walk_in' | 'cancelled';
 
 /**
  * "Start visit": the visit already open stays as it is; else the person's first booking of today
  * still to come (scheduled or confirmed) is checked in; else a walk-in is booked — today at now
- * and checked in at once by the server — as a consultation with the doctor at the branch. The
- * check-in also moves the person's lead to `clinic_visited` on the server — the open one, or one
- * closed as Lost or Not interested in the last 90 days (clinozy-be D2). Answers what it did.
+ * and checked in at once by the server — as a consultation with the doctor at the branch, both
+ * resolved only then (`walkIn`). The check-in also moves the person's lead to `clinic_visited` on
+ * the server — the open one, or one closed as Lost or Not interested in the last 90 days
+ * (clinozy-be D2). Answers what it did.
  */
 export async function startVisit({
   contactId,
-  branchId,
-  doctorId,
+  walkIn,
   idempotencyKey,
 }: StartVisitInput): Promise<StartVisitOutcome> {
   if (await fetchOpenVisit(contactId)) return 'open';
@@ -182,17 +198,19 @@ export async function startVisit({
     });
     return 'checked_in';
   }
+  const place = await walkIn();
+  if (!place) return 'cancelled';
   await api.post('/app/appointments', {
     body: {
       contact_id: contactId,
-      branch_id: branchId,
-      doctor_membership_id: doctorId,
+      branch_id: place.branchId,
+      doctor_membership_id: place.doctorId,
       is_walk_in: true,
       type: 'consultation',
       service_label: APPOINTMENT_TYPE_SERVICES.consultation,
       duration_minutes: APPOINTMENT_TYPE_MINUTES.consultation,
     },
-    idempotencyKey,
+    idempotencyKey: place.idempotencyKey,
   });
   return 'walk_in';
 }

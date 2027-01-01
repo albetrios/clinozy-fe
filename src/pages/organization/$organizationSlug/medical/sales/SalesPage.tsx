@@ -8,6 +8,7 @@ import {
   useRoomFilters,
 } from '@/shared/components/RoomToolbar/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
 import { useDataTableUrlState } from '@/shared/hooks/useDataTableUrlState/index.ts';
 import { useRoomList } from '@/shared/hooks/useRoomList/index.ts';
 import { useRoomTable } from '@/shared/hooks/useRoomTable/index.ts';
@@ -48,20 +49,24 @@ const SALE_FILTER_FIELDS = {
 /**
  * The Sales view action for the Status filter (`medical.md:17`): All →
  * "Prescriptions to fill" (for members who create sales), Unpaid → "Send
- * payment reminders" (Q-M6); Paid and Returned → none, and no actions slot.
+ * payment reminders" (Q-M6), once the header's branches are known so it never
+ * sums another branch's dues; Paid and Returned → none, and no actions slot.
  */
 function salesViewAction({
   status,
   params,
+  branchesPending,
   canCreate,
   onPickPrescription,
 }: {
   status: SaleListParams['status'];
   params: SaleListParams;
+  branchesPending: boolean;
   canCreate: boolean;
   onPickPrescription: (prescription: PrescriptionToFill) => void;
 }): ReactNode {
-  if (status === 'unpaid') return <PaymentReminders params={params} />;
+  if (status === 'unpaid')
+    return branchesPending ? null : <PaymentReminders params={params} />;
   if (!status && canCreate) return <PrescriptionsToFill onPick={onPickPrescription} />;
   return null;
 }
@@ -76,14 +81,16 @@ function salesViewAction({
  * prints the sale's invoice on the A4 sheet, and an unpaid sale with nothing
  * paid or returned can be voided (Q-M2). New sale is the shared Invoice
  * drawer, Medical locked. The search, Status, Created and the sort live in the
- * URL; the footer counts the sales they match. The dialog routes render
+ * URL, the branches come from the header (none picked = All); the footer
+ * counts the sales they match. The dialog routes render
  * nothing: this page opens their drawers.
  */
 export function SalesPage() {
   const { t } = useTranslation(MEDICAL_NS);
   const formatRupees = useRupeeFormat();
   const search = validateMedicalSearch(useSearch({ strict: false }));
-  const params = saleParamsOf(search);
+  const { branchIds, isPending: branchesPending } = useBranchFilter();
+  const params = saleParamsOf(search, branchIds);
   const { patchSearch } = useDataTableUrlState(true);
   const access = useAppAccess();
   const nav = useMedicalNav();
@@ -91,9 +98,10 @@ export function SalesPage() {
   const actions = useSaleActions();
   const [voiding, setVoiding] = useState<MedicalFlowTarget | null>(null);
 
-  const list = useSaleList(params);
+  // Idle until the header's branches are known, so no other branch's sales show first.
+  const list = useSaleList(params, !branchesPending);
   const { rows, loading, failure } = useRoomList(list, TABLE_ID, saleFilterKey(params));
-  const summary = useMedicalSummary('sales', params).data;
+  const summary = useMedicalSummary('sales', params, !branchesPending).data;
   const table = useRoomTable({
     tableId: TABLE_ID,
     columns: useSaleColumns(),
@@ -173,6 +181,7 @@ export function SalesPage() {
         viewAction={salesViewAction({
           status: search.status,
           params,
+          branchesPending,
           canCreate,
           onPickPrescription: (rx) =>
             nav.create('sales', { prescription: rx.id, customer: rx.contactId }),

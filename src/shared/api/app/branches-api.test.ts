@@ -44,9 +44,31 @@ describe('fetchActiveBranches', () => {
         closesAt: '20:00',
         workingDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
         reviewLink: null,
+        defaultDoctorId: null,
       },
       expect.objectContaining({ id: 'br_otheraaaaaaaaaaaaaaaa', isMain: false }),
     ]);
+  });
+
+  it('reads the branch’s default doctor, and none from a server that does not send it', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: [
+        {
+          ...branch('br_mainaaaaaaaaaaaaaaaaa', 'Main', true),
+          default_doctor_membership_id: 'mem_dev',
+        },
+        {
+          ...branch('br_northaaaaaaaaaaaaaaaa', 'North', false),
+          default_doctor_membership_id: null,
+        },
+        branch('br_southaaaaaaaaaaaaaaaaa', 'South', false),
+      ],
+      meta: { request_id: 'req_1' },
+    } as never);
+
+    const branches = await fetchActiveBranches();
+
+    expect(branches.map((row) => row.defaultDoctorId)).toEqual(['mem_dev', null, null]);
   });
 
   it('refuses a row shaped differently', async () => {

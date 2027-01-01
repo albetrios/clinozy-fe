@@ -55,6 +55,7 @@ export type AppointmentSaveProblem =
   | 'who'
   | 'mobile'
   | 'mobileStart'
+  | 'treatment'
   | 'slot'
   | 'doctor'
   | 'doctorInactive'
@@ -90,6 +91,8 @@ export function saveProblem(
 ): AppointmentSaveProblem {
   const who = whoProblem(draft);
   if (who) return who;
+  // No treatment picked yet — the clinic's own is not on offer (bugs 105, 203): step 1 asks.
+  if (!draft.serviceLabel.trim()) return 'treatment';
   const checksSlot = mode !== 'edit' || slotMoved(draft, saved);
   if (inactiveDoctor) {
     const keepsTime =
@@ -325,6 +328,7 @@ export function useAppointmentSave({
         who: V.who,
         mobile: APPOINTMENT_FORM_KEYS.who.mobileDigits,
         mobileStart: APPOINTMENT_FORM_KEYS.who.mobileStart,
+        treatment: APPOINTMENT_FORM_KEYS.details.pickTreatment,
         slot: V.slot,
         doctor: V.doctor,
         doctorInactive: APPOINTMENT_FORM_KEYS.details.doctorInactive,

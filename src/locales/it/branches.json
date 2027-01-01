@@ -108,6 +108,7 @@
       "reviewLink": "inviato quando chiedi una recensione a un paziente dopo un pagamento",
       "team": "chi lavora qui",
       "preselected": "preselezionato nei moduli qui",
+      "deskTasks": "riceve qui le attività di conferma delle visite",
       "addFirst": {
         "doctor": "aggiungi prima un medico al team",
         "desk": "aggiungi prima qualcuno della reception al team",
@@ -136,6 +137,13 @@
     "reviewLinkInvalid": "Inserisci un link che inizi con https://",
     "added": "Sede {{name}} aggiunta",
     "saved": "{{name}} salvata",
+    "comingVisits": {
+      "message_one": "{{name}} ha ancora {{count}} visita in programma a {{branch}}. Resta prenotata; spostala o scegli un’altra persona.",
+      "message_many": "{{name}} ha ancora {{count}} visite in programma a {{branch}}. Restano prenotate; spostale o scegli un’altra persona.",
+      "message_other": "{{name}} ha ancora {{count}} visite in programma a {{branch}}. Restano prenotate; spostale o scegli un’altra persona.",
+      "someone": "Un membro del team",
+      "see": "Vedi le visite"
+    },
     "contactMissing": "Aggiungi telefono ed email",
     "pinInvalid": "Il codice PIN deve avere 6 cifre",
     "places": {

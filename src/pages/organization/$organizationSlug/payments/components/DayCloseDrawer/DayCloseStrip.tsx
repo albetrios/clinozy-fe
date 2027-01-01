@@ -70,17 +70,45 @@ export function StripFigure({
   );
 }
 
-/** A cell's 11.5px sub line, one line with an ellipsis. */
+/**
+ * Puts `figure` — an amount inside the translated line, wherever the locale placed it — in its own
+ * no-wrap span, so the words around it may wrap but the amount never splits ("₹1,27,122.6 / 5").
+ */
+function withWholeFigure(children: ReactNode, figure: string | undefined): ReactNode {
+  if (!figure || typeof children !== 'string') return children;
+  const at = children.indexOf(figure);
+  if (at < 0) return children;
+  return (
+    <>
+      {children.slice(0, at)}
+      {/* One box: it moves to a line of its own whole, and breaks only when no line can hold it
+          (200% text on a 360px phone) — never past the cell's edge. */}
+      <span className="inline-block max-w-full [overflow-wrap:anywhere]">{figure}</span>
+      {children.slice(at + figure.length)}
+    </>
+  );
+}
+
+/**
+ * A cell's 11.5px sub line. It wraps at every width — the cell's own width decides, so a wide
+ * desktop cell still shows one line, while a half-phone cell or the narrow side sheet (768–880px)
+ * wraps instead of cutting "Expected in drawer ₹1,27,122.65". A word wider than the cell breaks
+ * (`break-words`); the `figure`, when given, moves whole to its own line and breaks only when no
+ * line can hold it.
+ */
 export function StripSub({
   children,
+  figure,
   className,
 }: {
   children: ReactNode;
+  /** The amount in `children` to keep on one line, e.g. the formatted "₹1,27,122.65". */
+  figure?: string;
   className?: string;
 }) {
   return (
-    <span className={cn('text-caption text-muted-foreground truncate', className)}>
-      {children}
+    <span className={cn('text-caption text-muted-foreground break-words', className)}>
+      {withWholeFigure(children, figure)}
     </span>
   );
 }

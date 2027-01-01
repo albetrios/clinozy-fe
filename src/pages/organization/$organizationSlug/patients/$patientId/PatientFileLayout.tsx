@@ -23,6 +23,7 @@ import {
   type PatientFileSectionSlug,
   viewablePatientFileSections,
 } from '@/shared/app/patient-file-sections.ts';
+import { BranchChoiceSlot } from '@/shared/components/BranchChoiceDialog/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { SkeletonBar, SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
@@ -243,6 +244,9 @@ function PatientFileBody({
         onResumeVisit={go.resumeVisit}
         resuming={go.resuming}
       />
+      {/* Start visit asks here which branch, when that is not clear (bug 162) — per patient: leaving
+          the file (or switching patient) while it asks cancels the question. */}
+      <BranchChoiceSlot />
       <div className="m-(--room-card-margin) flex min-h-0 flex-1 gap-3 max-md:gap-0">
         <div
           data-slot={phone ? 'patient-file-card' : 'card'}

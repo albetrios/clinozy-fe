@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   addCivilDays,
@@ -18,6 +18,7 @@ import {
   localDateOf,
   workingDaysPattern,
 } from './app-time.ts';
+import { APP_TIME_ZONE, getAppTimeZone, setAppTimeZone } from './app-time-zone.ts';
 
 describe('clinic clock (Asia/Kolkata)', () => {
   it("reads today's clinic date, not the UTC one", () => {
@@ -180,5 +181,55 @@ describe('exportedMoment', () => {
     // The clinic's midnight is still the day before in UTC.
     expect(exportedMoment('2026-12-31T18:30:00.000Z')).toBe('2027-01-01 00:00');
     expect(exportedMoment(null)).toBeNull();
+  });
+});
+
+describe("the clinic's own timezone (Settings › Clinic › Timezone)", () => {
+  // 09:59 UTC: 13:59 in Dubai, 15:29 in India.
+  const at = new Date('2026-10-03T09:59:00Z');
+  /** The appointment form's passed check: a start at or before now cannot be booked. */
+  const hasPassed = (date: string, time: string) =>
+    Date.parse(appInstant(date, time)) <= at.getTime();
+  const laptopZone = process.env.TZ;
+
+  afterEach(() => {
+    setAppTimeZone(APP_TIME_ZONE);
+    if (laptopZone === undefined) delete process.env.TZ;
+    else process.env.TZ = laptopZone;
+  });
+
+  it('reads India time when no clinic zone is known — India clinics see no change', () => {
+    expect(getAppTimeZone()).toBe('Asia/Kolkata');
+    expect(appToday(at)).toBe('2026-10-03');
+    expect(appClockTime(at)).toBe('15:29');
+    expect(hasPassed('2026-10-03', '14:15')).toBe(true);
+  });
+
+  it('reads now, today and passed times in the clinic zone once it is set', () => {
+    expect(setAppTimeZone('Asia/Dubai')).toBe(true);
+    expect(getAppTimeZone()).toBe('Asia/Dubai');
+    expect(appClockTime(at)).toBe('13:59');
+    expect(appToday(new Date('2026-10-03T20:30:00Z'))).toBe('2026-10-04');
+    expect(appInstant('2026-10-03', '14:15')).toBe('2026-10-03T10:15:00.000Z');
+    // In the future in Dubai, though long past in India: it can be booked.
+    expect(hasPassed('2026-10-03', '14:15')).toBe(false);
+    expect(hasPassed('2026-10-03', '13:45')).toBe(true);
+    // A zone the caller names still wins over the clinic's.
+    expect(appClockTime(at, 'Asia/Kolkata')).toBe('15:29');
+  });
+
+  it('ignores a zone that is not a real one', () => {
+    setAppTimeZone('Asia/Dubai');
+    expect(setAppTimeZone('Mars/Olympus_Mons')).toBe(false);
+    expect(setAppTimeZone('')).toBe(false);
+    expect(getAppTimeZone()).toBe('Asia/Dubai');
+  });
+
+  it('keeps clinic time whatever zone the laptop is in', () => {
+    setAppTimeZone('Asia/Dubai');
+    process.env.TZ = 'America/New_York';
+    expect(appClockTime(at)).toBe('13:59');
+    expect(appToday(at)).toBe('2026-10-03');
+    expect(hasPassed('2026-10-03', '14:15')).toBe(false);
   });
 });

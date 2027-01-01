@@ -9,13 +9,19 @@ import {
   fetchPersonAppointments,
 } from '@/shared/api/app/appointments-api.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
+import { fetchTeamDirectory } from '@/shared/api/app/directory-api.ts';
 import type { PatientNextVisit } from '@/shared/api/app/patient-file-contracts.ts';
 import { viewablePatientFileSections } from '@/shared/app/patient-file-sections.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { useUIStore } from '@/shared/store/useUIStore/index.ts';
-import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
+import {
+  appointmentRow,
+  DOCTOR_NISHA,
+  teamDoctor,
+} from '@/tests/utils/appointment-doubles.ts';
 import {
   patientFile,
+  patientRecord,
   TEST_CONTACT_ID,
   TEST_PATIENT_ID,
 } from '@/tests/utils/patient-doubles.ts';
@@ -35,7 +41,10 @@ const visits = vi.hoisted(() => ({
   byId: {} as Record<string, { appointmentId: string }>,
   /** The person's bookings — the Visits section's read, which counts the open visits. */
   bookings: [] as AppointmentRow[],
-  start: (() => undefined) as (vars: { patientId: string }) => void,
+  start: (() => undefined) as (vars: {
+    patientId: string;
+    doctorId?: string | null;
+  }) => void,
 }));
 vi.mock('@/shared/hooks/useVisits/index.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -45,7 +54,10 @@ vi.mock('@/shared/hooks/useVisits/index.ts', async (importOriginal) => ({
     return { data: appointmentId ? (visits.byId[appointmentId] ?? null) : visits.open };
   },
   useStartVisit: () => ({
-    mutate: (vars: { patientId: string }, options?: { onSuccess?: () => void }) => {
+    mutate: (
+      vars: { patientId: string; doctorId?: string | null },
+      options?: { onSuccess?: () => void },
+    ) => {
       visits.start(vars);
       visits.open = { appointmentId: 'appt_priya000000000000000' };
       options?.onSuccess?.();
@@ -56,6 +68,17 @@ vi.mock('@/shared/hooks/useVisits/index.ts', async (importOriginal) => ({
 vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchPersonAppointments: vi.fn(async () => visits.bookings),
+}));
+
+// The team: its first member by name is the accountant (bug 156 / 199).
+const ACCOUNTANT = teamDoctor({
+  id: 'mem_accountant0000000000',
+  name: 'Aarti Accountant',
+  initials: 'AA',
+});
+vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchTeamDirectory: vi.fn(),
 }));
 
 // What she owes, for the Add menu's Payment — its own reads are `useInvoices`' to test.
@@ -146,6 +169,7 @@ beforeEach(() => {
   visits.byId = {};
   visits.bookings = [];
   visits.start = vi.fn();
+  vi.mocked(fetchTeamDirectory).mockResolvedValue([ACCOUNTANT, DOCTOR_NISHA]);
 });
 
 /** Priya's two visits today, both checked in (bug 187): the consultation, then the peel. */
@@ -185,6 +209,19 @@ describe('usePatientFileNavigation', () => {
     );
     expect(started.pathname).toBe(`${FILE}/timeline`);
     expect(started.search).toEqual({ visit: 'open' });
+  });
+
+  it('leaves the walk-in’s doctor to Start visit — never the first of the team (bug 156)', async () => {
+    // No usual doctor, and the team's first member by name is the accountant: the file names no
+    // doctor, and Start visit chooses (usual → branch default → a doctor), never the accountant.
+    await follow('startVisit');
+    expect(visits.start).toHaveBeenLastCalledWith({ patientId: TEST_PATIENT_ID });
+
+    visits.open = null;
+    await follow('startVisit', {
+      file: patientFile({ patient: patientRecord({ doctorId: DOCTOR_NISHA.id }) }),
+    });
+    expect(visits.start).toHaveBeenLastCalledWith({ patientId: TEST_PATIENT_ID });
   });
 
   it('offers Resume instead of Start visit while a visit is open, on that visit (bug 187)', async () => {

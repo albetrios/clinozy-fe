@@ -46,6 +46,11 @@ vi.mock('@/shared/api/app/branches-api.ts', async (importOriginal) => {
   const { fixtureActiveBranches } = await import('./app-shell-doubles.ts');
   return { ...actual, fetchActiveBranches: fixtureActiveBranches };
 });
+vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => {
+  const actual = await importOriginal<object>();
+  const { fixtureRoleDirectory } = await import('./app-shell-doubles.ts');
+  return { ...actual, fetchRoleDirectory: fixtureRoleDirectory };
+});
 beforeEach(() => {
   resetPreferencesDouble();
 });

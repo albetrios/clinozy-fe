@@ -79,6 +79,9 @@ vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => {
 vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof DirectoryApiModule>()),
   fetchTeamDirectory: vi.fn(async () => TEAM),
+  // The roles the team doubles hold (Doctor): who may be a record's doctor.
+  fetchRoleDirectory: (await import('@/tests/utils/app-shell-doubles.ts'))
+    .fixtureRoleDirectory,
 }));
 vi.mock('@/shared/tenancy/my-membership.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),

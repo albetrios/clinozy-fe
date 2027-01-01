@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { readBeforeSaving } from '@/core/http/queryClient.ts';
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
@@ -7,14 +8,32 @@ import { appToday } from '@/shared/api/app/app-time.ts';
 import { nextLiveBooking } from '@/shared/api/app/appointment-status.ts';
 import { fetchPersonAppointments } from '@/shared/api/app/appointments-api.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
+import {
+  type BranchOption,
+  branchQueryKeys,
+  fetchActiveBranches,
+} from '@/shared/api/app/branches-api.ts';
 import { clinicalNoteQueryKeys } from '@/shared/api/app/clinical-notes-api.ts';
 import type { ClinicalNote } from '@/shared/api/app/clinical-notes-contracts.ts';
 import { contactQueryKeys } from '@/shared/api/app/contacts-api.ts';
+import {
+  type DirectoryMember,
+  type DirectoryRole,
+  fetchRoleDirectory,
+  fetchTeamDirectory,
+  roleDirectoryQueryKey,
+  teamDirectoryQueryKey,
+} from '@/shared/api/app/directory-api.ts';
+import { doctorAtBranch } from '@/shared/api/app/doctor-roles.ts';
 import { leadQueryKeys } from '@/shared/api/app/leads-api.ts';
 import {
   fetchPatientFile,
   patientFileQueryKeys,
 } from '@/shared/api/app/patient-file-api.ts';
+import {
+  fetchMyPreferences,
+  preferencesQueryKeys,
+} from '@/shared/api/app/preferences-api.ts';
 import {
   fetchOpenVisit,
   fetchVisit,
@@ -23,9 +42,11 @@ import {
   removeVisitCheck,
   setVisitPaused,
   startVisit,
+  type StartVisitOutcome,
   VISIT_WRITE_KEYS,
   type VisitCheckTarget,
   visitQueryKeys,
+  type WalkInPlace,
 } from '@/shared/api/app/visits-api.ts';
 import {
   VISIT_CHECK_NOTE_TEXTS,
@@ -33,18 +54,29 @@ import {
   type VisitRecord,
 } from '@/shared/api/app/visits-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
+import { openBranchFilter } from '@/shared/app/app-branch.ts';
+import { askBranchChoice } from '@/shared/components/BranchChoiceDialog/index.ts';
 import { AppError } from '@/shared/errors/AppError.ts';
+import { apiErrorReason, isHttpError } from '@/shared/errors/HttpError.ts';
+import { readValidationEntries } from '@/shared/errors/map-validation-errors.ts';
+import {
+  APPOINTMENT_FORM_KEYS,
+  APPOINTMENT_FORM_NS,
+} from '@/shared/forms/AppointmentForm/appointment-form.constants.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppointmentSlotLabel } from '@/shared/hooks/useAppointments/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
-import { useMyMembershipId } from '@/shared/hooks/useMyMembership/index.ts';
 import {
   usePatientFile,
   usePatientFileReadsCheckIns,
 } from '@/shared/hooks/usePatientFile/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
+import {
+  findMyMembershipId,
+  myMembershipQueryKey,
+} from '@/shared/tenancy/my-membership.ts';
 
 /**
  * The visit's server state on clinozy-be (api-integration §5.1, §5.4): the patient's open visit
@@ -115,12 +147,12 @@ export function useVisitChecks(
 
 // ── Writes ──
 
-/** What a Start visit sends: the patient and, for a walk-in, the doctor the file defaults to. */
+/** What a Start visit sends: the patient and, for a walk-in, a doctor picked by hand. */
 export interface StartVisitVars {
   patientId: string;
   /**
-   * The walk-in's doctor — the file's default doctor; without one, the patient's usual doctor,
-   * else the signed-in member.
+   * The walk-in's doctor when someone picked one; without it Start visit chooses
+   * ({@link walkInDoctor}): the usual doctor, the branch's default doctor, then a doctor.
    */
   doctorId?: string | null;
 }
@@ -148,48 +180,225 @@ async function laterBookingOf(contactId: string): Promise<AppointmentRow | null>
 }
 
 /**
- * "Start visit": the open visit, else today's booking checked in, else a walk-in at the patient's
- * home branch (`startVisit`). Not optimistic; the caller opens the flow once it lands and the open
- * visit has been read again. A member with no membership to book with is refused before any call
- * (403's words). After a walk-in, a booking the person still has on a later day stays as it is
- * (clinozy-be D3) — the heads-up "Also booked · <day> · <time>" names it, with Open (D20).
+ * The branch a walk-in is started at, or the branches to ask between (bug 162) — always among
+ * the ones the member works at (`openBranches`, from `GET /app/branches/my`), never the patient
+ * file's branch as such: a patient is seen at every branch (P6), and the server refuses a branch
+ * that is not the member's. Clear: the one branch picked in the header (its open ones,
+ * `openBranchFilter`), the member's one open branch, the clinic's one open branch. Not clear —
+ * every branch or several in the header, the member at two or more of them: those are asked
+ * between, never guessed. Null when the member has no open branch.
+ */
+function walkInBranches(
+  openBranches: readonly BranchOption[],
+  pickedIds: readonly string[],
+): { clear: BranchOption } | { ask: BranchOption[] } | null {
+  const picked = openBranches.filter((branch) => pickedIds.includes(branch.id));
+  const candidates = picked.length > 0 ? picked : [...openBranches];
+  const [only, ...others] = candidates;
+  if (!only) return null;
+  return others.length === 0 ? { clear: only } : { ask: candidates };
+}
+
+/**
+ * The walk-in's doctor (bugs 156, 162, 199): a doctor picked by hand; else the first of the
+ * patient's usual doctor, the walk-in branch's default doctor and the signed-in member who may be
+ * the doctor at that branch ({@link doctorAtBranch}: on the active team, a doctor's role, working
+ * there or seeing every branch); else the first member of the team who may. Null when nobody may —
+ * never the first of the team whatever their role, nor a doctor the server would refuse there.
+ */
+function walkInDoctor({
+  picked,
+  usual,
+  branch,
+  me,
+  team,
+  roles,
+}: {
+  picked: string | null | undefined;
+  usual: string | null;
+  branch: BranchOption;
+  me: string;
+  team: readonly DirectoryMember[];
+  roles: readonly DirectoryRole[];
+}): string | null {
+  if (picked) return picked;
+  const onTeam = new Map(team.map((member) => [member.id, member]));
+  const canDoctorHere = doctorAtBranch(roles);
+  const candidates = [usual, branch.defaultDoctorId ?? null, me];
+  const named = candidates.find(
+    (id) => id !== null && canDoctorHere(onTeam.get(id), branch.id),
+  );
+  return named ?? team.find((member) => canDoctorHere(member, branch.id))?.id ?? null;
+}
+
+/**
+ * The server refused the walk-in's doctor — a `400`/`422` on `doctor_membership_id`, or the
+ * reason `doctor_not_at_branch`: the team or the branches read here were out of date.
+ */
+function refusesWalkInDoctor(error: unknown): boolean {
+  if (!isHttpError(error)) return false;
+  if (apiErrorReason(error) === 'doctor_not_at_branch') return true;
+  return (
+    (error.status === 400 || error.status === 422) &&
+    readValidationEntries(error.data).some(({ field }) =>
+      field.endsWith('doctor_membership_id'),
+    )
+  );
+}
+
+/** What a Start visit did ({@link StartVisitOutcome}), and after a walk-in the person's later booking. */
+export interface StartVisitResult {
+  outcome: StartVisitOutcome;
+  /** After a walk-in, the person's booking still to happen on a later day; else null. */
+  later: AppointmentRow | null;
+}
+
+/**
+ * "Start visit": the open visit, else today's booking checked in, else a walk-in at a branch the
+ * member works at ({@link walkInBranches}) — only that last one needs a branch and a doctor, so
+ * only it reads them and may refuse for want of one: a booking of today is checked in whatever
+ * the team. A branch that is not clear is asked (`askBranchChoice`, shown by the
+ * `BranchChoiceSlot` the patient file mounts); a cancelled choice starts nothing, and the call's `onSuccess` does not run. Not
+ * optimistic; the caller opens the flow once it lands and the open visit has been read again. A
+ * member with no membership to book with is refused before any call (403's words). After a
+ * walk-in, a booking the person still has on a later day stays as it is (clinozy-be D3) — the
+ * heads-up "Also booked · <day> · <time>" names it, with Open (D20). A doctor the server refuses
+ * reads the team and the branches again, so the next try goes by fresh ones.
  */
 export function useStartVisit({ openBooking }: StartVisitOptions = {}) {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationId();
-  const me = useMyMembershipId();
   const slotLabel = useAppointmentSlotLabel();
   // The file as this member reads it — its cached copy, when the file is open.
   const checkIns = usePatientFileReadsCheckIns();
-  return useAppMutation<AppointmentRow | null, StartVisitVars>({
+  const start = useAppMutation<StartVisitResult, StartVisitVars>({
     mutationFn: async ({ patientId, doctorId }, action) => {
       const { patient } = await readBeforeSaving(queryClient, {
         queryKey: patientFileQueryKeys.detail(organizationId, patientId, checkIns),
         queryFn: () => fetchPatientFile(patientId, { checkIns }),
         staleTime: 'static',
       });
-      const doctor = doctorId ?? patient.doctorId ?? me;
-      if (!doctor) {
+      // Read at the click, not at render: a slow start still knows who is starting the visit.
+      const me = organizationId
+        ? await readBeforeSaving(queryClient, {
+            queryKey: myMembershipQueryKey(organizationId),
+            queryFn: () => findMyMembershipId(organizationId),
+            staleTime: Number.POSITIVE_INFINITY,
+          })
+        : null;
+      // A member with no membership to book with is refused before any call (403's words).
+      if (!me) {
         throw new AppError(
           i18n.t(ERRORS_KEYS.api.http403, { ns: ERRORS_NS }),
           403,
           'NO_MEMBERSHIP',
         );
       }
-      const outcome = await startVisit({
-        contactId: patient.contactId,
-        branchId: patient.homeBranchId,
-        doctorId: doctor,
-        idempotencyKey: action.idempotencyKey,
-      });
+      /** The walk-in's branch and doctor — read, and asked, only when a walk-in is needed. */
+      const walkIn = async (): Promise<WalkInPlace | null> => {
+        // The header's pick is read at the click too: a click before it has loaded still starts
+        // the visit at the branch the header shows, never at the default in the meantime.
+        const [openBranches, preferences, team, roles] = await Promise.all([
+          readBeforeSaving(queryClient, {
+            queryKey: branchQueryKeys.active(organizationId),
+            queryFn: fetchActiveBranches,
+            staleTime: 5 * 60_000,
+          }),
+          readBeforeSaving(queryClient, {
+            queryKey: preferencesQueryKeys.mine(organizationId),
+            queryFn: fetchMyPreferences,
+            staleTime: Number.POSITIVE_INFINITY,
+          }),
+          readBeforeSaving(queryClient, {
+            queryKey: teamDirectoryQueryKey(organizationId),
+            queryFn: fetchTeamDirectory,
+            staleTime: 5 * 60_000,
+          }),
+          readBeforeSaving(queryClient, {
+            queryKey: roleDirectoryQueryKey(organizationId),
+            queryFn: fetchRoleDirectory,
+            staleTime: 5 * 60_000,
+          }),
+        ]);
+        const where = walkInBranches(
+          openBranches,
+          openBranchFilter(openBranches, preferences.branchFilter),
+        );
+        if (!where) {
+          throw new AppError(
+            i18n.t(APPOINTMENT_FORM_KEYS.validation.branch, { ns: APPOINTMENT_FORM_NS }),
+            400,
+            'NO_OPEN_BRANCH',
+          );
+        }
+        let branch: BranchOption | undefined;
+        if ('clear' in where) branch = where.clear;
+        else {
+          // Not clear: asked, never guessed (the patient file's `BranchChoiceSlot`).
+          const pickedId = await askBranchChoice({
+            branches: where.ask,
+            homeBranchId: patient.homeBranchId,
+          });
+          branch = where.ask.find(({ id }) => id === pickedId);
+        }
+        // Cancelled: nothing is booked.
+        if (!branch) return null;
+        const doctor = walkInDoctor({
+          picked: doctorId,
+          usual: patient.doctorId,
+          branch,
+          me,
+          team,
+          roles,
+        });
+        // Nobody may be the doctor at this branch: no visit with the wrong person on it.
+        if (!doctor) {
+          throw new AppError(
+            i18n.t(APPOINTMENT_FORM_KEYS.validation.noDoctorAtBranch, {
+              ns: APPOINTMENT_FORM_NS,
+            }),
+            400,
+            'NO_DOCTOR',
+          );
+        }
+        return {
+          branchId: branch.id,
+          doctorId: doctor,
+          // The key names the body it was made for: a true retry sends the same one, while a
+          // click that now resolves another branch or doctor (the header changed) is a new write.
+          idempotencyKey: `${action.idempotencyKey}:${branch.id}:${doctor}`,
+        };
+      };
+      let outcome: StartVisitOutcome;
+      try {
+        outcome = await startVisit({
+          contactId: patient.contactId,
+          walkIn,
+          idempotencyKey: action.idempotencyKey,
+        });
+      } catch (error) {
+        // The team or the branches read here were out of date: the next try reads them afresh.
+        if (refusesWalkInDoctor(error)) {
+          void queryClient.invalidateQueries({
+            queryKey: teamDirectoryQueryKey(organizationId),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: branchQueryKeys.active(organizationId),
+          });
+        }
+        throw error;
+      }
+      if (outcome === 'cancelled') return { outcome, later: null };
       // The flow opens on success: the open visit must be read again first, or the file finds
       // none yet and closes the flow it was asked to open.
       await queryClient.refetchQueries({
         queryKey: visitQueryKeys.open(organizationId, patient.contactId),
       });
-      return outcome === 'walk_in' ? laterBookingOf(patient.contactId) : null;
+      const later =
+        outcome === 'walk_in' ? await laterBookingOf(patient.contactId) : null;
+      return { outcome, later };
     },
-    onSuccess: (later) => {
+    onSuccess: ({ later }) => {
       if (!later) return;
       const slot = slotLabel(later.date, later.startTime);
       notify.info(
@@ -209,6 +418,23 @@ export function useStartVisit({ openBooking }: StartVisitOptions = {}) {
     // A check-in moves the person's lead on and writes its activity line.
     invalidateKeys: [...VISIT_WRITE_KEYS, leadQueryKeys.all, contactQueryKeys.all],
   });
+  const { mutate: startMutate } = start;
+  // A cancelled branch choice started nothing: the caller's `onSuccess` (open the flow) skips it.
+  const mutate = useCallback<typeof startMutate>(
+    (...args) => {
+      const [vars, options] = args;
+      const onSuccess = options?.onSuccess;
+      startMutate(vars, {
+        ...options,
+        onSuccess: (...successArgs) => {
+          if (successArgs[0].outcome === 'cancelled') return;
+          return onSuccess?.(...successArgs);
+        },
+      });
+    },
+    [startMutate],
+  );
+  return { ...start, mutate };
 }
 
 /** What a pause or a resume sends. */

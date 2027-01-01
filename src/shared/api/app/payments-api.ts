@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { api } from '@/core/http/api.ts';
 import { pageOf } from '@/core/http/pagination.ts';
 import { queryClient, readNow } from '@/core/http/queryClient.ts';
+import { branchIdsQuery } from '@/shared/api/app/app-list-filters.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -173,7 +174,7 @@ function ledgerFilterQuery(params: LedgerListParams, today: string) {
       ? params.kind.map((kind) => KIND_QUERY[kind]).join(',')
       : undefined,
     mode: listOf(params.mode),
-    branch_id: listOf(params.branchIds),
+    branch_id: branchIdsQuery(params.branchIds),
     q: searchOf(params.q),
     paid_date_from: params.day,
     paid_date_to: params.day,

@@ -36,7 +36,7 @@
     "reorderLow": "कम स्टॉक फिर से मँगाएँ",
     "sellAllDiscount": "सब 20% छूट पर बेचें",
     "removeDiscount": "एक्सपायरी छूट हटाएँ",
-    "prescriptions": "भरने वाले प्रिस्क्रिप्शन",
+    "prescriptions": "भरने वाले प्रिस्क्रिप्शन · {{number}}",
     "paymentReminders": "भुगतान रिमाइंडर भेजें",
     "payAllReceived": "सभी प्राप्त का भुगतान · {{amount}}",
     "gstSummary": "GST सारांश"
@@ -423,7 +423,9 @@
         "paid": "भुगतान हो गया",
         "credit": "क्रेडिट · {{batch}}",
         "creditStage": "क्रेडिट",
-        "adjusted": "समायोजित"
+        "adjusted": "समायोजित",
+        "open": "खुला",
+        "left": "{{amount}} बाकी"
       },
       "quickFill": {
         "newOrder": "नया परचेज़ ऑर्डर",
@@ -779,13 +781,16 @@
       "enterPackPrice": "एक पैक की कीमत दर्ज करें"
     },
     "prescriptions": {
-      "sub": "पर्चा {{rx}} · {{date}} · {{medicines}}"
+      "sub": "पर्चा {{rx}} · {{date}} · {{medicines}}",
+      "search_one": "{{number}} बाकी · नाम, मोबाइल या Rx नंबर खोजें",
+      "search_other": "{{number}} बाकी · नाम, मोबाइल या Rx नंबर खोजें"
     },
     "reminders": {
       "title": "भुगतान रिमाइंडर",
-      "summary_one": "{{count}} ग्राहक पर {{amount}} बकाया है",
-      "summary_other": "{{count}} ग्राहकों पर {{amount}} बकाया है",
+      "summary_one": "{{number}} ग्राहक पर {{amount}} बकाया है",
+      "summary_other": "{{number}} ग्राहकों पर {{amount}} बकाया है",
       "hint": "WhatsApp रिमाइंडर लिखे हुए खुलता है — आप वहीं से भेजते हैं।",
+      "topShown": "सबसे ज़्यादा बकाया वाले {{number}} दिखाए जा रहे हैं — बाकी तक पहुँचने के लिए खोज या बनाया गया से सूची छोटी करें।",
       "dueOne": "{{amount}} बकाया · बिक्री #{{seq}}",
       "dueMany_one": "{{amount}} बकाया · {{count}} बिक्री",
       "dueMany_other": "{{amount}} बकाया · {{count}} बिक्रियाँ",

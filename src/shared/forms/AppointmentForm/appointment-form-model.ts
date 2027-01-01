@@ -1,8 +1,13 @@
-import type { AppointmentStatus, AppointmentType } from '@/shared/api/app/app-schema.ts';
-import { clockMinutes } from '@/shared/api/app/app-time.ts';
+import type {
+  AppointmentStatus,
+  AppointmentType,
+  OfferingCategory,
+} from '@/shared/api/app/app-schema.ts';
+import { appInstant, clockMinutes } from '@/shared/api/app/app-time.ts';
 import { isAppointmentSlotLocked } from '@/shared/api/app/appointment-status.ts';
 import {
   APPOINTMENT_LENGTHS,
+  APPOINTMENT_SLOT_STEPS,
   APPOINTMENT_TYPE_MINUTES,
   APPOINTMENT_TYPE_SERVICES,
   type AppointmentChange,
@@ -10,7 +15,10 @@ import {
   type AppointmentPerson,
   type AppointmentRow,
   type AppointmentSlot,
+  type AppointmentSlotDay,
+  type AppointmentSlotStep,
   type AppointmentStatusRoute,
+  comparableName,
 } from '@/shared/api/app/appointments-contracts.ts';
 import type { ContactSummary } from '@/shared/api/app/contacts-contracts.ts';
 import { toAppPhone } from '@/shared/app/app-phone.ts';
@@ -153,12 +161,73 @@ export const APPOINTMENT_FORM_LIMITS = { reason: 120, notes: 200, name: 60 } as 
  * The "Common" treatments (`AP_SVC` minus the non-treatments, H:3416): stored
  * service labels with their lengths — data, as the design writes them.
  */
-export const COMMON_TREATMENTS = [
+const COMMON_TREATMENTS = [
   { label: 'Treatment', minutes: 60 },
   { label: 'LHR Treatment', minutes: 60 },
   { label: 'Peel', minutes: 30 },
   { label: 'Hydrafacial', minutes: 45 },
 ] as const;
+
+/** A saved visit's treatment as it was booked — kept by name once it is no longer sold (bug 203). */
+export interface SavedTreatment {
+  label: string;
+  offeringId: string | null;
+  /** The visit's own length — shown with it, never the clinic's current one. */
+  minutes: number;
+}
+
+/** One "Common" treatment: its stored service label and its length. */
+export type CommonTreatment = (typeof COMMON_TREATMENTS)[number];
+
+/** The categories a clinic's own treatment is of — a product or a consultation of a name is not one. */
+const TREATMENT_CATEGORIES: ReadonlySet<OfferingCategory> = new Set(['treatment', 'lhr']);
+
+/**
+ * The "Common" treatments the form offers (bug 105): those the clinic does not sell as a treatment
+ * under the same name — spaces and case aside — anywhere in its catalogue, switched off or sold at
+ * another branch too, so the clinic's own length and offering are never swapped for a built-in one.
+ * None while the catalogue is still on its way (`undefined`): a slow read never lets the built-in
+ * twin be picked.
+ */
+export function offeredCommonTreatments(
+  catalogue: readonly { name: string; category: OfferingCategory }[] | undefined,
+): readonly CommonTreatment[] {
+  if (!catalogue) return [];
+  const sold = new Set(
+    catalogue
+      .filter((offering) => TREATMENT_CATEGORIES.has(offering.category))
+      .map((offering) => comparableName(offering.name)),
+  );
+  return COMMON_TREATMENTS.filter(
+    (treatment) => !sold.has(comparableName(treatment.label)),
+  );
+}
+
+/** A treatment as the picker hands it over: its service label, its offering and its length. */
+export interface TreatmentPick {
+  label: string;
+  offeringId: string | null;
+  minutes: number;
+}
+
+/**
+ * What the Treatment type chip books in place of a consultation's service (bug 105): the built-in
+ * "Treatment" while it is on offer (`common`); the clinic's own active "Treatment", with its offering
+ * and length, when the clinic sells one; else nothing yet (`ask`) — the clinic's one is switched off,
+ * sold elsewhere, or its list still loads — and step 1 asks for one.
+ */
+export function treatmentTypePick(
+  treatments: readonly { id: string; name: string; durationMin: number }[],
+  common: readonly CommonTreatment[],
+): TreatmentPick | 'common' | 'ask' {
+  const label = APPOINTMENT_TYPE_SERVICES.treatment;
+  if (common.some((treatment) => treatment.label === label)) return 'common';
+  const own = treatments.find(
+    (treatment) => comparableName(treatment.name) === comparableName(label),
+  );
+  if (!own) return 'ask';
+  return { label: own.name, offeringId: own.id, minutes: own.durationMin || 30 };
+}
 
 const NON_TREATMENT_SERVICES = new Set<string>([
   APPOINTMENT_TYPE_SERVICES.consultation,
@@ -334,7 +403,12 @@ export function newDraftOf(
 export type AppointmentFormChange =
   | { kind: 'who'; who: WhoDraft | null }
   | { kind: 'newPhone'; digits: string }
-  | { kind: 'type'; type: AppointmentType }
+  | {
+      kind: 'type';
+      type: AppointmentType;
+      /** Treatment: what it books for a consultation's service — the built-in one when absent. */
+      treatment?: TreatmentPick | 'common' | 'ask';
+    }
   | { kind: 'treatment'; label: string; offeringId: string | null; minutes: number }
   | { kind: 'branch'; branchId: string }
   | { kind: 'doctor'; doctorId: string }
@@ -363,10 +437,26 @@ function plainType(draft: AppointmentDraft, type: AppointmentType): AppointmentD
  * package picker went with the backend, A12); the rest take their own service
  * and length.
  */
-function changeType(draft: AppointmentDraft, type: AppointmentType): AppointmentDraft {
+function changeType(
+  draft: AppointmentDraft,
+  type: AppointmentType,
+  treatment: TreatmentPick | 'common' | 'ask' = 'common',
+): AppointmentDraft {
   if (type === 'treatment') {
     if (draft.type === 'treatment') return draft;
     if (!NON_TREATMENT_SERVICES.has(draft.serviceLabel)) return { ...draft, type };
+    if (treatment === 'ask') {
+      return { ...draft, type, serviceLabel: '', offeringId: null };
+    }
+    if (treatment !== 'common') {
+      return {
+        ...draft,
+        type,
+        serviceLabel: treatment.label,
+        offeringId: treatment.offeringId,
+        durationMin: snapLength(treatment.minutes),
+      };
+    }
     return {
       ...draft,
       type,
@@ -411,12 +501,38 @@ function changeTime(
 }
 
 /**
+ * The changes a visit whose time is locked (checked in or later) no longer takes (bug 156): the
+ * server counts a new type's length, a new length, doctor, branch or slot as a move, refused after
+ * check-in — so the form never makes one, and never wipes the locked time.
+ */
+const SLOT_CHANGES: ReadonlySet<AppointmentFormChange['kind']> = new Set([
+  'type',
+  'treatment',
+  'length',
+  'doctor',
+  'branch',
+  'date',
+  'time',
+]);
+
+/**
  * The draft after one change — the prototype's `updA` (H:5976): a type sets
  * its length, a treatment or package its own (snapped to a chip), a new
  * doctor or day clears the time, and in Edit a move returns the booking to
- * Scheduled until the saved slot is picked again.
+ * Scheduled until the saved slot is picked again. Once the time is locked only
+ * the reason, the notes and the status move.
  */
 export function applyAppointmentChange(
+  draft: AppointmentDraft,
+  change: AppointmentFormChange,
+): AppointmentDraft {
+  if (isAppointmentSlotLocked(draft.status) && SLOT_CHANGES.has(change.kind))
+    return draft;
+  return changedDraft(draft, change);
+}
+
+/** One change applied, whatever the status — {@link applyAppointmentChange} guards the lock. */
+function changedDraft(
   draft: AppointmentDraft,
   change: AppointmentFormChange,
 ): AppointmentDraft {
@@ -426,7 +542,7 @@ export function applyAppointmentChange(
     case 'newPhone':
       return { ...draft, newPhone: change.digits.replace(/\D/g, '').slice(0, 10) };
     case 'type':
-      return changeType(draft, change.type);
+      return changeType(draft, change.type, change.treatment);
     case 'treatment':
       return {
         ...draft,
@@ -576,6 +692,60 @@ export function rebaseDraft(
     rebased.status = after ? statusBeforePick(rebased, after) : next.status;
   }
   return rebased;
+}
+
+/**
+ * Whether a picked time has to be checked against the free starts again (bug 118): a new length —
+ * a type, a treatment or a length chip — keeps the time, which may no longer fit. A new time, or
+ * none, needs no check; any other change keeps the one still asked (`asked`).
+ */
+export function timeNeedsCheck(
+  before: AppointmentDraft,
+  after: AppointmentDraft,
+  asked: boolean,
+): boolean {
+  if (after.time === null) return false;
+  if (after.durationMin !== before.durationMin) return true;
+  return asked && after.time === before.time && after.date === before.date;
+}
+
+/** The finest grid the free starts are read on — no read lists a time off it. */
+const FINEST_STEP = Math.min(...APPOINTMENT_SLOT_STEPS);
+
+/**
+ * A picked time against the free starts read for the draft's own day and length: `keep` when it is
+ * one of them, `clear` when it is not (the visit no longer fits — it ends after the doctor's hours
+ * or runs into the next visit), `unknown` for another day's read or a time off the grid's step,
+ * which a finer grid may still list. A time off even the finest grid (an old 10:10 visit) is kept:
+ * no read can judge it, so the check ends and the save lets the server say whether it fits. An
+ * edited visit's own start stays listed (`exclude_appointment_id`).
+ */
+export function freeTimeCheck(
+  draft: AppointmentDraft,
+  day: AppointmentSlotDay,
+  step: AppointmentSlotStep,
+): 'keep' | 'clear' | 'unknown' {
+  const { time } = draft;
+  if (time === null || day.date !== draft.date) return 'unknown';
+  if (day.slots.some((slot) => slot.time === time)) return 'keep';
+  if (clockMinutes(time) % step === 0) return 'clear';
+  return step === FINEST_STEP ? 'keep' : 'unknown';
+}
+
+/**
+ * Why a picked time was cleared, for the notice that says so: its start is behind (`passed`), or the
+ * visit's new length no longer fits there (`length`).
+ */
+export function clearedTimeReason(
+  draft: AppointmentDraft,
+  day: AppointmentSlotDay,
+  now: number,
+): 'passed' | 'length' {
+  if (day.closedReason === 'past') return 'passed';
+  if (draft.date && draft.time && Date.parse(appInstant(draft.date, draft.time)) <= now) {
+    return 'passed';
+  }
+  return 'length';
 }
 
 /** Step 1 is done once service, doctor and length are set (circle green). */

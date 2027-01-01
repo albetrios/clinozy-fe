@@ -301,12 +301,18 @@ describe('the safety checks', () => {
 });
 
 describe('startVisit — the open visit, else today’s booking checked in, else a walk-in', () => {
-  const start = {
-    contactId: TEST_CONTACT_ID,
+  const place = {
     branchId: TEST_BRANCH_ID,
     doctorId: DOCTOR_NISHA.id,
+    idempotencyKey: `key-start:${TEST_BRANCH_ID}:${DOCTOR_NISHA.id}`,
+  };
+  const walkIn = vi.fn(async () => place);
+  const start = {
+    contactId: TEST_CONTACT_ID,
+    walkIn,
     idempotencyKey: 'key-start',
   };
+  beforeEach(() => walkIn.mockClear());
   /** The person's bookings today, by the statuses asked for. */
   const today = ({
     checkedIn = [],
@@ -325,6 +331,7 @@ describe('startVisit — the open visit, else today’s booking checked in, else
   it('leaves a visit already open as it is', async () => {
     today({ checkedIn: [visitWireRow()] });
     await expect(startVisit(start)).resolves.toBe('open');
+    expect(walkIn).not.toHaveBeenCalled();
     expect(moveAppointment).not.toHaveBeenCalled();
     expect(api.post).not.toHaveBeenCalled();
   });
@@ -359,6 +366,16 @@ describe('startVisit — the open visit, else today’s booking checked in, else
     expect(api.post).not.toHaveBeenCalled();
   });
 
+  it('checks in today’s booking without asking where or with whom — a walk-in refusal never blocks it', async () => {
+    today({ booked: [visitWireRow({ status: 'scheduled', visit_stage: null })] });
+    const refused = vi.fn(async () => {
+      throw new Error('No doctor works at this branch yet');
+    });
+    await expect(startVisit({ ...start, walkIn: refused })).resolves.toBe('checked_in');
+    expect(refused).not.toHaveBeenCalled();
+    expect(moveAppointment).toHaveBeenCalledTimes(1);
+  });
+
   it('books a walk-in — a consultation at the branch with the doctor, placed at now by the server', async () => {
     today({});
     vi.mocked(api.post).mockResolvedValue({
@@ -376,8 +393,17 @@ describe('startVisit — the open visit, else today’s booking checked in, else
         service_label: 'Consultation',
         duration_minutes: 20,
       },
-      idempotencyKey: 'key-start',
+      idempotencyKey: `key-start:${TEST_BRANCH_ID}:${DOCTOR_NISHA.id}`,
     });
+  });
+
+  it('books nothing when the branch choice is dismissed', async () => {
+    today({});
+    await expect(startVisit({ ...start, walkIn: async () => null })).resolves.toBe(
+      'cancelled',
+    );
+    expect(api.post).not.toHaveBeenCalled();
+    expect(moveAppointment).not.toHaveBeenCalled();
   });
 });
 
