@@ -1,5 +1,14 @@
 import { cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 import { ensureNamespace } from '@/lib/i18n/load-namespace.ts';
 import { appInstant } from '@/shared/api/app/app-time.ts';
@@ -58,6 +67,10 @@ describe('useTaskSnoozeWords', () => {
   });
 
   it('names the day past a closed one by its date, the one time rule', () => {
+    // A date of the current year drops its year: the clock must stand in 2026 with the fixture.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(SATURDAY);
+    onTestFinished(() => vi.useRealTimers());
     const { result } = renderHook(() => useTaskSnoozeWords());
     const words = (hours: BranchHours) =>
       withoutBidiMarks(result.current('tomorrow', { now: SATURDAY, hours }));

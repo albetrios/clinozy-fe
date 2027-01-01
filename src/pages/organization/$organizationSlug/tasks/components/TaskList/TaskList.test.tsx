@@ -303,3 +303,66 @@ describe('TaskList — a long list renders only the rows in view (G-2)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('TaskList — the end of the list (RT-116, 129)', () => {
+  const original = globalThis.IntersectionObserver;
+  /** Each observer the list made: its options, what it watches, and its callback. */
+  const observers: {
+    options: IntersectionObserverInit | undefined;
+    targets: Element[];
+    callback: IntersectionObserverCallback;
+  }[] = [];
+
+  beforeEach(() => {
+    observers.length = 0;
+    globalThis.IntersectionObserver = class {
+      readonly record: (typeof observers)[number];
+      constructor(
+        callback: IntersectionObserverCallback,
+        options?: IntersectionObserverInit,
+      ) {
+        this.record = { options, targets: [], callback };
+        observers.push(this.record);
+      }
+      observe(target: Element) {
+        this.record.targets.push(target);
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof IntersectionObserver;
+  });
+  afterEach(() => {
+    globalThis.IntersectionObserver = original;
+  });
+
+  it('watches the sentinel inside its own scroller, with a margin past the end', () => {
+    const fetchNextPage = vi.fn();
+    renderList({ hasNextPage: true, fetchNextPage });
+    const scroller = screen.getByTestId('tasks-list').parentElement as HTMLElement;
+    const observer = observers.at(-1);
+    expect(observer?.options?.root).toBe(scroller);
+    expect(observer?.options?.rootMargin).toMatch(/px/);
+    const sentinel = observer?.targets[0] as HTMLElement;
+    expect(sentinel.parentElement).toBe(scroller);
+    observer?.callback(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+    expect(fetchNextPage).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the sentinel from shrinking to nothing in the flex column', () => {
+    renderList({ hasNextPage: true });
+    const sentinel = observers.at(-1)?.targets[0] as HTMLElement;
+    expect(sentinel).toHaveClass('h-px', 'shrink-0');
+  });
+
+  it('ends the scroller with room for the floating "New task" and a notice pill', () => {
+    renderList();
+    const scroller = screen.getByTestId('tasks-list').parentElement as HTMLElement;
+    expect(scroller).toHaveClass('overflow-auto');
+    expect(scroller.className).toContain(
+      'pb-[calc(var(--floating-fab-height,0rem)+var(--floating-notice-height,0rem))]',
+    );
+  });
+});
