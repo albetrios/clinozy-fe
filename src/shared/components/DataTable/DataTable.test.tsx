@@ -375,6 +375,9 @@ describe('DataTable — fold engine', () => {
     expect(meta).toHaveTextContent(/^#3508 Status Regular Follow-up Sep 24 · 14:50$/);
     // A folded value takes its own direction: a phone stays whole right to left.
     expect(screen.getByText('#3508')).toHaveAttribute('dir', 'auto');
+    // It wraps, never ends in dots: the folded value is the column's only place (bug 136).
+    expect(screen.getByText('#3508')).toHaveClass('wrap-anywhere');
+    expect(screen.getByText('#3508')).not.toHaveClass('truncate');
     expect(meta).not.toHaveTextContent('Updated');
 
     const toggle = screen.getByTestId('patients-table-fold-toggle');

@@ -246,7 +246,7 @@ function ContactCell({
         patient={patient}
       />
       <span className="flex min-w-0 flex-col leading-[1.3]">
-        <span className="text-body truncate leading-[1.3] font-medium">
+        <span dir="auto" className="text-body truncate leading-[1.3] font-medium">
           {person.name}
         </span>
         {chip}
@@ -268,7 +268,12 @@ function TaskCell({ row, handled }: { row: TaskRowRecord; handled: boolean }) {
   return (
     <>
       <span className="flex min-w-0 items-center gap-2">
-        <span className="text-field min-w-0 truncate leading-[1.3] font-semibold">
+        {/* What people typed reads in its own direction, so an English title on an Arabic
+            page keeps its start and ends in dots (the same as bug 116's chips). */}
+        <span
+          dir="auto"
+          className="text-field min-w-0 truncate leading-[1.3] font-semibold"
+        >
           {row.title}
         </span>
         {handled && !done ? (
@@ -281,7 +286,10 @@ function TaskCell({ row, handled }: { row: TaskRowRecord; handled: boolean }) {
         ) : null}
       </span>
       {row.why ? (
-        <span className="text-muted-foreground-strong truncate text-xs leading-[1.3]">
+        <span
+          dir="auto"
+          className="text-muted-foreground-strong truncate text-xs leading-[1.3]"
+        >
           {row.why}
         </span>
       ) : null}

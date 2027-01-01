@@ -93,7 +93,9 @@ function indentsMeta<TData extends RowData>(
 /**
  * The folded columns under the primary cell: "<label> <value>" items (H:692).
  * The value takes its own direction, as in its column's cell: a phone stays
- * whole on a right-to-left page.
+ * whole on a right-to-left page. It wraps rather than ending in dots — a folded
+ * value is the only place a narrow row shows that column, so "₹500 · ₹9,530
+ * due" or a closing time is never cut (bug 136); the row measures its height.
  */
 function MetaLine({
   items,
@@ -114,19 +116,22 @@ function MetaLine({
       {items.map((item) => (
         <span
           key={item.columnId}
-          className="inline-flex max-w-full min-w-0 items-center gap-1.25"
+          className="inline-flex max-w-full min-w-0 items-baseline gap-1.25"
         >
           {item.dotClassName ? (
             <span
               aria-hidden="true"
-              className={cn('size-1.5 flex-none rounded-full', item.dotClassName)}
+              className={cn(
+                'size-1.5 flex-none self-center rounded-full',
+                item.dotClassName,
+              )}
             />
           ) : null}
           {/* The spaces are for the text a screen reader reads; flex drops them visually. */}
           {item.label ? <span className="flex-none">{item.label}</span> : null}{' '}
           <span
             dir="auto"
-            className="text-foreground-soft min-w-0 truncate font-medium tabular-nums"
+            className="text-foreground-soft min-w-0 font-medium wrap-anywhere tabular-nums"
           >
             {item.value}
           </span>{' '}

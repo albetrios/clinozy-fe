@@ -80,7 +80,7 @@ const LABELLED_ACTIONS_MAX = 210;
  * move into the "More actions" menu: a name and a folded "Bill ₹11,835.40"
  * still read whole.
  */
-export const PRIMARY_READABLE_WIDTH = 120;
+const PRIMARY_READABLE_WIDTH = 120;
 
 /** A column's name: `meta.label`, else its string header, else its id. */
 export function columnLabel<TData extends RowData>(column: TableColumn<TData>): string {

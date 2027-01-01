@@ -112,7 +112,7 @@ describe('useOfferingsTable (KICKOFF §6.11 Offerings tab)', () => {
   });
 
   // A folded cell keeps its second line (bug 136); the file keeps the one value.
-  it('folds a discount beside the price and the validity beside the sessions', () => {
+  it('folds a discount beside the price; the sessions fold their count alone (validity is the primary cell’s line)', () => {
     const rows = offeringRows(
       [offeringRecord({ category: 'package', sessions: 6, validityDays: 180 })],
       [],
@@ -131,8 +131,8 @@ describe('useOfferingsTable (KICKOFF §6.11 Offerings tab)', () => {
     const price = meta('price')?.foldValue?.(peel?.original);
     expect(price).toMatch(/ · .*2,000/);
     expect(meta('price')?.exportValue?.(peel?.original)).not.toContain(' · ');
-    expect(meta('sessions')?.foldValue?.(peel?.original)).toMatch(/6 .* · .*180/);
-    expect(meta('sessions')?.exportValue?.(peel?.original)).not.toContain('180');
+    expect(meta('sessions')?.foldValue?.(peel?.original)).toMatch(/6/);
+    expect(meta('sessions')?.foldValue?.(peel?.original)).not.toContain('180');
   });
 
   it('writes the sort to the URL through the header cycle', () => {

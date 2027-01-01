@@ -104,6 +104,18 @@ describe('TaskRow (tasks.md:24–38)', () => {
     expect(chip).toHaveClass('text-tone-lav-foreground');
   });
 
+  // In Arabic an English title lost its start to the dots: typed words read in their own
+  // direction (lane 15, as bug 116's chips).
+  it('lets the title, the why and the person read in their own direction', () => {
+    renderRow(taskRow());
+    expect(screen.getByText('Reply to Anaya')).toHaveAttribute('dir', 'auto');
+    expect(screen.getByText('Their message is waiting for a reply')).toHaveAttribute(
+      'dir',
+      'auto',
+    );
+    expect(screen.getByText('Anaya Desai')).toHaveAttribute('dir', 'auto');
+  });
+
   it('says the reason is hidden for the role in its place (bug 12)', () => {
     renderRow(taskRow({ why: null, isWhyHidden: true }));
     expect(cells()[1]).toHaveTextContent('Reply to AnayaHidden for your role');
