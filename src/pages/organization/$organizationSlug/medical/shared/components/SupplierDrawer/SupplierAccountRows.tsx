@@ -95,26 +95,26 @@ function useColumns(): ItemsColumn<AccountForm, 'rows'>[] {
         if (row.kind === 'credit') {
           // Nothing left is used up, whatever an older answer calls it — never "₹0 left".
           if (row.status === 'adjusted' || row.left <= 0)
-            return <ItemsReadCell>{t(K.adjusted)}</ItemsReadCell>;
+            return <ItemsReadCell wrap>{t(K.adjusted)}</ItemsReadCell>;
           // Part set against orders: what is left, in the Credits tab's Open tone.
           if (row.left < row.amount) {
             return (
-              <ItemsReadCell className={TONE_CLASSES.butter.ink}>
+              <ItemsReadCell wrap className={TONE_CLASSES.butter.ink}>
                 {t(K.left, { amount: formatRupees(row.left) })}
               </ItemsReadCell>
             );
           }
-          return <ItemsReadCell>{t(K.open)}</ItemsReadCell>;
+          return <ItemsReadCell wrap>{t(K.open)}</ItemsReadCell>;
         }
-        if (row.stage === 'paid') return <ItemsReadCell>{t(K.paid)}</ItemsReadCell>;
+        if (row.stage === 'paid') return <ItemsReadCell wrap>{t(K.paid)}</ItemsReadCell>;
         if (row.due > 0) {
           return (
-            <ItemsReadCell className={TONE_CLASSES.blush.ink}>
+            <ItemsReadCell wrap className={TONE_CLASSES.blush.ink}>
               {t(K.due, { amount: formatRupees(row.due) })}
             </ItemsReadCell>
           );
         }
-        return <ItemsReadCell>{t(K.notBilled)}</ItemsReadCell>;
+        return <ItemsReadCell wrap>{t(K.notBilled)}</ItemsReadCell>;
       },
     },
   ];

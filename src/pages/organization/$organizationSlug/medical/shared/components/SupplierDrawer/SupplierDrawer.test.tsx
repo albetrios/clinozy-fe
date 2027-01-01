@@ -296,6 +296,10 @@ describe('SupplierDrawer (medical.md:190–206)', () => {
     expect(usedUp).not.toHaveTextContent('left');
     expect(emptyOpen).toHaveTextContent('Adjusted');
     expect(emptyOpen).not.toHaveTextContent('left');
+    // A narrow column: the balance takes a second line, never an ellipsis
+    const balance = within(halfUsed).getByText('₹420 left');
+    expect(balance).not.toHaveClass('truncate');
+    expect(balance).toHaveClass('[overflow-wrap:anywhere]');
   });
 
   it('saves only what changed, against the record it read', async () => {
