@@ -8,8 +8,11 @@ import { SkeletonRows } from '@/shared/components/SkeletonRows/index.ts';
 import { useOpenVisit } from '@/shared/hooks/useVisits/index.ts';
 
 import type { PatientFileSearch } from '../patient-id.search.ts';
+import { PatientFeedback } from '../shared/components/PatientFeedback/index.ts';
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
+import { useReviewAccess } from '../shared/hooks/useReviewAccess/index.ts';
 import { useVisitFlowReturn } from '../shared/hooks/useVisitFlowReturn/index.ts';
+import { feedbackSectionOf } from '../shared/patient-feedback.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import { ActivityTimeline } from './components/ActivityTimeline/index.ts';
 import { OverviewBento } from './components/OverviewBento/index.ts';
@@ -57,20 +60,31 @@ function useFlowExit(visit: VisitRecord | null, gone: boolean) {
  * 20px 96px, the bento of the patient's records (one, two or three columns by
  * the content column's width: the scrolling column is the container, its
  * padding inside) and, after it, the activity timeline. On `?visit=open` the
- * visit flow takes its place while the patient has an open visit (L-49, D18).
+ * visit flow takes its place while the patient has an open visit (L-49, D18) —
+ * the one `appointment` names when the link names one (bug 187, VC12): closed,
+ * or another patient's, it is never swapped for another visit; the link drops. Between them, the
+ * Feedback card for a member who logs reviews but may not open Clinical notes — Marketing, the
+ * front desk (bug 165, VC9); one who opens Clinical notes has it there, never twice.
  */
 export function PatientTimelinePage() {
   const { t } = useTranslation(VISIT_FLOW_NS);
   const search: PatientFileSearch = useSearch({ strict: false });
-  const { patientId } = usePatientFileContext();
+  const { patientId, viewable } = usePatientFileContext();
+  const feedbackHere = feedbackSectionOf(viewable, useReviewAccess()) === 'timeline';
   const wantsFlow = search.visit === 'open';
-  const open = useOpenVisit(wantsFlow ? patientId : '');
+  // The visit the link names (bug 187), else the patient's first open visit.
+  const open = useOpenVisit(wantsFlow ? patientId : '', search.appointment);
   const visit = wantsFlow ? (open.data ?? null) : null;
   useFlowExit(visit, wantsFlow && open.isSuccess && visit === null);
 
   let body = (
     <div className="px-(--table-pad-x) pt-4 pb-24">
       <OverviewBento />
+      {feedbackHere ? (
+        <div className="mt-3">
+          <PatientFeedback from="timeline" />
+        </div>
+      ) : null}
       <ActivityTimeline />
     </div>
   );

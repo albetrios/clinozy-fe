@@ -60,13 +60,17 @@ const CHECK_IN_CREATE_KEYS: QueryKey[] = [...FEEDBACK_CREATE_KEYS, planQueryKeys
 
 /**
  * Every check-in and review of a patient, newest first — the Feedback card; idle until it opens.
+ * `checkIns` false reads the reviews alone and never asks for the check-ins (PF26, bug 165).
  * A failure shows in the card, not as a toast.
  */
-export function usePatientFeedback(patientId: string, { enabled = true } = {}) {
+export function usePatientFeedback(
+  patientId: string,
+  { enabled = true, checkIns = true }: { enabled?: boolean; checkIns?: boolean } = {},
+) {
   const organizationId = useOrganizationId();
   return useAppQuery({
-    queryKey: feedbackQueryKeys.patient(organizationId, patientId),
-    queryFn: () => listPatientFeedback(patientId),
+    queryKey: feedbackQueryKeys.patient(organizationId, patientId, checkIns),
+    queryFn: () => listPatientFeedback(patientId, { checkIns }),
     enabled: enabled && patientId !== '' && organizationId !== null,
     notifyOnError: false,
   });

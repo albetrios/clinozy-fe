@@ -9,6 +9,7 @@ import {
   createCheckIn,
   deleteFeedback,
   fetchPreviousCheckIn,
+  listPatientFeedback,
   logFeedbackAction,
   restoreFeedback,
   updateCheckIn,
@@ -118,6 +119,18 @@ describe('useFeedback', () => {
     closed.unmount();
     const { result } = renderHook(() => usePatientFeedback(TEST_PATIENT_ID), { wrapper });
     await waitFor(() => expect(result.current.data).toHaveLength(1));
+  });
+
+  it('reads the reviews alone under their own key when asked for no check-ins (bug 165)', async () => {
+    signInTestMember();
+    const { result } = renderHook(
+      () => usePatientFeedback(TEST_PATIENT_ID, { checkIns: false }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(listPatientFeedback).toHaveBeenCalledWith(TEST_PATIENT_ID, {
+      checkIns: false,
+    });
   });
 
   it('logs a check-in with the write’s key and refreshes the cards, the rail and the treatments', async () => {

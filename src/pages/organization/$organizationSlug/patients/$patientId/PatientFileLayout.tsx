@@ -50,7 +50,9 @@ import {
 import type { PatientFileActivity } from './patient-id.search.ts';
 import { usePatientFileActions } from './shared/hooks/usePatientFileActions/index.ts';
 import { usePatientPhotoUpload } from './shared/hooks/usePatientPhotoUpload/index.ts';
+import { useReviewAccess } from './shared/hooks/useReviewAccess/index.ts';
 import { useSectionFailure } from './shared/hooks/useSectionFailure/index.ts';
+import { feedbackSectionOf } from './shared/patient-feedback.ts';
 import {
   PatientFileContext,
   type PatientFileContextValue,
@@ -217,6 +219,8 @@ function PatientFileBody({
   const { section, viewable, masked, toggleMasked } = usePatientFileContext();
   const go = usePatientFileNavigation();
   const readsMedical = readsMedicalDetails(access);
+  // Review holders without medical details (Marketing) keep a reviews-only Feedback row (bug 165).
+  const readsReviews = feedbackSectionOf(viewable, useReviewAccess()) !== null;
 
   return (
     <>
@@ -237,6 +241,7 @@ function PatientFileBody({
         onToggleActivity={activity.toggle}
         onStartVisit={go.startVisit}
         onResumeVisit={go.resumeVisit}
+        resuming={go.resuming}
       />
       <div className="m-(--room-card-margin) flex min-h-0 flex-1 gap-3 max-md:gap-0">
         <div
@@ -251,6 +256,7 @@ function PatientFileBody({
             limited={hasShortPatientPanel(viewable)}
             readsVisits={viewable.includes('visits')}
             readsMedical={readsMedical}
+            readsReviews={readsReviews}
             allergies={
               readsMedical ? patientAllergiesOf(file.patient) : { state: 'hidden' }
             }

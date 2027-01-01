@@ -23,7 +23,7 @@ import {
   Wallet,
 } from '@/shared/icons/index.ts';
 
-import { feedbackCountsText } from '../../shared/patient-feedback.ts';
+import { feedbackCountsText, reviewCountText } from '../../shared/patient-feedback.ts';
 import { useVisitWhen } from '../../shared/patient-visit.ts';
 import { PATIENT_RAIL_KEYS, PATIENT_RAIL_NS } from './patient-rail.constants.ts';
 
@@ -35,7 +35,10 @@ export interface RailUpNextActions {
   onBook?: (nextVisit: PatientNextVisit | null) => void;
   /** "Collect" → Receive payment for her (`payment:create`). */
   onCollect?: () => void;
-  /** The Feedback row → Clinical notes with Feedback open. */
+  /**
+   * The Feedback row → the section with the member's Feedback card: Clinical notes, or the Overview
+   * for a member who logs reviews but may not open Clinical notes (bug 165, VC9).
+   */
   onFeedback?: () => void;
 }
 
@@ -225,23 +228,31 @@ function RailDue({
   );
 }
 
-/** The Feedback row (H:725): how the patient feels, or their last review; opens Clinical notes. */
+/**
+ * The Feedback row (H:725): how the patient feels, or their last review; opens the member's
+ * Feedback card. `reviewsOnly` — a member who holds the review codes but reads no medical detail
+ * (Marketing, bug 165): the last review and the review count, nothing of how the patient feels
+ * nor how many check-ins (PF26).
+ */
 function FeedbackRow({
   file,
+  reviewsOnly,
   onFeedback,
 }: {
   file: PatientFile;
+  reviewsOnly: boolean;
   onFeedback?: () => void;
 }) {
   const { t } = useTranslation([PATIENT_RAIL_NS, APP_NS]);
   const { feedback } = file;
-  const worse = feedback.feel === 'worse';
+  const feel = reviewsOnly ? null : feedback.feel;
+  const worse = feel === 'worse';
   const feedbackValue = (() => {
-    if (feedback.feel) {
-      const feel = t(APP_KEYS.checkInFeels[feedback.feel], { ns: APP_NS });
+    if (feel) {
+      const feelText = t(APP_KEYS.checkInFeels[feel], { ns: APP_NS });
       return feedback.score === null
-        ? feel
-        : t(K.feedbackScore, { feel, score: feedback.score });
+        ? feelText
+        : t(K.feedbackScore, { feel: feelText, score: feedback.score });
     }
     if (feedback.review) {
       return t(K.feedbackReview, {
@@ -277,7 +288,9 @@ function FeedbackRow({
           {feedbackValue}
         </span>
         <span className="text-caption text-muted-foreground truncate">
-          {feedbackCountsText(t, feedback)}
+          {reviewsOnly
+            ? reviewCountText(t, feedback.reviews)
+            : feedbackCountsText(t, feedback)}
         </span>
       </span>
       {onFeedback ? (
@@ -294,7 +307,8 @@ function FeedbackRow({
  * The rail's fixed bottom (H:722–726; `patient-file.md:22`): the next visit, for a member who reads
  * the bookings — the server answers anyone else none, which is not "Not booked"; what she owes or
  * "All paid · nothing due", for a member who sees billing (`money`); the Feedback row, for a member
- * who reads medical details — how a patient feels is one (PF26). Nothing at all when none of them is
+ * who reads medical details — how a patient feels is one (PF26) — and, its reviews only, for one who
+ * holds the review codes (`readsReviews`, bug 165). Nothing at all when none of them is
  * the member's. What the clinic holds to give back has no read for a patient yet (the pending
  * credits' `left_amount` would be summed here — G-P8).
  */
@@ -302,19 +316,23 @@ export function RailUpNext({
   file,
   readsVisits,
   readsMedical,
+  readsReviews = false,
   actions,
   money,
 }: {
   file: PatientFile;
   readsVisits: boolean;
   readsMedical: boolean;
+  /** The member holds the review codes — without medical details, the row shows reviews only. */
+  readsReviews?: boolean;
   actions: RailUpNextActions;
   /** The money card's mask — absent for a member who does not see billing. */
   money?: RailMoney;
 }) {
   const { t } = useTranslation(PATIENT_RAIL_NS);
   // No heading over nothing.
-  if (!readsVisits && !money && !readsMedical) return null;
+  const showsFeedback = readsMedical || readsReviews;
+  if (!readsVisits && !money && !showsFeedback) return null;
   return (
     <section
       aria-label={t(K.upNext)}
@@ -337,7 +355,13 @@ export function RailUpNext({
           onCollect={actions.onCollect}
         />
       ) : null}
-      {readsMedical ? <FeedbackRow file={file} onFeedback={actions.onFeedback} /> : null}
+      {showsFeedback ? (
+        <FeedbackRow
+          file={file}
+          reviewsOnly={!readsMedical}
+          onFeedback={actions.onFeedback}
+        />
+      ) : null}
     </section>
   );
 }

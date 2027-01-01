@@ -319,6 +319,26 @@ describe('PatientRail', () => {
     expect(feedback).toBeDisabled();
   });
 
+  it('shows a member who logs reviews without medical details the reviews only (bug 165)', async () => {
+    const user = userEvent.setup();
+    const onFeedback = vi.fn();
+    renderRail({ readsMedical: false, readsReviews: true, actions: { onFeedback } });
+    const feedback = await screen.findByTestId('patient-rail-feedback');
+    // The last review, not how she feels; the reviews counted, not the check-ins (PF26).
+    expect(feedback).toHaveTextContent('5★ on Google');
+    expect(feedback).toHaveTextContent('1 review');
+    expect(feedback).not.toHaveTextContent('Better');
+    expect(feedback).not.toHaveTextContent('check-in');
+    await user.click(feedback);
+    expect(onFeedback).toHaveBeenCalledOnce();
+  });
+
+  it('shows no Feedback row without medical details or the review codes', async () => {
+    renderRail({ readsMedical: false, readsReviews: false, readsVisits: false });
+    await screen.findByTestId('patient-rail');
+    expect(screen.queryByTestId('patient-rail-feedback')).not.toBeInTheDocument();
+  });
+
   it('keeps to identity for a member who reads billing alone (A-F14)', async () => {
     renderRail({ limited: true });
     await screen.findByTestId('patient-rail');

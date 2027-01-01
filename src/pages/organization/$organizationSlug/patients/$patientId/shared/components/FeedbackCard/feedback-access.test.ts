@@ -5,11 +5,14 @@ import {
   type FeedbackAccess,
   feedbackItemAccess,
   READ_ONLY_FEEDBACK,
+  visibleFeedback,
 } from './feedback-access.ts';
 
 /** Marketing's feedback (clinozy-be D83 (4)): the reviews, never the file's check-ins. */
 const MARKETING: FeedbackAccess = {
+  readsCheckIns: false,
   checkIns: false,
+  removeCheckIn: false,
   logReview: true,
   editReview: true,
   removeReview: true,
@@ -34,5 +37,25 @@ describe('feedback access', () => {
     expect(
       feedbackItemAccess({ kind: 'review' }, { ...MARKETING, removeReview: false }),
     ).toEqual({ canEdit: true, canRemove: false });
+  });
+
+  it('removes a check-in only with its own remove flag (patient:delete; VC8) — edit is not enough', () => {
+    const doctor: FeedbackAccess = { ...MARKETING, readsCheckIns: true, checkIns: true };
+    expect(feedbackItemAccess({ kind: 'checkIn' }, doctor)).toEqual({
+      canEdit: true,
+      canRemove: false,
+    });
+    expect(
+      feedbackItemAccess({ kind: 'checkIn' }, { ...doctor, removeCheckIn: true }),
+    ).toEqual({ canEdit: true, canRemove: true });
+  });
+
+  it('keeps the reviews alone for a member who may not read check-ins (PF26, bug 165)', () => {
+    const items = [
+      { kind: 'checkIn', id: 'chk' },
+      { kind: 'review', id: 'rev' },
+    ] as unknown as Parameters<typeof visibleFeedback>[0];
+    expect(visibleFeedback(items, MARKETING).map((item) => item.id)).toEqual(['rev']);
+    expect(visibleFeedback(items, { readsCheckIns: true })).toHaveLength(2);
   });
 });

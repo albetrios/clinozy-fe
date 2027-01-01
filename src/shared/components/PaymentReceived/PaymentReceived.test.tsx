@@ -30,8 +30,12 @@ vi.mock('@/shared/hooks/useAppAccess/index.ts', () => ({
     canCode: (code: string) => state.codes.has(code),
   }),
 }));
+const feedbackRead = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/hooks/useFeedback/index.ts', () => ({
-  usePatientFeedback: () => state.feedback,
+  usePatientFeedback: (...args: unknown[]) => {
+    feedbackRead(...args);
+    return state.feedback;
+  },
 }));
 vi.mock('@/shared/hooks/useBranches/index.ts', () => ({
   useBranches: () => ({ openBranches: state.branches }),
@@ -139,6 +143,16 @@ describe('PaymentReceived', () => {
     show(payment({ outcome: { kind: 'creditLeft', creditSeq: 2, left: 300 } }));
     expect(await screen.findByTestId('payment-received-outcome')).toHaveTextContent(
       `₹300 still owed on ${lri('CR-2')}`,
+    );
+  });
+
+  it('reads the reviews alone — never the check-ins, a medical detail (PF26, bug 165)', async () => {
+    state.feedback.data = [review({ source: 'whatsapp', rating: 4 })];
+    show();
+    await screen.findByTestId('payment-received-ask');
+    expect(feedbackRead).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ checkIns: false }),
     );
   });
 

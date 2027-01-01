@@ -24,6 +24,11 @@ export interface PatientRailProps {
   readsVisits: boolean;
   /** The member reads medical details — without it no Feedback row, how the patient feels (PF26). */
   readsMedical: boolean;
+  /**
+   * The member holds the review codes (clinozy-be D83 (4)) — without medical details (Marketing,
+   * bug 165) the Feedback row still shows, its reviews only.
+   */
+  readsReviews?: boolean;
   /** "Edit contact" — hidden without Patients edit. */
   onEditContact?: () => void;
   /** Book / Reschedule, Collect and Feedback — each hidden when the member can't. */
@@ -40,7 +45,7 @@ export interface PatientRailProps {
  * allergies and About scrolling between, Up next fixed at the bottom. Each part shows by
  * its own permission: the person to everyone who reads the file's care, the
  * next visit with the bookings, what she owes with billing, the Feedback row with the medical
- * details (bug 71). The
+ * details (bug 71) or, its reviews only, with the review codes (bug 165). The
  * layout decides when it shows (D23).
  */
 export function PatientRail({
@@ -49,6 +54,7 @@ export function PatientRail({
   allergies,
   readsVisits,
   readsMedical,
+  readsReviews = false,
   onEditContact,
   actions,
   money,
@@ -75,6 +81,7 @@ export function PatientRail({
             file={file}
             readsVisits={readsVisits}
             readsMedical={readsMedical}
+            readsReviews={readsReviews}
             actions={actions}
             money={money}
           />

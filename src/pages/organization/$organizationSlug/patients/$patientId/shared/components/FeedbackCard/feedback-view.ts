@@ -30,8 +30,8 @@ import {
   WhatsAppMark,
 } from '@/shared/icons/index.ts';
 
-import { followedLabel, ratingTone } from '../../../shared/patient-feedback.ts';
-import { FEEDBACK_KEYS } from '../../overview.constants.ts';
+import { followedLabel, ratingTone } from '../../patient-feedback.ts';
+import { FEEDBACK_KEYS } from './feedback-card.constants.ts';
 
 const K = FEEDBACK_KEYS;
 
