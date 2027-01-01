@@ -1192,6 +1192,7 @@
     "pause": "Mettre en pause",
     "complete": "✓ Terminer la visite",
     "completed": "Visite terminée",
+    "sentToPharmacy": "Envoyé à la pharmacie",
     "packageUsed": "1 séance du forfait utilisée",
     "followUp": "suivi prévu le {{date}}",
     "loading": "la visite",

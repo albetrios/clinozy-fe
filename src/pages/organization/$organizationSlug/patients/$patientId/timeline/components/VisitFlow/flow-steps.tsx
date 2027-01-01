@@ -75,7 +75,8 @@ function CheckedAllergies({ allergies }: { allergies: PatientAllergies }) {
 
 /**
  * Step 1 (H:762): the three safety checks, each a tile that ticks — read-only for a member who
- * may not write the patient's clinical record, waiting while its write is in flight.
+ * may not write the patient's clinical record, a ticked one for a member who may not untick it
+ * (VC8), waiting while its write is in flight.
  */
 export function ChecksStep({
   checks,
@@ -85,10 +86,10 @@ export function ChecksStep({
   checks: VisitChecks;
   /** Said on the Allergies tile, for a member who may see them. */
   allergies: PatientAllergies;
-  actions: Pick<VisitFlowActions, 'toggleCheck' | 'checkSaving'>;
+  actions: Pick<VisitFlowActions, 'toggleCheck' | 'checkSaving' | 'checkLocked'>;
 }) {
   const { t } = useTranslation(VISIT_FLOW_NS);
-  const { toggleCheck, checkSaving } = actions;
+  const { toggleCheck, checkSaving, checkLocked } = actions;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2">
       {VISIT_CHECKS.map((check) => {
@@ -101,7 +102,7 @@ export function ChecksStep({
             role="checkbox"
             aria-checked={on}
             aria-busy={saving || undefined}
-            disabled={!toggleCheck || saving}
+            disabled={!toggleCheck || saving || checkLocked(check)}
             onClick={() => toggleCheck?.(check)}
             data-testid={ids.check(check)}
             className="bg-canvas hover:bg-muted disabled:hover:bg-canvas flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-start disabled:cursor-default"
@@ -228,7 +229,8 @@ export function TreatmentStep({
           {t(K.treatment.memo, { memo })}
         </span>
       ) : null}
-      {pack ? (
+      {/* A single treatment paid ahead is a purchase too, not a package (bug 163). */}
+      {pack?.isPackage ? (
         <span
           data-slot="pill"
           className="bg-tone-lav text-tone-lav-foreground inline-flex h-6 max-w-full items-center truncate rounded-full px-2.5 text-xs font-medium tabular-nums"

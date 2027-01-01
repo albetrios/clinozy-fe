@@ -177,6 +177,68 @@ describe('the reads', () => {
     expect(result.current.idle.fetchStatus).toBe('idle');
   });
 
+  it('reads a person’s invoices again on each opening when asked, however fresh (bug 159)', async () => {
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000 } },
+    });
+    let rows = [invoiceRecord()];
+    vi.mocked(listInvoices).mockImplementation(async () => ({
+      rows,
+      next: null,
+      total: rows.length,
+      totals: null,
+    }));
+    const params = { patientId: TEST_MONEY_PATIENT_ID };
+    const first = renderHook(() => useInvoiceList(params), { wrapper });
+    await waitFor(() => expect(first.result.current.rows).toHaveLength(1));
+    first.unmount();
+    // A colleague bills the visit at another desk.
+    rows = [invoiceRecord({ id: 'inv_colleague0000000000000' }), ...rows];
+
+    const plain = renderHook(() => useInvoiceList(params), { wrapper });
+    plain.unmount();
+    expect(listInvoices).toHaveBeenCalledTimes(1);
+
+    const fresh = renderHook(
+      () => useInvoiceList(params, true, { refetchOnMount: 'always' }),
+      { wrapper },
+    );
+    // The cached rows stay on screen while it reads — no blink.
+    expect(fresh.result.current.rows).toHaveLength(1);
+    await waitFor(() => expect(fresh.result.current.rows).toHaveLength(2));
+    expect(listInvoices).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads once on a first opening, and polls while open when asked (bug 159)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let rows = [invoiceRecord()];
+      vi.mocked(listInvoices).mockImplementation(async () => ({
+        rows,
+        next: null,
+        total: rows.length,
+        totals: null,
+      }));
+      const { result } = renderHook(
+        () =>
+          useInvoiceList({ patientId: TEST_MONEY_PATIENT_ID }, true, {
+            refetchInterval: 60_000,
+            refetchOnMount: 'always',
+          }),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.rows).toHaveLength(1));
+      expect(listInvoices).toHaveBeenCalledTimes(1);
+      rows = [invoiceRecord({ id: 'inv_colleague0000000000000' }), ...rows];
+
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      await waitFor(() => expect(result.current.rows).toHaveLength(2));
+      expect(result.current.isPending).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('previews a bill, or a change of an invoice; idle without one', async () => {
     vi.mocked(previewInvoice).mockResolvedValue(PREVIEW);
     vi.mocked(previewInvoiceChange).mockResolvedValue(PREVIEW);

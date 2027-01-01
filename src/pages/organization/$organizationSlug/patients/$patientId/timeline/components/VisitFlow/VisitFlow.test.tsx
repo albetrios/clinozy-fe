@@ -24,9 +24,15 @@ import type {
   PrescriptionRecord,
 } from '@/shared/api/app/prescriptions-contracts.ts';
 import { moveFloorStage } from '@/shared/api/app/today-api.ts';
-import { createTreatment } from '@/shared/api/app/treatments-api.ts';
+import { TODAY_REFETCH_MS } from '@/shared/api/app/today-contracts.ts';
+import {
+  createTreatment,
+  listPatientTreatments,
+} from '@/shared/api/app/treatments-api.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import {
+  fetchOpenVisit,
+  fetchVisit,
   fetchVisitCheckNotes,
   recordVisitCheck,
   removeVisitCheck,
@@ -35,6 +41,7 @@ import {
 import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
 import type { PatientFileSectionSlug } from '@/shared/app/patient-file-sections.ts';
 import { PATIENT_FILE_SECTIONS } from '@/shared/app/patient-file-sections.ts';
+import { HttpError } from '@/shared/errors/HttpError.ts';
 import {
   APPOINTMENT_NOW,
   APPOINTMENT_TODAY,
@@ -89,6 +96,11 @@ const world = vi.hoisted(() => ({
   /** The file as the server holds it now, and the medical store's medicines. */
   file: null as PatientFile | null,
   medicines: [] as Awaited<ReturnType<typeof listRxMedicines>>,
+  /**
+   * The one-visit read's `has_prescription_to_fill` (VC20): an approved Rx of the visit still to
+   * dispense; undefined when the server does not say.
+   */
+  rxToFill: false as boolean | undefined,
 }));
 vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -108,6 +120,12 @@ vi.mock('@/shared/api/app/offerings-api.ts', async (importOriginal) => ({
 vi.mock('@/shared/api/app/visits-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchOpenVisit: vi.fn(async () => world.visit),
+  // The one visit by its id — the only read that says whether an Rx is still to fill.
+  fetchVisit: vi.fn(async () =>
+    world.visit && world.rxToFill !== undefined
+      ? { ...world.visit, prescriptionToFill: world.rxToFill }
+      : world.visit,
+  ),
   fetchVisitCheckNotes: vi.fn(async () => {
     if (world.failNotes) throw new TypeError('Failed to fetch');
     return world.notes;
@@ -244,7 +262,7 @@ vi.mock('@/shared/tenancy/my-membership.ts', async (importOriginal) => ({
   findMyMembershipId: vi.fn(async () => 'mem_nisha0000000000000000'),
 }));
 
-const APPOINTMENT_ID = 'appt_priya000000000000000';
+const APPOINTMENT_ID = 'appt_priya0000000000000000';
 const PACKAGE_ID = 'poff_lhr0000000000000000';
 
 /** The clinic's one consultation, ₹500. */
@@ -377,6 +395,24 @@ async function openFlow({
   return { user, ...view };
 }
 
+/** One of Priya's bought offerings (the mock marks one of more than one session a package). */
+function purchase(overrides: Partial<PatientPackageRow> = {}): PatientPackageRow {
+  return {
+    id: PACKAGE_ID,
+    offeringId: 'off_lhr00000000000000000',
+    name: 'Laser hair reduction',
+    sessionsTotal: 1,
+    sessionsUsed: 1,
+    sessionsLeft: 0,
+    status: 'used_up',
+    validUntil: null,
+    invoiceId: 'invc_visit0000000000000000',
+    createdAt: '2026-10-03T04:00:00.000Z',
+    updatedAt: '2026-10-03T04:00:00.000Z',
+    ...overrides,
+  };
+}
+
 const step = (name: string) => screen.getByTestId(`visit-flow-step-${name}`);
 const stateOf = () =>
   Object.fromEntries(
@@ -403,6 +439,7 @@ beforeEach(() => {
     failNotes: false,
     file: null,
     medicines: [],
+    rxToFill: false,
   });
 });
 afterEach(() => {
@@ -410,6 +447,9 @@ afterEach(() => {
   vi.useRealTimers();
   vi.mocked(moveFloorStage).mockClear();
   vi.mocked(moveAppointment).mockClear();
+  vi.mocked(fetchVisit).mockClear();
+  vi.mocked(listPatientTreatments).mockClear();
+  vi.mocked(fetchOpenVisit).mockClear();
   vi.mocked(createPrescription).mockClear();
   vi.mocked(approvePrescription).mockClear();
   vi.mocked(createTreatment).mockClear();
@@ -505,7 +545,11 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
       const opened = vi.spyOn(router, 'navigate');
       await user.dblClick(kit);
       await waitFor(() => expect(router.state.location.pathname).toBe(createUrl));
-      expect(router.state.location.search).toEqual({ visit: 'open', kit: SULFA_KIT.id });
+      expect(router.state.location.search).toEqual({
+        visit: 'open',
+        appointment: APPOINTMENT_ID,
+        kit: SULFA_KIT.id,
+      });
       expect(opened).toHaveBeenCalledTimes(1);
       expect(createPrescription).not.toHaveBeenCalled();
       expect(notifyMock.warning).toHaveBeenCalledExactlyOnceWith(
@@ -729,6 +773,36 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     });
   });
 
+  it('lets a Doctor tick a check but not untick one — that deletes its note (VC8)', async () => {
+    world.notes = [checkNote('pcn_consent', 'Consent signed')];
+    const { user } = await openFlow({ role: 'doctor' });
+    const ticked = screen.getByTestId('visit-flow-check-consent');
+    await waitFor(() => expect(ticked).toHaveAttribute('aria-checked', 'true'));
+    expect(ticked).toBeDisabled();
+    await user.click(ticked);
+    expect(ticked).toHaveAttribute('aria-checked', 'true');
+    expect(removeVisitCheck).not.toHaveBeenCalled();
+
+    const photos = screen.getByTestId('visit-flow-check-photos');
+    expect(photos).toBeEnabled();
+    await user.click(photos);
+    await waitFor(() => expect(photos).toHaveAttribute('aria-checked', 'true'));
+    expect(recordVisitCheck).toHaveBeenCalledTimes(1);
+    // Now ticked, it stays so for the Doctor.
+    await waitFor(() => expect(photos).toBeDisabled());
+  });
+
+  it('lets an Admin untick a check', async () => {
+    world.notes = [checkNote('pcn_consent', 'Consent signed')];
+    const { user } = await openFlow({ role: 'admin' });
+    const tile = screen.getByTestId('visit-flow-check-consent');
+    await waitFor(() => expect(tile).toHaveAttribute('aria-checked', 'true'));
+    expect(tile).toBeEnabled();
+    await user.click(tile);
+    await waitFor(() => expect(tile).toHaveAttribute('aria-checked', 'false'));
+    expect(removeVisitCheck).toHaveBeenCalledTimes(1);
+  });
+
   it('prescribes a kit in one tap for a doctor — approved, at the visit — and moves the visit on', async () => {
     const { user } = await openFlow({ role: 'doctor' });
     const [kit] = await screen.findAllByTestId('visit-flow-kit');
@@ -783,7 +857,10 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
         patientFileUrl(TEST_PATIENT_ID, '/prescriptions/create'),
       ),
     );
-    expect(router.state.location.search).toEqual({ visit: 'open' });
+    expect(router.state.location.search).toEqual({
+      visit: 'open',
+      appointment: APPOINTMENT_ID,
+    });
   });
 
   it('pauses — out of the flow, the visit left open — and resumes a paused visit', async () => {
@@ -817,6 +894,8 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
         packageId: PACKAGE_ID,
       }),
     ];
+    // A package of six — its fourth session spent today.
+    world.packages = [purchase({ sessionsTotal: 6, sessionsUsed: 4, sessionsLeft: 2 })];
     world.prescriptions = [
       {
         id: 'rx_today000000000000000',
@@ -855,7 +934,7 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     const { user, router } = await openFlow();
     await waitFor(() => expect(step('invoice')).toHaveTextContent('Nothing to bill yet'));
     await user.click(screen.getByTestId('visit-flow-create-invoice'));
-    expect(notifyMock.info).toHaveBeenCalledWith('Nothing to bill');
+    await waitFor(() => expect(notifyMock.info).toHaveBeenCalledWith('Nothing to bill'));
     expect(router.state.location.search).toEqual({ visit: 'open' });
   });
 
@@ -874,7 +953,7 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
       type: 'clinic',
       patient: TEST_PATIENT_ID,
       appointment: APPOINTMENT_ID,
-      from: `patients/${TEST_PATIENT_ID}/timeline?visit=open`,
+      from: `patients/${TEST_PATIENT_ID}/timeline?visit=open&appointment=${APPOINTMENT_ID}`,
     });
     // The flow stays behind the drawer.
     expect(router.state.location.pathname).toBe(
@@ -889,7 +968,7 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
       expect(shownLocation(router).search).toEqual({
         type: 'clinic',
         patient: TEST_PATIENT_ID,
-        from: `patients/${TEST_PATIENT_ID}/timeline?visit=open`,
+        from: `patients/${TEST_PATIENT_ID}/timeline?visit=open&appointment=${APPOINTMENT_ID}`,
       }),
     );
   });
@@ -933,7 +1012,7 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     expect(shownLocation(router).search).toEqual({
       patient: TEST_PATIENT_ID,
       invoice: 'invc_visit0000000000000000',
-      from: `patients/${TEST_PATIENT_ID}/timeline?visit=open`,
+      from: `patients/${TEST_PATIENT_ID}/timeline?visit=open&appointment=${APPOINTMENT_ID}`,
     });
   });
 
@@ -1224,5 +1303,362 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     world.failNotes = false;
     await user.click(screen.getByTestId('visit-flow-retry-checks'));
     await waitFor(() => expect(step('checks')).toHaveTextContent('3 checks left'));
+  });
+});
+
+describe('VisitFlow — the package words (bug 163; VC14)', () => {
+  /** Today's session at the visit, spending the purchase `PACKAGE_ID`. */
+  const todaysSession = () =>
+    lastSession({
+      id: 'trt_today0000000000000000',
+      appointmentId: APPOINTMENT_ID,
+      packageId: PACKAGE_ID,
+      isBilled: true,
+    });
+
+  it('says only "Visit completed" for a single billed treatment, with no package pill', async () => {
+    world.treatments = [todaysSession()];
+    world.packages = [purchase()];
+    const { user } = await openFlow();
+    await waitFor(() => expect(step('treatment')).toHaveAttribute('data-state', 'done'));
+    expect(step('treatment')).not.toHaveTextContent('Uses 1 session of');
+    await user.click(await screen.findByTestId('visit-flow-complete'));
+    await waitFor(() =>
+      expect(notifyMock.success).toHaveBeenCalledWith('Visit completed'),
+    );
+  });
+
+  it('still says a package session was used when the visit spent the last of a package', async () => {
+    world.treatments = [todaysSession()];
+    world.packages = [purchase({ sessionsTotal: 4, sessionsUsed: 4 })];
+    const { user } = await openFlow();
+    await waitFor(() =>
+      expect(step('treatment')).toHaveTextContent(
+        'Uses 1 session of Laser hair reduction',
+      ),
+    );
+    await user.click(await screen.findByTestId('visit-flow-complete'));
+    await waitFor(() =>
+      expect(notifyMock.success).toHaveBeenCalledWith(
+        'Visit completed · 1 package session used',
+      ),
+    );
+  });
+});
+
+describe('VisitFlow — reads what another computer wrote (bug 159; VC13)', () => {
+  /** The peel the doctor records at the visit on another computer. */
+  const peel = (overrides: Partial<TreatmentRecord> = {}) =>
+    lastSession({
+      id: 'trt_peel0000000000000000',
+      appointmentId: APPOINTMENT_ID,
+      name: 'Chemical peel',
+      ...overrides,
+    });
+  /** The bill a colleague made for the peel. */
+  const colleaguesBill = () =>
+    invoiceRecord({
+      id: 'invc_colleague00000000000',
+      seq: 9,
+      due: 500,
+      items: invoiceRecord().items.map((line) => ({
+        ...line,
+        treatmentIds: ['trt_peel0000000000000000'],
+      })),
+    });
+
+  it('shows a treatment recorded elsewhere within a poll, the step never blanking', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(APPOINTMENT_NOW);
+    await openFlow();
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('Nothing to bill yet'));
+    world.treatments = [peel(), lastSession()];
+
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('1 item ready'));
+    expect(screen.getByTestId('visit-flow-step-treatment')).toBeInTheDocument();
+  });
+
+  it('reads the sessions again on "Create invoice from visit" before saying there is nothing', async () => {
+    const { user, router } = await openFlow();
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('Nothing to bill yet'));
+    world.treatments = [peel(), lastSession()];
+    const reads = vi.mocked(listPatientTreatments).mock.calls.length;
+
+    await user.click(screen.getByTestId('visit-flow-create-invoice'));
+    await waitFor(() =>
+      expect(shownLocation(router).search).toMatchObject({ appointment: APPOINTMENT_ID }),
+    );
+    expect(notifyMock.info).not.toHaveBeenCalled();
+    // The flow read them itself, before the drawer (which reads its own) opened.
+    expect(vi.mocked(listPatientTreatments).mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it('reads once on a double tap of "Create invoice from visit"', async () => {
+    const { user } = await openFlow();
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('Nothing to bill yet'));
+    const reads = vi.mocked(listPatientTreatments).mock.calls.length;
+    await user.dblClick(screen.getByTestId('visit-flow-create-invoice'));
+    await waitFor(() => expect(notifyMock.info).toHaveBeenCalledWith('Nothing to bill'));
+    expect(notifyMock.info).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(listPatientTreatments).mock.calls).toHaveLength(reads + 1);
+  });
+
+  it('shows the bill a colleague made meanwhile and offers no second one', async () => {
+    world.treatments = [peel({ isBilled: false }), lastSession()];
+    const { user, router } = await openFlow();
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('1 item ready'));
+    world.treatments = [peel({ isBilled: true }), lastSession()];
+    world.invoices = [colleaguesBill()];
+
+    await user.click(screen.getByTestId('visit-flow-create-invoice'));
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('#9'));
+    expect(step('invoice')).toHaveAttribute('data-state', 'done');
+    expect(screen.queryByTestId('visit-flow-create-invoice')).not.toBeInTheDocument();
+    expect(shownLocation(router).pathname).not.toBe('/organization/acme/invoices/create');
+    expect(notifyMock.info).not.toHaveBeenCalled();
+  });
+
+  it('reads the invoices before "Nothing to bill" when a billed session has no bill in the list yet', async () => {
+    // Billed at another desk before this page's invoice read caught up.
+    world.treatments = [peel({ isBilled: true }), lastSession()];
+    const { user } = await openFlow();
+    await waitFor(() => expect(step('invoice')).toBeInTheDocument());
+    world.invoices = [colleaguesBill()];
+
+    await user.click(await screen.findByTestId('visit-flow-create-invoice'));
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('#9'));
+    expect(notifyMock.info).not.toHaveBeenCalled();
+  });
+
+  it('still says "Nothing to bill" when there is truly nothing', async () => {
+    const { user } = await openFlow();
+    await waitFor(() => expect(step('invoice')).toHaveTextContent('Nothing to bill yet'));
+    await user.click(screen.getByTestId('visit-flow-create-invoice'));
+    await waitFor(() => expect(notifyMock.info).toHaveBeenCalledWith('Nothing to bill'));
+  });
+});
+
+describe('VisitFlow — a paid visit moves on (bug 189; D102, VC10, VC11)', () => {
+  /** Priya's visit at Checkout, its peel on invoice #7 with `due` left to pay. */
+  function billedAtCheckout(due: number) {
+    world.treatments = [
+      lastSession({
+        id: 'trt_today0000000000000000',
+        appointmentId: APPOINTMENT_ID,
+        isBilled: true,
+      }),
+    ];
+    world.invoices = [
+      invoiceRecord({
+        id: 'invc_visit0000000000000000',
+        seq: 7,
+        due,
+        items: invoiceRecord().items.map((line) => ({
+          ...line,
+          treatmentIds: ['trt_today0000000000000000'],
+        })),
+      }),
+    ];
+    return visitOf({ stage: 'checkout' });
+  }
+
+  it('sends a visit paid in full with an Rx to fill to the Pharmacy lane, once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(APPOINTMENT_NOW);
+    world.rxToFill = true;
+    await openFlow({ visit: billedAtCheckout(0) });
+    await waitFor(() =>
+      expect(moveFloorStage).toHaveBeenCalledWith(
+        expect.objectContaining({ appointmentId: APPOINTMENT_ID, stage: 'pharmacy' }),
+      ),
+    );
+    // The bill seen unpaid and paid again (a second trigger) moves nothing more.
+    world.invoices = world.invoices.map((invoice) => ({ ...invoice, due: 100 }));
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    world.invoices = world.invoices.map((invoice) => ({ ...invoice, due: 0 }));
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    expect(moveFloorStage).toHaveBeenCalledTimes(1);
+    expect(moveAppointment).not.toHaveBeenCalled();
+  });
+
+  it('completes a visit paid in full with nothing to fill — also when the page opens after the payment', async () => {
+    await openFlow({ visit: billedAtCheckout(0) });
+    await waitFor(() =>
+      expect(moveAppointment).toHaveBeenCalledWith(
+        expect.objectContaining({ appointmentId: APPOINTMENT_ID, route: 'complete' }),
+      ),
+    );
+    expect(fetchVisit).toHaveBeenCalledWith({
+      appointmentId: APPOINTMENT_ID,
+      contactId: TEST_CONTACT_ID,
+    });
+    expect(moveFloorStage).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(notifyMock.success).toHaveBeenCalledWith('Visit completed'),
+    );
+  });
+
+  it('keeps a part-paid visit at Checkout', async () => {
+    world.rxToFill = true;
+    await openFlow({ visit: billedAtCheckout(500) });
+    await waitFor(() => expect(step('collect')).toHaveTextContent('₹ •••• due'));
+    expect(fetchVisit).not.toHaveBeenCalled();
+    expect(moveFloorStage).not.toHaveBeenCalled();
+    expect(moveAppointment).not.toHaveBeenCalled();
+  });
+
+  it('moves nothing before Checkout, though the bill is paid', async () => {
+    const atDoctor = { ...billedAtCheckout(0), stage: 'with_doctor' as const };
+    await openFlow({ visit: atDoctor });
+    await waitFor(() => expect(step('invoice')).toHaveAttribute('data-state', 'done'));
+    expect(moveFloorStage).not.toHaveBeenCalled();
+    expect(moveAppointment).not.toHaveBeenCalled();
+  });
+
+  it('takes a 409 (moved at another desk first) as done and reads the visit again', async () => {
+    world.rxToFill = true;
+    let refuse: ((error: unknown) => void) | undefined;
+    vi.mocked(moveFloorStage).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+    );
+    await openFlow({ visit: billedAtCheckout(0) });
+    await waitFor(() => expect(moveFloorStage).toHaveBeenCalledTimes(1));
+    const reads = vi.mocked(fetchOpenVisit).mock.calls.length;
+    await act(async () =>
+      refuse?.(
+        new HttpError('Conflict', 409, '/app/appointments/stage', 'POST', {
+          error: { reason: 'transition_not_allowed' },
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(fetchOpenVisit).mock.calls.length).toBeGreaterThan(reads),
+    );
+    expect(notifyMock.error).not.toHaveBeenCalled();
+    expect(moveFloorStage).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries again on the next poll after a failed move, and moves once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(APPOINTMENT_NOW);
+    world.rxToFill = true;
+    vi.mocked(moveFloorStage).mockRejectedValueOnce(
+      new HttpError('Server error', 500, '/app/appointments/stage', 'POST', {}),
+    );
+    await openFlow({ visit: billedAtCheckout(0) });
+    // The first try fails (said once); a later answer of the reads is another try.
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalledTimes(1));
+
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    await waitFor(() => expect(moveFloorStage).toHaveBeenCalledTimes(2));
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    expect(moveFloorStage).toHaveBeenCalledTimes(2);
+    expect(notifyMock.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again on the next poll when the visit read did not say, then moves', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(APPOINTMENT_NOW);
+    world.rxToFill = undefined;
+    await openFlow({ visit: billedAtCheckout(0) });
+    await waitFor(() => expect(fetchVisit).toHaveBeenCalledTimes(1));
+    expect(moveFloorStage).not.toHaveBeenCalled();
+    world.rxToFill = true;
+
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    await waitFor(() => expect(moveFloorStage).toHaveBeenCalledTimes(1));
+  });
+
+  it('stops for the visit on a refusal (403) — no retry on later polls, said once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(APPOINTMENT_NOW);
+    world.rxToFill = true;
+    vi.mocked(moveFloorStage).mockRejectedValue(
+      new HttpError('Forbidden', 403, '/app/appointments/stage', 'POST', {}),
+    );
+    await openFlow({ visit: billedAtCheckout(0) });
+    await waitFor(() => expect(moveFloorStage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalledTimes(1));
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    expect(moveFloorStage).toHaveBeenCalledTimes(1);
+    expect(notifyMock.error).toHaveBeenCalledTimes(1);
+    vi.mocked(moveFloorStage).mockReset();
+    vi.mocked(moveFloorStage).mockResolvedValue(undefined);
+  });
+
+  it('holds the move while a drawer is open over the flow, and moves once it closes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(APPOINTMENT_NOW);
+    world.rxToFill = true;
+    const { user, router } = await openFlow({ visit: billedAtCheckout(500) });
+    await user.click(await screen.findByTestId('visit-flow-collect'));
+    await waitFor(() => expect(router.state.location.search).toHaveProperty('dialog'));
+    // Paid in full at another desk while the drawer is open here.
+    world.invoices = world.invoices.map((invoice) => ({ ...invoice, due: 0 }));
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    await waitFor(() => expect(step('collect')).toHaveTextContent('Nothing due'));
+    expect(moveFloorStage).not.toHaveBeenCalled();
+    expect(moveAppointment).not.toHaveBeenCalled();
+
+    await act(() =>
+      router.navigate({
+        to: router.state.location.pathname,
+        search: ({ dialog: _dialog, ...rest }: Record<string, unknown>) => rest,
+      }),
+    );
+    await waitFor(() => expect(moveFloorStage).toHaveBeenCalledTimes(1));
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    expect(moveFloorStage).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves the visit for the Front desk, who cannot read prescriptions (VC20)', async () => {
+    world.rxToFill = true;
+    await openFlow({
+      role: 'front_desk',
+      visit: billedAtCheckout(0),
+      viewable: PATIENT_FILE_SECTIONS.filter((section) => section !== 'prescriptions'),
+    });
+    await waitFor(() =>
+      expect(moveFloorStage).toHaveBeenCalledWith(
+        expect.objectContaining({ appointmentId: APPOINTMENT_ID, stage: 'pharmacy' }),
+      ),
+    );
+    expect(moveAppointment).not.toHaveBeenCalled();
+  });
+
+  it('moves nothing when the visit read does not say whether an Rx is to fill — never a guess', async () => {
+    world.rxToFill = undefined;
+    await openFlow({ visit: billedAtCheckout(0) });
+    await waitFor(() => expect(fetchVisit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(step('invoice')).toHaveAttribute('data-state', 'done'));
+    expect(moveFloorStage).not.toHaveBeenCalled();
+    expect(moveAppointment).not.toHaveBeenCalled();
+  });
+
+  it('decides from the visit as it is now — moved to Pharmacy at another desk, nothing more', async () => {
+    world.rxToFill = false;
+    const visit = billedAtCheckout(0);
+    vi.mocked(fetchVisit).mockResolvedValueOnce({
+      ...visit,
+      stage: 'pharmacy',
+      prescriptionToFill: true,
+    });
+    await openFlow({ visit });
+    await waitFor(() => expect(fetchVisit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(step('invoice')).toHaveAttribute('data-state', 'done'));
+    expect(moveFloorStage).not.toHaveBeenCalled();
+    expect(moveAppointment).not.toHaveBeenCalled();
+  });
+});
+
+describe('VisitFlow — on the visit it names (bug 187)', () => {
+  it('names the visit — its service and time', async () => {
+    await openFlow();
+    expect(screen.getByTestId('visit-flow')).toHaveTextContent(/Consultation · 10:30/);
   });
 });

@@ -864,6 +864,45 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
     expect(written()?.status).toBe('approved');
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('in the visit flow: "Save & sell" comes back to the same visit (bug 187)', async () => {
+    const user = userEvent.setup();
+    const { router } = renderPrescriptions(url(''), {
+      ui: (
+        <PrescriptionDrawer
+          prescription={null}
+          patient={patientRecord()}
+          history={[]}
+          catalog={undefined}
+          kits={[HAIR_FALL]}
+          defaultDoctorId={DOCTOR_NISHA.id}
+          access={{
+            writes: true,
+            approves: true,
+            deletes: false,
+            sells: true,
+            editsPatient: true,
+          }}
+          today="2026-10-03"
+          visit={{ appointmentId: 'appt_sana0000000000000000', fromToday: true }}
+          onClose={vi.fn()}
+        />
+      ),
+    });
+    const drawer = await screen.findByTestId('rx-drawer');
+    await user.click(
+      within(drawer).getByTestId(`rx-drawer-quick-fill-kit-${HAIR_FALL.id}`),
+    );
+    await user.click(within(drawer).getByTestId('rx-drawer-save-and-add'));
+    await waitFor(() =>
+      expect(shownLocation(router).pathname).toBe(
+        '/organization/acme/medical/sales/create',
+      ),
+    );
+    expect(shownLocation(router).search).toMatchObject({
+      from: `patients/${TEST_PATIENT_ID}/timeline?visit=open&appointment=appt_sana0000000000000000&from=today`,
+    });
+  });
 });
 
 describe('the prescription composer (feat-prescription-composer)', () => {

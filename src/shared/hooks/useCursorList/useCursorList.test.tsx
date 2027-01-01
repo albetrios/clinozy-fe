@@ -203,6 +203,47 @@ describe('useCursorList', () => {
     expect(seen).toEqual([true, false]);
   });
 
+  it('reads a fresh cached list again on opening only with refetchOnMount "always"', async () => {
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000 } },
+    });
+    const queryFn = vi
+      .fn<(after: string | undefined) => Promise<ListPage<Row>>>()
+      .mockResolvedValueOnce({ rows: [{ id: 'a' }], next: null, hasMore: false })
+      .mockResolvedValue({
+        rows: [{ id: 'b' }, { id: 'a' }],
+        next: null,
+        hasMore: false,
+      });
+    const first = renderHook(
+      () => useCursorList<Row>({ queryKey: ['list', 'opening'], queryFn }),
+      { wrapper },
+    );
+    await waitFor(() => expect(first.result.current.rows).toHaveLength(1));
+    first.unmount();
+
+    const plain = renderHook(
+      () => useCursorList<Row>({ queryKey: ['list', 'opening'], queryFn }),
+      { wrapper },
+    );
+    plain.unmount();
+    expect(queryFn).toHaveBeenCalledTimes(1);
+
+    const fresh = renderHook(
+      () =>
+        useCursorList<Row>({
+          queryKey: ['list', 'opening'],
+          queryFn,
+          refetchOnMount: 'always',
+        }),
+      { wrapper },
+    );
+    // The cached rows stay on screen while it reads.
+    expect(fresh.result.current.rows).toHaveLength(1);
+    await waitFor(() => expect(fresh.result.current.rows).toHaveLength(2));
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+
   it('polls a one-page list at the given interval, and not without one', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

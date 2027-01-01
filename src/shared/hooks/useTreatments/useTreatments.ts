@@ -75,17 +75,24 @@ export function useVisitTreatmentsToBill(
 /**
  * One patient's sessions, newest first, reversed ones included (`GET …/treatments`, every page);
  * idle without a patient or an organization, or while `enabled` is false — a reader without
- * `patient_treatment:read` passes it.
+ * `patient_treatment:read` passes it. A screen another room writes under (the visit flow, bug
+ * 159) asks again on each opening and on a poll; the sessions on screen stay while it reads.
  */
 export function usePatientTreatments(
   patientId: string,
   {
     enabled = true,
     notifyOnError = true,
+    refetchInterval,
+    refetchOnMount,
   }: {
     enabled?: boolean;
     /** Off where the screen shows the failure in place (the Treatments section's Retry). */
     notifyOnError?: boolean;
+    /** Read again this often, in ms, while the tab is visible (default: no polling). */
+    refetchInterval?: number;
+    /** `'always'`: read again on each opening, however fresh the cached copy (default: when stale). */
+    refetchOnMount?: boolean | 'always';
   } = {},
 ) {
   const organizationId = useOrganizationId();
@@ -94,6 +101,8 @@ export function usePatientTreatments(
     queryFn: () => listPatientTreatments(patientId),
     enabled: enabled && patientId !== '' && organizationId !== null,
     notifyOnError,
+    ...(refetchInterval !== undefined ? { refetchInterval } : {}),
+    ...(refetchOnMount !== undefined ? { refetchOnMount } : {}),
   });
 }
 

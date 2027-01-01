@@ -1112,6 +1112,7 @@
     "pause": "暂停",
     "complete": "✓ 完成就诊",
     "completed": "就诊已完成",
+    "sentToPharmacy": "已转到药房",
     "packageUsed": "已使用 1 次套餐",
     "followUp": "随访定于 {{date}}",
     "loading": "就诊信息",

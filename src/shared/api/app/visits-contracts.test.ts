@@ -6,6 +6,7 @@ import type { ClinicalNote } from './clinical-notes-contracts.ts';
 import {
   isSessionDue,
   stageAfter,
+  stageAfterPayment,
   stageAfterRecord,
   toVisitRecord,
   VISIT_STAGES,
@@ -111,6 +112,12 @@ describe('visitWire / toVisitRecord', () => {
       status: 'checked_in',
     });
     expect(() => visitWire.parse({ ...row, visit_stage: null })).toThrow();
+    // A list row says nothing of the visit's Rx: unknown, never "none" (VC20).
+    expect(visit).not.toHaveProperty('prescriptionToFill');
+    const one = (hasRx: boolean) =>
+      toVisitRecord(visitWire.parse({ ...row, has_prescription_to_fill: hasRx }));
+    expect(one(true).prescriptionToFill).toBe(true);
+    expect(one(false).prescriptionToFill).toBe(false);
   });
 });
 
@@ -208,5 +215,35 @@ describe('stageAfterRecord — the stage after a record (Q8)', () => {
     expect(
       stageAfterRecord('treatment', { visit: { stage: 'pharmacy' }, sessionDue: false }),
     ).toBeNull();
+  });
+});
+
+describe('stageAfterPayment — where a paid visit goes (bug 189; D102, VC10, VC11)', () => {
+  it('sends a visit paid in full with an Rx still to fill to the Pharmacy lane', () => {
+    expect(stageAfterPayment({ stage: 'checkout', billDue: 0, rxToFill: true })).toBe(
+      'pharmacy',
+    );
+  });
+
+  it('completes a visit paid in full with nothing to fill — an Rx dispensed already included', () => {
+    expect(stageAfterPayment({ stage: 'checkout', billDue: 0, rxToFill: false })).toBe(
+      'complete',
+    );
+  });
+
+  it('keeps a part-paid visit at Checkout, with or without an Rx', () => {
+    expect(
+      stageAfterPayment({ stage: 'checkout', billDue: 1500, rxToFill: true }),
+    ).toBeNull();
+    expect(
+      stageAfterPayment({ stage: 'checkout', billDue: 1500, rxToFill: false }),
+    ).toBeNull();
+  });
+
+  it('moves nothing that is not at Checkout — never backwards, never twice', () => {
+    for (const stage of ['waiting', 'with_doctor', 'treatment', 'pharmacy'] as const) {
+      expect(stageAfterPayment({ stage, billDue: 0, rxToFill: true })).toBeNull();
+      expect(stageAfterPayment({ stage, billDue: 0, rxToFill: false })).toBeNull();
+    }
   });
 });
