@@ -11,6 +11,7 @@ import {
   planFold,
   planPhoneFold,
   primaryColumnIndex,
+  primaryTrackRoom,
   rowActionsWidth,
   trackMinWidth,
 } from './data-table-fold.ts';
@@ -266,5 +267,27 @@ describe('rowActionsWidth (H:4119)', () => {
 
   it('is 0 without actions', () => {
     expect(rowActionsWidth({ inline: 0, separator: false, menu: false }, 32)).toBe(0);
+  });
+});
+
+describe('primaryTrackRoom', () => {
+  const columns: FoldColumn[] = [
+    { id: 'name', label: 'Name', track: 'minmax(200px,1fr)' },
+    { id: 'type', label: 'Type', track: 'minmax(120px,1fr)' },
+    { id: 'bill', label: 'Bill', track: '100px' },
+    { id: 'actions', label: '', track: '283px', kind: 'actions' },
+  ];
+
+  it('leaves the primary column the width less the fixed tracks and the gaps', () => {
+    // 540 − 78 reserved − 100 − 283 − 3 gaps of 12.
+    expect(
+      primaryTrackRoom(columns, ['name', 'type', 'bill', 'actions'], 'name', 540),
+    ).toBe(540 - 78 - 100 - 283 - 36);
+  });
+
+  it('goes below zero when the fixed tracks overrun a narrow card', () => {
+    expect(primaryTrackRoom(columns, ['name', 'actions'], 'name', 344)).toBe(
+      344 - 78 - 283 - 12,
+    );
   });
 });

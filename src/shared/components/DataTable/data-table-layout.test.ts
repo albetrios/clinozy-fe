@@ -25,7 +25,13 @@ const COLUMNS: FoldColumn[] = [
 
 const input = (overrides: Partial<TableLayoutInput> = {}): TableLayoutInput => ({
   columns: COLUMNS,
-  actions: { track: 0, renderTrack: 0, primaryLabelLength: 0 },
+  actions: {
+    track: 0,
+    renderTrack: 0,
+    primaryLabelLength: 0,
+    menuTrack: 0,
+    menuRenderTrack: 0,
+  },
   width: 0,
   isPhone: false,
   phoneLayout: 'fold',
@@ -66,7 +72,13 @@ describe('planTableLayout', () => {
     const roomy = planTableLayout(
       input({
         width: 1400,
-        actions: { track: 100, renderTrack: 100, primaryLabelLength: 11 },
+        actions: {
+          track: 100,
+          renderTrack: 100,
+          primaryLabelLength: 11,
+          menuTrack: 54,
+          menuRenderTrack: 54,
+        },
       }),
     );
     expect(roomy.showPrimaryLabel).toBe(true);
@@ -75,7 +87,13 @@ describe('planTableLayout', () => {
     const tight = planTableLayout(
       input({
         width: 560,
-        actions: { track: 100, renderTrack: 100, primaryLabelLength: 11 },
+        actions: {
+          track: 100,
+          renderTrack: 100,
+          primaryLabelLength: 11,
+          menuTrack: 54,
+          menuRenderTrack: 54,
+        },
       }),
     );
     expect(tight.showPrimaryLabel).toBe(false);
@@ -86,7 +104,13 @@ describe('planTableLayout', () => {
       planTableLayout(
         input({
           width: 1400,
-          actions: { track: 190, renderTrack: 190, primaryLabelLength: 12 },
+          actions: {
+            track: 190,
+            renderTrack: 190,
+            primaryLabelLength: 12,
+            menuTrack: 54,
+            menuRenderTrack: 54,
+          },
         }),
       ).showPrimaryLabel,
     ).toBe(false);
@@ -132,6 +156,8 @@ describe('summariseRowActions', () => {
       track: 3 * 32 + 2 * 6 + 13 + 24,
       renderTrack: 3 * 32 + 2 * 6 + 13 + 24,
       primaryLabelLength: 11,
+      menuTrack: 30 + 24,
+      menuRenderTrack: 30 + 24,
     });
   });
 
@@ -140,6 +166,8 @@ describe('summariseRowActions', () => {
       track: 0,
       renderTrack: 0,
       primaryLabelLength: 0,
+      menuTrack: 0,
+      menuRenderTrack: 0,
     });
   });
 
@@ -148,6 +176,9 @@ describe('summariseRowActions', () => {
     const summary = summariseRowActions(rows, () => [action('edit'), action('open')], 36);
     expect(summary.track).toBe(2 * 32 + 6 + 24);
     expect(summary.renderTrack).toBe(2 * 36 + 6 + 24);
+    // All in the menu: the 30px button, 36px on a tablet.
+    expect(summary.menuTrack).toBe(30 + 24);
+    expect(summary.menuRenderTrack).toBe(36 + 24);
   });
 });
 
@@ -168,7 +199,13 @@ describe('planTableLayout on a tablet (H:141)', () => {
         columns: PATIENTS,
         width,
         selection: true,
-        actions: { track: 183, renderTrack: 199, primaryLabelLength: 0 },
+        actions: {
+          track: 183,
+          renderTrack: 199,
+          primaryLabelLength: 0,
+          menuTrack: 0,
+          menuRenderTrack: 0,
+        },
       }),
     );
 
@@ -253,5 +290,58 @@ describe('foldItem and columnLabel', () => {
       dotClassName: 'bg-tone-blush-dot',
     });
     expect(foldItem(ravi, column('due')).value).toBe('');
+  });
+});
+
+describe('planTableLayout — a narrow card keeps its primary column readable (bug 136)', () => {
+  /** The patient file's Invoices (useInvoicesTable) and its six actions. */
+  const INVOICES: FoldColumn[] = [
+    { id: 'number', label: 'Invoice', track: '150px', kind: 'id' },
+    { id: 'items', label: 'Items', track: 'minmax(200px,1.5fr)', primary: true },
+    { id: 'bill', label: 'Bill', track: '100px', align: 'end' },
+    { id: 'paid', label: 'Paid / due', track: '130px', align: 'end' },
+    { id: 'status', label: 'Status', track: '110px' },
+    { id: 'date', label: 'Date', track: '90px' },
+  ];
+  // Six 32px buttons, the destructive separator; 36px on a tablet.
+  const SIX = {
+    track: 6 * 32 + 5 * 6 + 13 + 24,
+    renderTrack: 6 * 36 + 5 * 6 + 13 + 24,
+    primaryLabelLength: 0,
+    menuTrack: 30 + 24,
+    menuRenderTrack: 36 + 24,
+  };
+  const layout = (overrides: Partial<TableLayoutInput>) =>
+    planTableLayout(
+      input({ columns: INVOICES, selection: true, actions: SIX, ...overrides }),
+    );
+
+  it('moves every action into "More actions" when the buttons would starve the primary column', () => {
+    // The 344px card beside the chat on an upright tablet: inline, 0px were left.
+    const narrow = layout({ width: 344 });
+    expect(narrow.actionsInMenu).toBe(true);
+    expect(narrow.plan.kept).toEqual(['items', '__actions']);
+    expect(narrow.template).toBe(`${CHECKBOX_TRACK}px minmax(0,1fr) 60px`);
+  });
+
+  it('keeps the buttons inline where the primary column still has room', () => {
+    // 1024 and 1280 with the chat open: 167px and 159px — rows read fine.
+    expect(layout({ width: 540 }).actionsInMenu).toBe(false);
+    expect(
+      layout({
+        width: 508,
+        actions: { ...SIX, renderTrack: SIX.track, menuRenderTrack: 54 },
+      }).actionsInMenu,
+    ).toBe(false);
+    expect(layout({ width: 1200 }).actionsInMenu).toBe(false);
+  });
+
+  it('never collapses a phone row, a row that scrolls sideways or one already in the menu', () => {
+    expect(layout({ width: 344, isPhone: true }).actionsInMenu).toBe(false);
+    expect(layout({ width: 344, showAll: true }).actionsInMenu).toBe(false);
+    expect(layout({ width: 344, fold: false }).actionsInMenu).toBe(false);
+    expect(layout({ width: 0 }).actionsInMenu).toBe(false);
+    const menuOnly = { ...SIX, track: 54, renderTrack: 60 };
+    expect(layout({ width: 344, actions: menuOnly }).actionsInMenu).toBe(false);
   });
 });

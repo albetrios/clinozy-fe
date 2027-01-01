@@ -16,6 +16,11 @@ interface TableWindowOptions<TItem extends { id: string }> {
   /** The body's entries in order — rows, and group headers when the table groups. */
   items: readonly TItem[];
   scrollerRef: RefObject<HTMLDivElement | null>;
+  /**
+   * The mounted scroller (null until it mounts): the sentinel is observed
+   * inside it, so a list in a scrolling card loads on its own scroll.
+   */
+  scroller: HTMLDivElement | null;
   /** On the last 80px of the list: the next page loads as it scrolls in. */
   sentinelRef: RefObject<HTMLDivElement | null>;
   virtualizeAbove: number;
@@ -81,6 +86,7 @@ function measureEntries<TItem extends { id: string }>(
 export function useTableWindow<TItem extends { id: string }>({
   items,
   scrollerRef,
+  scroller,
   sentinelRef,
   virtualizeAbove,
   rowHeight,
@@ -141,7 +147,11 @@ export function useTableWindow<TItem extends { id: string }>({
   const offset = virtualizer.scrollOffset ?? 0;
   const firstVisible = virtualItems.find((virtual) => virtual.end > offset);
 
-  useLoadMoreSentinel(sentinelRef, { hasNextPage, isFetchingNextPage, fetchNextPage });
+  useLoadMoreSentinel(
+    sentinelRef,
+    { hasNextPage, isFetchingNextPage, fetchNextPage },
+    { root: scroller },
+  );
 
   return {
     virtualizing,

@@ -15,6 +15,7 @@ import {
   naturalRowWidth,
   planFold,
   planPhoneFold,
+  primaryTrackRoom,
   rowActionsWidth,
   rowTemplate,
   type TemplateMode,
@@ -74,6 +75,12 @@ const ACTIONS_COLUMN_ID = '__actions';
 export const CHECKBOX_TRACK = 24;
 /** The actions column may grow to this to label the primary action (H:4123). */
 const LABELLED_ACTIONS_MAX = 210;
+/**
+ * The least a fitted row leaves its primary column before the row actions
+ * move into the "More actions" menu: a name and a folded "Bill ₹11,835.40"
+ * still read whole.
+ */
+export const PRIMARY_READABLE_WIDTH = 120;
 
 /** A column's name: `meta.label`, else its string header, else its id. */
 export function columnLabel<TData extends RowData>(column: TableColumn<TData>): string {
@@ -141,6 +148,8 @@ export function foldItem<TData extends RowData>(
 
 /** The button size the fold engine plans the actions with (H:4119). */
 const PLANNED_BUTTON = 32;
+/** The "More actions" button alone in a row (H:4119). */
+const MENU_BUTTON = 30;
 
 /** What every row's actions need: one track wide enough for the widest row. */
 export interface RowActionsSummary {
@@ -153,6 +162,14 @@ export interface RowActionsSummary {
   renderTrack: number;
   /** Longest label among the rows' primary actions. */
   primaryLabelLength: number;
+  /**
+   * Actions track, as planned, when every action sits in the "More actions"
+   * menu — what a row too narrow for its inline buttons falls back to; 0 — no
+   * actions.
+   */
+  menuTrack: number;
+  /** {@link menuTrack} as rendered (the tablet's 36px menu button). */
+  menuRenderTrack: number;
 }
 
 /** Sizes the actions column over every row (H:4119) for buttons of `buttonSize`. */
@@ -161,8 +178,15 @@ export function summariseRowActions<TData extends RowData>(
   rowActions: ((row: TableRow<TData>) => readonly DataTableRowAction[]) | undefined,
   buttonSize: number,
 ): RowActionsSummary {
-  const summary: RowActionsSummary = { track: 0, renderTrack: 0, primaryLabelLength: 0 };
+  const summary: RowActionsSummary = {
+    track: 0,
+    renderTrack: 0,
+    primaryLabelLength: 0,
+    menuTrack: 0,
+    menuRenderTrack: 0,
+  };
   if (!rowActions) return summary;
+  const menuOnly = { inline: 0, separator: false, menu: true };
   for (const row of rows) {
     const actions = rowActions(row);
     const inline = actions.filter((action) => !action.menu);
@@ -177,6 +201,15 @@ export function summariseRowActions<TData extends RowData>(
       summary.renderTrack,
       rowActionsWidth(layout, Math.max(buttonSize, PLANNED_BUTTON)),
     );
+    if (actions.length > 0) {
+      summary.menuTrack = rowActionsWidth(menuOnly, PLANNED_BUTTON);
+      // The menu button is 30px on the desktop; the tablet draws it at its
+      // button size, 36px (H:141).
+      summary.menuRenderTrack =
+        buttonSize > PLANNED_BUTTON
+          ? summary.menuTrack + buttonSize - MENU_BUTTON
+          : summary.menuTrack;
+    }
     const primary = inline.find((action) => action.primary);
     if (primary) {
       summary.primaryLabelLength = Math.max(
@@ -217,6 +250,12 @@ export interface TableLayout {
   showPrimaryLabel: boolean;
   /** The footer offers "Show all" ↔ "Fit to width". */
   hasFoldControl: boolean;
+  /**
+   * Every row action moves into the "More actions" menu: the inline buttons
+   * would leave the primary column — which carries the folded values — less
+   * than {@link PRIMARY_READABLE_WIDTH}.
+   */
+  actionsInMenu: boolean;
 }
 
 function withActionsColumn(columns: readonly FoldColumn[], track: number): FoldColumn[] {
@@ -264,8 +303,54 @@ function templateMode(plan: FoldPlan, input: TableLayoutInput): TemplateMode {
   return growth > 0 && plan.spare > 0 && plan.spare < growth ? 'relaxed' : 'natural';
 }
 
+/**
+ * Whether a fitted row's inline action buttons leave its primary column — the
+ * one that carries every folded value — less than {@link PRIMARY_READABLE_WIDTH}
+ * (a 344px card beside the chat on an upright tablet left it 0px), so the
+ * actions move into the "More actions" menu. Rows that scroll sideways, phone
+ * rows (their actions get their own line) and rows with nothing to move keep
+ * their buttons.
+ */
+function starvesPrimary(input: TableLayoutInput, inline: TableLayout): boolean {
+  const { actions } = input;
+  const fitted = !input.isPhone && input.fold && !input.showAll && input.width > 0;
+  if (
+    !fitted ||
+    actions.menuTrack <= 0 ||
+    actions.menuRenderTrack >= actions.renderTrack
+  ) {
+    return false;
+  }
+  const rendered = withActionsColumn(input.columns, actions.renderTrack);
+  const room = primaryTrackRoom(
+    rendered,
+    inline.plan.kept,
+    inline.plan.primaryId,
+    input.width,
+  );
+  return room < PRIMARY_READABLE_WIDTH;
+}
+
 /** Plans one render: fold plan, template, min-width and the labelled primary action. */
 export function planTableLayout(input: TableLayoutInput): TableLayout {
+  const inline = planInlineLayout(input);
+  if (!starvesPrimary(input, inline)) return inline;
+  const { actions } = input;
+  const collapsed = planInlineLayout({
+    ...input,
+    actions: {
+      track: actions.menuTrack,
+      renderTrack: actions.menuRenderTrack,
+      primaryLabelLength: 0,
+      menuTrack: actions.menuTrack,
+      menuRenderTrack: actions.menuRenderTrack,
+    },
+  });
+  return { ...collapsed, actionsInMenu: true };
+}
+
+/** {@link planTableLayout} with the row actions as the rows give them. */
+function planInlineLayout(input: TableLayoutInput): TableLayout {
   const { actions } = input;
   let plan = planFor(withActionsColumn(input.columns, actions.track), input);
   const extra = primaryLabelExtra(input, plan);
@@ -293,5 +378,6 @@ export function planTableLayout(input: TableLayoutInput): TableLayout {
     showPrimaryLabel: input.isPhone || extra > 0,
     hasFoldControl:
       !input.isPhone && input.fold && (plan.folded.length > 0 || input.showAll),
+    actionsInMenu: false,
   };
 }

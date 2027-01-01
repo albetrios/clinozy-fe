@@ -192,6 +192,29 @@ export function naturalRowWidth(
 }
 
 /**
+ * The width a folded row leaves its primary column (H:4114): the available
+ * width less every other kept column's fixed (`Npx`) track and the gaps.
+ * Flexible tracks shrink to 0 in a folded row, so they are not counted. Below
+ * zero when the fixed tracks alone overrun the row — a wide actions track in a
+ * narrow card starves the column that carries every folded value.
+ */
+export function primaryTrackRoom(
+  columns: readonly FoldColumn[],
+  kept: readonly string[],
+  primaryId: string | null,
+  containerWidth: number,
+): number {
+  const byId = new Map(columns.map((column) => [column.id, column]));
+  const fixed = kept.reduce((sum, id) => {
+    if (id === primaryId) return sum;
+    const match = /^(\d+)px$/.exec(byId.get(id)?.track.trim() ?? '');
+    return match ? sum + Number(match[1]) : sum;
+  }, 0);
+  const gaps = FOLD_COLUMN_GAP * Math.max(0, kept.length - 1);
+  return containerWidth - FOLD_RESERVED_WIDTH - fixed - gaps;
+}
+
+/**
  * Plans a tablet or desktop row for a measured scroller width (H:4099–4114).
  * The available width is `containerWidth − 78`; when the columns' minimums do
  * not fit, candidates drop in ascending rank — ties rightmost first — until

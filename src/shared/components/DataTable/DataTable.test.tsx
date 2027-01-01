@@ -727,6 +727,38 @@ describe('DataTable — rows', () => {
     expect(screen.getByTestId('patients-table-row')).toHaveClass('border-s-transparent');
   });
 
+  it('moves the actions into "More actions" in a card too narrow for them (bug 136)', async () => {
+    viewport.tier = 'tablet';
+    scrollerWidth = 344;
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(<Room data={[patient(1)]} fold rowActions={() => patientActions(onAction)} />);
+    expect(screen.queryByTestId('patients-row-action-edit')).not.toBeInTheDocument();
+    // The primary column keeps a readable track, not 0px beside a fixed one.
+    expect(screen.getByRole('table').style.getPropertyValue('--dt-cols')).toMatch(
+      /^minmax\(0,1fr\) 60px$/,
+    );
+    await user.click(screen.getByTestId('patients-row-more'));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'New invoice',
+      'Collect ₹2,000',
+      'Edit',
+      'Delete',
+    ]);
+    await user.click(screen.getByTestId('patients-row-action-edit'));
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws the buttons’ 3px focus ring, inset, on a keyboard-focused row (bug 122)', () => {
+    render(<Room data={[patient(1)]} onRowClick={vi.fn()} />);
+    const row = screen.getByTestId('patients-table-row');
+    expect(row).toHaveClass(
+      'focus-visible:inset-ring-[3px]',
+      'focus-visible:inset-ring-ring/50',
+    );
+  });
+
   it('keeps the actions sticky at the inline end, destructive last after a separator', () => {
     render(<Room data={[patient(1)]} rowActions={() => patientActions()} />);
     const edit = screen.getByTestId('patients-row-action-edit');
