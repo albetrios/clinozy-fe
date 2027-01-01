@@ -3,6 +3,7 @@
   "name": "Nome:",
   "contact": "Em caso de dúvidas, fale conosco pelo {{phone}}",
   "gstin": "GSTIN {{gstin}}",
+  "runningLine": "{{name}} · {{number}} · {{date}} (continuação)",
   "thanks": {
     "skin": "Obrigado por escolher {{clinic}} para os cuidados com a sua pele",
     "hair": "Obrigado por escolher {{clinic}} para os cuidados com o seu cabelo",
@@ -25,7 +26,9 @@
     "statuses": {
       "paid": "Paga",
       "partial": "Paga em parte",
-      "unpaid": "Em aberto"
+      "unpaid": "Em aberto",
+      "refunded": "Reembolsada",
+      "partRefunded": "Reembolsada em parte"
     },
     "items": "Itens",
     "medicineItems": "Medicamentos",
@@ -45,6 +48,14 @@
     "totalAmount": "Valor total:",
     "billAmount": "Valor da fatura:",
     "balanceDue": "Saldo devedor:",
+    "received": "Recebido:",
+    "refundedAmount": "Reembolsado:",
+    "creditNotes_one": "Nota de crédito:",
+    "creditNotes_many": "Notas de crédito:",
+    "creditNotes_other": "Notas de crédito:",
+    "storeCreditNotes_one": "Nota de crédito (crédito em loja):",
+    "storeCreditNotes_many": "Notas de crédito (crédito em loja):",
+    "storeCreditNotes_other": "Notas de crédito (crédito em loja):",
     "taxableAmount": "Valor tributável:",
     "gstTotal": "GST:"
   },
@@ -79,7 +90,6 @@
     "noAdvice": "Nenhuma orientação adicional",
     "followUp": "Retorno",
     "followUpDate": "Data de retorno:",
-    "notScheduled": "Não agendado",
     "signature": "Assinatura do médico",
     "signHere": "Assinatura do médico aqui",
     "meal": {
@@ -127,6 +137,7 @@
     "rate": "Preço",
     "paid": "Pago:",
     "credited": "Créditos do fornecedor:",
-    "issuedBy": "Pedido de compra de {{clinic}}"
+    "issuedBy": "Pedido de compra de {{clinic}}",
+    "notArrived": "Não chegou"
   }
 }

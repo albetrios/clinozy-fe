@@ -690,7 +690,9 @@
   "invoiceStatuses": {
     "paid": "Payée",
     "partial": "Payée en partie",
-    "unpaid": "À régler"
+    "unpaid": "À régler",
+    "refunded": "Remboursée",
+    "partRefunded": "Remboursée en partie"
   },
   "taskOutcomes": {
     "log_check_in": "Saisir un suivi",
@@ -1445,7 +1447,8 @@
       "mode": "Mode",
       "amount": "Montant",
       "addMode": "Ajouter un autre mode",
-      "paidTotal": "Payé {{paid}} · dû {{due}}"
+      "paidTotal": "Payé {{paid}} · dû {{due}}",
+      "paidRefundedTotal": "Payé {{paid}} · remboursé {{refunded}} · dû {{due}}"
     },
     "totals": {
       "label": "Totaux",
@@ -1526,6 +1529,7 @@
       "dayClosed": "Cette journée est clôturée · aucun paiement ne peut y être ajouté",
       "settled": "Cette facture est soldée · un de ses paiements tombe sur une journée clôturée",
       "belowPaid": "La facture ne peut pas descendre sous le montant déjà payé",
+      "belowReceived": "De l’argent a été remboursé sur cette facture · elle ne peut pas descendre sous les {{amount}} encaissés, remboursements compris",
       "offeringInUse": "Une séance de ce forfait est déjà utilisée · gardez sa ligne",
       "treatmentBilled": "Un soin de cette facture a été facturé entre-temps · retirez-le et enregistrez à nouveau",
       "saleBillChanged": "Le stock a changé entre-temps · vérifiez la nouvelle facture, puis enregistrez à nouveau",

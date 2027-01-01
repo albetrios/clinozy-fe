@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OrganizationPermission } from '@/core/rbac/policies.ts';
 import type { PrescriptionItem } from '@/shared/api/app/app-schema.ts';
+import { fetchMedicine } from '@/shared/api/app/medicines-api.ts';
 import type * as PrescriptionsApiModule from '@/shared/api/app/prescriptions-api.ts';
 import {
   approvePrescription,
@@ -29,19 +30,32 @@ import { useUIStore } from '@/shared/store/useUIStore/index.ts';
 import { previewPreset } from '@/tests/utils/app-preset-codes.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 
+import { askRemovedRxMedicines } from './rx-removed-medicines.ts';
 import {
   useCreatePrescription,
   useDeletePrescription,
+  useFindRemovedRxMedicines,
   useLoadRxSheetClinic,
+  useLoadRxStore,
   usePatientPrescriptions,
   usePrescriptionAccess,
   usePrescriptionKits,
   useRestorePrescription,
   useRxCatalog,
   useRxSheetClinic,
+  useRxStoreIsWhole,
   useUpdatePrescription,
 } from './usePrescriptions.ts';
 
+vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchMedicine: vi.fn(),
+}));
+const storeRead = vi.hoisted(() => ({ cutShort: false }));
+vi.mock('@/shared/api/fetch-all-pages.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isListCutShort: () => storeRead.cutShort,
+}));
 vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof PrescriptionsApiModule>()),
   listPatientPrescriptions: vi.fn(),
@@ -226,6 +240,74 @@ describe('reads', () => {
       ]),
     );
     expect(result.current.data?.medicines[0]?.last).toEqual(line('Flubolt 400'));
+  });
+
+  it('says when the store’s read stopped at the page cap (bug 97)', async () => {
+    holding('medicine:read');
+    storeRead.cutShort = true;
+    const { result } = renderHook(
+      () => ({ catalog: useRxCatalog(PATIENT_ID), isWhole: useRxStoreIsWhole() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(listRxMedicines).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.isWhole).toBe(false));
+    const load = renderHook(() => useLoadRxStore(), { wrapper });
+    await expect(load.result.current()).resolves.toMatchObject({ isWhole: false });
+    storeRead.cutShort = false;
+  });
+
+  it('counts a medicine gone only on the server’s 404 for it (bug 97)', async () => {
+    holding('medicine:read');
+    vi.mocked(fetchMedicine).mockReset();
+    vi.mocked(fetchMedicine).mockImplementation(async (id) => {
+      if (id === 'med_live') return {} as Awaited<ReturnType<typeof fetchMedicine>>;
+      if (id === 'med_gone')
+        throw new HttpError('Not found', 404, '/app/medicines/med_gone', 'GET');
+      throw new TypeError('Failed to fetch');
+    });
+    const { result } = renderHook(() => useFindRemovedRxMedicines(), { wrapper });
+    const gone = await result.current(['med_live', 'med_gone', 'med_offline']);
+    expect([...gone]).toEqual(['med_gone']);
+
+    act(() => holding());
+    const unread = renderHook(() => useFindRemovedRxMedicines(), { wrapper });
+    vi.mocked(fetchMedicine).mockClear();
+    expect((await unread.result.current(['med_gone'])).size).toBe(0);
+    expect(fetchMedicine).not.toHaveBeenCalled();
+  });
+
+  it('asks the server only about the lines’ medicines a whole store read lacks (bug 97, review D)', async () => {
+    const findRemoved = vi.fn(async (ids: readonly string[]) => new Set(ids.slice(0, 1)));
+    const lines = [
+      { medicineId: 'med_listed' },
+      { medicineId: 'med_gone' },
+      { medicineId: null },
+      { medicineId: 'med_gone' },
+      { medicineId: 'med_asked' },
+    ];
+    const storeIds = new Set(['med_listed']);
+    const question = askRemovedRxMedicines({
+      lines,
+      storeIds,
+      skip: new Set(['med_asked']),
+      findRemoved,
+    });
+    expect(question.asked).toEqual(['med_gone']);
+    expect([...(await question.removed)]).toEqual(['med_gone']);
+    expect(findRemoved).toHaveBeenCalledWith(['med_gone']);
+
+    findRemoved.mockClear();
+    // No store read to go by, or nothing it lacks: nothing is asked
+    const unread = askRemovedRxMedicines({ lines, storeIds: null, findRemoved });
+    expect(unread.asked).toEqual([]);
+    expect((await unread.removed).size).toBe(0);
+    const listed = askRemovedRxMedicines({
+      lines: [{ medicineId: 'med_listed' }],
+      storeIds,
+      findRemoved,
+    });
+    expect(listed.asked).toEqual([]);
+    expect(findRemoved).not.toHaveBeenCalled();
   });
 
   it('reads the sheet’s clinic for any member, and loads it for a print', async () => {

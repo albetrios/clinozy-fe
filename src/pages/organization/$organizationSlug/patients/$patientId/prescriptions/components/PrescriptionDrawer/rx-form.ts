@@ -59,6 +59,11 @@ export interface RxFormValues {
   advice: string;
   labReport: string;
   procedureToday: string;
+  /**
+   * The follow-up visit's day, clinic-local `YYYY-MM-DD`; null for none (bug 190). A new one is
+   * filled from the patient's next booked visit or file (`useRxFollowUpPrefill`); an edit keeps its own.
+   */
+  followUpDate: string | null;
 }
 
 /** A typed value's prefix (`text:Neck area`). */
@@ -237,6 +242,35 @@ export function rxLineSource(
     medicines.find((medicine) => medicine.medicineId === line.medicineId)?.stock ?? null;
   if (stock === null) return { source: 'store', stock };
   return { source: stock > 0 ? 'stocked' : 'empty', stock };
+}
+
+/**
+ * The store's medicine ids, once the store has been read whole — null while it is read, when it
+ * could not be read, for a member who may not read it, or when the read stopped short of the
+ * store's end (`isWhole` false, `isListCutShort`): then no line is suspected of a removed
+ * medicine (bug 97).
+ */
+export function rxStoreIdsOf(
+  medicines: readonly Pick<RxCatalogMedicine, 'medicineId'>[] | undefined,
+  { isRead, isWhole }: { isRead: boolean; isWhole: boolean },
+): ReadonlySet<string> | null {
+  if (!(medicines && isRead && isWhole)) return null;
+  return new Set(medicines.flatMap((medicine) => medicine.medicineId ?? []));
+}
+
+/**
+ * Lines whose store medicine the server said is gone, made outside (bug 97): the written name,
+ * dose and remarks stay, the store's id goes — a line copied or opened from before the store
+ * removed it (Repeat last Rx, a kit, Continue, Add from earlier, a draft, Copy prescription). Any
+ * other line stays as it is. The same array when nothing changes.
+ */
+export function withRemovedMedicinesOutside<
+  T extends { medicineId?: string | null | undefined },
+>(lines: readonly T[], removedIds: ReadonlySet<string>): readonly T[] {
+  const isRemoved = (line: T) =>
+    typeof line.medicineId === 'string' && removedIds.has(line.medicineId);
+  if (!lines.some(isRemoved)) return lines;
+  return lines.map((line) => (isRemoved(line) ? { ...line, medicineId: null } : line));
 }
 
 /** The store's medicine an outside line's name is, when the store carries it (D4). */
@@ -419,7 +453,7 @@ export function firstRxStep(doctorId: string | null): 'medicines' | 'prescriptio
   return doctorId ? 'medicines' : 'prescription';
 }
 
-/** A new prescription's form: today, the doctor, one blank line, no notes. */
+/** A new prescription's form: today, the doctor, one blank line, no notes, no follow-up yet. */
 export function newRxForm(date: string, doctorId: string | null): RxFormValues {
   return {
     date,
@@ -428,7 +462,18 @@ export function newRxForm(date: string, doctorId: string | null): RxFormValues {
     advice: '',
     labReport: '',
     procedureToday: '',
+    followUpDate: null,
   };
+}
+
+/**
+ * A follow-up date before the prescription's own day (bug 190): the visit it names would already
+ * be past. The same day is allowed, as the server allows it. None is never too early.
+ */
+export function rxFollowUpTooEarly(
+  values: Pick<RxFormValues, 'date' | 'followUpDate'>,
+): boolean {
+  return Boolean(values.followUpDate) && (values.followUpDate ?? '') < values.date;
 }
 
 /** A saved prescription as the edit drawer opens it. */
@@ -442,10 +487,11 @@ export function rxFormOf(prescription: PrescriptionRecord): RxFormValues {
     advice: prescription.advice ?? '',
     labReport: prescription.labReport ?? '',
     procedureToday: prescription.procedureToday ?? '',
+    followUpDate: prescription.followUpDate,
   };
 }
 
-/** The write a save sends: the named lines and the notes, blanks as null. */
+/** The write a save sends: the named lines, the notes and the follow-up date, blanks as null. */
 export function rxFieldsOf(values: RxFormValues): PrescriptionFields {
   return {
     doctorId: values.doctorId ?? '',
@@ -454,6 +500,7 @@ export function rxFieldsOf(values: RxFormValues): PrescriptionFields {
     advice: textOrNull(values.advice),
     labReport: textOrNull(values.labReport),
     procedureToday: textOrNull(values.procedureToday),
+    followUpDate: values.followUpDate || null,
   };
 }
 

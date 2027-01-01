@@ -680,7 +680,9 @@
   "invoiceStatuses": {
     "paid": "支払い済み",
     "partial": "一部支払い",
-    "unpaid": "未払い"
+    "unpaid": "未払い",
+    "refunded": "返金済み",
+    "partRefunded": "一部返金済み"
   },
   "taskOutcomes": {
     "log_check_in": "経過を記録",
@@ -1407,7 +1409,8 @@
       "mode": "方法",
       "amount": "金額",
       "addMode": "別の方法を追加",
-      "paidTotal": "支払済み {{paid}} · 未払い {{due}}"
+      "paidTotal": "支払済み {{paid}} · 未払い {{due}}",
+      "paidRefundedTotal": "支払済み {{paid}} · 返金 {{refunded}} · 未払い {{due}}"
     },
     "totals": {
       "label": "合計",
@@ -1482,6 +1485,7 @@
       "dayClosed": "その日は締め済みです · 支払いを追加できません",
       "settled": "この請求書は確定済みです · 支払いの一つが締め済みの日にあります",
       "belowPaid": "請求額を支払済みの金額より下げることはできません",
+      "belowReceived": "この請求書には返金があります · 返金を含め、受け取った {{amount}} を下回ることはできません",
       "offeringInUse": "このパッケージのセッションは使用済みです · 行を残してください",
       "treatmentBilled": "この請求書の施術が別の請求書で請求済みです · 削除して保存し直してください",
       "saleBillChanged": "在庫がその間に変わりました · 新しい請求額を確認して保存し直してください",

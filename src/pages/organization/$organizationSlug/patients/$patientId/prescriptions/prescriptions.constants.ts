@@ -41,6 +41,8 @@ export const RX_KEYS = {
     notes: 'rx.steps.notes',
   },
   date: 'rx.date',
+  /** Step 1's follow-up visit day (bug 190) — the printed sheet's Follow-up Date. */
+  followUpDate: 'rx.followUpDate',
   doctor: 'rx.doctor',
   doctorPlaceholder: 'rx.doctorPlaceholder',
   quick: {
@@ -187,6 +189,8 @@ export const RX_KEYS = {
     savedNumber: 'rx.save.savedNumber',
     /** "Prescription #500 approved". */
     approvedNumber: 'rx.save.approvedNumber',
+    /** "The follow-up can’t be before the prescription date" (bug 190). */
+    followUpBeforeDate: 'rx.save.followUpBeforeDate',
   },
   delete: { title: 'rx.delete.title', deleted: 'rx.delete.deleted' },
   /** "Prescription #500" — the shared print preview's title. */

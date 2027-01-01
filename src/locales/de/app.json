@@ -685,7 +685,9 @@
   "invoiceStatuses": {
     "paid": "Bezahlt",
     "partial": "Teilweise bezahlt",
-    "unpaid": "Offen"
+    "unpaid": "Offen",
+    "refunded": "Erstattet",
+    "partRefunded": "Teilweise erstattet"
   },
   "taskOutcomes": {
     "log_check_in": "Check-in erfassen",
@@ -1426,7 +1428,8 @@
       "mode": "Zahlart",
       "amount": "Betrag",
       "addMode": "Weitere Zahlart hinzufügen",
-      "paidTotal": "Bezahlt {{paid}} · offen {{due}}"
+      "paidTotal": "Bezahlt {{paid}} · offen {{due}}",
+      "paidRefundedTotal": "Bezahlt {{paid}} · erstattet {{refunded}} · offen {{due}}"
     },
     "totals": {
       "label": "Summen",
@@ -1504,6 +1507,7 @@
       "dayClosed": "Dieser Tag ist abgeschlossen · keine Zahlung mehr möglich",
       "settled": "Diese Rechnung ist abgerechnet · eine Zahlung liegt auf einem abgeschlossenen Tag",
       "belowPaid": "Die Rechnung darf nicht unter den bereits bezahlten Betrag fallen",
+      "belowReceived": "Auf diese Rechnung wurde Geld erstattet · sie darf nicht unter die eingegangenen {{amount}} fallen, Erstattungen eingeschlossen",
       "offeringInUse": "Eine Sitzung dieses Pakets ist bereits genutzt · Zeile beibehalten",
       "treatmentBilled": "Eine Behandlung wurde inzwischen abgerechnet · entfernen und erneut speichern",
       "saleBillChanged": "Der Bestand hat sich inzwischen geändert · neue Rechnung prüfen und erneut speichern",

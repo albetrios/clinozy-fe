@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +8,8 @@ import {
   organizationTreatmentCreate,
 } from '@/lib/routes/patient-file-builders.ts';
 import { appToday, localDateOf } from '@/shared/api/app/app-time.ts';
+import { patientFileQueryKeys } from '@/shared/api/app/patient-file-api.ts';
+import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import {
   type PatientPackageRow,
   purchaseToSpend,
@@ -40,6 +43,7 @@ import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { useOpenInvoices } from '@/shared/hooks/usePayments/index.ts';
 import {
   useCreatePrescription,
+  useLoadRxFollowUp,
   usePatientPrescriptions,
   usePrescriptionAccess,
   usePrescriptionKits,
@@ -56,6 +60,7 @@ import {
   useVisitChecks,
 } from '@/shared/hooks/useVisits/index.ts';
 import { notify } from '@/shared/notify/index.ts';
+import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { useDefaultStaff } from '../../../shared/components/PatientStaffPicker/index.ts';
 import { useRxAllergyCheck } from '../../../shared/hooks/useRxAllergyCheck/index.ts';
@@ -421,7 +426,10 @@ function useRecordActions({
   const navigate = useAppNavigate();
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId, file } = usePatientFileContext();
+  const queryClient = useQueryClient();
+  const organizationId = useOrganizationId();
   const createRx = useCreatePrescription();
+  const loadFollowUp = useLoadRxFollowUp();
   const createNext = useCreateNextTreatment();
   const once = useOncePerTap();
   const checkAllergies = useRxAllergyCheck();
@@ -469,19 +477,32 @@ function useRecordActions({
       search: { ...inFlow, kit: kit.id },
     });
   };
-  const saveKit = (doctorId: string, kit: PrescriptionKit) =>
-    createRx.mutateAsync(
+  /**
+   * The kit's Rx, with the follow-up New prescription and Copy would give it (bug 190): the first
+   * visit booked after today, the bookings asked of the server now, else the file's follow-up date
+   * (a read that fails or is still out after `RX_FOLLOW_UP_WAIT_MS` falls back to it). The file is
+   * the one the allergy check has just read from the server, else the one on screen.
+   */
+  const saveKit = async (doctorId: string, kit: PrescriptionKit) => {
+    const today = appToday();
+    const now =
+      queryClient.getQueryData<PatientFile>(
+        patientFileQueryKeys.detail(organizationId, patientId),
+      ) ?? file;
+    const followUpDate = await loadFollowUp({ after: today, file: now });
+    return createRx.mutateAsync(
       {
         patientId,
         appointmentId,
         approve: can.rx.approves,
         fields: {
           doctorId,
-          date: appToday(),
+          date: today,
           items: rxRepeatedItems(kit.items),
           advice: null,
           labReport: null,
           procedureToday: null,
+          followUpDate,
         },
       },
       {
@@ -491,6 +512,7 @@ function useRecordActions({
         },
       },
     );
+  };
   const prescribe = (doctorId: string, kit: PrescriptionKit) =>
     once('prescription', async () => {
       const check = await checkAllergies(kit.items);

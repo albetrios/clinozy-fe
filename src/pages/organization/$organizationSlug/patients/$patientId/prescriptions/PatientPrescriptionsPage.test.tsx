@@ -3,11 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { addCivilDays, appToday } from '@/shared/api/app/app-time.ts';
+import { fetchPersonAppointments } from '@/shared/api/app/appointments-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
+import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { lri } from '@/tests/utils/bidi-marks.ts';
-import { TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
+import { TEST_CONTACT_ID, TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
 import { shownLocation } from '@/tests/utils/shown-location.ts';
 
 import {
@@ -54,6 +57,12 @@ vi.mock('@/shared/api/app/patient-file-api.ts', async (importOriginal) => {
     fetchPatientFile: vi.fn(async () => file()),
   };
 });
+/** The person's bookings the server holds — a copy's follow-up is read from them (bug 190). */
+const bookings = vi.hoisted(() => ({ rows: [] as unknown[] }));
+vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchPersonAppointments: vi.fn(async () => bookings.rows),
+}));
 vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import('./__tests__/integration/prescription-doubles.ts')).rxServerApi,
@@ -100,6 +109,8 @@ beforeEach(() => {
   for (const fn of Object.values(notifyMock)) fn.mockReset();
   printMock.mockClear();
   for (const fn of Object.values(rxServerApi)) fn.mockClear();
+  bookings.rows = [];
+  vi.mocked(fetchPersonAppointments).mockClear();
   resetRxWorld({ prescriptions: [prescriptionRecord(), APPROVED] });
 });
 afterEach(() => resetPrescriptionsMember());
@@ -164,11 +175,18 @@ describe('PatientPrescriptionsPage', () => {
     await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
     expect(rxServerApi.fetchRxSheetClinic).toHaveBeenCalled();
 
+    // The copy's follow-up: the visit booked after today, read now (bug 190).
+    const nextVisit = addCivilDays(appToday(), 10);
+    bookings.rows = [appointmentRow({ date: nextVisit, contactId: TEST_CONTACT_ID })];
     const [copy] = screen.getAllByTestId(action('copy'));
     if (!copy) throw new Error('no copy');
     await user.click(copy);
     await waitFor(() =>
       expect(notifyMock.success).toHaveBeenCalledWith('Prescription copied'),
+    );
+    expect(fetchPersonAppointments).toHaveBeenCalledWith(TEST_CONTACT_ID);
+    expect(rxServerApi.createPrescription.mock.lastCall?.[0].fields.followUpDate).toBe(
+      nextVisit,
     );
     expect(await rows()).toHaveLength(3);
     expect(rxServerApi.approvePrescription).not.toHaveBeenCalled();

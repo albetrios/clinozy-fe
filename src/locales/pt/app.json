@@ -690,7 +690,9 @@
   "invoiceStatuses": {
     "paid": "Paga",
     "partial": "Paga em parte",
-    "unpaid": "Em aberto"
+    "unpaid": "Em aberto",
+    "refunded": "Reembolsada",
+    "partRefunded": "Reembolsada em parte"
   },
   "taskOutcomes": {
     "log_check_in": "Registrar acompanhamento",
@@ -1445,7 +1447,8 @@
       "mode": "Forma",
       "amount": "Valor",
       "addMode": "Adicionar outra forma",
-      "paidTotal": "Pago {{paid}} · em aberto {{due}}"
+      "paidTotal": "Pago {{paid}} · em aberto {{due}}",
+      "paidRefundedTotal": "Pago {{paid}} · reembolsado {{refunded}} · em aberto {{due}}"
     },
     "totals": {
       "label": "Totais",
@@ -1526,6 +1529,7 @@
       "dayClosed": "Esse dia está fechado · não é possível adicionar pagamentos",
       "settled": "Esta fatura está liquidada · um pagamento dela cai num dia fechado",
       "belowPaid": "A conta não pode ficar abaixo do que já foi pago",
+      "belowReceived": "Foi reembolsado dinheiro nesta conta · ela não pode ficar abaixo dos {{amount}} recebidos, reembolsos incluídos",
       "offeringInUse": "Uma sessão deste pacote já foi usada · mantenha a linha",
       "treatmentBilled": "Um tratamento desta fatura foi faturado nesse meio-tempo · remova-o e salve de novo",
       "saleBillChanged": "O estoque mudou nesse meio-tempo · confira a nova conta e salve de novo",

@@ -68,11 +68,13 @@ describe('useRxSave — the Prescription drawer’s write', () => {
     values,
     approves = false,
     appointmentId,
+    awaitFollowUp,
   }: {
     prescription?: PrescriptionRecord | null;
     values: RxFormValues;
     approves?: boolean;
     appointmentId?: string | null;
+    awaitFollowUp?: () => Promise<void>;
   }) {
     const onStep = vi.fn();
     const onDone = vi.fn();
@@ -89,6 +91,7 @@ describe('useRxSave — the Prescription drawer’s write', () => {
             approves,
             onStep,
             onDone,
+            awaitFollowUp,
           }),
         };
       },
@@ -243,6 +246,75 @@ describe('useRxSave — the Prescription drawer’s write', () => {
     );
   });
 
+  it('maps a refused line by the rows it sent, when rows were added in the same go (bug 158)', async () => {
+    rxApi.createPrescription.mockRejectedValue(
+      validation({ field: 'body.items/1/dose_morning', message: 'Pick a dose' }),
+    );
+    const { result } = render({ values: newRx() });
+
+    // "Add and save": the Pad's line goes in and the save starts before the drawer draws again
+    await act(async () => {
+      result.current.form.setValue('items', [
+        { ...emptyRxLine(), medicineName: 'Flubolt 400', dose: '0-0-1' },
+        emptyRxLine(),
+        { ...emptyRxLine(), medicineName: 'Glycolac Cream', dose: '1-0-1', qty: 2 },
+      ]);
+      await result.current.drawer.save();
+    });
+
+    const said = result.current.form.getFieldState('items.2.dose').error?.message;
+    expect(said?.startsWith(`${fsi('Glycolac Cream')} · Dose`)).toBe(true);
+    expect(notifyMock.error).toHaveBeenCalledWith(said);
+  });
+
+  it('asks its question once the rules hold, and lets a question with lines stand for a medicine', async () => {
+    const written = prescriptionRecord({ id: 'rx_new000000000000000000' });
+    rxApi.createPrescription.mockResolvedValue(written);
+    let go: (() => void) | undefined;
+    const ask = vi.fn((next: () => void) => {
+      go = next;
+      return true;
+    });
+    const onStep = vi.fn();
+    const { result } = renderHook(
+      () => {
+        const form = useForm<RxFormValues>({
+          defaultValues: newRx({ items: [emptyRxLine()] }),
+        });
+        return {
+          form,
+          drawer: useRxSave({
+            form,
+            prescription: null,
+            patientId: TEST_PATIENT_ID,
+            approves: false,
+            onStep,
+            onDone: vi.fn(),
+            ask,
+            offersLines: () => true,
+          }),
+        };
+      },
+      { wrapper },
+    );
+
+    await act(() => result.current.drawer.save());
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(notifyMock.warning).not.toHaveBeenCalled();
+    expect(rxApi.createPrescription).not.toHaveBeenCalled();
+
+    // Answered by adding a line: the save goes on, not asking again
+    await act(async () => {
+      result.current.form.setValue('items', [
+        { ...emptyRxLine(), medicineName: 'Glycolac Cream', dose: '1-0-1' },
+      ]);
+      go?.();
+      await Promise.resolve();
+    });
+    await vi.waitFor(() => expect(rxApi.createPrescription).toHaveBeenCalledTimes(1));
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the step of the first refused field: the doctor before the notes', async () => {
     rxApi.createPrescription.mockRejectedValue(
       validation(
@@ -262,6 +334,91 @@ describe('useRxSave — the Prescription drawer’s write', () => {
     );
     expect(onStep).toHaveBeenCalledOnce();
     expect(onStep).toHaveBeenCalledWith('prescription');
+  });
+
+  it('holds back a follow-up before the prescription’s day: the error under it, step 1 open (bug 190 M1)', async () => {
+    const { result, onStep } = render({
+      values: newRx({ date: '2027-01-15', followUpDate: '2027-01-11' }),
+    });
+
+    await act(() => result.current.drawer.save());
+
+    expect(result.current.form.getFieldState('followUpDate').error?.message).toBe(
+      'The follow-up can’t be before the prescription date',
+    );
+    expect(onStep).toHaveBeenCalledWith('prescription');
+    expect(notifyMock.warning).toHaveBeenCalledWith(
+      'The follow-up can’t be before the prescription date',
+    );
+    expect(rxApi.createPrescription).not.toHaveBeenCalled();
+  });
+
+  it('saves a follow-up on the prescription’s own day, as the server allows (M1)', async () => {
+    rxApi.createPrescription.mockResolvedValue(prescriptionRecord());
+    const { result } = render({
+      values: newRx({ date: '2027-01-15', followUpDate: '2027-01-15' }),
+    });
+
+    await act(() => result.current.drawer.save());
+
+    expect(rxApi.createPrescription).toHaveBeenCalledOnce();
+    expect(rxApi.createPrescription.mock.lastCall?.[0].fields.followUpDate).toBe(
+      '2027-01-15',
+    );
+  });
+
+  it('puts a server refusal of the follow-up (400) on its field and opens step 1 (bug 190)', async () => {
+    rxApi.createPrescription.mockRejectedValue(
+      validation({ field: 'body.follow_up_date', message: 'Before the prescription' }),
+    );
+    const { result, onStep } = render({
+      values: newRx({ date: '2027-01-15', followUpDate: '2027-01-20' }),
+    });
+
+    await act(() => result.current.drawer.save());
+
+    expect(result.current.form.getFieldState('followUpDate').error?.message).toBe(
+      'Before the prescription',
+    );
+    expect(onStep).toHaveBeenCalledWith('prescription');
+  });
+
+  it('waits for the follow-up’s read before it builds the body, “Saving…” meanwhile (m3)', async () => {
+    rxApi.createPrescription.mockResolvedValue(prescriptionRecord());
+    const read = Promise.withResolvers<void>();
+    const { result } = render({ values: newRx(), awaitFollowUp: () => read.promise });
+
+    let saving: Promise<void> = Promise.resolve();
+    act(() => {
+      saving = result.current.drawer.save();
+    });
+    await act(async () => {});
+    expect(result.current.drawer.saveState).toBe('saving');
+    expect(rxApi.createPrescription).not.toHaveBeenCalled();
+    // The read lands: the date it filled goes in the body.
+    act(() => result.current.form.setValue('followUpDate', '2026-10-20'));
+    await act(async () => {
+      read.resolve();
+      await saving;
+    });
+    expect(rxApi.createPrescription.mock.lastCall?.[0].fields.followUpDate).toBe(
+      '2026-10-20',
+    );
+  });
+
+  it('toasts any other conflict as before, outlining nothing', async () => {
+    rxApi.createPrescription.mockRejectedValue(
+      new HttpError('HTTP 409', 409, '/api/v1/app/patients/x/prescriptions', 'POST', {
+        error: { type: 'conflict', code: 'prescription_locked', detail: 'Locked' },
+      }),
+    );
+    const { result, onStep } = render({ values: newRx() });
+
+    await act(() => result.current.drawer.save());
+
+    expect(notifyMock.error).toHaveBeenCalledOnce();
+    expect(result.current.form.getFieldState('followUpDate').error).toBeUndefined();
+    expect(onStep).not.toHaveBeenCalled();
   });
 
   it('opens Notes for a refused note alone', async () => {

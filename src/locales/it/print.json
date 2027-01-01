@@ -3,6 +3,7 @@
   "name": "Nome:",
   "contact": "Per qualsiasi domanda, contattaci al {{phone}}",
   "gstin": "GSTIN {{gstin}}",
+  "runningLine": "{{name}} · {{number}} · {{date}} (continua)",
   "thanks": {
     "skin": "Grazie per aver scelto {{clinic}} per la cura della tua pelle",
     "hair": "Grazie per aver scelto {{clinic}} per la cura dei tuoi capelli",
@@ -25,7 +26,9 @@
     "statuses": {
       "paid": "Pagata",
       "partial": "Pagata in parte",
-      "unpaid": "Da pagare"
+      "unpaid": "Da pagare",
+      "refunded": "Rimborsata",
+      "partRefunded": "Rimborsata in parte"
     },
     "items": "Articoli",
     "medicineItems": "Farmaci",
@@ -45,6 +48,14 @@
     "totalAmount": "Importo totale:",
     "billAmount": "Importo fattura:",
     "balanceDue": "Saldo da pagare:",
+    "received": "Ricevuto:",
+    "refundedAmount": "Rimborsato:",
+    "creditNotes_one": "Nota di credito:",
+    "creditNotes_many": "Note di credito:",
+    "creditNotes_other": "Note di credito:",
+    "storeCreditNotes_one": "Nota di credito (credito cliente):",
+    "storeCreditNotes_many": "Note di credito (credito cliente):",
+    "storeCreditNotes_other": "Note di credito (credito cliente):",
     "taxableAmount": "Imponibile:",
     "gstTotal": "GST:"
   },
@@ -79,7 +90,6 @@
     "noAdvice": "Nessun consiglio aggiuntivo",
     "followUp": "Controllo",
     "followUpDate": "Data del controllo:",
-    "notScheduled": "Non programmato",
     "signature": "Firma del medico",
     "signHere": "Firma del medico qui",
     "meal": {
@@ -127,6 +137,7 @@
     "rate": "Prezzo",
     "paid": "Pagato:",
     "credited": "Crediti fornitore:",
-    "issuedBy": "Ordine d’acquisto di {{clinic}}"
+    "issuedBy": "Ordine d’acquisto di {{clinic}}",
+    "notArrived": "Non arrivato"
   }
 }

@@ -329,6 +329,7 @@
       "notes": "Notes cliniques"
     },
     "date": "Date",
+    "followUpDate": "Date de suivi",
     "doctor": "Médecin",
     "doctorPlaceholder": "Choisir le médecin",
     "quick": {
@@ -448,6 +449,7 @@
       "visit": "Valider · imprimer · envoyer à la pharmacie",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Ajoutez un médicament",
+      "followUpBeforeDate": "Le suivi ne peut pas être avant la date de l’ordonnance",
       "lineRefused": "{{medicine}} · « {{field}} » n’a pas été accepté. Modifiez-le et enregistrez à nouveau.",
       "saved": "Ordonnance enregistrée",
       "notSaved": "Ordonnance de {{name}} non enregistrée",
@@ -497,6 +499,29 @@
       "added_one": "{{count}} médicament ajouté",
       "added_many": "{{count}} médicaments ajoutés",
       "added_other": "{{count}} médicaments ajoutés"
+    },
+    "padHold": {
+      "title_one": "{{count}} médicament du Pad n’est pas encore ajouté",
+      "title_many": "{{count}} médicaments du Pad ne sont pas encore ajoutés",
+      "title_other": "{{count}} médicaments du Pad ne sont pas encore ajoutés",
+      "titleUnread": "Des lignes du Pad ne nomment aucun médicament",
+      "description": "Ajoutez-les à l’ordonnance avant de l’enregistrer, ou enregistrez-la sans eux.",
+      "descriptionUnread": "Elles ne sont pas ajoutées à l’ordonnance. L’enregistrer sans elles ?",
+      "unreadable_one": "{{count}} ligne ne nomme aucun médicament et n’est pas ajoutée :",
+      "unreadable_many": "{{count}} lignes ne nomment aucun médicament et ne sont pas ajoutées :",
+      "unreadable_other": "{{count}} lignes ne nomment aucun médicament et ne sont pas ajoutées :",
+      "unread_one": "1 ligne de plus, après les {{max}} premières, n’est ni lue ni ajoutée.",
+      "unread_many": "{{count}} lignes de plus, après les {{max}} premières, ne sont ni lues ni ajoutées.",
+      "unread_other": "{{count}} lignes de plus, après les {{max}} premières, ne sont ni lues ni ajoutées.",
+      "fitsSome_one": "Seul {{count}} d’entre eux tient : une ordonnance contient au plus {{max}} médicaments. Ajoutez-le maintenant — le reste reste dans le Pad et rien n’est encore enregistré — ou enregistrez sans eux.",
+      "fitsSome_many": "Seuls {{count}} d’entre eux tiennent : une ordonnance contient au plus {{max}} médicaments. Ajoutez-les maintenant — le reste reste dans le Pad et rien n’est encore enregistré — ou enregistrez sans eux.",
+      "fitsSome_other": "Seuls {{count}} d’entre eux tiennent : une ordonnance contient au plus {{max}} médicaments. Ajoutez-les maintenant — le reste reste dans le Pad et rien n’est encore enregistré — ou enregistrez sans eux.",
+      "fitsNone": "Aucun ne tient : l’ordonnance contient déjà {{max}} médicaments, le maximum. Enregistrez sans eux, ou revenez en arrière pour faire de la place.",
+      "add": "Ajouter et enregistrer",
+      "addSome_one": "Ajouter le {{count}} qui tient",
+      "addSome_many": "Ajouter les {{count}} qui tiennent",
+      "addSome_other": "Ajouter les {{count}} qui tiennent",
+      "without": "Enregistrer sans eux"
     },
     "sidekick": {
       "label": "Contrôle Rx",
@@ -1063,7 +1088,14 @@
       "itemCount_many": "{{count}} lignes",
       "itemCount_other": "{{count}} lignes",
       "due": "{{amount}} dû",
-      "nothingDue": "Rien à payer"
+      "nothingDue": "Rien à payer",
+      "paidDue": "{{paid}} payé · {{due}} dû",
+      "paidNothingDue": "{{paid}} payé · rien à payer",
+      "paidNone": "{{due}} dû",
+      "paidRefundedDue": "{{paid}} payé · {{refunded}} remboursé · {{due}} dû",
+      "paidRefundedNothingDue": "{{paid}} payé · {{refunded}} remboursé · rien à payer",
+      "refundedDue": "{{refunded}} remboursé · {{due}} dû",
+      "refundedNothingDue": "{{refunded}} remboursé · rien à payer"
     },
     "payments": {
       "records": "opérations",
