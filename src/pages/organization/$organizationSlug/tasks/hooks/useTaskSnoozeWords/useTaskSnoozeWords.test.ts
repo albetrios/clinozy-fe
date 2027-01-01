@@ -1,5 +1,5 @@
 import { cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ensureNamespace } from '@/lib/i18n/load-namespace.ts';
 import { appInstant } from '@/shared/api/app/app-time.ts';
@@ -29,10 +29,14 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  // The words drop the year inside the current year, so today is pinned to the test's week.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FRIDAY);
   useLocaleStore.setState({ formatLocale: 'en-GB', hourCycle: 'h12' });
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   useLocaleStore.setState({
     formatLocale: initial.formatLocale,
