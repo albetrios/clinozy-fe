@@ -238,6 +238,12 @@ describe('ContactCardContent — reach', () => {
 });
 
 describe('ContactCardContent — team and about', () => {
+  // The fixtures' 2026 clock: a review dated in another year than today's carries its year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-10T04:00:00.000Z'));
+  });
+  afterEach(() => vi.useRealTimers());
   it('lists the team in chips and offers the claim', async () => {
     const user = userEvent.setup();
     const onClaim = vi.fn();

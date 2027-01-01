@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PRODUCT_NAME } from '@/lib/product-identity.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
@@ -31,7 +31,16 @@ function label(task: TaskDueLabelInput): string {
 }
 
 const initialHourCycle = useLocaleStore.getState().hourCycle;
-afterEach(() => useLocaleStore.setState({ hourCycle: initialHourCycle }));
+// The clock of the fixtures: a date in another year than today's carries its year, so an
+// unpinned run after 2026 read "7 Oct 2026".
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  useLocaleStore.setState({ hourCycle: initialHourCycle });
+});
 
 describe('useTaskDueLabel (tasks.md:58, 309)', () => {
   it('says how late an overdue task is — minutes, hours, days', () => {
