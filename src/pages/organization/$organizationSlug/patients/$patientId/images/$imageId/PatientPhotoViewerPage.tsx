@@ -169,7 +169,7 @@ export function PatientPhotoViewerPage() {
           onStep={step}
           onClose={() => links.section(false)}
           onEdit={access.canWrite ? () => links.details(photo.id) : undefined}
-          onDelete={access.canWrite ? () => setDeleting(photo) : undefined}
+          onDelete={access.canDelete ? () => setDeleting(photo) : undefined}
           onLinkFailed={onLinkFailed}
         />
       ) : null}

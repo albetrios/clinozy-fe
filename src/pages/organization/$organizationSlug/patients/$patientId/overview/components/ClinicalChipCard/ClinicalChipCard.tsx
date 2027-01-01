@@ -34,8 +34,13 @@ export interface ClinicalChipCardProps {
   loading: boolean;
   onAdd: (text: string) => void;
   onRemove: (chip: ClinicalChip) => void;
-  /** Without Patients edit the chips are read-only: no × and no input. */
+  /** Without Patients edit there is no input to add a chip. */
   canEdit: boolean;
+  /**
+   * The chip's × — removing a note takes Patients delete too (`patient:delete`, as the server
+   * asks on `DELETE …/clinical-notes/:id` and its restore; VC8). Without it the chips only show.
+   */
+  canRemove: boolean;
   /** Where the half-typed chip is kept while another section is open (`useKeptDraft`). */
   draftKey: string;
   testId: string;
@@ -61,6 +66,7 @@ export function ClinicalChipCard({
   onAdd,
   onRemove,
   canEdit,
+  canRemove,
   draftKey,
   testId,
   className,
@@ -152,14 +158,14 @@ export function ClinicalChipCard({
               'text-detail inline-flex min-h-7 max-w-full min-w-0 items-start gap-0.5 rounded-full py-1 ps-2.75 pe-1 leading-5 font-medium',
               classes.surface,
               item.fresh && cn(classes.ring, 'ring-[1.5px]'),
-              !canEdit && 'pe-2.75',
+              !canRemove && 'pe-2.75',
               item.pending && 'opacity-60',
             )}
           >
             <span className="min-w-0 [text-wrap:pretty] [overflow-wrap:anywhere]">
               {item.text}
             </span>
-            {canEdit ? (
+            {canRemove ? (
               <button
                 type="button"
                 onClick={() => onRemove(item)}

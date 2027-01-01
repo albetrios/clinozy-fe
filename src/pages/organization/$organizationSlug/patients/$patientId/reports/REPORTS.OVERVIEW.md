@@ -17,7 +17,8 @@ place, with "Try again".
   `GET …/reports/:patient_report_id`.
 - **Writes** (all `patient:update`): `POST …/reports` (Upload report), then a `PATCH` of
   `file_keys` per confirmed file, each at its picked place; `DELETE …?reason=&note=` and `POST …/restore` (the toast's
-  Undo).
+  Undo), which take Patients delete (`patient:delete`) too, as the server asks (VC8; bug 95) —
+  without it a row has no Delete.
 - **Files (clinozy-be D86):** each read gives every file its upload's name and a 15-minute
   `file_url`; Report view lists them as links that open each in a new tab, and its "Download"
   opens a single file ("Downloading CBC + Thyroid profile") or, for several, the step that lists
@@ -27,7 +28,7 @@ place, with "Try again".
 
 Gated by the file layout (membership, the `app-patients` module, the org status, the
 section's `patient:clinical_record:read`); in-room access is `useAppAccess` (`patient:update`
-for every write). Registered in `src/app/routes/routeTree.tsx` through the file's one lazy
+for every write; delete also `patient:delete`). Registered in `src/app/routes/routeTree.tsx` through the file's one lazy
 module (`../patient-id.sections.ts`).
 
 ## Files

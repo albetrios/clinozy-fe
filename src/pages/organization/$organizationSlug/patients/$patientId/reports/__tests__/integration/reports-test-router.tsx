@@ -28,11 +28,12 @@ import { patientFile } from '@/tests/utils/patient-doubles.ts';
 import { PatientFileContext } from '../../../shared/patient-file-context.ts';
 import { PatientReportsPage } from '../../PatientReportsPage.tsx';
 
-/** Reading and writing reports, beside the file's reads. */
+/** Reading and writing reports — Delete and its Undo also `patient:delete` (VC8) — beside the file's reads. */
 export const REPORT_CODES: readonly OrganizationPermission[] = [
   'organization:read',
   'patient:read',
   'patient:update',
+  'patient:delete',
   'patient:clinical_record:read',
 ];
 
