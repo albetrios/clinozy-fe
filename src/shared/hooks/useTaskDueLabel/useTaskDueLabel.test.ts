@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PRODUCT_NAME } from '@/lib/product-identity.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
@@ -31,7 +31,10 @@ function label(task: TaskDueLabelInput): string {
 }
 
 const initialHourCycle = useLocaleStore.getState().hourCycle;
-afterEach(() => useLocaleStore.setState({ hourCycle: initialHourCycle }));
+afterEach(() => {
+  useLocaleStore.setState({ hourCycle: initialHourCycle });
+  vi.useRealTimers();
+});
 
 describe('useTaskDueLabel (tasks.md:58, 309)', () => {
   it('says how late an overdue task is — minutes, hours, days', () => {
@@ -46,6 +49,10 @@ describe('useTaskDueLabel (tasks.md:58, 309)', () => {
   });
 
   it('names the clinic day and the time beyond that by the rooms’ one time rule', () => {
+    // A date in another year shows its year, judged by the clock's own today; pin it to NOW so
+    // the case does not turn with the calendar (it broke on 2027-01-01).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
     useLocaleStore.setState({ hourCycle: 'h12' });
     // 22:31 tonight: "Today" with the time (tasks.md:58).
     expect(label(open(at(721)))).toMatch(/^Today 10:31\s?pm$/i);
@@ -117,6 +124,10 @@ describe('useTaskDueLabel under today (the Today aside, Tasks’ "Due today")', 
 
 describe('useTaskDueAtWords', () => {
   it('words a picked day and time the way the due label does', () => {
+    // A date in another year shows its year, judged by the clock's own today; pin it to NOW so
+    // the case does not turn with the calendar (it broke on 2027-01-01).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
     useLocaleStore.setState({ hourCycle: 'h23' });
     const { result } = renderHook(() => useTaskDueAtWords());
     // The time is an isolated token beside its day word.

@@ -98,11 +98,16 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.resetAllMocks();
 });
 
 describe('EditPackageDrawer', () => {
   it('opens on the package as read: its name, its validity and sessions', async () => {
+    // A date in another year shows its year; pin "today" so the case does not turn with the
+    // calendar (it broke on 2027-01-01, when the validity's year became this year).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-10T09:00:00.000Z'));
     renderDrawer();
     expect(await screen.findByTestId('package-drawer')).toHaveTextContent(
       'LHR Full Face · B4G7',
