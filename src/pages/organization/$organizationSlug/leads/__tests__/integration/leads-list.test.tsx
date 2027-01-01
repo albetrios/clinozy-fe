@@ -264,6 +264,47 @@ describe('the Leads list (KICKOFF §6.3)', () => {
     expect(screen.queryByRole('button', { name: 'Open · Claim' })).toBeNull();
   });
 
+  it('a claim a colleague won first: who holds it and until when, then the row shows them and no Claim (bug 175)', async () => {
+    world.leads = [leadRecord({ heldUntil: daysAgo(1), ownerId: null }), KABIR];
+    renderLeadsRoutes(`${LEADS}?view=all`, LeadsPage);
+    await screen.findByText('Anaya Desai');
+    // Nidhi claims it elsewhere while this row still offers the claim.
+    const heldUntil = new Date(NOW.getTime() + 3 * 86_400_000).toISOString();
+    world.leads = world.leads.map((lead, index) =>
+      index === 0 ? { ...lead, ownerId: 'mem_nidhi0000000000000000', heldUntil } : lead,
+    );
+    const owner = world.leads[0]?.ownerId ?? '';
+    vi.mocked(claimLead).mockRejectedValueOnce(
+      new HttpError('Conflict', 409, '/api/v1/app/leads', 'POST', {
+        error: {
+          code: 'conflict',
+          reason: 'lead_held',
+          detail: 'Nidhi Kapoor holds this lead — try again when their hold ends',
+          details: {
+            lead_id: world.leads[0]?.id ?? '',
+            owner_membership_id: owner,
+            owner_name: 'Nidhi Kapoor',
+            held_until: heldUntil,
+          },
+        },
+      }),
+    );
+    await userEvent
+      .setup()
+      .click(within(rowOf('Anaya Desai')).getByRole('button', { name: 'Open · Claim' }));
+    await waitFor(() => expect(notify.error).toHaveBeenCalledOnce());
+    const message = String(vi.mocked(notify.error).mock.calls[0]?.[0]);
+    expect(message).toMatch(/^Nidhi Kapoor holds this lead until .+\d{1,2}:\d{2}/);
+    expect(message).not.toContain(heldUntil);
+    await waitFor(() =>
+      expect(
+        within(rowOf('Anaya Desai')).queryByRole('button', { name: 'Open · Claim' }),
+      ).toBeNull(),
+    );
+    expect(within(rowOf('Anaya Desai')).getByText('Nidhi K.')).toBeInTheDocument();
+    expect(notify.success).not.toHaveBeenCalled();
+  });
+
   it('opens a lead from its row, keeping the list’s view', async () => {
     const { router } = renderLeadsRoutes(`${LEADS}?view=all`, LeadsPage);
     await userEvent.setup().click(await screen.findByText('Kabir Mehta'));

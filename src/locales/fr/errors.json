@@ -88,7 +88,12 @@
       "billingCycleFixed": "Une offre payée garde son cycle de facturation. Choisissez une offre sur votre cycle actuel.",
       "accountNotActive": "Ce compte n’est pas actif. Adressez-vous au propriétaire ou à un administrateur de votre clinique.",
       "loginMethodTurnedOff": "Ce mode de connexion est désactivé pour votre compte. Utilisez-en un autre.",
-      "safetyCheckNotPassed": "La vérification de sécurité a échoué. Appuyez de nouveau sur le bouton."
+      "safetyCheckNotPassed": "La vérification de sécurité a échoué. Appuyez de nouveau sur le bouton.",
+      "leadHeld": "{{owner}} détient ce prospect jusqu’au {{date}}, {{time}}. Réessayez ensuite.",
+      "leadHeldBy": "{{owner}} détient ce prospect. Réessayez quand sa réservation prend fin.",
+      "leadClosed": "Ce prospect est clôturé, il ne peut donc pas être pris. Il affiche maintenant où il en est.",
+      "leadOpenExists": "Cette personne a déjà un prospect ouvert, #{{number}}. Ouvrez celui-ci.",
+      "leadTeamFull": "{{max}} personnes travaillent déjà sur ce prospect. Retirez d’abord quelqu’un."
     }
   },
   "frontend": {

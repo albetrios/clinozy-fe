@@ -11,7 +11,8 @@
     "claimed": "你现在负责 {{name}} · {{owner}} 仍参与其中",
     "claimedUnowned": "你现在负责 {{name}}",
     "released": "已释放给团队 · 任何人都可以认领",
-    "assigned": "{{name}} 现在是负责人"
+    "assigned": "{{name}} 现在是负责人",
+    "openLead": "打开 {{id}}"
   },
   "list": {
     "records": "潜在客户",

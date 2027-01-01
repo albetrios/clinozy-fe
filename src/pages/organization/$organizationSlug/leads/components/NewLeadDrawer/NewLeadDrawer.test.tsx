@@ -501,6 +501,32 @@ describe('NewLeadDrawer (KICKOFF §6.3)', () => {
     expect(second?.[0].idempotencyKey).toBe(first?.[0].idempotencyKey);
   });
 
+  it('names the open lead by its number and opens it from the refusal’s details — no id on screen, no second read (bug 175)', async () => {
+    vi.mocked(createLead).mockRejectedValueOnce(
+      new HttpError('Conflict', 409, '/app/leads', 'POST', {
+        error: {
+          reason: 'lead_open_exists',
+          detail: 'Priya Shah already has an open lead, #48 — open that one',
+          details: { lead_id: 'lead_priya00000000000000', lead_number: 48 },
+        },
+      }),
+    );
+    // A typed person the server matched to an existing contact: nothing was picked.
+    const { user } = await openNewLead({ name: 'Priya Shah', phone: '+919898011111' });
+    await user.click(save());
+
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith(
+        'This person already has an open lead, #48. Open that one.',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Open' }) }),
+      ),
+    );
+    expect(fetchContact).not.toHaveBeenCalled();
+    const [, options] = vi.mocked(notify.error).mock.lastCall ?? [];
+    options?.action?.onClick();
+    expect(callbacks.onOpenLead).toHaveBeenCalledWith('lead_priya00000000000000');
+  });
+
   it('shows the server’s words when a new number is someone else’s', async () => {
     vi.mocked(createLead).mockRejectedValueOnce(
       new HttpError('Conflict', 409, '/app/leads', 'POST', {

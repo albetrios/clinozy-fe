@@ -266,6 +266,23 @@ export function leadsApiDouble(world: LeadsWorld) {
         heldUntil: new Date(Date.now() + 3 * 86_400_000).toISOString(),
       });
     }),
+    addLeadInvolved: vi.fn(
+      async ({ leadId, membershipId }: { leadId: string; membershipId: string }) => {
+        const { involvedIds } = find(leadId);
+        return change(leadId, {
+          involvedIds: involvedIds.includes(membershipId)
+            ? involvedIds
+            : [...involvedIds, membershipId],
+        });
+      },
+    ),
+    removeLeadInvolved: vi.fn(
+      async ({ leadId, membershipId }: { leadId: string; membershipId: string }) => {
+        change(leadId, {
+          involvedIds: find(leadId).involvedIds.filter((id) => id !== membershipId),
+        });
+      },
+    ),
     releaseLead: vi.fn(async (leadId: string, _idempotencyKey: string) =>
       change(leadId, { heldUntil: null }),
     ),

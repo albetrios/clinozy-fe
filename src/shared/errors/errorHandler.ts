@@ -17,7 +17,7 @@ import { notify, type NotifyOptions } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
-export { apiErrorReason } from '@/shared/errors/HttpError.ts';
+export { apiErrorDetails, apiErrorReason } from '@/shared/errors/HttpError.ts';
 
 /**
  * Global error handler — reports errors to Sentry with user/organization context.

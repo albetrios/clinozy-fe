@@ -1090,6 +1090,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app/leads/{lead_id}/involved-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a lead team member */
+        post: operations["postAppLeadsBylead_idInvolvedMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/leads/{lead_id}/involved-members/{membership_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a lead team member */
+        delete: operations["deleteAppLeadsBylead_idInvolvedMembersBymembership_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/app/leads/{lead_id}/release": {
         parameters: {
             query?: never;
@@ -5283,6 +5317,9 @@ export interface components {
             error?: {
                 code: string;
                 detail: string;
+                details?: {
+                    [key: string]: unknown;
+                };
                 documentation_url?: string;
                 errors?: {
                     field?: string;
@@ -12197,6 +12234,67 @@ export interface operations {
             409: components["responses"]["ApiError"];
             413: components["responses"]["ApiError"];
             415: components["responses"]["ApiError"];
+            422: components["responses"]["ApiError"];
+            429: components["responses"]["ApiError"];
+            500: components["responses"]["ApiError"];
+        };
+    };
+    postAppLeadsBylead_idInvolvedMembers: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Idempotency-Key": string;
+            };
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiError"];
+            401: components["responses"]["ApiError"];
+            403: components["responses"]["ApiError"];
+            404: components["responses"]["ApiError"];
+            409: components["responses"]["ApiError"];
+            413: components["responses"]["ApiError"];
+            415: components["responses"]["ApiError"];
+            422: components["responses"]["ApiError"];
+            429: components["responses"]["ApiError"];
+            500: components["responses"]["ApiError"];
+        };
+    };
+    deleteAppLeadsBylead_idInvolvedMembersBymembership_id: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Idempotency-Key"?: string;
+            };
+            path: {
+                lead_id: string;
+                membership_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiError"];
+            401: components["responses"]["ApiError"];
+            403: components["responses"]["ApiError"];
+            404: components["responses"]["ApiError"];
+            409: components["responses"]["ApiError"];
             422: components["responses"]["ApiError"];
             429: components["responses"]["ApiError"];
             500: components["responses"]["ApiError"];
@@ -32319,7 +32417,7 @@ export interface operations {
                     /** Format: date-time */
                     muted_until?: string | null;
                     /** @enum {string} */
-                    notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "lead.assigned" | "subscription.updated" | "webhook.delivery_failed";
+                    notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "lead.assigned" | "task.released" | "subscription.updated" | "webhook.delivery_failed";
                 };
             };
         };
@@ -34271,7 +34369,7 @@ export interface operations {
                         channel: "EMAIL" | "SMS" | "WEB_PUSH" | "IN_APP";
                         is_enabled: boolean;
                         /** @enum {string} */
-                        notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "lead.assigned" | "subscription.updated" | "webhook.delivery_failed";
+                        notification_type: "system.welcome" | "system.maintenance" | "security.alert" | "billing.usage_threshold" | "billing.payment_succeeded" | "billing.payment_failed" | "membership.invite_accepted" | "membership.invite_declined" | "lead.assigned" | "task.released" | "subscription.updated" | "webhook.delivery_failed";
                     }[];
                 };
             };

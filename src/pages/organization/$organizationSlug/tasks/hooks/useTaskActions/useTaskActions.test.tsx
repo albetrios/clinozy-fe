@@ -146,7 +146,7 @@ function setup() {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const { result } = renderHook(() => useTaskActions(options), { wrapper });
-  return { result, options };
+  return { result, options, client };
 }
 
 const refusal = (status: number, reason: string) =>
@@ -518,6 +518,75 @@ describe('useTaskActions — outcomes (KICKOFF §6.10 Outcome flow)', () => {
       ),
     );
     expect(options.close).not.toHaveBeenCalled();
+  });
+
+  describe('"Claim it" refused as the Leads claim is (bug 168)', () => {
+    const claimTask = () =>
+      taskRow({ type: 'claim', ruleKey: 'claim', title: 'Claim Anaya' });
+    const claimIt = (result: ReturnType<typeof setup>['result']) =>
+      act(() =>
+        result.current.recordOutcome(detailOf(claimTask()), {
+          outcomeId: 'claimIt',
+          note: '',
+          now: NOW,
+        }),
+      );
+    const heldBy = () =>
+      new HttpError('Refused', 409, '/api/v1/app/tasks', 'POST', {
+        error: {
+          code: 'conflict',
+          reason: 'lead_held',
+          detail: 'Dev Shah holds this lead — try again when their hold ends',
+          details: {
+            lead_id: TEST_TASK_LEAD_ID,
+            owner_membership_id: 'mem_dev00000000000000000',
+            owner_name: 'Dev Shah',
+            held_until: '2026-10-13T05:00:00.000Z',
+          },
+        },
+      });
+
+    it('a lead a colleague claimed first: who holds it and until when, the task stays open, both read again', async () => {
+      vi.mocked(recordTaskOutcome).mockRejectedValue(heldBy());
+      const { result, options, client } = setup();
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      claimIt(result);
+      await waitFor(() => expect(notifyMock.error).toHaveBeenCalledOnce());
+      const message = String(notifyMock.error.mock.calls[0]?.[0]);
+      expect(message).toMatch(
+        /^Dev Shah holds this lead until .+, .*\d{1,2}:\d{2}.*\. Try again after that\.$/,
+      );
+      expect(message).not.toMatch(/2026-10-13|T05|lead_|mem_/);
+      expect(notifyMock.success).not.toHaveBeenCalled();
+      expect(options.close).not.toHaveBeenCalled();
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['app', 'tasks'] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['app', 'leads'] });
+    });
+
+    it('a closed lead cannot be claimed from its task: said plainly, both read again', async () => {
+      vi.mocked(recordTaskOutcome).mockRejectedValue(refusal(409, 'lead_closed'));
+      const { result, options, client } = setup();
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      claimIt(result);
+      await waitFor(() =>
+        expect(notifyMock.error).toHaveBeenCalledWith(
+          'This lead is closed, so it can’t be claimed. It now shows where it stands.',
+        ),
+      );
+      expect(options.close).not.toHaveBeenCalled();
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['app', 'leads'] });
+    });
+
+    it('reassigning a closed lead’s task is refused and read again', async () => {
+      vi.mocked(reassignTask).mockRejectedValue(refusal(409, 'lead_closed'));
+      const { result, client } = setup();
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      act(() => result.current.reassign(taskRow(), { membershipId: ASHA.id }));
+      await waitFor(() =>
+        expect(notifyMock.error).toHaveBeenCalledWith('server: lead_closed'),
+      );
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['app', 'tasks'] });
+    });
   });
 
   it('says the task is already closed (409 transition_not_allowed) and leaves the drawer', async () => {

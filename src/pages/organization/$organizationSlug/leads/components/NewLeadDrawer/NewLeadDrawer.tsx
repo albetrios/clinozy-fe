@@ -11,7 +11,11 @@ import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import type { ContactCardData } from '@/shared/components/PersonCard/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
-import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
+import {
+  apiErrorDetails,
+  apiErrorReason,
+  mapApiError,
+} from '@/shared/errors/errorHandler.ts';
 import {
   ContactEditor,
   type ContactEditorValue,
@@ -100,10 +104,17 @@ function contactCardOf(form: NewLeadForm): ContactCardData {
 }
 
 /**
- * The open lead a picked person has now — the 409 names it only in its words, and a lead opened
- * since the search is not on the hit; `null` when the read fails.
+ * The open lead a `409 lead_open_exists` names: its `details.lead_id` (bug 175) — else, from an
+ * older server without details, the picked person's open lead read now (a lead opened since the
+ * search is not on the hit); `null` when neither is known.
  */
-async function openLeadOf(contactId: string): Promise<string | null> {
+async function openLeadOfRefusal(
+  error: unknown,
+  contactId: string | null,
+): Promise<string | null> {
+  const { lead_id: leadId } = apiErrorDetails(error);
+  if (typeof leadId === 'string') return leadId;
+  if (contactId === null) return null;
   try {
     return (await fetchContact(contactId)).openLeadId;
   } catch {
@@ -135,12 +146,12 @@ function useCreate(
     } catch (error) {
       if (attempt.fail(error, { retry: () => void latestSave.current() })) return;
       setRefused(true);
-      // The server's words name the clash: the person's open lead (`lead_open_exists`, L6) or
+      // The clash in words: the person's open lead by its number (`lead_open_exists`, L6) or
       // the contact a new number belongs to (`contact_phone_exists`, CT3).
       const message = mapApiError(error);
       const openLeadId =
-        apiErrorReason(error) === 'lead_open_exists' && form.picked
-          ? await openLeadOf(form.picked.id)
+        apiErrorReason(error) === 'lead_open_exists'
+          ? await openLeadOfRefusal(error, form.picked?.id ?? null)
           : null;
       if (openLeadId) {
         notify.error(message, {

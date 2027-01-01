@@ -11,7 +11,8 @@
     "claimed": "You now own {{name}} · {{owner}} stays involved",
     "claimedUnowned": "You now own {{name}}",
     "released": "Released to the team · anyone can claim",
-    "assigned": "{{name}} is now assigned"
+    "assigned": "{{name}} is now assigned",
+    "openLead": "Open {{id}}"
   },
   "list": {
     "records": "leads",

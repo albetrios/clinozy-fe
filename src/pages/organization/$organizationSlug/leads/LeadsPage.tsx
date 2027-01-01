@@ -298,13 +298,9 @@ export function LeadsPage() {
               onRelease: mine && !hold.closed ? () => release.mutate(lead) : undefined,
               onAssign: (member) =>
                 assign.mutate({ lead, ownerId: member.id, ownerName: member.name }),
+              // One person per press, never the list this drawer read (bug 123).
               onToggleInvolved: (member, involved) =>
-                setInvolved.mutate({
-                  id: lead.id,
-                  involvedIds: involved
-                    ? [...lead.involvedIds, member.id]
-                    : lead.involvedIds.filter((id) => id !== member.id),
-                }),
+                setInvolved.mutate({ id: lead.id, memberId: member.id, involved }),
             }}
           />
         );

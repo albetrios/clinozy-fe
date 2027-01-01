@@ -12,12 +12,13 @@ import i18n from '@/lib/i18n/i18n.ts';
 import { isStepUpRequiredError } from '@/shared/api/step-up-api.ts';
 import {
   apiErrorReason,
+  mapWriteError,
   notifyError,
   notifyWriteError,
 } from '@/shared/errors/errorHandler.ts';
 import { isEarlierSaveLanded, isRecordChanged } from '@/shared/errors/HttpError.ts';
 import { ORGANIZATION_READ_ONLY_REASON } from '@/shared/errors/map-frontend-error.ts';
-import { notify, type NotifyOptions } from '@/shared/notify/index.ts';
+import { notify, type NotifyAction, type NotifyOptions } from '@/shared/notify/index.ts';
 import { meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
 /**
@@ -86,6 +87,25 @@ export interface MutationAction {
   idempotencyKey: string;
 }
 
+/** A refusal in the screen's own words, and a way on from it ({@link AppMutationOptions.refusalNotice}). */
+export interface RefusalNotice {
+  /** The words instead of the mapped error; the mapped error when omitted. */
+  message?: string;
+  /** The toast's button — "Open #48" for the person's open lead. */
+  action?: NotifyAction;
+}
+
+/**
+ * Refusals that say the record moved on under the screen — someone else claimed the lead
+ * (`lead_held`), it closed (`lead_closed`), the person has a newer open lead (`lead_open_exists`):
+ * the lists are read again at once, so the row shows where it stands (bug 175), whoever words it.
+ */
+const MOVED_ON_REASONS: ReadonlySet<string> = new Set([
+  'lead_held',
+  'lead_closed',
+  'lead_open_exists',
+]);
+
 export interface AppMutationOptions<TData, TVars, TCache = unknown, TRow = unknown> {
   /** The write. Pass `action.idempotencyKey` to the api call (`api.post(path, { idempotencyKey })`). */
   mutationFn: (vars: TVars, action: MutationAction) => Promise<TData>;
@@ -123,6 +143,12 @@ export interface AppMutationOptions<TData, TVars, TCache = unknown, TRow = unkno
   oneRecord?: boolean | string;
   /** Extra success side effect (e.g. close a dialog). Runs once the write lands. */
   onSuccess?: (data: TData, vars: TVars) => void | Promise<void>;
+  /**
+   * A refusal the hook words itself (the holder and the end of a hold, in the clinic's clock) or
+   * gives a way on from ("Open #48"); `undefined` keeps the standard toast. Only with the toast
+   * on (`notifyOnError`).
+   */
+  refusalNotice?: (error: unknown) => RefusalNotice | undefined;
   /** Optimistically patch a cached list; rolled back automatically on error. */
   optimistic?: OptimisticConfig<TVars, TCache>;
   /** Optimistically patch a cursor-paginated infinite list (prefix-matched). */
@@ -138,6 +164,47 @@ export interface AppMutationOptions<TData, TVars, TCache = unknown, TRow = unkno
  */
 function toastArgs(toastId: string | number | undefined): [NotifyOptions] | [] {
   return toastId === undefined ? [] : [{ id: toastId }];
+}
+
+/**
+ * A failed write's toast: "Reload" for a record someone else saved first, the hook's own words and
+ * button for a refusal it knows ({@link AppMutationOptions.refusalNotice}), else the mapped error.
+ */
+function notifyRefusal({
+  error,
+  reload,
+  notice,
+  toastId,
+}: {
+  error: unknown;
+  reload: (() => void) | null;
+  notice: RefusalNotice | undefined;
+  toastId: string | number | undefined;
+}) {
+  if (reload) {
+    notifyError(error, {
+      ...toastArgs(toastId)[0],
+      action: {
+        label: i18n.t(ERRORS_KEYS.api.reload, { ns: ERRORS_NS }),
+        onClick: reload,
+      },
+    });
+    return;
+  }
+  if (!notice) {
+    notifyWriteError(error, ...toastArgs(toastId));
+    return;
+  }
+  const words = notice.message ?? mapWriteError(error);
+  // No options at all when there are none: the call keeps its one-argument shape.
+  if (!notice.action && toastId === undefined) {
+    notify.error(words);
+    return;
+  }
+  notify.error(words, {
+    ...toastArgs(toastId)[0],
+    ...(notice.action && { action: notice.action }),
+  });
 }
 
 /** Minimal structural shape of one accumulated infinite-list page. */
@@ -336,9 +403,10 @@ export function useAppMutation<
       return options.invalidateKeys?.length ? refetchKeys : null;
     }
     // A screen that words the refusal itself refreshes what it shows too.
+    const reason = apiErrorReason(error);
     const movedOn =
-      options.notifyOnError !== false &&
-      apiErrorReason(error) === 'transition_not_allowed';
+      (options.notifyOnError !== false && reason === 'transition_not_allowed') ||
+      (reason !== undefined && MOVED_ON_REASONS.has(reason));
     if (movedOn || isEarlierSaveLanded(error)) refetchKeys();
     return null;
   };
@@ -439,17 +507,12 @@ export function useAppMutation<
       // Step-up-required is a flow signal, not a user-facing failure — the
       // caller opens the StepUpDialog and retries, so a toast would be noise.
       if (options.notifyOnError !== false && !isStepUpRequiredError(error)) {
-        if (reload) {
-          notifyError(error, {
-            ...toastArgs(options.toastId)[0],
-            action: {
-              label: i18n.t(ERRORS_KEYS.api.reload, { ns: ERRORS_NS }),
-              onClick: reload,
-            },
-          });
-        } else {
-          notifyWriteError(error, ...toastArgs(options.toastId));
-        }
+        notifyRefusal({
+          error,
+          reload,
+          notice: options.refusalNotice?.(error),
+          toastId: options.toastId,
+        });
       }
     },
   });

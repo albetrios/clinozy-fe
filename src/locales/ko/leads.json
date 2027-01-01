@@ -11,7 +11,8 @@
     "claimed": "이제 {{name}} 담당입니다 · {{owner}} 님은 계속 참여합니다",
     "claimedUnowned": "이제 {{name}} 담당입니다",
     "released": "팀에 공개됨 · 누구나 가져갈 수 있습니다",
-    "assigned": "{{name}} 님이 이제 담당자입니다"
+    "assigned": "{{name}} 님이 이제 담당자입니다",
+    "openLead": "{{id}} 열기"
   },
   "list": {
     "records": "리드",

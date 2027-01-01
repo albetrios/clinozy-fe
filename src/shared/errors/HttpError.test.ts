@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  apiErrorDetails,
   apiErrorReason,
   HttpError,
   isClientRefusal,
@@ -95,5 +96,38 @@ describe('isRecordChanged', () => {
     expect(isRecordChanged(refused(409, 'name_taken'))).toBe(false);
     expect(isRecordChanged(refused(400, 'record_changed'))).toBe(false);
     expect(isRecordChanged(new Error('x'))).toBe(false);
+  });
+});
+
+describe('apiErrorDetails', () => {
+  it('reads the refusal’s details, keeping only text and numbers', () => {
+    const error = new HttpError('Conflict', 409, '/app/leads', 'POST', {
+      error: {
+        reason: 'lead_held',
+        details: {
+          lead_id: 'lead_a',
+          owner_name: 'Nidhi',
+          held_until: null,
+          lead_number: 48,
+          nested: { a: 1 },
+          blank: '',
+        },
+      },
+    });
+    expect(apiErrorDetails(error)).toEqual({
+      lead_id: 'lead_a',
+      owner_name: 'Nidhi',
+      lead_number: 48,
+    });
+  });
+
+  it('is empty without details (an older server) or for a non-HTTP error', () => {
+    expect(
+      apiErrorDetails(new HttpError('x', 409, '/u', 'POST', { error: { reason: 'r' } })),
+    ).toEqual({});
+    expect(
+      apiErrorDetails(new HttpError('x', 409, '/u', 'POST', { error: { details: [1] } })),
+    ).toEqual({});
+    expect(apiErrorDetails(new Error('x'))).toEqual({});
   });
 });

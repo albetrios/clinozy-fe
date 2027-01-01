@@ -985,3 +985,85 @@ describe('useAppMutation', () => {
     expect(successMock).toHaveBeenCalledWith('Saved');
   });
 });
+
+describe('a refusal that says the lead moved on (bug 175)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  const moved = (reason: string) =>
+    new HttpError('HTTP 409', 409, '/api/v1/app/leads/lead_a/claim', 'POST', {
+      error: { code: 'conflict', reason, detail: 'refused' },
+    });
+
+  it.each(['lead_held', 'lead_closed', 'lead_open_exists'])(
+    '%s reads the write’s lists again at once — even where the screen words the refusal',
+    async (reason) => {
+      const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+      const invalidate = vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+      const { result } = renderHook(
+        () =>
+          useAppMutation({
+            mutationFn: async () => {
+              throw moved(reason);
+            },
+            invalidateKeys: [
+              ['app', 'leads'],
+              ['app', 'tasks'],
+            ],
+            notifyOnError: false,
+          }),
+        { wrapper: makeWrapper(client) },
+      );
+      await expect(result.current.mutateAsync()).rejects.toBeInstanceOf(HttpError);
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['app', 'leads'] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['app', 'tasks'] });
+    },
+  );
+
+  it('another refusal reads nothing again', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+    const { result } = renderHook(
+      () =>
+        useAppMutation({
+          mutationFn: async () => {
+            throw moved('lead_not_yours');
+          },
+          invalidateKeys: [['app', 'leads']],
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    await expect(result.current.mutateAsync()).rejects.toBeInstanceOf(HttpError);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('a refusal notice replaces the words and adds its button; none keeps the standard toast', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const onClick = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useAppMutation<unknown, string>({
+          mutationFn: async (reason) => {
+            throw moved(reason);
+          },
+          refusalNotice: (error) =>
+            error instanceof HttpError &&
+            (error.data as { error: { reason: string } }).error.reason === 'lead_held'
+              ? { message: 'Nidhi holds this lead', action: { label: 'Open', onClick } }
+              : undefined,
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    await expect(result.current.mutateAsync('lead_held')).rejects.toBeInstanceOf(
+      HttpError,
+    );
+    expect(errorMock).toHaveBeenLastCalledWith('Nidhi holds this lead', {
+      action: { label: 'Open', onClick },
+    });
+    await expect(result.current.mutateAsync('lead_not_yours')).rejects.toBeInstanceOf(
+      HttpError,
+    );
+    expect(errorMock).toHaveBeenLastCalledWith('refused');
+  });
+});

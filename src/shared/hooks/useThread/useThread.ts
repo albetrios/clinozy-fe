@@ -289,6 +289,11 @@ export function useResendMessage(person: ChatPerson) {
         activityId: messageId,
         ...action,
       }),
-    invalidateKeys: [messageQueryKeys.thread(organizationId, chatPersonKey(person))],
+    // A message sent puts its sender on the person's lead and moves the lead's `updated_at`:
+    // the lead is read again, so the drawer's next move sends the fresh stamp (L-e).
+    invalidateKeys: [
+      messageQueryKeys.thread(organizationId, chatPersonKey(person)),
+      ...MESSAGE_SIDE_EFFECT_KEYS,
+    ],
   });
 }

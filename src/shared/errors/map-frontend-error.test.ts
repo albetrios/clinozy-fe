@@ -10,7 +10,11 @@ import { AppError } from './AppError.ts';
 import { mapApiError } from './errorHandler.ts';
 import { FRONTEND_ERROR_CODES } from './frontend-error-codes.ts';
 import { HttpError } from './HttpError.ts';
-import { mapFrontendError, resolveKnownFrontendError } from './map-frontend-error.ts';
+import {
+  leadClaimRefusal,
+  mapFrontendError,
+  resolveKnownFrontendError,
+} from './map-frontend-error.ts';
 
 describe('mapFrontendError', () => {
   // Each used to toast its bare code — or, for a storage write that never answered (a CORS
@@ -234,5 +238,72 @@ describe('mapFrontendError', () => {
       'Too many requests. Please wait a moment and try again.',
     );
     expect(mapFrontendError(refusal(400))).toBe('From the server');
+  });
+});
+
+describe('lead refusals in plain words (bugs 123, 168, 175)', () => {
+  const refusal = (
+    reason: string,
+    detail: string,
+    details?: Record<string, string | number | null>,
+  ) =>
+    new HttpError(detail, 409, '/api/v1/app/leads', 'POST', {
+      error: { code: 'conflict', reason, detail, ...(details && { details }) },
+    });
+  /** A clock that shows what it was given, so the test sees which parts were read. */
+  const clock = {
+    dayOf: (instant: string) => instant.slice(0, 10),
+    date: (date: string) => `date(${date})`,
+    time: (instant: string) => `time(${instant.slice(11, 16)})`,
+  };
+  const HELD = {
+    lead_id: 'lead_a',
+    owner_membership_id: 'mem_nidhi',
+    owner_name: 'Nidhi Kapoor',
+    held_until: '2027-01-04T16:21:37.409Z',
+  };
+
+  it('a held lead names the holder and the end of the hold through the clinic clock', () => {
+    expect(leadClaimRefusal(refusal('lead_held', 'x', HELD), clock)).toBe(
+      'Nidhi Kapoor holds this lead until date(2027-01-04), time(16:21). Try again after that.',
+    );
+  });
+
+  it('a held lead without a time names the holder; without details it keeps the server’s words', () => {
+    expect(
+      leadClaimRefusal(refusal('lead_held', 'x', { ...HELD, held_until: null }), clock),
+    ).toBe('Nidhi Kapoor holds this lead. Try again when their hold ends.');
+    expect(leadClaimRefusal(refusal('lead_held', 'x'), clock)).toBeUndefined();
+    expect(mapFrontendError(refusal('lead_held', 'Someone holds this lead'))).toBe(
+      'Someone holds this lead',
+    );
+  });
+
+  it('a closed lead is a closed lead; any other refusal is not the claim’s', () => {
+    expect(leadClaimRefusal(refusal('lead_closed', 'x'), clock)).toBe(
+      'This lead is closed, so it can’t be claimed. It now shows where it stands.',
+    );
+    expect(leadClaimRefusal(refusal('lead_not_yours', 'x'), clock)).toBeUndefined();
+    // Elsewhere a closed lead keeps the server's own words (a visited lead's status, L8).
+    expect(
+      mapFrontendError(refusal('lead_closed', 'This lead ended with a clinic visit')),
+    ).toBe('This lead ended with a clinic visit');
+  });
+
+  it('an open lead elsewhere is named only by its number — no id', () => {
+    const message = mapFrontendError(
+      refusal('lead_open_exists', 'Anaya already has an open lead, #25', {
+        lead_id: 'lead_nam2je03ivegjuc6hltu2',
+        lead_number: 25,
+      }),
+    );
+    expect(message).toBe('This person already has an open lead, #25. Open that one.');
+    expect(message).not.toContain('lead_');
+  });
+
+  it('an eleventh person on a lead is refused in words', () => {
+    expect(mapFrontendError(refusal('lead_involved_full', 'full'))).toBe(
+      'This lead already has 10 people working on it. Take someone off first.',
+    );
   });
 });

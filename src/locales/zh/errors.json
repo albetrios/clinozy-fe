@@ -88,7 +88,12 @@
       "billingCycleFixed": "已付款的套餐会保留其计费周期。请选择当前周期的套餐。",
       "accountNotActive": "此账户未启用。请联系诊所的所有者或管理员。",
       "loginMethodTurnedOff": "您的账户已关闭此登录方式，请使用其他方式。",
-      "safetyCheckNotPassed": "安全检查未通过，请再按一次按钮。"
+      "safetyCheckNotPassed": "安全检查未通过，请再按一次按钮。",
+      "leadHeld": "{{owner}} 持有此线索至 {{date}} {{time}}，请在那之后再试。",
+      "leadHeldBy": "{{owner}} 持有此线索，请在其持有结束后再试。",
+      "leadClosed": "此线索已关闭，无法认领。现在显示的是它的当前状态。",
+      "leadOpenExists": "此人已有一个进行中的线索 #{{number}}，请打开那一个。",
+      "leadTeamFull": "此线索已有 {{max}} 人在跟进，请先移除一人。"
     }
   },
   "frontend": {

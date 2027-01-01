@@ -88,7 +88,12 @@
       "billingCycleFixed": "Un plan pagado conserva su ciclo de facturación. Elige un plan con tu ciclo actual.",
       "accountNotActive": "Esta cuenta no está activa. Consulta al propietario o a un administrador de tu clínica.",
       "loginMethodTurnedOff": "Esta forma de iniciar sesión está desactivada en tu cuenta. Usa otra.",
-      "safetyCheckNotPassed": "La comprobación de seguridad no se superó. Pulsa el botón de nuevo."
+      "safetyCheckNotPassed": "La comprobación de seguridad no se superó. Pulsa el botón de nuevo.",
+      "leadHeld": "{{owner}} tiene este lead hasta el {{date}}, {{time}}. Inténtalo de nuevo después.",
+      "leadHeldBy": "{{owner}} tiene este lead. Inténtalo de nuevo cuando termine su reserva.",
+      "leadClosed": "Este lead está cerrado, así que no se puede reclamar. Ahora muestra su estado actual.",
+      "leadOpenExists": "Esta persona ya tiene un lead abierto, #{{number}}. Abre ese.",
+      "leadTeamFull": "Este lead ya tiene {{max}} personas trabajando en él. Quita a alguien primero."
     }
   },
   "frontend": {

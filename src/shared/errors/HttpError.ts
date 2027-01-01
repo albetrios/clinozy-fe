@@ -58,6 +58,29 @@ export function apiErrorReason(error: unknown): string | undefined {
 }
 
 /**
+ * The refusal's facts — clinozy-be's `error.details` (`lead_held`: the lead, its holder and when the
+ * hold ends; `lead_open_exists`: the open lead and its number) — or an empty record when it carries
+ * none (an older server, another refusal). Only text and number values are kept: a screen words
+ * them itself, never showing the server's ids or machine times as they come.
+ */
+export function apiErrorDetails(
+  error: unknown,
+): Readonly<Record<string, string | number>> {
+  if (!isHttpError(error)) return {};
+  const body = error.data as { error?: { details?: unknown } } | null | undefined;
+  const details = body?.error?.details;
+  if (typeof details !== 'object' || details === null || Array.isArray(details))
+    return {};
+  const kept: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(details)) {
+    if ((typeof value === 'string' && value !== '') || typeof value === 'number') {
+      kept[key] = value;
+    }
+  }
+  return kept;
+}
+
+/**
  * Whether a write was refused as stale (`409 record_changed`): someone saved the record after
  * the version the write was built on (its `expected_updated_at`), so nothing was overwritten.
  */

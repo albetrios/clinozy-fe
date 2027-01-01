@@ -88,7 +88,12 @@
       "billingCycleFixed": "Ein bezahlter Tarif behält seinen Abrechnungszeitraum. Wählen Sie einen Tarif mit Ihrem aktuellen Zeitraum.",
       "accountNotActive": "Dieses Konto ist nicht aktiv. Wenden Sie sich an den Inhaber oder einen Admin Ihrer Klinik.",
       "loginMethodTurnedOff": "Diese Anmeldeart ist für Ihr Konto deaktiviert. Verwenden Sie eine andere.",
-      "safetyCheckNotPassed": "Die Sicherheitsprüfung war nicht erfolgreich. Drücken Sie die Schaltfläche erneut."
+      "safetyCheckNotPassed": "Die Sicherheitsprüfung war nicht erfolgreich. Drücken Sie die Schaltfläche erneut.",
+      "leadHeld": "{{owner}} hält diesen Lead bis {{date}}, {{time}}. Versuchen Sie es danach erneut.",
+      "leadHeldBy": "{{owner}} hält diesen Lead. Versuchen Sie es erneut, wenn die Reservierung endet.",
+      "leadClosed": "Dieser Lead ist geschlossen und kann nicht übernommen werden. Er zeigt jetzt seinen aktuellen Stand.",
+      "leadOpenExists": "Diese Person hat bereits einen offenen Lead, #{{number}}. Öffnen Sie diesen.",
+      "leadTeamFull": "An diesem Lead arbeiten bereits {{max}} Personen. Entfernen Sie zuerst jemanden."
     }
   },
   "frontend": {

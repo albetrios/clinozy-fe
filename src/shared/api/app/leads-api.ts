@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { api } from '@/core/http/api.ts';
+import { api, buildApiPath } from '@/core/http/api.ts';
+import { apiClient } from '@/core/http/fetch-client.ts';
 import { pageOf } from '@/core/http/pagination.ts';
 
 import { createdRangeOf, followUpRangeOf } from './app-filter-ranges.ts';
@@ -187,6 +188,45 @@ export async function claimLead(
     idempotencyKey,
   });
   return toLeadRecord(leadWire.parse(response.data));
+}
+
+/**
+ * Put one member on a lead's team (bug 123) — only that one, so a colleague's add, or the writer of
+ * a note made meanwhile, is never dropped by a list read earlier; at most ten
+ * (`409 lead_involved_full`), never the owner (`400`). One already there is a no-op, so a retry is
+ * safe.
+ *
+ * @remarks Sent through `apiClient`: clinozy-be's document leaves this route's body
+ * (`{ membership_id }`) and its answer (the lead) untyped, so `api.post` would refuse the body.
+ */
+export async function addLeadInvolved({
+  leadId,
+  membershipId,
+  idempotencyKey,
+}: {
+  leadId: string;
+  membershipId: string;
+  idempotencyKey: string;
+}): Promise<LeadRecord> {
+  const response = await apiClient.post<unknown>(
+    buildApiPath('/app/leads/{lead_id}/involved-members', { lead_id: leadId }),
+    { membership_id: membershipId },
+    { idempotencyKey },
+  );
+  return toLeadRecord(leadWire.parse(response.data));
+}
+
+/** Take one member off a lead's team (bug 123) — only that one; one not on it is a no-op. */
+export async function removeLeadInvolved({
+  leadId,
+  membershipId,
+}: {
+  leadId: string;
+  membershipId: string;
+}): Promise<void> {
+  await api.delete('/app/leads/{lead_id}/involved-members/{membership_id}', {
+    params: { lead_id: leadId, membership_id: membershipId },
+  });
 }
 
 /** Let a held lead go back to the team. */
