@@ -141,7 +141,7 @@ export function useRoleReach(
     confirmManage: async (member) => {
       const known = canManageMember(member);
       if (known !== undefined) return known;
-      const codes = await queryClient.fetchQuery(memberRead(member.membershipId));
+      const codes = await queryClient.query(memberRead(member.membershipId));
       return codes.every(holds);
     },
   };
