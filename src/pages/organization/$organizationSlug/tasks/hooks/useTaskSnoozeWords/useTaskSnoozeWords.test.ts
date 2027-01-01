@@ -1,5 +1,5 @@
 import { cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ensureNamespace } from '@/lib/i18n/load-namespace.ts';
 import { appInstant } from '@/shared/api/app/app-time.ts';
@@ -30,9 +30,14 @@ beforeAll(async () => {
 
 beforeEach(() => {
   useLocaleStore.setState({ formatLocale: 'en-GB', hourCycle: 'h12' });
+  // The clock reads October 2026, as the dates do: a date of another year is written with its
+  // year, so a test run in a later year must not see these as last year's.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FRIDAY);
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   useLocaleStore.setState({
     formatLocale: initial.formatLocale,
