@@ -48,6 +48,7 @@ import {
   type TreatmentStart,
   withTemplate,
 } from './treatment-form.ts';
+import { namesOffered } from './treatment-names.ts';
 import { TreatmentReverseConfirm } from './treatment-reverse-confirm.tsx';
 import {
   TreatmentAftercareFields,
@@ -88,6 +89,11 @@ export interface TreatmentDrawerProps {
   names: readonly AppointmentTreatment[] | null;
   /** The ids of every offering the clinic sells now, packages too; null when the read failed. */
   sold: ReadonlySet<string> | null;
+  /**
+   * The branch a new session is at — the visit's, else the header's: it offers only the treatments
+   * sold there (bug 198). Absent or null, every one.
+   */
+  branchId?: string | null;
   /** What a new treatment starts on (`treatmentStartOf`). */
   start: TreatmentStart | undefined;
   /** Who a new treatment starts with. */
@@ -393,6 +399,7 @@ export function TreatmentDrawer({
   packagesRead,
   names,
   sold,
+  branchId = null,
   start,
   staff,
   template,
@@ -461,7 +468,7 @@ export function TreatmentDrawer({
   const steps = useTreatmentSteps({
     form,
     values,
-    names: names ?? [],
+    names: namesOffered(names ?? [], { branchId, editing: opened !== null }),
     sold,
     packages: spendable,
     sessions,

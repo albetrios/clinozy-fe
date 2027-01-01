@@ -1,7 +1,9 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import {
   cancelAppointment,
   copyAppointment,
@@ -14,13 +16,18 @@ import type {
   AppointmentRow,
   AppointmentSlotDay,
 } from '@/shared/api/app/appointments-contracts.ts';
+import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import {
   createContact,
   fetchContact,
   updateContact,
 } from '@/shared/api/app/contacts-api.ts';
 import type { Contact } from '@/shared/api/app/contacts-contracts.ts';
-import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
+import {
+  type DirectoryMember,
+  type DirectoryRole,
+  fetchRoleDirectory,
+} from '@/shared/api/app/directory-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
 import { CONFIRM_TEST_IDS } from '@/shared/components/ConfirmDialog/index.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
@@ -30,6 +37,7 @@ import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import {
   fixtureActiveBranches,
+  fixtureRoleDirectory,
   signInTestMember,
 } from '@/tests/utils/app-shell-doubles.ts';
 import {
@@ -41,6 +49,8 @@ import {
   DOCTOR_ARJUN,
   DOCTOR_NISHA,
   slotDay,
+  teamDoctor,
+  TEST_BRANCH_ID,
 } from '@/tests/utils/appointment-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { fsi, lri } from '@/tests/utils/bidi-marks.ts';
@@ -92,6 +102,12 @@ const world = vi.hoisted(() => ({
   contacts: [] as Contact[],
   lead: null as LeadRecord | null,
   team: [] as DirectoryMember[],
+  /** The member's open branches (`GET /app/branches/my`), main first. */
+  branches: [] as BranchOption[],
+  /** The organization's roles (`GET /app/roles`). */
+  roles: [] as DirectoryRole[],
+  /** The signed-in member's membership; null when they have none here. */
+  me: null as string | null,
 }));
 
 /** A new booking's id — #2870. */
@@ -304,6 +320,7 @@ vi.mock('@/shared/api/app/leads-api.ts', async (importOriginal) => {
 vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchTeamDirectory: vi.fn(async () => structuredClone(world.team)),
+  fetchRoleDirectory: vi.fn(async () => structuredClone(world.roles)),
   fetchMemberNames: vi.fn(
     async (ids: readonly string[]) =>
       new Map(
@@ -312,6 +329,16 @@ vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => ({
           .map((member) => [member.id, member.name]),
       ),
   ),
+}));
+
+vi.mock('@/shared/api/app/branches-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchActiveBranches: vi.fn(async () => structuredClone(world.branches)),
+}));
+
+vi.mock('@/shared/tenancy/my-membership.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  findMyMembershipId: vi.fn(async () => world.me),
 }));
 
 // The one offerings catalogue — "From offerings" and the chat's offering names: empty here.
@@ -344,7 +371,10 @@ import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
 import { offeringRecord } from '@/tests/utils/offering-doubles.ts';
 
 import { APPOINTMENT_FORM_TEST_IDS as IDS } from './appointment-form.constants.ts';
-import type { AppointmentFormMode } from './appointment-form-model.ts';
+import type {
+  AppointmentFormMode,
+  AppointmentFormPrefill,
+} from './appointment-form-model.ts';
 import { AppointmentForm, type AppointmentFormProps } from './AppointmentForm.tsx';
 
 const NEW = IDS.createDrawer;
@@ -482,9 +512,17 @@ beforeEach(async () => {
   world.slots = new Map();
   world.contacts = [structuredClone(RIYA)];
   world.lead = structuredClone(RIYA_LEAD);
-  world.team = [DOCTOR_NISHA, DOCTOR_ARJUN];
+  world.branches = await fixtureActiveBranches();
+  world.roles = await fixtureRoleDirectory();
+  world.me = null;
+  // Both doctors work at every branch — the branch rules have their own tests below.
+  const everywhere = [TEST_BRANCH_ID, ...world.branches.map((branch) => branch.id)];
+  world.team = [DOCTOR_NISHA, DOCTOR_ARJUN].map((member) => ({
+    ...member,
+    branchIds: everywhere,
+  }));
   signInTestMember();
-  const [main] = await fixtureActiveBranches();
+  const [main] = world.branches;
   mainBranchId = main?.id ?? '';
 });
 afterEach(() => {
@@ -805,7 +843,8 @@ describe('AppointmentForm — New (KICKOFF §6.4)', () => {
       appointment: { id: BOOKED_ID, date: '2026-10-05', startTime: '10:30' },
     });
     expect(notifyMock.success).toHaveBeenCalledWith(
-      expect.stringMatching(/^Booked #2870 · .* · confirm request queued$/),
+      // Three open branches: the toast names the one it was booked at (bug 201).
+      expect.stringMatching(/^Booked #2870 at Adajan · .* · confirm request queued$/),
     );
   });
 
@@ -911,9 +950,32 @@ describe('AppointmentForm — New (KICKOFF §6.4)', () => {
     expect(createAppointment).not.toHaveBeenCalled();
   });
 
+  it('copies a booking from a branch the member cannot book at to their one open branch — never stuck', async () => {
+    const user = setUser();
+    world.branches = world.branches.filter((branch) => branch.id === mainBranchId);
+    const source = appointmentRow({ branchId: 'brn_elsewhere0000000000' });
+    world.appointments = [source];
+    const { onSaved } = renderNew({ prefill: { copyOf: source.id } });
+    const panel = await form(NEW);
+    await user.click(await slotAt(panel, '14:00'));
+    expect(vi.mocked(fetchAppointmentSlots).mock.lastCall?.[0].branchId).toBe(
+      mainBranchId,
+    );
+    await user.click(within(panel).getByTestId(`${NEW}-save`));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(createAppointment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        input: expect.objectContaining({ branchId: mainBranchId }),
+      }),
+    );
+  });
+
   it("keeps a copied booking's own branch — its slots and the copy are that branch's", async () => {
     const user = setUser();
-    const otherBranchId = 'brn_east0000000000000000';
+    // An open branch of the member's, not the one a New booking starts at (a branch they cannot
+    // book at starts the copy there instead — "never stuck" above).
+    const otherBranchId =
+      world.branches.find((branch) => branch.id !== mainBranchId)?.id ?? '';
     const source = appointmentRow({ branchId: otherBranchId });
     world.appointments = [source];
     const { onSaved } = renderNew({ prefill: { copyOf: source.id } });
@@ -1695,5 +1757,890 @@ describe('AppointmentForm — the grid of a booking being moved (WF-02)', () => 
             params.machineId === undefined,
         ),
     ).toBe(true);
+  });
+});
+
+/** The prefill the page hands over — the path first, its search a moment later. */
+const latePage: { setPrefill: (prefill: AppointmentFormPrefill) => void } = {
+  setPrefill: () => undefined,
+};
+
+function LatePrefillForm({ start }: { start: AppointmentFormPrefill }) {
+  const [prefill, setPrefill] = useState(start);
+  useEffect(() => {
+    latePage.setPrefill = setPrefill;
+  }, []);
+  return <AppointmentForm open mode="create" prefill={prefill} onClose={vi.fn()} />;
+}
+
+describe('AppointmentForm — a clicked Day spot whose time arrives late (bug 114)', () => {
+  it('fills in the clicked time once it arrives — the last spot clicked wins', async () => {
+    renderWithProviders(<LatePrefillForm start={{ date: '2026-10-05' }} />);
+    const panel = await form(NEW);
+    const save = within(panel).getByTestId(`${NEW}-save`);
+    expect(save).toHaveTextContent(/^Pick a time/);
+    act(() => latePage.setPrefill({ date: '2026-10-05', time: '14:00' }));
+    expect(save).toHaveTextContent(`Book ${fsi('Mon, 5 Oct')}, ${fsi('2:00 pm')}`);
+    act(() => latePage.setPrefill({ date: '2026-10-05', time: '14:30' }));
+    expect(save).toHaveTextContent(`Book ${fsi('Mon, 5 Oct')}, ${fsi('2:30 pm')}`);
+  });
+
+  it('never replaces a time the desk already picked', async () => {
+    const user = setUser();
+    renderWithProviders(<LatePrefillForm start={{ date: '2026-10-05' }} />);
+    const panel = await form(NEW);
+    await user.click(await slotAt(panel, '10:30'));
+    act(() => latePage.setPrefill({ date: '2026-10-05', time: '14:00' }));
+    expect(within(panel).getByTestId(`${NEW}-save`)).toHaveTextContent(
+      `Book ${fsi('Mon, 5 Oct')}, ${fsi('10:30 am')}`,
+    );
+  });
+});
+
+describe('AppointmentForm — a longer visit than its picked time holds (bug 118)', () => {
+  /** The doctor's free starts: a 60-minute visit no longer fits at 14:30 (the day ends at 15:00). */
+  const startsFor = (minutes: number) =>
+    minutes >= 60
+      ? ['10:00', '10:30', '14:00']
+      : ['10:00', '10:30', '11:00', '14:00', '14:30'];
+
+  async function pickThenLengthen(time: string) {
+    const user = setUser();
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    await user.click(await slotAt(panel, time));
+    await user.click(within(panel).getByTestId(IDS.detailsToggle));
+    await user.click(within(panel).getByTestId(`${IDS.length}-60`));
+    return within(panel).getByTestId(`${NEW}-save`);
+  }
+
+  it('clears a time the longer visit no longer fits: "Pick a time"', async () => {
+    vi.mocked(fetchAppointmentSlots).mockImplementation(async (params) =>
+      slotDay(params.date, startsFor(params.durationMin)),
+    );
+    const save = await pickThenLengthen('14:30');
+    await waitFor(() => expect(save).toHaveTextContent(/^Pick a time/));
+    // Said, not only shown: the time went, and why.
+    expect(notifyMock.info).toHaveBeenCalledWith(
+      '2:30 pm no longer fits a 60-minute visit · pick a time',
+      { id: 'appointment-time-cleared' },
+    );
+  });
+
+  it('checks a clicked time off the grid’s step against a finer grid (18:45 on 30-minute rows)', async () => {
+    const user = setUser();
+    vi.mocked(fetchAppointmentSlots).mockImplementation(async (params) => {
+      if (params.step === 15) {
+        return slotDay(
+          params.date,
+          params.durationMin >= 60 ? ['14:00', '14:15'] : ['14:00', '14:15', '14:45'],
+        );
+      }
+      return slotDay(params.date, ['14:00']);
+    });
+    renderNew({ prefill: { date: '2026-10-05', time: '14:45' } });
+    const panel = await form(NEW);
+    await user.click(within(panel).getByTestId(`${IDS.length}-60`));
+    await waitFor(() =>
+      expect(fetchAppointmentSlots).toHaveBeenCalledWith(
+        expect.objectContaining({ durationMin: 60, step: 15 }),
+      ),
+    );
+    await waitFor(() =>
+      expect(within(panel).getByTestId(`${NEW}-save`)).toHaveTextContent(/^Pick a time/),
+    );
+  });
+
+  it('checks a clicked time that arrives after the length changed (bugs 114 and 118)', async () => {
+    const user = setUser();
+    vi.mocked(fetchAppointmentSlots).mockImplementation(async (params) =>
+      slotDay(params.date, startsFor(params.durationMin)),
+    );
+    renderWithProviders(<LatePrefillForm start={{ date: '2026-10-05' }} />);
+    const panel = await form(NEW);
+    await user.click(within(panel).getByTestId(`${IDS.length}-60`));
+    act(() => latePage.setPrefill({ date: '2026-10-05', time: '14:30' }));
+    await waitFor(() =>
+      expect(within(panel).getByTestId(`${NEW}-save`)).toHaveTextContent(/^Pick a time/),
+    );
+  });
+
+  it('keeps a time the longer visit still fits', async () => {
+    vi.mocked(fetchAppointmentSlots).mockImplementation(async (params) =>
+      slotDay(params.date, startsFor(params.durationMin)),
+    );
+    const save = await pickThenLengthen('14:00');
+    await waitFor(() =>
+      expect(fetchAppointmentSlots).toHaveBeenLastCalledWith(
+        expect.objectContaining({ durationMin: 60 }),
+      ),
+    );
+    await act(async () => undefined);
+    expect(save).toHaveTextContent(`Book ${fsi('Mon, 5 Oct')}, ${fsi('2:00 pm')}`);
+  });
+
+  it('judges only the new length’s starts — never the old ones still on screen', async () => {
+    let answer: (day: AppointmentSlotDay) => void = vi.fn();
+    vi.mocked(fetchAppointmentSlots).mockImplementation((params) =>
+      params.durationMin >= 60
+        ? new Promise((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve(slotDay(params.date, startsFor(params.durationMin))),
+    );
+    const save = await pickThenLengthen('14:30');
+    await waitFor(() =>
+      expect(fetchAppointmentSlots).toHaveBeenLastCalledWith(
+        expect.objectContaining({ durationMin: 60 }),
+      ),
+    );
+    // Slow internet: the longer visit's starts are still on their way.
+    expect(save).toHaveTextContent(`Book ${fsi('Mon, 5 Oct')}, ${fsi('2:30 pm')}`);
+    act(() => answer(slotDay('2026-10-05', startsFor(60))));
+    await waitFor(() => expect(save).toHaveTextContent(/^Pick a time/));
+  });
+});
+
+describe('AppointmentForm — a checked-in visit (bug 156)', () => {
+  const checkedIn = appointmentRow({
+    date: APPOINTMENT_TODAY,
+    startTime: '08:30',
+    status: 'checked_in',
+  });
+
+  it('fixes type, doctor and length with the reason on screen — a note still saves', async () => {
+    const user = setUser();
+    const { onSaved } = renderBooking(checkedIn);
+    const panel = await form(EDIT);
+    await user.click(within(panel).getByTestId(IDS.detailsToggle));
+    expect(within(panel).getByTestId(IDS.detailsLocked)).toHaveTextContent(
+      'This visit has started · type, treatment, doctor and length can no longer change',
+    );
+    expect(within(panel).getByTestId(`${IDS.type}-treatment`)).toBeDisabled();
+    expect(within(panel).getByTestId(IDS.doctor)).toBeDisabled();
+    expect(within(panel).getByTestId(`${IDS.length}-60`)).toBeDisabled();
+    await user.type(within(panel).getByTestId(IDS.notes), 'Wants a peel');
+    await user.click(within(panel).getByTestId(`${EDIT}-save`));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(updateAppointment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ fields: { notes: 'Wants a peel' } }),
+    );
+  });
+});
+
+describe('AppointmentForm — the clinic’s treatments (bugs 105, 203)', () => {
+  it('never offers the built-in twin of a treatment the clinic switched off (bug 105)', async () => {
+    const user = setUser();
+    vi.mocked(fetchAllOfferings).mockResolvedValue([
+      offeringRecord({ id: 'off_hydra', name: 'Hydrafacial', isActive: false }),
+    ]);
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    await user.click(within(panel).getByTestId(`${IDS.type}-treatment`));
+    await waitFor(() => expect(fetchAllOfferings).toHaveBeenCalled());
+    await act(async () => undefined);
+    await user.click(within(panel).getByTestId(IDS.treatment));
+    await screen.findByTestId(`${IDS.treatment}-option-common:Peel`);
+    expect(
+      screen.queryByTestId(`${IDS.treatment}-option-common:Hydrafacial`),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows a visit’s switched-off treatment by name and keeps it when a note is saved (bug 203)', async () => {
+    const user = setUser();
+    vi.mocked(fetchAllOfferings).mockResolvedValue([
+      offeringRecord({
+        id: 'off_milk',
+        name: 'Milk facial',
+        durationMin: 45,
+        isActive: false,
+      }),
+    ]);
+    const { onSaved } = renderBooking({
+      ...BOOKING,
+      type: 'treatment',
+      serviceLabel: 'Milk facial',
+      offeringId: 'off_milk',
+      durationMin: 45,
+      endTime: '11:15',
+    });
+    const panel = await form(EDIT);
+    await waitFor(() =>
+      expect(within(panel).getByTestId(IDS.treatment)).toHaveTextContent(
+        'Milk facial (not sold any more)',
+      ),
+    );
+    await user.type(within(panel).getByTestId(IDS.notes), 'Bring the patch test');
+    await user.click(within(panel).getByTestId(`${EDIT}-save`));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(updateAppointment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ fields: { notes: 'Bring the patch test' } }),
+    );
+  });
+
+  it('says an old visit’s treatment sold at another branch is “not sold at this branch”, and keeps it (bug 198)', async () => {
+    vi.mocked(fetchAllOfferings).mockResolvedValue([
+      offeringRecord({
+        id: 'off_milk',
+        name: 'Milk facial',
+        durationMin: 45,
+        branchIds: ['brn_elsewhere0000000000'],
+      }),
+    ]);
+    renderBooking({
+      ...BOOKING,
+      type: 'treatment',
+      serviceLabel: 'Milk facial',
+      offeringId: 'off_milk',
+      durationMin: 45,
+      endTime: '11:15',
+    });
+    const panel = await form(EDIT);
+    await waitFor(() =>
+      expect(within(panel).getByTestId(IDS.treatment)).toHaveTextContent(
+        'Milk facial (not sold at this branch)',
+      ),
+    );
+    expect(within(panel).getByTestId(IDS.treatment)).not.toHaveTextContent('any more');
+  });
+
+  it('asks for the treatment again in a Copy of a visit whose treatment is switched off (bug 203)', async () => {
+    const user = setUser();
+    vi.mocked(fetchAllOfferings).mockResolvedValue([
+      offeringRecord({ id: 'off_milk', name: 'Milk facial', isActive: false }),
+    ]);
+    const source = appointmentRow({
+      branchId: mainBranchId,
+      type: 'treatment',
+      serviceLabel: 'Milk facial',
+      offeringId: 'off_milk',
+      durationMin: 45,
+    });
+    world.appointments = [source];
+    renderNew({ prefill: { copyOf: source.id } });
+    const panel = await form(NEW);
+    await waitFor(() => expect(fetchAllOfferings).toHaveBeenCalled());
+    await user.click(within(panel).getByTestId(IDS.detailsToggle));
+    await waitFor(() =>
+      expect(within(panel).getByTestId(IDS.treatment)).toHaveTextContent(
+        'Pick a treatment',
+      ),
+    );
+    await user.click(await slotAt(panel, '14:00'));
+    await user.click(within(panel).getByTestId(`${NEW}-save`));
+    expect(notifyMock.warning).toHaveBeenCalledWith('Pick a treatment');
+    expect(copyAppointment).not.toHaveBeenCalled();
+    expect(createAppointment).not.toHaveBeenCalled();
+  });
+});
+
+describe('AppointmentForm — today is the clinic’s, once its zone is known (time zone review)', () => {
+  /** 23:00 in India: already the next day in a clinic 14 hours ahead of UTC. */
+  const LATE_EVENING = new Date('2026-10-03T17:30:00Z');
+  afterEach(() => {
+    setAppTimeZone('Asia/Kolkata');
+  });
+
+  it('moves an untouched New form to the clinic’s today when its zone arrives', async () => {
+    vi.setSystemTime(LATE_EVENING);
+    renderNew();
+    const panel = await form(NEW);
+    openSlotStep(panel);
+    await waitFor(() =>
+      expect(fetchAppointmentSlots).toHaveBeenLastCalledWith(
+        expect.objectContaining({ date: '2026-10-03' }),
+      ),
+    );
+    act(() => {
+      setAppTimeZone('Pacific/Kiritimati');
+    });
+    await waitFor(() =>
+      expect(fetchAppointmentSlots).toHaveBeenLastCalledWith(
+        expect.objectContaining({ date: '2026-10-04' }),
+      ),
+    );
+    expect(within(panel).getByTestId(`${IDS.quickDate}-today`)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('keeps a day the desk picked', async () => {
+    const user = setUser();
+    vi.setSystemTime(LATE_EVENING);
+    renderNew();
+    const panel = await form(NEW);
+    openSlotStep(panel);
+    await user.click(within(panel).getByTestId(`${IDS.quickDate}-next-week`));
+    act(() => {
+      setAppTimeZone('Pacific/Kiritimati');
+    });
+    await act(async () => undefined);
+    expect(vi.mocked(fetchAppointmentSlots).mock.lastCall?.[0]).toMatchObject({
+      date: '2026-10-10',
+    });
+  });
+});
+
+describe('AppointmentForm — the branch and who can be booked there (bugs 198, 199, 201, 202)', () => {
+  /** The three open branches of the fixture clinic, main first: Adajan, then Varachha and Vesu. */
+  const branchIdOf = (name: string) =>
+    world.branches.find((branch) => branch.name === name)?.id ?? '';
+  const OWNER_ROLE_ID = 'rol_owner000000000000000';
+  const DESK_ROLE_ID = 'rol_desk0000000000000000';
+  const ACCOUNTANT_ROLE_ID = 'rol_accountant0000000000';
+  /** Aarti the accountant — first of the team by name, and no doctor. */
+  const ACCOUNTANT = teamDoctor({
+    id: 'mem_aarti0000000000000000',
+    name: 'Aarti Accounts',
+    initials: 'AA',
+    roleIds: [ACCOUNTANT_ROLE_ID],
+  });
+  /** Farah at the front desk. */
+  const DESK = teamDoctor({
+    id: 'mem_farah0000000000000000',
+    name: 'Farah Desk',
+    initials: 'FD',
+    roleIds: [DESK_ROLE_ID],
+  });
+  /** Dr. Nitin — a doctor at Vesu only. */
+  const NITIN = teamDoctor({
+    id: 'mem_nitin0000000000000000',
+    name: 'Nitin Rao',
+    initials: 'NR',
+  });
+  /** The owner — a doctor in a small clinic, bookable at every branch without working there. */
+  const OWNER = teamDoctor({
+    id: 'mem_owner0000000000000000',
+    name: 'Owen Owner',
+    initials: 'OO',
+    roleIds: [OWNER_ROLE_ID],
+    branchIds: [],
+  });
+
+  /** The clinic: the accountant, the desk and Nisha at every branch; Nitin at Vesu; the owner. */
+  function clinic() {
+    const every = world.branches.map((branch) => branch.id);
+    world.roles = [
+      ...world.roles,
+      {
+        id: OWNER_ROLE_ID,
+        name: 'Owner',
+        tone: 'sky',
+        isSystem: true,
+        isLocked: true,
+        preset: 'owner',
+      },
+      {
+        id: DESK_ROLE_ID,
+        name: 'Front desk',
+        tone: 'sage',
+        isSystem: true,
+        isLocked: false,
+        preset: 'front_desk',
+      },
+      {
+        id: ACCOUNTANT_ROLE_ID,
+        name: 'Accountant',
+        tone: 'lav',
+        isSystem: true,
+        isLocked: false,
+        preset: 'accountant',
+      },
+    ];
+    world.team = [
+      { ...ACCOUNTANT, branchIds: every },
+      { ...DESK, branchIds: every },
+      { ...DOCTOR_NISHA, branchIds: every },
+      { ...NITIN, branchIds: [branchIdOf('Vesu')] },
+      OWNER,
+    ];
+  }
+
+  /** The branch's default doctor, as `GET /app/branches/my` sends it. */
+  function defaultDoctor(branchName: string, doctorId: string) {
+    world.branches = world.branches.map((branch) =>
+      branch.name === branchName ? { ...branch, defaultDoctorId: doctorId } : branch,
+    );
+  }
+
+  /** The header's branch pick, saved in the member's preferences. */
+  async function pickHeaderBranches(names: readonly string[]) {
+    const { saveMyPreferences } = await import('@/shared/api/app/preferences-api.ts');
+    await saveMyPreferences({ branchFilter: names.map(branchIdOf) });
+  }
+
+  /** The doctor the grid asks for — the one the form holds. */
+  const askedDoctor = () => vi.mocked(fetchAppointmentSlots).mock.lastCall?.[0].doctorId;
+  const askedBranch = () => vi.mocked(fetchAppointmentSlots).mock.lastCall?.[0].branchId;
+
+  /** The Doctor field's options, by id. */
+  async function doctorOptions(panel: HTMLElement) {
+    const user = setUser();
+    await user.click(within(panel).getByTestId(IDS.doctor));
+    const listbox = await screen.findByRole('listbox');
+    const ids = within(listbox)
+      .getAllByRole('option')
+      .map((option) =>
+        option.getAttribute('data-testid')?.replace(`${IDS.doctor}-option-`, ''),
+      );
+    await user.keyboard('{Escape}');
+    return ids;
+  }
+
+  it('starts with the branch’s default doctor (bug 199)', async () => {
+    clinic();
+    defaultDoctor('Adajan', NITIN.id);
+    defaultDoctor('Adajan', DOCTOR_NISHA.id);
+    renderNew({ prefill: { date: '2026-10-05' } });
+    await form(NEW);
+    await waitFor(() => expect(askedDoctor()).toBe(DOCTOR_NISHA.id));
+  });
+
+  it('never starts with the accountant or the front desk, even as the default (bug 199)', async () => {
+    clinic();
+    defaultDoctor('Adajan', DESK.id);
+    renderNew({ prefill: { date: '2026-10-05' } });
+    await form(NEW);
+    await waitFor(() => expect(askedDoctor()).toBe(DOCTOR_NISHA.id));
+  });
+
+  it('skips a default doctor who left, then starts with the signed-in doctor (bug 199)', async () => {
+    clinic();
+    defaultDoctor('Adajan', 'mem_gone00000000000000000');
+    world.me = OWNER.id;
+    renderNew({ prefill: { date: '2026-10-05' } });
+    await form(NEW);
+    await waitFor(() => expect(askedDoctor()).toBe(OWNER.id));
+  });
+
+  it('starts with nobody when nobody can be the doctor', async () => {
+    clinic();
+    world.team = world.team.filter((member) => member.id === ACCOUNTANT.id);
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    expect(within(panel).getByTestId(IDS.doctor)).toHaveTextContent('Pick a doctor');
+  });
+
+  it('keeps the doctor clicked on the Day calendar over the default (bug 199)', async () => {
+    clinic();
+    defaultDoctor('Adajan', DOCTOR_NISHA.id);
+    renderNew({ prefill: { date: '2026-10-05', time: '10:00', doctorId: OWNER.id } });
+    await form(NEW);
+    await waitFor(() => expect(askedDoctor()).toBe(OWNER.id));
+  });
+
+  it('shows the branch on a New visit, the header’s first pick, and uses its default doctor (bugs 199, 201)', async () => {
+    clinic();
+    defaultDoctor('Vesu', NITIN.id);
+    await pickHeaderBranches(['Vesu', 'Varachha']);
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    // Varachha comes before Vesu in the branch order.
+    expect(within(panel).getByTestId(IDS.branch)).toHaveTextContent('Varachha');
+    await waitFor(() => expect(askedBranch()).toBe(branchIdOf('Varachha')));
+    await pickHeaderBranches(['Vesu']);
+    cleanup();
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const single = await form(NEW);
+    expect(within(single).getByTestId(IDS.branch)).toHaveTextContent('Vesu');
+    await waitFor(() => expect(askedDoctor()).toBe(NITIN.id));
+  });
+
+  it('books at the branch picked in the form, and says it (bug 201)', async () => {
+    const user = setUser();
+    clinic();
+    world.contacts = [structuredClone(RIYA)];
+    renderNew({ prefill: { date: '2026-10-05', whoId: RIYA.id } });
+    const panel = await form(NEW);
+    await user.click(within(panel).getByTestId(IDS.branch));
+    await user.click(
+      await screen.findByTestId(`${IDS.branch}-option-${branchIdOf('Vesu')}`),
+    );
+    await waitFor(() => expect(askedBranch()).toBe(branchIdOf('Vesu')));
+    await user.click(await slotAt(panel, '10:30'));
+    await user.click(within(panel).getByTestId(`${NEW}-save`));
+    await waitFor(() => expect(createAppointment).toHaveBeenCalledOnce());
+    expect(vi.mocked(createAppointment).mock.calls[0]?.[0].input.branchId).toBe(
+      branchIdOf('Vesu'),
+    );
+    await waitFor(() =>
+      expect(notifyMock.success).toHaveBeenCalledWith(
+        expect.stringMatching(/^Booked #2870 at Vesu · /),
+      ),
+    );
+  });
+
+  it('shows no branch with one open branch', async () => {
+    world.branches = world.branches.slice(0, 1);
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    expect(within(panel).queryByTestId(IDS.branch)).toBeNull();
+  });
+
+  it('offers only the doctors who work at the branch, and the owner (bug 202)', async () => {
+    clinic();
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    const atMain = await doctorOptions(panel);
+    expect(atMain).toContain(DOCTOR_NISHA.id);
+    expect(atMain).toContain(OWNER.id);
+    expect(atMain).not.toContain(NITIN.id);
+    const user = setUser();
+    await user.click(within(panel).getByTestId(IDS.branch));
+    await user.click(
+      await screen.findByTestId(`${IDS.branch}-option-${branchIdOf('Vesu')}`),
+    );
+    expect(await doctorOptions(panel)).toContain(NITIN.id);
+  });
+
+  it('offers an admin who is no doctor at every branch, and never starts a visit on them (bug 202)', async () => {
+    clinic();
+    const ADMIN_ROLE_ID = 'rol_admin000000000000000';
+    const ADMIN = teamDoctor({
+      id: 'mem_abha00000000000000000',
+      name: 'Abha Admin',
+      initials: 'AB',
+      roleIds: [ADMIN_ROLE_ID],
+      branchIds: [],
+    });
+    world.roles = [
+      ...world.roles,
+      {
+        id: ADMIN_ROLE_ID,
+        name: 'Admin',
+        tone: 'plum',
+        isSystem: true,
+        isLocked: true,
+        preset: 'admin',
+      },
+    ];
+    // First of the team by name, the branch's default and the signed-in member — still no doctor.
+    world.team = [ADMIN, ...world.team];
+    defaultDoctor('Adajan', ADMIN.id);
+    defaultDoctor('Vesu', ADMIN.id);
+    world.me = ADMIN.id;
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    await waitFor(() => expect(askedDoctor()).toBe(DOCTOR_NISHA.id));
+    expect(await doctorOptions(panel)).toContain(ADMIN.id);
+    const user = setUser();
+    await user.click(within(panel).getByTestId(IDS.branch));
+    await user.click(
+      await screen.findByTestId(`${IDS.branch}-option-${branchIdOf('Vesu')}`),
+    );
+    await waitFor(() => expect(askedBranch()).toBe(branchIdOf('Vesu')));
+    expect(askedDoctor()).not.toBe(ADMIN.id);
+    expect(await doctorOptions(panel)).toContain(ADMIN.id);
+  });
+
+  it('offers who works at the branch when the roles cannot be read, and starts on its default doctor only (review item 3)', async () => {
+    clinic();
+    vi.mocked(fetchRoleDirectory).mockRejectedValue(new Error('offline'));
+    defaultDoctor('Vesu', NITIN.id);
+    world.me = DESK.id;
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    // Adajan has no default doctor: nobody is preselected, yet the list is never empty.
+    expect(within(panel).getByTestId(IDS.doctor)).toHaveTextContent('Pick a doctor');
+    const atAdajan = await doctorOptions(panel);
+    expect(atAdajan).toEqual(
+      expect.arrayContaining([ACCOUNTANT.id, DESK.id, DOCTOR_NISHA.id]),
+    );
+    expect(atAdajan).not.toContain(NITIN.id);
+    const user = setUser();
+    await user.click(within(panel).getByTestId(IDS.branch));
+    await user.click(
+      await screen.findByTestId(`${IDS.branch}-option-${branchIdOf('Vesu')}`),
+    );
+    await waitFor(() => expect(askedDoctor()).toBe(NITIN.id));
+  });
+
+  it('offers a member of the clinic’s own role where they work, never preselected (review item 4)', async () => {
+    clinic();
+    const SENIOR_ROLE_ID = 'rol_senior00000000000000';
+    const SENIOR = teamDoctor({
+      id: 'mem_sana00000000000000000',
+      name: 'Aaa Senior',
+      initials: 'AS',
+      roleIds: [SENIOR_ROLE_ID],
+      branchIds: [branchIdOf('Adajan')],
+    });
+    world.roles = [
+      ...world.roles,
+      {
+        id: SENIOR_ROLE_ID,
+        name: 'Senior desk',
+        tone: 'lime',
+        isSystem: false,
+        isLocked: false,
+        preset: null,
+      },
+    ];
+    world.team = [SENIOR, ...world.team];
+    defaultDoctor('Adajan', SENIOR.id);
+    world.me = SENIOR.id;
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    await waitFor(() => expect(askedDoctor()).toBe(DOCTOR_NISHA.id));
+    const options = await doctorOptions(panel);
+    expect(options).toContain(SENIOR.id);
+    expect(options).not.toContain(DESK.id);
+    expect(options).not.toContain(ACCOUNTANT.id);
+  });
+
+  it('picks the new branch’s doctor for an untouched field, clears a hand-picked one who does not work there (bugs 199, 202)', async () => {
+    const user = setUser();
+    clinic();
+    defaultDoctor('Vesu', NITIN.id);
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    await waitFor(() => expect(askedDoctor()).toBe(DOCTOR_NISHA.id));
+    await user.click(within(panel).getByTestId(IDS.branch));
+    await user.click(
+      await screen.findByTestId(`${IDS.branch}-option-${branchIdOf('Vesu')}`),
+    );
+    await waitFor(() => expect(askedDoctor()).toBe(NITIN.id));
+    // Picked by hand, then a branch where Nitin does not work.
+    await user.click(within(panel).getByTestId(IDS.doctor));
+    await user.click(await screen.findByTestId(`${IDS.doctor}-option-${NITIN.id}`));
+    await user.click(within(panel).getByTestId(IDS.branch));
+    await user.click(
+      await screen.findByTestId(`${IDS.branch}-option-${branchIdOf('Varachha')}`),
+    );
+    expect(within(panel).getByTestId(IDS.doctor)).toHaveTextContent('Pick a doctor');
+    expect(notifyMock.info).toHaveBeenCalledWith(
+      'Nitin Rao does not work at Varachha · pick another doctor',
+      expect.anything(),
+    );
+  });
+
+  it('keeps an old visit’s doctor who no longer works at its branch, marked (bug 202)', async () => {
+    clinic();
+    const user = setUser();
+    const booking = appointmentRow({
+      branchId: branchIdOf('Adajan'),
+      doctorId: NITIN.id,
+      doctor: NITIN,
+    });
+    const { onSaved } = renderBooking(booking);
+    const panel = await form(EDIT);
+    expect(within(panel).getByTestId(IDS.doctor)).toHaveTextContent(
+      'Nitin Rao (not at this branch)',
+    );
+    await user.clear(within(panel).getByTestId(IDS.reason));
+    await user.type(within(panel).getByTestId(IDS.reason), 'Review');
+    await user.click(within(panel).getByTestId(`${EDIT}-save`));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(vi.mocked(updateAppointment).mock.calls[0]?.[0].fields).not.toHaveProperty(
+      'doctorId',
+    );
+  });
+
+  it('says a visit’s branch off the open list can’t be booked, the same while slots load, on a past day or closed (review)', async () => {
+    const away = { ...BOOKING, branchId: 'brn_elsewhere0000000000' };
+    const label = 'Can’t book here';
+    // Slots still on their way: the same words, no flicker.
+    vi.mocked(fetchAppointmentSlots).mockImplementationOnce(() => new Promise(() => {}));
+    const loading = renderBooking(away);
+    const first = await form(EDIT);
+    expect(within(first).getByTestId(IDS.branch)).toHaveTextContent(label);
+    loading.unmount();
+    for (const closedReason of ['past', 'branch_inactive'] as const) {
+      world.slots.set(
+        BOOKING.date,
+        slotDay(BOOKING.date, [], { closedReason, closedLabel: null }),
+      );
+      const view = renderBooking(away);
+      const panel = await form(EDIT);
+      await waitFor(() => expect(fetchAppointmentSlots).toHaveBeenCalled());
+      expect(within(panel).getByTestId(IDS.branch)).toHaveTextContent(label);
+      expect(within(panel).getByTestId(IDS.branch)).not.toHaveTextContent(/closed|your/i);
+      view.unmount();
+    }
+  });
+
+  it('says plainly when the doctor does not work at the branch', async () => {
+    clinic();
+    world.slots.set(
+      '2026-10-05',
+      slotDay('2026-10-05', [], {
+        closedReason: 'doctor_not_at_branch',
+        closedLabel: null,
+      }),
+    );
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    openSlotStep(panel);
+    expect(
+      await within(panel).findByText(
+        'This doctor does not work at this branch · pick another doctor',
+      ),
+    ).toBeVisible();
+  });
+
+  it('never shows an old branch’s times after the branch changed (slow answer)', async () => {
+    const user = setUser();
+    clinic();
+    let answerOld: (day: AppointmentSlotDay) => void = vi.fn();
+    vi.mocked(fetchAppointmentSlots).mockImplementation((params) =>
+      params.branchId === branchIdOf('Adajan')
+        ? new Promise((resolve) => {
+            answerOld = resolve;
+          })
+        : Promise.resolve(slotDay(params.date, ['16:00'])),
+    );
+    renderNew({ prefill: { date: '2026-10-05' } });
+    const panel = await form(NEW);
+    await waitFor(() => expect(askedBranch()).toBe(branchIdOf('Adajan')));
+    await user.click(within(panel).getByTestId(IDS.branch));
+    await user.click(
+      await screen.findByTestId(`${IDS.branch}-option-${branchIdOf('Vesu')}`),
+    );
+    await slotAt(panel, '16:00');
+    await act(async () => answerOld(slotDay('2026-10-05', ['09:00'])));
+    expect(
+      within(panel)
+        .getAllByTestId(IDS.slotTime)
+        .map((slot) => slot.getAttribute('data-time')),
+    ).toEqual(['16:00']);
+  });
+
+  it('books once on a double click', async () => {
+    const user = setUser();
+    clinic();
+    renderNew({ prefill: { date: '2026-10-05', whoId: RIYA.id } });
+    const panel = await form(NEW);
+    await user.click(await slotAt(panel, '10:30'));
+    await user.dblClick(within(panel).getByTestId(`${NEW}-save`));
+    await waitFor(() => expect(createAppointment).toHaveBeenCalledOnce());
+  });
+
+  describe('treatments sold at the branch (bug 198)', () => {
+    const PICO = offeringRecord({
+      id: 'off_pico',
+      name: 'Pico laser toning',
+      category: 'treatment',
+      branchIds: [],
+    });
+    const EVERYWHERE = offeringRecord({
+      id: 'off_peel',
+      name: 'Glow peel',
+      category: 'treatment',
+      branchIds: [],
+    });
+
+    async function treatmentOptions(panel: HTMLElement) {
+      const user = setUser();
+      await user.click(within(panel).getByTestId(IDS.treatment));
+      const listbox = await screen.findByRole('listbox');
+      const names = within(listbox)
+        .getAllByRole('option')
+        .map((option) => option.textContent ?? '');
+      await user.keyboard('{Escape}');
+      return names;
+    }
+
+    it('lists a treatment only where it is sold, and clears it when the branch changes', async () => {
+      const user = setUser();
+      clinic();
+      vi.mocked(fetchAllOfferings).mockResolvedValue([
+        { ...PICO, branchIds: [branchIdOf('Vesu')] },
+        EVERYWHERE,
+      ]);
+      await pickHeaderBranches(['Vesu']);
+      renderNew({ prefill: { date: '2026-10-05', type: 'treatment' } });
+      const panel = await form(NEW);
+      expect((await treatmentOptions(panel)).join('|')).toContain('Pico laser toning');
+      await user.click(within(panel).getByTestId(IDS.treatment));
+      await user.click(await screen.findByTestId(`${IDS.treatment}-option-off_pico`));
+      await user.click(within(panel).getByTestId(IDS.branch));
+      await user.click(
+        await screen.findByTestId(`${IDS.branch}-option-${branchIdOf('Adajan')}`),
+      );
+      expect(within(panel).getByTestId(IDS.treatment)).toHaveTextContent(
+        'Pick a treatment',
+      );
+      expect(notifyMock.info).toHaveBeenCalledWith(
+        'Pico laser toning is not sold at Adajan · pick another treatment',
+        expect.anything(),
+      );
+      const atMain = (await treatmentOptions(panel)).join('|');
+      expect(atMain).not.toContain('Pico laser toning');
+      expect(atMain).toContain('Glow peel');
+    });
+
+    it('keeps an old visit’s treatment that is not sold at its branch', async () => {
+      clinic();
+      vi.mocked(fetchAllOfferings).mockResolvedValue([
+        { ...PICO, branchIds: [branchIdOf('Vesu')] },
+      ]);
+      const booking = appointmentRow({
+        branchId: branchIdOf('Adajan'),
+        type: 'treatment',
+        serviceLabel: 'Pico laser toning',
+        offeringId: 'off_pico',
+        durationMin: 30,
+      });
+      renderBooking(booking);
+      const panel = await form(EDIT);
+      expect(within(panel).getByTestId(IDS.treatment)).toHaveTextContent(
+        'Pico laser toning',
+      );
+    });
+  });
+});
+
+describe('AppointmentForm — review of form part one', () => {
+  afterEach(() => {
+    setAppTimeZone('Asia/Kolkata');
+  });
+
+  it('rechecks a kept time when the clinic’s zone moves today past it', async () => {
+    // 23:00 on the 3rd in India; 07:30 on the 4th in a clinic 14 hours ahead of UTC.
+    vi.setSystemTime(new Date('2026-10-03T17:30:00Z'));
+    renderNew({ prefill: { date: '2026-10-04', time: '07:00' } });
+    const panel = await form(NEW);
+    expect(within(panel).getByTestId(`${NEW}-save`)).not.toHaveTextContent(
+      /^Pick a time/,
+    );
+    act(() => {
+      setAppTimeZone('Pacific/Kiritimati');
+    });
+    await waitFor(() =>
+      expect(within(panel).getByTestId(`${NEW}-save`)).toHaveTextContent(/^Pick a time/),
+    );
+    expect(notifyMock.info).toHaveBeenCalledWith(
+      expect.stringMatching(/^7:00\s?(AM|am) has passed/),
+      expect.anything(),
+    );
+  });
+
+  it('says so when the clinic switches off the treatment just picked', async () => {
+    const user = setUser();
+    const peel = offeringRecord({
+      id: 'off_peel',
+      name: 'Glow peel',
+      category: 'treatment',
+      branchIds: [],
+    });
+    vi.mocked(fetchAllOfferings).mockResolvedValue([peel]);
+    const { queryClient } = renderNew({
+      prefill: { date: '2026-10-05', type: 'treatment' },
+    });
+    const panel = await form(NEW);
+    await user.click(within(panel).getByTestId(IDS.treatment));
+    await user.click(await screen.findByTestId(`${IDS.treatment}-option-off_peel`));
+    vi.mocked(fetchAllOfferings).mockResolvedValue([{ ...peel, isActive: false }]);
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() =>
+      expect(within(panel).getByTestId(IDS.treatment)).toHaveTextContent(
+        'Pick a treatment',
+      ),
+    );
+    expect(notifyMock.info).toHaveBeenCalledWith(
+      'Glow peel is no longer sold · pick another treatment',
+      expect.anything(),
+    );
   });
 });

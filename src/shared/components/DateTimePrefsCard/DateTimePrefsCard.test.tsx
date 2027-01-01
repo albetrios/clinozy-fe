@@ -1,8 +1,9 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import { pickerTestIds } from '@/shared/components/Picker/index.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 import { renderWithQueryClient } from '@/tests/utils/renderWithProviders.tsx';
@@ -20,6 +21,22 @@ describe('DateTimePrefsCard', () => {
       hourCycle: 'auto',
       timeZone: 'auto',
     });
+  });
+  afterEach(() => {
+    act(() => {
+      setAppTimeZone(APP_TIME_ZONE);
+    });
+  });
+
+  it("previews times in the clinic's own Timezone when no zone is picked, and follows a change", () => {
+    // The sample instant, 14:30 UTC, is 18:30 in Dubai and 20:00 in India.
+    setAppTimeZone('Asia/Dubai');
+    renderWithQueryClient(<DateTimePrefsCard />);
+    expect(screen.getByText(/Time only: .*6:30/u)).toBeInTheDocument();
+    act(() => {
+      setAppTimeZone(APP_TIME_ZONE);
+    });
+    expect(screen.getByText(/Time only: .*8:00/u)).toBeInTheDocument();
   });
 
   it('renders regional locale, timezone, and format controls', async () => {

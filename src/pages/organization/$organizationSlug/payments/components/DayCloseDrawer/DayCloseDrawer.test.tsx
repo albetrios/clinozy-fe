@@ -3,6 +3,7 @@ import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import { type BranchOption, fetchActiveBranches } from '@/shared/api/app/branches-api.ts';
 import {
   acceptOpeningCash,
@@ -279,6 +280,29 @@ afterEach(() => {
 });
 
 describe('Day close — the gate (payments.md:331; H:5114–5116)', () => {
+  it("opens the clinic's own today, and moves with the clinic zone; a picked day stays", async () => {
+    // 19:00 UTC on the 9th: already the 10th in India (00:30), still the 9th in Dubai (23:00).
+    vi.setSystemTime(new Date('2026-10-09T19:00:00Z'));
+    try {
+      const { unmount } = await openDayClose();
+      expect(fetchDayClose).toHaveBeenLastCalledWith(branch.id, TODAY);
+      act(() => {
+        setAppTimeZone('Asia/Dubai');
+      });
+      await waitFor(() =>
+        expect(fetchDayClose).toHaveBeenLastCalledWith(branch.id, YESTERDAY),
+      );
+      unmount();
+      // A day the member picked is kept, whatever the zone.
+      await openDayClose({ date: '2026-10-05' });
+      expect(fetchDayClose).toHaveBeenLastCalledWith(branch.id, '2026-10-05');
+    } finally {
+      act(() => {
+        setAppTimeZone(APP_TIME_ZONE);
+      });
+    }
+  });
+
   it('opens today on the opening clinozy-be would carry, with Recount and Accept', async () => {
     await openDayClose();
     expect(fetchDayClose).toHaveBeenCalledWith(branch.id, TODAY);

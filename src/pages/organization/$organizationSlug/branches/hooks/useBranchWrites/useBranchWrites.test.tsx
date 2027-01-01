@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { branchQueryKeys } from '@/shared/api/app/branches-api.ts';
 import type * as BranchesManageApiModule from '@/shared/api/app/branches-manage-api.ts';
 import { saveBranch } from '@/shared/api/app/branches-manage-api.ts';
+import { teamDirectoryQueryKey } from '@/shared/api/app/directory-api.ts';
 import { preferencesQueryKeys } from '@/shared/api/app/preferences-api.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -44,6 +45,10 @@ describe('useSaveBranch', () => {
     // A closed branch left the saved choice: the header picker and every room follow at once.
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: preferencesQueryKeys.mine('org_test'),
+    });
+    // Who works at the branch moved: the booking forms' doctor lists read the team directory.
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: teamDirectoryQueryKey('org_test'),
     });
     useOrganizationStore.getState().clearOrganization();
   });

@@ -3,7 +3,7 @@ import { Controller, useForm, type UseFormReturn, useFormState } from 'react-hoo
 import { useTranslation } from 'react-i18next';
 
 import { isolateText } from '@/lib/bidi-isolate.ts';
-import { addCivilDays, addCivilMonths, appToday } from '@/shared/api/app/app-time.ts';
+import { addCivilDays, addCivilMonths } from '@/shared/api/app/app-time.ts';
 import { SECTION_TONES } from '@/shared/app/app-tones.ts';
 import {
   DrawerField,
@@ -21,6 +21,7 @@ import {
   RecordDrawerPending,
 } from '@/shared/components/RecordDrawer/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
@@ -246,7 +247,7 @@ function VisitSession({
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
   const dates = useMedicalDates();
   const idPrefix = `mr-visit-${useId().replace(/:/g, '')}`;
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const form = useForm<VisitFormValues>({
     defaultValues: {
       date: today,

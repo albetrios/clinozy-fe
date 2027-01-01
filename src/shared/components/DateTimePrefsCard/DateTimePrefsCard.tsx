@@ -23,6 +23,7 @@ import { DrawerChips } from '@/shared/components/DrawerField/drawer-chip-control
 import { FieldLabel } from '@/shared/components/FieldLabel/index.ts';
 import { Picker } from '@/shared/components/Picker/index.ts';
 import { SettingsCard } from '@/shared/components/SettingsCard/index.ts';
+import { useAppTimeZone } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import {
   localeFormatPrefs,
   useLocaleStore,
@@ -58,16 +59,21 @@ export function DateTimePrefsCard() {
     label: entry.id === 'auto' ? t(LOCALE_KEYS.timeZoneClinic) : entry.label,
   }));
 
-  const prefs = localeFormatPrefs({
-    locale,
-    formatLocale,
-    dateFormat,
-    hourCycle,
-    timeZone,
-    numberStyle,
-    currencyDisplay,
-    currencyCode,
-  });
+  // No zone picked (`auto`) previews the clinic's own zone: a change in Settings re-renders it.
+  const clinicZone = useAppTimeZone();
+  const prefs = localeFormatPrefs(
+    {
+      locale,
+      formatLocale,
+      dateFormat,
+      hourCycle,
+      timeZone,
+      numberStyle,
+      currencyDisplay,
+      currencyCode,
+    },
+    clinicZone,
+  );
   // Two formats may read the same in a region (Medium and Long in Chinese): the first stands for both.
   const sampleOf = (id: DateFormatPreference) =>
     formatDateValue(

@@ -7,16 +7,20 @@ import {
   type FormatDateMeta,
   formatDateValue,
 } from '@/lib/i18n/format.ts';
-import { clockTimeOptions, DEFAULT_DATE_FORMAT } from '@/lib/i18n/intl-config.ts';
+import {
+  clockTimeOptions,
+  DEFAULT_DATE_FORMAT,
+  type TimeZonePreference,
+} from '@/lib/i18n/intl-config.ts';
 import {
   appClockTime,
   appToday,
   civilDayReading,
   localDateOf,
 } from '@/shared/api/app/app-time.ts';
-import { APP_TIME_ZONE } from '@/shared/api/app/app-time-zone.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import { PICKER_KEYS, PICKER_NS } from '@/shared/components/Picker/picker.constants.ts';
+import { useAppTimeZone } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
 /**
@@ -108,9 +112,10 @@ export interface AppClockWords {
   /**
    * "24 Sep", "Sep 24, 2025" — a day the rule names by its date. The hook's
    * words isolate it (bidi), as they do the time; without it the clock's own
-   * {@link AppClock.date} is used.
+   * {@link AppClock.date} is used. `today` is the day the rule reads from (at its `now`): the
+   * year is written when the date is in another year than that day's.
    */
-  date?: (date: string) => string;
+  date?: (date: string, today: string) => string;
   /**
    * "Today 11:30 am" — today and a clock time together. The hook's words
    * isolate the time (bidi), as in {@link dayTime}.
@@ -129,7 +134,7 @@ export type AppClockParts = Omit<
   AppClock,
   'day' | 'moment' | 'wallDay' | 'wallMoment'
 > & {
-  /** The clinic's own today (`APP_TIME_ZONE`) — what a wall-clock value reads against. */
+  /** The clinic's own today (its timezone, `getAppTimeZone`) — what a wall-clock value reads against. */
   appToday: string;
 };
 
@@ -165,7 +170,7 @@ export function appClockOf(parts: AppClockParts, words: AppClockWords): AppClock
         return words.weekday(date);
       case 'ahead':
       case 'earlier':
-        return words.date ? words.date(date) : clock.date(date);
+        return words.date ? words.date(date, today) : clock.date(date);
     }
   };
   /**
@@ -229,34 +234,41 @@ export function useAppClock({
 }: { clinicTime?: boolean } = {}): AppClock {
   const { prefs } = useLocaleFormat();
   const { t } = useTranslation([APP_NS, PICKER_NS]);
+  // The clinic's own zone (Settings › Clinic › Timezone): a change re-reads now and today.
+  const clinicZone = useAppTimeZone();
   return useMemo(() => {
     const now = new Date();
-    const zone = clinicTime ? APP_TIME_ZONE : prefs.timeZone;
+    // No zone picked (`auto`): `prefs.timeZone` is already the clinic's (`localeFormatPrefs`). The
+    // clinic's zone is any IANA zone the server accepts; Intl takes it as it takes the picker's
+    // (`TimeZonePreference`), and `setAppTimeZone` let in only a known one.
+    const zone = (clinicTime ? clinicZone : prefs.timeZone) as TimeZonePreference;
     const formatDate = (
       iso: string | Date,
       options: Intl.DateTimeFormatOptions,
       meta?: FormatDateMeta,
     ) => formatDateValue(iso, { ...prefs, timeZone: zone }, options, meta);
     const today = appToday(now, zone);
-    const thisYear = (date: string) => date.slice(0, 4) === today.slice(0, 4);
+    /** Whether a date is in the year of `reference` (default: today, when the clock was made). */
+    const thisYear = (date: string, reference = today) =>
+      date.slice(0, 4) === reference.slice(0, 4);
     const civil = (date: string, options: Intl.DateTimeFormatOptions) =>
       formatDate(localDateOf(date), options, { civilDay: true });
     /** "9 Oct" — "9 Oct 2025" in another year. */
-    const shortDate = (date: string): Intl.DateTimeFormatOptions => ({
+    const shortDate = (date: string, reference = today): Intl.DateTimeFormatOptions => ({
       day: 'numeric',
       month: 'short',
-      ...(thisYear(date) ? {} : { year: 'numeric' }),
+      ...(thisYear(date, reference) ? {} : { year: 'numeric' }),
     });
-    const dateText = (date: string) =>
+    const dateText = (date: string, reference = today) =>
       civil(date, {
-        ...shortDate(date),
+        ...shortDate(date, reference),
         ...(alwaysWritesYear(prefs) ? { year: 'numeric' } : {}),
       });
     const hourCycle = clockTimeOptions(prefs.hourCycle);
     return appClockOf(
       {
         today,
-        appToday: appToday(now),
+        appToday: appToday(now, clinicZone),
         dayOf: (instant) => appToday(new Date(instant), zone),
         time: (instant) => formatDate(instant, hourCycle),
         shortTime: (instant) =>
@@ -266,7 +278,7 @@ export function useAppClock({
               ? { ...hourCycle, minute: undefined }
               : hourCycle,
           ),
-        date: dateText,
+        date: (date) => dateText(date),
         messageDate: (date) =>
           formatDateValue(
             localDateOf(date),
@@ -288,12 +300,12 @@ export function useAppClock({
         // The date and the time are the line's data tokens (isolated); the day
         // words keep the page's direction. The clock's own `date` stays bare —
         // a cell shows it alone.
-        date: (date) => isolateText(dateText(date)),
+        date: (date, reference) => isolateText(dateText(date, reference)),
         todayTime: (time) =>
           t(APP_KEYS.clock.todayTime, { ns: APP_NS, time: isolateText(time) }),
         dayTime: (day, time) =>
           t(APP_KEYS.clock.dayTime, { ns: APP_NS, day, time: isolateText(time) }),
       },
     );
-  }, [clinicTime, prefs, t]);
+  }, [clinicTime, clinicZone, prefs, t]);
 }

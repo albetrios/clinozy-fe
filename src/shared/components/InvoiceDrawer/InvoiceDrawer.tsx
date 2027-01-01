@@ -3,7 +3,6 @@ import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
-import { appToday } from '@/shared/api/app/app-time.ts';
 import { fetchInvoice, invoiceQueryKeys } from '@/shared/api/app/invoices-api.ts';
 import type {
   ClinicInvoiceType,
@@ -28,6 +27,7 @@ import {
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
   type EditingRecordRead,
@@ -368,7 +368,7 @@ function printPreset(detail: InvoiceDetail | null): (() => void) | null {
 function useSessionForm(props: InvoiceDrawerProps) {
   const { openBranches, isPending: branchesPending } = useBranches();
   const { preferences } = usePreferences();
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const input = sessionInput(props);
   const branchId = defaultBranchId(openBranches, preferences.branchFilter);
   const form = useForm<InvoiceFormValues>({

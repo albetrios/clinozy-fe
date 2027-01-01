@@ -16,6 +16,7 @@ import {
 } from '@/shared/components/LocalizedCalendar/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { useAppointmentDayCounts } from '@/shared/hooks/useAppointments/index.ts';
+import { useAppTimeZone } from '@/shared/hooks/useClinicTimeZone/index.ts';
 
 import { loadDots } from '../../appointments.calendar.ts';
 import {
@@ -61,7 +62,9 @@ export interface FiltersCalendarProps {
  */
 export function FiltersCalendar({ value, onChange, branchIds }: FiltersCalendarProps) {
   const { t } = useTranslation(APPOINTMENTS_NS);
-  const today = appToday();
+  // The clinic's zone: a change in Settings moves today.
+  const clinicZone = useAppTimeZone();
+  const today = appToday(new Date(), clinicZone);
   const [month, setMonth] = useState(() => civilMonthStart(value ?? today));
   const counts = useAppointmentDayCounts(
     branchIds && {
