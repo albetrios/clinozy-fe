@@ -389,7 +389,9 @@ function Suggestions({
                 <Icon className="size-3.25" />
               </span>
               <span className="flex min-w-0 flex-col leading-[1.3]">
-                <span className="text-detail font-semibold">{template.name}</span>
+                <span className="text-detail font-semibold wrap-anywhere">
+                  {template.name}
+                </span>
                 <span className="text-caption text-muted-foreground truncate">
                   {template.text}
                 </span>

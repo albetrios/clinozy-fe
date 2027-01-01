@@ -254,9 +254,10 @@ Motion is **subtle, fast, and purposeful** — it orients, it doesn't perform.
 - **Vocabulary.** `fade-in` (0.2s) for overlays; **`route-rise`** (0.28s, via the
   `animate-fade-in-up` utility name) for page/route reveals — **transform only, no
   opacity fade** so copy stays visible if animation is skipped or reduced-motion
-  short-circuits duration. A flush room fills `<main>` exactly, so while the rise
-  plays (`data-replaying`, set by `useReplayedAnimation`) the room frame clips its
-  vertical overflow — the 6px never flashes `<main>`'s scrollbar. `accordion` for
+  short-circuits duration. A flush room's frame fills `<main>` above the phone's
+  tab bar and scrolls itself when its content is taller, so while the rise plays
+  (`data-replaying`, set by `useReplayedAnimation`) the frame clips its vertical
+  overflow — the 6px never flashes the frame's scrollbar. `accordion` for
   disclosure; `shimmer` for skeleton loading. Overlays use the shadcn enter/exit
   utilities (`tw-animate-css`). The sign-in stage is the one ambient motion —
   the **tour**: one patient (Riya) through seven chapters, each in its room's tone —
