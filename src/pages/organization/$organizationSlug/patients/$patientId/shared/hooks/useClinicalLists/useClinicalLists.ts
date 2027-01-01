@@ -59,7 +59,7 @@ export interface ClinicalLists {
 }
 
 /** One chip to add: its list, its words, and (the smart note's) the typed part it came from. */
-export interface ClinicalEntry {
+interface ClinicalEntry {
   field: ClinicalField;
   text: string;
   source?: string;
