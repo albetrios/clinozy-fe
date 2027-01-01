@@ -156,6 +156,7 @@
     "items_other": "{{count}} आइटम",
     "free": "{{count}} मुफ़्त",
     "partPaid": "{{amount}} भुगतान",
+    "notArrived": "{{count}} नहीं आए",
     "stages": {
       "ordered": "ऑर्डर किया",
       "received": "प्राप्त",
@@ -697,7 +698,9 @@
       "noteSaved": "नोट सहेजा गया",
       "gstOnTopRate": "{{value}}% अलग से",
       "short": "कम आया · {{ordered}} में से {{received}}",
-      "shortCount": "कम आई पंक्तियाँ: {{count}}"
+      "shortCount": "कम आई पंक्तियाँ: {{count}}",
+      "notArrived": "नहीं आया",
+      "freeShort": "मुफ़्त {{ordered}} में से {{received}}"
     },
     "sale": {
       "title": "बिक्री",

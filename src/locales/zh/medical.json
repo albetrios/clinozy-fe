@@ -152,6 +152,7 @@
     "items_other": "{{count}} 件物品",
     "free": "赠品 {{count}}",
     "partPaid": "已付 {{amount}}",
+    "notArrived": "未到货 {{count}}",
     "stages": {
       "ordered": "已下单",
       "received": "已收货",
@@ -675,7 +676,9 @@
       "noteSaved": "备注已保存",
       "gstOnTopRate": "{{value}}% 另计",
       "short": "短缺 · {{received}} / {{ordered}}",
-      "shortCount": "短缺明细：{{count}}"
+      "shortCount": "短缺明细：{{count}}",
+      "notArrived": "未到货",
+      "freeShort": "赠品 {{received}} / {{ordered}}"
     },
     "sale": {
       "title": "销售",

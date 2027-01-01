@@ -172,6 +172,7 @@
     "items_other": "{{count}} صنف",
     "free": "{{count}} مجانًا",
     "partPaid": "مدفوع {{amount}}",
+    "notArrived": "لم يصل: {{count}}",
     "stages": {
       "ordered": "تم الطلب",
       "received": "مستلم",
@@ -785,7 +786,9 @@
       "noteSaved": "تم حفظ الملاحظة",
       "gstOnTopRate": "‎{{value}}% إضافية",
       "short": "ناقص · {{received}} من {{ordered}}",
-      "shortCount": "البنود الناقصة: {{count}}"
+      "shortCount": "البنود الناقصة: {{count}}",
+      "notArrived": "لم يصل",
+      "freeShort": "مجانًا {{received}} من {{ordered}}"
     },
     "sale": {
       "title": "البيع",

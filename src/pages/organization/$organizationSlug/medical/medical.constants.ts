@@ -165,6 +165,8 @@ export const MEDICAL_KEYS = {
     items: 'purchases.items',
     free: 'purchases.free',
     partPaid: 'purchases.partPaid',
+    /** "1 did not arrive" — a received order's lines that never came (bug 212). */
+    notArrived: 'purchases.notArrived',
     stages: {
       ordered: 'purchases.stages.ordered',
       received: 'purchases.stages.received',

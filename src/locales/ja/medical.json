@@ -152,6 +152,7 @@
     "items_other": "{{count}} 品目",
     "free": "無償 {{count}}",
     "partPaid": "{{amount}} 支払済み",
+    "notArrived": "未着 {{count}}",
     "stages": {
       "ordered": "発注済み",
       "received": "受領済み",
@@ -675,7 +676,9 @@
       "noteSaved": "メモを保存しました",
       "gstOnTopRate": "{{value}}% 別",
       "short": "不足 · {{ordered}} 中 {{received}}",
-      "shortCount": "不足のある明細: {{count}}"
+      "shortCount": "不足のある明細: {{count}}",
+      "notArrived": "未着",
+      "freeShort": "無償 {{ordered}} 中 {{received}}"
     },
     "sale": {
       "title": "販売",
