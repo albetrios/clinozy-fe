@@ -397,6 +397,35 @@ describe('AppointmentDetails — step 1 (H:2764–2773)', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('finds both kinds in one search: the clinic’s own and a built-in it does not sell', async () => {
+      const u = user();
+      const CHEMICAL_PEEL: AppointmentTreatment = {
+        id: 'off_chempeel00000000000',
+        name: 'Chemical peel',
+        durationMin: 50,
+        specialty: 'skin',
+        tone: 'blush',
+      };
+      render(
+        <Details start={treatmentDraft} treatments={[HYDRAFACIAL, CHEMICAL_PEEL]} />,
+      );
+      await u.click(screen.getByTestId(IDS.treatment));
+      await u.type(await screen.findByTestId(`${IDS.treatment}-search`), 'peel');
+      // The clinic's own "Chemical peel" and the built-in "Peel" the clinic does not sell.
+      expect(
+        await screen.findByTestId(`${IDS.treatment}-option-${CHEMICAL_PEEL.id}`),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId(`${IDS.treatment}-option-common:Peel`),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId(`${IDS.treatment}-option-${HYDRAFACIAL.id}`),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId(`${IDS.treatment}-option-common:LHR Treatment`),
+      ).not.toBeInTheDocument();
+    });
+
     it('offers the four built-ins to a new clinic with no offerings', async () => {
       const u = user();
       render(<Details start={treatmentDraft} treatments={[]} catalogue={[]} />);

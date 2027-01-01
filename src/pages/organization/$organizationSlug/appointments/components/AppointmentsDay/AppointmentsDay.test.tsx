@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import type * as AppointmentsApiModule from '@/shared/api/app/appointments-api.ts';
 import { fetchAppointmentRange } from '@/shared/api/app/appointments-api.ts';
 import type * as DirectoryApiModule from '@/shared/api/app/directory-api.ts';
@@ -15,6 +16,7 @@ import {
   DOCTOR_ARJUN,
   DOCTOR_NISHA,
 } from '@/tests/utils/appointment-doubles.ts';
+import { deviceIsIn } from '@/tests/utils/device-time-zone.ts';
 
 import {
   type AppointmentsWorld,
@@ -248,6 +250,25 @@ describe('AppointmentsDay (KICKOFF §6.4 Day)', () => {
       0,
     );
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('draws the red line at the clinic’s Dubai time — not India’s, not the laptop’s (bug 107)', async () => {
+    // 08:00 UTC: 12:00 in Dubai, 13:30 in India, 04:00 on a laptop in New York.
+    vi.setSystemTime(new Date('2026-10-03T08:00:00.000Z'));
+    deviceIsIn('America/New_York');
+    setAppTimeZone('Asia/Dubai');
+    try {
+      renderInAppointments(
+        <AppointmentsDay />,
+        `${APPOINTMENTS_PAGE}?view=day&date=2026-10-03`,
+      );
+      const now = await screen.findByTestId('appointments-now-line');
+      // Three hours below the rail's 9 am, at 88px an hour (India's 13:30 would be 396px).
+      expect(now.style.getPropertyValue('--now')).toBe('264px');
+    } finally {
+      setAppTimeZone(APP_TIME_ZONE);
+      vi.restoreAllMocks();
+    }
   });
 
   it('has no accessibility violations', async () => {

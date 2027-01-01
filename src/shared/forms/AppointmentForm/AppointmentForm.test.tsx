@@ -2437,6 +2437,59 @@ describe('AppointmentForm — the branch and who can be booked there (bugs 198, 
     );
   });
 
+  it('starts a Copy with its visit’s own doctor, never the branch’s default (bug 199)', async () => {
+    const user = setUser();
+    clinic();
+    defaultDoctor('Vesu', DOCTOR_NISHA.id);
+    const source = appointmentRow({
+      branchId: branchIdOf('Vesu'),
+      doctorId: NITIN.id,
+      doctor: NITIN,
+    });
+    world.appointments = [source];
+    const { onSaved } = renderNew({ prefill: { copyOf: source.id } });
+    const panel = await form(NEW);
+    await user.click(await slotAt(panel, '14:00'));
+    // The grid asks for the doctor the form holds.
+    expect(askedDoctor()).toBe(NITIN.id);
+    expect(askedBranch()).toBe(branchIdOf('Vesu'));
+    await user.click(within(panel).getByTestId(`${NEW}-save`));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    // Copied as is: the server books the source's doctor.
+    expect(copyAppointment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ appointmentId: source.id, startTime: '14:00' }),
+    );
+    expect(createAppointment).not.toHaveBeenCalled();
+  });
+
+  it('keeps a moved visit’s doctor when its time changes, never the branch’s default (bug 199)', async () => {
+    const user = setUser();
+    clinic();
+    defaultDoctor('Vesu', DOCTOR_NISHA.id);
+    const booking = appointmentRow({
+      branchId: branchIdOf('Vesu'),
+      doctorId: NITIN.id,
+      doctor: NITIN,
+    });
+    world.slots.set(
+      APPOINTMENT_TOMORROW,
+      slotDay(APPOINTMENT_TOMORROW, ['10:00', '11:00', '11:30']),
+    );
+    const { onSaved } = renderBooking(booking);
+    const panel = await form(EDIT);
+    expect(within(panel).getByTestId(IDS.doctor)).toHaveTextContent('Nitin Rao');
+    await user.click(await slotAt(panel, '11:00'));
+    expect(askedDoctor()).toBe(NITIN.id);
+    await user.click(within(panel).getByTestId(`${EDIT}-save`));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(updateAppointment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        appointmentId: booking.id,
+        fields: { startTime: '11:00' },
+      }),
+    );
+  });
+
   it('says a visit’s branch off the open list can’t be booked, the same while slots load, on a past day or closed (review)', async () => {
     const away = { ...BOOKING, branchId: 'brn_elsewhere0000000000' };
     const label = 'Can’t book here';
