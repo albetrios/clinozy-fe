@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
-import { fetchContact } from '@/shared/api/app/contacts-api.ts';
 import type { ContactSummary } from '@/shared/api/app/contacts-contracts.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
@@ -104,22 +103,13 @@ function contactCardOf(form: NewLeadForm): ContactCardData {
 }
 
 /**
- * The open lead a `409 lead_open_exists` names: its `details.lead_id` (bug 175) — else, from an
- * older server without details, the picked person's open lead read now (a lead opened since the
- * search is not on the hit); `null` when neither is known.
+ * The open lead a `409 lead_open_exists` names: its `details.lead_id` (bug 175), which the server
+ * sends only for a lead the member may open; `null` without it (an older server, a branch the
+ * member does not work in) — no "Open", and the server's own words.
  */
-async function openLeadOfRefusal(
-  error: unknown,
-  contactId: string | null,
-): Promise<string | null> {
+function openLeadOfRefusal(error: unknown): string | null {
   const { lead_id: leadId } = apiErrorDetails(error);
-  if (typeof leadId === 'string') return leadId;
-  if (contactId === null) return null;
-  try {
-    return (await fetchContact(contactId)).openLeadId;
-  } catch {
-    return null;
-  }
+  return typeof leadId === 'string' ? leadId : null;
 }
 
 /** The form's write: "Saving…", then the new lead or the failure's toast. */
@@ -150,9 +140,7 @@ function useCreate(
       // the contact a new number belongs to (`contact_phone_exists`, CT3).
       const message = mapApiError(error);
       const openLeadId =
-        apiErrorReason(error) === 'lead_open_exists'
-          ? await openLeadOfRefusal(error, form.picked?.id ?? null)
-          : null;
+        apiErrorReason(error) === 'lead_open_exists' ? openLeadOfRefusal(error) : null;
       if (openLeadId) {
         notify.error(message, {
           action: { label: t(K.toasts.open), onClick: () => onOpenLead(openLeadId) },

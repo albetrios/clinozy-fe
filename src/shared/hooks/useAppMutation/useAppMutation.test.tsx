@@ -1067,3 +1067,106 @@ describe('a refusal that says the lead moved on (bug 175)', () => {
     expect(errorMock).toHaveBeenLastCalledWith('refused');
   });
 });
+
+describe('serialize — presses on one thing land in the order pressed (bug 123 review)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  /** A toggle write whose answers the test lets through one at a time. */
+  function renderToggle(client: QueryClient) {
+    const sent: { on: boolean; key: string }[] = [];
+    const gates: (() => void)[] = [];
+    const { result } = renderHook(
+      () =>
+        useAppMutation<boolean, { item: string; on: boolean }>({
+          mutationFn: async ({ on }, { idempotencyKey }) => {
+            sent.push({ on, key: idempotencyKey });
+            await new Promise<void>((resolve) => gates.push(resolve));
+            return on;
+          },
+          serialize: ({ item }) => item,
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    return { result, sent, gates };
+  }
+
+  it('sends a press only after the one before it answered, each with its own key', async () => {
+    const client = new QueryClient();
+    const { result, sent, gates } = renderToggle(client);
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [true, false, true].map((on) =>
+        result.current.mutateAsync({ item: 'a', on }),
+      );
+    });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    gates.shift()?.();
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    gates.shift()?.();
+    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    gates.shift()?.();
+    await act(() => Promise.all(writes));
+    expect(sent.map(({ on }) => on)).toEqual([true, false, true]);
+    expect(new Set(sent.map(({ key }) => key)).size).toBe(3);
+  });
+
+  it('a double click joins the last press of its line; another line runs beside it', async () => {
+    const client = new QueryClient();
+    const { result, sent, gates } = renderToggle(client);
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [
+        result.current.mutateAsync({ item: 'a', on: true }),
+        result.current.mutateAsync({ item: 'a', on: true }),
+        result.current.mutateAsync({ item: 'b', on: true }),
+      ];
+    });
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    for (const open of gates) open();
+    await act(() => Promise.all(writes));
+    expect(sent).toHaveLength(2);
+  });
+
+  it('a refused press takes back only its own change with `undo`, not a snapshot', async () => {
+    const client = new QueryClient();
+    const key = ['lead'];
+    client.setQueryData(key, ['x']);
+    let letB: () => void = () => undefined;
+    let refuseA: () => void = () => undefined;
+    const { result } = renderHook(
+      () =>
+        useAppMutation<null, { member: string }>({
+          mutationFn: async ({ member }) => {
+            await new Promise<void>((resolve) => {
+              if (member === 'a') refuseA = resolve;
+              else letB = resolve;
+            });
+            if (member === 'a') throw new Error('refused');
+            return null;
+          },
+          serialize: ({ member }) => member,
+          optimisticQueries: {
+            queryKey: key,
+            update: (data, { member }) => [...(data as string[]), member],
+            undo: (data, { member }) => (data as string[]).filter((id) => id !== member),
+          },
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      // "a" first: its snapshot is from before "b" showed.
+      writes = ['a', 'b'].map((member) =>
+        result.current.mutateAsync({ member }).catch(() => undefined),
+      );
+    });
+    await vi.waitFor(() => expect(client.getQueryData(key)).toEqual(['x', 'a', 'b']));
+    refuseA();
+    await act(() => writes[0] ?? Promise.resolve());
+    expect(client.getQueryData(key)).toEqual(['x', 'b']);
+    letB();
+    await act(() => Promise.all(writes));
+  });
+});

@@ -225,12 +225,17 @@ function undoStatusOf(status: LeadStatus): LeadStatus {
 }
 
 /**
- * A move from the lead drawer's Progress (D25) — saved at once, not through the drawer's Save, and
- * refused when someone saved the lead meanwhile (`409 record_changed`): "<name> → <status>", with
- * the follow-up time when the move carries one, and Undo — which puts the status and the
- * follow-up time back as they were, against the move's own answer (someone who saved since gets
- * `record_changed`). A Booked lead comes back through Follow-up: the server sets Booked again from
- * its live booking, as nobody may set it by hand. Undo runs once per toast.
+ * A move from the lead drawer's Progress (D25) — saved at once, not through the drawer's Save:
+ * "<name> → <status>", with the follow-up time when the move carries one, and Undo — which puts
+ * the status and the follow-up time back as they were, against the move's own answer (someone who
+ * saved since gets `record_changed`). A Booked lead comes back through Follow-up: the server sets
+ * Booked again from its live booking, as nobody may set it by hand. Undo runs once per toast.
+ *
+ * The stamp it sends ({@link moveStampOf}) is the `updated_at` of the lead the member pressed on —
+ * or of a fresh read of it, when the lead's read is on its way or marked old at the press (a note
+ * the member just wrote) and that read shows the status and the follow-up time as the member saw
+ * them. Any other change made meanwhile — a colleague's status or follow-up time — keeps the old
+ * stamp, so the server refuses the move (`409 record_changed`, "Reload").
  */
 export function useMoveLead() {
   const clock = useAppClock();
@@ -313,10 +318,12 @@ function useOpenLeadNotice(): (error: unknown) => RefusalNotice | undefined {
  * The `updated_at` a move sends. A note, a call, a message or a booking puts its writer on the
  * lead's team on the server and moves the lead's `updated_at`; the write reads the lead again, and
  * a move pressed before that read answers would send the old stamp and be refused as changed by the
- * member themselves (`409 record_changed`). So the move waits for a read of the lead still on its
- * way and sends its stamp — when what the move is about (the status and the follow-up time) is as
- * the member saw it. A status moved meanwhile keeps the stamp the member saw: the server refuses
- * that move, as it should.
+ * member themselves (`409 record_changed`). So when the lead's read is on its way or marked old,
+ * the move waits for that read (or asks again) and sends the fresh stamp — only when what the move
+ * is about (the status and the follow-up time) is as the member saw it. Only such a fresh read
+ * counts: a cached copy that is neither on its way nor marked old never replaces the stamp of the
+ * lead the member pressed on. A status or follow-up time changed meanwhile, or a read that fails,
+ * keeps the stamp the member saw: the server refuses that move, as it should.
  */
 async function moveStampOf(
   queryClient: QueryClient,
@@ -325,20 +332,17 @@ async function moveStampOf(
 ): Promise<string> {
   const queryKey = leadQueryKeys.detail(organizationId, lead.id);
   const state = queryClient.getQueryState(queryKey);
-  if (!state) return lead.updatedAt;
-  let read = queryClient.getQueryData<LeadRecord>(queryKey);
-  if (state.fetchStatus === 'fetching' || state.isInvalidated) {
-    try {
-      // Joins the read on its way (the same key), or asks again for a read marked old.
-      read = await queryClient.fetchQuery({
-        queryKey,
-        queryFn: () => fetchLead(lead.id),
-      });
-    } catch {
-      return lead.updatedAt;
-    }
+  if (!state || (state.fetchStatus !== 'fetching' && !state.isInvalidated)) {
+    return lead.updatedAt;
   }
-  if (!read || read.status !== lead.status || read.followUpAt !== lead.followUpAt) {
+  let read: LeadRecord;
+  try {
+    // Joins the read on its way (the same key), or asks again for a read marked old.
+    read = await queryClient.fetchQuery({ queryKey, queryFn: () => fetchLead(lead.id) });
+  } catch {
+    return lead.updatedAt;
+  }
+  if (read.status !== lead.status || read.followUpAt !== lead.followUpAt) {
     return lead.updatedAt;
   }
   return read.updatedAt;
@@ -444,9 +448,12 @@ function withInvolved(
  * press sends only that person (`POST …/involved-members`, `DELETE …/involved-members/{id}`), never
  * the whole list read earlier, so three quick "+" on a slow line all land and a colleague's add —
  * or a note's writer, who joins on the server — is never dropped. The press shows at once on the
- * lead's read, which is read again after each answer; a double click of one "+" sends once (the
- * same variables join the request in flight), and a repeat is a no-op on the server. No toast;
- * an eleventh person is refused in words (`lead_involved_full`).
+ * lead's read, which is read again after the last answer. Presses on one person of one lead run
+ * in order (`serialize`): a "×" pressed while its "+" is on its way is sent once the "+" has its
+ * answer, so the server ends as the last press left it; a double click of one "+" joins it. Each
+ * press is its own action with its own key — a "+" after "×" never replays an earlier "+" whose
+ * answer was lost. A refused press takes back only its own change (`undo`), never a colleague's
+ * chip still on its way. No toast; an eleventh person is refused in words (`lead_involved_full`).
  */
 export function useSetLeadInvolved() {
   const organizationId = useOrganizationId();
@@ -459,10 +466,14 @@ export function useSetLeadInvolved() {
       return null;
     },
     invalidateKeys: LEAD_WRITE_KEYS,
+    // One line per person of a lead: their "+" and "×" land in the order pressed.
+    serialize: ({ id, memberId }) => `${id}:${memberId}`,
     optimisticQueries: {
       // Every lead read of the clinic: only the pressed lead's changes.
       queryKey: [...leadQueryKeys.all, organizationId, 'detail'],
       update: withInvolved,
+      // A refusal takes back this press alone, on the lead as it shows now.
+      undo: (data, vars) => withInvolved(data, { ...vars, involved: !vars.involved }),
     },
   });
 }

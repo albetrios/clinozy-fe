@@ -4,6 +4,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import arErrors from '@/locales/ar/errors.json';
 import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
 import { contactQueryKeys } from '@/shared/api/app/contacts-api.ts';
 import type * as LeadsApiModule from '@/shared/api/app/leads-api.ts';
@@ -873,6 +874,181 @@ describe('useSetLeadInvolved — one person per press (bug 123)', () => {
   });
 });
 
+/** A gate a mocked write waits on: `open()` lets it answer. */
+function gate(): { wait: Promise<void>; open: () => void } {
+  let open: () => void = () => undefined;
+  const wait = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { wait, open };
+}
+
+describe('useSetLeadInvolved — presses on one person land in order (bug 123 review)', () => {
+  const ACCOUNTANT = 'mem_accountant0000000000';
+
+  /** The writes the server took, in the order it took them. */
+  function recordServerOrder(slowAdds: Promise<void>[]): string[] {
+    const order: string[] = [];
+    vi.mocked(addLeadInvolved).mockImplementation(async ({ leadId, membershipId }) => {
+      await slowAdds.shift();
+      order.push(`+${membershipId}`);
+      const { involvedIds } = stored(leadId);
+      return patchStored(leadId, {
+        involvedIds: involvedIds.includes(membershipId)
+          ? involvedIds
+          : [...involvedIds, membershipId],
+      });
+    });
+    vi.mocked(removeLeadInvolved).mockImplementation(async ({ leadId, membershipId }) => {
+      order.push(`×${membershipId}`);
+      patchStored(leadId, {
+        involvedIds: stored(leadId).involvedIds.filter((id) => id !== membershipId),
+      });
+    });
+    return order;
+  }
+
+  it('"×" pressed while a slow "+" is on its way is sent after it: the last press wins', async () => {
+    const slowAdd = gate();
+    const order = recordServerOrder([slowAdd.wait]);
+    const { result } = renderWithLead(() => useSetLeadInvolved());
+    await waitFor(() => expect(result.current.lead.data).toBeDefined());
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [
+        result.current.write.mutateAsync({
+          id: ANAYA.id,
+          memberId: RIYA,
+          involved: true,
+        }),
+        result.current.write.mutateAsync({
+          id: ANAYA.id,
+          memberId: RIYA,
+          involved: false,
+        }),
+      ];
+    });
+    // Shown at once as the last press left it, and "×" stays usable while "+" is on its way.
+    await waitFor(() => expect(result.current.lead.data?.involvedIds).toEqual([]));
+    slowAdd.open();
+    await act(() => Promise.all(writes));
+    expect(order).toEqual([`+${RIYA}`, `×${RIYA}`]);
+    expect(stored(ANAYA.id).involvedIds).toEqual([]);
+    await waitFor(() => expect(result.current.lead.data?.involvedIds).toEqual([]));
+  });
+
+  it('"+", "×", "+" on a slow line sends all three in order — the third never joins the first', async () => {
+    const first = gate();
+    const third = gate();
+    const order = recordServerOrder([first.wait, third.wait]);
+    const { result } = renderWithLead(() => useSetLeadInvolved());
+    await waitFor(() => expect(result.current.lead.data).toBeDefined());
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [true, false, true].map((involved) =>
+        result.current.write.mutateAsync({ id: ANAYA.id, memberId: RIYA, involved }),
+      );
+    });
+    await waitFor(() => expect(result.current.lead.data?.involvedIds).toEqual([RIYA]));
+    first.open();
+    third.open();
+    await act(() => Promise.all(writes));
+    expect(order).toEqual([`+${RIYA}`, `×${RIYA}`, `+${RIYA}`]);
+    expect(stored(ANAYA.id).involvedIds).toEqual([RIYA]);
+    // Each press its own action: the second "+" is not a replay of the first.
+    const [firstAdd, secondAdd] = vi.mocked(addLeadInvolved).mock.calls;
+    expect(secondAdd?.[0].idempotencyKey).not.toBe(firstAdd?.[0].idempotencyKey);
+  });
+
+  it('another person’s press is not held behind it', async () => {
+    const slowAdd = gate();
+    const order = recordServerOrder([slowAdd.wait]);
+    const { result } = renderWithLead(() => useSetLeadInvolved());
+    await waitFor(() => expect(result.current.lead.data).toBeDefined());
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [
+        result.current.write.mutateAsync({
+          id: ANAYA.id,
+          memberId: RIYA,
+          involved: true,
+        }),
+        result.current.write.mutateAsync({
+          id: ANAYA.id,
+          memberId: ACCOUNTANT,
+          involved: false,
+        }),
+      ];
+    });
+    await waitFor(() => expect(order).toEqual([`×${ACCOUNTANT}`]));
+    slowAdd.open();
+    await act(() => Promise.all(writes));
+    expect(order).toEqual([`×${ACCOUNTANT}`, `+${RIYA}`]);
+  });
+
+  it('a refused "+" takes back only its own press: a colleague’s "+" still on its way keeps its chip', async () => {
+    const refusedAdd = gate();
+    const slowAdd = gate();
+    vi.mocked(addLeadInvolved).mockImplementation(async ({ leadId, membershipId }) => {
+      if (membershipId === RIYA) {
+        await refusedAdd.wait;
+        throw refusal(409, 'lead_involved_full', 'This lead already has 10 people');
+      }
+      await slowAdd.wait;
+      return patchStored(leadId, {
+        involvedIds: [...stored(leadId).involvedIds, membershipId],
+      });
+    });
+    const { result } = renderWithLead(() => useSetLeadInvolved());
+    await waitFor(() => expect(result.current.lead.data).toBeDefined());
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [RIYA, ACCOUNTANT].map((memberId) =>
+        result.current.write
+          .mutateAsync({ id: ANAYA.id, memberId, involved: true })
+          .catch(() => undefined),
+      );
+    });
+    await waitFor(() =>
+      expect(result.current.lead.data?.involvedIds).toEqual([RIYA, ACCOUNTANT]),
+    );
+    refusedAdd.open();
+    await act(() => writes[0] ?? Promise.resolve());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(result.current.lead.data?.involvedIds).toEqual([ACCOUNTANT]);
+    slowAdd.open();
+    await act(() => Promise.all(writes));
+    await waitFor(() =>
+      expect(result.current.lead.data?.involvedIds).toEqual([ACCOUNTANT]),
+    );
+  });
+
+  it('a "+" whose answer was lost is not replayed later: "+" after a "×" is a new action with a new key', async () => {
+    // The first add lands on the server, but its answer never arrives.
+    vi.mocked(addLeadInvolved).mockImplementationOnce(
+      async ({ leadId, membershipId }) => {
+        patchStored(leadId, { involvedIds: [membershipId] });
+        throw new Error('connection dropped');
+      },
+    );
+    const { result } = renderWithLead(() => useSetLeadInvolved());
+    await waitFor(() => expect(result.current.lead.data).toBeDefined());
+    const press = (involved: boolean) =>
+      act(async () => {
+        await result.current.write
+          .mutateAsync({ id: ANAYA.id, memberId: RIYA, involved })
+          .catch(() => undefined);
+      });
+    await press(true);
+    await press(false);
+    await press(true);
+    const [lost, again] = vi.mocked(addLeadInvolved).mock.calls;
+    expect(again?.[0].idempotencyKey).toEqual(expect.any(String));
+    expect(again?.[0].idempotencyKey).not.toBe(lost?.[0].idempotencyKey);
+    expect(stored(ANAYA.id).involvedIds).toEqual([RIYA]);
+  });
+});
+
 describe('useClaimLead — a refused claim (bug 175)', () => {
   const HELD = {
     lead_id: KABIR.id,
@@ -970,6 +1146,48 @@ describe('useMoveLead — Reopen refused for a newer open lead (bug 175)', () =>
       }),
     );
   });
+  it('an older server with no details: the server’s own words and no "Open" button', async () => {
+    vi.mocked(updateLead).mockRejectedValueOnce(
+      refusal(409, 'lead_open_exists', 'Anaya Desai already has an open lead'),
+    );
+    const { result } = renderHook(() => useMoveLead(), { wrapper });
+    await act(async () => {
+      await result.current
+        .mutateAsync({ lead: { ...ANAYA, status: 'lost' }, status: 'follow_up' })
+        .catch(() => undefined);
+    });
+    const [message, options] = vi.mocked(notify.error).mock.calls[0] ?? [];
+    expect(message).toBe('Anaya Desai already has an open lead');
+    expect(options?.action).toBeUndefined();
+  });
+
+  it('a number without the lead’s id names it, with no button', async () => {
+    vi.mocked(updateLead).mockRejectedValueOnce(
+      refusal(409, 'lead_open_exists', 'Anaya Desai already has an open lead, #25', {
+        lead_number: 25,
+      }),
+    );
+    const { result } = renderHook(() => useMoveLead(), { wrapper });
+    await act(async () => {
+      await result.current
+        .mutateAsync({ lead: { ...ANAYA, status: 'lost' }, status: 'follow_up' })
+        .catch(() => undefined);
+    });
+    const [, options] = vi.mocked(notify.error).mock.calls[0] ?? [];
+    expect(options?.action).toBeUndefined();
+  });
+});
+
+describe('Arabic lead refusals (bug 175 review)', () => {
+  it('name the holder without a gendered verb, and ask politely', () => {
+    const { leadHeld, leadHeldBy, leadOpenExists, leadTeamFull } = arErrors.api.reasons;
+    expect(leadHeld).toContain('محجوز لدى {{owner}} حتى {{date}}، {{time}}');
+    expect(leadHeldBy).toContain('محجوز لدى {{owner}}');
+    for (const text of [leadHeld, leadHeldBy, leadOpenExists, leadTeamFull]) {
+      // No verb aimed at a man or a woman: no "he holds", no bare "try" / "open it" / "remove".
+      expect(text).not.toMatch(/\{\{owner\}\} [يت]حجز|(^|\s)(حاول|افتحه|أزل)(\s|\.|$)/);
+    }
+  });
 });
 
 describe('A note, then a status change with no reload (L-e)', () => {
@@ -1018,6 +1236,49 @@ describe('A note, then a status change with no reload (L-e)', () => {
     });
     answer();
     await act(() => move);
+    expect(updateLead).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedUpdatedAt: seen.updatedAt }),
+    );
+  });
+  it('a colleague’s follow-up time change, read in meanwhile, still gets record_changed', async () => {
+    const { result } = renderWithLead(() => useMoveLead());
+    await waitFor(() => expect(result.current.lead.data).toBeDefined());
+    const seen = result.current.lead.data as LeadRecord;
+    patchStored(ANAYA.id, { followUpAt: '2026-10-09T05:30:00.000Z' });
+    vi.mocked(updateLead).mockImplementationOnce(
+      async ({ leadId, expectedUpdatedAt }) => {
+        if (expectedUpdatedAt !== stored(leadId).updatedAt) {
+          throw refusal(409, 'record_changed', 'Someone saved this lead meanwhile');
+        }
+        return stored(leadId);
+      },
+    );
+    void client.invalidateQueries({ queryKey: ['app', 'leads'] });
+    await act(async () => {
+      await result.current.write
+        .mutateAsync({ lead: seen, status: 'contacted' })
+        .catch(() => undefined);
+    });
+    expect(updateLead).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedUpdatedAt: seen.updatedAt }),
+    );
+    expect(notify.error).toHaveBeenCalledTimes(1);
+    expect(stored(ANAYA.id).status).toBe('new');
+  });
+
+  it('a cached read that is neither on its way nor marked old never refreshes the stamp', async () => {
+    const { result } = renderWithLead(() => useMoveLead());
+    await waitFor(() => expect(result.current.lead.data).toBeDefined());
+    const seen = result.current.lead.data as LeadRecord;
+    // A newer copy sits in the cache (a colleague's notes) without this move having read it.
+    client.setQueryData(leadQueryKeys.detail('org_test', ANAYA.id), {
+      ...seen,
+      notes: 'Colleague’s note',
+      updatedAt: '2026-10-04T04:30:00.000Z',
+    });
+    await act(() =>
+      result.current.write.mutateAsync({ lead: seen, status: 'contacted' }),
+    );
     expect(updateLead).toHaveBeenCalledWith(
       expect.objectContaining({ expectedUpdatedAt: seen.updatedAt }),
     );

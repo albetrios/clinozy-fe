@@ -98,11 +98,15 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.resetAllMocks();
 });
 
 describe('EditPackageDrawer', () => {
   it('opens on the package as read: its name, its validity and sessions', async () => {
+    // A date of the current year drops its year, so read it from a day in the year before.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-01T06:00:00.000Z'));
     renderDrawer();
     expect(await screen.findByTestId('package-drawer')).toHaveTextContent(
       'LHR Full Face · B4G7',

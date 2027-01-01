@@ -60,6 +60,13 @@ interface OptimisticQueriesConfig<TVars> {
   queryKey: QueryKey;
   /** The next value of one cached query (never called for a query with no data yet). */
   update: (data: unknown, vars: TVars) => unknown;
+  /**
+   * Take back only this write's own change from a cached value, instead of putting the whole
+   * snapshot back — for writes that run side by side on one record (the "+" on two people of a
+   * lead): a snapshot taken before the other write's patch would wipe it. The record is not read
+   * again while another write of the hook is still on its way (that one's answer reads it).
+   */
+  undo?: (data: unknown, vars: TVars) => unknown;
 }
 
 /**
@@ -155,6 +162,127 @@ export interface AppMutationOptions<TData, TVars, TCache = unknown, TRow = unkno
   optimisticInfinite?: OptimisticInfiniteConfig<TVars, TRow>;
   /** Optimistically patch every cached query under a prefix, any shape. Pass one optimistic option. */
   optimisticQueries?: OptimisticQueriesConfig<TVars>;
+  /**
+   * Writes that must land in the order they were pressed — a toggle's "+" and "×" on the same
+   * thing. Calls whose variables give the same line (say, the lead and the member) run one after
+   * another: a press shows at once (`onMutate`), then waits for the answer to the one before it,
+   * so the server ends as the LAST press left it. Each press is its own action with its own
+   * idempotency key — a later press never replays an earlier one's answer — and a double click
+   * joins only the last press still on its way, never an earlier one with a press between them.
+   * A write that arrives before the last press of its line reads nothing again (the last one
+   * does). Calls on different lines run side by side. Object variables only.
+   */
+  serialize?: (vars: TVars) => string;
+}
+
+/** One press of a {@link AppMutationOptions.serialize} line: what it waits for, and its key. */
+interface LinePress {
+  line: string;
+  /** Settles once the press before it in the line has its answer. */
+  previous: Promise<unknown>;
+  idempotencyKey: string;
+}
+
+/** The last press of a line still on its way — what a duplicate joins, what the next one waits for. */
+interface LineTail<TData> {
+  press: LinePress;
+  /** The press's text identity, for a double click to join it. */
+  variablesKey: string | null;
+  promise: Promise<TData>;
+}
+
+/**
+ * The presses of a {@link AppMutationOptions.serialize} hook: each press by the variables object
+ * TanStack hands back to every step (a copy per press), and the last press of each line still on
+ * its way.
+ */
+class PressLines<TData> {
+  private readonly presses = new WeakMap<object, LinePress>();
+  private readonly tails = new Map<string, LineTail<TData>>();
+
+  /** The press these variables belong to, when they belong to a line. */
+  pressOf(vars: unknown): LinePress | undefined {
+    return typeof vars === 'object' && vars !== null ? this.presses.get(vars) : undefined;
+  }
+
+  /** A press with a later one behind it in its line: the later one decides what shows. */
+  isOvertaken(vars: unknown): boolean {
+    const press = this.pressOf(vars);
+    return press !== undefined && this.tails.get(press.line)?.press !== press;
+  }
+
+  /** Another line than this press's has a press on its way. */
+  othersOnTheirWay(): boolean {
+    return this.tails.size > 1;
+  }
+
+  /**
+   * Send one press in its line: a double click joins the last press of the line (never one with
+   * another press after it); else a new press, with its own key, that waits for the one before it.
+   */
+  send({
+    line,
+    variablesKey,
+    vars,
+    start,
+    join,
+  }: {
+    line: string;
+    variablesKey: string | null;
+    vars: object;
+    /** Start the write with the press's own copy of the variables. */
+    start: (pressVars: object) => Promise<TData>;
+    join: (promise: Promise<TData>) => Promise<TData>;
+  }): Promise<TData> {
+    const tail = this.tails.get(line);
+    if (tail && variablesKey !== null && tail.variablesKey === variablesKey) {
+      return join(tail.promise);
+    }
+    const press: LinePress = {
+      line,
+      previous: tail ? tail.promise.catch(() => undefined) : Promise.resolve(),
+      idempotencyKey: crypto.randomUUID(),
+    };
+    const pressVars = { ...vars };
+    this.presses.set(pressVars, press);
+    const promise = start(pressVars).finally(() => {
+      if (this.tails.get(line)?.press === press) this.tails.delete(line);
+    });
+    this.tails.set(line, { press, variablesKey, promise });
+    return promise;
+  }
+}
+
+/**
+ * Take back one press's own change on the current data (`optimisticQueries.undo`) — unless a later
+ * press of its line decides what shows. Read the record again only when nothing else of the hook
+ * is on its way: a read now would drop the chip another press still shows; that one's answer reads it.
+ */
+function undoPress<TVars>({
+  queryClient,
+  lines,
+  undo,
+  vars,
+  keys,
+}: {
+  queryClient: QueryClient;
+  lines: Pick<PressLines<unknown>, 'isOvertaken' | 'othersOnTheirWay'>;
+  undo: ((data: unknown, vars: TVars) => unknown) | undefined;
+  vars: TVars;
+  keys: QueryKey[];
+}) {
+  if (!undo || lines.isOvertaken(vars)) return;
+  const othersOnTheirWay = lines.othersOnTheirWay();
+  for (const key of keys) {
+    queryClient.setQueryData(key, (data: unknown) =>
+      data === undefined ? data : undo(data, vars),
+    );
+    void queryClient.invalidateQueries({
+      queryKey: key,
+      exact: true,
+      ...(othersOnTheirWay && { refetchType: 'none' as const }),
+    });
+  }
 }
 
 /**
@@ -213,7 +341,9 @@ type InfiniteListPage<TRow> = { rows: TRow[] };
 /** Rollback snapshot carried from `onMutate` to `onError`. */
 type OptimisticContext =
   | { kind: 'single'; previous: unknown }
-  | { kind: 'many'; snapshots: [QueryKey, unknown][] };
+  | { kind: 'many'; snapshots: [QueryKey, unknown][] }
+  /** `optimisticQueries.undo`: the patched queries, each to take this write back from. */
+  | { kind: 'undo'; keys: QueryKey[] };
 
 /**
  * Text identity of one call's variables — depth-first, object keys emitted in
@@ -298,6 +428,7 @@ function rollBack({
   singleKey: QueryKey | undefined;
 }) {
   const restored: [QueryKey, unknown][] = [];
+  if (context?.kind === 'undo') return;
   if (context?.kind === 'many') restored.push(...context.snapshots);
   else if (context && singleKey) restored.push([singleKey, context.previous]);
   for (const [key, data] of restored) {
@@ -316,6 +447,69 @@ function once<TArgs extends unknown[]>(
     spent = true;
     callback?.(...args);
   };
+}
+
+/**
+ * Patch the cache before the write answers (the `optimistic*` options) and say how to take it back.
+ */
+async function applyOptimistic<TVars, TCache, TRow>({
+  queryClient,
+  optimistic,
+  optimisticInfinite,
+  optimisticQueries,
+  vars,
+}: {
+  queryClient: QueryClient;
+  optimistic: OptimisticConfig<TVars, TCache> | undefined;
+  optimisticInfinite: OptimisticInfiniteConfig<TVars, TRow> | undefined;
+  optimisticQueries: OptimisticQueriesConfig<TVars> | undefined;
+  vars: TVars;
+}): Promise<OptimisticContext | undefined> {
+  if (optimisticInfinite) {
+    // Cancel in-flight refetches so they can't clobber the optimistic patch.
+    await queryClient.cancelQueries({ queryKey: optimisticInfinite.queryKey });
+    const snapshots = queryClient.getQueriesData({
+      queryKey: optimisticInfinite.queryKey,
+    });
+    queryClient.setQueriesData<InfiniteData<InfiniteListPage<TRow>>>(
+      { queryKey: optimisticInfinite.queryKey },
+      (old) =>
+        old && Array.isArray(old.pages)
+          ? {
+              ...old,
+              pages: old.pages.map((page) => ({
+                ...page,
+                rows: optimisticInfinite.update(page.rows, vars),
+              })),
+            }
+          : old,
+    );
+    return { kind: 'many', snapshots };
+  }
+  if (optimisticQueries) {
+    await queryClient.cancelQueries({ queryKey: optimisticQueries.queryKey });
+    const snapshots = queryClient.getQueriesData({
+      queryKey: optimisticQueries.queryKey,
+    });
+    for (const [key, data] of snapshots) {
+      if (data !== undefined) {
+        queryClient.setQueryData(key, optimisticQueries.update(data, vars));
+      }
+    }
+    if (optimisticQueries.undo) {
+      return { kind: 'undo', keys: snapshots.map(([key]) => key) };
+    }
+    return { kind: 'many', snapshots };
+  }
+  if (optimistic) {
+    await queryClient.cancelQueries({ queryKey: optimistic.queryKey });
+    const previous = queryClient.getQueryData(optimistic.queryKey);
+    queryClient.setQueryData<TCache>(optimistic.queryKey, (old) =>
+      optimistic.update(old, vars),
+    );
+    return { kind: 'single', previous };
+  }
+  return undefined;
 }
 
 /**
@@ -351,7 +545,7 @@ export function useAppMutation<
   TRow = unknown,
 >(options: AppMutationOptions<TData, TVars, TCache, TRow>) {
   const queryClient = useQueryClient();
-  const { optimistic, optimisticInfinite, optimisticQueries } = options;
+  const { optimistic, optimisticInfinite, optimisticQueries, serialize } = options;
   /** In-flight requests on this hook instance, keyed by their variables. */
   const inFlightRef = useRef(new Map<string, Promise<TData>>());
   /**
@@ -362,6 +556,8 @@ export function useAppMutation<
   const actionKeysRef = useRef(new Map<string, string>());
   /** `oneRecord`: the key of the attempt that failed last, for the next one to take over. */
   const failedRef = useRef<{ key: string; opening: boolean | string } | null>(null);
+  /** `serialize`: the presses of each line, in order. */
+  const linesRef = useRef(new PressLines<TData>());
   /** Reads again what a stale refusal found behind the server — run when the form closes. */
   const behindRef = useRef<(() => void) | null>(null);
   useEffect(() => () => behindRef.current?.(), []);
@@ -413,7 +609,10 @@ export function useAppMutation<
   const mutation = useMutation<TData, Error, TVars, OptimisticContext | undefined>({
     ...(options.waitsForInternet && { networkMode: 'online' }),
     mutationFn: async (vars) => {
-      const action = actionFor(vars);
+      const press = linesRef.current.pressOf(vars);
+      // A press of a line waits for the answer to the one before it; its key is its own.
+      if (press) await press.previous;
+      const action = press ? { idempotencyKey: press.idempotencyKey } : actionFor(vars);
       try {
         return await options.mutationFn(vars, action);
       } catch (error) {
@@ -426,50 +625,14 @@ export function useAppMutation<
         throw error;
       }
     },
-    onMutate: async (vars) => {
-      if (optimisticInfinite) {
-        // Cancel in-flight refetches so they can't clobber the optimistic patch.
-        await queryClient.cancelQueries({ queryKey: optimisticInfinite.queryKey });
-        const snapshots = queryClient.getQueriesData({
-          queryKey: optimisticInfinite.queryKey,
-        });
-        queryClient.setQueriesData<InfiniteData<InfiniteListPage<TRow>>>(
-          { queryKey: optimisticInfinite.queryKey },
-          (old) =>
-            old && Array.isArray(old.pages)
-              ? {
-                  ...old,
-                  pages: old.pages.map((page) => ({
-                    ...page,
-                    rows: optimisticInfinite.update(page.rows, vars),
-                  })),
-                }
-              : old,
-        );
-        return { kind: 'many', snapshots };
-      }
-      if (optimisticQueries) {
-        await queryClient.cancelQueries({ queryKey: optimisticQueries.queryKey });
-        const snapshots = queryClient.getQueriesData({
-          queryKey: optimisticQueries.queryKey,
-        });
-        for (const [key, data] of snapshots) {
-          if (data !== undefined) {
-            queryClient.setQueryData(key, optimisticQueries.update(data, vars));
-          }
-        }
-        return { kind: 'many', snapshots };
-      }
-      if (optimistic) {
-        await queryClient.cancelQueries({ queryKey: optimistic.queryKey });
-        const previous = queryClient.getQueryData(optimistic.queryKey);
-        queryClient.setQueryData<TCache>(optimistic.queryKey, (old) =>
-          optimistic.update(old, vars),
-        );
-        return { kind: 'single', previous };
-      }
-      return undefined;
-    },
+    onMutate: (vars) =>
+      applyOptimistic({
+        queryClient,
+        optimistic,
+        optimisticInfinite,
+        optimisticQueries,
+        vars,
+      }),
     onSuccess: async (data, vars) => {
       behindRef.current = null;
       // The action is done: the same variables again are a new action with a new key.
@@ -477,12 +640,15 @@ export function useAppMutation<
       // One record: the values tried before it landed belong to the same finished action.
       if (options.oneRecord) actionKeysRef.current.clear();
       else if (doneKey !== null) actionKeysRef.current.delete(doneKey);
+      // A later press of the same line is on its way: its answer reads the record, not this one's
+      // (a read now would flip the press on screen back to this one for a moment).
+      const overtaken = linesRef.current.isOvertaken(vars);
       // Marked stale synchronously, refetched in the background. Awaiting
       // `invalidateQueries` waits for every active observer to finish refetching
       // — and `isPending` stays true for all of it, so a button bound to it
       // spins through the write AND every list that depends on it. The lists
       // have their own `isFetching`; the button's job ended with the write (X-4).
-      for (const queryKey of options.invalidateKeys ?? []) {
+      for (const queryKey of overtaken ? [] : (options.invalidateKeys ?? [])) {
         void queryClient.invalidateQueries({ queryKey });
       }
       if (options.successMessage !== undefined) {
@@ -495,8 +661,17 @@ export function useAppMutation<
       }
       await options.onSuccess?.(data, vars);
     },
-    onError: (error, _vars, context) => {
+    onError: (error, vars, context) => {
       rollBack({ queryClient, context, singleKey: optimistic?.queryKey });
+      if (context?.kind === 'undo') {
+        undoPress({
+          queryClient,
+          lines: linesRef.current,
+          undo: optimisticQueries?.undo,
+          vars,
+          keys: context.keys,
+        });
+      }
       // Refused because the clinic's plan went read-only: me/context says so
       // too by now, so read it again and the shell's plan notice shows beside
       // the toast instead of a minute later.
@@ -584,6 +759,23 @@ export function useAppMutation<
       // wearing a different hat: a caller that clears a busy flag in
       // `onSettled` (a notification row, a confirm dialog) never hears back,
       // and the row it locked stays locked for the rest of the session.
+      const line =
+        serialize && typeof vars === 'object' && vars !== null
+          ? serialize(vars as TVars)
+          : undefined;
+      if (line !== undefined) {
+        return linesRef.current.send({
+          line,
+          variablesKey: key,
+          vars: vars as object,
+          start: (pressVars) =>
+            deliverTo(
+              mutateAsync(...([pressVars, calls] as unknown as typeof mutateArgs)),
+            ),
+          join: deliverTo,
+        });
+      }
+
       const inFlight = key === null ? undefined : pending.get(key);
       if (inFlight) return deliverTo(inFlight);
 
@@ -602,7 +794,7 @@ export function useAppMutation<
       if (key !== null) pending.set(key, promise);
       return promise;
     },
-    [mutateAsync, queryClient],
+    [mutateAsync, queryClient, serialize],
   );
 
   const guardedMutate = useCallback<typeof mutation.mutate>(
