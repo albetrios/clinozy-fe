@@ -108,7 +108,7 @@ describe('useLoadMoreSentinel (D7)', () => {
   });
 
   it("watches inside the list's own scroller, so a sub-pixel gap at its end still loads", () => {
-    const root = document.createElement('div');
+    const root = scroller({ scrollHeight: 900, clientHeight: 600 });
     const fetchNextPage = vi.fn();
     render(
       <ScrolledList
@@ -134,7 +134,7 @@ describe('useLoadMoreSentinel (D7)', () => {
       />,
     );
     expect(observers).toHaveLength(0);
-    const root = document.createElement('div');
+    const root = scroller({ scrollHeight: 900, clientHeight: 600 });
     rerender(
       <ScrolledList
         root={root}
@@ -146,4 +146,34 @@ describe('useLoadMoreSentinel (D7)', () => {
     expect(observers).toHaveLength(1);
     expect(observers[0]?.options?.root).toBe(root);
   });
+
+  it('watches the viewport when the given scroller does not scroll, so pages never load back to back', () => {
+    const root = scroller({ scrollHeight: 600, clientHeight: 600 });
+    render(
+      <ScrolledList
+        root={root}
+        hasNextPage
+        isFetchingNextPage={false}
+        fetchNextPage={vi.fn()}
+      />,
+    );
+    expect(observers[0]?.options).toEqual({
+      root: null,
+      rootMargin: LOAD_MORE_ROOT_MARGIN,
+    });
+  });
 });
+
+/** A box with the given scroll and client heights (jsdom lays nothing out). */
+function scroller({
+  scrollHeight,
+  clientHeight,
+}: {
+  scrollHeight: number;
+  clientHeight: number;
+}) {
+  const element = document.createElement('div');
+  Object.defineProperty(element, 'scrollHeight', { value: scrollHeight });
+  Object.defineProperty(element, 'clientHeight', { value: clientHeight });
+  return element;
+}

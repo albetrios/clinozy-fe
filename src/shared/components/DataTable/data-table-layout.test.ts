@@ -344,4 +344,17 @@ describe('planTableLayout — a narrow card keeps its primary column readable (b
     const menuOnly = { ...SIX, track: 54, renderTrack: 60 };
     expect(layout({ width: 344, actions: menuOnly }).actionsInMenu).toBe(false);
   });
+
+  it('collapses below 120px of primary room and not at 120 (the line, the tier, no checkbox)', () => {
+    // Only the primary and the actions are kept: room = width − 78 − 283 − one 12px gap.
+    const line = 78 + SIX.renderTrack + 12 + 120;
+    expect(layout({ width: line }).actionsInMenu).toBe(false);
+    expect(layout({ width: line - 1 }).actionsInMenu).toBe(true);
+    // A desktop card draws the 32px buttons: the same line, 24px lower.
+    const desktop = { ...SIX, renderTrack: SIX.track, menuRenderTrack: SIX.menuTrack };
+    expect(layout({ width: line - 24, actions: desktop }).actionsInMenu).toBe(false);
+    expect(layout({ width: line - 25, actions: desktop }).actionsInMenu).toBe(true);
+    // A table that selects nothing collapses the same narrow card.
+    expect(layout({ width: 344, selection: false }).actionsInMenu).toBe(true);
+  });
 });

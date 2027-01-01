@@ -333,9 +333,13 @@ describe('TaskList — the end of the list (RT-116, 129)', () => {
   });
   afterEach(() => {
     globalThis.IntersectionObserver = original;
+    vi.restoreAllMocks();
   });
 
   it('watches the sentinel inside its own scroller, with a margin past the end', () => {
+    // A scroller taller inside than out: the list scrolls in its own box.
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
     const fetchNextPage = vi.fn();
     renderList({ hasNextPage: true, fetchNextPage });
     const scroller = screen.getByTestId('tasks-list').parentElement as HTMLElement;

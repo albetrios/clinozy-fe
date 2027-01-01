@@ -1,0 +1,27 @@
+# fix-lane-fifteen-edge-cases-2027-01-01-sfbz — as built
+
+What was actually built, ledger row by ledger row, against the approved plan in [`KICKOFF.md`](KICKOFF.md).
+Started 2027-01-01.
+
+## Rows
+
+| #   | Ledger row | Planned                                                           | Actually built                                                                                                                                                                                                                                                                          | Difference                                                                                                                                                   | Why                                            | Decision | Commit                          | Reviewed                          |
+| --- | ---------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | -------- | ------------------------------- | --------------------------------- |
+| #1  | 1          | Bugs 136, 122: a folded row stays readable; a focused row shows   | `primaryTrackRoom`; `planTableLayout` moves every row action into the More menu when the primary column would fall under 120px (fitted rows only); inset focus ring on `DataTableRow`                                                                                                   | The table's load-more band keeps its height and watches its scroller; the scroller ends with room for a phone's floating button; `TaskRow` gets the ring too | same causes as RT-116, 129 and 122             | L4       | `4f1e7db`                       | 2027-01-01 · Claude (standing go) |
+| #2  | 2          | Bugs RT-116, 129: Tasks past 50; room for New task                | `useLoadMoreSentinel` takes `{ root }` and a 160px margin; the sentinel keeps its pixel; the list ends with the floating button's height                                                                                                                                                | A date-pinned snooze-words test (its 2026 fixture broke in 2027)                                                                                             | it would have turned CI red                    | L4       | `a910f29`                       | 2027-01-01 · Claude (standing go) |
+| #3  | 3          | Bugs RT-139, 119, 137: greeting by role; long names; end of Today | `readsFloor`: no floor read or counts without `appointment:read`, the line says day and time (`pulseDay`); `wrap-anywhere` on names; a flush room's frame scrolls itself above the tab bar                                                                                              | Medicine names in the prescription side panel and chat template names wrap too; the frame hides (not clips) overflow during the rise                         | same cause as 119; the review's scroll restore | L4       | `5956a66`, `6cdd407`, `98c28a1` | 2027-01-01 · Claude (standing go) |
+| #4  | 4          | Bugs 116, 124, 138, 139: chips, search, file tabs, bug button     | `QuickFillItem.detail` and `DrawerChipOption.detail` stay whole beside a truncating label (package "0 of 8 used", plan "×2"); `sm:flex-1` search; `md:min-w-56` tabs; the trigger hides beside a phone chat, and from `md` the composer's bar and a table's footer keep its corner free | The trigger stays on the patient file from `md` (the first build hid it while Activity was open)                                                             | the review: hiding it lost bug reporting there | L4       | `3d44448`, `98c28a1`            | 2027-01-01 · Claude (standing go) |
+| #5  | 5          | Merge, reviews, the running app, gates                            | below                                                                                                                                                                                                                                                                                   | —                                                                                                                                                            | —                                              | L6       | this commit                     | 2027-01-01 · Claude (standing go) |
+
+## Revisions to upcoming rows
+
+| #   | Ledger row | Revised row | Decision |
+| --- | ---------- | ----------- | -------- |
+| —   | —          | —           | —        |
+
+## Verification
+
+- **Each row's worker** reproduced its bug in the running app before the fix and measured it after (widths in px, contrast ratios, load-more requests).
+- **Reviews:** one separate reviewer for rows 2–4 (5 minor findings and 2 nits, all fixed in `98c28a1`) and one for row 1.
+- **An independent tester** who wrote none of the fixes: original steps twice, every place in the brief's list, three near cases, every word, normal use — results below.
+- **Gates:** to be recorded at close.

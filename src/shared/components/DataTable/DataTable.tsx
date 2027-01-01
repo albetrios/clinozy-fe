@@ -574,8 +574,10 @@ function TableScroller<TData extends RowData>({
       // A column, so a short list's end line keeps to the card's foot — the
       // prototype grows a filler before it (measured side by side, L-39).
       // The end padding keeps the last row and the end line clear of a phone's
-      // floating button and notice (both vars are only set while one shows).
-      className="relative flex min-h-0 flex-1 [scrollbar-gutter:stable] flex-col overflow-auto overscroll-contain pb-[calc(var(--floating-fab-height,0rem)+var(--floating-notice-height,0rem))] max-md:overflow-x-hidden"
+      // floating button and notice (both vars are only set while one shows) —
+      // only for a table in the page itself: a table in a dialog or a sheet
+      // lies over that button, not under it.
+      className="relative flex min-h-0 flex-1 [scrollbar-gutter:stable] flex-col overflow-auto overscroll-contain in-data-[slot=app-main]:pb-[calc(var(--floating-fab-height,0rem)+var(--floating-notice-height,0rem))] max-md:overflow-x-hidden"
     >
       {props.groups && tableWindow.virtualizing ? (
         <PinnedGroupHeader

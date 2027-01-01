@@ -15,6 +15,9 @@ export interface LoadMoreOptions {
    * its margin, so a sentinel a fraction of a pixel past the clip at the very
    * end (sub-pixel row heights) would never report. `null` — the scroller is
    * not mounted yet — watches nothing; left out, the viewport is the root.
+   * A given scroller that does not scroll (its box grows with the list, so the
+   * page scrolls instead) is passed over for the viewport: the sentinel always
+   * sits inside such a box, and every page would load back to back.
    */
   root?: Element | null;
 }
@@ -50,11 +53,14 @@ export function useLoadMoreSentinel(
     if (!(sentinel && hasNextPage) || isFetchingNextPage) return undefined;
     if (scopedToRoot && !root) return undefined;
     if (typeof IntersectionObserver === 'undefined') return undefined;
+    // Re-read each time a page lands, so a list that grows to fill its box
+    // switches to watching inside it.
+    const watched = root && root.scrollHeight > root.clientHeight ? root : null;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) loadMore();
       },
-      { root, rootMargin: LOAD_MORE_ROOT_MARGIN },
+      { root: watched, rootMargin: LOAD_MORE_ROOT_MARGIN },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();

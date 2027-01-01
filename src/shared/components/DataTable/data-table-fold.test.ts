@@ -279,10 +279,25 @@ describe('primaryTrackRoom', () => {
   ];
 
   it('leaves the primary column the width less the fixed tracks and the gaps', () => {
-    // 540 − 78 reserved − 100 − 283 − 3 gaps of 12.
+    // 540 − 78 reserved − 100 − 283 − 2 gaps of 12.
+    expect(primaryTrackRoom(columns, ['name', 'bill', 'actions'], 'name', 540)).toBe(
+      540 - 78 - 100 - 283 - 24,
+    );
+  });
+
+  it('gives the primary only its share beside another kept flexible column', () => {
+    // 1fr beside Type's 1fr: half of 540 − 78 − 100 − 283 − 3 gaps of 12.
     expect(
       primaryTrackRoom(columns, ['name', 'type', 'bill', 'actions'], 'name', 540),
-    ).toBe(540 - 78 - 100 - 283 - 36);
+    ).toBe((540 - 78 - 100 - 283 - 36) / 2);
+    // 1fr beside a 2fr column: a third of the free width.
+    const weighted: FoldColumn[] = [
+      { id: 'name', label: 'Name', track: 'minmax(200px,1fr)' },
+      { id: 'note', label: 'Note', track: 'minmax(150px,2fr)' },
+    ];
+    expect(primaryTrackRoom(weighted, ['name', 'note'], 'name', 800)).toBe(
+      (800 - 78 - 12) / 3,
+    );
   });
 
   it('goes below zero when the fixed tracks overrun a narrow card', () => {
