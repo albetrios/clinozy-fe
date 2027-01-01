@@ -281,10 +281,17 @@ describe('stock back to a supplier, and the prescriptions to fill', () => {
   });
 
   it('reads the prescriptions to fill only when asked', async () => {
-    vi.mocked(listPrescriptionsToFill).mockResolvedValue([prescriptionToFill()]);
+    vi.mocked(listPrescriptionsToFill).mockResolvedValue({
+      rows: [prescriptionToFill()],
+      next: null,
+      total: 1,
+    });
     const idle = renderHook(() => usePrescriptionsToFill(false), { wrapper });
     expect(idle.result.current.fetchStatus).toBe('idle');
     const { result } = renderHook(() => usePrescriptionsToFill(), { wrapper });
-    await waitFor(() => expect(result.current.data?.[0]?.seq).toBe(58));
+    await waitFor(() => expect(result.current.data?.rows[0]?.seq).toBe(58));
+    expect(result.current.data?.total).toBe(1);
+    // The first page, unsearched — the count; the list pages under the same key prefix.
+    expect(listPrescriptionsToFill).toHaveBeenCalledWith();
   });
 });

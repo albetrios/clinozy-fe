@@ -36,7 +36,7 @@
     "reorderLow": "补货低库存",
     "sellAllDiscount": "全部八折出售",
     "removeDiscount": "取消临期折扣",
-    "prescriptions": "待配处方",
+    "prescriptions": "待配处方 · {{number}}",
     "paymentReminders": "发送付款提醒",
     "payAllReceived": "支付全部已收货 · {{amount}}",
     "gstSummary": "GST 汇总"
@@ -404,7 +404,9 @@
         "paid": "已付款",
         "credit": "抵扣 · {{batch}}",
         "creditStage": "抵扣",
-        "adjusted": "已抵扣"
+        "adjusted": "已抵扣",
+        "open": "未冲抵",
+        "left": "剩余 {{amount}}"
       },
       "quickFill": {
         "newOrder": "新建采购单",
@@ -755,12 +757,14 @@
       "enterPackPrice": "请输入每盒价格"
     },
     "prescriptions": {
-      "sub": "处方 {{rx}} · {{date}} · {{medicines}}"
+      "sub": "处方 {{rx}} · {{date}} · {{medicines}}",
+      "search_other": "{{number}} 张待配 · 搜索姓名、手机号或处方号"
     },
     "reminders": {
       "title": "付款提醒",
-      "summary_other": "{{count}} 位客户共欠 {{amount}}",
+      "summary_other": "{{number}} 位客户共欠 {{amount}}",
       "hint": "WhatsApp 会打开并填好提醒内容，由您在那里发送。",
+      "topShown": "显示欠款最多的 {{number}} 位 — 其余请用搜索或创建时间缩小列表查找。",
       "dueOne": "欠款 {{amount}} · 销售 #{{seq}}",
       "dueMany_other": "欠款 {{amount}} · {{count}} 笔销售",
       "noPhone": "未保存电话",

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { api } from '@/core/http/api.ts';
 import { pageOf } from '@/core/http/pagination.ts';
 import { queryClient, readNow } from '@/core/http/queryClient.ts';
+import { branchIdsQuery } from '@/shared/api/app/app-list-filters.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 import { toneForLabel } from '@/shared/app/app-tone-label.ts';
 import { personInitials } from '@/shared/components/Cells/PersonAvatar/person-name.ts';
@@ -85,7 +86,7 @@ function filterQuery(filters: AppointmentFilters, today: string) {
     status:
       filters.status === 'all' ? undefined : statusesForFilter(filters.status).join(','),
     doctor_membership_id: filters.doctorId,
-    branch_ids: filters.branchIds.length ? filters.branchIds.join(',') : undefined,
+    branch_ids: branchIdsQuery(filters.branchIds),
     q: q === '' ? undefined : q,
     created_from: created.from,
     created_to: created.to,
@@ -235,7 +236,7 @@ export async function fetchAppointmentDayCounts({
       date_from: from,
       date_to: to,
       doctor_membership_id: doctorId,
-      branch_ids: branchIds.length ? branchIds.join(',') : undefined,
+      branch_ids: branchIdsQuery(branchIds),
     },
   });
   return z

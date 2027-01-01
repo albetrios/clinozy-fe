@@ -36,7 +36,7 @@
     "reorderLow": "Reponer existencias bajas",
     "sellAllDiscount": "Vender todo con 20 % de descuento",
     "removeDiscount": "Quitar el descuento por caducidad",
-    "prescriptions": "Recetas por surtir",
+    "prescriptions": "Recetas por surtir · {{number}}",
     "paymentReminders": "Enviar recordatorios de pago",
     "payAllReceived": "Pagar todo lo recibido · {{amount}}",
     "gstSummary": "Resumen de GST"
@@ -442,7 +442,9 @@
         "paid": "Pagado",
         "credit": "Crédito · {{batch}}",
         "creditStage": "Crédito",
-        "adjusted": "Aplicado"
+        "adjusted": "Aplicado",
+        "open": "Abierto",
+        "left": "Quedan {{amount}}"
       },
       "quickFill": {
         "newOrder": "Nueva orden de compra",
@@ -803,14 +805,18 @@
       "enterPackPrice": "Introduce el precio de un envase"
     },
     "prescriptions": {
-      "sub": "Receta {{rx}} · {{date}} · {{medicines}}"
+      "sub": "Receta {{rx}} · {{date}} · {{medicines}}",
+      "search_one": "{{number}} pendiente · busca nombre, móvil o receta",
+      "search_many": "{{number}} pendientes · busca nombre, móvil o receta",
+      "search_other": "{{number}} pendientes · busca nombre, móvil o receta"
     },
     "reminders": {
       "title": "Recordatorios de pago",
-      "summary_one": "{{count}} cliente debe {{amount}}",
-      "summary_many": "{{count}} clientes deben {{amount}}",
-      "summary_other": "{{count}} clientes deben {{amount}}",
+      "summary_one": "{{number}} cliente debe {{amount}}",
+      "summary_many": "{{number}} clientes deben {{amount}}",
+      "summary_other": "{{number}} clientes deben {{amount}}",
       "hint": "WhatsApp se abre con el recordatorio escrito; lo envías desde allí.",
+      "topShown": "Se muestran los {{number}} que más deben: la búsqueda o Creado acotan la lista para llegar al resto.",
       "dueOne": "{{amount}} pendiente · Venta #{{seq}}",
       "dueMany_one": "{{amount}} pendiente · {{count}} venta",
       "dueMany_many": "{{amount}} pendiente · {{count}} ventas",

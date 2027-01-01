@@ -15170,6 +15170,10 @@ export interface operations {
                         }[];
                         meta?: {
                             request_id: string;
+                            summary: {
+                                customer_count: number;
+                                due_total: number;
+                            };
                         };
                     };
                 };
