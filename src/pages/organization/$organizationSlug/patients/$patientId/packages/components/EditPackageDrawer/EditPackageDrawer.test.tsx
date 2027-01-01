@@ -89,6 +89,10 @@ const save = () => screen.getByTestId('package-drawer-save');
 const sessions = () => screen.getByTestId('package-drawer-sessions');
 
 beforeEach(() => {
+  // The read is dated 2026 and its validity (2027) is written with its year
+  // only in another year: pin the clock to the read's.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-10-04T06:30:00.000Z'));
   signInTestMember();
   for (const fn of Object.values(notifyMock)) fn.mockReset();
   vi.mocked(updatePatientPackage).mockImplementation(async ({ change }) => ({
@@ -99,6 +103,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.resetAllMocks();
+  vi.useRealTimers();
 });
 
 describe('EditPackageDrawer', () => {

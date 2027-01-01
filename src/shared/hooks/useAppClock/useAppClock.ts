@@ -63,10 +63,11 @@ export interface AppClock {
   /** "4 pm" on the hour, else "12:30 pm" — a slot as a message offers it (H:5741). */
   shortTime: (instant: string) => string;
   /**
-   * "9 Oct" — a calendar date ("9 Oct 2025" in another year); with a chosen date
-   * format, every date in that format.
+   * "9 Oct" — a calendar date ("9 Oct 2025" in another year than `today`,
+   * default the clock's {@link today}); with a chosen date format, every date
+   * in that format.
    */
-  date: (date: string) => string;
+  date: (date: string, today?: string) => string;
   /** "9 Oct" whatever date format was chosen — for a message somebody else reads. */
   messageDate: (date: string) => string;
   /**
@@ -108,9 +109,10 @@ export interface AppClockWords {
   /**
    * "24 Sep", "Sep 24, 2025" — a day the rule names by its date. The hook's
    * words isolate it (bidi), as they do the time; without it the clock's own
-   * {@link AppClock.date} is used.
+   * {@link AppClock.date} is used. `today` is the day the rule reads from, so
+   * the year is left out against the same clock the day words use.
    */
-  date?: (date: string) => string;
+  date?: (date: string, today: string) => string;
   /**
    * "Today 11:30 am" — today and a clock time together. The hook's words
    * isolate the time (bidi), as in {@link dayTime}.
@@ -165,7 +167,7 @@ export function appClockOf(parts: AppClockParts, words: AppClockWords): AppClock
         return words.weekday(date);
       case 'ahead':
       case 'earlier':
-        return words.date ? words.date(date) : clock.date(date);
+        return words.date ? words.date(date, today) : clock.date(date, today);
     }
   };
   /**
@@ -238,18 +240,20 @@ export function useAppClock({
       meta?: FormatDateMeta,
     ) => formatDateValue(iso, { ...prefs, timeZone: zone }, options, meta);
     const today = appToday(now, zone);
-    const thisYear = (date: string) => date.slice(0, 4) === today.slice(0, 4);
+    /** Whether `date` falls in the year of `reference` — the day it is read on. */
+    const thisYear = (date: string, reference: string) =>
+      date.slice(0, 4) === reference.slice(0, 4);
     const civil = (date: string, options: Intl.DateTimeFormatOptions) =>
       formatDate(localDateOf(date), options, { civilDay: true });
     /** "9 Oct" — "9 Oct 2025" in another year. */
-    const shortDate = (date: string): Intl.DateTimeFormatOptions => ({
+    const shortDate = (date: string, reference = today): Intl.DateTimeFormatOptions => ({
       day: 'numeric',
       month: 'short',
-      ...(thisYear(date) ? {} : { year: 'numeric' }),
+      ...(thisYear(date, reference) ? {} : { year: 'numeric' }),
     });
-    const dateText = (date: string) =>
+    const dateText = (date: string, reference = today) =>
       civil(date, {
-        ...shortDate(date),
+        ...shortDate(date, reference),
         ...(alwaysWritesYear(prefs) ? { year: 'numeric' } : {}),
       });
     const hourCycle = clockTimeOptions(prefs.hourCycle);
@@ -288,7 +292,7 @@ export function useAppClock({
         // The date and the time are the line's data tokens (isolated); the day
         // words keep the page's direction. The clock's own `date` stays bare —
         // a cell shows it alone.
-        date: (date) => isolateText(dateText(date)),
+        date: (date, reading) => isolateText(dateText(date, reading)),
         todayTime: (time) =>
           t(APP_KEYS.clock.todayTime, { ns: APP_NS, time: isolateText(time) }),
         dayTime: (day, time) =>
