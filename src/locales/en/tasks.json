@@ -462,8 +462,8 @@
   },
   "newTask": {
     "title": "New task",
-    "sub": "For {{person}} · shows in Tasks and on this person’s timeline",
-    "subNoPerson": "Shows in Tasks — and on the person’s timeline when it’s for someone",
+    "sub": "For {{person}} · shows in Tasks, and on this person’s timeline once done",
+    "subNoPerson": "Shows in Tasks — and on the person’s timeline once done, when it’s for someone",
     "steps": {
       "what": "What needs doing",
       "when": "When & who",

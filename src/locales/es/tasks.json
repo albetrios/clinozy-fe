@@ -468,8 +468,8 @@
   },
   "newTask": {
     "title": "Nueva tarea",
-    "sub": "Para {{person}} · aparece en Tareas y en la cronología de esta persona",
-    "subNoPerson": "Aparece en Tareas, y en la cronología de la persona cuando es para alguien",
+    "sub": "Para {{person}} · aparece en Tareas, y en la cronología de esta persona una vez hecha",
+    "subNoPerson": "Aparece en Tareas, y en la cronología de la persona una vez hecha, cuando es para alguien",
     "steps": {
       "what": "Qué hay que hacer",
       "when": "Cuándo y quién",

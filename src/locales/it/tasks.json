@@ -468,8 +468,8 @@
   },
   "newTask": {
     "title": "Nuova attività",
-    "sub": "Per {{person}} · compare in Attività e nella cronologia di questa persona",
-    "subNoPerson": "Compare in Attività e, se riguarda qualcuno, nella sua cronologia",
+    "sub": "Per {{person}} · compare in Attività e, una volta completata, nella cronologia di questa persona",
+    "subNoPerson": "Compare in Attività e, una volta completata, nella cronologia della persona a cui si riferisce",
     "steps": {
       "what": "Cosa c’è da fare",
       "when": "Quando e chi",

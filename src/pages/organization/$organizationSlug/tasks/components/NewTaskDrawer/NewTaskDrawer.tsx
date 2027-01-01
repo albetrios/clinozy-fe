@@ -174,7 +174,7 @@ function useStepHeads({
 /**
  * New task (KICKOFF §6.10 New task, Q-T4; the design's unreachable 720px drawer, H:1869–1882,
  * H:6052–6074) on clinozy-be (`POST /app/tasks`, `task:create`), on the shared record drawer:
- * "New task" over "For <person> · shows in Tasks and on this person’s timeline", and three steps —
+ * "New task" over "For <person> · shows in Tasks, and on this person’s timeline once done", and three steps —
  * "What needs doing" (For: the person search, prefilled by `?lead=` / `?contact=`, optional; Title,
  * required without a person), "When & who" (Due chips, the date and "Due time"; "Assign to": the
  * team who can work tasks, then the role queues — the person's lead's owner by default, else the
