@@ -56,18 +56,21 @@ const asListPage = <T>(page: MedicalPage<T>) => ({
   hasMore: page.next !== null,
 });
 
-/** Medical › Sales (`GET /app/medical-sales`). */
-export function useSaleList(params: SaleListParams) {
+/** Medical › Sales (`GET /app/medical-sales`); idle while `enabled` is false (the branches load). */
+export function useSaleList(params: SaleListParams, enabled = true) {
   const organizationId = useOrganizationId();
   return useCursorList<SaleRow>({
     queryKey: medicalQueryKeys.sales(organizationId, params),
     queryFn: async (after) => asListPage(await listMedicalSales(params, after)),
     notifyOnError: false,
-    enabled: organizationId !== null,
+    enabled: enabled && organizationId !== null,
   });
 }
 
-/** "Send payment reminders" (`GET /app/medical-sales/dues`): who owes on the sales the list matches. */
+/**
+ * "Send payment reminders" (`GET /app/medical-sales/dues`): who owes on the sales the list matches,
+ * in the header's branches — its caller mounts only once those are known.
+ */
 export function useSaleReminders(params: SaleListParams) {
   const organizationId = useOrganizationId();
   return useAppQuery({
@@ -177,14 +180,21 @@ export function useStoreCreditCount(params: CreditListParams) {
   });
 }
 
-/** A tab's footer figures — how many rows match, what the suppliers are owed. */
-export function useMedicalSummary(tab: MedicalSummaryTab, params: object) {
+/**
+ * A tab's footer figures — how many rows match, what the suppliers are owed; idle while `enabled`
+ * is false (the branches load).
+ */
+export function useMedicalSummary(
+  tab: MedicalSummaryTab,
+  params: object,
+  enabled = true,
+) {
   const organizationId = useOrganizationId();
   return useAppQuery({
     queryKey: medicalQueryKeys.summary(organizationId, tab, params),
     queryFn: () => medicalListSummary(tab, params),
     notifyOnError: false,
-    enabled: organizationId !== null,
+    enabled: enabled && organizationId !== null,
   });
 }
 

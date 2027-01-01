@@ -322,6 +322,47 @@ export function reorderLines(
   );
 }
 
+/**
+ * "⚡ Reorder low stock" on an order already begun: the typed rows stay as they are — a blank row
+ * counts when any figure on it was changed — and the low medicines not on the order yet come below
+ * them (bug 117). A second tap adds nothing.
+ *
+ * @returns The order's rows, at most {@link ORDER_LINES_MAX}, and whether every low medicine fitted.
+ */
+export function withReorderLines(
+  lines: readonly OrderLineValues[],
+  medicines: readonly MedicineRow[],
+  supplierId: string | null,
+  gstInclusive: boolean,
+): { lines: OrderLineValues[]; allFit: boolean } {
+  const blank = emptyOrderLine();
+  const typed = lines.filter(
+    (line) =>
+      !isBlankOrderLine(line) ||
+      line.qty !== blank.qty ||
+      line.free !== blank.free ||
+      line.rate !== blank.rate ||
+      line.mrp !== blank.mrp ||
+      line.gst !== blank.gst,
+  );
+  const ordered = new Set(typed.map((line) => line.medicineId));
+  // A medicine typed by its name is that medicine: the server reads the name whatever its case.
+  const typedNames = new Set(
+    typed.flatMap((line) => {
+      const name = typedMedicineName(line.medicineId);
+      return name ? [name.trim().toLowerCase()] : [];
+    }),
+  );
+  const nameOf = new Map(medicines.map((medicine) => [medicine.id, medicine.name]));
+  const low = reorderLines(medicines, supplierId, gstInclusive).filter(
+    (line) =>
+      !ordered.has(line.medicineId) &&
+      !typedNames.has((nameOf.get(line.medicineId ?? '') ?? '').trim().toLowerCase()),
+  );
+  const room = Math.max(0, ORDER_LINES_MAX - typed.length);
+  return { lines: [...typed, ...low.slice(0, room)], allFit: low.length <= room };
+}
+
 /** A new order: the supplier given (or none yet), today, the lines given. */
 export function newOrderForm(
   supplierId: string | null,

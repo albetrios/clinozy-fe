@@ -217,6 +217,8 @@ describe('SupplierDrawer (medical.md:190–206)', () => {
         batchNo: '026-312',
         date: '2026-10-04',
         amount: 840,
+        status: 'open',
+        left: 840,
       },
     ]);
     renderMedicalDrawer(
@@ -252,6 +254,52 @@ describe('SupplierDrawer (medical.md:190–206)', () => {
     expect(onNewOrder).toHaveBeenCalledWith(supplier.id);
     await user.click(within(drawer).getByTestId(`${D}-quick-fill-pay`));
     expect(onPay).toHaveBeenCalledWith(supplier);
+  });
+
+  it('an Account credit reads "Open" unused, "₹X left" part-used, "Adjusted" used up', async () => {
+    const user = setup();
+    const credit = (
+      id: string,
+      batchNo: string,
+      rest: { status: 'open' | 'adjusted'; left: number },
+    ) => ({
+      kind: 'credit' as const,
+      id,
+      batchNo,
+      date: '2026-10-04',
+      amount: 840,
+      ...rest,
+    });
+    vi.mocked(fetchSupplierAccount).mockResolvedValue([
+      credit('scr_unused000000000000000', '026-301', { status: 'open', left: 840 }),
+      credit('scr_halfused0000000000000', '026-302', { status: 'open', left: 420 }),
+      credit('scr_usedup000000000000000', '026-303', { status: 'adjusted', left: 0 }),
+      // An answer still "open" with nothing left reads as used up, never "₹0 left".
+      credit('scr_emptyopen000000000000', '026-304', { status: 'open', left: 0 }),
+    ]);
+    renderMedicalDrawer(
+      <SupplierDrawer mode="edit" supplier={supplierRow()} open onClose={vi.fn()} />,
+    );
+    const drawer = await screen.findByTestId(D);
+    await user.click(within(drawer).getByTestId(`${D}-step-account-trigger`));
+    await waitFor(() =>
+      expect(within(drawer).getAllByTestId(`${D}-account-row`)).toHaveLength(4),
+    );
+    const [unused, halfUsed, usedUp, emptyOpen] = within(drawer).getAllByTestId(
+      `${D}-account-row`,
+    );
+    expect(unused).toHaveTextContent('Open');
+    expect(unused).not.toHaveTextContent('Adjusted');
+    expect(halfUsed).toHaveTextContent('₹420 left');
+    expect(halfUsed).not.toHaveTextContent('Adjusted');
+    expect(usedUp).toHaveTextContent('Adjusted');
+    expect(usedUp).not.toHaveTextContent('left');
+    expect(emptyOpen).toHaveTextContent('Adjusted');
+    expect(emptyOpen).not.toHaveTextContent('left');
+    // A narrow column: the balance takes a second line, never an ellipsis
+    const balance = within(halfUsed).getByText('₹420 left');
+    expect(balance).not.toHaveClass('truncate');
+    expect(balance).toHaveClass('[overflow-wrap:anywhere]');
   });
 
   it('saves only what changed, against the record it read', async () => {

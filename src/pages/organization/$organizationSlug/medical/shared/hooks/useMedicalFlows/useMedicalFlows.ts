@@ -285,12 +285,16 @@ export function useRestoreSupplierCredit(
 
 // ── Prescriptions to fill ──
 
-/** The approved prescriptions no sale has filled yet; idle until asked for. */
+/**
+ * The first page of the approved prescriptions no sale has filled yet — its `total` is how many
+ * wait, every page counted; idle until asked for. The list itself pages and searches on the
+ * server under the same key prefix, so a sale's write refreshes both.
+ */
 export function usePrescriptionsToFill(enabled = true) {
   const organizationId = useOrganizationId();
   return useAppQuery({
     queryKey: medicalQueryKeys.prescriptionsToFill(organizationId),
-    queryFn: listPrescriptionsToFill,
+    queryFn: () => listPrescriptionsToFill(),
     enabled: enabled && organizationId !== null,
     notifyOnError: false,
   });

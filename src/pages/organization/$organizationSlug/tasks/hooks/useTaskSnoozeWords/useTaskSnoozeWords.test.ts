@@ -29,9 +29,8 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  // The words drop the year inside the current year, so today is pinned to the test's week.
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(FRIDAY);
+  // A date shows its year only outside the current one: the clock stays in 2026 with the cases.
+  vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
   useLocaleStore.setState({ formatLocale: 'en-GB', hourCycle: 'h12' });
 });
 

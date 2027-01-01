@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { api, type ApiData } from '@/core/http/api.ts';
 import { pageOf } from '@/core/http/pagination.ts';
 import { wireSchema } from '@/core/http/wire-schema.ts';
+import { branchIdsQuery } from '@/shared/api/app/app-list-filters.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 import type { BranchHours } from '@/shared/app/branch-hours.ts';
 import { apiErrorReason } from '@/shared/errors/errorHandler.ts';
@@ -121,7 +122,7 @@ export function taskListQuery(input: TaskListQueryInput) {
     scope: query.scope,
     ...taskTypeQueryOf(query.type),
     q: query.q === '' ? undefined : query.q,
-    branch_id: query.branchIds?.join(','),
+    branch_id: branchIdsQuery(query.branchIds),
   };
 }
 
@@ -157,7 +158,7 @@ export async function countOpenTasks(branchIds: readonly string[] = []): Promise
       tab: 'open',
       scope: 'everyone',
       limit: 1,
-      ...(branchIds.length > 0 ? { branch_id: branchIds.join(',') } : {}),
+      branch_id: branchIdsQuery(branchIds),
     },
   });
   return response.meta?.pagination?.estimated_total ?? response.data?.length ?? 0;

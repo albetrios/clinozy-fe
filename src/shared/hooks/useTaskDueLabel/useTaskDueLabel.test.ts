@@ -31,10 +31,9 @@ function label(task: TaskDueLabelInput): string {
 }
 
 const initialHourCycle = useLocaleStore.getState().hourCycle;
-// A date drops its year only in the current year, so the wall clock must read NOW's year too.
+// The labels drop the year within the current one: the clock stays in 2026 (these broke on 1 Jan 2027).
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 });
 afterEach(() => {
   vi.useRealTimers();
