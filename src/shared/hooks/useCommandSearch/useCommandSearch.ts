@@ -34,6 +34,8 @@ export interface CommandSearch {
 interface Answer {
   /** The clinic that answered: another clinic's people never stand in for this one's. */
   organizationId: string | null;
+  /** Patients alone were asked: an answer of both kinds never stands in for it, nor the reverse. */
+  patientsOnly: boolean;
   query: string;
   result: CommandSearchResult;
 }
@@ -46,31 +48,53 @@ function isRelated(a: string, b: string): boolean {
 }
 
 /**
- * ⌘K's search (`commandSearch`; D158): the people `GET /app/contacts?q=` finds, debounced
- * 250ms, once the query is one the contacts search takes (3+ letters, 4+ digits or a contact
- * number). The previous answer stays up while the next one loads, so the group does not blink on
- * every keystroke — but only when the two queries are related, so "rhe"'s people never stand in
- * for "dha", and only from the clinic that is open.
+ * ⌘K's search (`commandSearch`; D158): the people `GET /app/contacts?q=` finds that the member
+ * can open — patients alone with `patientsOnly` — debounced 250ms, once the query is one the
+ * contacts search takes (3+ letters, 4+ digits or a contact number). The previous answer stays up
+ * while the next one loads, so the group does not blink on every keystroke — but only when the
+ * two queries are related, so "rhe"'s people never stand in for "dha", only from the clinic that
+ * is open, and only for the same kind of people. An answer is never taken as fresh: the menu
+ * mounts anew at every opening, so it asks again then — a colleague's new person is found — and
+ * shows the last answer meanwhile (bug 172).
  */
 export function useCommandSearch(
   query: string,
-  { enabled = true }: { enabled?: boolean } = {},
+  {
+    enabled = true,
+    patientsOnly = false,
+  }: {
+    enabled?: boolean;
+    /** Patients alone — the Write prescription finder, a member without Leads (bug 170). */
+    patientsOnly?: boolean;
+  } = {},
 ): CommandSearch {
   const { debounced, isPending } = useDebouncedSearch(query, COMMAND_SEARCH_DEBOUNCE_MS);
   const organizationId = useOrganizationId();
   const typed = query.trim();
   const live = enabled && isCommandSearchQuery(typed);
   const search = useAppQuery<Answer>({
-    queryKey: commandSearchQueryKeys.search(organizationId, debounced.toLowerCase()),
+    queryKey: commandSearchQueryKeys.search(
+      organizationId,
+      debounced.toLowerCase(),
+      patientsOnly,
+    ),
     queryFn: async () => ({
       organizationId,
+      patientsOnly,
       query: debounced,
-      result: await searchAppCommands(debounced),
+      result: await searchAppCommands(debounced, { patientsOnly }),
     }),
     enabled: enabled && isCommandSearchQuery(debounced),
     placeholderData: keepPreviousData,
+    // Never fresh: asked again at every opening (and on a return to an earlier query), the
+    // cached answer on screen meanwhile.
+    staleTime: 0,
   });
-  const answer = search.data?.organizationId === organizationId ? search.data : undefined;
+  const answer =
+    search.data?.organizationId === organizationId &&
+    search.data.patientsOnly === patientsOnly
+      ? search.data
+      : undefined;
   return {
     data: live && answer && isRelated(answer.query, typed) ? answer.result : undefined,
     isSearching: live && (isPending || search.isFetching),

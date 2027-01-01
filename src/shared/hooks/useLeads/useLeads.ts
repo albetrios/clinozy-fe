@@ -44,8 +44,16 @@ function leadToast(key: string, values: Record<string, string> = {}): string {
   return i18n.t(key, { ns: LEAD_TOASTS_NS, ...values });
 }
 
-/** What a lead write changes: the leads, their tasks (a follow-up), the person's activity. */
-const LEAD_WRITE_KEYS = [leadQueryKeys.all, taskQueryKeys.all, messageQueryKeys.all];
+/**
+ * What a lead write changes: the leads, their tasks (a follow-up), the person's activity, and the
+ * people — the searches that name a person's open lead, ⌘K's among them (bug 172).
+ */
+const LEAD_WRITE_KEYS = [
+  leadQueryKeys.all,
+  taskQueryKeys.all,
+  messageQueryKeys.all,
+  contactQueryKeys.all,
+];
 
 // ── Reads ──
 
@@ -193,10 +201,22 @@ export interface LeadMoveVars {
 }
 
 /**
+ * The status an Undo sends back. Booked (`appointment_scheduled`) is the server's to set — from the
+ * person's live booking — and a PATCH to it is always refused (`409 lead_status_by_booking`): the
+ * Undo of a close on a Booked lead reopens it as Follow-up, which the server turns back into
+ * Booked while the visit stands, and leaves Follow-up when it was cancelled meanwhile (bug 167).
+ */
+function undoStatusOf(status: LeadStatus): LeadStatus {
+  return status === 'appointment_scheduled' ? 'follow_up' : status;
+}
+
+/**
  * A move from the lead drawer's Progress (D25) — saved at once, not through the drawer's Save, and
  * refused when someone saved the lead meanwhile (`409 record_changed`): "<name> → <status>", with
  * the follow-up time when the move carries one, and Undo — which puts the status and the
- * follow-up time back as they were.
+ * follow-up time back as they were, against the move's own answer (someone who saved since gets
+ * `record_changed`). A Booked lead comes back through Follow-up: the server sets Booked again from
+ * its live booking, as nobody may set it by hand.
  */
 export function useMoveLead() {
   const clock = useAppClock();
@@ -227,7 +247,7 @@ export function useMoveLead() {
         onUndo: () =>
           mutation.mutate({
             lead: saved,
-            status: vars.lead.status,
+            status: undoStatusOf(vars.lead.status),
             followUpAt: vars.lead.followUpAt,
             undo: true,
           }),
@@ -332,9 +352,9 @@ export interface LeadDeleteVars {
 
 /**
  * Remove a lead — optimistic: the row leaves every cached list page at once and comes back if
- * the write fails. The lists and counts refresh — not the lead's own read, which would answer
- * 404 while its drawer closes. No toast of its own: the Reason confirm's "removed · <reason>"
- * with Undo runs {@link useRestoreLead}.
+ * the write fails. The lists, counts and people (⌘K no longer offers the lead, bug 172) refresh
+ * — not the lead's own read, which would answer 404 while its drawer closes. No toast of its
+ * own: the Reason confirm's "removed · <reason>" with Undo runs {@link useRestoreLead}.
  */
 export function useDeleteLead(options: CrudMutationOptions<void, LeadDeleteVars> = {}) {
   const organizationId = useOrganizationId();
@@ -343,6 +363,7 @@ export function useDeleteLead(options: CrudMutationOptions<void, LeadDeleteVars>
     invalidateKeys: [
       leadQueryKeys.lists(organizationId),
       leadQueryKeys.unrepliedCounts(organizationId),
+      contactQueryKeys.all,
     ],
     optimisticInfinite: {
       queryKey: leadQueryKeys.lists(organizationId),
@@ -352,11 +373,11 @@ export function useDeleteLead(options: CrudMutationOptions<void, LeadDeleteVars>
   });
 }
 
-/** Put a removed lead back — the Undo of its "removed" toast; silent on success. */
+/** Put a removed lead back — the Undo of its "removed" toast; silent on success; ⌘K offers it again. */
 export function useRestoreLead(options: CrudMutationOptions<LeadRecord, string> = {}) {
   return useAppMutation<LeadRecord, string>({
     mutationFn: (id, action) => restoreLead(id, action.idempotencyKey),
-    invalidateKeys: [leadQueryKeys.all],
+    invalidateKeys: [leadQueryKeys.all, contactQueryKeys.all],
     ...options,
   });
 }

@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
 import type * as LeadsApiModule from '@/shared/api/app/leads-api.ts';
 import {
   claimLead,
@@ -415,6 +416,118 @@ describe('useMoveLead (D25)', () => {
       expect.objectContaining({ fields: { status: 'lost' } }),
     );
     expect(notify.undo).toHaveBeenCalledWith('Anaya Desai → Lost', expect.anything());
+  });
+});
+
+describe('useMoveLead — Undo of a close on a Booked lead (bug 167)', () => {
+  const BOOKED = leadRecord({
+    status: 'appointment_scheduled',
+    followUpAt: '2026-10-06T05:30:00.000Z',
+  });
+
+  it.each(['not_interested', 'invalid', 'lost'] as const)(
+    'Booked → %s → Undo reopens it as Follow-up with the earlier time — never Booked by hand',
+    async (closed) => {
+      server.leads = [BOOKED, KABIR, POONAM];
+      const { result } = renderHook(() => useMoveLead(), { wrapper });
+      await act(() => result.current.mutateAsync({ lead: BOOKED, status: closed }));
+      const undo = vi.mocked(notify.undo).mock.calls[0]?.[1];
+
+      await act(async () => {
+        undo?.onUndo();
+      });
+
+      await waitFor(() => expect(updateLead).toHaveBeenCalledTimes(2));
+      expect(updateLead).toHaveBeenLastCalledWith({
+        leadId: BOOKED.id,
+        fields: { status: 'follow_up', followUpAt: BOOKED.followUpAt },
+        // The close's own answer: someone who saved meanwhile gets record_changed.
+        expectedUpdatedAt: '2026-10-03T04:30:00.000Z',
+        idempotencyKey: expect.any(String),
+      });
+      await waitFor(() => expect(notify.success).toHaveBeenCalledTimes(1));
+      expect(notify.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['contacted', 'follow_up', 'no_response'] as const)(
+    'Undo from %s puts that status back as it was',
+    async (before) => {
+      const lead = leadRecord({ status: before, followUpAt: '2026-10-06T05:30:00.000Z' });
+      server.leads = [lead];
+      const { result } = renderHook(() => useMoveLead(), { wrapper });
+      await act(() => result.current.mutateAsync({ lead, status: 'lost' }));
+      const undo = vi.mocked(notify.undo).mock.calls[0]?.[1];
+      await act(async () => {
+        undo?.onUndo();
+      });
+      await waitFor(() =>
+        expect(updateLead).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            fields: { status: before, followUpAt: lead.followUpAt },
+          }),
+        ),
+      );
+    },
+  );
+});
+
+describe('⌘K’s search after a lead write (bug 172)', () => {
+  const SEARCH = commandSearchQueryKeys.search('org_test', 'hetal');
+  const cached = () => {
+    client.setQueryData(SEARCH, { organizationId: 'org_test', query: 'hetal' });
+  };
+  const searchRefreshed = () => client.getQueryState(SEARCH)?.isInvalidated;
+
+  it('a new lead is found at the next search', async () => {
+    cached();
+    const { result } = renderHook(() => useCreateLead(), { wrapper });
+    await act(() =>
+      result.current.mutateAsync({
+        person: { contactId: 'con_hetal0000000000000000' },
+        fields: NEW_FIELDS,
+      }),
+    );
+    expect(searchRefreshed()).toBe(true);
+  });
+
+  it('a save, a move and an assignment refresh it', async () => {
+    const { result } = renderHook(
+      () => ({ save: useUpdateLead(), move: useMoveLead(), assign: useAssignLead() }),
+      { wrapper },
+    );
+    cached();
+    await act(() =>
+      result.current.save.mutateAsync({ lead: ANAYA, fields: { notes: 'x' } }),
+    );
+    expect(searchRefreshed()).toBe(true);
+    cached();
+    await act(() => result.current.move.mutateAsync({ lead: ANAYA, status: 'lost' }));
+    expect(searchRefreshed()).toBe(true);
+    cached();
+    await act(() =>
+      result.current.assign.mutateAsync({
+        lead: ANAYA,
+        ownerId: RIYA,
+        ownerName: 'Riya',
+      }),
+    );
+    expect(searchRefreshed()).toBe(true);
+  });
+
+  it('a deleted lead is no longer offered, and a restored one is again', async () => {
+    const { result } = renderHook(
+      () => ({ remove: useDeleteLead(), restore: useRestoreLead() }),
+      { wrapper },
+    );
+    cached();
+    await act(() =>
+      result.current.remove.mutateAsync({ id: KABIR.id, reason: 'mistake', note: null }),
+    );
+    expect(searchRefreshed()).toBe(true);
+    cached();
+    await act(() => result.current.restore.mutateAsync(KABIR.id));
+    expect(searchRefreshed()).toBe(true);
   });
 });
 

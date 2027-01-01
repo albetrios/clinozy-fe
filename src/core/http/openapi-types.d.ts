@@ -8895,6 +8895,7 @@ export interface operations {
                 household_contact_id?: string;
                 ids?: string;
                 is_awaiting_reply?: "true" | "false";
+                is_openable?: "true" | "false";
                 is_patient?: "true" | "false";
                 limit?: number;
                 member_membership_id?: string;

@@ -93,32 +93,73 @@ const MEENAKSHI = person('meenakshi', 'Meenakshi Iyer', {
   patientId: 'pat_meenakshi0000000000000',
   patientNumber: 3602,
 });
-const PEOPLE = [DHARTI, RAVI, NEHA, PRONOTI, MEENA, MEENAKSHI];
+/** Eight leads named Priya ahead of the one patient (bug 170): a name-sorted page of 8 holds no patient. */
+const PRIYA_LEADS = [
+  'Agarwal',
+  'Bhatt',
+  'Chopra',
+  'Desai',
+  'Gupta',
+  'Iyer',
+  'Jain',
+  'Joshi',
+].map((surname, index) =>
+  person(`priya${surname.toLowerCase()}`, `Priya ${surname}`, {
+    contactNumber: 1700 + index,
+    openLeadId: `lead_priya${surname.toLowerCase()}`.padEnd(26, '0'),
+  }),
+);
+const PRIYA_ZAVERI = person('priyazaveri', 'Priya Zaveri', {
+  contactNumber: 1710,
+  patientId: 'pat_priyazaveri00000000000',
+  patientNumber: 3710,
+});
+const PEOPLE = [
+  DHARTI,
+  RAVI,
+  NEHA,
+  PRONOTI,
+  MEENA,
+  MEENAKSHI,
+  ...PRIYA_LEADS,
+  PRIYA_ZAVERI,
+];
 
 /** Holds the answer to a query until the test lets it go; `null` answers at once. */
-const { answers } = vi.hoisted(() => ({
+const { answers, patientsOnlyAsked } = vi.hoisted(() => ({
   answers: { hold: null as ((query: string) => Promise<void>) | null },
+  patientsOnlyAsked: vi.fn<(patientsOnly: boolean | undefined) => void>(),
 }));
 
-// `GET /app/contacts?q=`: a name part starting with the query, best match first; the
-// minimum is the real module's.
-vi.mock('@/shared/api/app/command-search-api.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof CommandSearchApiModule>()),
-  searchAppCommands: async (query: string) => {
-    await answers.hold?.(query);
-    const q = query.trim().toLowerCase();
-    return {
-      people: PEOPLE.filter(
-        ({ name, phone }) =>
-          phone.endsWith(q) ||
-          name
-            .toLowerCase()
-            .split(' ')
-            .some((part) => part.startsWith(q)),
-      ),
-    };
-  },
-}));
+// `GET /app/contacts?q=`: a name part starting with the query, best match first, eight at most
+// (`is_patient=true` keeps the patients); the minimum is the real module's.
+vi.mock('@/shared/api/app/command-search-api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof CommandSearchApiModule>();
+  return {
+    ...actual,
+    searchAppCommands: async (
+      query: string,
+      { patientsOnly }: { patientsOnly?: boolean } = {},
+    ) => {
+      patientsOnlyAsked(patientsOnly);
+      await answers.hold?.(query);
+      const q = query.trim().toLowerCase();
+      const found = PEOPLE.filter(
+        ({ name, phone, patientId }) =>
+          (!patientsOnly || patientId !== null) &&
+          (phone.endsWith(q) ||
+            name
+              .toLowerCase()
+              .split(' ')
+              .some((part) => part.startsWith(q))),
+      );
+      return {
+        people: found.slice(0, actual.COMMAND_SEARCH_LIMIT),
+        hasMore: found.length > actual.COMMAND_SEARCH_LIMIT,
+      };
+    },
+  };
+});
 vi.mock('@/shared/tenancy/my-organization-summaries.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof MyOrganizationSummariesModule>()),
   useMyOrganizationSummaries: () => ({ data: [], isPending: false }),
@@ -221,6 +262,7 @@ const activeRow = () =>
 
 beforeEach(() => {
   answers.hold = null;
+  patientsOnlyAsked.mockClear();
   tier.current = 'desktop';
   logoutMock.mockReset().mockResolvedValue(undefined);
   useAuthStore.setState({
@@ -471,6 +513,69 @@ describe('the command menu (KICKOFF §6.0; _patterns.md:195–207)', () => {
         timeout: 3000,
       }),
     ).toBeVisible();
+  });
+});
+
+describe('people past the first eight (bug 170)', () => {
+  const PRIYA_PATIENT_ROW = `command-palette-person-${PRIYA_ZAVERI.id}`;
+
+  it.each(['therapist', 'pharmacist', 'accountant'] as const)(
+    '%s — no Leads — asks for patients alone and finds Priya Zaveri',
+    async (role) => {
+      signIn(role);
+      const { user } = await renderMenu();
+      await user.type(search(), 'priya');
+
+      expect(
+        await screen.findByTestId(PRIYA_PATIENT_ROW, undefined, { timeout: 3000 }),
+      ).toBeVisible();
+      expect(peopleShown()).toEqual([PRIYA_ZAVERI.id]);
+      // A role without Leads asks the server for patients only: it never gets a lead.
+      expect(patientsOnlyAsked).toHaveBeenCalled();
+      expect(patientsOnlyAsked.mock.calls.every(([only]) => only === true)).toBe(true);
+    },
+  );
+
+  it('a doctor’s Write prescription finds the patient behind eight leads', async () => {
+    signIn('doctor');
+    const { user } = await renderMenu();
+    await user.click(
+      await screen.findByTestId('command-palette-action-write-prescription'),
+    );
+    await user.type(search(), 'priya');
+
+    expect(
+      await screen.findByTestId(
+        `command-palette-prescribe-${PRIYA_ZAVERI.id}`,
+        undefined,
+        {
+          timeout: 3000,
+        },
+      ),
+    ).toBeVisible();
+    expect(patientsOnlyAsked).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByTestId('command-palette-more')).toBeNull();
+  });
+
+  it('the front desk gets leads and patients in one list, and is told there are more', async () => {
+    signIn('front_desk');
+    const { user } = await renderMenu();
+    await user.type(search(), 'priya');
+
+    await waitFor(() => expect(peopleShown()).toHaveLength(8), { timeout: 3000 });
+    expect(patientsOnlyAsked).toHaveBeenLastCalledWith(false);
+    const more = screen.getByTestId('command-palette-more');
+    expect(more).toHaveTextContent('More matches — keep typing');
+    // A line, not a row: ↑↓ and ↵ never land on it.
+    expect(more).not.toHaveAttribute('role', 'option');
+    expect(within(more).queryAllByRole('option')).toEqual([]);
+
+    await user.clear(search());
+    await user.type(search(), 'zaveri');
+    await waitFor(() => expect(peopleShown()).toEqual([PRIYA_ZAVERI.id]), {
+      timeout: 3000,
+    });
+    expect(screen.queryByTestId('command-palette-more')).toBeNull();
   });
 });
 

@@ -10,7 +10,11 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 import { useCommandSearch } from './useCommandSearch.ts';
 
 /** A person the contacts search knows. */
-const person = (name: string, contactNumber: number): CommandSearchPerson => ({
+const person = (
+  name: string,
+  contactNumber: number,
+  patientId: string | null = null,
+): CommandSearchPerson => ({
   id: `con_${name
     .toLowerCase()
     .replaceAll(/[^a-z]/g, '')
@@ -18,34 +22,46 @@ const person = (name: string, contactNumber: number): CommandSearchPerson => ({
   name,
   contactNumber,
   phone: '+919825044120',
-  patientId: null,
+  patientId,
   patientNumber: null,
   openLeadId: null,
 });
 
+/** The people on the server — a colleague may add one meanwhile. */
+const server = vi.hoisted(() => ({ people: [] as CommandSearchPerson[] }));
 const PEOPLE = [
-  person('Dharti Galani', 1),
+  person('Dharti Galani', 1, 'pat_dharti0000000000000000'),
   person('Drashtik Baldha', 2),
   person('Rhea Shah', 3),
 ];
 
-const { searchSpy } = vi.hoisted(() => ({ searchSpy: vi.fn<(query: string) => void>() }));
+const { searchSpy, patientsOnlyAsked } = vi.hoisted(() => ({
+  searchSpy: vi.fn<(query: string) => void>(),
+  patientsOnlyAsked: vi.fn<(patientsOnly: boolean | undefined) => void>(),
+}));
 
 // `GET /app/contacts?q=` as a name match; the minimum is the real module's.
 vi.mock('@/shared/api/app/command-search-api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof CommandSearchApiModule>();
   return {
     ...actual,
-    searchAppCommands: async (query: string) => {
+    searchAppCommands: async (
+      query: string,
+      { patientsOnly }: { patientsOnly?: boolean } = {},
+    ) => {
       searchSpy(query);
+      patientsOnlyAsked(patientsOnly);
       const q = query.trim().toLowerCase();
       return {
-        people: PEOPLE.filter(({ name }) =>
-          name
-            .toLowerCase()
-            .split(' ')
-            .some((part) => part.startsWith(q)),
+        people: server.people.filter(
+          ({ name, patientId }) =>
+            (!patientsOnly || patientId !== null) &&
+            name
+              .toLowerCase()
+              .split(' ')
+              .some((part) => part.startsWith(q)),
         ),
+        hasMore: false,
       };
     },
   };
@@ -56,19 +72,25 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-function renderSearch(initial: string, enabled = true) {
-  return renderHook(({ query, on }) => useCommandSearch(query, { enabled: on }), {
-    wrapper,
-    initialProps: { query: initial, on: enabled },
-  });
+function renderSearch(initial: string, enabled = true, patientsOnly = false) {
+  return renderHook(
+    ({ query, on, patients }) =>
+      useCommandSearch(query, { enabled: on, patientsOnly: patients }),
+    { wrapper, initialProps: { query: initial, on: enabled, patients: patientsOnly } },
+  );
 }
 
 const names = (data: ReturnType<typeof useCommandSearch>['data']) =>
   data?.people.map((hit) => hit.name) ?? [];
 
 beforeEach(() => {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The app's own default: an answer stays fresh for five minutes unless a read says otherwise.
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } },
+  });
   searchSpy.mockClear();
+  patientsOnlyAsked.mockClear();
+  server.people = [...PEOPLE];
 });
 afterEach(() => {
   client.clear();
@@ -93,7 +115,7 @@ describe('useCommandSearch — one clinic at a time (bug 71)', () => {
 describe('useCommandSearch', () => {
   it('waits out the debounce, then answers the query as typed', async () => {
     const { result, rerender } = renderSearch('');
-    rerender({ query: 'dha', on: true });
+    rerender({ query: 'dha', on: true, patients: false });
 
     expect(result.current.isSearching).toBe(true);
     expect(result.current.data).toBeUndefined();
@@ -141,7 +163,7 @@ describe('useCommandSearch', () => {
     await waitFor(() => expect(result.current.isSearching).toBe(false));
     const first = names(result.current.data);
 
-    rerender({ query: 'dhar', on: true });
+    rerender({ query: 'dhar', on: true, patients: false });
 
     expect(result.current.isSearching).toBe(true);
     expect(names(result.current.data)).toEqual(first);
@@ -156,7 +178,7 @@ describe('useCommandSearch', () => {
     const { result, rerender } = renderSearch('rhe');
     await waitFor(() => expect(names(result.current.data)).toContain('Rhea Shah'));
 
-    rerender({ query: 'dha', on: true });
+    rerender({ query: 'dha', on: true, patients: false });
 
     expect(result.current.data).toBeUndefined();
     await waitFor(() => expect(names(result.current.data)).toContain('Dharti Galani'));
@@ -166,12 +188,47 @@ describe('useCommandSearch', () => {
     const { result, rerender } = renderSearch('dha');
     await waitFor(() => expect(result.current.data).toBeDefined());
 
-    rerender({ query: 'dh', on: true });
+    rerender({ query: 'dh', on: true, patients: false });
 
     expect(result.current).toEqual({
       data: undefined,
       isSearching: false,
       answer: 'idle',
     });
+  });
+});
+
+describe('useCommandSearch — patients only (bug 170)', () => {
+  it('asks for patients alone, and never shows an answer of both kinds for it', async () => {
+    const { result, rerender } = renderSearch('dr');
+    rerender({ query: 'dra', on: true, patients: false });
+    await waitFor(() => expect(names(result.current.data)).toEqual(['Drashtik Baldha']));
+    expect(patientsOnlyAsked).toHaveBeenLastCalledWith(false);
+
+    rerender({ query: 'dra', on: true, patients: true });
+
+    // Drashtik has no patient file: the answer of both kinds must not stand in.
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() => expect(result.current.isSearching).toBe(false));
+    expect(patientsOnlyAsked).toHaveBeenLastCalledWith(true);
+    expect(names(result.current.data)).toEqual([]);
+  });
+});
+
+describe('useCommandSearch — a fresh answer at every opening (bug 172)', () => {
+  it('asks again when the menu opens anew, so a colleague’s new person is found', async () => {
+    const first = renderSearch('rhe');
+    await waitFor(() => expect(names(first.result.current.data)).toEqual(['Rhea Shah']));
+    first.unmount();
+    server.people = [...PEOPLE, person('Rhea Mehta', 4)];
+
+    const second = renderSearch('rhe');
+
+    // The last answer stays up while the new one loads — the list does not blink.
+    expect(names(second.result.current.data)).toEqual(['Rhea Shah']);
+    await waitFor(() =>
+      expect(names(second.result.current.data)).toEqual(['Rhea Shah', 'Rhea Mehta']),
+    );
+    expect(searchSpy).toHaveBeenCalledTimes(2);
   });
 });

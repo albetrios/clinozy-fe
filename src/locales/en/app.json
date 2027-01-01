@@ -629,6 +629,7 @@
     "open": "open",
     "hint": "Type 3+ letters or 4+ digits to search people",
     "empty": "No matches. Try a name, phone or C-number.",
+    "more": "More matches — keep typing",
     "personSub": "{{id}} · •••• {{lastDigits}}",
     "setupSub": "{{done}} of {{total}}",
     "prescribe": {

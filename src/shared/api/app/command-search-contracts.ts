@@ -24,4 +24,6 @@ export interface CommandSearchPerson {
 /** One search's reply: the people, best match first. */
 export interface CommandSearchResult {
   people: CommandSearchPerson[];
+  /** More people match than one answer holds — the menu says "keep typing" (bug 170). */
+  hasMore: boolean;
 }

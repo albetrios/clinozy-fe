@@ -46,6 +46,8 @@ export const COMMAND_MENU_KEYS = {
   open: 'commandMenu.open',
   hint: 'commandMenu.hint',
   empty: 'commandMenu.empty',
+  /** Under the people when more match than one search answers with (bug 170). */
+  more: 'commandMenu.more',
 } as const;
 
 /**

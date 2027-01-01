@@ -48,6 +48,9 @@ import { usePlatformCommandGroups } from './platform-command-groups.ts';
 /** The empty line (H:2675): 32px 16px, centred, 13px muted. */
 const EMPTY_CLASS = 'text-muted-foreground text-body px-4 py-8 text-center';
 
+/** "More matches — keep typing" under the people: 12px muted, inset as a row's text. */
+const MORE_CLASS = 'text-muted-foreground px-2.5 py-2 text-xs';
+
 /**
  * Global command palette powered by cmdk.
  * Activated via Cmd+K (Mac) or Ctrl+K (Windows/Linux).
@@ -247,6 +250,13 @@ function CommandMenu({
         {appCommands.groups.map((group) => (
           <CommandPaletteGroup key={group.id} group={group} />
         ))}
+
+        {appCommands.more ? (
+          // A line, not a row: cmdk's ↑↓ and ↵ pass it by (bug 170).
+          <p data-testid="command-palette-more" className={MORE_CLASS}>
+            {appCommands.more}
+          </p>
+        ) : null}
 
         {showPlatform ? (
           <>

@@ -7,7 +7,10 @@ import type { AppAction } from '@/shared/api/app/access-contracts.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { Section } from '@/shared/api/app/app-schema.ts';
 import { isCommandSearchQuery } from '@/shared/api/app/command-search-api.ts';
-import type { CommandSearchPerson } from '@/shared/api/app/command-search-contracts.ts';
+import type {
+  CommandSearchPerson,
+  CommandSearchResult,
+} from '@/shared/api/app/command-search-contracts.ts';
 import { setupProgress } from '@/shared/api/app/onboarding-setup-contracts.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { APP_KEYS } from '@/shared/app/app.constants.ts';
@@ -137,6 +140,11 @@ export interface AppCommandGroups {
   answer: SearchAnswer;
   /** The patient finder's words while it holds the menu (feat-prescription-composer §6.1). */
   prescribe?: PrescribeMode;
+  /**
+   * "More matches — keep typing": more people match than the search answers with (bug 170). A
+   * muted line under the people, never a row — ↑↓ and ↵ pass it by.
+   */
+  more?: string;
 }
 
 /** What a personal workspace offers: no clinic at all. */
@@ -200,7 +208,12 @@ export function useAppCommandGroups({
     leads: allowed('leads', 'view'),
   };
   const searchable = opens.patients || opens.leads;
-  const search = useCommandSearch(query, { enabled: searchable });
+  // Patients alone for the patient finder and for a member without Leads: eight leads they may
+  // not open never fill the answer in place of the patient they look for (bug 170).
+  const search = useCommandSearch(query, {
+    enabled: searchable,
+    patientsOnly: prescribing || !opens.leads,
+  });
   const prescribe = usePrescribeCommands({
     // Writing a prescription: Patients in view and the file's create gate (View-as aware).
     prescribes: opens.patients && passesPatientFileGate(access, 'prescriptions'),
@@ -313,6 +326,7 @@ export function useAppCommandGroups({
   };
 
   const hits = isCommandSearchQuery(typed) ? search.data : undefined;
+  const more = moreLine(t, hits);
   const groups: CommandRowGroup[] = [
     { id: 'actions', heading: t(COMMAND_MENU_KEYS.groups.actions), rows: shownActions },
     { id: 'go-to', heading: t(COMMAND_MENU_KEYS.groups.goTo), rows: goToRows },
@@ -330,7 +344,16 @@ export function useAppCommandGroups({
     searchable,
     isSearching: search.isSearching,
     answer: search.answer,
+    ...more,
   };
+}
+
+/** The "keep typing" line when more people match than the search answers with. */
+function moreLine(
+  t: TFunction,
+  hits: CommandSearchResult | undefined,
+): { more?: string } {
+  return hits?.hasMore ? { more: t(COMMAND_MENU_KEYS.more) } : {};
 }
 
 /** The Actions row "Write prescription" — it opens the patient finder, not a route. */
@@ -388,7 +411,8 @@ function usePrescribeCommands({
       finder: null,
     };
   }
-  const people = isCommandSearchQuery(typed) ? search.data?.people : undefined;
+  const hits = isCommandSearchQuery(typed) ? search.data : undefined;
+  const people = hits?.people;
   const row = (
     { key, value }: { key: string; value: string },
     patient: { id: string; name: string; number: number; phone: string },
@@ -458,6 +482,7 @@ function usePrescribeCommands({
       searchable: true,
       isSearching: search.isSearching,
       answer: search.answer,
+      ...moreLine(t, hits),
       prescribe: {
         chip: t(keys.chip),
         leave: t(keys.leave),

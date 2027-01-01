@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
 import type * as ContactsApiModule from '@/shared/api/app/contacts-api.ts';
 import {
   createContact,
@@ -282,6 +283,16 @@ describe('useCreateContact', () => {
     await act(() => result.current.create.mutateAsync(MEERA_FIELDS));
 
     await waitFor(() => expect(fetchContact).toHaveBeenCalledTimes(2));
+  });
+
+  it('a person added in New appointment is found at ⌘K’s next search (bug 172)', async () => {
+    const search = commandSearchQueryKeys.search('org_test', 'meera');
+    client.setQueryData(search, { organizationId: 'org_test', query: 'meera' });
+    const { result } = renderHook(() => useCreateContact(), { wrapper });
+
+    await act(() => result.current.mutateAsync(MEERA_FIELDS));
+
+    expect(client.getQueryState(search)?.isInvalidated).toBe(true);
   });
 
   it('says why a create was refused — the number is someone else’s', async () => {
