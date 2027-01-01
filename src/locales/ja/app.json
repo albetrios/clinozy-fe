@@ -1431,9 +1431,9 @@
     },
     "presets": {
       "print": "請求書を印刷",
-      "plan": "プラン · {{name}}",
+      "planPrefix": "プラン",
       "planCount": "×{{count}}",
-      "package": "パッケージ · {{name}}",
+      "packagePrefix": "パッケージ",
       "repeat": "#{{seq}} を繰り返す",
       "consultation": "新規診察 · {{amount}}",
       "rx": "処方箋 #{{seq}} から"

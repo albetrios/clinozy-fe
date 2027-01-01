@@ -1451,9 +1451,9 @@
     },
     "presets": {
       "print": "Print invoice",
-      "plan": "Plan · {{name}}",
+      "planPrefix": "Plan",
       "planCount": "×{{count}}",
-      "package": "Package · {{name}}",
+      "packagePrefix": "Package",
       "repeat": "Repeat #{{seq}}",
       "consultation": "New consultation · {{amount}}",
       "rx": "From Rx #{{seq}}"

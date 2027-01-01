@@ -98,4 +98,11 @@ describe('useInvoicesTable (H:4748)', () => {
     expect(read('paid', CONSULTATION)).toBe('₹400');
     expect(read('bill', LHR)).toBe('₹4,800.50');
   });
+
+  it('folds what is paid with what is due, as its cell shows both (lane 15 #136)', () => {
+    const { fold } = readers();
+    expect(fold('paid', CONSULTATION)).toMatch(/^₹400 · .*₹100/);
+    expect(fold('paid', LHR)).toMatch(/^₹4,800\.50 · /);
+    expect(fold('paid', LHR)).not.toMatch(/₹0/);
+  });
 });

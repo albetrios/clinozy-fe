@@ -1451,9 +1451,9 @@
     },
     "presets": {
       "print": "इनवॉइस प्रिंट करें",
-      "plan": "प्लान · {{name}}",
+      "planPrefix": "प्लान",
       "planCount": "×{{count}}",
-      "package": "पैकेज · {{name}}",
+      "packagePrefix": "पैकेज",
       "repeat": "#{{seq}} दोहराएँ",
       "consultation": "नया कंसल्टेशन · {{amount}}",
       "rx": "पर्चा #{{seq}} से"

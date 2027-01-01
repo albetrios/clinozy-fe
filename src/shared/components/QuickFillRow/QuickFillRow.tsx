@@ -14,7 +14,16 @@ import { Zap } from '@/shared/icons/index.ts';
 export interface QuickFillItem {
   /** Stable id — the test-id suffix. */
   id: string;
-  /** The preset's name — it ends with dots when the chip would outgrow the row. */
+  /**
+   * A short word before the name that must stay readable ("Plan", "Package"):
+   * drawn whole, then " · ", then the label.
+   */
+  prefix?: string;
+  /**
+   * The preset's name — it ends with dots when the chip would outgrow the row,
+   * at its own end whichever way it reads (an English name in Arabic keeps its
+   * start).
+   */
   label: string;
   /**
    * A short trailing fact that must stay readable ("0 of 8 used"): drawn after
@@ -64,7 +73,9 @@ export function QuickFillRow({ items, testId }: QuickFillRowProps) {
         {t(RECORD_DRAWER_KEYS.quickFill)}
       </span>
       {items.map((item) => {
-        const fullText = item.detail ? `${item.label} · ${item.detail}` : item.label;
+        const fullText = [item.prefix, item.label, item.detail]
+          .filter(Boolean)
+          .join(' · ');
         return (
           <button
             key={item.id}
@@ -81,7 +92,13 @@ export function QuickFillRow({ items, testId }: QuickFillRowProps) {
             )}
           >
             <Zap aria-hidden="true" className="size-3 flex-none" />
-            <span data-slot="quick-fill-label" className="min-w-0 truncate">
+            {item.prefix ? (
+              <span data-slot="quick-fill-prefix" className="flex-none">
+                {item.prefix} ·
+              </span>
+            ) : null}
+            {item.prefix ? ' ' : null}
+            <span data-slot="quick-fill-label" dir="auto" className="min-w-0 truncate">
               {item.label}
             </span>
             {/* The space only joins the two parts in the chip's name; flex draws the gap. */}

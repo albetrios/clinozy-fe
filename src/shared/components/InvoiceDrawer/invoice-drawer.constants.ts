@@ -137,9 +137,9 @@ export const INVOICE_DRAWER_KEYS = {
   },
   presets: {
     print: 'invoiceDrawer.presets.print',
-    plan: 'invoiceDrawer.presets.plan',
+    planPrefix: 'invoiceDrawer.presets.planPrefix',
     planCount: 'invoiceDrawer.presets.planCount',
-    package: 'invoiceDrawer.presets.package',
+    packagePrefix: 'invoiceDrawer.presets.packagePrefix',
     repeat: 'invoiceDrawer.presets.repeat',
     consultation: 'invoiceDrawer.presets.consultation',
     rx: 'invoiceDrawer.presets.rx',

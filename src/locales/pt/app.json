@@ -1471,9 +1471,9 @@
     },
     "presets": {
       "print": "Imprimir fatura",
-      "plan": "Plano · {{name}}",
+      "planPrefix": "Plano",
       "planCount": "×{{count}}",
-      "package": "Pacote · {{name}}",
+      "packagePrefix": "Pacote",
       "repeat": "Repetir #{{seq}}",
       "consultation": "Nova consulta · {{amount}}",
       "rx": "Da receita #{{seq}}"

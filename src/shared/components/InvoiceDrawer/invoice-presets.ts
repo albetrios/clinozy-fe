@@ -76,7 +76,8 @@ function planPresets(input: InvoiceQuickFillInput, t: TFunction): QuickFillItem[
     return [
       {
         id: `plan-${row.id}`,
-        label: t(K.plan, { name: item.label }),
+        prefix: t(K.planPrefix),
+        label: item.label,
         // "×2" stays whole while a long offering's name truncates on a phone.
         ...(left > 1 ? { detail: t(K.planCount, { count: left }) } : {}),
         tone: 'lav',
@@ -103,7 +104,8 @@ function packagePresets(input: InvoiceQuickFillInput, t: TFunction): QuickFillIt
     return [
       {
         id: `package-${item.key}`,
-        label: t(K.package, { name: item.label }),
+        prefix: t(K.packagePrefix),
+        label: item.label,
         tone: item.tone ?? undefined,
         onSelect: () =>
           form.setValue('items', [lineFromCatalog(item)], { shouldDirty: true }),

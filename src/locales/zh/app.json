@@ -1431,9 +1431,9 @@
     },
     "presets": {
       "print": "打印发票",
-      "plan": "方案 · {{name}}",
+      "planPrefix": "方案",
       "planCount": "×{{count}}",
-      "package": "套餐 · {{name}}",
+      "packagePrefix": "套餐",
       "repeat": "重复 #{{seq}}",
       "consultation": "新问诊 · {{amount}}",
       "rx": "来自处方 #{{seq}}"

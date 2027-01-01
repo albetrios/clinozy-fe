@@ -1471,9 +1471,9 @@
     },
     "presets": {
       "print": "Stampa fattura",
-      "plan": "Piano · {{name}}",
+      "planPrefix": "Piano",
       "planCount": "×{{count}}",
-      "package": "Pacchetto · {{name}}",
+      "packagePrefix": "Pacchetto",
       "repeat": "Ripeti #{{seq}}",
       "consultation": "Nuovo consulto · {{amount}}",
       "rx": "Dalla prescrizione #{{seq}}"

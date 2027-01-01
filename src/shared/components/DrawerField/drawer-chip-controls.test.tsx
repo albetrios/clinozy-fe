@@ -85,6 +85,8 @@ describe('DrawerChips — the drawer’s chip field (H:905)', () => {
     const detail = chip.querySelector('[data-slot="chip-detail"]');
     expect(detail).toHaveClass('flex-none');
     expect(detail?.previousElementSibling).toHaveClass('min-w-0', 'truncate');
+    // An English name in an Arabic chip keeps its start: it reads in its own direction.
+    expect(detail?.previousElementSibling).toHaveAttribute('dir', 'auto');
   });
 
   it('names the group by its label and draws each chip in its tone', () => {

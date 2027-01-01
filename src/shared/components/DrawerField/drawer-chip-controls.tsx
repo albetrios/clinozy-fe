@@ -223,7 +223,9 @@ export function DrawerChips<T extends string>(props: DrawerChipsProps<T>) {
             {option.icon ? (
               <option.icon aria-hidden="true" className="size-3.25 shrink-0" />
             ) : null}
-            <span className="min-w-0 truncate">{option.label}</span>
+            <span dir="auto" className="min-w-0 truncate">
+              {option.label}
+            </span>
             {/* The space only joins the two parts in the chip's name; flex draws the gap. */}
             {option.detail ? ' ' : null}
             {option.detail ? (

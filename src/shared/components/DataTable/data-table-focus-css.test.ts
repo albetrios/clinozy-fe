@@ -10,10 +10,10 @@ import { describe, expect, it } from 'vitest';
  * cannot apply, hence a read of the source, as `feedback-trigger-css.test.ts` does.
  */
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
-const rules = readFileSync(join(root, 'src/index.css'), 'utf8').replace(
-  /\/\*[\s\S]*?\*\//g,
-  '',
-);
+/** The stylesheet without comments, every run of white space one space (Prettier wraps selectors). */
+const rules = readFileSync(join(root, 'src/index.css'), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/\s+/g, ' ');
 
 /** The declarations of the one rule for `selector`. */
 function ruleFor(selector: string): string {
@@ -22,21 +22,29 @@ function ruleFor(selector: string): string {
   return rules.slice(start, rules.indexOf('}', start));
 }
 
-describe('a table row’s focus ring under the Focus axis', () => {
+describe('a table or task row’s focus ring under the Focus axis', () => {
   it.each(['glow', 'offset'])('draws %s inside the row, never outset', (axis) => {
     const rule = ruleFor(
-      `[data-focus='${axis}'] [data-slot='data-table-row']:focus-visible`,
+      `[data-focus='${axis}'] :is([data-slot='data-table-row'], [data-slot='task-row']):focus-visible`,
     );
     const shadows = topLevelParts(rule.slice(rule.indexOf('box-shadow:')));
     expect(shadows.length).toBeGreaterThan(0);
     for (const shadow of shadows) expect(shadow).toMatch(/inset/);
   });
 
+  it('draws glow strong enough to read (3:1) — never the faint 40% of the general rule', () => {
+    const rule = ruleFor(
+      "[data-focus='glow'] :is([data-slot='data-table-row'], [data-slot='task-row']):focus-visible",
+    );
+    const strength = Number(/var\(--color-ring\) (\d+)%/.exec(rule)?.[1]);
+    expect(strength).toBeGreaterThanOrEqual(75);
+  });
+
   it('comes after the axis’s general rule, so it wins at the same importance', () => {
     for (const axis of ['glow', 'offset']) {
       expect(
         rules.indexOf(
-          `[data-focus='${axis}'] [data-slot='data-table-row']:focus-visible`,
+          `[data-focus='${axis}'] :is([data-slot='data-table-row'], [data-slot='task-row']):focus-visible`,
         ),
       ).toBeGreaterThan(
         rules.indexOf(`[data-focus='${axis}'] [data-slot]:focus-visible {`),

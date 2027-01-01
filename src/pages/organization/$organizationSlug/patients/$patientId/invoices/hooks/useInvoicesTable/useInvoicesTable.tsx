@@ -141,7 +141,17 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
           </span>
         );
       },
-      meta: { track: '130px', align: 'end' },
+      meta: {
+        track: '130px',
+        align: 'end',
+        // Folded under the name (a tablet beside the chat), the value keeps what is due.
+        foldValue: ({ paid, due }) =>
+          `${formatRupees(paid)} · ${
+            due > 0
+              ? t(keys.invoices.due, { amount: formatRupees(due) })
+              : t(keys.invoices.nothingDue)
+          }`,
+      },
     },
     {
       id: 'status',

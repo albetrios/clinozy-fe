@@ -1451,9 +1451,9 @@
     },
     "presets": {
       "print": "Rechnung drucken",
-      "plan": "Plan · {{name}}",
+      "planPrefix": "Plan",
       "planCount": "×{{count}}",
-      "package": "Paket · {{name}}",
+      "packagePrefix": "Paket",
       "repeat": "#{{seq}} wiederholen",
       "consultation": "Neue Konsultation · {{amount}}",
       "rx": "Aus Rezept #{{seq}}"

@@ -1262,14 +1262,17 @@
   outline: none;
   box-shadow: inset 0 0 0 2px var(--color-ring) !important;
 }
-/* A table row sits flush in a scroller that clips its inline edges and
-   touches the rows above and below, so an outset ring is cut off and spills
-   onto its neighbours (bug 122). Glow and offset draw inside the row instead;
-   underline and inset already do. */
-[data-focus='glow'] [data-slot='data-table-row']:focus-visible {
-  box-shadow: inset 0 0 0 3px color-mix(in oklch, var(--color-ring) 40%, transparent) !important;
+/* A table row and a task row sit flush in a scroller that clips their inline
+   edges and touches the rows above and below, so an outset ring is cut off
+   and spills onto the neighbours (bug 122). Glow and offset draw inside the
+   row instead, strong enough to pass 3:1 against the row; underline and inset
+   already draw inside. */
+[data-focus='glow']
+  :is([data-slot='data-table-row'], [data-slot='task-row']):focus-visible {
+  box-shadow: inset 0 0 0 3px color-mix(in oklch, var(--color-ring) 75%, transparent) !important;
 }
-[data-focus='offset'] [data-slot='data-table-row']:focus-visible {
+[data-focus='offset']
+  :is([data-slot='data-table-row'], [data-slot='task-row']):focus-visible {
   box-shadow:
     inset 0 0 0 2px var(--color-background),
     inset 0 0 0 4px var(--color-ring) !important;

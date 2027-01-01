@@ -1431,9 +1431,9 @@
     },
     "presets": {
       "print": "청구서 인쇄",
-      "plan": "플랜 · {{name}}",
+      "planPrefix": "플랜",
       "planCount": "×{{count}}",
-      "package": "패키지 · {{name}}",
+      "packagePrefix": "패키지",
       "repeat": "#{{seq}} 반복",
       "consultation": "신규 상담 · {{amount}}",
       "rx": "처방전 #{{seq}}에서"
