@@ -1745,7 +1745,7 @@
    on a tablet the 52px it kept left "2 invoices · ₹19,060 due" some 50px of
    its footer (bug 136). */
 @media (min-width: 48rem) {
-  :root:has([data-slot='feedback-trigger']):not(:has([data-slot='chat-column']))
+  :root:has([data-slot='feedback-trigger']):not(:has([data-patient-activity]))
     [data-slot='card']
     > [role='table']
     + * {

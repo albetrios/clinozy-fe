@@ -59,6 +59,9 @@ export function PatientActivity({
   return (
     <div
       data-slot={phone ? 'patient-activity' : 'card'}
+      // index.css keys the table footer's trigger room on this panel: beside it, the chat
+      // — not the footer — holds the screen's bottom-end corner.
+      data-patient-activity=""
       data-testid={PATIENT_ACTIVITY_TEST_ID}
       className={cn(
         'bg-card flex min-h-0 flex-col overflow-hidden rounded-xl border max-md:rounded-none max-md:border-x-0',

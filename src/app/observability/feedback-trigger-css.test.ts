@@ -91,7 +91,7 @@ describe('Report a bug trigger placement', () => {
   // reaches the last row above the footer (card 12px up: 12 + 48 ≥ 16 + 44).
   it('keeps a list table footer\u2019s end clear of the trigger from md, unless the chat shows', () => {
     expect(rules).toMatch(
-      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\):not\(:has\(\[data-slot='chat-column'\]\)\)\s+\[data-slot='card'\]\s+>\s+\[role='table'\]\s+\+\s+\* \{\s*padding-inline-end: 3\.25rem;\s*min-height: 3rem;/,
+      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\):not\(:has\(\[data-patient-activity\]\)\)\s+\[data-slot='card'\]\s+>\s+\[role='table'\]\s+\+\s+\* \{\s*padding-inline-end: 3\.25rem;\s*min-height: 3rem;/,
     );
   });
 

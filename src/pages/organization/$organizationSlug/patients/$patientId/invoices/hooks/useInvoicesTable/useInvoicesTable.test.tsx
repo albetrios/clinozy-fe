@@ -54,6 +54,8 @@ function readers() {
     read: (id: string, row: InvoiceRecord) => column(id)?.accessorFn?.(row, 0),
     fold: (id: string, row: InvoiceRecord) =>
       column(id)?.columnDef.meta?.foldValue?.(row),
+    exported: (id: string, row: InvoiceRecord) =>
+      column(id)?.columnDef.meta?.exportValue?.(row),
   };
 }
 
@@ -104,5 +106,10 @@ describe('useInvoicesTable (H:4748)', () => {
     expect(fold('paid', CONSULTATION)).toMatch(/^₹400 · .*₹100/);
     expect(fold('paid', LHR)).toMatch(/^₹4,800\.50 · /);
     expect(fold('paid', LHR)).not.toMatch(/₹0/);
+  });
+
+  it('exports what is paid alone, so a CSV download is unchanged', () => {
+    const { exported } = readers();
+    expect(exported('paid', CONSULTATION)).toBe('₹400');
   });
 });

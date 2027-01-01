@@ -144,6 +144,8 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
       meta: {
         track: '130px',
         align: 'end',
+        // A CSV keeps the paid amount alone, as before.
+        exportValue: ({ paid }) => formatRupees(paid),
         // Folded under the name (a tablet beside the chat), the value keeps what is due.
         foldValue: ({ paid, due }) =>
           `${formatRupees(paid)} · ${

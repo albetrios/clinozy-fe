@@ -91,7 +91,9 @@ export function DataTableFooter<TData extends RowData>({
   return (
     <div
       data-testid={TABLE_TEST_IDS.footer(prefix)}
-      className="bg-canvas relative min-h-11 flex-none overflow-hidden border-t"
+      // A column that centres its row: index.css makes the footer 48px while the
+      // bug button shows, and the row stays in the middle of it.
+      className="bg-canvas relative flex min-h-11 flex-none flex-col justify-center overflow-hidden border-t"
     >
       {selection.hasSelection ? (
         <DataTableBulkBar
