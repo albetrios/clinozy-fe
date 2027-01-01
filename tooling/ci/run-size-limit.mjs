@@ -642,14 +642,14 @@ const config = [
            * +0.33 kB: main (0192d92) 36.2 kB and this branch 36.53 kB, built the same way side
            * by side (`pnpm build --defaults`). In: the rows' keyboard focus ring and its
            * inset glow/offset for the Focus axis (bug 122); the Report-a-bug trigger's corner
-           * kept free — beside a phone chat, in a table footer (48px, end padding), in the
-           * chat composer's bar, at the end of Tasks and Today's Work queue, the bulk bar's
-           * lift on phones only (bug 139); the lists' end room for a phone's floating button
-           * and the load-more band that keeps its height (RT-116, 129); the flush room's
-           * scrolling frame (137); the footer's size container and short "Show all" (136);
-           * the chips' and tabs' minimum and truncation rules (116, 138); long names that
-           * wrap (119). Every rule is a fix's; none is reachable from a lazy stylesheet,
-           * because each sits on a surface the first paint can draw. ~0.07 kB of headroom.
+           * kept free — beside a phone chat, in a table footer (48px, end padding, its size
+           * container and short "Show all"), in the chat composer's bar, at the end of Tasks
+           * and Today's Work queue, the bulk bar's lift on phones only (bug 139); the lists'
+           * end room for a phone's floating button and the load-more band that keeps its
+           * height (RT-116, 129); the flush room's scrolling frame (137); the file tabs'
+           * minimum (138); long names that wrap (119). Every rule is a fix's; none is
+           * reachable from a lazy stylesheet, because each sits on a surface the first
+           * paint can draw. ~0.07 kB of headroom.
            */
           limit: '36.6 kB',
           gzip: true,

@@ -737,7 +737,7 @@
     "package": {
       "label": "Dal pacchetto",
       "hint": "salvando si usa una delle sue sedute",
-      "usedCount": "{{used}} di {{total}} usate",
+      "option": "{{name}} · {{used}} di {{total}} usate",
       "numbered": "Lo fissa il pacchetto",
       "uses": "Usa 1 seduta di {{name}}"
     },

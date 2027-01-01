@@ -114,7 +114,7 @@ describe('PatientPrescriptionsPage', () => {
     if (!(draft && approved)) throw new Error('no rows');
     expect(within(draft).getAllByText('#500').length).toBeGreaterThan(0);
     expect(within(draft).getByText('Flubolt 400')).toBeInTheDocument();
-    expect(within(draft).getByText(`${lri('0-0-1')} · After meal`)).toBeInTheDocument();
+    expect(within(draft).getByText('0-0-1 · After meal')).toBeInTheDocument();
     expect(within(draft).getAllByText('Draft').length).toBeGreaterThan(0);
     expect(within(approved).getAllByText('Approved').length).toBeGreaterThan(0);
     expect(screen.getByText('2 prescriptions')).toBeInTheDocument();

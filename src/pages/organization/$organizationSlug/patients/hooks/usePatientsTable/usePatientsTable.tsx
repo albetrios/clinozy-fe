@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
-import { appToday, exportedMoment, localDateOf } from '@/shared/api/app/app-time.ts';
+import { appToday, exportedMoment } from '@/shared/api/app/app-time.ts';
 import { patientName, type PatientRow } from '@/shared/api/app/patients-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
 import {
@@ -23,7 +23,6 @@ import {
   PERSON_CARD_NS,
 } from '@/shared/components/PersonCard/person-card.constants.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
-import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { useRoomTable } from '@/shared/hooks/useRoomTable/index.ts';
 
 import {
@@ -74,7 +73,6 @@ function usePatientColumns(
   const { t: tApp } = useTranslation(APP_NS);
   const { t: tCard } = useTranslation(PERSON_CARD_NS);
   const clock = useAppClock();
-  const { formatDate } = useLocaleFormat();
   const today = appToday();
 
   const types = (patient: PatientRow) =>
@@ -203,22 +201,7 @@ function usePatientColumns(
       meta: {
         track: '96px',
         defaultHidden: true,
-        // Folded, the value keeps the cell's second line — "approx." or the date of
-        // birth (PatientAgeCell); the file keeps the age.
         foldValue: (original) => {
-          const { dateOfBirth, dateOfBirthIsApproximate } = rowOf(original);
-          const age = patientAge(dateOfBirth, today);
-          if (age === null || !dateOfBirth) return null;
-          const born = dateOfBirthIsApproximate
-            ? tCard(PERSON_CARD_KEYS.approximate)
-            : formatDate(
-                localDateOf(dateOfBirth),
-                { day: 'numeric', month: 'short', year: 'numeric' },
-                { civilDay: true },
-              );
-          return `${t(PATIENTS_KEYS.table.age, { count: age })} · ${born}`;
-        },
-        exportValue: (original) => {
           const age = patientAge(rowOf(original).dateOfBirth, today);
           return age === null ? null : t(PATIENTS_KEYS.table.age, { count: age });
         },

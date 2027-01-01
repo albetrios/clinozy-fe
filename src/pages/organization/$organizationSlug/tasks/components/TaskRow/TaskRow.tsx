@@ -246,10 +246,7 @@ function ContactCell({
         patient={patient}
       />
       <span className="flex min-w-0 flex-col leading-[1.3]">
-        <span
-          dir="auto"
-          className="text-body truncate [text-align:match-parent] leading-[1.3] font-medium"
-        >
+        <span className="text-body truncate leading-[1.3] font-medium">
           {person.name}
         </span>
         {chip}
@@ -271,12 +268,7 @@ function TaskCell({ row, handled }: { row: TaskRowRecord; handled: boolean }) {
   return (
     <>
       <span className="flex min-w-0 items-center gap-2">
-        {/* What people typed reads in its own direction, so an English title on an Arabic
-            page keeps its start and ends in dots (the same as bug 116's chips). */}
-        <span
-          dir="auto"
-          className="text-field min-w-0 truncate leading-[1.3] font-semibold"
-        >
+        <span className="text-field min-w-0 truncate leading-[1.3] font-semibold">
           {row.title}
         </span>
         {handled && !done ? (
@@ -289,10 +281,7 @@ function TaskCell({ row, handled }: { row: TaskRowRecord; handled: boolean }) {
         ) : null}
       </span>
       {row.why ? (
-        <span
-          dir="auto"
-          className="text-muted-foreground-strong truncate [text-align:match-parent] text-xs leading-[1.3]"
-        >
+        <span className="text-muted-foreground-strong truncate text-xs leading-[1.3]">
           {row.why}
         </span>
       ) : null}
@@ -303,7 +292,7 @@ function TaskCell({ row, handled }: { row: TaskRowRecord; handled: boolean }) {
       ) : null}
       {result ? (
         <span className="text-success-strong truncate text-xs leading-[1.3]">
-          {t(TASKS_KEYS.row.result, isolateValues({ result }))}
+          {t(TASKS_KEYS.row.result, { result })}
         </span>
       ) : null}
     </>
@@ -414,8 +403,7 @@ export function TaskRow({
           PHONE_CELL.due,
         )}
       >
-        {/* An isolate in its own direction: "3:11 pm" read "pm 3:11" on an Arabic page. */}
-        <span dir="auto">{due}</span>
+        {due}
       </span>
     </div>
   );

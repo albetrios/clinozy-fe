@@ -44,18 +44,10 @@ export function PendingWhoCell({
   }
   return (
     <span className="flex min-w-0 flex-col">
-      <span
-        dir="auto"
-        className="text-body truncate [text-align:match-parent] leading-[1.3] font-medium"
-      >
+      <span className="text-body truncate leading-[1.3] font-medium">
         {credit.partyName}
       </span>
-      <span
-        dir="auto"
-        className="text-caption text-muted-foreground truncate [text-align:match-parent]"
-      >
-        {t(K.party)}
-      </span>
+      <span className="text-caption text-muted-foreground truncate">{t(K.party)}</span>
     </span>
   );
 }
@@ -114,16 +106,8 @@ export function PendingWhyCell({
   const { t } = useTranslation(PAYMENTS_NS);
   return (
     <span className="flex min-w-0 flex-col">
-      <span
-        dir="auto"
-        className="text-body truncate [text-align:match-parent] leading-[1.3]"
-      >
-        {creditReason(credit, t)}
-      </span>
-      <span
-        dir="auto"
-        className="text-caption text-muted-foreground truncate [text-align:match-parent]"
-      >
+      <span className="text-body truncate leading-[1.3]">{creditReason(credit, t)}</span>
+      <span className="text-caption text-muted-foreground truncate">
         {creditSource(credit, t)}
       </span>
     </span>

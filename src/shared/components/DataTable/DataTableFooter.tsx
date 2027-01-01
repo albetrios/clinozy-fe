@@ -18,9 +18,10 @@ import type { TableSelection } from './useTableSelection.ts';
 
 /**
  * "<N> columns in rows · Show all" ↔ "Fit to width" (H:4131–4132). In a narrow
- * footer (a patient file's table beside the chat on a tablet) the toggle says
- * "Show all" alone, so the count at the start stays readable (bug 136): the
- * full words stay its accessible name, which contains what it shows.
+ * footer (a patient file's table beside the chat on a tablet, with the corner
+ * kept free for Report a bug — bug 139) the toggle says "Show all" alone, so
+ * the count at the start stays readable: the full words stay its accessible
+ * name, which contains what it shows.
  */
 function FoldToggle({
   showAll,

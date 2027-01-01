@@ -65,10 +65,7 @@ export function useSupplierColumns(): ColumnDef<DataTableFeatures, SupplierRow>[
       header: t(keys.columns.orders),
       enableSorting: false,
       cell: ({ row }) => (
-        <span
-          dir="auto"
-          className="text-muted-foreground-strong truncate [text-align:match-parent]"
-        >
+        <span className="text-muted-foreground-strong truncate">
           {orders(row.original)}
         </span>
       ),

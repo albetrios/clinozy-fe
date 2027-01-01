@@ -59,12 +59,7 @@ function useVisitsColumns(): ColumnDef<DataTableFeatures, AppointmentRow>[] {
       header: t(keys.columns.when),
       enableSorting: false,
       cell: ({ row }) => (
-        <span
-          dir="auto"
-          className="text-body truncate [text-align:match-parent] font-medium"
-        >
-          {when(row.original)}
-        </span>
+        <span className="text-body truncate font-medium">{when(row.original)}</span>
       ),
       meta: {
         track: '180px',

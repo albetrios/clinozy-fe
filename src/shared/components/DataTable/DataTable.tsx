@@ -268,18 +268,12 @@ function useActionsSummary<TData extends RowData>({
 }): RowActionsSummary {
   const live = summariseRowActions(rows, rowActions, tier === 'tablet' ? 36 : 32);
   const key = tableId === undefined || !rowActions ? undefined : `${tableId}:${tier}`;
-  const { track, renderTrack, primaryLabelLength, menuTrack, menuRenderTrack } = live;
+  const { track, renderTrack, primaryLabelLength } = live;
   useEffect(() => {
     if (key !== undefined && track > 0) {
-      ACTIONS_SEEN.set(key, {
-        track,
-        renderTrack,
-        primaryLabelLength,
-        menuTrack,
-        menuRenderTrack,
-      });
+      ACTIONS_SEEN.set(key, { track, renderTrack, primaryLabelLength });
     }
-  }, [key, track, renderTrack, primaryLabelLength, menuTrack, menuRenderTrack]);
+  }, [key, track, renderTrack, primaryLabelLength]);
   const seen = loadingEmpty && key !== undefined ? ACTIONS_SEEN.get(key) : undefined;
   return seen ?? live;
 }
@@ -345,7 +339,6 @@ function buildRowContext<TData extends RowData>(args: {
     indentMeta: primaryColumn?.columnDef.meta?.kind === 'person',
     hasActions: args.hasActions,
     showPrimaryLabel: layout.showPrimaryLabel,
-    actionsInMenu: layout.actionsInMenu,
     rowActions: props.rowActions,
     selection: args.selection,
     onRowClick: props.onRowClick,

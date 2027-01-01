@@ -171,8 +171,8 @@ function PackageField({
         label={t(K.package.label)}
         options={packages.map((row) => ({
           value: row.id,
-          label: row.name,
-          detail: t(K.package.usedCount, {
+          label: t(K.package.option, {
+            name: row.name,
             used: row.sessionsUsed,
             total: row.sessionsTotal,
           }),

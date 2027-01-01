@@ -191,44 +191,6 @@ export function naturalRowWidth(
   return neededWidth(columns, indexes) + leading + FOLD_ROW_PADDING;
 }
 
-/** The `fr` weight in a track (`minmax(150px,2fr)` → 2); 0 for a fixed track. */
-function frWeight(track: string): number {
-  const end = track.indexOf('fr');
-  let start = end;
-  while (start > 0 && '0123456789.'.includes(track.charAt(start - 1))) start -= 1;
-  return end > start ? Number(track.slice(start, end)) : 0;
-}
-
-/**
- * The width a folded row leaves its primary column (H:4114): the available
- * width less every other kept column's fixed (`Npx`) track and the gaps, then
- * the primary's share of what is left — a folded row draws the primary at
- * `1fr` beside every other kept flexible track's own `fr`, so they split the
- * free width by those weights. Below zero when the fixed tracks alone overrun
- * the row — a wide actions track in a narrow card starves the column that
- * carries every folded value.
- */
-export function primaryTrackRoom(
-  columns: readonly FoldColumn[],
-  kept: readonly string[],
-  primaryId: string | null,
-  containerWidth: number,
-): number {
-  const byId = new Map(columns.map((column) => [column.id, column]));
-  let fixed = 0;
-  let otherWeight = 0;
-  for (const id of kept) {
-    if (id === primaryId) continue;
-    const track = byId.get(id)?.track.trim() ?? '';
-    const pixels = /^(\d+)px$/.exec(track);
-    if (pixels) fixed += Number(pixels[1]);
-    otherWeight += frWeight(track);
-  }
-  const gaps = FOLD_COLUMN_GAP * Math.max(0, kept.length - 1);
-  const free = containerWidth - FOLD_RESERVED_WIDTH - fixed - gaps;
-  return free > 0 ? free / (1 + otherWeight) : free;
-}
-
 /**
  * Plans a tablet or desktop row for a measured scroller width (H:4099–4114).
  * The available width is `containerWidth − 78`; when the columns' minimums do

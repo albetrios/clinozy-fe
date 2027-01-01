@@ -1471,9 +1471,9 @@
     },
     "presets": {
       "print": "Imprimer la facture",
-      "planPrefix": "Plan",
-      "planCount": "×{{count}}",
-      "packagePrefix": "Forfait",
+      "plan": "Plan · {{name}}",
+      "planQty": "Plan · {{name}} ×{{count}}",
+      "package": "Forfait · {{name}}",
       "repeat": "Répéter #{{seq}}",
       "consultation": "Nouvelle consultation · {{amount}}",
       "rx": "D’après l’ordonnance #{{seq}}"

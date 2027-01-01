@@ -53,10 +53,7 @@ export function useStockVendorColumns(): ColumnDef<DataTableFeatures, StockVendo
       header: t(keys.columns.purchases),
       enableSorting: false,
       cell: ({ row }) => (
-        <span
-          dir="auto"
-          className="text-muted-foreground-strong truncate [text-align:match-parent]"
-        >
+        <span className="text-muted-foreground-strong truncate">
           {purchases(row.original)}
         </span>
       ),

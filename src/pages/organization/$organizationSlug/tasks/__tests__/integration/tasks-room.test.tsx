@@ -17,7 +17,6 @@ import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import type * as MyMembershipModule from '@/shared/tenancy/my-membership.ts';
 import { fixtureActiveBranches } from '@/tests/utils/app-shell-doubles.ts';
-import { fsi } from '@/tests/utils/bidi-marks.ts';
 import { TEST_TASK_ID } from '@/tests/utils/task-doubles.ts';
 
 import { TasksPage } from '../../TasksPage.tsx';
@@ -182,15 +181,13 @@ describe('the Tasks room on clinozy-be (KICKOFF §6.10)', () => {
       expect(router.state.location.search).toMatchObject({ tab: 'snoozed' }),
     );
     await waitFor(() => expect(titles()).toEqual(['Has Faizan arrived?']));
-    expect(rowOf('Has Faizan arrived?')).toHaveTextContent(
-      `Snoozed · ${fsi('Running late')}`,
-    );
+    expect(rowOf('Has Faizan arrived?')).toHaveTextContent('Snoozed · Running late');
     await user.click(screen.getByTestId('tasks-tab-done'));
     await user.keyboard('{Enter}');
     await waitFor(() => expect(titles()).toContain('Confirm Walkin’s visit'));
     expect(screen.getByRole('table', { name: 'Done' })).toBeInTheDocument();
     expect(rowOf('Confirm Walkin’s visit')).toHaveTextContent(/Done by \S+$/);
-    expect(rowOf('Ask Kavya about her review')).toHaveTextContent(`✓ ${fsi('Called')}`);
+    expect(rowOf('Ask Kavya about her review')).toHaveTextContent('✓ Called');
   });
 
   it('keeps an empty view’s header and line', async () => {

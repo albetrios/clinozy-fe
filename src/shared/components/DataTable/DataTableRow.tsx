@@ -65,8 +65,6 @@ export interface RowContext<TData extends RowData> {
   /** The grid has an actions track. */
   hasActions: boolean;
   showPrimaryLabel: boolean;
-  /** Every action sits in the "More actions" menu: the row is too narrow for them inline. */
-  actionsInMenu?: boolean;
   rowActions?: (row: TableRow<TData>) => readonly DataTableRowAction[];
   selection: TableSelection<TData>;
   onRowClick?: (row: TableRow<TData>) => void;
@@ -93,9 +91,7 @@ function indentsMeta<TData extends RowData>(
 /**
  * The folded columns under the primary cell: "<label> <value>" items (H:692).
  * The value takes its own direction, as in its column's cell: a phone stays
- * whole on a right-to-left page. It wraps rather than ending in dots — a folded
- * value is the only place a narrow row shows that column, so "₹500 · ₹9,530
- * due" or a closing time is never cut (bug 136); the row measures its height.
+ * whole on a right-to-left page.
  */
 function MetaLine({
   items,
@@ -116,22 +112,19 @@ function MetaLine({
       {items.map((item) => (
         <span
           key={item.columnId}
-          className="inline-flex max-w-full min-w-0 items-baseline gap-1.25"
+          className="inline-flex max-w-full min-w-0 items-center gap-1.25"
         >
           {item.dotClassName ? (
             <span
               aria-hidden="true"
-              className={cn(
-                'size-1.5 flex-none self-center rounded-full',
-                item.dotClassName,
-              )}
+              className={cn('size-1.5 flex-none rounded-full', item.dotClassName)}
             />
           ) : null}
           {/* The spaces are for the text a screen reader reads; flex drops them visually. */}
           {item.label ? <span className="flex-none">{item.label}</span> : null}{' '}
           <span
             dir="auto"
-            className="text-foreground-soft min-w-0 font-medium wrap-anywhere tabular-nums"
+            className="text-foreground-soft min-w-0 truncate font-medium tabular-nums"
           >
             {item.value}
           </span>{' '}
@@ -203,10 +196,7 @@ function RowActions<TData extends RowData>({
   /** On the grid the actions track keeps its cell even when this row has none. */
   keepCell?: boolean;
 }) {
-  const given = context.rowActions?.(row) ?? [];
-  const actions = context.actionsInMenu
-    ? given.map((action) => ({ ...action, menu: true }))
-    : given;
+  const actions = context.rowActions?.(row) ?? [];
   if (actions.length === 0)
     return keepCell ? (
       <div // NOSONAR(S6819): grid/flex ARIA table, see the note in DataTable.tsx

@@ -47,13 +47,13 @@ No change: server data stays in TanStack Query; no new store, URL or route.
 
 ## 7. Ledger
 
-| #   | Row                                         | Skill(s)                              | Depends on | Status  |
-| --- | ------------------------------------------- | ------------------------------------- | ---------- | ------- |
-| 1   | A · DataTable: 136, 122                     | fe-code-structure, fe-test-generation | —          | planned |
-| 2   | B · Tasks list: RT-116, 129                 | fe-code-structure, fe-test-generation | —          | planned |
-| 3   | C · Today: RT-139, 119, 137                 | fe-code-structure, fe-test-generation | —          | planned |
-| 4   | D · Phone/tablet layout: 116, 124, 138, 139 | fe-code-structure, fe-test-generation | —          | planned |
-| 5   | Merge, reviews, independent test, gates     | fe-pre-pr-sweep, fe-lint-guard        | 1–4        | planned |
+| #   | Row                                         | Skill(s)                              | Depends on | Status                                    |
+| --- | ------------------------------------------- | ------------------------------------- | ---------- | ----------------------------------------- |
+| 1   | A · DataTable: 136, 122                     | fe-code-structure, fe-test-generation | —          | done (136 blocked, revised → AS-BUILT #9) |
+| 2   | B · Tasks list: RT-116, 129                 | fe-code-structure, fe-test-generation | —          | done                                      |
+| 3   | C · Today: RT-139, 119, 137                 | fe-code-structure, fe-test-generation | —          | done                                      |
+| 4   | D · Phone/tablet layout: 116, 124, 138, 139 | fe-code-structure, fe-test-generation | —          | done (116 blocked, revised → AS-BUILT #9) |
+| 5   | Merge, reviews, independent test, gates     | fe-pre-pr-sweep, fe-lint-guard        | 1–4        | done                                      |
 
 ## 8. Deviations
 

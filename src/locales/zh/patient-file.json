@@ -695,7 +695,7 @@
     "package": {
       "label": "来自套餐",
       "hint": "保存时使用其中 1 次",
-      "usedCount": "已用 {{used}}/{{total}} 次",
+      "option": "{{name}} · 已用 {{used}}/{{total}} 次",
       "numbered": "由套餐决定",
       "uses": "使用 1 次 {{name}}"
     },

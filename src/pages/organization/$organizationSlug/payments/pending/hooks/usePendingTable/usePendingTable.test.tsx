@@ -73,16 +73,8 @@ describe('usePendingTable (payments.md:45–46)', () => {
       value: 'Give',
       dotClassName: expect.stringContaining('bg-tone-blush-foreground'),
     });
-    // An open credit keeps what was adjusted, the cell's second line; the file keeps the amount.
-    expect(fold('amount')).toBe('₹80 · ₹50 adjusted');
-    expect(
-      result.current.getColumn('amount')?.columnDef.meta?.exportValue?.(ROWS[1]),
-    ).toBe('₹80');
-    // Why keeps where the credit came from, the cell's second line; the file keeps the reason.
-    expect(fold('why')).toBe('Overpaid · For an invoice');
-    expect(result.current.getColumn('why')?.columnDef.meta?.exportValue?.(ROWS[1])).toBe(
-      'Overpaid',
-    );
+    expect(fold('amount')).toBe('₹80');
+    expect(fold('why')).toBe('Overpaid');
     expect(fold('since')).toBe('10 Oct');
     expect(fold('state')).toMatchObject({ value: 'Open' });
     expect(fold('by')).toBeNull();

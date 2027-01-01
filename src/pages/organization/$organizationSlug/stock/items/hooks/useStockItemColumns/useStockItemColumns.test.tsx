@@ -56,13 +56,7 @@ describe('useStockItemColumns', () => {
     // A bar cell folds as plain words, without a dot (H:4116).
     expect(fold('stock', soframycin)).toBe('3 tube · 90 g · OK');
     expect(fold('lasts', soframycin)).toMatchObject({ value: '~6 weeks' });
-    // The vendor keeps its phone, kept whole on a right-to-left page; the file keeps the name.
-    expect(fold('vendor', soframycin)).toBe('Ankur Pharma · \u2066+91 98765 00011\u2069');
-    expect(
-      result.current
-        .find((column) => column.id === 'vendor')
-        ?.meta?.exportValue?.(soframycin),
-    ).toBe('Ankur Pharma');
+    expect(fold('vendor', soframycin)).toBe('Ankur Pharma');
     expect(fold('lastRate', soframycin)).toBe('₹250.50');
     expect(fold('stock', dTan)).toBe('0 pack · Out');
     expect(fold('lasts', dTan)).toMatchObject({

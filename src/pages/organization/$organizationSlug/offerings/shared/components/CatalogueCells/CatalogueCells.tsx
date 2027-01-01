@@ -43,12 +43,10 @@ export function CellText({
         align === 'end' && 'items-end text-end',
       )}
     >
-      {/* Each line isolated in its own direction, aligned as the cell is (as TextCell). */}
       <span
-        dir="auto"
         className={cn(
           // After the size: `text-body` brings a 1.45 line height; the cell's is 1.3 (H:1559).
-          'text-body max-w-full truncate [text-align:match-parent] leading-[1.3] tabular-nums',
+          'text-body max-w-full truncate leading-[1.3] tabular-nums',
           CELL_WEIGHT[weight],
           className,
         )}
@@ -57,9 +55,8 @@ export function CellText({
       </span>
       {sub ? (
         <span
-          dir="auto"
           className={cn(
-            'text-caption max-w-full truncate [text-align:match-parent] tabular-nums',
+            'text-caption max-w-full truncate tabular-nums',
             subClassName ?? 'text-muted-foreground',
           )}
         >

@@ -103,29 +103,14 @@ function usePrescriptionsColumns(): ColumnDef<DataTableFeatures, PrescriptionRec
         const sub = directions(row.original);
         return (
           <span className="flex min-w-0 flex-col">
-            <span dir="auto" className="text-body truncate [text-align:match-parent]">
-              {medicineNames(row.original)}
-            </span>
+            <span className="text-body truncate">{medicineNames(row.original)}</span>
             {sub ? (
-              <span
-                dir="auto"
-                className="text-caption text-muted-foreground truncate [text-align:match-parent]"
-              >
-                {sub}
-              </span>
+              <span className="text-caption text-muted-foreground truncate">{sub}</span>
             ) : null}
           </span>
         );
       },
-      meta: {
-        track: 'minmax(240px,2fr)',
-        // Folded under the date (a tablet beside the chat), the value keeps the directions.
-        foldValue: (original) =>
-          [medicineNames(rowOf(original)), directions(rowOf(original))]
-            .filter(Boolean)
-            .join(' · '),
-        exportValue: (original) => medicineNames(rowOf(original)),
-      },
+      meta: { track: 'minmax(240px,2fr)' },
     },
     {
       id: 'notes',
@@ -133,10 +118,7 @@ function usePrescriptionsColumns(): ColumnDef<DataTableFeatures, PrescriptionRec
       header: t(keys.columns.notes),
       enableSorting: false,
       cell: ({ row }) => (
-        <span
-          dir="auto"
-          className="text-body text-muted-foreground-strong truncate [text-align:match-parent]"
-        >
+        <span className="text-body text-muted-foreground-strong truncate">
           {prescriptionNotes(row.original) || '—'}
         </span>
       ),

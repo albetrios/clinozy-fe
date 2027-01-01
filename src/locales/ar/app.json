@@ -1531,9 +1531,9 @@
     },
     "presets": {
       "print": "طباعة الفاتورة",
-      "planPrefix": "الخطة",
-      "planCount": "×{{count}}",
-      "packagePrefix": "باقة",
+      "plan": "الخطة · {{name}}",
+      "planQty": "الخطة · {{name}} ×{{count}}",
+      "package": "باقة · {{name}}",
       "repeat": "تكرار \u2066#{{seq}}\u2069",
       "consultation": "استشارة جديدة · {{amount}}",
       "rx": "من الوصفة \u2066#{{seq}}\u2069"

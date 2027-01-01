@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import { exportedMoment } from '@/shared/api/app/app-time.ts';
-import { editSidesOf, type LedgerRow } from '@/shared/api/app/payments-contracts.ts';
+import type { LedgerRow } from '@/shared/api/app/payments-contracts.ts';
 import { APP_NS } from '@/shared/app/app.constants.ts';
 import {
   PAYMENT_KIND_TONES,
@@ -15,7 +15,6 @@ import {
   dataTableFeatures,
 } from '@/shared/components/DataTable/index.ts';
 import {
-  editSideLabel,
   LEDGER_KEYS,
   LEDGER_NS,
   LedgerAmountCell,
@@ -28,7 +27,6 @@ import {
   ledgerWhat,
   LedgerWhatCell,
   LedgerWhenCell,
-  useLedgerSubLine,
 } from '@/shared/components/LedgerCells/index.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useHiddenColumns } from '@/shared/hooks/useHiddenColumns/index.ts';
@@ -52,18 +50,6 @@ function useLedgerColumns(): ColumnDef<DataTableFeatures, LedgerRow>[] {
   const formatRupees = useRupeeFormat();
   const clock = useAppClock();
   const phone = useViewportTier() === 'phone';
-  const subLine = useLedgerSubLine();
-  // "Edited 2× · ₹500 → ₹800", the line the When cell shows under the moment.
-  const edited = (row: LedgerRow) => {
-    const last = row.lastEdit ? editSidesOf(row.lastEdit) : null;
-    return last
-      ? t(LEDGER_KEYS.ledger.edited, {
-          count: row.editCount,
-          from: editSideLabel(last.from, t, tApp, formatRupees),
-          to: editSideLabel(last.to, t, tApp, formatRupees),
-        })
-      : '';
-  };
 
   return [
     {
@@ -103,12 +89,7 @@ function useLedgerColumns(): ColumnDef<DataTableFeatures, LedgerRow>[] {
       meta: {
         track: '150px',
         primary: !phone,
-        // Folded (a phone), the value keeps the last edit the cell shows under the moment;
-        // as the primary it stays the bare moment, the row's name ("Select <moment>").
-        foldValue: (original) =>
-          [clock.moment(rowOf(original).paidAt), phone ? edited(rowOf(original)) : '']
-            .filter(Boolean)
-            .join(' · '),
+        foldValue: (original) => clock.moment(rowOf(original).paidAt),
         exportValue: (original) => exportedMoment(rowOf(original).paidAt),
       },
     },
@@ -123,14 +104,7 @@ function useLedgerColumns(): ColumnDef<DataTableFeatures, LedgerRow>[] {
         primary: phone,
         // A patient's chip draws the avatar; a payee is plain text.
         drawsAvatar: (original) => rowOf(original).patientId !== null,
-        // Folded (a narrow tablet), the value keeps the sub line — the invoice or credit
-        // it settles; as the phone's primary it stays the bare name, the row's name. The
-        // file keeps the name.
-        foldValue: (original) =>
-          [rowOf(original).partyName, phone ? '' : subLine(rowOf(original))]
-            .filter(Boolean)
-            .join(' · '),
-        exportValue: (original) => rowOf(original).partyName,
+        foldValue: (original) => rowOf(original).partyName,
       },
     },
     {

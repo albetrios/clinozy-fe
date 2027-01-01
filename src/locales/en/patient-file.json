@@ -716,7 +716,7 @@
     "package": {
       "label": "From package",
       "hint": "saving uses one of its sessions",
-      "usedCount": "{{used}} of {{total}} used",
+      "option": "{{name}} · {{used}} of {{total}} used",
       "numbered": "Set by the package",
       "uses": "Uses 1 session of {{name}}"
     },

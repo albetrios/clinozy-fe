@@ -7,9 +7,7 @@ import {
   rowActionsWidth,
 } from '@/shared/components/DataTable/data-table-fold.ts';
 import { toFoldColumn } from '@/shared/components/DataTable/data-table-layout.ts';
-import { offerRecord } from '@/tests/utils/offering-doubles.ts';
 
-import { offerRows } from '../../offers.rows.ts';
 import { useOffersTable } from './useOffersTable.tsx';
 
 /** The table card's inner width at a viewport: compact margins 12px a side, 1px borders. */
@@ -24,29 +22,6 @@ function useTable() {
 }
 
 describe('useOffersTable (KICKOFF §6.11 Offers tab)', () => {
-  // A folded cell keeps its second line (bug 136); the file keeps the one value.
-  it('folds Type with its kind, Applies to with the note, Valid with its countdown', () => {
-    const [offer] = offerRows(
-      [offerRecord({ note: 'First visit only', status: 'ended', endsOn: '2026-10-01' })],
-      [],
-      undefined,
-      { openBranchIds: [] },
-    );
-    const { result } = renderHook(() =>
-      useOffersTable({
-        rows: offer ? [offer] : [],
-        catalogue: { branches: [], today: '2026-10-04' },
-        nameOf: () => 'Research Peel',
-      }),
-    );
-    const meta = (id: string) => result.current.getColumn(id)?.columnDef.meta;
-    expect(meta('type')?.foldValue?.(offer)).toMatch(/15.* · ./);
-    expect(meta('type')?.exportValue?.(offer)).not.toContain(' · ');
-    expect(meta('appliesTo')?.foldValue?.(offer)).toMatch(/ · First visit only$/);
-    expect(meta('appliesTo')?.exportValue?.(offer)).not.toContain('First visit only');
-    expect(meta('valid')?.foldValue?.(offer)).toMatch(/ · ./);
-  });
-
   it('declares the columns in order, Updated hidden, nothing sortable', () => {
     const { result } = renderHook(() => useTable());
     expect(result.current.getAllLeafColumns().map((column) => column.id)).toEqual([

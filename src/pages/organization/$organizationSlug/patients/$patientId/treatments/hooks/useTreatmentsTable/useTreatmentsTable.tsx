@@ -154,19 +154,15 @@ function useTreatmentsColumns(): ColumnDef<DataTableFeatures, TreatmentRecord>[]
       cell: ({ row }) => (
         <span className="flex min-w-0 flex-col">
           <span
-            dir="auto"
             className={cn(
-              'text-body truncate [text-align:match-parent] font-medium',
+              'text-body truncate font-medium',
               // A reversed session stays in the file, struck through.
               row.original.status === 'reversed' && 'text-muted-foreground line-through',
             )}
           >
             {row.original.name}
           </span>
-          <span
-            dir="auto"
-            className="text-caption text-muted-foreground truncate [text-align:match-parent]"
-          >
+          <span className="text-caption text-muted-foreground truncate">
             {template(row.original)}
           </span>
         </span>
@@ -231,10 +227,7 @@ function useTreatmentsColumns(): ColumnDef<DataTableFeatures, TreatmentRecord>[]
       header: t(keys.columns.details),
       enableSorting: false,
       cell: ({ row }) => (
-        <span
-          dir="auto"
-          className="text-body text-muted-foreground-strong truncate [text-align:match-parent]"
-        >
+        <span className="text-body text-muted-foreground-strong truncate">
           {parts(row.original).details || '—'}
         </span>
       ),

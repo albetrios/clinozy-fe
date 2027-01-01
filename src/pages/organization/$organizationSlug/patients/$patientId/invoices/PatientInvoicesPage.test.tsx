@@ -16,7 +16,6 @@ import { HttpError } from '@/shared/errors/HttpError.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { useUIStore } from '@/shared/store/useUIStore/index.ts';
-import { fsi } from '@/tests/utils/bidi-marks.ts';
 import { patientFile, patientRecord } from '@/tests/utils/patient-doubles.ts';
 import { invoiceRecord, TEST_MONEY_PATIENT_ID } from '@/tests/utils/payments-doubles.ts';
 import { shownLocation } from '@/tests/utils/shown-location.ts';
@@ -132,9 +131,7 @@ describe('PatientInvoicesPage', () => {
     const consultation = await invoiceRow('#5');
     expect(within(consultation).getAllByText('Consultation').length).toBeGreaterThan(0);
     expect(within(consultation).getByText('Paid at the desk')).toBeInTheDocument();
-    expect(
-      within(consultation).getAllByText(`${fsi('₹100')} due`).length,
-    ).toBeGreaterThan(0);
+    expect(within(consultation).getAllByText('₹100 due').length).toBeGreaterThan(0);
     expect(within(consultation).getAllByText('Partly paid').length).toBeGreaterThan(0);
     const lhr = await invoiceRow('#6');
     expect(within(lhr).getAllByText('₹4,800').length).toBeGreaterThan(0);

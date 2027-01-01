@@ -716,7 +716,7 @@
     "package": {
       "label": "Aus Paket",
       "hint": "Speichern nutzt eine seiner Sitzungen",
-      "usedCount": "{{used}} von {{total}} genutzt",
+      "option": "{{name}} · {{used}} von {{total}} genutzt",
       "numbered": "Vom Paket vergeben",
       "uses": "Nutzt 1 Sitzung von {{name}}"
     },

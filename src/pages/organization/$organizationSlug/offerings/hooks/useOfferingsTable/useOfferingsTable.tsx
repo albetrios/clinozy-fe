@@ -118,14 +118,7 @@ function useOfferingColumns(
       meta: {
         track: '130px',
         align: 'end',
-        // Folded, a discounted price keeps "was ₹1,500 · 20% off"; the file keeps the price.
-        foldValue: (original) => {
-          const { priced } = rowOf(original);
-          return priced.final < priced.list
-            ? `${text.price(priced)} · ${text.priceSub(priced)}`
-            : text.price(priced);
-        },
-        exportValue: (original) => text.price(rowOf(original).priced),
+        foldValue: (original) => text.price(rowOf(original).priced),
       },
     },
     {
@@ -178,21 +171,7 @@ function useOfferingColumns(
       cell: ({ row }) => <OfferingSessionsCell row={row.original} />,
       meta: {
         track: '130px',
-        // Folded, the value keeps how long the sessions stay valid — unless the primary
-        // cell's second line already says it (no description: `text.sub`), so it is never
-        // said twice; the file keeps the count.
         foldValue: (original) => {
-          const offering = rowOf(original);
-          const sessions = text.sessions(
-            offering.sessions,
-            offering.priced.extraSessions,
-          );
-          if (!offering.description) return sessions;
-          return [sessions, text.validFor(offering.validityDays)]
-            .filter(Boolean)
-            .join(' · ');
-        },
-        exportValue: (original) => {
           const offering = rowOf(original);
           return text.sessions(offering.sessions, offering.priced.extraSessions);
         },

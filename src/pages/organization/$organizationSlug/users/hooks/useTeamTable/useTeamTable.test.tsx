@@ -115,25 +115,6 @@ describe('useTeamTable (users.md:30–40)', () => {
     ).toMatchObject({ value: 'Inactive' });
   });
 
-  // TeamStatusCell shows when an invitation expires — or that it has — under the pill; folded
-  // (a tablet beside the chat, bug 136) the meta line keeps it, the file the status word.
-  it('folds an invitation with its expiry; the file keeps "Invited"', () => {
-    const { table: team } = table(true);
-    const meta = team.getColumn('status')?.columnDef.meta;
-    const invited = (expiresAt: string) =>
-      teamMember({
-        status: 'invited',
-        invitation: { expiresAt } as NonNullable<TeamMember['invitation']>,
-      });
-    expect(meta?.foldValue?.(invited('2099-01-05T10:00:00.000Z'))).toMatchObject({
-      value: expect.stringMatching(/^Invited · .*5 Jan/),
-    });
-    expect(meta?.foldValue?.(invited('2020-01-05T10:00:00.000Z'))).toMatchObject({
-      value: expect.stringMatching(/^Invited · ./),
-    });
-    expect(meta?.exportValue?.(invited('2099-01-05T10:00:00.000Z'))).toBe('Invited');
-  });
-
   it('reads the URL’s sort and writes a new one back', () => {
     const { table: team, onSortChange } = table(true, 'name:desc');
     expect(team.getColumn('name')?.getIsSorted()).toBe('desc');

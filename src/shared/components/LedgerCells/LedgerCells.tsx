@@ -97,19 +97,11 @@ export function LedgerPartyCell({ row }: { row: LedgerRow }) {
   }
   return (
     <span className="flex min-w-0 flex-col">
-      <span
-        dir="auto"
-        className="text-body truncate [text-align:match-parent] leading-[1.3] font-medium"
-      >
+      <span className="text-body truncate leading-[1.3] font-medium">
         {row.partyName}
       </span>
       {sub ? (
-        <span
-          dir="auto"
-          className="text-caption text-muted-foreground truncate [text-align:match-parent]"
-        >
-          {sub}
-        </span>
+        <span className="text-caption text-muted-foreground truncate">{sub}</span>
       ) : null}
     </span>
   );

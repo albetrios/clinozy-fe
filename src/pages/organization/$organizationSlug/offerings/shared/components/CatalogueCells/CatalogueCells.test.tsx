@@ -39,18 +39,6 @@ describe('the cells both Offerings tables share', () => {
     expect(screen.getByText('list price')).toHaveClass('text-muted-foreground');
   });
 
-  // On an Arabic page an English name lost its start to the dots (lane 15 #136).
-  it('reads each line in its own direction, aligned as the cell is', () => {
-    render(<CellText text="Chemical peel" sub="8 sessions" />);
-    for (const line of [
-      screen.getByText('Chemical peel'),
-      screen.getByText('8 sessions'),
-    ]) {
-      expect(line).toHaveAttribute('dir', 'auto');
-      expect(line).toHaveClass('[text-align:match-parent]');
-    }
-  });
-
   it('shows when a record was last saved — no one is named (G10)', () => {
     const { container } = render(<UpdatedCell updatedAt="2026-09-24T09:20:00.000Z" />);
     // A week or more back: the date alone (the rooms' one time rule).

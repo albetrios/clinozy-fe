@@ -15,11 +15,6 @@ export interface DrawerChipOption<T extends string> {
   icon?: AppIcon;
   /** The chip's hint on hover — "20 minutes", "First visit or doctor review" (the design's `title`). */
   hint?: string;
-  /**
-   * A short part after the label that is never cut — "0 of 8 used". The label
-   * truncates first, so on a phone the chip still says what it counts.
-   */
-  detail?: string;
 }
 
 /**
@@ -205,10 +200,7 @@ export function DrawerChips<T extends string>(props: DrawerChipsProps<T>) {
             aria-pressed={picked}
             disabled={disabled}
             data-tone={option.tone}
-            title={
-              option.hint ??
-              (option.detail ? `${option.label} · ${option.detail}` : undefined)
-            }
+            title={option.hint}
             data-testid={testId ? `${testId}-${option.value}` : undefined}
             onClick={() => toggle(option.value)}
             className={cn(
@@ -223,16 +215,7 @@ export function DrawerChips<T extends string>(props: DrawerChipsProps<T>) {
             {option.icon ? (
               <option.icon aria-hidden="true" className="size-3.25 shrink-0" />
             ) : null}
-            <span dir="auto" className="min-w-0 truncate">
-              {option.label}
-            </span>
-            {/* The space only joins the two parts in the chip's name; flex draws the gap. */}
-            {option.detail ? ' ' : null}
-            {option.detail ? (
-              <span data-slot="chip-detail" className="flex-none">
-                · {option.detail}
-              </span>
-            ) : null}
+            <span className="min-w-0 truncate">{option.label}</span>
           </button>
         );
       })}

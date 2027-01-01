@@ -1,7 +1,6 @@
 import { type ColumnDef, useTable } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 
-import { isolateValues } from '@/lib/bidi-isolate.ts';
 import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
@@ -89,13 +88,8 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
       enableSorting: false,
       cell: ({ row }) => (
         <span className="flex min-w-0 flex-col">
-          <span dir="auto" className="text-body truncate [text-align:match-parent]">
-            {items(row.original)}
-          </span>
-          <span
-            dir="auto"
-            className="text-caption text-muted-foreground truncate [text-align:match-parent]"
-          >
+          <span className="text-body truncate">{items(row.original)}</span>
+          <span className="text-caption text-muted-foreground truncate">
             {row.original.remark ??
               t(keys.invoices.itemCount, { count: row.original.items.length })}
           </span>
@@ -141,25 +135,13 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
               )}
             >
               {due > 0
-                ? t(keys.invoices.due, isolateValues({ amount: formatRupees(due) }))
+                ? t(keys.invoices.due, { amount: formatRupees(due) })
                 : t(keys.invoices.nothingDue)}
             </span>
           </span>
         );
       },
-      meta: {
-        track: '130px',
-        align: 'end',
-        // A CSV keeps the paid amount alone, as before.
-        exportValue: ({ paid }) => formatRupees(paid),
-        // Folded under the name (a tablet beside the chat), the value keeps what is due.
-        foldValue: ({ paid, due }) =>
-          `${formatRupees(paid)} · ${
-            due > 0
-              ? t(keys.invoices.due, isolateValues({ amount: formatRupees(due) }))
-              : t(keys.invoices.nothingDue)
-          }`,
-      },
+      meta: { track: '130px', align: 'end' },
     },
     {
       id: 'status',

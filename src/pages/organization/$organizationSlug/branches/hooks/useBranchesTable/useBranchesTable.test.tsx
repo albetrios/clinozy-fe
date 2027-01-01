@@ -51,35 +51,4 @@ describe('useBranchesTable (users.md:83–93)', () => {
     expect(fold('defaults')).toBe('Not set');
     expect(fold('status')).toMatchObject({ value: 'Closed' });
   });
-
-  // Folded on a narrow tablet, a cell's second line stays in the meta line (bug 136); the
-  // downloaded file keeps the one value each column had before.
-  it('folds the Main pill, the email and every default person; the file keeps one value', () => {
-    const main: BranchRow = {
-      branch: {
-        ...ROW.branch,
-        isMain: true,
-        phone: '+917490020099',
-        email: 'vesu@example.com',
-      },
-      team: [],
-      defaults: [
-        { role: 'doctor', member: { name: 'Nisha Shah' } },
-        { role: 'desk', member: { name: 'Ravi Kumar' } },
-      ] as unknown as BranchRow['defaults'],
-    };
-    const { result } = renderHook(() => useBranchesTable([main]));
-    const meta = (id: string) => result.current.getColumn(id)?.columnDef.meta;
-    expect(meta('branch')?.foldValue?.(main)).toBe('Vesu · Main');
-    expect(meta('branch')?.exportValue?.(main)).toBe('Vesu');
-    expect(meta('contact')?.foldValue?.(main)).toMatch(
-      / · \u2066vesu@example\.com\u2069$/,
-    );
-    expect(meta('contact')?.exportValue?.(main)).not.toContain('vesu@example.com');
-    const defaults = meta('defaults')?.foldValue?.(main);
-    expect(defaults).toContain('Nisha Shah');
-    expect(defaults).toContain(', ');
-    expect(defaults).toContain('Ravi Kumar');
-    expect(meta('defaults')?.exportValue?.(main)).not.toContain('Ravi Kumar');
-  });
 });

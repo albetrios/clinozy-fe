@@ -77,15 +77,6 @@ describe('useStockMovementColumns', () => {
     });
   });
 
-  it('folds a reverted movement with its "Reverted" pill, the file with the type', () => {
-    const { column } = columns();
-    const reverted = stockMovementRow({ reverted: true });
-    expect(column('type').meta?.foldValue?.(reverted)).toMatchObject({
-      value: `Used · ${word(STOCK_KEYS.movements.reverted)}`,
-    });
-    expect(column('type').meta?.exportValue?.(reverted)).toBe('Used');
-  });
-
   it('notes what a use was for and its remark', async () => {
     const { column } = columns();
     const { container } = renderCell(

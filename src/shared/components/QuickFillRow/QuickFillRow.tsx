@@ -14,25 +14,10 @@ import { Zap } from '@/shared/icons/index.ts';
 export interface QuickFillItem {
   /** Stable id — the test-id suffix. */
   id: string;
-  /**
-   * A short word before the name that must stay readable ("Plan", "Package"):
-   * drawn whole, then " · ", then the label.
-   */
-  prefix?: string;
-  /**
-   * The preset's name — it ends with dots when the chip would outgrow the row,
-   * at its own end whichever way it reads (an English name in Arabic keeps its
-   * start).
-   */
   label: string;
-  /**
-   * A short trailing fact that must stay readable ("0 of 8 used"): drawn after
-   * the label, never cut, so a long package name gives way first.
-   */
-  detail?: string;
   /** The preset's tone: the chip takes its fill, and its ink for the text and dashed edge. */
   tone?: Tone;
-  /** What the preset fills in, as the chip's tooltip (the full label and detail without it). */
+  /** What the preset fills in, as the chip's tooltip. */
   description?: string;
   /**
    * The chip opens another record rather than prefilling this form (the
@@ -72,45 +57,24 @@ export function QuickFillRow({ items, testId }: QuickFillRowProps) {
       >
         {t(RECORD_DRAWER_KEYS.quickFill)}
       </span>
-      {items.map((item) => {
-        const fullText = [item.prefix, item.label, item.detail]
-          .filter(Boolean)
-          .join(' · ');
-        return (
-          <button
-            key={item.id}
-            type="button"
-            title={item.description ?? fullText}
-            data-testid={`${testId}-quick-fill-${item.id}`}
-            data-slot="pill"
-            onClick={item.onSelect}
-            // The dashed edge is drawn in the chip's own ink (`border-current`). A chip
-            // never outgrows the row: the label truncates, the bolt and detail stay whole.
-            className={cn(
-              'inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-dashed border-current px-2.5 text-xs font-medium whitespace-nowrap transition-shadow hover:ring-1 hover:ring-current',
-              item.tone ? TONE_CLASSES[item.tone].surface : 'bg-muted text-foreground',
-            )}
-          >
-            <Zap aria-hidden="true" className="size-3 flex-none" />
-            {item.prefix ? (
-              <span data-slot="quick-fill-prefix" className="flex-none">
-                {item.prefix} ·
-              </span>
-            ) : null}
-            {item.prefix ? ' ' : null}
-            <span data-slot="quick-fill-label" dir="auto" className="min-w-0 truncate">
-              {item.label}
-            </span>
-            {/* The space only joins the two parts in the chip's name; flex draws the gap. */}
-            {item.detail ? ' ' : null}
-            {item.detail ? (
-              <span data-slot="quick-fill-detail" className="flex-none tabular-nums">
-                · {item.detail}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          title={item.description}
+          data-testid={`${testId}-quick-fill-${item.id}`}
+          data-slot="pill"
+          onClick={item.onSelect}
+          // The dashed edge is drawn in the chip's own ink (`border-current`).
+          className={cn(
+            'inline-flex h-6 items-center gap-1.5 rounded-full border border-dashed border-current px-2.5 text-xs font-medium whitespace-nowrap transition-shadow hover:ring-1 hover:ring-current',
+            item.tone ? TONE_CLASSES[item.tone].surface : 'bg-muted text-foreground',
+          )}
+        >
+          <Zap aria-hidden="true" className="size-3" />
+          {item.label}
+        </button>
+      ))}
     </fieldset>
   );
 }
