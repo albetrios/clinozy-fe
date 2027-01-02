@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -176,6 +176,81 @@ describe('a contact’s stream on clinozy-be (the live reader)', () => {
     expect(screen.getByTestId(ids.bubble)).toHaveTextContent('See you');
     expect(contactActivitiesApi.fetchContactThread).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId('retry-error')).toBeNull();
+  });
+
+  // Bug 209: the open thread reads again on a beat; one failed re-read must not blank it.
+  it('keeps the shown thread and the composer when a later read fails', async () => {
+    vi.mocked(contactActivitiesApi.fetchContactThread)
+      .mockResolvedValueOnce({ thread: null, messages: [queued('See you')], authors: {} })
+      .mockRejectedValueOnce(new Error('offline'));
+    renderChat({ person: ANAYA_STREAM, contact: ANAYA });
+    expect(await screen.findByTestId(ids.bubble)).toHaveTextContent('See you');
+
+    await act(() =>
+      client.refetchQueries({ queryKey: ['app', 'messages'] }, { throwOnError: false }),
+    );
+
+    await waitFor(() =>
+      expect(
+        client
+          .getQueryCache()
+          .findAll({ queryKey: ['app', 'messages'] })
+          .some((query) => query.state.status === 'error'),
+      ).toBe(true),
+    );
+    expect(screen.queryByTestId('retry-error')).toBeNull();
+    expect(screen.getByTestId(ids.bubble)).toHaveTextContent('See you');
+    expect(screen.getByTestId(ids.textarea)).toBeVisible();
+  });
+
+  // Bug 209: the open thread reads again on a beat — a re-read that brings a new line in, and
+  // one that fails, both keep the half-typed message in the composer.
+  it('keeps half-typed text through a re-read that brings a message in and one that fails', async () => {
+    const user = userEvent.setup();
+    const reply: ChatMessage = {
+      ...queued('Are you open on Saturday?'),
+      id: 'msg_received000000000001',
+      direction: 'received',
+    };
+    vi.mocked(contactActivitiesApi.fetchContactThread)
+      .mockResolvedValueOnce({ thread: null, messages: [queued('See you')], authors: {} })
+      .mockResolvedValueOnce({
+        thread: null,
+        messages: [queued('See you'), reply],
+        authors: {},
+      })
+      .mockRejectedValueOnce(new Error('offline'));
+    renderChat({ person: ANAYA_STREAM, contact: ANAYA });
+    expect(await screen.findByTestId(ids.bubble)).toHaveTextContent('See you');
+    await user.type(screen.getByTestId(ids.textarea), 'Saturday at');
+
+    await act(() =>
+      client.refetchQueries({ queryKey: ['app', 'messages'] }, { throwOnError: false }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId(ids.bubble)
+          .map((bubble) => bubble.textContent)
+          .join('|'),
+      ).toContain('Are you open on Saturday?'),
+    );
+    expect(screen.getByTestId(ids.textarea)).toHaveValue('Saturday at');
+
+    await act(() =>
+      client.refetchQueries({ queryKey: ['app', 'messages'] }, { throwOnError: false }),
+    );
+    await waitFor(() =>
+      expect(
+        client
+          .getQueryCache()
+          .findAll({ queryKey: ['app', 'messages'] })
+          .some((query) => query.state.status === 'error'),
+      ).toBe(true),
+    );
+    expect(screen.queryByTestId('retry-error')).toBeNull();
+    expect(screen.getByTestId(ids.textarea)).toHaveValue('Saturday at');
   });
 });
 

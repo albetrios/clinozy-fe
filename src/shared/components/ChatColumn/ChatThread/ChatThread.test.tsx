@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -312,5 +312,72 @@ describe('ChatThread', () => {
     });
     expect(screen.getByRole('log', { name: 'Messages' })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  describe('following the newest line', () => {
+    const outboxEntry = (clientId: string): ThreadEntry => ({
+      kind: 'outbox',
+      key: clientId,
+      sortAt: '2026-10-03T05:10:00.000Z',
+      message: {
+        clientId,
+        channel: 'whatsapp',
+        body: 'On my way',
+        at: '2026-10-03T05:10:00.000Z',
+        state: 'sending',
+      },
+    });
+
+    /** Give the log a size jsdom does not lay out, and put the reader `fromBottom` px up. */
+    function scrollLog(log: HTMLElement, fromBottom: number) {
+      Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1000 });
+      Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 });
+      log.scrollTop = 800 - fromBottom;
+      fireEvent.scroll(log);
+    }
+
+    function rerenderWith(view: ReturnType<typeof renderThread>, entries: ThreadEntry[]) {
+      view.rerender(
+        <TooltipProvider>
+          <ChatThread {...view.props} entries={entries} />
+        </TooltipProvider>,
+      );
+    }
+
+    it('leaves a reader of older messages where they are when a line is read in', () => {
+      const first = [message({}), message({})];
+      const view = renderThread({ entries: first });
+      const log = screen.getByRole('log', { name: 'Messages' });
+      scrollLog(log, 500);
+
+      rerenderWith(view, [
+        ...first,
+        message({ isSystem: true, body: 'Payment received' }),
+      ]);
+
+      expect(log.scrollTop).toBe(300);
+    });
+
+    it('follows a new line for a reader already at the bottom', () => {
+      const first = [message({}), message({})];
+      const view = renderThread({ entries: first });
+      const log = screen.getByRole('log', { name: 'Messages' });
+      scrollLog(log, 10);
+
+      rerenderWith(view, [...first, message({ body: 'New' })]);
+
+      expect(log.scrollTop).toBe(1000);
+    });
+
+    it('takes a reader of older messages down to their own message', () => {
+      const first = [message({}), message({})];
+      const view = renderThread({ entries: first });
+      const log = screen.getByRole('log', { name: 'Messages' });
+      scrollLog(log, 500);
+
+      rerenderWith(view, [...first, outboxEntry('mine')]);
+
+      expect(log.scrollTop).toBe(1000);
+    });
   });
 });

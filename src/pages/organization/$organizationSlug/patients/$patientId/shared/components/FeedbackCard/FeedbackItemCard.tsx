@@ -17,8 +17,8 @@ import {
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { ChevronDown, PenLine, Trash } from '@/shared/icons/index.ts';
 
-import { useStaffLookup } from '../../../shared/hooks/useStaffLookup/index.ts';
-import { CLINICAL_NS, FEEDBACK_KEYS } from '../../overview.constants.ts';
+import { useStaffLookup } from '../../hooks/useStaffLookup/index.ts';
+import { FEEDBACK_KEYS, FEEDBACK_NS } from './feedback-card.constants.ts';
 import {
   FEEDBACK_TYPE_LOOK,
   feedbackActionsFor,
@@ -53,7 +53,7 @@ function ActionLine({
   onLogAction,
   testId,
 }: Pick<FeedbackItemCardProps, 'item' | 'canEdit' | 'onLogAction' | 'testId'>) {
-  const { t } = useTranslation(CLINICAL_NS);
+  const { t } = useTranslation(FEEDBACK_NS);
   const staff = useStaffLookup();
   const record = item.kind === 'checkIn' ? item.checkIn : item.review;
   const [logged] = record.actions;
@@ -142,7 +142,7 @@ function ItemActions({
   FeedbackItemCardProps,
   'item' | 'canEdit' | 'canRemove' | 'onEdit' | 'onRemove' | 'testId'
 >) {
-  const { t } = useTranslation(CLINICAL_NS);
+  const { t } = useTranslation(FEEDBACK_NS);
   if (!(canEdit || canRemove)) return null;
   return (
     <fieldset
@@ -198,7 +198,7 @@ export function FeedbackItemCard({
   onLogAction,
   testId,
 }: FeedbackItemCardProps) {
-  const { t } = useTranslation(CLINICAL_NS);
+  const { t } = useTranslation(FEEDBACK_NS);
   const { formatDate } = useLocaleFormat();
   const view = feedbackCardView(item, t, visitOf);
   const look = FEEDBACK_TYPE_LOOK[view.type];

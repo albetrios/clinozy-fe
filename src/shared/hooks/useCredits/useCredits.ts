@@ -1,3 +1,5 @@
+import type { QueryKey } from '@tanstack/react-query';
+
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
 import {
   createCredit,
@@ -26,6 +28,17 @@ import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts'
 
 /** What a credit write refreshes: every money read, and the tasks (a Settle by day opens one). */
 const CREDIT_WRITE_KEYS = [...MONEY_WRITE_KEYS, taskQueryKeys.all];
+
+/**
+ * What a credit delete refreshes: the same money reads — the Activity column's thread included
+ * (bug 209) — with Pending's lists in place of every credit read: the deleted credit's own read
+ * would only answer 404 while its drawer closes.
+ */
+const creditDeleteKeys = (organizationId: string | null): QueryKey[] => [
+  ...MONEY_WRITE_KEYS.filter((queryKey) => queryKey !== creditQueryKeys.all),
+  creditQueryKeys.lists(organizationId),
+  taskQueryKeys.all,
+];
 
 // ── Reads ──
 
@@ -113,7 +126,7 @@ export function useDeleteCredit(
   const organizationId = useOrganizationId();
   return useAppMutation<void, CreditDeleteVars, unknown, CreditRow>({
     mutationFn: ({ id, reason, note }) => deleteCredit({ creditId: id, reason, note }),
-    invalidateKeys: [creditQueryKeys.lists(organizationId), taskQueryKeys.all],
+    invalidateKeys: creditDeleteKeys(organizationId),
     optimisticInfinite: {
       queryKey: creditQueryKeys.lists(organizationId),
       update: (rows, { id }) => rows.filter((row) => row.id !== id),

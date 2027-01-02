@@ -199,7 +199,7 @@ describe('useFloorActions (KICKOFF §6.2 lanes table; §3.7, §6.13)', () => {
     expect(notify.undo).not.toHaveBeenCalled();
   });
 
-  it('opens a therapist’s session on the patient’s page, the visit flow open (L-64)', async () => {
+  it('opens a therapist’s session on the patient’s page, the visit flow open on the card’s own visit (L-64, bug 187)', async () => {
     const { router } = await actionsFor('therapist');
     await waitFor(() =>
       expect(probe.actions?.actionOf(cardIn('treatment'))).toBeTypeOf('function'),
@@ -210,7 +210,11 @@ describe('useFloorActions (KICKOFF §6.2 lanes table; §3.7, §6.13)', () => {
         `/organization/acme/patients/${publicId('pat', 2)}/timeline`,
       ),
     );
-    expect(router.state.location.search).toEqual({ visit: 'open', from: 'today' });
+    expect(router.state.location.search).toEqual({
+      visit: 'open',
+      appointment: cardIn('treatment').id,
+      from: 'today',
+    });
     // The card is remembered, so its action takes focus back on the way back to Today.
     expect(takeVisitCard()).toBe(cardIn('treatment').id);
   });
@@ -227,7 +231,13 @@ describe('useFloorActions (KICKOFF §6.2 lanes table; §3.7, §6.13)', () => {
         `/organization/acme/patients/${publicId('pat', 2)}/timeline`,
       ),
     );
-    expect(router.state.location.search).toEqual({ visit: 'open', from: 'today' });
+    // The same patient's other visit today (bug 187): each card names its own.
+    expect(cardIn('checkout').id).not.toBe(cardIn('treatment').id);
+    expect(router.state.location.search).toEqual({
+      visit: 'open',
+      appointment: cardIn('checkout').id,
+      from: 'today',
+    });
   });
 
   it('asks a signed-in member’s own payment:create for Checkout', async () => {

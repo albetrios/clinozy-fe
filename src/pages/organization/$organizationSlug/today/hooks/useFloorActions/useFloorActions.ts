@@ -98,13 +98,16 @@ export function useFloorActions(organizationSlug: string): FloorActions {
       );
   };
 
-  /** "Open session" · "Checkout": the patient's page, the visit flow open, Today the way back. */
+  /**
+   * "Open session" · "Checkout": the patient's page, the visit flow open on this card's visit
+   * (its booking — bug 187: a patient's second visit of the day opens itself), Today the way back.
+   */
   const openPatientVisit = (row: TodayFloorRow, allowed: boolean) => {
     const { patientId } = row;
     if (!(allowed && patientId && access.can('patients', 'view'))) return null;
     return () => {
       rememberVisitCard(row.id);
-      go(patientVisitTarget(organizationSlug, patientId));
+      go(patientVisitTarget(organizationSlug, patientId, row.id));
     };
   };
 

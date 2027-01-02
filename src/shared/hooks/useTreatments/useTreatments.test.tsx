@@ -160,6 +160,48 @@ describe('usePatientTreatments', () => {
     expect(held.result.current.fetchStatus).toBe('idle');
     expect(listPatientTreatments).not.toHaveBeenCalled();
   });
+
+  it('reads again on each opening when asked, however fresh the copy (bug 159)', async () => {
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000 } },
+    });
+    const first = renderHook(() => usePatientTreatments(PATIENT_ID), { wrapper });
+    await waitFor(() => expect(first.result.current.data).toHaveLength(1));
+    first.unmount();
+    // The doctor records a peel on another computer.
+    stored = [treatmentRecord({ id: 'trt_peel0000000000000000' }), ...stored];
+
+    const plain = renderHook(() => usePatientTreatments(PATIENT_ID), { wrapper });
+    expect(plain.result.current.data).toHaveLength(1);
+    plain.unmount();
+    expect(listPatientTreatments).toHaveBeenCalledTimes(1);
+
+    const fresh = renderHook(
+      () => usePatientTreatments(PATIENT_ID, { refetchOnMount: 'always' }),
+      { wrapper },
+    );
+    // The cached sessions stay on screen while it reads — no blink.
+    expect(fresh.result.current.data).toHaveLength(1);
+    await waitFor(() => expect(fresh.result.current.data).toHaveLength(2));
+  });
+
+  it('polls while open when asked, keeping the sessions on screen (bug 159)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { result } = renderHook(
+        () => usePatientTreatments(PATIENT_ID, { refetchInterval: 60_000 }),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.data).toHaveLength(1));
+      stored = [treatmentRecord({ id: 'trt_peel0000000000000000' }), ...stored];
+
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      await waitFor(() => expect(result.current.data).toHaveLength(2));
+      expect(result.current.isPending).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('useTreatmentFeedback', () => {

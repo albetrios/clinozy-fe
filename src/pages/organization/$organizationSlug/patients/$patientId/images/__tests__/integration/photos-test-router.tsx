@@ -35,11 +35,15 @@ import { PatientPhotoViewerPage } from '../../$imageId/PatientPhotoViewerPage.ts
 import { validatePatientImagesSearch } from '../../images.search.ts';
 import { PatientImagesPage } from '../../PatientImagesPage.tsx';
 
-/** What every photo write needs and the Private album's code, beside the file's reads. */
+/**
+ * What every photo write needs — Delete and its Undo also `patient:delete` (VC8) — and the
+ * Private album's code, beside the file's reads.
+ */
 export const PHOTO_CODES: readonly OrganizationPermission[] = [
   'organization:read',
   'patient:read',
   'patient:update',
+  'patient:delete',
   'patient:clinical_record:read',
   'patient:private_album:read',
 ];

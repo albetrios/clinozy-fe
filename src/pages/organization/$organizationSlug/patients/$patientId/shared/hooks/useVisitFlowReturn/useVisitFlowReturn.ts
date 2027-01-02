@@ -19,26 +19,40 @@ import { useOpenVisit } from '@/shared/hooks/useVisits/index.ts';
 
 import { usePatientFileContext } from '../../patient-file-context.ts';
 
-/** The params the visit flow keeps across the file: the flow open, and Today when it came from there. */
+/**
+ * The params the visit flow keeps across the file: the flow open, the visit it is on, and Today
+ * when it came from there.
+ */
 export interface VisitFlowSearch {
   visit: 'open';
+  /** The visit's booking (bug 187) — left out when the link named none. */
+  appointment?: string;
   from?: typeof VISIT_REFERRER;
 }
 
 /**
  * The search that keeps the visit flow open across a record drawer (the Rx,
- * the treatment) and carries its way back — `from=today` when Today's card
- * opened it (KICKOFF §6.6; L-64).
+ * the treatment) on the same visit — `appointment`, the visit's booking (bug
+ * 187: with two visits open, the drawer writes at and closes back to the one
+ * it was opened from) — and carries its way back: `from=today` when Today's
+ * card opened it (KICKOFF §6.6; L-64).
  */
-export function visitFlowSearch(from: unknown): VisitFlowSearch {
-  return from === VISIT_REFERRER ? { visit: 'open', from } : { visit: 'open' };
+export function visitFlowSearch(from: unknown, appointmentId?: string): VisitFlowSearch {
+  return {
+    visit: 'open',
+    ...(appointmentId ? { appointment: appointmentId } : {}),
+    ...(from === VISIT_REFERRER ? { from } : {}),
+  };
 }
 
 /** What the visit flow's links and the drawers it opens read of the URL. */
 export interface VisitFlowReturn {
   /** The drawer was opened from the flow (`?visit=open`). */
   inFlow: boolean;
-  /** The patient's open visit while in the flow; null outside it or when none is open. */
+  /**
+   * The visit the flow is on — the one the link names (`appointment`), else the patient's first
+   * open visit; null outside the flow, or when it is not open (a named visit never falls back).
+   */
   visit: VisitRecord | null;
   /** The open visit has been read (always, outside the flow). */
   ready: boolean;
@@ -93,37 +107,45 @@ function useAdvanceAfter(patientId: string, visit: VisitRecord | null) {
 
 /**
  * The visit flow's place in the URL (KICKOFF §6.6; L-64): a record drawer opened from the flow
- * (`prescriptions/create?visit=open`) knows the open visit — the booking a new record is written
- * at — moves it on once it has written one, and closes back to the flow; the flow's exits
+ * (`prescriptions/create?visit=open&appointment=…`) knows its visit — the booking a new record is
+ * written at, the one the link names (bug 187) — moves it on once it has written one, and closes back to the flow; the flow's exits
  * (Pause, Complete visit) and the file's way back return to Today when Today's card opened it
  * (`from=today`).
  */
 export function useVisitFlowReturn(): VisitFlowReturn {
-  const search: { visit?: unknown; from?: unknown } = useSearch({ strict: false });
+  const search: { visit?: unknown; appointment?: unknown; from?: unknown } = useSearch({
+    strict: false,
+  });
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId } = usePatientFileContext();
   const navigate = useNavigate();
   const isStillAt = useIsStillAt();
   const inFlow = search.visit === 'open';
   const fromToday = search.from === VISIT_REFERRER;
-  const open = useOpenVisit(inFlow ? patientId : '');
+  const named =
+    typeof search.appointment === 'string' && search.appointment !== ''
+      ? search.appointment
+      : undefined;
+  const open = useOpenVisit(inFlow ? patientId : '', named);
   // Read again while a record is being written (a changed role), the visit it is written at stays.
   const visit =
     useKeptRecord(
-      inFlow ? patientId : undefined,
+      inFlow ? `${patientId}:${named ?? ''}` : undefined,
       open.data ?? undefined,
       open.data === null || isReadRefused(open.error),
     ) ?? null;
   const advanceAfter = useAdvanceAfter(patientId, visit);
 
+  // Back on the visit the drawer wrote at — named by the link, else the one it read.
+  const flowVisitId = named ?? visit?.appointmentId;
   const backToFlow = useCallback(() => {
     if (!isStillAt()) return;
     void navigate({
       ...organizationPatientSection(organizationSlug, patientId, 'timeline'),
-      search: visitFlowSearch(fromToday ? VISIT_REFERRER : undefined),
+      search: visitFlowSearch(fromToday ? VISIT_REFERRER : undefined, flowVisitId),
       replace: true,
     });
-  }, [isStillAt, navigate, organizationSlug, patientId, fromToday]);
+  }, [isStillAt, navigate, organizationSlug, patientId, fromToday, flowVisitId]);
 
   const leaveFlow = useCallback(() => {
     if (!isStillAt()) return;

@@ -33,6 +33,8 @@ export const VISIT_FLOW_KEYS = {
   /** The end toast's parts, each only when it happened: "Visit completed · …". */
   completed: 'visitFlow.completed',
   packageUsed: 'visitFlow.packageUsed',
+  /** The toast when a paid visit moves on to Pharmacy (bug 189, VC10). */
+  sentToPharmacy: 'visitFlow.sentToPharmacy',
   followUp: 'visitFlow.followUp',
   loading: 'visitFlow.loading',
   /** "₹ ••••" — an amount while the file is masked (Q-F4). */

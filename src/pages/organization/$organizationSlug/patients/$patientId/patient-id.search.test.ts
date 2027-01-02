@@ -22,4 +22,23 @@ describe('the patient file’s search params', () => {
     expect(validatePatientFileSearch({ visit: 'closed' }).visit).toBeUndefined();
     expect(validatePatientFileSearch({ visit: ['open'] }).visit).toBeUndefined();
   });
+
+  it('keeps the visit a link names (`appointment`, bug 187) and never answers for a bad one', () => {
+    const visit = 'appt_priyapeel000000000000';
+    expect(
+      validatePatientFileSearch({ visit: 'open', appointment: visit }),
+    ).toStrictEqual({
+      activity: undefined,
+      visit: 'open',
+      appointment: visit,
+    });
+    // No key at all, so a section's own reading of it (Photos' `none`) passes through.
+    expect('appointment' in validatePatientFileSearch({ appointment: 'none' })).toBe(
+      false,
+    );
+    expect('appointment' in validatePatientFileSearch({ appointment: 'pat_x' })).toBe(
+      false,
+    );
+    expect('appointment' in validatePatientFileSearch({})).toBe(false);
+  });
 });

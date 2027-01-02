@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
@@ -8,8 +7,6 @@ import {
   organizationPrescriptionEdit,
 } from '@/lib/routes/patient-file-builders.ts';
 import { appToday } from '@/shared/api/app/app-time.ts';
-import { patientFileQueryKeys } from '@/shared/api/app/patient-file-api.ts';
-import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import {
   type PrescriptionRecord,
   rxRepeatedItems,
@@ -17,6 +14,7 @@ import {
 import { appCommandNavigation } from '@/shared/app/app-command-targets.ts';
 import type { DataTableRowAction } from '@/shared/components/DataTableRowActions/index.ts';
 import { useAppNavigate } from '@/shared/hooks/useAppNavigate/index.ts';
+import { useCachedPatientFile } from '@/shared/hooks/usePatientFile/index.ts';
 import {
   askRemovedRxMedicines,
   useCreatePrescription,
@@ -28,7 +26,6 @@ import {
 import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { Copy, Eye, PenLine, Printer, Receipt, Trash } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
-import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 import {
   PATIENT_TABLE_KEYS,
@@ -76,8 +73,7 @@ export function usePrescriptionRowActions({
   const loadStore = useLoadRxStore();
   const findRemoved = useFindRemovedRxMedicines();
   const { patientId: filePatientId, file } = usePatientFileContext();
-  const queryClient = useQueryClient();
-  const organizationId = useOrganizationId();
+  const cachedFile = useCachedPatientFile();
   const loadFollowUp = useLoadRxFollowUp();
 
   /**
@@ -113,10 +109,7 @@ export function usePrescriptionRowActions({
   const copy = (prescription: PrescriptionRecord) =>
     void once(prescription.id, async () => {
       const today = appToday();
-      const now =
-        queryClient.getQueryData<PatientFile>(
-          patientFileQueryKeys.detail(organizationId, filePatientId),
-        ) ?? file;
+      const now = cachedFile(filePatientId) ?? file;
       await create.mutateAsync({
         patientId: prescription.patientId,
         fields: {

@@ -12,6 +12,7 @@ import {
 } from '@/shared/api/app/patient-allergies.ts';
 import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
+import { useAppointmentSlotLabel } from '@/shared/hooks/useAppointments/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 
 import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
@@ -254,6 +255,12 @@ export function VisitFlow({ visit }: { visit: VisitRecord }) {
     ? patientAllergiesOf(file.patient)
     : { state: 'hidden' };
   const formatRupees = useRupeeFormat();
+  const slotLabel = useAppointmentSlotLabel();
+  // Which visit this is (bug 187): a patient may have two open — "Chemical peel · 10:30 am".
+  const { serviceLabel, date, startTime } = visit.booking;
+  const visitName = [serviceLabel, slotLabel(date, startTime).time]
+    .filter(Boolean)
+    .join(' · ');
   const money: ShowMoney = (rupees) => (masked ? t(K.masked) : formatRupees(rupees));
   const { records, actions } = useVisitFlow(visit);
   const { status, states } = useSteps(records, money);
@@ -309,6 +316,9 @@ export function VisitFlow({ visit }: { visit: VisitRecord }) {
             )}
           />
           {t(paused ? K.paused : K.pill)}
+        </span>
+        <span className="text-body font-medium">
+          <bdi>{visitName}</bdi>
         </span>
         <span className="text-body text-muted-foreground-strong">{t(K.lead)}</span>
         <span className="flex-1 max-md:hidden" />

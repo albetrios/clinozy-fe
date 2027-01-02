@@ -49,7 +49,28 @@ describe('usePhotoAccess', () => {
       privateAlbum: true,
       albums: ['general', 'private', 'lhr'],
       canWrite: true,
+      // Editing is not deleting: the server asks `patient:delete` on top (VC8).
+      canDelete: false,
     });
+  });
+
+  it('deletes by patient:delete on top of patient:update — Admin and Owner, not Doctor, Therapist or Counsellor', async () => {
+    const { result } = renderAccess({
+      codes: ['organization:read', 'patient:read', 'patient:update', 'patient:delete'],
+    });
+    await waitFor(() => expect(result.current.resolved).toBe(true));
+    expect(result.current).toMatchObject({ canWrite: true, canDelete: true });
+    for (const [role, canDelete] of [
+      ['admin', true],
+      ['owner', true],
+      ['doctor', false],
+      ['therapist', false],
+      ['counsellor', false],
+    ] as const) {
+      const preview = renderAccess({ role });
+      await waitFor(() => expect(preview.result.current.resolved).toBe(true));
+      expect(preview.result.current).toMatchObject({ canWrite: true, canDelete });
+    }
   });
 
   it('keeps the Private album and the writes from a member without their codes', async () => {
@@ -61,6 +82,7 @@ describe('usePhotoAccess', () => {
       privateAlbum: false,
       albums: ['general', 'lhr'],
       canWrite: false,
+      canDelete: false,
     });
   });
 
@@ -83,6 +105,10 @@ describe('usePhotoAccess', () => {
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     });
-    expect(result.current).toMatchObject({ resolved: false, canWrite: false });
+    expect(result.current).toMatchObject({
+      resolved: false,
+      canWrite: false,
+      canDelete: false,
+    });
   });
 });

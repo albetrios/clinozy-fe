@@ -64,11 +64,25 @@ interface InvoiceListPage extends ListPage<InvoiceRecord> {
   ownBranchesOnly: boolean;
 }
 
+/** How {@link useInvoiceList} keeps up with bills made at another desk. */
+interface InvoiceListFreshness {
+  /** Read the first page again this often, in ms, while the tab is visible (default: no polling). */
+  refetchInterval?: number;
+  /** `'always'`: read again on each opening, however fresh the cached copy (default: when stale). */
+  refetchOnMount?: 'always';
+}
+
 /**
  * A person's invoices, 50 a page, newest first (the patient file's Invoices) — the totals over
- * all of them read separately ({@link useInvoiceTotals}). A failed read raises no toast here.
+ * all of them read separately ({@link useInvoiceTotals}). A failed read raises no toast here. A
+ * screen a bill made elsewhere must reach (the visit flow, bug 159) polls and reads on opening;
+ * the rows on screen stay while it reads.
  */
-export function useInvoiceList(params: InvoiceListParams, enabled = true) {
+export function useInvoiceList(
+  params: InvoiceListParams,
+  enabled = true,
+  { refetchInterval, refetchOnMount }: InvoiceListFreshness = {},
+) {
   const organizationId = useOrganizationId();
   return useCursorList<InvoiceRecord, InvoiceListPage>({
     queryKey: invoiceQueryKeys.list(organizationId, params),
@@ -79,6 +93,8 @@ export function useInvoiceList(params: InvoiceListParams, enabled = true) {
     },
     enabled: enabled && organizationId !== null,
     notifyOnError: false,
+    ...(refetchInterval !== undefined ? { refetchInterval } : {}),
+    ...(refetchOnMount !== undefined ? { refetchOnMount } : {}),
   });
 }
 

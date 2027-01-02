@@ -35,7 +35,9 @@ import { FeedbackCard, type FeedbackCardProps } from './FeedbackCard.tsx';
 
 /** A member who may do everything with feedback — check-ins and reviews. */
 const FULL_ACCESS: FeedbackAccess = {
+  readsCheckIns: true,
   checkIns: true,
+  removeCheckIn: true,
   logReview: true,
   editReview: true,
   removeReview: true,
@@ -232,7 +234,7 @@ describe('FeedbackCard (KICKOFF §6.6 Feedback)', () => {
     expect(listPatientFeedback).not.toHaveBeenCalled();
     await user.click(within(card).getByTestId(`${ID}-toggle`));
     await waitFor(() => expect(items()).toHaveLength(3));
-    expect(listPatientFeedback).toHaveBeenCalledWith(TEST_PATIENT_ID);
+    expect(listPatientFeedback).toHaveBeenCalledWith(TEST_PATIENT_ID, { checkIns: true });
     expect(
       ['all', 'visit', 'treatment', 'google'].map(
         (type) => within(card).getByTestId(`${ID}-type-${type}`).textContent,
@@ -248,6 +250,30 @@ describe('FeedbackCard (KICKOFF §6.6 Feedback)', () => {
       expect(card).toHaveTextContent(`Hydrafacial · Appt ${lri('#2790')}`),
     );
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows a member who may not read check-ins the reviews alone — no check-in, no count, no feel (PF26, bug 165)', async () => {
+    const reviewsOnly: FeedbackAccess = {
+      ...FULL_ACCESS,
+      readsCheckIns: false,
+      checkIns: false,
+      removeCheckIn: false,
+    };
+    const { user } = renderCard({ access: reviewsOnly });
+    const card = await screen.findByTestId(ID);
+    expect(within(card).getByTestId(`${ID}-toggle`)).toHaveTextContent('1 review');
+    expect(card).not.toHaveTextContent('check-in');
+    await user.click(within(card).getByTestId(`${ID}-toggle`));
+    await waitFor(() => expect(items()).toHaveLength(1));
+    // The check-ins are never asked for.
+    expect(listPatientFeedback).toHaveBeenCalledWith(TEST_PATIENT_ID, {
+      checkIns: false,
+    });
+    expect(card).toHaveTextContent('★★★★★');
+    expect(card).not.toHaveTextContent('/10');
+    expect(card).not.toHaveTextContent('Followed');
+    expect(within(card).queryByTestId(`${ID}-type-visit`)).not.toBeInTheDocument();
+    expect(within(card).getByTestId(`${ID}-toggle`)).toHaveTextContent('1 review');
   });
 
   it('shows one type at a time', async () => {
@@ -390,6 +416,15 @@ describe('FeedbackCard (KICKOFF §6.6 Feedback)', () => {
     expect(within(card).queryByTestId(`${ID}-log`)).not.toBeInTheDocument();
     await waitFor(() => expect(items()).toHaveLength(3));
     expect(within(card).queryByTestId(`${ID}-item-edit`)).not.toBeInTheDocument();
+  });
+
+  it('edits a check-in but offers no Remove without Patients delete (Doctor; VC8) — a review’s Remove stays', async () => {
+    const { card } = await openCard({ access: { ...FULL_ACCESS, removeCheckIn: false } });
+    await waitFor(() => expect(items()).toHaveLength(3));
+    // Two check-ins and one review: every card edits, only the review removes.
+    expect(within(card).getAllByTestId(`${ID}-item-edit`)).toHaveLength(3);
+    expect(within(card).getAllByTestId(`${ID}-item-remove`)).toHaveLength(1);
+    expect(within(card).getByTestId(`${ID}-log`)).toBeInTheDocument();
   });
 
   it('lets Marketing log and change reviews only — the check-ins stay the file’s (D83)', async () => {

@@ -8592,6 +8592,7 @@ export interface operations {
                             attachment_keys?: string[];
                             author_membership_id?: string | null;
                             body?: string;
+                            can_resend?: boolean;
                             contact_id?: string;
                             contact_message_template_id?: string | null;
                             /** Format: date-time */
@@ -9440,6 +9441,7 @@ export interface operations {
                             attachment_keys?: string[];
                             author_membership_id?: string | null;
                             body?: string;
+                            can_resend?: boolean;
                             contact_id?: string;
                             contact_message_template_id?: string | null;
                             /** Format: date-time */
@@ -9520,6 +9522,7 @@ export interface operations {
                             attachment_keys?: string[];
                             author_membership_id?: string | null;
                             body?: string;
+                            can_resend?: boolean;
                             contact_id?: string;
                             contact_message_template_id?: string | null;
                             /** Format: date-time */
@@ -9597,6 +9600,7 @@ export interface operations {
                             attachment_keys?: string[];
                             author_membership_id?: string | null;
                             body?: string;
+                            can_resend?: boolean;
                             contact_id?: string;
                             contact_message_template_id?: string | null;
                             /** Format: date-time */
@@ -9696,6 +9700,7 @@ export interface operations {
                             attachment_keys?: string[];
                             author_membership_id?: string | null;
                             body?: string;
+                            can_resend?: boolean;
                             contact_id?: string;
                             contact_message_template_id?: string | null;
                             /** Format: date-time */
@@ -9797,6 +9802,7 @@ export interface operations {
                             attachment_keys?: string[];
                             author_membership_id?: string | null;
                             body?: string;
+                            can_resend?: boolean;
                             contact_id?: string;
                             contact_message_template_id?: string | null;
                             /** Format: date-time */
@@ -9900,6 +9906,7 @@ export interface operations {
                             attachment_keys?: string[];
                             author_membership_id?: string | null;
                             body?: string;
+                            can_resend?: boolean;
                             contact_id?: string;
                             contact_message_template_id?: string | null;
                             /** Format: date-time */
@@ -16828,6 +16835,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            billed_prices?: {
+                                branch_id?: string | null;
+                                extra_offer_id?: string | null;
+                                extra_sessions?: number;
+                                price?: number;
+                                price_offer_id?: string | null;
+                            }[];
                             branch_ids?: string[];
                             /** @enum {string} */
                             category?: "consultation" | "treatment" | "package" | "lhr" | "product";
@@ -16920,6 +16934,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            billed_prices?: {
+                                branch_id?: string | null;
+                                extra_offer_id?: string | null;
+                                extra_sessions?: number;
+                                price?: number;
+                                price_offer_id?: string | null;
+                            }[];
                             branch_ids?: string[];
                             /** @enum {string} */
                             category?: "consultation" | "treatment" | "package" | "lhr" | "product";
@@ -16984,6 +17005,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            billed_prices?: {
+                                branch_id?: string | null;
+                                extra_offer_id?: string | null;
+                                extra_sessions?: number;
+                                price?: number;
+                                price_offer_id?: string | null;
+                            }[];
                             branch_ids?: string[];
                             /** @enum {string} */
                             category?: "consultation" | "treatment" | "package" | "lhr" | "product";
@@ -17106,6 +17134,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            billed_prices?: {
+                                branch_id?: string | null;
+                                extra_offer_id?: string | null;
+                                extra_sessions?: number;
+                                price?: number;
+                                price_offer_id?: string | null;
+                            }[];
                             branch_ids?: string[];
                             /** @enum {string} */
                             category?: "consultation" | "treatment" | "package" | "lhr" | "product";
@@ -17173,6 +17208,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: {
+                            billed_prices?: {
+                                branch_id?: string | null;
+                                extra_offer_id?: string | null;
+                                extra_sessions?: number;
+                                price?: number;
+                                price_offer_id?: string | null;
+                            }[];
                             branch_ids?: string[];
                             /** @enum {string} */
                             category?: "consultation" | "treatment" | "package" | "lhr" | "product";

@@ -3,12 +3,22 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
+import { appToday } from '@/shared/api/app/app-time.ts';
+import {
+  appointmentQueryKeys,
+  fetchPersonAppointments,
+} from '@/shared/api/app/appointments-api.ts';
+import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
 import { fetchTeamDirectory } from '@/shared/api/app/directory-api.ts';
 import type { PatientNextVisit } from '@/shared/api/app/patient-file-contracts.ts';
 import { viewablePatientFileSections } from '@/shared/app/patient-file-sections.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { useUIStore } from '@/shared/store/useUIStore/index.ts';
-import { DOCTOR_NISHA, teamDoctor } from '@/tests/utils/appointment-doubles.ts';
+import {
+  appointmentRow,
+  DOCTOR_NISHA,
+  teamDoctor,
+} from '@/tests/utils/appointment-doubles.ts';
 import {
   patientFile,
   patientRecord,
@@ -27,6 +37,10 @@ import { usePatientFileNavigation } from './usePatientFileNavigation.ts';
 // their own reads and writes are `useVisits`' to test.
 const visits = vi.hoisted(() => ({
   open: null as { appointmentId: string } | null,
+  /** The open visits a link may name, by booking id (bug 187). */
+  byId: {} as Record<string, { appointmentId: string }>,
+  /** The person's bookings — the Visits section's read, which counts the open visits. */
+  bookings: [] as AppointmentRow[],
   start: (() => undefined) as (vars: {
     patientId: string;
     doctorId?: string | null;
@@ -34,7 +48,11 @@ const visits = vi.hoisted(() => ({
 }));
 vi.mock('@/shared/hooks/useVisits/index.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useOpenVisit: () => ({ data: visits.open }),
+  // A named visit is that one while it is open, or none — never the day's first.
+  useOpenVisit: (patientId: string, appointmentId?: string) => {
+    if (patientId === '') return { data: undefined };
+    return { data: appointmentId ? (visits.byId[appointmentId] ?? null) : visits.open };
+  },
   useStartVisit: () => ({
     mutate: (
       vars: { patientId: string; doctorId?: string | null },
@@ -45,6 +63,11 @@ vi.mock('@/shared/hooks/useVisits/index.ts', async (importOriginal) => ({
       options?.onSuccess?.();
     },
   }),
+}));
+
+vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchPersonAppointments: vi.fn(async () => visits.bookings),
 }));
 
 // The team: its first member by name is the accountant (bug 156 / 199).
@@ -77,6 +100,7 @@ function NavigationProbe() {
   const navigation = usePatientFileNavigation();
   const links: Record<string, (() => void) | undefined> = {
     reports: () => navigation.openSection('reports'),
+    images: () => navigation.openSection('images'),
     list: navigation.backToList,
     startVisit: navigation.startVisit,
     resumeVisit: navigation.resumeVisit,
@@ -142,9 +166,32 @@ function signedInWith(codes: OrganizationPermission[]) {
 
 beforeEach(() => {
   visits.open = null;
+  visits.byId = {};
+  visits.bookings = [];
   visits.start = vi.fn();
   vi.mocked(fetchTeamDirectory).mockResolvedValue([ACCOUNTANT, DOCTOR_NISHA]);
 });
+
+/** Priya's two visits today, both checked in (bug 187): the consultation, then the peel. */
+const CONSULTATION_ID = 'appt_priyaconsult000000000';
+const PEEL_ID = 'appt_priyapeel000000000000';
+const checkedInToday = (id: string) =>
+  appointmentRow({ id, status: 'checked_in', date: appToday() });
+
+/** Click a link in the file at `section`, opened by a link that carries `search`. */
+async function clickAt(
+  name: string,
+  {
+    section,
+    search,
+  }: { section: 'images' | 'reports' | 'visits'; search: Record<string, string> },
+) {
+  const user = userEvent.setup();
+  const view = renderInPatientFile(<NavigationProbe />, { file: patientFile(), section });
+  await act(() => view.router.navigate({ to: `${FILE}/${section}`, search }));
+  await user.click(await screen.findByRole('button', { name }));
+  return view;
+}
 afterEach(() => {
   resetPatientFile();
 });
@@ -177,7 +224,7 @@ describe('usePatientFileNavigation', () => {
     expect(visits.start).toHaveBeenLastCalledWith({ patientId: TEST_PATIENT_ID });
   });
 
-  it('offers Resume instead of Start visit while a visit is open', async () => {
+  it('offers Resume instead of Start visit while a visit is open, on that visit (bug 187)', async () => {
     visits.open = { appointmentId: 'appt_priya000000000000000' };
     const { unmount } = renderInPatientFile(<NavigationProbe />, {
       file: patientFile(),
@@ -190,9 +237,11 @@ describe('usePatientFileNavigation', () => {
     unmount();
 
     const resumed = await follow('resumeVisit', { section: 'invoices' });
-    expect(resumed).toMatchObject({
-      pathname: `${FILE}/timeline`,
-      search: { visit: 'open' },
+    expect(resumed.pathname).toBe(`${FILE}/timeline`);
+    // Resume names the visit it resumes (bug 187): a reload keeps the same one.
+    expect(resumed.search).toEqual({
+      visit: 'open',
+      appointment: 'appt_priya000000000000000',
     });
   });
 
@@ -255,6 +304,136 @@ describe('usePatientFileNavigation', () => {
 
   it('opens Feedback on Clinical notes', async () => {
     expect((await follow('feedback')).pathname).toBe(`${FILE}/overview`);
+  });
+
+  it.each(['front_desk', 'marketing'] as const)(
+    'opens the %s’s Feedback on the Overview — Clinical notes stay shut (bug 165, VC9)',
+    async (role) => {
+      const location = await follow('feedback', {
+        role,
+        section: 'packages',
+        viewable: viewablePatientFileSections({
+          patients: true,
+          billing: role === 'front_desk',
+          canCode: (code) => code !== 'patient:clinical_record:read',
+        }).filter((section) => section !== 'overview'),
+      });
+      expect(location.pathname).toBe(`${FILE}/timeline`);
+    },
+  );
+
+  it('keeps the visit the flow was on from section to section (bug 187)', async () => {
+    visits.open = { appointmentId: CONSULTATION_ID };
+    visits.byId = {
+      [CONSULTATION_ID]: { appointmentId: CONSULTATION_ID },
+      [PEEL_ID]: { appointmentId: PEEL_ID },
+    };
+    const { router } = await clickAt('reports', {
+      section: 'visits',
+      search: { appointment: PEEL_ID },
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${FILE}/reports`));
+    expect(router.state.location.search).toEqual({ appointment: PEEL_ID });
+  });
+
+  it('opens Photos unfiltered from a named visit — its own visit filter is not the flow’s (bug 187)', async () => {
+    visits.open = { appointmentId: CONSULTATION_ID };
+    visits.byId = { [PEEL_ID]: { appointmentId: PEEL_ID } };
+    const { router } = await clickAt('images', {
+      section: 'reports',
+      search: { appointment: PEEL_ID },
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${FILE}/images`));
+    expect(router.state.location.search).toEqual({});
+  });
+
+  it('never takes Photos’ visit filter for the flow’s visit (bug 187)', async () => {
+    visits.open = { appointmentId: CONSULTATION_ID };
+    visits.byId = {
+      [CONSULTATION_ID]: { appointmentId: CONSULTATION_ID },
+      [PEEL_ID]: { appointmentId: PEEL_ID },
+    };
+    visits.bookings = [checkedInToday(CONSULTATION_ID)];
+    const { router } = await clickAt('reports', {
+      section: 'images',
+      search: { appointment: PEEL_ID },
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${FILE}/reports`));
+    expect(router.state.location.search).toEqual({});
+  });
+
+  it('resumes the visit the link names, not the day’s first (bug 187)', async () => {
+    visits.open = { appointmentId: CONSULTATION_ID };
+    visits.byId = {
+      [CONSULTATION_ID]: { appointmentId: CONSULTATION_ID },
+      [PEEL_ID]: { appointmentId: PEEL_ID },
+    };
+    visits.bookings = [checkedInToday(CONSULTATION_ID), checkedInToday(PEEL_ID)];
+    // A section the visit was kept to (Reports) — Resume goes back to it.
+    const { router } = await clickAt('resumeVisit', {
+      section: 'reports',
+      search: { appointment: PEEL_ID },
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${FILE}/timeline`));
+    expect(router.state.location.search).toEqual({ visit: 'open', appointment: PEEL_ID });
+  });
+
+  it('sends Resume to Today when two visits are open and none is named — never a silent pick (bug 187)', async () => {
+    visits.open = { appointmentId: CONSULTATION_ID };
+    visits.bookings = [checkedInToday(CONSULTATION_ID), checkedInToday(PEEL_ID)];
+    const location = await follow('resumeVisit', { section: 'images' });
+    expect(location.pathname).toBe('/organization/acme/today');
+  });
+
+  it('counts the open visits afresh on Resume — one checked in elsewhere since counts (bug 187)', async () => {
+    visits.open = { appointmentId: CONSULTATION_ID };
+    const user = userEvent.setup();
+    // What the device read of her bookings before: one visit checked in.
+    visits.bookings = [checkedInToday(CONSULTATION_ID)];
+    const { router, queryClient } = renderInPatientFile(<NavigationProbe />, {
+      file: patientFile(),
+      section: 'reports',
+    });
+    await queryClient.fetchQuery({
+      queryKey: appointmentQueryKeys.person(
+        useOrganizationStore.getState().organizationId,
+        TEST_CONTACT_ID,
+      ),
+      queryFn: async () => [...visits.bookings],
+      staleTime: Infinity,
+    });
+    const resume = await screen.findByRole('button', { name: 'resumeVisit' });
+    // Meanwhile a second visit is checked in on another device.
+    visits.bookings = [checkedInToday(CONSULTATION_ID), checkedInToday(PEEL_ID)];
+    vi.mocked(fetchPersonAppointments).mockClear();
+    // A double press reads once and goes once.
+    await user.dblClick(resume);
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/organization/acme/today'),
+    );
+    expect(fetchPersonAppointments).toHaveBeenCalledOnce();
+  });
+
+  it('resumes the one open visit after counting it (bug 187)', async () => {
+    visits.open = { appointmentId: CONSULTATION_ID };
+    visits.bookings = [checkedInToday(CONSULTATION_ID)];
+    const location = await follow('resumeVisit', { section: 'images' });
+    expect(location.pathname).toBe(`${FILE}/timeline`);
+    expect(location.search).toEqual({ visit: 'open', appointment: CONSULTATION_ID });
+  });
+
+  it('resumes the one open visit when the named one has closed (bug 187)', async () => {
+    visits.open = { appointmentId: CONSULTATION_ID };
+    visits.bookings = [checkedInToday(CONSULTATION_ID)];
+    const { router } = await clickAt('resumeVisit', {
+      section: 'reports',
+      search: { appointment: PEEL_ID },
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${FILE}/timeline`));
+    expect(router.state.location.search).toEqual({
+      visit: 'open',
+      appointment: CONSULTATION_ID,
+    });
   });
 
   it('collects from her in Receive payment over the open section (A-P1)', async () => {

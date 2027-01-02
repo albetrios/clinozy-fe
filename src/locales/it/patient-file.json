@@ -1224,6 +1224,7 @@
     "pause": "Metti in pausa",
     "complete": "✓ Completa visita",
     "completed": "Visita completata",
+    "sentToPharmacy": "Inviato alla farmacia",
     "packageUsed": "1 seduta del pacchetto usata",
     "followUp": "follow-up fissato per il {{date}}",
     "loading": "questa visita",

@@ -8,7 +8,7 @@ import type {
 } from '@/shared/api/app/feedback-contracts.ts';
 import { withoutBidiMarks } from '@/tests/utils/bidi-marks.ts';
 
-import { CLINICAL_NS } from '../../overview.constants.ts';
+import { FEEDBACK_NS } from './feedback-card.constants.ts';
 import {
   feedbackActionsFor,
   feedbackCardView,
@@ -18,7 +18,7 @@ import {
   type FeedbackVisit,
 } from './feedback-view.ts';
 
-const t = i18n.getFixedT('en', CLINICAL_NS);
+const t = i18n.getFixedT('en', FEEDBACK_NS);
 
 const checkIn = (patch: Partial<PatientCheckIn> = {}): FeedbackItem => {
   const record: PatientCheckIn = {

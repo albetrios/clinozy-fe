@@ -152,6 +152,12 @@ export function useCursorList<T, TPage extends ListPage<T> = ListPage<T>>(args: 
   /** Read every loaded page again when the window regains focus (default: TanStack's own). */
   refetchOnWindowFocus?: boolean;
   /**
+   * `'always'`: read the loaded pages again on each opening, however fresh the cached copy — a
+   * screen another desk writes under (default: TanStack's own, only when stale). The rows on
+   * screen stay while it reads.
+   */
+  refetchOnMount?: boolean | 'always';
+  /**
    * A poll tick reads every loaded page, not the first alone (default: false) — see
    * {@link useCursorList}.
    */
@@ -181,6 +187,7 @@ export function useCursorList<T, TPage extends ListPage<T> = ListPage<T>>(args: 
     ...(args.refetchOnWindowFocus !== undefined
       ? { refetchOnWindowFocus: args.refetchOnWindowFocus }
       : {}),
+    ...(args.refetchOnMount !== undefined ? { refetchOnMount: args.refetchOnMount } : {}),
   });
 
   const { fetchNextPage, refetch: refetchLoadedPages } = query;

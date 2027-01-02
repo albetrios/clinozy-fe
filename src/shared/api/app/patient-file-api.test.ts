@@ -103,7 +103,7 @@ describe('fetchPatientFile', () => {
       reviews: [{ source: 'google', rating: 5 }],
     });
 
-    const file = await fetchPatientFile(PATIENT_ID);
+    const file = await fetchPatientFile(PATIENT_ID, { checkIns: true });
 
     expect(api.get).toHaveBeenCalledWith('/app/patients/{patient_id}/check-ins', {
       params: { patient_id: PATIENT_ID },
@@ -133,7 +133,7 @@ describe('fetchPatientFile', () => {
   it('answers no next visit and no feedback for a new patient', async () => {
     answer();
 
-    const file = await fetchPatientFile(PATIENT_ID);
+    const file = await fetchPatientFile(PATIENT_ID, { checkIns: true });
 
     expect(file.nextVisit).toBeNull();
     expect(file.feedback).toEqual({
@@ -143,5 +143,37 @@ describe('fetchPatientFile', () => {
       checkIns: 0,
       reviews: 0,
     });
+  });
+
+  /** The file's check-in reads, by path. */
+  const checkInReads = () =>
+    vi
+      .mocked(api.get)
+      .mock.calls.filter(([path]) => path === '/app/patients/{patient_id}/check-ins');
+
+  it('never asks a member who reads no medical detail for the check-ins — the reviews alone (PF26, bug 165)', async () => {
+    answer({
+      checkIns: [{ feel: 'worse', score: 3 }],
+      reviews: [{ source: 'google', rating: 5 }],
+    });
+
+    const file = await fetchPatientFile(PATIENT_ID, { checkIns: false });
+
+    expect(checkInReads()).toHaveLength(0);
+    expect(file.feedback).toEqual({
+      feel: null,
+      score: null,
+      review: { source: 'google', rating: 5 },
+      checkIns: 0,
+      reviews: 1,
+    });
+  });
+
+  it('asks a medical-details reader for the newest check-in once', async () => {
+    answer({ checkIns: [{ feel: 'better', score: 7 }] });
+
+    await fetchPatientFile(PATIENT_ID, { checkIns: true });
+
+    expect(checkInReads()).toHaveLength(1);
   });
 });

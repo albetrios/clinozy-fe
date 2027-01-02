@@ -675,6 +675,129 @@ describe('InvoiceDrawer — New invoice on clinozy-be (KICKOFF §6.9)', () => {
     );
   });
 
+  // Bug 193: the page after the save says what the SAVED bill still needs — never the preview's.
+  describe('Payment received says what the saved bill still needs (bug 193)', () => {
+    /** The consultation's ₹500, less the overall discount — as the server prices it. */
+    const discounted = (input: InvoiceInput) => 500 - input.overallDiscount;
+
+    it('clears a discount and saves at once (Ctrl+Enter): "₹100 still due", saved once', async () => {
+      const user = setUser();
+      signIn();
+      vi.mocked(previewInvoice).mockImplementation(async (input) =>
+        serverPreview(input, { total: discounted(input), due: discounted(input) }),
+      );
+      vi.mocked(createInvoice).mockImplementation(async ({ input }) => {
+        const paid = input.paidNow.reduce((sum, split) => sum + split.amount, 0);
+        const saved = savedOf(input);
+        return {
+          ...saved,
+          detail: invoiceDetail({
+            ...saved.detail.invoice,
+            total: discounted(input),
+            paid,
+            due: discounted(input) - paid,
+          }),
+        };
+      });
+      renderCreate({ patientId: TEST_MONEY_PATIENT_ID, type: 'consultation' });
+      await quickAdd(user, 'consult 1');
+      await user.click(screen.getByTestId('invoice-drawer-step-payment-trigger'));
+      const discount = screen.getByTestId('invoice-drawer-overall-discount');
+      await user.type(discount, '100');
+      await waitFor(() => expect(totals('bill')).toHaveTextContent('₹400'));
+      await user.click(screen.getByTestId('invoice-drawer-payment-fill-full'));
+      expect(totals('due')).toHaveTextContent('₹0');
+
+      // The discount cleared and saved in the same breath: the ₹400 preview still shows.
+      await user.clear(discount);
+      await user.keyboard('{Control>}{Enter}{/Control}');
+
+      expect(await screen.findByTestId('payment-received-outcome')).toHaveTextContent(
+        `₹100 still due on invoice ${lri('#6')}`,
+      );
+      expect(createInvoice).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(createInvoice).mock.lastCall?.[0].input).toMatchObject({
+        overallDiscount: 0,
+        paidNow: [{ mode: 'upi', amount: 400 }],
+      });
+    });
+
+    it('reads "Saving…" while the save waits for the preview, and Esc does not close it', async () => {
+      const user = setUser();
+      signIn();
+      let answer: () => void = () => undefined;
+      let held = false;
+      vi.mocked(previewInvoice).mockImplementation(async (input) => {
+        const preview = serverPreview(input, {
+          total: discounted(input),
+          due: discounted(input),
+        });
+        // The preview of the cleared discount comes only when the test says so.
+        if (input.overallDiscount === 0 && input.items.length > 0 && held) {
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+        }
+        return preview;
+      });
+      const { onClose } = renderCreate({
+        patientId: TEST_MONEY_PATIENT_ID,
+        type: 'consultation',
+      });
+      await quickAdd(user, 'consult 1');
+      await user.click(screen.getByTestId('invoice-drawer-step-payment-trigger'));
+      const discount = screen.getByTestId('invoice-drawer-overall-discount');
+      await user.type(discount, '100');
+      await waitFor(() => expect(totals('bill')).toHaveTextContent('₹400'));
+      held = true;
+      await user.click(screen.getByTestId('invoice-drawer-payment-fill-full'));
+      await user.clear(discount);
+      await user.keyboard('{Control>}{Enter}{/Control}');
+
+      await waitFor(() =>
+        expect(screen.getByTestId('invoice-drawer-save')).toHaveTextContent('Saving…'),
+      );
+      await user.keyboard('{Escape}');
+      expect(onClose).not.toHaveBeenCalled();
+      expect(createInvoice).not.toHaveBeenCalled();
+
+      answer();
+      expect(await screen.findByTestId('payment-received-outcome')).toHaveTextContent(
+        `₹100 still due on invoice ${lri('#6')}`,
+      );
+      expect(createInvoice).toHaveBeenCalledTimes(1);
+    });
+
+    it('a price raised on the server while the drawer was open: the saved bill’s due', async () => {
+      const user = setUser();
+      signIn();
+      // The preview read ₹500; the owner raised the fee to ₹590 before the save.
+      vi.mocked(createInvoice).mockImplementation(async ({ input }) => {
+        const saved = savedOf(input);
+        return {
+          ...saved,
+          detail: invoiceDetail({
+            ...saved.detail.invoice,
+            total: 590,
+            paid: 500,
+            due: 90,
+          }),
+        };
+      });
+      renderCreate({ patientId: TEST_MONEY_PATIENT_ID, type: 'consultation' });
+      await quickAdd(user, 'consult 1');
+      await waitFor(() => expect(totals('bill')).toHaveTextContent('₹500'));
+      await user.click(screen.getByTestId('invoice-drawer-step-payment-trigger'));
+      await user.click(screen.getByTestId('invoice-drawer-payment-fill-full'));
+      expect(totals('due')).toHaveTextContent('₹0');
+      await user.click(screen.getByTestId('invoice-drawer-save'));
+
+      expect(await screen.findByTestId('payment-received-outcome')).toHaveTextContent(
+        `₹90 still due on invoice ${lri('#6')}`,
+      );
+    });
+  });
+
   it('sends the overall discount in rupees and shows the server’s figures for it', async () => {
     const user = setUser();
     signIn();
@@ -1767,6 +1890,8 @@ describe('InvoiceDrawer — Medical sale (§6.7, §6.9)', () => {
       seq: 978,
       type: 'medical',
       planLinked: 0,
+      total: null,
+      due: null,
     });
     expect(notifyMock.success).toHaveBeenCalledWith('Medical invoice #978 created');
     expect(createInvoice).not.toHaveBeenCalled();

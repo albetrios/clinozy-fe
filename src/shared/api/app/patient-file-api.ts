@@ -29,8 +29,19 @@ import { patientWire, toPatientRecord } from './patients-contracts.ts';
  */
 export const patientFileQueryKeys = {
   all: [...patientQueryKeys.all, 'file'] as const,
-  detail: (organizationId: string | null, patientId: string) =>
-    [...patientFileQueryKeys.all, organizationId, patientId] as const,
+  /**
+   * One patient's file. With `readsCheckIns`, the read as that member gets it (with or without the
+   * check-ins — PF26, bug 165); without it, the prefix that refreshes both.
+   */
+  detail: (organizationId: string | null, patientId: string, readsCheckIns?: boolean) =>
+    readsCheckIns === undefined
+      ? ([...patientFileQueryKeys.all, organizationId, patientId] as const)
+      : ([
+          ...patientFileQueryKeys.all,
+          organizationId,
+          patientId,
+          readsCheckIns ? 'with-check-ins' : 'reviews-only',
+        ] as const),
 };
 
 type ApiPreview = NonNullable<ApiData<'/app/contacts/{contact_id}/preview', 'get'>>;
@@ -63,13 +74,25 @@ function languageOf(tags: readonly string[]): PatientLanguage | null {
   return PATIENT_LANGUAGE_TAGS.find((language) => tags.includes(language)) ?? null;
 }
 
-/** The newest check-in and review, and how many of each there are. */
-async function feedbackOf(patientId: string): Promise<PatientFileFeedback> {
+/** No check-in read: for a member who reads no medical detail (PF26, bug 165). */
+const NO_CHECK_INS = { data: [] as unknown[], meta: undefined };
+
+/**
+ * The newest check-in and review, and how many of each there are. Without `withCheckIns` the
+ * check-ins are never asked for — how the patient feels is a medical detail (PF26): the feel, the
+ * score and the count stay empty (bug 165).
+ */
+async function feedbackOf(
+  patientId: string,
+  withCheckIns: boolean,
+): Promise<PatientFileFeedback> {
   const [checkIns, reviews] = await Promise.all([
-    api.get('/app/patients/{patient_id}/check-ins', {
-      params: { patient_id: patientId },
-      query: { limit: 1, sort: 'check_in_date', order: 'desc' },
-    }),
+    withCheckIns
+      ? api.get('/app/patients/{patient_id}/check-ins', {
+          params: { patient_id: patientId },
+          query: { limit: 1, sort: 'check_in_date', order: 'desc' },
+        })
+      : NO_CHECK_INS,
     api.get('/app/patients/{patient_id}/reviews', {
       params: { patient_id: patientId },
       query: { limit: 1, sort: 'review_date', order: 'desc' },
@@ -77,8 +100,10 @@ async function feedbackOf(patientId: string): Promise<PatientFileFeedback> {
   ]);
   const [checkIn] = z.array(latestCheckInWire).parse(checkIns.data ?? []);
   const [review] = z.array(latestReviewWire).parse(reviews.data ?? []);
-  const total = (response: typeof checkIns | typeof reviews) =>
-    response.meta?.pagination?.estimated_total ?? response.data?.length ?? 0;
+  const total = (response: {
+    data?: unknown[] | null;
+    meta?: { pagination?: { estimated_total?: number | null } | null } | null;
+  }) => response.meta?.pagination?.estimated_total ?? response.data?.length ?? 0;
   return {
     feel: checkIn?.feel ?? null,
     score: checkIn?.score ?? null,
@@ -90,9 +115,13 @@ async function feedbackOf(patientId: string): Promise<PatientFileFeedback> {
 
 /**
  * One patient's file: the record with their person, and the rail's facts — a 404 when the
- * patient is gone or in a branch the member cannot see.
+ * patient is gone or in a branch the member cannot see. `checkIns` — the member reads medical
+ * details (`readsMedicalDetails`): without it the check-ins are never asked for (PF26, bug 165).
  */
-export async function fetchPatientFile(patientId: string): Promise<PatientFile> {
+export async function fetchPatientFile(
+  patientId: string,
+  { checkIns }: { checkIns: boolean },
+): Promise<PatientFile> {
   const response = await api.get('/app/patients/{patient_id}', {
     params: { patient_id: patientId },
   });
@@ -102,7 +131,7 @@ export async function fetchPatientFile(patientId: string): Promise<PatientFile> 
     api.get('/app/contacts/{contact_id}/preview', {
       params: { contact_id: patient.contact_id },
     }),
-    feedbackOf(patientId),
+    feedbackOf(patientId, checkIns),
   ]);
   const next = previewWire.parse(preview.data).next_appointment;
   const nextVisit: PatientNextVisit | null = next

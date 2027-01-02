@@ -28,6 +28,7 @@ import {
   type ChatThreadRead,
   type ComposerMode,
 } from '@/shared/api/app/messages-contracts.ts';
+import { TODAY_REFETCH_MS } from '@/shared/api/app/today-contracts.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
@@ -46,12 +47,21 @@ import {
  * A contact's stream on clinozy-be (`/app/contacts/:contact_id/activities`) — its messages
  * oldest first and their authors (`getLead`, `S:1589`). The stream has no thread record of its
  * own (`thread: null`): the host passes the lead it shows the chat for.
+ *
+ * While a column shows it, it is read again on Today's beat, so what a colleague saves on another
+ * computer (a payment's system entry, a message) joins it (bug 209); the shown messages stay
+ * while it reads. Not while one of the person's messages is still sending: a read landing after
+ * the server took it but before its answer would show it twice, beside its "Sending…" — the
+ * send's {@link useSendMessage} `accept` reads the thread again itself.
  */
 export function useThread(person: ChatPerson) {
   const organizationId = useOrganizationId();
+  const personKey = chatPersonKey(person);
+  const sending = useOutbox(personKey).some((message) => message.state === 'sending');
   return useAppQuery({
-    queryKey: messageQueryKeys.thread(organizationId, chatPersonKey(person)),
+    queryKey: messageQueryKeys.thread(organizationId, personKey),
     queryFn: () => fetchContactThread(person.contactId),
+    refetchInterval: sending ? false : TODAY_REFETCH_MS,
     // The chat column shows this failure in place (RetryError), not in a toast.
     notifyOnError: false,
   });
@@ -194,10 +204,12 @@ export function useSendMessage(
       if (message.channel === 'note') {
         addToNotes(queryClient, { organizationId, contactId }, sent);
       }
-      queryClient.setQueryData<ChatThreadRead>(threadKey, (read) =>
-        // A thread nobody has opened is read whole when they do.
-        read ? { ...read, messages: [...read.messages, sent] } : read,
-      );
+      queryClient.setQueryData<ChatThreadRead>(threadKey, (read) => {
+        // A thread nobody has opened is read whole when they do; one read since the server took
+        // the message already holds it — never twice.
+        if (!read || read.messages.some((message) => message.id === sent.id)) return read;
+        return { ...read, messages: [...read.messages, sent] };
+      });
       dropOutbox(personKey, message.clientId);
       const refreshed = [
         threadKey,
@@ -214,7 +226,14 @@ export function useSendMessage(
   );
 
   const deliver = useCallback(
-    (message: OutboxMessage) =>
+    (message: OutboxMessage) => {
+      // A read already on the way could land after the server took the message but before its
+      // answer — the message twice, beside its "Sending…". Drop it (the shown thread stays);
+      // `accept` reads the thread again. A thread not read yet keeps its first read.
+      const threadKey = messageQueryKeys.thread(organizationId, personKey);
+      if (queryClient.getQueryData(threadKey) !== undefined) {
+        void queryClient.cancelQueries({ queryKey: threadKey });
+      }
       mutate(
         {
           contactId,
@@ -226,8 +245,9 @@ export function useSendMessage(
           onSuccess: (sent) => void accept(message, sent),
           onError: () => markOutbox(personKey, message.clientId, 'failed'),
         },
-      ),
-    [mutate, contactId, personKey, accept],
+      );
+    },
+    [mutate, contactId, personKey, accept, organizationId, queryClient],
   );
 
   /** Send a message; blank text sends nothing. */

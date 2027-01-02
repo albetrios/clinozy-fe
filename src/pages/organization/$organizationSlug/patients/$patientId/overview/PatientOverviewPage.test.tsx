@@ -1,23 +1,26 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
+import type { Role } from '@/shared/api/app/app-schema.ts';
 import type {
   ClinicalNote,
   ClinicalNoteKind,
 } from '@/shared/api/app/clinical-notes-contracts.ts';
 import type { FeedbackItem } from '@/shared/api/app/feedback-contracts.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
+import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 import { patientFile, TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
 
 import {
   renderInPatientFile,
   resetPatientFile,
 } from '../__tests__/integration/patient-file-test-router.tsx';
-import type { FeedbackCardProps } from './components/FeedbackCard/index.ts';
-import type { LogFeedbackPickerProps } from './components/LogFeedbackPicker/index.ts';
+import type { FeedbackCardProps } from '../shared/components/FeedbackCard/index.ts';
+import type { LogFeedbackPickerProps } from '../shared/components/LogFeedbackPicker/index.ts';
 import { PatientOverviewPage } from './PatientOverviewPage.tsx';
 
 /** The patient's notes as the server holds them — the API module's double reads and writes it. */
@@ -56,11 +59,13 @@ vi.mock('@/shared/components/OfferingSuggestions/index.ts', async (importOrigina
   usePlanCard: vi.fn(() => ({ props: {} })),
   OfferingSuggestions: () => <div data-testid="offering-suggestions" />,
 }));
-vi.mock('./components/FeedbackCard/index.ts', () => ({
+vi.mock('../shared/components/FeedbackCard/index.ts', () => ({
   FeedbackCard: ({ access, onLog, onEdit }: FeedbackCardProps) => (
     <div
       data-testid="feedback-card"
       data-can-edit={access.checkIns}
+      data-can-remove-check-in={access.removeCheckIn}
+      data-can-remove-review={access.removeReview}
       data-can-log-review={access.logReview}
     >
       <button type="button" onClick={onLog}>
@@ -75,7 +80,7 @@ vi.mock('./components/FeedbackCard/index.ts', () => ({
     </div>
   ),
 }));
-vi.mock('./components/LogFeedbackPicker/index.ts', () => ({
+vi.mock('../shared/components/LogFeedbackPicker/index.ts', () => ({
   LogFeedbackPicker: ({ patientName, from, onClose }: LogFeedbackPickerProps) => (
     <div data-testid="log-feedback-picker">
       {patientName} · {from}
@@ -138,14 +143,14 @@ const READS_ONLY: OrganizationPermission[] = [
   'appointment:read',
 ];
 
-async function openNotes(codes?: readonly OrganizationPermission[]) {
+async function openNotes(codes?: readonly OrganizationPermission[], role?: Role) {
   const user = userEvent.setup();
   const view = renderInPatientFile(
     <>
       <PatientOverviewPage />
       <AccessProbe />
     </>,
-    { file: patientFile(), section: 'overview', codes },
+    { file: patientFile(), section: 'overview', codes, role },
   );
   await screen.findAllByTestId('clinical-card-complaints-chip');
   await screen.findByTestId('access-resolved');
@@ -288,6 +293,85 @@ describe('PatientOverviewPage — Clinical notes (KICKOFF §6.6; H:780–826)', 
       ),
     );
     expect(router.state.location.search).toEqual({ from: 'overview' });
+  });
+
+  it.each<Role>(['doctor', 'therapist', 'counsellor'])(
+    'offers %s no × and no check-in Remove — the server asks Patients delete (VC8) — but adding stays',
+    async (role) => {
+      const { user } = await openNotes(undefined, role);
+      for (const id of CARDS) {
+        const card = screen.getByTestId(id);
+        expect(
+          within(card).queryByRole('button', { name: /^Remove / }),
+        ).not.toBeInTheDocument();
+        expect(within(card).getByRole('textbox')).toBeInTheDocument();
+      }
+      const feedback = screen.getByTestId('feedback-card');
+      expect(feedback).toHaveAttribute('data-can-edit', 'true');
+      expect(feedback).toHaveAttribute('data-can-remove-check-in', 'false');
+      const card = screen.getByTestId('clinical-card-complaints');
+      await user.type(within(card).getByRole('textbox'), 'acne{Enter}');
+      await waitFor(() => expect(createClinicalNote).toHaveBeenCalledOnce());
+    },
+  );
+
+  it('keeps a review’s Remove with its own code (patient_review:delete) for a counsellor', async () => {
+    await openNotes(undefined, 'counsellor');
+    expect(screen.getByTestId('feedback-card')).toHaveAttribute(
+      'data-can-remove-review',
+      'true',
+    );
+  });
+
+  it.each<Role>(['admin', 'owner'])(
+    'offers %s the × on every card and the check-in Remove',
+    async (role) => {
+      await openNotes(undefined, role);
+      for (const id of CARDS) {
+        const card = screen.getByTestId(id);
+        const chips = within(card).queryAllByTestId(`${id}-chip`);
+        expect(within(card).queryAllByRole('button', { name: /^Remove / })).toHaveLength(
+          chips.length,
+        );
+      }
+      expect(screen.getByTestId('feedback-card')).toHaveAttribute(
+        'data-can-remove-check-in',
+        'true',
+      );
+    },
+  );
+
+  it('shows the × once Patients delete is given to the role while the file is open (Roles page), and Undo works', async () => {
+    const { user } = await openNotes(undefined, 'doctor');
+    const card = screen.getByTestId('clinical-card-complaints');
+    expect(
+      within(card).queryByRole('button', { name: /^Remove / }),
+    ).not.toBeInTheDocument();
+    act(() => {
+      useOrganizationStore
+        .getState()
+        .setPermissions([...PRESET_CODES.doctor, 'patient:delete']);
+    });
+    await user.click(
+      await within(card).findByRole('button', { name: 'Remove Tanning on face' }),
+    );
+    await waitFor(() => expect(deleteClinicalNote).toHaveBeenCalledOnce());
+    await waitFor(() => expect(notify.undo).toHaveBeenCalledTimes(1));
+    vi.mocked(notify.undo).mock.calls[0]?.[1]?.onUndo();
+    expect(await within(card).findByText('Tanning on face')).toBeInTheDocument();
+    expect(screen.getByTestId('feedback-card')).toHaveAttribute(
+      'data-can-remove-check-in',
+      'true',
+    );
+    // …and it goes again when the right is taken back.
+    act(() => {
+      useOrganizationStore.getState().setPermissions([...PRESET_CODES.doctor]);
+    });
+    await waitFor(() =>
+      expect(
+        within(card).queryByRole('button', { name: /^Remove / }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('only reads without Patients edit', async () => {

@@ -1134,6 +1134,7 @@
     "pause": "일시 중지",
     "complete": "✓ 방문 완료",
     "completed": "방문 완료",
+    "sentToPharmacy": "약국으로 보냄",
     "packageUsed": "패키지 1회 사용",
     "followUp": "{{date}} 후속 조치 설정",
     "loading": "방문 정보",

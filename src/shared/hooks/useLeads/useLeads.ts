@@ -367,7 +367,7 @@ async function moveStampOf(
   let read: LeadRecord;
   try {
     // Joins the read on its way (the same key), or asks again for a read marked old.
-    read = await queryClient.fetchQuery({ queryKey, queryFn: () => fetchLead(lead.id) });
+    read = await queryClient.query({ queryKey, queryFn: () => fetchLead(lead.id) });
   } catch {
     return lead.updatedAt;
   }

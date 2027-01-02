@@ -36,6 +36,7 @@ import {
 } from '@/shared/api/app/preferences-api.ts';
 import {
   fetchOpenVisit,
+  fetchVisit,
   fetchVisitCheckNotes,
   recordVisitCheck,
   removeVisitCheck,
@@ -66,7 +67,10 @@ import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppointmentSlotLabel } from '@/shared/hooks/useAppointments/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
-import { usePatientFile } from '@/shared/hooks/usePatientFile/index.ts';
+import {
+  usePatientFile,
+  usePatientFileReadsCheckIns,
+} from '@/shared/hooks/usePatientFile/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 import {
@@ -85,20 +89,36 @@ import {
 // ── Reads ──
 
 /**
- * The patient's open visit — today's checked-in booking of their person — or null; idle without
- * a patient, and until the member's access has answered. The person comes from the file's read
- * (the entry the file itself shows), so the visit is asked for once the file has answered.
+ * The patient's open visit, or null; idle without a patient, and until the member's access has
+ * answered. The person comes from the file's read (the entry the file itself shows), so the visit
+ * is asked for once the file has answered.
+ *
+ * @remarks
+ * With `appointmentId` — the visit a card, Resume or an old `/visits/<id>` link names (bug 187,
+ * VC12) — it is that booking while it is checked in and the patient's, else null: never another
+ * visit of the day. Without it, today's first checked-in booking of the person, as before.
  */
-export function useOpenVisit(patientId: string) {
+export function useOpenVisit(patientId: string, appointmentId?: string) {
   const organizationId = useOrganizationId();
   const access = useAppAccess();
   const file = usePatientFile(patientId === '' ? undefined : patientId);
   const contactId = file.data?.patient.contactId ?? '';
   // A member who can't read the bookings (`appointment:read`) sees no open visit — asked nothing.
   const reads = access.can('appointments', 'view');
+  const named = appointmentId ?? '';
   return useAppQuery({
-    queryKey: [...visitQueryKeys.open(organizationId, contactId), reads],
-    queryFn: () => (reads ? fetchOpenVisit(contactId) : Promise.resolve(null)),
+    queryKey: [
+      ...(named
+        ? visitQueryKeys.one(organizationId, contactId, named)
+        : visitQueryKeys.open(organizationId, contactId)),
+      reads,
+    ],
+    queryFn: () => {
+      if (!reads) return Promise.resolve(null);
+      return named
+        ? fetchVisit({ appointmentId: named, contactId })
+        : fetchOpenVisit(contactId);
+    },
     enabled: contactId !== '' && organizationId !== null && access.isResolved,
   });
 }
@@ -249,11 +269,13 @@ export function useStartVisit({ openBooking }: StartVisitOptions = {}) {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationId();
   const slotLabel = useAppointmentSlotLabel();
+  // The file as this member reads it — its cached copy, when the file is open.
+  const checkIns = usePatientFileReadsCheckIns();
   const start = useAppMutation<StartVisitResult, StartVisitVars>({
     mutationFn: async ({ patientId, doctorId }, action) => {
       const { patient } = await readBeforeSaving(queryClient, {
-        queryKey: patientFileQueryKeys.detail(organizationId, patientId),
-        queryFn: () => fetchPatientFile(patientId),
+        queryKey: patientFileQueryKeys.detail(organizationId, patientId, checkIns),
+        queryFn: () => fetchPatientFile(patientId, { checkIns }),
         staleTime: 'static',
       });
       // Read at the click, not at render: a slow start still knows who is starting the visit.

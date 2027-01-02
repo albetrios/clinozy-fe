@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import type { Role } from '@/shared/api/app/app-schema.ts';
 import type * as AppointmentsApiModule from '@/shared/api/app/appointments-api.ts';
 import { fetchPersonAppointments } from '@/shared/api/app/appointments-api.ts';
 import type * as ImagesApiModule from '@/shared/api/app/patient-images-api.ts';
 import { listPatientPhotos } from '@/shared/api/app/patient-images-api.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useDevicePrefsStore } from '@/shared/store/useDevicePrefsStore/index.ts';
+import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 import { appointmentRow } from '@/tests/utils/appointment-doubles.ts';
 import { shownLocation } from '@/tests/utils/shown-location.ts';
 
@@ -259,6 +261,35 @@ describe('Patient file › Photos (KICKOFF §6.6)', () => {
       reason: 'duplicate',
       note: null,
     });
+    const [, { onUndo }] = notifyMock.undo.mock.calls[0] as [
+      string,
+      { onUndo: () => void },
+    ];
+    onUndo();
+    await waitFor(() => expect(tiles()).toHaveLength(1));
+  });
+
+  it.each<Role>(['doctor', 'therapist', 'counsellor'])(
+    'offers %s Upload and Edit but no Delete — the server asks Patients delete (VC8)',
+    async (role) => {
+      renderPhotos(photosUrl(), { role });
+      await waitFor(() => expect(tiles()).toHaveLength(1));
+      expect(screen.getByTestId('patient-section-primary')).toBeInTheDocument();
+      expect(screen.getByTestId('patient-photo-edit')).toBeInTheDocument();
+      expect(screen.queryByTestId('patient-photo-delete')).not.toBeInTheDocument();
+    },
+  );
+
+  it.each<Role>(['admin', 'owner'])('offers %s Delete on a tile', async (role) => {
+    renderPhotos(photosUrl(), { role });
+    await waitFor(() => expect(tiles()).toHaveLength(1));
+    expect(screen.getByTestId('patient-photo-delete')).toBeInTheDocument();
+  });
+
+  it('offers Delete to a doctor once the role is given Patients delete (Roles page)', async () => {
+    renderPhotos(photosUrl(), { codes: [...PRESET_CODES.doctor, 'patient:delete'] });
+    await waitFor(() => expect(tiles()).toHaveLength(1));
+    expect(screen.getByTestId('patient-photo-delete')).toBeInTheDocument();
   });
 
   it('opens the viewer from a tile and Photo details from its Edit, keeping the album', async () => {

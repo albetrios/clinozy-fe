@@ -15,6 +15,7 @@ import { EmptyStateArt } from '@/shared/components/EmptyState/index.ts';
 import { RetryError } from '@/shared/components/RetryError/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { usePersonAppointments } from '@/shared/hooks/useAppointments/index.ts';
 import {
   useDeleteFeedback,
@@ -33,19 +34,20 @@ import {
 } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
-import { useSectionFailure } from '../../../shared/hooks/useSectionFailure/index.ts';
-import { feedbackCountsText } from '../../../shared/patient-feedback.ts';
-import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
-import {
-  CLINICAL_NS,
-  FEEDBACK_KEYS,
-  OVERVIEW_TEST_IDS,
-} from '../../overview.constants.ts';
+import { useSectionFailure } from '../../hooks/useSectionFailure/index.ts';
+import { feedbackCountsText, reviewCountText } from '../../patient-feedback.ts';
+import { usePatientFileContext } from '../../patient-file-context.ts';
 import {
   canLogFeedback,
   type FeedbackAccess,
   feedbackItemAccess,
+  visibleFeedback,
 } from './feedback-access.ts';
+import {
+  FEEDBACK_KEYS,
+  FEEDBACK_NS,
+  FEEDBACK_TEST_ID,
+} from './feedback-card.constants.ts';
 import { useFeedbackCarousel } from './feedback-carousel.ts';
 import {
   FEEDBACK_TYPE_LOOK,
@@ -58,7 +60,7 @@ import {
 import { FeedbackItemCard } from './FeedbackItemCard.tsx';
 
 const K = FEEDBACK_KEYS;
-const ID = OVERVIEW_TEST_IDS.feedback;
+const ID = FEEDBACK_TEST_ID;
 
 /** No cards yet — one value, so the visits' lookup is not rebuilt on every render. */
 const NO_ITEMS: readonly FeedbackItem[] = [];
@@ -120,7 +122,7 @@ function RemoveConfirm({
   visitOf: (appointmentId: string | null) => FeedbackVisit | null;
   onClose: () => void;
 }) {
-  const { t } = useTranslation(CLINICAL_NS);
+  const { t } = useTranslation(FEEDBACK_NS);
   const remove = useDeleteFeedback();
   const restore = useRestoreFeedback();
   if (!item) return null;
@@ -160,7 +162,7 @@ function TypeChips({
   value: FeedbackType;
   onChange: (type: FeedbackType) => void;
 }) {
-  const { t } = useTranslation(CLINICAL_NS);
+  const { t } = useTranslation(FEEDBACK_NS);
   return (
     <fieldset
       aria-label={t(K.typesLabel)}
@@ -224,7 +226,7 @@ function FeedbackTrack({
   onRemove,
   onLogAction,
 }: FeedbackTrackProps) {
-  const { t } = useTranslation(CLINICAL_NS);
+  const { t } = useTranslation(FEEDBACK_NS);
   const { trackRef, canPrevious, canNext, previous, next } = useFeedbackCarousel();
   return (
     <div className="bg-canvas relative">
@@ -298,13 +300,17 @@ function FeedbackTrack({
 
 /**
  * The visits the patient's reviews follow, by booking id — one read of the person's bookings
- * (the Visits section's), only once a review names one.
+ * (the Visits section's, `GET /app/appointments`), only once a review names one and only for a
+ * member who reads the bookings (`appointment:read`): Marketing, who logs reviews (bug 165),
+ * does not, and its cards name no visit.
  */
 function useFeedbackVisits(items: readonly FeedbackItem[]) {
   const { file } = usePatientFileContext();
-  const linked = items.some(
-    (item) => item.kind === 'review' && item.review.appointmentId,
-  );
+  const access = useAppAccess();
+  const readsBookings = access.isResolved && access.canCode('appointment:read');
+  const linked =
+    readsBookings &&
+    items.some((item) => item.kind === 'review' && item.review.appointmentId);
   const bookings = usePersonAppointments(linked ? file?.patient.contactId : undefined);
   return useMemo(() => {
     const byId = new Map(
@@ -335,7 +341,7 @@ interface FeedbackBodyProps extends Omit<
  * types this patient has) over the carousel, six at a time.
  */
 function FeedbackBody({ id, all, failure, ...track }: FeedbackBodyProps) {
-  const { t } = useTranslation(CLINICAL_NS);
+  const { t } = useTranslation(FEEDBACK_NS);
   const [type, setType] = useState<FeedbackType>('all');
   const [limit, setLimit] = useState(FEEDBACK_PAGE_SIZE);
   if (failure) {
@@ -390,7 +396,27 @@ function countsOf(items: readonly FeedbackItem[]) {
 }
 
 /**
- * The Feedback card of Clinical notes (KICKOFF §6.6 Feedback; H:807–826):
+ * The header's counts: the cards read, once open; else the file's (refreshed by every write). A
+ * member who may not read check-ins sees the reviews counted alone (PF26, bug 165).
+ */
+function useHeaderCounts(
+  shown: readonly FeedbackItem[] | undefined,
+  access: Pick<FeedbackAccess, 'readsCheckIns'>,
+) {
+  const { t } = useTranslation(FEEDBACK_NS);
+  const { file } = usePatientFileContext();
+  const read = shown
+    ? countsOf(shown)
+    : { checkIns: file?.feedback.checkIns ?? 0, reviews: file?.feedback.reviews ?? 0 };
+  if (!access.readsCheckIns) {
+    return { total: read.reviews, countsText: reviewCountText(t, read.reviews) };
+  }
+  return { total: read.checkIns + read.reviews, countsText: feedbackCountsText(t, read) };
+}
+
+/**
+ * The Feedback card (KICKOFF §6.6 Feedback; H:807–826) — on Clinical notes, and on the Overview
+ * for a member who holds the review codes but may not open Clinical notes (bug 165, VC9):
  * collapsed by default — a 32px tile, "Feedback", "1 check-in · 1 review"
  * (the file's counts until the cards are read), the chevron and "Log feedback
  * ⌄". Open, it reads every check-in and review (`…/check-ins`, `…/reviews`):
@@ -398,11 +424,14 @@ function countsOf(items: readonly FeedbackItem[]) {
  * six at a time — or the dashed "No feedback yet" tile that opens the picker.
  */
 export function FeedbackCard({ patientId, access, onLog, onEdit }: FeedbackCardProps) {
-  const { t } = useTranslation(CLINICAL_NS);
-  const { file } = usePatientFileContext();
+  const { t } = useTranslation(FEEDBACK_NS);
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState<FeedbackItem | null>(null);
-  const feedback = usePatientFeedback(patientId, { enabled: open });
+  // A member who reads no medical detail never asks for the check-ins (PF26, bug 165).
+  const feedback = usePatientFeedback(patientId, {
+    enabled: open,
+    checkIns: access.readsCheckIns,
+  });
   const failure = useSectionFailure(feedback, {
     hasRows: (feedback.data?.length ?? 0) > 0,
     listId: `patient-feedback:${patientId}`,
@@ -410,13 +439,10 @@ export function FeedbackCard({ patientId, access, onLog, onEdit }: FeedbackCardP
   const logAction = useLogFeedbackAction();
   const bodyId = useId();
   const sectionRef = useRef<HTMLElement>(null);
-  const visitOf = useFeedbackVisits(feedback.data ?? NO_ITEMS);
-  // Open, the cards read count themselves; collapsed, the file's counts (refreshed by every write).
-  const counts =
-    open && feedback.data
-      ? countsOf(feedback.data)
-      : { checkIns: file?.feedback.checkIns ?? 0, reviews: file?.feedback.reviews ?? 0 };
-  const total = counts.checkIns + counts.reviews;
+  // A member who may not read check-ins sees the reviews only (PF26, bug 165).
+  const shown = feedback.data ? visibleFeedback(feedback.data, access) : undefined;
+  const visitOf = useFeedbackVisits(shown ?? NO_ITEMS);
+  const { total, countsText } = useHeaderCounts(open ? shown : undefined, access);
 
   const toggle = () => {
     setOpen(!open);
@@ -465,7 +491,7 @@ export function FeedbackCard({ patientId, access, onLog, onEdit }: FeedbackCardP
           <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
             <span className="text-field font-semibold">{t(K.title)}</span>
             <span className="text-muted-foreground truncate text-xs">
-              {total > 0 ? feedbackCountsText(t, counts) : t(K.emptyTitle)}
+              {total > 0 ? countsText : t(K.emptyTitle)}
             </span>
           </span>
           <ChevronDown
@@ -493,7 +519,7 @@ export function FeedbackCard({ patientId, access, onLog, onEdit }: FeedbackCardP
       {open ? (
         <FeedbackBody
           id={bodyId}
-          all={feedback.data}
+          all={shown}
           failure={failure}
           visitOf={visitOf}
           access={access}
