@@ -691,7 +691,9 @@
   "invoiceStatuses": {
     "paid": "결제 완료",
     "partial": "일부 결제",
-    "unpaid": "미결제"
+    "unpaid": "미결제",
+    "refunded": "환불 완료",
+    "partRefunded": "부분 환불"
   },
   "taskOutcomes": {
     "log_check_in": "경과 기록",
@@ -1429,7 +1431,8 @@
       "mode": "수단",
       "amount": "금액",
       "addMode": "다른 수단 추가",
-      "paidTotal": "결제 {{paid}} · 미수 {{due}}"
+      "paidTotal": "결제 {{paid}} · 미수 {{due}}",
+      "paidRefundedTotal": "결제 {{paid}} · 환불 {{refunded}} · 미수 {{due}}"
     },
     "totals": {
       "label": "합계",
@@ -1504,6 +1507,7 @@
       "dayClosed": "그날은 마감되었습니다 · 결제를 추가할 수 없습니다",
       "settled": "이 청구서는 정산되었습니다 · 결제 중 하나가 마감된 날에 있습니다",
       "belowPaid": "청구액은 이미 결제된 금액보다 낮을 수 없습니다",
+      "belowReceived": "이 청구서에는 환불된 금액이 있습니다 · 환불을 포함해 받은 {{amount}}보다 낮을 수 없습니다",
       "offeringInUse": "이 패키지의 세션이 이미 사용되었습니다 · 해당 줄을 유지하세요",
       "treatmentBilled": "이 청구서의 시술이 그 사이 청구되었습니다 · 제거하고 다시 저장하세요",
       "saleBillChanged": "그 사이 재고가 바뀌었습니다 · 새 청구 금액을 확인하고 다시 저장하세요",

@@ -102,7 +102,10 @@
       "roles": "pick one or more · access adds up",
       "branches": "where they work",
       "days": "Appointments only offer these days",
-      "name": "set on their own profile"
+      "name": "set on their own profile",
+      "emailInvited": "Wrong address? Delete this invitation and invite again",
+      "emailInvitedAsk": "Wrong address? Ask someone who can remove people to invite again",
+      "rolesBeyond": "{{roles}}: you can only give access you have yourself"
     },
     "placeholders": {
       "name": "Full name, e.g. Dr. Nisha Mavani",
@@ -148,16 +151,8 @@
   "deleteUser": {
     "title": "Delete this user?",
     "pending": "Removing {{name}}…",
-    "removed": "{{name}} removed"
-  },
-  "leave": {
-    "title": "Leave {{clinic}}?",
-    "description": "You’ll lose access to {{clinic}} — its rooms, records and team — and go back to your clinics. You can undo for a few seconds after confirming.",
-    "confirm": "Leave clinic",
-    "stay": "Stay",
-    "pending": "Leaving {{clinic}}…",
-    "done": "You left {{clinic}}",
-    "clinicFallback": "this clinic"
+    "removed": "{{name}} removed",
+    "beyond": "{{name}} has access you don’t have · ask an admin"
   },
   "roles": {
     "label": "Roles",

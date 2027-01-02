@@ -125,7 +125,15 @@ export function useInvoicePreview(
 ) {
   const organizationId = useOrganizationId();
   return useAppQuery<InvoicePreview>({
-    queryKey: invoiceQueryKeys.preview(organizationId, invoice?.id ?? null, input ?? {}),
+    // A change preview answers with the invoice's money as stored (D93): keyed on it too, so a
+    // refund, its undo or a payment written since asks it again (bug 197).
+    queryKey: invoiceQueryKeys.preview(
+      organizationId,
+      invoice?.id ?? null,
+      invoice
+        ? { input: input ?? {}, paid: invoice.paid, refunded: invoice.refunded }
+        : (input ?? {}),
+    ),
     queryFn: () => {
       if (input === null) throw new Error('invoices: a preview needs a bill');
       return invoice ? previewInvoiceChange({ invoice, input }) : previewInvoice(input);

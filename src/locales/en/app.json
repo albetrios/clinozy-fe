@@ -696,7 +696,9 @@
   "invoiceStatuses": {
     "paid": "Paid",
     "partial": "Partly paid",
-    "unpaid": "Due"
+    "unpaid": "Due",
+    "refunded": "Refunded",
+    "partRefunded": "Part refunded"
   },
   "taskOutcomes": {
     "log_check_in": "Log check-in",
@@ -1448,7 +1450,8 @@
       "mode": "Mode",
       "amount": "Amount",
       "addMode": "Add another mode",
-      "paidTotal": "Paid {{paid}} · due {{due}}"
+      "paidTotal": "Paid {{paid}} · due {{due}}",
+      "paidRefundedTotal": "Paid {{paid}} · refunded {{refunded}} · due {{due}}"
     },
     "totals": {
       "label": "Totals",
@@ -1526,6 +1529,7 @@
       "dayClosed": "That day is closed · no payment can be added to it",
       "settled": "This invoice is settled · a payment on it falls on a closed day",
       "belowPaid": "The bill can’t go below what is already paid",
+      "belowReceived": "Money was refunded on this bill · it can’t go below the {{amount}} that came in, refunds included",
       "offeringInUse": "A session of this package is already used · keep its line",
       "treatmentBilled": "A treatment on this invoice was billed meanwhile · remove it and save again",
       "saleBillChanged": "Stock changed meanwhile · check the new bill, then save again",

@@ -31,6 +31,8 @@ export const TODAY_KEYS = {
   } satisfies Record<GreetingPart | 'nobody', string>,
   /** "<n> in clinic · <n> waiting · <n> arriving · <Ddd D Mon>, <HH:MM>". */
   pulse: 'pulse',
+  /** "<Ddd D Mon>, <HH:MM>" — the pulse of a member who cannot read the floor (D163). */
+  pulseDay: 'pulseDay',
   newBooking: 'newBooking',
   walkIn: 'walkIn',
   /** Where the screen is still loading (read by screen readers while the bars show). */

@@ -9,6 +9,7 @@
     "nobody": "टीम"
   },
   "pulse": "{{inClinic}} क्लिनिक में · {{waiting}} प्रतीक्षा में · {{arriving}} आने वाले · {{day}}, {{time}}",
+  "pulseDay": "{{day}}, {{time}}",
   "newBooking": "नई बुकिंग",
   "walkIn": "सीधे आए",
   "loading": "आज का फ़्लोर लोड हो रहा है",

@@ -18,6 +18,23 @@ const itemNames = (order: PurchaseOrderRow) =>
   order.lines.map((line) => line.medicineName).join(', ');
 
 /**
+ * "3 items · 2 free" — what was ordered (the server's counts) until received; once received what
+ * came, from the server's per-line received counts: the lines that arrived, the free packs that
+ * came, and how many lines never came (bug 212).
+ */
+function itemCountsOf(order: PurchaseOrderRow) {
+  if (order.apiStage !== 'received') {
+    return { items: order.itemCount, free: order.freeCount, notArrived: 0 };
+  }
+  const arrived = order.lines.filter((line) => line.received !== false);
+  return {
+    items: arrived.length,
+    free: arrived.reduce((sum, line) => sum + (line.receivedFree ?? line.free), 0),
+    notArrived: order.lines.length - arrived.length,
+  };
+}
+
+/**
  * The Purchases columns (KICKOFF §6.7 Tables; `medical.md:61–68`): PO ·
  * Supplier · Items · Date · Total · Stage — tracks `130px minmax(200px,1.3fr)
  * minmax(180px,1.2fr) 90px 110px 150px`. On a phone the Supplier leads, the
@@ -35,11 +52,14 @@ export function usePurchaseOrderColumns(): ColumnDef<
   const keys = MEDICAL_KEYS.purchases;
   const noValue = t(MEDICAL_KEYS.table.noValue);
 
-  const itemsSub = (order: PurchaseOrderRow) =>
-    [
-      t(keys.items, { count: order.itemCount }),
-      ...(order.freeCount > 0 ? [t(keys.free, { count: order.freeCount })] : []),
+  const itemsSub = (order: PurchaseOrderRow) => {
+    const { items, free, notArrived } = itemCountsOf(order);
+    return [
+      t(keys.items, { count: items }),
+      ...(free > 0 ? [t(keys.free, { count: free })] : []),
+      ...(notArrived > 0 ? [t(keys.notArrived, { count: notArrived })] : []),
     ].join(' · ');
+  };
   const stageLabel = (order: PurchaseOrderRow) => t(keys.stages[order.stage]);
 
   return [
@@ -87,7 +107,12 @@ export function usePurchaseOrderColumns(): ColumnDef<
       cell: ({ row }) => (
         <TextCell text={itemNames(row.original)} sub={itemsSub(row.original)} />
       ),
-      meta: { track: 'minmax(180px,1.2fr)' },
+      meta: {
+        track: 'minmax(180px,1.2fr)',
+        // The export carries the counts too, so a line that never came is not read as bought.
+        exportValue: (original) =>
+          `${itemNames(rowOf(original))} — ${itemsSub(rowOf(original))}`,
+      },
     },
     {
       id: 'date',

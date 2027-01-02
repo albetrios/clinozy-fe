@@ -10,6 +10,7 @@ import {
   invoiceTotals,
   overallDiscountPercent,
   purchaseLineAmount,
+  purchaseLineArrived,
   purchaseOrderDue,
   purchaseOrderTotal,
 } from '@/shared/api/app/app-money.ts';
@@ -246,8 +247,29 @@ describe('a Medical purchase order’s bill and due (S:830)', () => {
 
   it('bills qty × rate — free units cost nothing', () => {
     expect(purchaseLineAmount({ qty: 10, rate: 21_200 })).toBe(212_000);
-    expect(purchaseOrderTotal(items)).toBe(423_600);
-    expect(purchaseOrderTotal([])).toBe(0);
+    expect(purchaseOrderTotal({ stage: 'received', items })).toBe(423_600);
+    expect(purchaseOrderTotal({ stage: 'received', items: [] })).toBe(0);
+  });
+
+  it('bills only what came once received — the server’s amount kept on a line that never came is not (bug 212)', () => {
+    // PO #6: Adaferin came 6 of 10 (the server's ₹600), Candid never came (it keeps its ordered
+    // ₹1,500), Cetaphil came in full — the server's total is ₹1,600.
+    const six = [
+      { qty: 6, rate: 10_000, amount: 60_000, received: true },
+      { qty: 10, rate: 15_000, amount: 150_000, received: false },
+      { qty: 5, rate: 20_000, amount: 100_000, received: true },
+    ];
+    const [, candid] = six;
+    expect(purchaseLineArrived(candid ?? six[0], 'paid')).toBe(false);
+    expect(purchaseOrderTotal({ stage: 'paid', items: six })).toBe(160_000);
+    expect(purchaseOrderTotal({ stage: 'received', items: six })).toBe(160_000);
+    expect(purchaseOrderDue({ stage: 'received', items: six, paid: 90_400 })).toBe(
+      69_600,
+    );
+    // An order not received yet bills what was ordered — no line has come, none is left out.
+    const ordered = six.map((line) => ({ ...line, received: false }));
+    expect(purchaseLineArrived(candid ?? six[0], 'ordered')).toBe(true);
+    expect(purchaseOrderTotal({ stage: 'ordered', items: ordered })).toBe(310_000);
   });
 
   it('owes only on a received order, never below zero', () => {

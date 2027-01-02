@@ -9,6 +9,7 @@
     "nobody": "皆"
   },
   "pulse": "院内 {{inClinic}} · 待合 {{waiting}} · 来院予定 {{arriving}} · {{day}} {{time}}",
+  "pulseDay": "{{day}} {{time}}",
   "newBooking": "新規予約",
   "walkIn": "飛び込み",
   "loading": "本日のフロアを読み込み中",

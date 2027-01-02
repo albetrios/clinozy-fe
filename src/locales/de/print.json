@@ -3,6 +3,7 @@
   "name": "Name:",
   "contact": "Bei Fragen erreichen Sie uns unter {{phone}}",
   "gstin": "GSTIN {{gstin}}",
+  "runningLine": "{{name}} · {{number}} · {{date}} (Fortsetzung)",
   "thanks": {
     "skin": "Vielen Dank, dass Sie sich für Ihre Hautpflege für {{clinic}} entschieden haben",
     "hair": "Vielen Dank, dass Sie sich für Ihre Haarpflege für {{clinic}} entschieden haben",
@@ -25,7 +26,9 @@
     "statuses": {
       "paid": "Bezahlt",
       "partial": "Teilweise bezahlt",
-      "unpaid": "Offen"
+      "unpaid": "Offen",
+      "refunded": "Erstattet",
+      "partRefunded": "Teilweise erstattet"
     },
     "items": "Positionen",
     "medicineItems": "Medikamente",
@@ -45,6 +48,12 @@
     "totalAmount": "Gesamtbetrag:",
     "billAmount": "Rechnungsbetrag:",
     "balanceDue": "Offener Betrag:",
+    "received": "Erhalten:",
+    "refundedAmount": "Erstattet:",
+    "creditNotes_one": "Gutschrift:",
+    "creditNotes_other": "Gutschriften:",
+    "storeCreditNotes_one": "Gutschrift (Guthaben):",
+    "storeCreditNotes_other": "Gutschriften (Guthaben):",
     "taxableAmount": "Steuerpflichtiger Betrag:",
     "gstTotal": "GST:"
   },
@@ -77,7 +86,6 @@
     "noAdvice": "Keine weiteren Empfehlungen",
     "followUp": "Nachsorge",
     "followUpDate": "Nachsorgetermin:",
-    "notScheduled": "Nicht geplant",
     "signature": "Unterschrift des Arztes",
     "signHere": "Unterschrift des Arztes hier",
     "meal": {
@@ -125,6 +133,7 @@
     "rate": "Preis",
     "paid": "Bezahlt:",
     "credited": "Lieferantengutschriften:",
-    "issuedBy": "Bestellung von {{clinic}}"
+    "issuedBy": "Bestellung von {{clinic}}",
+    "notArrived": "Nicht geliefert"
   }
 }

@@ -83,6 +83,27 @@ interface LinesForm {
   lines: PurchaseOrderLine[];
 }
 
+/**
+ * Whether a line of a received order never came: the server ticks it off (`is_received` false) and
+ * keeps its ordered amount, but leaves it out of the order's total (bug 212).
+ */
+const notArrived = (line: PurchaseOrderLine) => line.received === false;
+
+/**
+ * A short line's note, from the server's received counts: "Short · 6 of 10" when packs are
+ * missing, "free 0 of 2" when free packs are, both joined when both are (bug 212).
+ */
+function shortNote(line: PurchaseOrderLine, t: TFunction): string {
+  const received = line.receivedQty ?? 0;
+  const receivedFree = line.receivedFree ?? 0;
+  return [
+    ...(received < line.qty ? [t(K.short, { received, ordered: line.qty })] : []),
+    ...(receivedFree < line.free
+      ? [t(K.freeShort, { received: receivedFree, ordered: line.free })]
+      : []),
+  ].join(' · ');
+}
+
 /** Medicine · Qty · Free · Rate · Amount (H:5419) — the API's rupees, its amounts read. */
 function useColumns(): ItemsColumn<LinesForm, 'lines'>[] {
   const { t } = useTranslation(MEDICAL_DRAWERS_NS);
@@ -95,12 +116,21 @@ function useColumns(): ItemsColumn<LinesForm, 'lines'>[] {
       cell: ({ row, testId }) => (
         <div className="flex min-w-0 flex-col">
           <ItemsReadCell strong>{row.medicineName}</ItemsReadCell>
+          {notArrived(row) ? (
+            // The warning ink (`-foreground`), never the pale fill (bug 214).
+            <span
+              className="text-caption text-warning-foreground"
+              data-testid={`${testId}-not-arrived`}
+            >
+              {t(K.notArrived)}
+            </span>
+          ) : null}
           {row.short ? (
             <span
-              className="text-caption text-warning tabular-nums"
+              className="text-caption text-warning-foreground tabular-nums"
               data-testid={`${testId}-short`}
             >
-              {t(K.short, { received: row.receivedQty ?? 0, ordered: row.qty })}
+              {shortNote(row, t)}
             </span>
           ) : null}
         </div>
@@ -153,7 +183,12 @@ function useColumns(): ItemsColumn<LinesForm, 'lines'>[] {
       header: t(F.amount),
       track: '100px',
       align: 'end',
-      cell: ({ row }) => <ItemsReadCell strong>{formatRupees(row.amount)}</ItemsReadCell>,
+      // A line that never came is ₹0 — the server keeps its ordered amount but not on the bill.
+      cell: ({ row }) => (
+        <ItemsReadCell strong>
+          {formatRupees(notArrived(row) ? 0 : row.amount)}
+        </ItemsReadCell>
+      ),
     },
   ];
 }
@@ -220,7 +255,7 @@ function OrderLines({ order, testId }: { order: PurchaseOrderRow; testId: string
       />
       {order.shortCount > 0 ? (
         <p
-          className="text-caption text-warning text-end"
+          className="text-caption text-warning-foreground text-end"
           data-testid={`${testId}-short-count`}
         >
           {t(K.shortCount, { count: order.shortCount })}
@@ -265,7 +300,9 @@ function summaryOf(
 
 /**
  * The A4 sheet's props for an order as read (Q-M7): its lines as the sheet's items — the
- * API's rupees as the sheet's paise, batch and expiry as received — and the clinic's footer.
+ * API's rupees as the sheet's paise, what came (the server's received counts and amounts) once
+ * received, batch and expiry as received — its note, and the clinic's footer. A line that never
+ * came goes as not received, and the sheet prints it at ₹0 (bug 212).
  */
 function purchaseOrderPrintOf({
   order,
@@ -280,16 +317,18 @@ function purchaseOrderPrintOf({
       supplierBillNo: order.supplierBillNo,
       items: order.lines.map((line) => ({
         medicineId: line.medicineId,
-        qty: line.qty,
-        free: line.free,
+        qty: line.receivedQty ?? line.qty,
+        free: line.receivedFree ?? line.free,
         rate: paiseOfRupees(line.rate),
         amount: paiseOfRupees(line.amount),
         batchNo: line.batchNo,
         expiry: line.expiry,
-        received: line.received ?? false,
+        // No flag reads as came, as on the screen and in the total (bug 212).
+        received: line.received !== false,
       })),
       paid: paiseOfRupees(order.paid),
       credited: paiseOfRupees(order.credited),
+      note: order.note,
     },
     itemNames: order.lines.map((line) => line.medicineName),
     supplier: {

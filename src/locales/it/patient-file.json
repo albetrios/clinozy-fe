@@ -329,6 +329,7 @@
       "notes": "Note cliniche"
     },
     "date": "Data",
+    "followUpDate": "Data del controllo",
     "doctor": "Medico",
     "doctorPlaceholder": "Scegli il medico",
     "quick": {
@@ -448,6 +449,7 @@
       "visit": "Approva · stampa · invia in farmacia",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Aggiungi un farmaco",
+      "followUpBeforeDate": "Il controllo non può essere prima della data della ricetta",
       "lineRefused": "{{medicine}} · «{{field}}» non è stato accettato. Modificalo e salva di nuovo.",
       "saved": "Prescrizione salvata",
       "notSaved": "Ricetta di {{name}} non salvata",
@@ -497,6 +499,29 @@
       "added_one": "{{count}} farmaco aggiunto",
       "added_many": "{{count}} farmaci aggiunti",
       "added_other": "{{count}} farmaci aggiunti"
+    },
+    "padHold": {
+      "title_one": "{{count}} farmaco nel Pad non è ancora aggiunto",
+      "title_many": "{{count}} farmaci nel Pad non sono ancora aggiunti",
+      "title_other": "{{count}} farmaci nel Pad non sono ancora aggiunti",
+      "titleUnread": "Alcune righe del Pad non indicano alcun farmaco",
+      "description": "Aggiungili alla prescrizione prima di salvarla, oppure salvala senza.",
+      "descriptionUnread": "Non vengono aggiunte alla prescrizione. Salvarla senza?",
+      "unreadable_one": "{{count}} riga non indica alcun farmaco e non viene aggiunta:",
+      "unreadable_many": "{{count}} righe non indicano alcun farmaco e non vengono aggiunte:",
+      "unreadable_other": "{{count}} righe non indicano alcun farmaco e non vengono aggiunte:",
+      "unread_one": "1 riga in più, oltre le prime {{max}}, non viene letta né aggiunta.",
+      "unread_many": "{{count}} righe in più, oltre le prime {{max}}, non vengono lette né aggiunte.",
+      "unread_other": "{{count}} righe in più, oltre le prime {{max}}, non vengono lette né aggiunte.",
+      "fitsSome_one": "Ne entra solo {{count}}: una prescrizione contiene al massimo {{max}} farmaci. Aggiungilo ora — gli altri restano nel Pad e non si salva ancora nulla — oppure salva senza.",
+      "fitsSome_many": "Ne entrano solo {{count}}: una prescrizione contiene al massimo {{max}} farmaci. Aggiungili ora — gli altri restano nel Pad e non si salva ancora nulla — oppure salva senza.",
+      "fitsSome_other": "Ne entrano solo {{count}}: una prescrizione contiene al massimo {{max}} farmaci. Aggiungili ora — gli altri restano nel Pad e non si salva ancora nulla — oppure salva senza.",
+      "fitsNone": "Non ne entra nessuno: la prescrizione contiene già {{max}} farmaci, il massimo. Salva senza, oppure torna indietro e fai spazio.",
+      "add": "Aggiungi e salva",
+      "addSome_one": "Aggiungi {{count}} farmaco che entra",
+      "addSome_many": "Aggiungi i {{count}} che entrano",
+      "addSome_other": "Aggiungi i {{count}} che entrano",
+      "without": "Salva senza"
     },
     "sidekick": {
       "label": "Controllo Rx",
@@ -1063,7 +1088,14 @@
       "itemCount_many": "{{count}} voci",
       "itemCount_other": "{{count}} voci",
       "due": "{{amount}} da pagare",
-      "nothingDue": "Niente da pagare"
+      "nothingDue": "Niente da pagare",
+      "paidDue": "{{paid}} pagato · {{due}} da pagare",
+      "paidNothingDue": "{{paid}} pagato · niente da pagare",
+      "paidNone": "{{due}} da pagare",
+      "paidRefundedDue": "{{paid}} pagato · {{refunded}} rimborsato · {{due}} da pagare",
+      "paidRefundedNothingDue": "{{paid}} pagato · {{refunded}} rimborsato · niente da pagare",
+      "refundedDue": "{{refunded}} rimborsato · {{due}} da pagare",
+      "refundedNothingDue": "{{refunded}} rimborsato · niente da pagare"
     },
     "payments": {
       "records": "movimenti",

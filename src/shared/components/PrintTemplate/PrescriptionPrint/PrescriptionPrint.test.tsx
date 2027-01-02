@@ -8,6 +8,10 @@ import {
   clinicOrganization,
   resetAppFixtures,
 } from '@/shared/api/app/fixtures/world.fixtures.ts';
+import {
+  prescriptionWire,
+  toPrescriptionRecord,
+} from '@/shared/api/app/prescriptions-contracts.ts';
 import { PRINT_TEMPLATE_TEST_IDS } from '@/shared/components/PrintTemplate/print-template.constants.ts';
 import { useLocaleStore } from '@/shared/store/useLocaleStore/index.ts';
 
@@ -220,11 +224,31 @@ describe('PrescriptionPrint', () => {
     expect(screen.getByText('Avoid sun 48h')).not.toHaveClass('text-muted-foreground');
   });
 
-  it('says so when there is no advice, procedure or follow-up', () => {
-    render(<PrescriptionPrint {...propsFor(500)} />);
+  it('says so when there is no advice or procedure, and prints no follow-up line without a date (bug 190)', () => {
+    render(<PrescriptionPrint {...propsFor(500, { followUpDate: null })} />);
     expect(screen.getByText('No additional advice')).toHaveClass('text-muted-foreground');
     expect(screen.getByText('No procedures')).toHaveClass('text-muted-foreground');
-    expect(field('Follow-up Date:')).toHaveTextContent('Not scheduled');
+    expect(screen.queryByText('Follow-up Date:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Follow-up Details')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not scheduled')).not.toBeInTheDocument();
+    // No follow-up box at all: the signature's box stands alone in the sheet's last row, on its right.
+    const signatureBox = screen.getByText("Doctor's Signature").parentElement;
+    expect(signatureBox).toHaveClass('col-start-2');
+    expect(signatureBox?.parentElement?.children).toHaveLength(1);
+  });
+
+  it('prints an approved prescription’s saved follow-up date like the sheet’s other dates (bug 190)', () => {
+    render(
+      <PrescriptionPrint
+        {...propsFor(500, { status: 'approved', followUpDate: '2027-01-11' })}
+      />,
+    );
+    expect(field('Follow-up Date:')).toHaveTextContent('11/01/2027');
+    expect(field('Date:')).toHaveTextContent(/\d{2}\/\d{2}\/\d{4}/);
+    // The follow-up's own box sits beside the signature's.
+    const lastRow = screen.getByText("Doctor's Signature").parentElement?.parentElement;
+    expect(lastRow?.children).toHaveLength(2);
+    expect(lastRow?.firstElementChild).toHaveTextContent('Follow-up Details');
   });
 
   it('prints the follow-up date and leaves space for the signature (H:491–503)', () => {
@@ -283,5 +307,85 @@ describe('PrescriptionPrint', () => {
       .slice(1)
       .map((cells) => cells.at(-1));
     expect(remarks).toEqual(['10 days · With water', '1 day', 'Avoid sun']);
+  });
+});
+
+/** The running line every page after the first prints, as its page rules carry it. */
+const runningLineOf = (container: HTMLElement) =>
+  /@top-left \{ content: "([^"]*)"/.exec(
+    container.querySelector('style[data-slot="print-page-rules"]')?.textContent ?? '',
+  )?.[1];
+
+describe('PrescriptionPrint — a prescription saved before iteration 18 (160)', () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ formatLocale: 'en-IN' });
+  });
+
+  afterEach(() => {
+    useLocaleStore.setState({ formatLocale: 'en-US' });
+  });
+
+  /**
+   * An approved prescription as the server answers it for a row written before the follow-up
+   * and the days had fields: no follow-up date, lines typed in by hand (`medicine_id` null, or
+   * left out with every other field the old write skipped), the days still inside the remark.
+   */
+  const oldPrescription = toPrescriptionRecord(
+    prescriptionWire.parse({
+      id: 'rx_old0000000000000000000',
+      prescription_number: 41,
+      patient_id: 'pat_old0000000000000000000',
+      appointment_id: null,
+      doctor_membership_id: 'mem_gone000000000000000000',
+      prescription_date: '2025-03-14',
+      items: [
+        {
+          medicine_name: 'Tretinoin 0.025% cream 20 g',
+          medicine_id: null,
+          dose_night: 1,
+          remarks: '7 days, Apply a thin layer',
+        },
+        { medicine_name: 'Sunscreen SPF 50', quantity: 2 },
+      ],
+      advice: null,
+      lab_report: null,
+      procedure_today: null,
+      follow_up_date: null,
+      status: 'approved',
+      approved_at: '2025-03-14T06:30:00.000Z',
+      approved_by_membership_id: null,
+      created_at: '2025-03-14T06:20:00.000Z',
+      updated_at: '2025-03-14T06:30:00.000Z',
+    }),
+  );
+
+  /** A patient with a first name only and no date of birth; their doctor has left the team. */
+  const props: PrescriptionPrintProps = {
+    prescription: oldPrescription,
+    patient: { firstName: 'Asha', lastName: null, seq: 88, dateOfBirth: null },
+    doctor: null,
+    organization: { name: 'Cresence Skin', specialties: ['skin'] },
+    branch: { phone: '+917490020099', gstNumber: null },
+  };
+
+  it('prints it whole: the running line names the patient, never "undefined" or "null"', () => {
+    const { container } = render(<PrescriptionPrint {...props} />);
+    expect(screen.getByTestId(PRINT_TEMPLATE_TEST_IDS.prescription)).toBeInTheDocument();
+    expect(runningLineOf(container)).toBe('Asha · #41 · 14/03/2025 (continued)');
+    expect(container.textContent).not.toMatch(/undefined|null|NaN/);
+    expect(field('Name:')).toHaveTextContent('Asha');
+  });
+
+  it('prints its hand-typed lines and no follow-up box for a follow-up it never had', () => {
+    const { container } = render(<PrescriptionPrint {...props} />);
+    const rows = tableRows().slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.[0]).toBe('Tretinoin 0.025% cream 20 g');
+    expect(rows[0]?.at(-1)).toBe('7 days · Apply a thin layer');
+    expect(rows[1]?.[0]).toBe('Sunscreen SPF 50');
+    expect(screen.queryByText('Follow-up Details')).toBeNull();
+    expect(screen.queryByText('Follow-up Date:')).toBeNull();
+    expect(screen.getByText('No lab reports')).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/undefined|null|NaN/);
   });
 });

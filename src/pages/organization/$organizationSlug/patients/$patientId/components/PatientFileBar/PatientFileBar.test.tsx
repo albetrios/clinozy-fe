@@ -61,6 +61,20 @@ describe('PatientFileBar', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  // Bug 138: from `md` the bar is one row and the tabs' box grew from a 0 basis, so a long
+  // name and the visit pill left it 0px wide. It keeps a floor (folder + ~180px of tabs)
+  // and the name — truncating — gives way instead.
+  it('keeps the tabs a smallest width from md so a long name truncates first', async () => {
+    renderBar({ onResumeVisit: vi.fn() });
+
+    const tablist = await screen.findByRole('tablist', { name: 'Patient sections' });
+    const tabsBox = tablist.closest('.col-span-3');
+    expect(tabsBox).toHaveClass('md:min-w-56', 'md:flex-1', 'min-w-0');
+    for (const heading of screen.getAllByRole('heading', { level: 1 })) {
+      expect(heading).toHaveClass('truncate');
+    }
+  });
+
   it('keeps the number masked whatever the patient’s number is', async () => {
     renderBar({
       file: patientFile({

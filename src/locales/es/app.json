@@ -701,7 +701,9 @@
   "invoiceStatuses": {
     "paid": "Pagada",
     "partial": "Pagada en parte",
-    "unpaid": "Pendiente"
+    "unpaid": "Pendiente",
+    "refunded": "Reembolsada",
+    "partRefunded": "Reembolsada en parte"
   },
   "taskOutcomes": {
     "log_check_in": "Registrar seguimiento",
@@ -1467,7 +1469,8 @@
       "mode": "Forma",
       "amount": "Importe",
       "addMode": "Añadir otra forma",
-      "paidTotal": "Pagado {{paid}} · pendiente {{due}}"
+      "paidTotal": "Pagado {{paid}} · pendiente {{due}}",
+      "paidRefundedTotal": "Pagado {{paid}} · reembolsado {{refunded}} · pendiente {{due}}"
     },
     "totals": {
       "label": "Totales",
@@ -1548,6 +1551,7 @@
       "dayClosed": "Ese día está cerrado · no se pueden añadir pagos",
       "settled": "Esta factura está liquidada · uno de sus pagos cae en un día cerrado",
       "belowPaid": "La factura no puede quedar por debajo de lo ya pagado",
+      "belowReceived": "Se reembolsó dinero de esta factura · no puede quedar por debajo de los {{amount}} recibidos, reembolsos incluidos",
       "offeringInUse": "Ya se usó una sesión de este paquete · conserva su línea",
       "treatmentBilled": "Un tratamiento de esta factura se facturó mientras tanto · quítalo y guarda de nuevo",
       "saleBillChanged": "El stock cambió mientras tanto · revisa la nueva cuenta y guarda de nuevo",

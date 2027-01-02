@@ -5,7 +5,10 @@ import { axe } from 'vitest-axe';
 
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
 import type { Role } from '@/shared/api/app/app-schema.ts';
-import { moveAppointment } from '@/shared/api/app/appointments-api.ts';
+import {
+  fetchPersonAppointments,
+  moveAppointment,
+} from '@/shared/api/app/appointments-api.ts';
 import type { ClinicalNote } from '@/shared/api/app/clinical-notes-contracts.ts';
 import { listInvoices } from '@/shared/api/app/invoices-api.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
@@ -35,6 +38,8 @@ import {
 import type { VisitRecord } from '@/shared/api/app/visits-contracts.ts';
 import type { PatientFileSectionSlug } from '@/shared/app/patient-file-sections.ts';
 import { PATIENT_FILE_SECTIONS } from '@/shared/app/patient-file-sections.ts';
+import { RX_FOLLOW_UP_WAIT_MS } from '@/shared/hooks/usePrescriptions/index.ts';
+import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 import {
   APPOINTMENT_NOW,
   APPOINTMENT_TODAY,
@@ -89,6 +94,13 @@ const world = vi.hoisted(() => ({
   /** The file as the server holds it now, and the medical store's medicines. */
   file: null as PatientFile | null,
   medicines: [] as Awaited<ReturnType<typeof listRxMedicines>>,
+  /**
+   * The person's bookings the server holds (bug 190) — `bookingsHeld` holds the read back (a slow
+   * one), `bookingsFail` loses it.
+   */
+  bookings: [] as ReturnType<typeof appointmentRow>[],
+  bookingsHeld: null as Promise<void> | null,
+  bookingsFail: false,
 }));
 vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -220,7 +232,11 @@ vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => {
   const { appointmentRow: row } = await import('@/tests/utils/appointment-doubles.ts');
   return {
     ...(await importOriginal<object>()),
-    fetchPersonAppointments: vi.fn(async () => []),
+    fetchPersonAppointments: vi.fn(async () => {
+      if (world.bookingsHeld) await world.bookingsHeld;
+      if (world.bookingsFail) throw new TypeError('Failed to fetch');
+      return world.bookings;
+    }),
     moveAppointment: vi.fn(async () => {
       world.visit = null;
       return row({ status: 'completed' });
@@ -403,6 +419,9 @@ beforeEach(() => {
     failNotes: false,
     file: null,
     medicines: [],
+    bookings: [],
+    bookingsHeld: null,
+    bookingsFail: false,
   });
 });
 afterEach(() => {
@@ -410,6 +429,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.mocked(moveFloorStage).mockClear();
   vi.mocked(moveAppointment).mockClear();
+  vi.mocked(fetchPersonAppointments).mockClear();
   vi.mocked(createPrescription).mockClear();
   vi.mocked(approvePrescription).mockClear();
   vi.mocked(createTreatment).mockClear();
@@ -758,6 +778,124 @@ describe('VisitFlow (KICKOFF §6.6 Visit flow; H:758–768) on clinozy-be', () =
     );
     await waitFor(() => expect(step('rx')).toHaveTextContent('Minoxidil 5%'));
     expect(step('rx')).toHaveAttribute('data-state', 'done');
+  });
+
+  describe('the one-tap kit Rx’s follow-up date (bug 190, review V)', () => {
+    const NEXT_VISIT = '2026-10-14';
+    const booked = (date: string) =>
+      appointmentRow({ date, status: 'scheduled', contactId: TEST_CONTACT_ID });
+    /** The file's follow-up, 20 Oct at the clinic. */
+    const followingUp = patientFile({
+      patient: patientRecord({ followUpAt: '2026-10-20T04:30:00.000Z' }),
+    });
+    /** The follow-up the kit's one tap saved, the file as the server holds it at the tap. */
+    async function prescribedWith(
+      now: PatientFile,
+      {
+        opened = now,
+        codes,
+      }: { opened?: PatientFile; codes?: readonly OrganizationPermission[] } = {},
+    ) {
+      world.file = now;
+      const { user } = await openFlow({ role: 'doctor', codes, file: opened });
+      const kit = await screen.findByTestId('visit-flow-kit');
+      const readsBefore = vi.mocked(fetchPatientFile).mock.calls.length;
+      await user.click(kit);
+      await waitFor(() => expect(createPrescription).toHaveBeenCalledTimes(1));
+      // The file's reads from the tap to the save
+      const [saved = 0] = vi.mocked(createPrescription).mock.invocationCallOrder;
+      const reads = vi
+        .mocked(fetchPatientFile)
+        .mock.invocationCallOrder.slice(readsBefore)
+        .filter((order) => order < saved).length;
+      return {
+        followUp: vi.mocked(createPrescription).mock.calls[0]?.[0].fields.followUpDate,
+        reads,
+      };
+    }
+
+    it('takes the first visit booked after today, the bookings asked of the server at the tap', async () => {
+      world.bookings = [booked('2026-10-30'), booked(NEXT_VISIT)];
+      expect((await prescribedWith(followingUp)).followUp).toBe(NEXT_VISIT);
+      expect(fetchPersonAppointments).toHaveBeenCalledWith(TEST_CONTACT_ID);
+    });
+
+    it('skips the visit booked for today — the one the Rx is written at — to the next', async () => {
+      world.bookings = [booked(APPOINTMENT_TODAY), booked(NEXT_VISIT)];
+      expect((await prescribedWith(patientFile())).followUp).toBe(NEXT_VISIT);
+    });
+
+    it('else the file’s follow-up date', async () => {
+      expect((await prescribedWith(followingUp)).followUp).toBe('2026-10-20');
+    });
+
+    it('else none', async () => {
+      expect((await prescribedWith(patientFile())).followUp).toBeNull();
+    });
+
+    it('without appointment:read, the file’s date only — the bookings are never asked', async () => {
+      world.bookings = [booked(NEXT_VISIT)];
+      const codes = PRESET_CODES.doctor.filter((code) => code !== 'appointment:read');
+      expect((await prescribedWith(followingUp, { codes })).followUp).toBe('2026-10-20');
+      expect(fetchPersonAppointments).not.toHaveBeenCalled();
+    });
+
+    it('a failed bookings read falls back to the file’s date — the kit still saves', async () => {
+      world.bookingsFail = true;
+      expect((await prescribedWith(followingUp)).followUp).toBe('2026-10-20');
+    });
+
+    it('reads the file the allergy check has just read — no file read of its own', async () => {
+      // A follow-up set since the file on screen was read
+      const { followUp, reads } = await prescribedWith(followingUp, {
+        opened: patientFile(),
+      });
+      expect(followUp).toBe('2026-10-20');
+      // One read from the tap to the save: the allergy check's
+      expect(reads).toBe(1);
+    });
+
+    it('saves after four seconds with the file’s date when the bookings read never answers (m4)', async () => {
+      world.bookingsHeld = new Promise<void>(() => {});
+      world.bookings = [booked(NEXT_VISIT)];
+      world.file = followingUp;
+      const { user } = await openFlow({ role: 'doctor', file: followingUp });
+      const kit = await screen.findByTestId('visit-flow-kit');
+      const now = Date.now();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(now);
+      await user.click(kit);
+      await waitFor(() => expect(fetchPersonAppointments).toHaveBeenCalled());
+      await act(() => vi.advanceTimersByTimeAsync(RX_FOLLOW_UP_WAIT_MS - 500));
+      expect(createPrescription).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await waitFor(() => expect(createPrescription).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(createPrescription).mock.calls[0]?.[0].fields.followUpDate).toBe(
+        '2026-10-20',
+      );
+    });
+
+    it('saves once when tapped twice while the bookings read is slow', async () => {
+      let answer = () => undefined as void;
+      world.bookingsHeld = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      world.bookings = [booked(NEXT_VISIT)];
+      const { user } = await openFlow({ role: 'doctor' });
+      const kit = await screen.findByTestId('visit-flow-kit');
+      await user.click(kit);
+      await user.click(kit);
+      await waitFor(() => expect(fetchPersonAppointments).toHaveBeenCalled());
+      expect(createPrescription).not.toHaveBeenCalled();
+      act(() => answer());
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledWith('Hair fall kit prescribed'),
+      );
+      expect(createPrescription).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(createPrescription).mock.calls[0]?.[0].fields.followUpDate).toBe(
+        NEXT_VISIT,
+      );
+    });
   });
 
   it('gives one tube of a kit whose older line counted it like tablets (bug 43)', async () => {

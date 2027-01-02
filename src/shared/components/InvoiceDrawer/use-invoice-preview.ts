@@ -11,6 +11,7 @@ import { isClientRefusal } from '@/shared/errors/HttpError.ts';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue/index.ts';
 import { useInvoicePreview } from '@/shared/hooks/useInvoices/index.ts';
 
+import { useInvoiceConflict } from './invoice-conflicts.ts';
 import type { InvoiceFiguresStatus } from './invoice-figures.ts';
 import { type InvoiceFormValues, invoiceInputOf, sentLines } from './invoice-form.ts';
 
@@ -39,7 +40,10 @@ export interface DrawerPreview {
   lineOf: (row: number) => { line: InvoicePreviewLine; current: boolean } | null;
   /** The form rows the server refused: each under its lowest price. */
   refusedRows: readonly number[];
-  /** Why the preview failed, in the server's words — a refusal other than a line's floor. */
+  /**
+   * Why the preview failed — a refusal other than a line's floor — in the words the save's toast
+   * uses for it (`useInvoiceConflict`), else the server's.
+   */
   failure: string | null;
   /** Ask again — only when asking again can help (not a 4xx). */
   retry: (() => void) | null;
@@ -129,6 +133,7 @@ export function useDrawerPreview({
   const debounced = useDebouncedValue(text, PREVIEW_DEBOUNCE_MS);
   const asked = useMemo(() => inputOfText(debounced), [debounced]);
   const query = useInvoicePreview(text === null ? null : asked, invoice);
+  const conflictOf = useInvoiceConflict(invoice);
   const rows = sentLines(values.items);
   const refusedRows = belowLowestPriceLines(query.error).flatMap((index) => {
     const row = rows[index]?.row;
@@ -157,7 +162,10 @@ export function useDrawerPreview({
       return { line, current: status === 'ready' && linePrices(line, sent.line) };
     },
     refusedRows,
-    failure: failed ? mapApiError(query.error) : null,
+    // A refusal the save words itself reads the same here (bug 197), else the server's words.
+    failure: failed
+      ? (conflictOf(query.error)?.message ?? mapApiError(query.error))
+      : null,
     retry: retryable ? () => void query.refetch() : null,
   };
 }

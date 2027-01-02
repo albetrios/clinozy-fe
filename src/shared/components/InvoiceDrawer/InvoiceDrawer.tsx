@@ -306,6 +306,7 @@ function invoiceSteps(input: StepsInput): DrawerStep[] {
           values={values}
           figures={money.figures}
           mode={input.paymentMode}
+          paidSummary={view.paidSummary}
           idPrefix={input.idPrefix}
           readOnly={access.readOnly}
         />
@@ -461,6 +462,7 @@ function useSessionParts(
     values,
     figures: money.figures,
     seq: invoice?.seq ?? null,
+    invoice,
     sale: Boolean(props.sale),
     sessionLines: money.sessionLines,
     staff: useStaffPills(),

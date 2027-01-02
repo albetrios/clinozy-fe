@@ -727,6 +727,15 @@ describe('DataTable — rows', () => {
     expect(screen.getByTestId('patients-table-row')).toHaveClass('border-s-transparent');
   });
 
+  it('draws the buttons’ 3px focus ring, inset, on a keyboard-focused row (bug 122)', () => {
+    render(<Room data={[patient(1)]} onRowClick={vi.fn()} />);
+    const row = screen.getByTestId('patients-table-row');
+    expect(row).toHaveClass(
+      'focus-visible:inset-ring-[3px]',
+      'focus-visible:inset-ring-ring/50',
+    );
+  });
+
   it('keeps the actions sticky at the inline end, destructive last after a separator', () => {
     render(<Room data={[patient(1)]} rowActions={() => patientActions()} />);
     const edit = screen.getByTestId('patients-row-action-edit');

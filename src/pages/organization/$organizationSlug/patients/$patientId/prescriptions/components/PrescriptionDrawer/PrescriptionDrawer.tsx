@@ -1,7 +1,7 @@
 import './prescription-drawer.css';
 
 import type { TFunction } from 'i18next';
-import { type Ref, useState } from 'react';
+import { type Ref, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -30,8 +30,15 @@ import {
 import { useEditingRecord } from '@/shared/hooks/useEditingRecord/index.ts';
 import { useFormValues } from '@/shared/hooks/useFormValues/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
+import {
+  askRemovedRxMedicines,
+  useFindRemovedRxMedicines,
+  usePrescriptionAccess,
+  useRxStoreIsWhole,
+} from '@/shared/hooks/usePrescriptions/index.ts';
 
 import { useStaffMember } from '../../../shared/components/PatientStaffPicker/index.ts';
+import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
 import {
   RX_KEYS,
   RX_KIT_TONES,
@@ -47,9 +54,12 @@ import {
   namedRxLines,
   RX_NOTES,
   rxFieldsOf,
+  type RxFormLine,
   rxFormOf,
   type RxFormValues,
   rxRepeatedLineOf,
+  rxStoreIdsOf,
+  withRemovedMedicinesOutside,
 } from './rx-form.ts';
 import {
   RxMedicinesField,
@@ -57,9 +67,15 @@ import {
   type RxPadState,
 } from './rx-medicines-field.tsx';
 import { RxNotesFields, RxPrescriptionFields } from './rx-steps.tsx';
+import {
+  type RxPadSaveHold,
+  RxPadTextContext,
+  useRxPadSaveHold,
+} from './RxPadHold/index.ts';
 import { type RxAllergyGuard, useRxAllergyGuard } from './use-rx-allergy-guard.tsx';
 import { type RxComposer, useRxComposer } from './use-rx-composer.tsx';
 import { rxSaveLabelKey, rxVisitMode, useRxDone } from './use-rx-done.tsx';
+import { useRxFollowUpPrefill } from './use-rx-follow-up.ts';
 import { useRxSave } from './use-rx-save.ts';
 import { useRxStartNotices } from './use-rx-start-notices.ts';
 
@@ -101,11 +117,13 @@ function useRxSteps({
 }): DrawerStep[] {
   const { t } = useTranslation(RX_NS);
   const { formatDate } = useLocaleFormat();
-  const date = formatDate(
-    localDateOf(values.date),
-    { day: 'numeric', month: 'short', year: 'numeric' },
-    { civilDay: true },
-  );
+  const dayOf = (day: string) =>
+    formatDate(
+      localDateOf(day),
+      { day: 'numeric', month: 'short', year: 'numeric' },
+      { civilDay: true },
+    );
+  const date = dayOf(values.date);
   return [
     {
       id: 'prescription',
@@ -117,6 +135,11 @@ function useRxSteps({
           label: t(K.doctor),
           value: doctorName || undefined,
           tone: doctorTone,
+        },
+        {
+          kind: 'value',
+          label: t(K.followUpDate),
+          value: values.followUpDate ? dayOf(values.followUpDate) : undefined,
         },
       ],
       content: (
@@ -307,6 +330,86 @@ function rxDrawerMode(
   };
 }
 
+/**
+ * A line whose store medicine the store has removed turns outside (bug 97) — however it came:
+ * Repeat last Rx, a kit, Continue, Add from earlier, a draft opened, the store read again with the
+ * drawer open. Its name, dose and remarks stay. A medicine the store's read lacks is only
+ * suspected: the read may be older than the line (a medicine added since), so the server is asked
+ * about that one medicine ({@link askRemovedRxMedicines}), and only its "not found" turns outside
+ * the lines that hold it when it answers — never a line linked afterwards: a medicine the store
+ * restores while the drawer is open links again from the store, the Pad or "switch to store". A
+ * medicine answered live is not asked again until a whole store read has listed it; one answered
+ * gone is asked again when a later line names it (a copy made after the answer), so a restore in
+ * between is seen. Nothing is suspected while the store is being read, could not be read, may not
+ * be read by the member or was read only in part; nothing changes on a prescription the drawer
+ * only shows (an approved one stays as it was). A line the drawer opened with changes with its
+ * starting value, so the form is not marked changed by it: closing a draft as it opened asks
+ * nothing, and an edit undone leaves it unchanged.
+ */
+function useRemovedMedicinesOutside({
+  form,
+  items,
+  catalog,
+  isStoreUnread,
+  writable,
+}: {
+  form: UseFormReturn<RxFormValues>;
+  items: readonly RxFormLine[];
+  catalog: RxCatalog | undefined;
+  isStoreUnread: boolean | undefined;
+  writable: boolean;
+}) {
+  const { readsMedicines } = usePrescriptionAccess();
+  const isWhole = useRxStoreIsWhole();
+  const findRemoved = useFindRemovedRxMedicines();
+  const storeIds = useMemo(
+    () =>
+      rxStoreIdsOf(catalog?.medicines, {
+        isRead: readsMedicines && !isStoreUnread,
+        isWhole,
+      }),
+    [catalog, readsMedicines, isStoreUnread, isWhole],
+  );
+  // The medicines asked about and not answered gone: each once, until the store lists it again.
+  const asked = useRef(new Set<string>());
+  // The store and the right to write as they are when an answer comes.
+  const current = useRef({ storeIds, writable });
+  useLayoutEffect(() => {
+    current.current = { storeIds, writable };
+    if (storeIds)
+      for (const id of asked.current) if (storeIds.has(id)) asked.current.delete(id);
+  }, [storeIds, writable]);
+  useEffect(() => {
+    if (!writable) return;
+    const question = askRemovedRxMedicines({
+      lines: items,
+      storeIds,
+      skip: asked.current,
+      findRemoved,
+    });
+    if (question.asked.length === 0) return;
+    for (const id of question.asked) asked.current.add(id);
+    void question.removed.then((answered) => {
+      // Restored meanwhile: the store's read lists it again, so it stays linked.
+      const now = current.current;
+      const gone = new Set([...answered].filter((id) => !now.storeIds?.has(id)));
+      if (gone.size === 0 || !now.writable) return;
+      const lines = form.getValues('items');
+      const next = withRemovedMedicinesOutside(lines, gone);
+      // A line that names it later is a new copy: it is asked about again.
+      for (const id of gone) asked.current.delete(id);
+      if (next === lines) return;
+      if (form.getFieldState('items').isDirty) {
+        // Lines written since the drawer opened: compared with the start, as any change is.
+        form.setValue('items', [...next], { shouldDirty: true });
+      } else {
+        // The lines as the drawer opened them: the start moves with them, nothing is changed.
+        form.resetField('items', { defaultValue: [...next] });
+      }
+    });
+  }, [form, items, storeIds, writable, findRemoved]);
+}
+
 /** The header's badges and the footer's summary: the medicines, the status, the doctor. */
 function useRxHeader(values: RxFormValues, status: PrescriptionStatus) {
   const { t } = useTranslation(RX_NS);
@@ -339,10 +442,16 @@ function useRxDrawerSave({
   visit,
   approves,
   holdBack,
+  padHold,
+  awaitFollowUp,
   onStep,
   onClose,
 }: {
   form: UseFormReturn<RxFormValues>;
+  /** The Rx Pad's question, asked after the allergy check (bug 158). */
+  padHold: RxPadSaveHold;
+  /** A new one's follow-up read, which the write waits for (bug 190). */
+  awaitFollowUp: () => Promise<void>;
   record: PrescriptionRecord | null;
   reload: () => Promise<void>;
   patientId: string;
@@ -362,6 +471,9 @@ function useRxDrawerSave({
     appointmentId,
     approves,
     holdBack,
+    ask: padHold.ask,
+    offersLines: padHold.asks,
+    awaitFollowUp,
     onStep,
     onStale: record ? () => void reload() : undefined,
     onDone: useRxDone({
@@ -423,6 +535,7 @@ export function PrescriptionDrawer({
     }),
   });
   useRxStartNotices({ prescription, medicines, kitItems, isKitMissing });
+  const { file } = usePatientFileContext();
   const { record, reload } = useEditingRecord({
     record: prescription,
     form,
@@ -434,6 +547,13 @@ export function PrescriptionDrawer({
   const [step, setStep] = useState<string>(() => firstRxStep(form.getValues('doctorId')));
   const [deleting, setDeleting] = useState(false);
   const mode = rxDrawerMode(record, access);
+  // A new one's follow-up (bug 190); its save waits for the bookings' read (m3).
+  const { awaitFollowUp } = useRxFollowUpPrefill({
+    form,
+    file,
+    prescription: record,
+    writable: mode.writable,
+  });
   const header = useRxHeader(values, mode.status);
   const guard = useRxAllergyGuard({
     form,
@@ -445,6 +565,7 @@ export function PrescriptionDrawer({
     editsAllergies: access.editsPatient,
     openMedicines: () => setStep('medicines'),
   });
+  const padHold = useRxPadSaveHold({ form, catalog });
   const { saveState, save, saveLabel, print } = useRxDrawerSave({
     form,
     record,
@@ -453,11 +574,21 @@ export function PrescriptionDrawer({
     visit,
     approves: access.approves,
     holdBack: guard.holdBack,
+    padHold,
+    awaitFollowUp,
     onStep: setStep,
     onClose,
   });
+  useRemovedMedicinesOutside({
+    form,
+    items: values.items,
+    catalog,
+    isStoreUnread,
+    writable: mode.writable,
+  });
   const composer = useRxComposer({
     form,
+    padHold,
     items: values.items,
     record,
     history,
@@ -486,7 +617,7 @@ export function PrescriptionDrawer({
   });
 
   return (
-    <>
+    <RxPadTextContext.Provider value={padHold.padText}>
       <RecordDrawer
         open
         onClose={onClose}
@@ -528,7 +659,7 @@ export function PrescriptionDrawer({
         saveAndAddLabel={mode.sellable ? t(K.save.sell) : undefined}
         onSaveAndAdd={mode.sellable ? () => void save(true) : undefined}
         onDelete={mode.deletable ? () => setDeleting(true) : undefined}
-        dirty={isDirty || composer.hasUnsavedAllergy}
+        dirty={isDirty || composer.hasUnsavedText}
         testId={RX_TEST_IDS.drawer}
       >
         {mode.draft ? null : (
@@ -549,6 +680,7 @@ export function PrescriptionDrawer({
           onDeleted={onClose}
         />
       ) : null}
-    </>
+      {composer.padHold}
+    </RxPadTextContext.Provider>
   );
 }

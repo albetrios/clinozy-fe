@@ -232,6 +232,12 @@ export const contactHistoryEntrySchema = z.discriminatedUnion('kind', [
     type: invoiceTypeSchema,
     bill: paiseSchema,
     due: paiseSchema,
+    /**
+     * What the bill's refunds gave back (bug 197) — the server keeps a refunded bill paid with
+     * nothing due (paid + refunded = bill, clinozy-be D93). REPLACE_WITH_API: the history feed does
+     * not send it yet — absent reads as nothing refunded (`refunded ?? 0`).
+     */
+    refunded: paiseSchema.optional(),
   }),
   z.object({
     ...historyBase,

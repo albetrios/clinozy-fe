@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { FieldPath, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -13,6 +14,7 @@ import { RX_KEYS, RX_NS } from '../../prescriptions.constants.ts';
 import {
   namedRxLines,
   rxFieldsOf,
+  rxFollowUpTooEarly,
   type RxFormLine,
   type RxFormValues,
 } from './rx-form.ts';
@@ -24,6 +26,7 @@ export type RxStepId = 'prescription' | 'medicines' | 'notes';
 const FIELD_STEPS: readonly [FieldPath<RxFormValues>, RxStepId][] = [
   ['date', 'prescription'],
   ['doctorId', 'prescription'],
+  ['followUpDate', 'prescription'],
   ['items', 'medicines'],
   ['advice', 'notes'],
   ['labReport', 'notes'],
@@ -80,8 +83,9 @@ const LINE_FIELD_OF_SERVER: Readonly<Record<string, (typeof ROW_FIELDS)[number]>
 
 /**
  * Where the server's field names land on the form: the doctor and the day under the form's
- * names, and each sent line (`items.<n>.…`, the named rows only — blank rows are not sent) on
- * the row it came from.
+ * names (the follow-up's `follow_up_date` is the form's `followUpDate` as it comes), and each
+ * sent line (`items.<n>.…`, the named rows only — blank rows are not sent) on the row it came
+ * from.
  */
 function rxServerFields(items: readonly RxFormLine[]) {
   const rows = items.flatMap((item, index) =>
@@ -109,6 +113,30 @@ function rxServerFields(items: readonly RxFormLine[]) {
   return { fields, order };
 }
 
+/**
+ * The server's field names as the form's, looked up when a refusal lands, from the lines the last
+ * write sent: the server's `items.<n>` counts those, not the rows as the form held them when the
+ * drawer last drew — "Add and save" adds rows and saves in one go (bug 158). Before any write,
+ * the form's lines as they are.
+ */
+function rxSentFields(form: UseFormReturn<RxFormValues>) {
+  let sentItems: readonly RxFormLine[] | null = null;
+  return {
+    sent: (items: readonly RxFormLine[]) => {
+      sentItems = items;
+    },
+    fields: new Proxy<Record<string, FieldPath<RxFormValues>>>(
+      {},
+      {
+        get: (_fields, name) =>
+          typeof name === 'string'
+            ? rxServerFields(sentItems ?? form.getValues('items')).fields[name]
+            : undefined,
+      },
+    ),
+  };
+}
+
 /** Options of {@link useRxSave}. */
 export interface UseRxSaveOptions {
   form: UseFormReturn<RxFormValues>;
@@ -126,6 +154,18 @@ export interface UseRxSaveOptions {
   holdBack?: () => boolean | Promise<boolean>;
   /** Someone saved the draft meanwhile (`409 record_changed`): load it again. */
   onStale?: () => void;
+  /**
+   * The Rx Pad's question (bug 158), once the allergy check and the rules hold: true when it asks
+   * — `go` saves once it is answered, the allergy check first again.
+   */
+  ask?: (go: () => void) => boolean;
+  /** The question would offer lines the form does not hold yet: no medicine named asks it first. */
+  offersLines?: () => boolean;
+  /**
+   * A new prescription's follow-up read (bug 190, m3): the write waits for it — "Saving…"
+   * meanwhile — before it builds the body from what the form then holds.
+   */
+  awaitFollowUp?: () => Promise<void>;
 }
 
 /**
@@ -144,15 +184,18 @@ export function useRxSave({
   onDone,
   holdBack,
   onStale,
+  ask,
+  offersLines,
+  awaitFollowUp,
 }: UseRxSaveOptions) {
   const { t } = useTranslation(RX_NS);
   const create = useCreatePrescription({ oneRecord: true, notifyOnError: false });
   const update = useUpdatePrescription({ notifyOnError: false });
-  const server = rxServerFields(form.getValues('items'));
-
+  const [server] = useState(() => rxSentFields(form));
   return useDrawerSave<RxFormValues, PrescriptionRecord>({
     form,
-    fieldOrder: server.order,
+    // A row's fields come after `items` itself, so a refused line always opens Medicines.
+    fieldOrder: rxServerFields(form.getValues('items')).order,
     serverFields: server.fields,
     // A line's field is named by its medicine, never by the server's own check ("Too big: …").
     refusedWords: (field) => {
@@ -166,14 +209,23 @@ export function useRxSave({
     },
     toastId: 'rx-save-failed',
     holdBack,
-    check: (values) =>
-      namedRxLines(values.items).length === 0
+    // Step 1's rule first: a follow-up before the prescription's day (bug 190).
+    check: (values) => {
+      if (rxFollowUpTooEarly(values)) {
+        return { fields: ['followUpDate'], message: t(RX_KEYS.save.followUpBeforeDate) };
+      }
+      return namedRxLines(values.items).length === 0 && !offersLines?.()
         ? { fields: ['items'], message: t(RX_KEYS.save.noMedicine) }
-        : null,
+        : null;
+    },
+    ask: ask ? (_values, go) => ask(go) : undefined,
     onField: (field) => onStep(rxStepOf(field)),
     onStale,
     write: async () => {
-      const fields = rxFieldsOf(form.getValues());
+      await awaitFollowUp?.();
+      const values = form.getValues();
+      server.sent(values.items);
+      const fields = rxFieldsOf(values);
       return prescription
         ? update.mutateAsync({ prescription, fields, approve: approves })
         : create.mutateAsync({ patientId, fields, appointmentId, approve: approves });

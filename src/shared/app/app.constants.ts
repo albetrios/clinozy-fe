@@ -169,11 +169,16 @@ export const APP_KEYS = {
     medical: 'invoiceTypes.medical',
     consultation: 'invoiceTypes.consultation',
   },
-  /** An invoice's status pill (`S:621`, `pyStatus` H:3633): "Paid", "Partly paid", "Due". */
+  /**
+   * An invoice's status pill by the status it shows (`invoiceShownStatus`; `S:621`, `pyStatus`
+   * H:3633): "Paid", "Partly paid", "Due" — and "Refunded", "Part refunded" (bug 197).
+   */
   invoiceStatuses: {
     paid: 'invoiceStatuses.paid',
     partial: 'invoiceStatuses.partial',
     unpaid: 'invoiceStatuses.unpaid',
+    refunded: 'invoiceStatuses.refunded',
+    partRefunded: 'invoiceStatuses.partRefunded',
   },
   /** The contract's `expense_category` (`S:1388–1398`): the ledger's sub line, Send payment's chips. */
   expenseCategories: {

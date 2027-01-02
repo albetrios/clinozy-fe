@@ -9,6 +9,7 @@
     "nobody": "여러분"
   },
   "pulse": "원내 {{inClinic}} · 대기 {{waiting}} · 도착 예정 {{arriving}} · {{day}}, {{time}}",
+  "pulseDay": "{{day}}, {{time}}",
   "newBooking": "새 예약",
   "walkIn": "직접 방문",
   "loading": "오늘 현황을 불러오는 중",

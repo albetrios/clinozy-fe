@@ -2,6 +2,7 @@ import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import {
   purchaseLineAmount,
+  purchaseLineArrived,
   purchaseOrderDue,
   purchaseOrderTotal,
 } from '@/shared/api/app/app-money.ts';
@@ -55,15 +56,20 @@ type PrintFormat = ReturnType<typeof usePrintFormat>;
 export interface PurchaseOrderPrintProps {
   /**
    * The order: its number and date, its stage, the supplier's bill number, its lines, what is
-   * paid and what the supplier's credits set off (paise; none when left out).
+   * paid and what the supplier's credits set off (paise; none when left out), and its note.
    */
   order: Pick<
     MedicalPurchaseOrder,
     'seq' | 'date' | 'stage' | 'supplierBillNo' | 'paid'
   > & {
-    /** The lines — each with the server's `amount` (paise, GST included) when it has one. */
+    /**
+     * The lines — each with the server's `amount` (paise, GST included) when it has one. Once
+     * received, `qty` and `free` are what came and a line with `received: false` never came.
+     */
     items: readonly (MedicalPurchaseOrder['items'][number] & { amount?: number })[];
     credited?: number;
+    /** What the desk noted ("30 DAYS DUE"); none prints "No additional notes". */
+    note?: string | null;
   };
   /** Each line's medicine name, in the order's order. */
   itemNames: readonly string[];
@@ -95,7 +101,15 @@ export function PurchaseOrderPrint({
   const boxClassName = 'min-h-[26.5mm] px-[2.28mm] pt-[2.3mm]';
 
   return (
-    <PrintSheet kind="purchaseOrder" testId={PRINT_TEMPLATE_TEST_IDS.purchaseOrder}>
+    <PrintSheet
+      kind="purchaseOrder"
+      testId={PRINT_TEMPLATE_TEST_IDS.purchaseOrder}
+      running={{
+        name: supplier.name || '—',
+        number: displayId.purchaseOrder(order.seq),
+        date: format.date(order.date),
+      }}
+    >
       <div className="grid grid-cols-[80.5mm_80.2mm] gap-x-[8.8mm]">
         <PrintBox
           title={t(keys.supplierInformation)}
@@ -159,7 +173,12 @@ export function PurchaseOrderPrint({
       <div className="mt-[2.44mm] h-[3.9mm] leading-[3.9mm] font-bold">
         {t(words.medicineItems)}
       </div>
-      <PurchaseItemsTable items={order.items} itemNames={itemNames} format={format} />
+      <PurchaseItemsTable
+        items={order.items}
+        stage={order.stage}
+        itemNames={itemNames}
+        format={format}
+      />
 
       <div className="mt-[4.55mm] grid grid-cols-[80.5mm_80.2mm] gap-x-[8.8mm]">
         <PrintBox
@@ -167,10 +186,19 @@ export function PurchaseOrderPrint({
           className="min-h-[35.5mm] px-[2.28mm] pt-[2.3mm]"
           titleClassName="pb-[1.6mm]"
         >
-          {/* An order carries no note of its own yet (REPLACE_WITH_API, Appendix F). */}
-          <p className="text-muted-foreground mt-[1.95mm] leading-[3.9mm]">
-            {t(words.noNotes)}
-          </p>
+          {order.note?.trim() ? (
+            // A long note wraps inside its box — a word never runs off the page.
+            <p
+              className="mt-[1.95mm] leading-[3.9mm] wrap-anywhere whitespace-pre-line"
+              data-testid={PRINT_TEMPLATE_TEST_IDS.purchaseOrderNote}
+            >
+              {order.note.trim()}
+            </p>
+          ) : (
+            <p className="text-muted-foreground mt-[1.95mm] leading-[3.9mm]">
+              {t(words.noNotes)}
+            </p>
+          )}
         </PrintBox>
         <PurchaseSummary order={order} format={format} />
       </div>
@@ -180,33 +208,43 @@ export function PurchaseOrderPrint({
   );
 }
 
-/** The lines with their totals row: the units ordered, the free ones, the amount. */
+/**
+ * The lines with their totals row: the units ordered — what came, once received — the free ones,
+ * the amount. A received order's line that never came prints "Did not arrive" at 0 and ₹0, so the
+ * lines add up to the server's total (bug 212).
+ */
 function PurchaseItemsTable({
   items,
+  stage,
   itemNames,
   format,
 }: {
-  items: readonly PurchaseItem[];
+  items: readonly (PurchaseItem & { amount?: number })[];
+  stage: PurchaseOrderPrintProps['order']['stage'];
   itemNames: readonly string[];
   format: PrintFormat;
 }) {
   const { t } = usePrintTranslation();
   // A line is known by its position — the order's own line identity; a
   // printed order never reorders.
-  const lines = items.map((item, lineIndex) => ({
-    lineIndex,
-    name: itemNames[lineIndex] ?? '',
-    batch: item.batchNo ?? '—',
-    expiry: item.expiry ?? '—',
-    quantity: format.count(item.qty),
-    free: format.count(item.free),
-    rate: format.money(item.rate),
-    amount: format.money(purchaseLineAmount(item)),
-  }));
+  const lines = items.map((item, lineIndex) => {
+    const arrived = purchaseLineArrived(item, stage);
+    return {
+      lineIndex,
+      arrived,
+      name: itemNames[lineIndex] ?? '',
+      batch: item.batchNo ?? '—',
+      expiry: item.expiry ?? '—',
+      qty: arrived ? item.qty : 0,
+      freeQty: arrived ? item.free : 0,
+      rate: format.money(item.rate),
+      amount: format.money(arrived ? purchaseLineAmount(item) : 0),
+    };
+  });
   const totals = {
-    quantity: format.count(items.reduce((sum, item) => sum + item.qty, 0)),
-    free: format.count(items.reduce((sum, item) => sum + item.free, 0)),
-    amount: format.money(purchaseOrderTotal(items)),
+    quantity: format.count(lines.reduce((sum, line) => sum + line.qty, 0)),
+    free: format.count(lines.reduce((sum, line) => sum + line.freeQty, 0)),
+    amount: format.money(purchaseOrderTotal({ stage, items })),
   };
   const plan = planPrintColumns({
     columns: COLUMNS,
@@ -225,8 +263,8 @@ function PurchaseItemsTable({
         line.name.toUpperCase(),
         line.batch.toUpperCase(),
         line.expiry,
-        line.quantity,
-        line.free,
+        format.count(line.qty),
+        format.count(line.freeQty),
         line.rate,
         line.amount,
       ]),
@@ -271,13 +309,22 @@ function PurchaseItemsTable({
               line.lineIndex > 0 && '*:border-border *:border-t *:pt-[calc(1.7mm-1px)]',
             )}
           >
-            <td className="ps-[4.4mm] pe-[1mm] wrap-anywhere uppercase">{line.name}</td>
+            <td className="ps-[4.4mm] pe-[1mm] wrap-anywhere">
+              <span className="uppercase">{line.name}</span>
+              {line.arrived ? null : (
+                <span className="text-muted-foreground block text-[2.9mm] leading-[3.6mm]">
+                  {t(keys.notArrived)}
+                </span>
+              )}
+            </td>
             <td className="px-[0.75mm] text-center wrap-anywhere uppercase">
               {line.batch}
             </td>
             <td className={cn('text-center', PRINT_FIGURE)}>{line.expiry}</td>
-            <td className={cn('text-center', PRINT_FIGURE)}>{line.quantity}</td>
-            <td className={cn('text-center', PRINT_FIGURE)}>{line.free}</td>
+            <td className={cn('text-center', PRINT_FIGURE)}>{format.count(line.qty)}</td>
+            <td className={cn('text-center', PRINT_FIGURE)}>
+              {format.count(line.freeQty)}
+            </td>
             <td className={cn('pe-[2mm] text-end', PRINT_FIGURE)}>{line.rate}</td>
             <td className={cn('pe-[4.4mm] text-end font-bold', PRINT_FIGURE)}>
               {line.amount}
@@ -323,7 +370,7 @@ function PurchaseSummary({
         <dl className="border-border-strong mt-[1.3mm] flex flex-col border-b-[0.3mm] pb-[1.3mm] leading-[4.23mm]">
           <div className="flex justify-between gap-[3mm] font-bold">
             <dt>{t(words.totalAmount)}</dt>
-            <dd className="text-end">{format.money(purchaseOrderTotal(order.items))}</dd>
+            <dd className="text-end">{format.money(purchaseOrderTotal(order))}</dd>
           </div>
           <div className="flex justify-between gap-[3mm]">
             <dt>{t(keys.paid)}</dt>

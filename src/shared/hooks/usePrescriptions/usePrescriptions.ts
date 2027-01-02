@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { readNow } from '@/core/http/queryClient.ts';
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
+import { fetchMedicine } from '@/shared/api/app/medicines-api.ts';
 import {
   approvePrescription,
   createPrescription,
@@ -19,11 +20,14 @@ import {
   type PrescriptionFields,
   type PrescriptionRecord,
   type RxCatalog,
+  type RxCatalogMedicine,
   rxCatalogOf,
+  type RxStoreMedicine,
 } from '@/shared/api/app/prescriptions-contracts.ts';
 import { todayQueryKeys } from '@/shared/api/app/today-api.ts';
+import { isListCutShort } from '@/shared/api/fetch-all-pages.ts';
 import { passesPatientFileGate } from '@/shared/app/patient-file-sections.ts';
-import { afterPartlySaved } from '@/shared/errors/HttpError.ts';
+import { afterPartlySaved, isHttpError } from '@/shared/errors/HttpError.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
@@ -107,26 +111,103 @@ export function usePrescriptionKits({ enabled = true }: { enabled?: boolean } = 
   });
 }
 
+/**
+ * The store's medicines as read: `isWhole` false when the read stopped at the page cap
+ * ({@link isListCutShort}) — a medicine missing from it may still be in the store.
+ */
+interface RxStoreRead {
+  medicines: RxStoreMedicine[];
+  isWhole: boolean;
+}
+
 /** The store's medicines — one key and fetch for the drawer and a check that waits. */
 const rxMedicinesQuery = (organizationId: string | null) => ({
   queryKey: prescriptionQueryKeys.medicines(organizationId),
-  queryFn: listRxMedicines,
+  queryFn: async (): Promise<RxStoreRead> => {
+    const medicines = await listRxMedicines();
+    return { medicines, isWhole: !isListCutShort(medicines) };
+  },
   staleTime: CATALOG_STALE_MS,
 });
 
+/** The store's medicines with their compositions, and whether the read holds them all. */
+export interface RxStoreLoad {
+  medicines: RxCatalogMedicine[];
+  /** False when the store had more medicines than one read brings: a missing one proves nothing. */
+  isWhole: boolean;
+}
+
 /**
- * Read the store's medicines now, with their compositions: the copy {@link useRxCatalog} keeps
- * while it is fresh, else the server's. None without `medicine:read`; a failed read rejects.
+ * Read the store now, with its compositions: the copy {@link useRxCatalog} keeps while it is
+ * fresh, else the server's. None without `medicine:read`; a failed read rejects.
  */
-export function useLoadRxMedicines() {
+export function useLoadRxStore() {
   const queryClient = useQueryClient();
   const organizationId = useOrganizationId();
   const { readsMedicines } = usePrescriptionAccess();
-  return async () => {
-    if (!readsMedicines) return [];
+  return async (): Promise<RxStoreLoad> => {
+    if (!readsMedicines) return { medicines: [], isWhole: true };
     const store = await readNow(queryClient, rxMedicinesQuery(organizationId));
-    return rxCatalogOf(store, []).medicines;
+    return {
+      medicines: rxCatalogOf(store.medicines, []).medicines,
+      isWhole: store.isWhole,
+    };
   };
+}
+
+/** {@link useLoadRxStore}'s medicines alone — an allergy check matches the ones it has. */
+export function useLoadRxMedicines() {
+  const loadStore = useLoadRxStore();
+  return async () => (await loadStore()).medicines;
+}
+
+/**
+ * Whether the store's read as the drawer holds it has every medicine (bug 97): false once a read
+ * stopped at the page cap. Reads nothing itself; true until the store has been read.
+ */
+export function useRxStoreIsWhole(): boolean {
+  const organizationId = useOrganizationId();
+  const { data } = useAppQuery({
+    ...rxMedicinesQuery(organizationId),
+    enabled: false,
+    notifyOnError: false,
+    select: (store) => store.isWhole,
+  });
+  return data ?? true;
+}
+
+/**
+ * Which of these store medicines the server says are gone (bug 97): each asked on its own, now
+ * (`GET /app/medicines/{id}`), and counted gone only on a 404 — a live one, a failed read or no
+ * answer keeps its line linked. Never a cached list: a medicine added since it was read is live.
+ * Nothing is asked without `medicine:read`.
+ *
+ * The 404 cannot tell a medicine this clinic deleted from an id that is not this clinic's — the
+ * server's read answers both alike, and no read of deleted medicines exists — and it need not: the
+ * ids asked about come from this clinic's own prescriptions, kits and drafts, which the server only
+ * ever saved with its own medicines, so a 404 here is one it deleted. Unlinking only drops an id (the
+ * line keeps its name as outside), never links one, and the server's save still refuses any other
+ * clinic's id it is sent.
+ */
+export function useFindRemovedRxMedicines() {
+  const { readsMedicines } = usePrescriptionAccess();
+  return useCallback(
+    async (ids: readonly string[]): Promise<ReadonlySet<string>> => {
+      if (!readsMedicines || ids.length === 0) return new Set();
+      const answers = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            await fetchMedicine(id);
+            return [];
+          } catch (error) {
+            return isHttpError(error) && error.status === 404 ? [id] : [];
+          }
+        }),
+      );
+      return new Set(answers.flat());
+    },
+    [readsMedicines],
+  );
 }
 
 /** A read that failed, or was not asked for, brings nothing. */
@@ -165,7 +246,7 @@ export function useRxCatalog(patientId: string): RxCatalogRead {
     prescriptions.data,
     isReadRefused(prescriptions.error),
   );
-  const storeData = reads ? store.data : undefined;
+  const storeData = reads ? store.data?.medicines : undefined;
   const keptStore = useKeptRecord(
     (reads && organizationId) || undefined,
     storeData,

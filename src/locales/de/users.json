@@ -102,7 +102,10 @@
       "roles": "eine oder mehrere wählen · Zugriffe addieren sich",
       "branches": "wo sie arbeiten",
       "days": "Termine bieten nur diese Tage an",
-      "name": "legt die Person im eigenen Profil fest"
+      "name": "legt die Person im eigenen Profil fest",
+      "emailInvited": "Falsche Adresse? Lösche diese Einladung und lade neu ein",
+      "emailInvitedAsk": "Falsche Adresse? Bitte jemanden, der Personen entfernen kann, neu einzuladen",
+      "rolesBeyond": "{{roles}}: Du kannst nur Zugriff vergeben, den du selbst hast"
     },
     "placeholders": {
       "name": "Vollständiger Name, z. B. Dr. Nisha Mavani",
@@ -148,16 +151,8 @@
   "deleteUser": {
     "title": "Diesen Benutzer löschen?",
     "pending": "{{name}} wird entfernt…",
-    "removed": "{{name}} entfernt"
-  },
-  "leave": {
-    "title": "{{clinic}} verlassen?",
-    "description": "Sie verlieren den Zugriff auf {{clinic}} — ihre Bereiche, Daten und das Team — und kehren zu Ihren Kliniken zurück. Sie können kurz nach der Bestätigung rückgängig machen.",
-    "confirm": "Klinik verlassen",
-    "stay": "Bleiben",
-    "pending": "{{clinic}} wird verlassen…",
-    "done": "Sie haben {{clinic}} verlassen",
-    "clinicFallback": "diese Klinik"
+    "removed": "{{name}} entfernt",
+    "beyond": "{{name}} hat Zugriff, den du nicht hast · frag einen Admin"
   },
   "roles": {
     "label": "Rollen",

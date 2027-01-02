@@ -16,7 +16,6 @@ import {
 import { useCanHover } from '@/shared/hooks/useCanHover/index.ts';
 import { useElementWidth } from '@/shared/hooks/useElementWidth/index.ts';
 import { ClipboardList } from '@/shared/icons/index.ts';
-import { notify } from '@/shared/notify/index.ts';
 
 import { RX_KEYS, RX_NS, RX_TEST_IDS } from '../../prescriptions.constants.ts';
 import {
@@ -38,7 +37,6 @@ import {
   RxNoteLine,
 } from './rx-item-cells.tsx';
 import { RxMedicineCell } from './rx-medicine-cell.tsx';
-import { type ReadableRxPadLine, rxPadFormLine } from './rx-pad.ts';
 import { RxPadPanel } from './rx-pad-panel.tsx';
 import { useRxAddLines } from './use-rx-add-lines.ts';
 import { useRxQuickLine } from './use-rx-quick-line.ts';
@@ -342,12 +340,7 @@ export function RxMedicinesField({
   const { columns, rowDetail } = useRxColumns({ form, catalog, readOnly, oneLine });
   const padId = useId();
   // The Pad adds its lines as the quick line adds one: a blank row first, the last dosage.
-  const { addLines, sayFull } = useRxAddLines(form);
-  const addPadLines = (lines: readonly ReadableRxPadLine[], unread: number) => {
-    const { length: count } = addLines(lines.map(rxPadFormLine), unread);
-    if (count > 0) notify.success(t(K.pad.added, { count }));
-    return count;
-  };
+  const { addPadLines, sayFull } = useRxAddLines(form);
   const toolbar = readOnly ? undefined : (
     <div className="flex flex-col gap-2.5">
       <QuickLine

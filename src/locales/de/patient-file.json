@@ -318,6 +318,7 @@
       "notes": "Klinische Notizen"
     },
     "date": "Datum",
+    "followUpDate": "Nachkontrolle am",
     "doctor": "Arzt",
     "doctorPlaceholder": "Arzt wählen",
     "quick": {
@@ -434,6 +435,7 @@
       "visit": "Freigeben · drucken · an Apotheke senden",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Fügen Sie ein Medikament hinzu",
+      "followUpBeforeDate": "Die Nachkontrolle darf nicht vor dem Rezeptdatum liegen",
       "lineRefused": "{{medicine}} · „{{field}}“ wurde nicht angenommen. Bitte ändern und erneut speichern.",
       "saved": "Rezept gespeichert",
       "notSaved": "Rezept für {{name}} nicht gespeichert",
@@ -479,6 +481,24 @@
       "empty": "Jede Zeile erscheint hier, sobald sie gelesen ist",
       "added_one": "{{count}} Medikament hinzugefügt",
       "added_other": "{{count}} Medikamente hinzugefügt"
+    },
+    "padHold": {
+      "title_one": "{{count}} Medikament im Pad ist noch nicht hinzugefügt",
+      "title_other": "{{count}} Medikamente im Pad sind noch nicht hinzugefügt",
+      "titleUnread": "Zeilen im Pad nennen kein Medikament",
+      "description": "Fügen Sie sie dem Rezept vor dem Speichern hinzu oder speichern Sie es ohne sie.",
+      "descriptionUnread": "Sie werden dem Rezept nicht hinzugefügt. Ohne sie speichern?",
+      "unreadable_one": "{{count}} Zeile nennt kein Medikament und wird nicht hinzugefügt:",
+      "unreadable_other": "{{count}} Zeilen nennen kein Medikament und werden nicht hinzugefügt:",
+      "unread_one": "1 weitere Zeile nach den ersten {{max}} wird nicht gelesen und nicht hinzugefügt.",
+      "unread_other": "{{count}} weitere Zeilen nach den ersten {{max}} werden nicht gelesen und nicht hinzugefügt.",
+      "fitsSome_one": "Nur {{count}} davon passt: Ein Rezept enthält höchstens {{max}} Medikamente. Fügen Sie es jetzt hinzu – der Rest bleibt im Pad, gespeichert wird noch nichts – oder speichern Sie ohne sie.",
+      "fitsSome_other": "Nur {{count}} davon passen: Ein Rezept enthält höchstens {{max}} Medikamente. Fügen Sie diese jetzt hinzu – der Rest bleibt im Pad, gespeichert wird noch nichts – oder speichern Sie ohne sie.",
+      "fitsNone": "Keines davon passt: Das Rezept enthält bereits {{max}} Medikamente, mehr geht nicht. Speichern Sie ohne sie oder gehen Sie zurück und schaffen Sie Platz.",
+      "add": "Hinzufügen und speichern",
+      "addSome_one": "Das {{count}} passende hinzufügen",
+      "addSome_other": "Die {{count}} passenden hinzufügen",
+      "without": "Ohne sie speichern"
     },
     "sidekick": {
       "label": "Rx-Prüfung",
@@ -1025,7 +1045,14 @@
       "itemCount_one": "{{count}} Position",
       "itemCount_other": "{{count}} Positionen",
       "due": "{{amount}} offen",
-      "nothingDue": "Nichts offen"
+      "nothingDue": "Nichts offen",
+      "paidDue": "{{paid}} bezahlt · {{due}} offen",
+      "paidNothingDue": "{{paid}} bezahlt · nichts offen",
+      "paidNone": "{{due}} offen",
+      "paidRefundedDue": "{{paid}} bezahlt · {{refunded}} erstattet · {{due}} offen",
+      "paidRefundedNothingDue": "{{paid}} bezahlt · {{refunded}} erstattet · nichts offen",
+      "refundedDue": "{{refunded}} erstattet · {{due}} offen",
+      "refundedNothingDue": "{{refunded}} erstattet · nichts offen"
     },
     "payments": {
       "records": "Buchungen",

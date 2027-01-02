@@ -37,7 +37,7 @@ import { taskContactCard, taskPersonKind } from '../../tasks.display.ts';
  * in the middle, due over owner at the inline end (H:130–135).
  */
 const ROW =
-  'grid cursor-pointer grid-cols-[2rem_minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-2 border-s-3 border-b border-b-muted py-2.5 ps-(--table-pad-start) pe-(--table-pad-x) transition-colors duration-120 outline-none hover:bg-canvas md:grid-cols-[2rem_minmax(0,2fr)_minmax(0,1fr)_minmax(0,150px)_110px] md:items-center md:gap-3';
+  'grid cursor-pointer grid-cols-[2rem_minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-2 border-s-3 border-b border-b-muted py-2.5 ps-(--table-pad-start) pe-(--table-pad-x) transition-[color,background-color,box-shadow] duration-120 outline-none focus-visible:inset-ring-[3px] focus-visible:inset-ring-ring/50 hover:bg-canvas md:grid-cols-[2rem_minmax(0,2fr)_minmax(0,1fr)_minmax(0,150px)_110px] md:items-center md:gap-3';
 
 /** Where each cell sits on a phone (row 1: tile · title · due; row 2: · contact · owner). */
 const PHONE_CELL = {

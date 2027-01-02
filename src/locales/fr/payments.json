@@ -313,6 +313,7 @@
     "noInvoice": "Aucune facture",
     "invoicePaid": "{{bill}} · payée",
     "invoiceDue": "{{bill}} · {{due}} dû",
+    "invoiceStatus": "{{bill}} · {{status}}",
     "settleBy": "À régler avant le",
     "note": "Note",
     "notePlaceholder": {

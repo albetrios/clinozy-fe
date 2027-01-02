@@ -299,6 +299,7 @@
     "noInvoice": "請求書なし",
     "invoicePaid": "{{bill}} · 支払済み",
     "invoiceDue": "{{bill}} · 未払い {{due}}",
+    "invoiceStatus": "{{bill}} · {{status}}",
     "settleBy": "精算期限",
     "note": "メモ",
     "notePlaceholder": {
