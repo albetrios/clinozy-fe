@@ -86,12 +86,12 @@ describe('Report a bug trigger placement', () => {
   // ("N columns in rows · Show all") under the trigger (bug 139): the footer keeps the
   // trigger's 44px plus a gap free at its end — but not while the patient file's chat
   // shows: the chat takes that corner, and the 52px left a tablet's "2 invoices · ₹19,060
-  // due" some 50px. Nor under an overlay, which hides the trigger.
+  // due" some 50px. Under an overlay it stays, so the footer behind it never jumps.
   // The footer is 48px while the trigger shows, so the trigger (16px up, 44px tall) never
   // reaches the last row above the footer (card 12px up: 12 + 48 ≥ 16 + 44).
-  it('keeps a list table footer\u2019s end clear of the trigger from md, unless the chat or an overlay shows', () => {
+  it('keeps a list table footer\u2019s end clear of the trigger from md, unless the chat shows', () => {
     expect(rules).toMatch(
-      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\):not\(\s*:has\(\[data-patient-activity\], \[data-slot\$='-overlay'\]\)\s*\)\s+\[data-slot='card'\]\s+>\s+\[role='table'\]\s+\+\s+\* \{\s*padding-inline-end: 3\.25rem;\s*min-height: 3rem;/,
+      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\):not\(:has\(\[data-patient-activity\]\)\)\s+\[data-slot='card'\]\s+>\s+\[role='table'\]\s+\+\s+\* \{\s*padding-inline-end: 3\.25rem;\s*min-height: 3rem;/,
     );
   });
 
