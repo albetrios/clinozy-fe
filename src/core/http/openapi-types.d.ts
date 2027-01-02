@@ -10773,6 +10773,7 @@ export interface operations {
                     "application/json": {
                         data?: {
                             branch_id?: string;
+                            branch_phone?: string | null;
                             contact?: {
                                 id?: string;
                                 name?: string;
@@ -10910,6 +10911,7 @@ export interface operations {
                     "application/json": {
                         data?: {
                             branch_id?: string;
+                            branch_phone?: string | null;
                             contact?: {
                                 id?: string;
                                 name?: string;
@@ -11006,6 +11008,7 @@ export interface operations {
                     "application/json": {
                         data?: {
                             branch_id?: string;
+                            branch_phone?: string | null;
                             contact?: {
                                 id?: string;
                                 name?: string;
@@ -11158,6 +11161,7 @@ export interface operations {
                     "application/json": {
                         data?: {
                             branch_id?: string;
+                            branch_phone?: string | null;
                             contact?: {
                                 id?: string;
                                 name?: string;
@@ -11520,6 +11524,7 @@ export interface operations {
                     "application/json": {
                         data?: {
                             branch_id?: string;
+                            branch_phone?: string | null;
                             contact?: {
                                 id?: string;
                                 name?: string;
