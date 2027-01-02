@@ -181,6 +181,9 @@
       "booked": "{{id}} gebucht · {{day}} {{time}} · Bestätigungsanfrage in der Warteschlange",
       "bookedQueued": "{{id}} gebucht · {{day}} {{time}} · Erinnerung eingeplant",
       "bookedOnly": "{{id}} gebucht · {{day}} {{time}}",
+      "bookedAt": "{{id}} in {{branch}} gebucht · {{day}} {{time}} · Bestätigungsanfrage in der Warteschlange",
+      "bookedAtQueued": "{{id}} in {{branch}} gebucht · {{day}} {{time}} · Erinnerung in der Warteschlange",
+      "bookedAtOnly": "{{id}} in {{branch}} gebucht · {{day}} {{time}}",
       "moved": "{{id}} verschoben auf {{day}} {{time}} · Bestätigungsanfrage in der Warteschlange",
       "movedOnly": "{{id}} verschoben auf {{day}} {{time}}",
       "updated": "{{id}} aktualisiert",
@@ -261,7 +264,14 @@
     }
   },
   "visits": {
-    "record": "Besuch"
+    "record": "Besuch",
+    "branchChoice": {
+      "title": "In welcher Filiale ist dieser Besuch?",
+      "description": "Sie arbeiten in mehr als einer Filiale · wählen Sie, wo der Patient heute behandelt wird",
+      "group": "Filiale des Besuchs",
+      "homeBranch": "Stammfiliale des Patienten",
+      "confirm": "Besuch hier starten"
+    }
   },
   "patientDelete": {
     "title": "Diesen Patienten löschen?",
@@ -1155,6 +1165,7 @@
     },
     "details": {
       "title": "Termin",
+      "lockedHint": "Dieser Besuch hat begonnen · Art, Behandlung, Arzt und Dauer lassen sich nicht mehr ändern",
       "type": "Art",
       "typeGroup": "Terminart",
       "types": {
@@ -1179,17 +1190,23 @@
       },
       "treatment": "Behandlung",
       "pickTreatment": "Behandlung wählen",
+      "notSold": "{{name}} (nicht mehr im Angebot)",
+      "notSoldHere": "{{name}} (in dieser Filiale nicht im Angebot)",
+      "treatmentNotSold": "{{name}} wird in {{branch}} nicht angeboten · wählen Sie eine andere Behandlung",
+      "treatmentRetired": "{{name}} ist nicht mehr im Angebot · wählen Sie eine andere Behandlung",
       "searchTreatments": "Behandlungen suchen",
       "common": "Häufig",
       "fromOfferings": "Aus den Leistungen",
       "branch": "Filiale",
       "pickBranch": "Filiale wählen",
-      "branchClosed": "Geschlossene Filiale",
-      "branchClosedHint": "Diese Filiale ist geschlossen · wählen Sie eine andere, um den Termin zu verlegen",
+      "branchNotBookable": "Hier nicht buchbar",
+      "branchNotBookableHint": "Diese Filiale ist für dich nicht buchbar · wähle eine andere, um den Besuch zu verschieben",
       "doctor": "Arzt",
       "pickDoctor": "Arzt wählen",
       "searchDoctors": "Ärzte und Therapeuten suchen",
       "doctorInactive": "Dieser Arzt ist nicht aktiv · wählen Sie einen anderen Arzt",
+      "notAtBranch": "{{name}} (nicht in dieser Filiale)",
+      "doctorLeftBranch": "{{name}} arbeitet nicht in {{branch}} · wählen Sie einen anderen Arzt",
       "length": "Dauer",
       "minutes": "{{minutes}} Min.",
       "minutesHint": "{{minutes}} Minuten",
@@ -1218,7 +1235,8 @@
         "branchInactive": "Diese Filiale nimmt keine Buchungen an",
         "closedDay": "An diesem Tag ist die Klinik geschlossen · wählen Sie ein anderes Datum",
         "holiday": "Geschlossen wegen {{label}} · wählen Sie ein anderes Datum",
-        "doctorOff": "Der Arzt arbeitet an diesem Tag nicht · wählen Sie ein anderes Datum oder einen anderen Arzt"
+        "doctorOff": "Der Arzt arbeitet an diesem Tag nicht · wählen Sie ein anderes Datum oder einen anderen Arzt",
+        "doctorNotAtBranch": "Dieser Arzt arbeitet nicht in dieser Filiale · wählen Sie einen anderen Arzt"
       },
       "am": "AM",
       "pm": "PM",
@@ -1226,7 +1244,9 @@
       "free": "{{time}} · frei",
       "locked": "Gesperrt",
       "lockedSummary": "{{day}} · {{time}} · nach dem Einchecken gesperrt",
-      "lockedToast": "Datum und Uhrzeit sind gesperrt, sobald der Patient eingecheckt ist"
+      "lockedToast": "Datum und Uhrzeit sind gesperrt, sobald der Patient eingecheckt ist",
+      "clearedLength": "{{time}} passt nicht mehr für einen Besuch von {{minutes}} Minuten · Zeit wählen",
+      "clearedPassed": "{{time}} ist vorbei · Zeit wählen"
     },
     "footer": {
       "pickTime": "Uhrzeit wählen",
@@ -1241,6 +1261,7 @@
       "passed": "Diese Zeit ist vorbei · wählen Sie eine spätere",
       "taken": "Gerade vergeben · wählen Sie eine andere Zeit",
       "doctor": "Wählen Sie einen Arzt",
+      "noDoctorAtBranch": "In dieser Filiale arbeitet noch kein Arzt · fügen Sie einen unter Einstellungen › Filialen hinzu",
       "branch": "Keine geöffnete Filiale für die Buchung",
       "statusNotSaved": "Ihre Änderungen sind gespeichert, aber der Status „{{status}}“ noch nicht. Erneut versuchen schließt es ab."
     },

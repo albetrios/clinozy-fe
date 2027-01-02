@@ -3,7 +3,6 @@ import { useId, useState } from 'react';
 import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { appToday } from '@/shared/api/app/app-time.ts';
 import {
   BRANCH_PLACE_LIMITS,
   type BranchHoliday,
@@ -17,6 +16,7 @@ import { DrawerField, DrawerInput } from '@/shared/components/DrawerField/index.
 import { DatePicker } from '@/shared/components/Picker/DatePicker/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { resetFormInPlace } from '@/shared/hooks/useEditingRecord/index.ts';
 import { Trash } from '@/shared/icons/index.ts';
 
@@ -54,7 +54,7 @@ function HolidayAddRow({
   const writes = useBranchHolidayWrites({ branchId });
   const day = useHolidayDay();
   const ids = { date: useId(), label: useId(), error: useId() };
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const form = useForm({
     resolver: zodResolver(holidaySchema),
     defaultValues: EMPTY_HOLIDAY,

@@ -79,9 +79,9 @@ function OpeningCell({ view }: { view: DayCloseWorkingProps['view'] }) {
     <StripCell label={t(K.opening)} testId={`${T}-opening`}>
       <StripFigure>{formatRupees(view.opening.cash)}</StripFigure>
       {view.acceptedBy && view.openingAcceptedAt ? (
-        <StripSub className="text-success-strong flex items-center gap-1">
-          <Check aria-hidden="true" className="size-3 flex-none" />
-          <span className="truncate">
+        <StripSub className="text-success-strong flex items-start gap-1">
+          <Check aria-hidden="true" className="mt-0.5 size-3 flex-none" />
+          <span className="min-w-0">
             {t(K.acceptedBy, {
               name: shortPersonName(view.acceptedBy.name),
               time: timeOf(view.openingAcceptedAt),
@@ -155,6 +155,7 @@ export function DayCloseWorking({
   const { t: tDrawer } = useTranslation(RECORD_DRAWER_NS);
   const formatRupees = useRupeeFormat();
   const counted = typedRupees(count);
+  const expected = view.expectedCash === null ? '—' : formatRupees(view.expectedCash);
   const difference = countDifference(counted, view.expectedCash);
   const tone = DIFFERENCE_TONES[differenceTone(difference)];
   const asksWhy =
@@ -172,11 +173,7 @@ export function DayCloseWorking({
               {t(K.cashOut, { amount: formatRupees(view.cashOut) })}
             </span>
           </StripFigure>
-          <StripSub>
-            {t(K.expected, {
-              amount: view.expectedCash === null ? '—' : formatRupees(view.expectedCash),
-            })}
-          </StripSub>
+          <StripSub figure={expected}>{t(K.expected, { amount: expected })}</StripSub>
         </StripCell>
         <StripCell label={t(K.counted)} testId={`${T}-count`} className="gap-1.5">
           <DrawerNumberInput

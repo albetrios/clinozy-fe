@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { appToday } from '@/shared/api/app/app-time.ts';
 import { dayCloseQueryKeys } from '@/shared/api/app/day-close-api.ts';
 import type {
   CloseDayInput,
@@ -30,6 +29,7 @@ import { queryFailure } from '@/shared/errors/load-failure.ts';
 import { mapValidationErrors } from '@/shared/errors/map-validation-errors.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useLedgerRowActions } from '@/shared/hooks/useLedgerRowActions/index.ts';
 import { useMyMembershipId } from '@/shared/hooks/useMyMembership/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
@@ -479,7 +479,7 @@ export function DayCloseDrawer({
   onClose,
 }: DayCloseDrawerProps) {
   const { t } = useTranslation(PAYMENTS_NS);
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const date = search.date && search.date <= today ? search.date : today;
   const { openBranches } = useBranches();
   const branchId = useDayCloseBranch(search.branch);

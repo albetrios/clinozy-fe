@@ -181,6 +181,9 @@
       "booked": "{{id}} réservé · {{day}} {{time}} · demande de confirmation en file d’attente",
       "bookedQueued": "{{id}} réservé · {{day}} {{time}} · rappel programmé",
       "bookedOnly": "{{id}} réservé · {{day}} {{time}}",
+      "bookedAt": "{{id}} réservé à {{branch}} · {{day}} {{time}} · demande de confirmation en file d’attente",
+      "bookedAtQueued": "{{id}} réservé à {{branch}} · {{day}} {{time}} · rappel en file d’attente",
+      "bookedAtOnly": "{{id}} réservé à {{branch}} · {{day}} {{time}}",
       "moved": "{{id}} déplacé à {{day}} {{time}} · demande de confirmation en file d’attente",
       "movedOnly": "{{id}} déplacé à {{day}} {{time}}",
       "updated": "{{id}} mis à jour",
@@ -261,7 +264,14 @@
     }
   },
   "visits": {
-    "record": "Visite"
+    "record": "Visite",
+    "branchChoice": {
+      "title": "Dans quelle agence a lieu cette visite ?",
+      "description": "Vous travaillez dans plusieurs agences · choisissez où le patient est vu aujourd’hui",
+      "group": "Agence de la visite",
+      "homeBranch": "Agence du patient",
+      "confirm": "Commencer la visite ici"
+    }
   },
   "patientDelete": {
     "title": "Supprimer ce patient ?",
@@ -1172,6 +1182,7 @@
     },
     "details": {
       "title": "Rendez-vous",
+      "lockedHint": "Cette visite a commencé · le type, le soin, le médecin et la durée ne peuvent plus changer",
       "type": "Type",
       "typeGroup": "Type de rendez-vous",
       "types": {
@@ -1196,17 +1207,23 @@
       },
       "treatment": "Soin",
       "pickTreatment": "Choisir un soin",
+      "notSold": "{{name}} (n’est plus proposé)",
+      "notSoldHere": "{{name}} (non vendu dans cette agence)",
+      "treatmentNotSold": "{{name}} n’est pas proposé à {{branch}} · choisissez un autre soin",
+      "treatmentRetired": "{{name}} n’est plus proposé · choisissez un autre soin",
       "searchTreatments": "Rechercher des soins",
       "common": "Courants",
       "fromOfferings": "Parmi les prestations",
       "branch": "Établissement",
       "pickBranch": "Choisir un établissement",
-      "branchClosed": "Établissement fermé",
-      "branchClosedHint": "Cet établissement est fermé · choisissez-en un autre pour déplacer le rendez-vous",
+      "branchNotBookable": "Réservation impossible ici",
+      "branchNotBookableHint": "Cette agence ne vous est pas ouverte pour réserver · choisissez-en une autre pour déplacer la visite",
       "doctor": "Médecin",
       "pickDoctor": "Choisir un médecin",
       "searchDoctors": "Rechercher des médecins et thérapeutes",
       "doctorInactive": "Ce médecin n’est pas actif · choisissez un autre médecin",
+      "notAtBranch": "{{name}} (pas dans cette agence)",
+      "doctorLeftBranch": "{{name}} ne travaille pas à {{branch}} · choisissez un autre médecin",
       "length": "Durée",
       "minutes": "{{minutes}} min",
       "minutesHint": "{{minutes}} minutes",
@@ -1235,7 +1252,8 @@
         "branchInactive": "Cette agence ne prend pas de réservations",
         "closedDay": "La clinique est fermée ce jour-là · choisissez une autre date",
         "holiday": "Fermé pour {{label}} · choisissez une autre date",
-        "doctorOff": "Le médecin ne travaille pas ce jour-là · choisissez une autre date ou un autre médecin"
+        "doctorOff": "Le médecin ne travaille pas ce jour-là · choisissez une autre date ou un autre médecin",
+        "doctorNotAtBranch": "Ce médecin ne travaille pas dans cette agence · choisissez un autre médecin"
       },
       "am": "AM",
       "pm": "PM",
@@ -1243,7 +1261,9 @@
       "free": "{{time}} · libre",
       "locked": "Verrouillé",
       "lockedSummary": "{{day}} · {{time}} · verrouillé après l’arrivée",
-      "lockedToast": "La date et l’heure sont verrouillées une fois le patient arrivé"
+      "lockedToast": "La date et l’heure sont verrouillées une fois le patient arrivé",
+      "clearedLength": "{{time}} ne convient plus à une visite de {{minutes}} minutes · choisissez une heure",
+      "clearedPassed": "{{time}} est passé · choisissez une heure"
     },
     "footer": {
       "pickTime": "Choisir une heure",
@@ -1258,6 +1278,7 @@
       "passed": "Cette heure est passée · choisissez un créneau à venir",
       "taken": "Créneau tout juste pris · choisissez-en un autre",
       "doctor": "Choisissez un médecin",
+      "noDoctorAtBranch": "Aucun médecin ne travaille encore dans cette agence · ajoutez-en un dans Paramètres › Agences",
       "branch": "Aucune agence ouverte pour réserver",
       "statusNotSaved": "Vos modifications sont enregistrées, mais pas encore le statut « {{status}} ». Réessayer termine l’opération."
     },

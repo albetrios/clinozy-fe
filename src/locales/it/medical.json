@@ -36,7 +36,7 @@
     "reorderLow": "Riordina le scorte basse",
     "sellAllDiscount": "Vendi tutto al 20% di sconto",
     "removeDiscount": "Rimuovi lo sconto per scadenza",
-    "prescriptions": "Ricette da evadere",
+    "prescriptions": "Ricette da evadere · {{number}}",
     "paymentReminders": "Invia promemoria di pagamento",
     "payAllReceived": "Paga tutto il ricevuto · {{amount}}",
     "gstSummary": "Riepilogo GST"
@@ -442,7 +442,9 @@
         "paid": "Pagato",
         "credit": "Credito · {{batch}}",
         "creditStage": "Credito",
-        "adjusted": "Compensato"
+        "adjusted": "Compensato",
+        "open": "Aperto",
+        "left": "{{amount}} residui"
       },
       "quickFill": {
         "newOrder": "Nuovo ordine d’acquisto",
@@ -803,14 +805,18 @@
       "enterPackPrice": "Inserisci il prezzo di una confezione"
     },
     "prescriptions": {
-      "sub": "Ricetta {{rx}} · {{date}} · {{medicines}}"
+      "sub": "Ricetta {{rx}} · {{date}} · {{medicines}}",
+      "search_one": "{{number}} in attesa · cerca nome, cellulare o ricetta",
+      "search_many": "{{number}} in attesa · cerca nome, cellulare o ricetta",
+      "search_other": "{{number}} in attesa · cerca nome, cellulare o ricetta"
     },
     "reminders": {
       "title": "Promemoria di pagamento",
-      "summary_one": "{{count}} cliente deve {{amount}}",
-      "summary_many": "{{count}} clienti devono {{amount}}",
-      "summary_other": "{{count}} clienti devono {{amount}}",
+      "summary_one": "{{number}} cliente deve {{amount}}",
+      "summary_many": "{{number}} clienti devono {{amount}}",
+      "summary_other": "{{number}} clienti devono {{amount}}",
       "hint": "WhatsApp si apre con il promemoria già scritto: lo invii da lì.",
+      "topShown": "Sono mostrati i {{number}} che devono di più: la ricerca o Creato restringono l’elenco per raggiungere gli altri.",
       "dueOne": "{{amount}} da pagare · Vendita #{{seq}}",
       "dueMany_one": "{{amount}} da pagare · {{count}} vendita",
       "dueMany_many": "{{amount}} da pagare · {{count}} vendite",

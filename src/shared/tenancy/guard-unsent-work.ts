@@ -11,9 +11,10 @@ const awaitedBySwitch = new Set<Promise<unknown>>();
 
 /**
  * The browser's own "leave this page?" question. Not after a sign-out, here or in another tab: the
- * session is over (its token is gone), and nothing may keep its screen up.
+ * session is over (its token is gone), and nothing may keep its screen up. Also asked while a box
+ * holds kept text (`useKeptDraft`), which lives in memory only.
  */
-function askBeforeLeaving(event: BeforeUnloadEvent): void {
+export function askBeforeLeaving(event: BeforeUnloadEvent): void {
   if (getAccessToken() !== null) event.preventDefault();
 }
 

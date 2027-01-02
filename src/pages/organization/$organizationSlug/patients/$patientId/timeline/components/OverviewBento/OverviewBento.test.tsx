@@ -800,6 +800,138 @@ describe('OverviewBento (KICKOFF §6.6 Overview, H:769–779)', () => {
     });
   });
 
+  describe('a smart note on a bad connection (bug 102)', () => {
+    const NOTE = 'hair fall 2 months, suggest PRP, pigmentation on cheeks';
+    /** How the box shows it: the first letter capitalised. */
+    const SHOWN = 'Hair fall 2 months, suggest PRP, pigmentation on cheeks';
+
+    /** clinozy-be's answer to a `POST`: the note saved. */
+    async function saveOnServer({
+      kind,
+      text,
+    }: {
+      kind: ClinicalNoteKind;
+      text: string;
+    }) {
+      server.next += 1;
+      const created = clinicalNote(`pcn_new${server.next}`, kind, text);
+      server.clinical.push(created);
+      return created;
+    }
+    /** Every `POST` waits until `release()` — a slow line. */
+    function holdSaves() {
+      const waiting: (() => void)[] = [];
+      vi.mocked(createClinicalNote).mockImplementation(async (vars) => {
+        await new Promise<void>((resolve) => waiting.push(resolve));
+        return saveOnServer(vars);
+      });
+      return () => {
+        for (const resolve of waiting.splice(0)) resolve();
+      };
+    }
+    const posted = () =>
+      vi
+        .mocked(createClinicalNote)
+        .mock.calls.map(([vars]) => vars.text)
+        .sort();
+    const savedTexts = () => server.clinical.map((row) => row.text).sort();
+    async function typeNote(text: string) {
+      const view = await openBento();
+      const clinical = await card('clinical');
+      const input = await within(clinical).findByRole('textbox', { name: 'Smart note' });
+      await view.user.type(input, text);
+      const add = within(clinical).getByRole('button', { name: 'Add' });
+      return { ...view, clinical, input, add };
+    }
+
+    it('gives the typed words back when the save is refused, and claims nothing added', async () => {
+      vi.mocked(createClinicalNote).mockRejectedValue(new Error('offline'));
+      const { user, input, add } = await typeNote(NOTE);
+      await user.click(add);
+      await waitFor(() => expect(input).toHaveValue(SHOWN));
+      expect(createClinicalNote).toHaveBeenCalledTimes(3);
+      expect(notifyMock.success).not.toHaveBeenCalled();
+    });
+
+    it('gives back only the refused part — the saved ones stay saved', async () => {
+      vi.mocked(createClinicalNote).mockImplementation(async (vars) => {
+        if (vars.text === 'PRP') throw new Error('offline');
+        return saveOnServer(vars);
+      });
+      const { user, input, add, clinical } = await typeNote(NOTE);
+      await user.click(add);
+      await waitFor(() => expect(input).toHaveValue('suggest PRP'));
+      expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith(
+        '2 items added from your note',
+      );
+      expect(within(clinical).getByText('Hair fall')).toBeInTheDocument();
+    });
+
+    it('saves every item exactly once when Add is pressed again after a failure', async () => {
+      vi.mocked(createClinicalNote).mockRejectedValue(new Error('offline'));
+      const { user, input, add } = await typeNote(NOTE);
+      await user.click(add);
+      await waitFor(() => expect(input).toHaveValue(SHOWN));
+      vi.mocked(createClinicalNote).mockReset();
+      vi.mocked(createClinicalNote).mockImplementation(saveOnServer);
+      await user.click(add);
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledWith('3 items added from your note'),
+      );
+      expect(input).toHaveValue('');
+      expect(posted()).toHaveLength(3);
+      expect(new Set(posted()).size).toBe(3);
+      expect(savedTexts()).toEqual(['Tanning', ...posted()].sort());
+    });
+
+    it('sends each item once on a double click, or Enter and a click, while the line is slow', async () => {
+      const release = holdSaves();
+      const { user, input, add } = await typeNote(NOTE);
+      await user.keyboard('{Enter}');
+      await user.click(add);
+      await user.click(add);
+      await waitFor(() => expect(createClinicalNote).toHaveBeenCalledTimes(3));
+      // Nothing claimed while the saves are on their way — not even "nothing recognised".
+      expect(notifyMock.success).not.toHaveBeenCalled();
+      expect(notifyMock.info).not.toHaveBeenCalled();
+      expect(input).toHaveValue('');
+      await act(async () => release());
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledExactlyOnceWith(
+          '3 items added from your note',
+        ),
+      );
+      expect(createClinicalNote).toHaveBeenCalledTimes(3);
+      expect(new Set(posted()).size).toBe(3);
+    });
+
+    it('keeps the words it does not understand in the box', async () => {
+      const { user, input, add } = await typeNote('hair fall, BP 130/80');
+      await user.click(add);
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledWith('1 item added from your note'),
+      );
+      expect(input).toHaveValue('BP 130/80');
+      expect(posted()).toEqual(['Hair fall']);
+    });
+
+    it('on a good line: the chips at once, the box empty, "3 items added" once saved', async () => {
+      const release = holdSaves();
+      const { user, input, add, clinical } = await typeNote(NOTE);
+      await user.click(add);
+      await waitFor(() => expect(createClinicalNote).toHaveBeenCalledTimes(3));
+      expect(within(clinical).getByText('Hair fall')).toBeInTheDocument();
+      expect(within(clinical).getByText('PRP')).toBeInTheDocument();
+      expect(input).toHaveValue('');
+      expect(notifyMock.success).not.toHaveBeenCalled();
+      await act(async () => release());
+      await waitFor(() =>
+        expect(notifyMock.success).toHaveBeenCalledWith('3 items added from your note'),
+      );
+      expect(input).toHaveValue('');
+    });
+  });
+
   it('opens New prescription with a line for each medicine a smart note names', async () => {
     const { user, router } = await openBento();
     const clinical = await card('clinical');

@@ -252,6 +252,23 @@ export function offeringsByName<T extends Pick<OfferingRecord, 'name'>>(
 }
 
 /**
+ * Whether an offering is sold at a branch (Offerings › Available at): one that names no branch is
+ * sold at every branch, one that names some only there. No branch known yet (`null`) holds it back
+ * from nobody. The invoice lines, the appointment form's treatments and New treatment all ask it, so
+ * a treatment hidden from a branch's bills is hidden from its bookings too (bug 198).
+ */
+export function soldAtBranch(
+  offering: Pick<OfferingRecord, 'branchIds'>,
+  branchId: string | null,
+): boolean {
+  return (
+    branchId === null ||
+    offering.branchIds.length === 0 ||
+    offering.branchIds.includes(branchId)
+  );
+}
+
+/**
  * The offerings an invoice of `type` lists at `branchId` (`payments.md:142`): active, sold there
  * (an offering for every branch is), and of the type — a consultation invoice lists
  * consultations only, a clinic one everything else.
@@ -263,10 +280,7 @@ export function offeringsFor(
 ): OfferingRecord[] {
   return offerings.filter((offering) => {
     if (!offering.isActive) return false;
-    const atBranch =
-      branchId === null ||
-      offering.branchIds.length === 0 ||
-      offering.branchIds.includes(branchId);
+    const atBranch = soldAtBranch(offering, branchId);
     const consultation = offering.category === 'consultation';
     return atBranch && consultation === (type === 'consultation');
   });

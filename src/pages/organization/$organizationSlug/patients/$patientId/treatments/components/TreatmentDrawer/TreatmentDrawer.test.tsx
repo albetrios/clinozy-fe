@@ -102,7 +102,38 @@ vi.mock('@/shared/api/app/today-api.ts', async (importOriginal) => ({
 vi.mock('@/shared/api/app/directory-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof DirectoryApiModule>()),
   fetchTeamDirectory: vi.fn(async () => TEAM),
+  // The roles the team doubles hold (Doctor): who may be a record's doctor.
+  fetchRoleDirectory: (await import('@/tests/utils/app-shell-doubles.ts'))
+    .fixtureRoleDirectory,
 }));
+// The member books at Vesu, the one branch the test price list is sold at (`offeringRecord`), and
+// at Adajan, the main branch, which sells only what is sold everywhere (bug 198).
+const SALE_BRANCHES = vi.hoisted(() => ({ picked: [] as string[] }));
+vi.mock('@/shared/api/app/branches-api.ts', async (importOriginal) => {
+  const { TEST_OFFERING_BRANCH_ID: vesu } =
+    await import('@/tests/utils/offering-doubles.ts');
+  const branch = (id: string, name: string, isMain: boolean) => ({
+    id,
+    name,
+    tone: 'sage' as const,
+    isMain,
+    opensAt: '09:00',
+    closesAt: '20:00',
+    workingDays: [],
+    reviewLink: null,
+  });
+  return {
+    ...(await importOriginal<object>()),
+    fetchActiveBranches: vi.fn(async () =>
+      SALE_BRANCHES.picked.length > 0
+        ? [
+            branch('brn_adajan00000000000000', 'Adajan', true),
+            branch(vesu, 'Vesu', false),
+          ]
+        : [branch(vesu, 'Vesu', true)],
+    ),
+  };
+});
 vi.mock('@/shared/tenancy/my-membership.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   findMyMembershipId: vi.fn(async () => TEAM[0]?.id ?? null),
@@ -166,6 +197,7 @@ beforeEach(() => {
   viewport.tier = 'desktop';
   for (const fn of Object.values(notifyMock)) fn.mockReset();
   visits.open = null;
+  SALE_BRANCHES.picked = [];
   Object.assign(world, seededTreatmentsWorld());
 });
 afterEach(() => resetTreatments());
@@ -1051,5 +1083,38 @@ describe('New treatment — the session number of another treatment', () => {
     await user.click(within(drawer).getByTestId('treatment-drawer-session-increase'));
     await user.click(within(drawer).getByRole('button', { name: 'Underarm Peel' }));
     expect(number(drawer)).toHaveValue('9');
+  });
+});
+
+describe('New treatment — only what the branch sells (bug 198)', () => {
+  const PICO = offeringRecord({
+    id: 'off_pico000000000000000000',
+    name: 'Pico laser toning',
+    category: 'treatment',
+  });
+  const GLOW = offeringRecord({
+    id: 'off_glow000000000000000000',
+    name: 'Glow facial',
+    category: 'treatment',
+    branchIds: [],
+  });
+
+  it('offers at the main branch only what is sold there — an offering of Vesu is not', async () => {
+    // Two branches, no header pick: a new session is at the main branch, Adajan.
+    SALE_BRANCHES.picked = ['two'];
+    world.offerings = [PICO, GLOW];
+    const { drawer } = await openNew();
+    const chips = within(drawer).getAllByTestId(/^treatment-drawer-name-quick-/);
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Glow facial']);
+  });
+
+  it('offers it where it is sold', async () => {
+    world.offerings = [PICO, GLOW];
+    const { drawer } = await openNew();
+    const chips = within(drawer).getAllByTestId(/^treatment-drawer-name-quick-/);
+    expect(chips.map((chip) => chip.textContent)).toEqual([
+      'Glow facial',
+      'Pico laser toning',
+    ]);
   });
 });

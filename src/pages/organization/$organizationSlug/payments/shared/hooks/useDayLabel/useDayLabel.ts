@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { addCivilDays, appToday, localDateOf } from '@/shared/api/app/app-time.ts';
+import { addCivilDays, localDateOf } from '@/shared/api/app/app-time.ts';
 import { PICKER_KEYS, PICKER_NS } from '@/shared/components/Picker/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 
 /**
@@ -18,7 +18,7 @@ export function useDayLabel({
 }: { yesterday?: boolean; relative?: boolean } = {}): (day: string) => string {
   const { t } = useTranslation(PICKER_NS);
   const { formatDate } = useLocaleFormat();
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   return (day) => {
     if (relative && day === today) return t(PICKER_KEYS.date.today);
     if (relative && yesterday && day === addCivilDays(today, -1)) {

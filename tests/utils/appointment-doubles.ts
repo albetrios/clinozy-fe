@@ -26,6 +26,9 @@ export const APPOINTMENT_TOMORROW = '2026-10-04';
 /** The branch every test booking files under. */
 export const TEST_BRANCH_ID = 'brn_main0000000000000000';
 
+/** The Doctor role of the test clinic (`GET /app/roles`, `appShellRoles`). */
+export const TEST_DOCTOR_ROLE_ID = 'rol_doctor00000000000000';
+
 /** A member of the team — Dr. Nisha Shah unless told otherwise. */
 export function teamDoctor(overrides: Partial<AppointmentStaff> = {}): AppointmentStaff {
   return {
@@ -34,7 +37,7 @@ export function teamDoctor(overrides: Partial<AppointmentStaff> = {}): Appointme
     name: 'Nisha Shah',
     initials: 'NS',
     tone: 'sky',
-    roleIds: [],
+    roleIds: [TEST_DOCTOR_ROLE_ID],
     branchIds: [TEST_BRANCH_ID],
     ...overrides,
   };

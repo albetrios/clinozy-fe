@@ -7,6 +7,7 @@ import { reachLinks, ReachRow } from '@/shared/components/PersonCard/index.ts';
 import { PickerSheet } from '@/shared/components/Picker/index.ts';
 import { RoomViewAction } from '@/shared/components/RoomToolbar/index.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
+import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { useMessageTranslator } from '@/shared/hooks/useMessageTranslator/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { MessageSquare } from '@/shared/icons/index.ts';
@@ -94,7 +95,7 @@ function ReminderRow({ reminder, clinic }: { reminder: SaleReminder; clinic: str
  * view action with Status Unpaid — a 400px panel under the button (the 82%
  * bottom sheet on a phone) listing each customer the unpaid sales name, the
  * largest due first, as the server sums them (`GET /app/medical-sales/dues`,
- * MD25, N20) over the list's search and Created. Messaging is not built, so nothing is sent from here and
+ * MD25, N20) over the list's search, Created and the header's branches (bug 208). Messaging is not built, so nothing is sent from here and
  * nothing claims it was (the prototype toasts "WhatsApp reminders sent for
  * unpaid sales", H:5441): WhatsApp opens the customer's chat with the
  * reminder typed, ready to send — in the message language (Q-X2) — Call
@@ -105,12 +106,13 @@ export function PaymentReminders({ params }: PaymentRemindersProps) {
   const { t } = useTranslation(MEDICAL_NS);
   const { t: tPanel } = useTranslation(MEDICAL_DRAWERS_NS);
   const formatRupees = useRupeeFormat();
+  const { formatNumber } = useLocaleFormat();
   const [open, setOpen] = useState(false);
   const reminders = useSaleReminders(params).data;
   if (!reminders || reminders.customers.length === 0) return null;
-  const { customers, clinicName } = reminders;
+  // The server's totals count every buyer who owes; the list stops at its limit (100).
+  const { customers, clinicName, customerCount, dueTotal } = reminders;
   const label = t(MEDICAL_KEYS.viewActions.paymentReminders);
-  const total = customers.reduce((sum, reminder) => sum + reminder.due, 0);
   return (
     <PickerSheet
       open={open}
@@ -138,11 +140,23 @@ export function PaymentReminders({ params }: PaymentRemindersProps) {
             data-testid={`${TEST_ID}-summary`}
             className="text-muted-foreground text-xs leading-[normal]"
           >
-            {tPanel(K.summary, { count: customers.length, amount: formatRupees(total) })}
+            {tPanel(K.summary, {
+              count: customerCount,
+              number: formatNumber(customerCount),
+              amount: formatRupees(dueTotal),
+            })}
           </span>
           <span className="text-caption text-muted-foreground-strong pt-1 leading-[normal] text-pretty">
             {tPanel(K.hint)}
           </span>
+          {customerCount > customers.length && (
+            <span
+              data-testid={`${TEST_ID}-top-shown`}
+              className="text-caption text-muted-foreground-strong leading-[normal] text-pretty"
+            >
+              {tPanel(K.topShown, { number: formatNumber(customers.length) })}
+            </span>
+          )}
         </div>
         <TooltipProvider>
           <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-auto p-2">

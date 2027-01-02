@@ -204,6 +204,45 @@ describe('organization-api memberships', () => {
     expect(member.status).toBe('suspended');
   });
 
+  it('updateMember says which branches the change took them off, with the visits still to come there (#202)', async () => {
+    patchMock.mockResolvedValue({
+      data: WIRE_MEMBER,
+      meta: {
+        request_id: 'req_1',
+        removed_branches: [
+          { branch_id: BRN, upcoming_appointments: 3 },
+          { branch_id: 'brn_bbbbbbbbbb0123456789x', upcoming_appointments: 0 },
+        ],
+      },
+    });
+    const member = await updateMember({ membershipId: MEM, change: { branchIds: [] } });
+    expect(member.id).toBe(MEM);
+    expect(member.removedBranches).toEqual([
+      { branchId: BRN, comingVisits: 3 },
+      { branchId: 'brn_bbbbbbbbbb0123456789x', comingVisits: 0 },
+    ]);
+  });
+
+  it('updateMember and inviteMember read no branch left from a server that does not say, or says it in another shape', async () => {
+    patchMock.mockResolvedValueOnce({ data: WIRE_MEMBER });
+    const older = await updateMember({ membershipId: MEM, change: { branchIds: [] } });
+    expect(older.removedBranches).toEqual([]);
+    patchMock.mockResolvedValueOnce({
+      data: WIRE_MEMBER,
+      meta: { removed_branches: [{ branch_id: BRN }] },
+    });
+    const odd = await updateMember({ membershipId: MEM, change: { branchIds: [] } });
+    expect(odd.removedBranches).toEqual([]);
+    postMock.mockResolvedValueOnce({
+      data: INVITED_WIRE,
+      meta: { removed_branches: [] },
+    });
+    const invited = await inviteMember({
+      invite: { email: 'new@acme.test', roleIds: [ROL] },
+    });
+    expect(invited.removedBranches).toEqual([]);
+  });
+
   it('updateMember never sends "invited" as a status', async () => {
     patchMock.mockResolvedValue({ data: WIRE_MEMBER });
     await updateMember({ membershipId: MEM, change: { status: 'invited' } });

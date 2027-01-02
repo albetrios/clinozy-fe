@@ -31,11 +31,9 @@ function label(task: TaskDueLabelInput): string {
 }
 
 const initialHourCycle = useLocaleStore.getState().hourCycle;
-// The clock of the fixtures: a date in another year than today's carries its year, so an
-// unpinned run after 2026 read "7 Oct 2026".
+// The labels drop the year within the current one: the clock stays in 2026 (these broke on 1 Jan 2027).
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -133,6 +131,23 @@ describe('useTaskDueAtWords', () => {
     expect(withoutBidiMarks(result.current('2026-10-05', '11:00', NOW))).toBe(
       'Tomorrow 11:00',
     );
+    expect(withoutBidiMarks(result.current('2026-10-07', '15:30', NOW))).toMatch(
+      /^(Oct 7|7 Oct) 15:30$/,
+    );
+  });
+});
+
+describe('read at `now`, whatever the real date', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('writes no year for a date in the year of `now`, even once the real year has turned', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-01T06:00:00.000Z'));
+    useLocaleStore.setState({ hourCycle: 'h23' });
+    expect(label(open('2026-10-07T10:00:00.000Z'))).toMatch(/^(Oct 7|7 Oct) 15:30$/);
+    const { result } = renderHook(() => useTaskDueAtWords());
     expect(withoutBidiMarks(result.current('2026-10-07', '15:30', NOW))).toMatch(
       /^(Oct 7|7 Oct) 15:30$/,
     );

@@ -23,15 +23,17 @@ import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { useOpenVisit, useStartVisit } from '@/shared/hooks/useVisits/index.ts';
 
 import type { RailUpNextActions } from '../../components/PatientRail/index.ts';
-import { useDefaultStaff } from '../../shared/components/PatientStaffPicker/index.ts';
 import { usePatientFileActions } from '../../shared/hooks/usePatientFileActions/index.ts';
 import { usePatientFileContext } from '../../shared/patient-file-context.ts';
 
 /**
- * Start visit (D18): checks in the patient's booking today, else books a walk-in with their usual
- * doctor (else the signed-in member), then opens the flow — and after a walk-in names a booking
- * still to come, whose Open goes to it in Appointments (clinozy-be D3, D20). Undefined — hidden —
- * unless `shown`: the Overview is the member's, no visit is open and they may move a booking.
+ * Start visit (D18): checks in the patient's booking today, else books a walk-in, then opens the
+ * flow — and after a walk-in names a booking still to come, whose Open goes to it in Appointments
+ * (clinozy-be D3, D20). The walk-in's branch and doctor are `useStartVisit`'s to choose: a branch
+ * the member works at (asked when it is not clear), and the patient's usual doctor, else the branch's default doctor, else a
+ * member holding a doctor's role — never simply the first of the team (bugs 156, 162, 199).
+ * Undefined — hidden — unless `shown`: the Overview is the member's, no visit is open and they may
+ * move a booking.
  */
 function useStartVisitAction({
   file,
@@ -45,10 +47,9 @@ function useStartVisitAction({
   openBooking: (appointmentId: string) => void;
 }) {
   const start = useStartVisit({ openBooking });
-  const doctor = useDefaultStaff('doctor', file?.patient.doctorId);
   if (!(file && shown)) return undefined;
   const patientId = file.patient.id;
-  return () => start.mutate({ patientId, doctorId: doctor.id }, { onSuccess: onStarted });
+  return () => start.mutate({ patientId }, { onSuccess: onStarted });
 }
 
 /** Where the file's own links go — each hidden (undefined) when the member can't. */

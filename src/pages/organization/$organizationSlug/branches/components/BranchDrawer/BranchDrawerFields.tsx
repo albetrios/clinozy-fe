@@ -486,10 +486,25 @@ function personOption(
 }
 
 /**
+ * What a default with someone to pick does, said only where it is true (#199): the doctor starts a
+ * visit booked here; the front desk owns its visit-confirmation tasks; no form reads the therapist
+ * or the pharmacist, so theirs says nothing.
+ */
+function defaultHint(
+  role: BranchDefaultRole,
+  t: (key: string) => string,
+): string | undefined {
+  if (role === 'doctor') return t(K.hints.preselected);
+  if (role === 'desk') return t(K.hints.deskTasks);
+  return undefined;
+}
+
+/**
  * Step 3, "People" (`users.md:193–197`): Team — who works here, the active
  * users with you first — then the four default people, each "Nobody" or a
- * team member holding the role (front desk: Front desk or Counsellor),
- * preselected in forms here. The pharmacist field is one full-width "Nobody"
+ * team member holding the role (front desk: Front desk or Counsellor) — the
+ * doctor preselected in bookings here, the front desk owner of the visit
+ * confirmation tasks ({@link defaultHint}). The pharmacist field is one full-width "Nobody"
  * chip while the team has none (H:5212).
  */
 export function BranchPeopleFields({
@@ -543,8 +558,7 @@ export function BranchPeopleFields({
         {BRANCH_DEFAULT_ROLES.map((role) => {
           const pool = defaultPool(role, team, directory.preset);
           const id = `${idPrefix}-default-${role}`;
-          const hint =
-            pool.length > 0 ? t(K.hints.preselected) : t(K.hints.addFirst[role]);
+          const hint = pool.length > 0 ? defaultHint(role, t) : t(K.hints.addFirst[role]);
           if (role === 'pharmacist' && pool.length === 0) {
             return (
               <DrawerField key={role} span="full" label={t(K.fields[role])} hint={hint}>

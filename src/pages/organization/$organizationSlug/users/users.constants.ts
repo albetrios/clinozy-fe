@@ -149,6 +149,17 @@ export const USERS_KEYS = {
     added: 'drawer.added',
     /** "Dr. Reenal Chaniyara saved". */
     saved: 'drawer.saved',
+    /**
+     * After a save took someone off branches where they still have visits to come (#202), one per
+     * branch: "Dr. Nitin still has 3 coming visits at Main …" (plural by `count`); "A team member"
+     * or "a branch they left" when the screen cannot name one; the link to their visits.
+     */
+    comingVisits: {
+      message: 'drawer.comingVisits.message',
+      someone: 'drawer.comingVisits.someone',
+      someBranch: 'drawer.comingVisits.someBranch',
+      see: 'drawer.comingVisits.see',
+    },
   },
   /** The reason confirm over a Team row or the user drawer (`users.md:238–252`). */
   deleteUser: {

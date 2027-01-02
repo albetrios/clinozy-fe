@@ -36,7 +36,7 @@
     "reorderLow": "Niedrigen Bestand nachbestellen",
     "sellAllDiscount": "Alle mit 20 % Rabatt verkaufen",
     "removeDiscount": "Ablaufrabatt entfernen",
-    "prescriptions": "Offene Rezepte",
+    "prescriptions": "Offene Rezepte · {{number}}",
     "paymentReminders": "Zahlungserinnerungen senden",
     "payAllReceived": "Alle erhaltenen zahlen · {{amount}}",
     "gstSummary": "GST-Übersicht"
@@ -423,7 +423,9 @@
         "paid": "Bezahlt",
         "credit": "Gutschrift · {{batch}}",
         "creditStage": "Gutschrift",
-        "adjusted": "Verrechnet"
+        "adjusted": "Verrechnet",
+        "open": "Offen",
+        "left": "{{amount}} übrig"
       },
       "quickFill": {
         "newOrder": "Neue Bestellung",
@@ -779,13 +781,16 @@
       "enterPackPrice": "Preis pro Packung eingeben"
     },
     "prescriptions": {
-      "sub": "Rezept {{rx}} · {{date}} · {{medicines}}"
+      "sub": "Rezept {{rx}} · {{date}} · {{medicines}}",
+      "search_one": "{{number}} offen · Name, Handy oder Rezept-Nr. suchen",
+      "search_other": "{{number}} offen · Name, Handy oder Rezept-Nr. suchen"
     },
     "reminders": {
       "title": "Zahlungserinnerungen",
-      "summary_one": "{{count}} Kunde schuldet {{amount}}",
-      "summary_other": "{{count}} Kunden schulden {{amount}}",
+      "summary_one": "{{number}} Kunde schuldet {{amount}}",
+      "summary_other": "{{number}} Kunden schulden {{amount}}",
       "hint": "WhatsApp öffnet sich mit der fertigen Erinnerung – Sie senden sie dort ab.",
+      "topShown": "Angezeigt werden die {{number}} mit der höchsten Schuld — Suche oder Erstellt grenzen die Liste ein, um die übrigen zu erreichen.",
       "dueOne": "{{amount}} offen · Verkauf #{{seq}}",
       "dueMany_one": "{{amount}} offen · {{count}} Verkauf",
       "dueMany_other": "{{amount}} offen · {{count}} Verkäufe",

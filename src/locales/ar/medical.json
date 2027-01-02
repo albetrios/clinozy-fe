@@ -36,7 +36,7 @@
     "reorderLow": "إعادة طلب المخزون المنخفض",
     "sellAllDiscount": "بيع الكل بخصم 20%",
     "removeDiscount": "إزالة خصم قرب انتهاء الصلاحية",
-    "prescriptions": "وصفات بانتظار الصرف",
+    "prescriptions": "وصفات بانتظار الصرف · {{number}}",
     "paymentReminders": "إرسال تذكيرات الدفع",
     "payAllReceived": "ادفع كل المستلم · {{amount}}",
     "gstSummary": "ملخص GST"
@@ -499,7 +499,9 @@
         "paid": "مدفوع",
         "credit": "رصيد دائن · {{batch}}",
         "creditStage": "رصيد دائن",
-        "adjusted": "تمت التسوية"
+        "adjusted": "تمت التسوية",
+        "open": "مفتوح",
+        "left": "المتبقي {{amount}}"
       },
       "quickFill": {
         "newOrder": "أمر شراء جديد",
@@ -875,17 +877,24 @@
       "enterPackPrice": "أدخل سعر العبوة الواحدة"
     },
     "prescriptions": {
-      "sub": "وصفة {{rx}} · {{date}} · {{medicines}}"
+      "sub": "وصفة {{rx}} · {{date}} · {{medicines}}",
+      "search_zero": "بالانتظار: {{number}} · ابحث بالاسم أو الجوال أو رقم الوصفة",
+      "search_one": "بالانتظار: {{number}} · ابحث بالاسم أو الجوال أو رقم الوصفة",
+      "search_two": "بالانتظار: {{number}} · ابحث بالاسم أو الجوال أو رقم الوصفة",
+      "search_few": "بالانتظار: {{number}} · ابحث بالاسم أو الجوال أو رقم الوصفة",
+      "search_many": "بالانتظار: {{number}} · ابحث بالاسم أو الجوال أو رقم الوصفة",
+      "search_other": "بالانتظار: {{number}} · ابحث بالاسم أو الجوال أو رقم الوصفة"
     },
     "reminders": {
       "title": "تذكيرات الدفع",
-      "summary_zero": "{{count}} عملاء مدينون بمبلغ {{amount}}",
-      "summary_one": "{{count}} عميل مدين بمبلغ {{amount}}",
-      "summary_two": "{{count}} عميلان مدينان بمبلغ {{amount}}",
-      "summary_few": "{{count}} عملاء مدينون بمبلغ {{amount}}",
-      "summary_many": "{{count}} عميلًا مدينون بمبلغ {{amount}}",
-      "summary_other": "{{count}} عميل مدينون بمبلغ {{amount}}",
+      "summary_zero": "{{number}} عملاء مدينون بمبلغ {{amount}}",
+      "summary_one": "{{number}} عميل مدين بمبلغ {{amount}}",
+      "summary_two": "{{number}} عميلان مدينان بمبلغ {{amount}}",
+      "summary_few": "{{number}} عملاء مدينون بمبلغ {{amount}}",
+      "summary_many": "{{number}} عميلًا مدينون بمبلغ {{amount}}",
+      "summary_other": "{{number}} عميل مدينون بمبلغ {{amount}}",
       "hint": "يفتح واتساب والتذكير مكتوب — وترسله أنت من هناك.",
+      "topShown": "يظهر أعلى {{number}} مديونية — استخدم البحث أو تاريخ الإنشاء لتضييق القائمة والوصول إلى الباقين.",
       "dueOne": "{{amount}} مستحق · البيع \u2066#{{seq}}\u2069",
       "dueMany_zero": "{{amount}} مستحق · {{count}} مبيعات",
       "dueMany_one": "{{amount}} مستحق · {{count}} بيع",

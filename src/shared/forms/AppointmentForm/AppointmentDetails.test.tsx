@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import type { OfferingCategory } from '@/shared/api/app/app-schema.ts';
 import type { AppointmentTreatment } from '@/shared/api/app/appointments-contracts.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import { TooltipProvider } from '@/shared/components/ui/tooltip.tsx';
@@ -16,6 +17,8 @@ import {
   applyAppointmentChange,
   type AppointmentDraft,
   emptyDraft,
+  offeredCommonTreatments,
+  type SavedTreatment,
 } from './appointment-form-model.ts';
 import { AppointmentDetails } from './AppointmentDetails.tsx';
 
@@ -63,10 +66,23 @@ function Details({
   start,
   consultationPromise,
   branches,
+  treatments = TREATMENTS,
+  catalogue = treatments.map(({ name }) => ({ name, category: 'treatment' as const })),
+  loading = false,
+  savedTreatment,
+  locked,
 }: {
   start: AppointmentDraft;
   branches?: BranchOption[];
   consultationPromise?: 'added' | 'pick' | 'none';
+  /** The active treatments "From offerings". */
+  treatments?: AppointmentTreatment[];
+  /** Every offering's name and category, any state or branch. */
+  catalogue?: readonly { name: string; category: OfferingCategory }[];
+  /** The catalogue is still on its way. */
+  loading?: boolean;
+  savedTreatment?: SavedTreatment;
+  locked?: boolean;
 }) {
   const [draft, setDraft] = useState(start);
   // The Picker reads its options through a query.
@@ -84,7 +100,10 @@ function Details({
             }
             branches={branches}
             staff={[DOCTOR_NISHA, DOCTOR_ARJUN]}
-            treatments={TREATMENTS}
+            treatments={treatments}
+            commonTreatments={offeredCommonTreatments(loading ? undefined : catalogue)}
+            savedTreatment={savedTreatment}
+            locked={locked}
             consultationPromise={consultationPromise}
             disabled={false}
             idPrefix="test"
@@ -259,7 +278,7 @@ describe('AppointmentDetails — step 1 (H:2764–2773)', () => {
     expect(draftNow()).toMatchObject({ branchId: VESU.id, time: null });
   });
 
-  it('says a booking’s branch is closed, and offers the open ones (bug 30)', async () => {
+  it('says a booking’s branch off the open list can’t be booked, and offers the open ones (bug 30)', async () => {
     const u = user();
     render(
       <Details
@@ -267,14 +286,19 @@ describe('AppointmentDetails — step 1 (H:2764–2773)', () => {
         start={{ ...emptyDraft('2026-10-05'), branchId: 'brn_closed', time: '11:00' }}
       />,
     );
-    expect(screen.getByTestId(IDS.branch)).toHaveTextContent('Closed branch');
+    expect(screen.getByTestId(IDS.branch)).toHaveTextContent('Can’t book here');
     expect(
-      screen.getByText('This branch is closed · pick another to move the visit'),
+      screen.getByText(
+        'This branch isn’t open to you for booking · pick another to move the visit',
+      ),
     ).toBeInTheDocument();
+    // It cannot tell closed from not the member's: it claims neither.
+    expect(screen.getByTestId(IDS.branch)).not.toHaveTextContent(/closed|your/i);
+    expect(screen.queryByText(/is closed|don’t work/i)).toBeNull();
     await u.click(screen.getByTestId(IDS.branch));
     await u.click(await screen.findByTestId(`${IDS.branch}-option-${VESU.id}`));
     expect(draftNow().branchId).toBe(VESU.id);
-    expect(screen.queryByText(/This branch is closed/)).toBeNull();
+    expect(screen.queryByText(/isn’t open to you/)).toBeNull();
   });
 
   it('offers no Branch where there is no other branch to go to', () => {
@@ -320,5 +344,289 @@ describe('AppointmentDetails — step 1 (H:2764–2773)', () => {
     });
     expect(screen.getByLabelText('Reason')).toBe(screen.getByTestId(IDS.reason));
     expect(screen.getByLabelText('Notes')).toBe(screen.getByTestId(IDS.notes));
+  });
+
+  describe('the clinic’s own treatment of a common name (bug 105)', () => {
+    const HYDRAFACIAL: AppointmentTreatment = {
+      id: 'off_hydra000000000000000',
+      name: 'Hydrafacial',
+      durationMin: 90,
+      specialty: 'skin',
+      tone: 'mint',
+    };
+    const treatmentDraft = { ...emptyDraft('2026-10-05'), type: 'treatment' as const };
+
+    it('books its own Hydrafacial for 90 minutes, linked — the name shown once', async () => {
+      const u = user();
+      render(<Details start={treatmentDraft} treatments={[HYDRAFACIAL]} />);
+      await u.click(screen.getByTestId(IDS.treatment));
+      const own = await screen.findByTestId(`${IDS.treatment}-option-${HYDRAFACIAL.id}`);
+      expect(own).toHaveTextContent('90 min');
+      expect(screen.getAllByRole('option', { name: /Hydrafacial/ })).toHaveLength(1);
+      await u.click(own);
+      expect(draftNow()).toMatchObject({
+        serviceLabel: 'Hydrafacial',
+        offeringId: HYDRAFACIAL.id,
+        durationMin: 90,
+      });
+    });
+
+    it('never offers the built-in twin of one switched off or sold at another branch', async () => {
+      const u = user();
+      render(
+        <Details
+          start={treatmentDraft}
+          treatments={[]}
+          catalogue={[{ name: 'Hydrafacial', category: 'treatment' }]}
+        />,
+      );
+      await u.click(screen.getByTestId(IDS.treatment));
+      await screen.findByTestId(`${IDS.treatment}-option-common:Peel`);
+      expect(
+        screen.queryByTestId(`${IDS.treatment}-option-common:Hydrafacial`),
+      ).not.toBeInTheDocument();
+    });
+
+    it('offers no built-in while the clinic’s list loads', async () => {
+      const u = user();
+      render(<Details start={treatmentDraft} treatments={[]} loading />);
+      await u.click(screen.getByTestId(IDS.treatment));
+      await act(async () => undefined);
+      expect(
+        screen.queryByTestId(`${IDS.treatment}-option-common:Hydrafacial`),
+      ).not.toBeInTheDocument();
+    });
+
+    it('finds both kinds in one search: the clinic’s own and a built-in it does not sell', async () => {
+      const u = user();
+      const CHEMICAL_PEEL: AppointmentTreatment = {
+        id: 'off_chempeel00000000000',
+        name: 'Chemical peel',
+        durationMin: 50,
+        specialty: 'skin',
+        tone: 'blush',
+      };
+      render(
+        <Details start={treatmentDraft} treatments={[HYDRAFACIAL, CHEMICAL_PEEL]} />,
+      );
+      await u.click(screen.getByTestId(IDS.treatment));
+      await u.type(await screen.findByTestId(`${IDS.treatment}-search`), 'peel');
+      // The clinic's own "Chemical peel" and the built-in "Peel" the clinic does not sell.
+      expect(
+        await screen.findByTestId(`${IDS.treatment}-option-${CHEMICAL_PEEL.id}`),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId(`${IDS.treatment}-option-common:Peel`),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId(`${IDS.treatment}-option-${HYDRAFACIAL.id}`),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId(`${IDS.treatment}-option-common:LHR Treatment`),
+      ).not.toBeInTheDocument();
+    });
+
+    it('offers the four built-ins to a new clinic with no offerings', async () => {
+      const u = user();
+      render(<Details start={treatmentDraft} treatments={[]} catalogue={[]} />);
+      await u.click(screen.getByTestId(IDS.treatment));
+      for (const label of ['Treatment', 'LHR Treatment', 'Peel', 'Hydrafacial']) {
+        expect(
+          await screen.findByTestId(`${IDS.treatment}-option-common:${label}`),
+        ).toBeInTheDocument();
+      }
+    });
+  });
+
+  it('shows a booked treatment that is no longer sold by its saved name (bug 203)', () => {
+    const saved = {
+      label: 'Milk facial',
+      offeringId: 'off_milk0000000000000000',
+      minutes: 45,
+    };
+    render(
+      <Details
+        start={{
+          ...emptyDraft('2026-10-05'),
+          type: 'treatment',
+          serviceLabel: saved.label,
+          offeringId: saved.offeringId,
+          durationMin: 45,
+        }}
+        savedTreatment={saved}
+      />,
+    );
+    expect(screen.getByTestId(IDS.treatment)).toHaveTextContent(
+      'Milk facial (not sold any more)',
+    );
+    expect(draftNow()).toMatchObject({ offeringId: saved.offeringId, durationMin: 45 });
+  });
+
+  it('keeps a new visit’s pick empty rather than offer a treatment no longer sold (bug 203)', () => {
+    render(
+      <Details
+        start={{
+          ...emptyDraft('2026-10-05'),
+          type: 'treatment',
+          serviceLabel: 'Milk facial',
+          offeringId: 'off_milk0000000000000000',
+        }}
+      />,
+    );
+    expect(screen.getByTestId(IDS.treatment)).toHaveTextContent('Pick a treatment');
+  });
+
+  it('fixes the branch of a checked-in visit and says why, like the doctor (review of bug 156)', async () => {
+    const u = user();
+    render(
+      <Details
+        locked
+        branches={[VESU, ADAJAN]}
+        start={{
+          ...emptyDraft('2026-10-05'),
+          branchId: ADAJAN.id,
+          doctorId: DOCTOR_NISHA.id,
+          time: '09:30',
+          status: 'checked_in',
+        }}
+      />,
+    );
+    const reasonId = screen.getByTestId(IDS.detailsLocked).id;
+    const branch = screen.getByTestId(IDS.branch);
+    expect(branch).toBeDisabled();
+    expect(branch.getAttribute('aria-describedby')?.split(' ')).toContain(reasonId);
+    await u.click(branch);
+    expect(screen.queryByTestId(`${IDS.branch}-option-${VESU.id}`)).toBeNull();
+    expect(draftNow().branchId).toBe(ADAJAN.id);
+  });
+
+  it('locks type, treatment, doctor and length after check-in and says why — reason and notes stay open (bug 156)', async () => {
+    const u = user();
+    render(
+      <Details
+        locked
+        start={{
+          ...emptyDraft('2026-10-05'),
+          type: 'treatment',
+          serviceLabel: 'Peel',
+          doctorId: DOCTOR_NISHA.id,
+          time: '09:30',
+          status: 'checked_in',
+        }}
+      />,
+    );
+    expect(screen.getByTestId(IDS.detailsLocked)).toHaveTextContent(
+      'This visit has started · type, treatment, doctor and length can no longer change',
+    );
+    // The reason is announced with each fixed control.
+    const reasonId = screen.getByTestId(IDS.detailsLocked).id;
+    expect(reasonId).not.toBe('');
+    for (const control of [
+      screen.getByTestId(IDS.type),
+      screen.getByTestId(IDS.treatment),
+      screen.getByTestId(IDS.doctor),
+      screen.getByTestId(IDS.length),
+    ]) {
+      expect(control.getAttribute('aria-describedby')?.split(' ')).toContain(reasonId);
+    }
+    expect(screen.getByTestId(`${IDS.type}-consultation`)).toBeDisabled();
+    expect(screen.getByTestId(IDS.treatment)).toBeDisabled();
+    expect(screen.getByTestId(IDS.doctor)).toBeDisabled();
+    expect(screen.getByTestId(`${IDS.length}-60`)).toBeDisabled();
+    await u.type(screen.getByTestId(IDS.notes), 'Wants a peel');
+    expect(draftNow()).toMatchObject({
+      notes: 'Wants a peel',
+      doctorId: DOCTOR_NISHA.id,
+      time: '09:30',
+    });
+  });
+
+  it('leaves every field open before check-in (bug 156)', () => {
+    render(
+      <Details start={{ ...emptyDraft('2026-10-05'), doctorId: DOCTOR_NISHA.id }} />,
+    );
+    expect(screen.queryByTestId(IDS.detailsLocked)).toBeNull();
+    expect(screen.getByTestId(`${IDS.type}-treatment`)).toBeEnabled();
+    expect(screen.getByTestId(IDS.doctor)).toBeEnabled();
+    expect(screen.getByTestId(`${IDS.length}-60`)).toBeEnabled();
+  });
+
+  describe('the Treatment type chip (bug 105)', () => {
+    const OWN_TREATMENT: AppointmentTreatment = {
+      id: 'off_treat00000000000000',
+      name: 'Treatment',
+      durationMin: 90,
+      specialty: 'skin',
+      tone: 'sage',
+    };
+
+    it('books the clinic’s own "Treatment" — 90 minutes, linked', async () => {
+      const u = user();
+      render(<Details start={emptyDraft('2026-10-05')} treatments={[OWN_TREATMENT]} />);
+      await u.click(screen.getByTestId(`${IDS.type}-treatment`));
+      expect(draftNow()).toMatchObject({
+        serviceLabel: 'Treatment',
+        offeringId: OWN_TREATMENT.id,
+        durationMin: 90,
+      });
+    });
+
+    it('asks for a treatment when the clinic’s own "Treatment" is switched off', async () => {
+      const u = user();
+      render(
+        <Details
+          start={emptyDraft('2026-10-05')}
+          treatments={[]}
+          catalogue={[{ name: 'Treatment', category: 'treatment' }]}
+        />,
+      );
+      await u.click(screen.getByTestId(`${IDS.type}-treatment`));
+      expect(draftNow()).toMatchObject({ serviceLabel: '', offeringId: null });
+      expect(screen.getByTestId(IDS.treatment)).toHaveTextContent('Pick a treatment');
+    });
+
+    it('keeps a product called "Peel" from hiding the built-in Peel', async () => {
+      const u = user();
+      render(
+        <Details
+          start={{ ...emptyDraft('2026-10-05'), type: 'treatment' }}
+          treatments={[]}
+          catalogue={[{ name: 'Peel', category: 'product' }]}
+        />,
+      );
+      await u.click(screen.getByTestId(IDS.treatment));
+      expect(
+        await screen.findByTestId(`${IDS.treatment}-option-common:Peel`),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('shows an old built-in visit by its own name and length — never the clinic’s (bug 105, 203)', () => {
+    const saved = { label: 'Hydrafacial', offeringId: null, minutes: 45 };
+    render(
+      <Details
+        start={{
+          ...emptyDraft('2026-10-05'),
+          type: 'treatment',
+          serviceLabel: 'Hydrafacial',
+          durationMin: 45,
+        }}
+        treatments={[
+          {
+            id: 'off_hydra000000000000000',
+            name: 'Hydrafacial',
+            durationMin: 90,
+            specialty: 'skin',
+            tone: 'mint',
+          },
+        ]}
+        savedTreatment={saved}
+      />,
+    );
+    const trigger = screen.getByTestId(IDS.treatment);
+    expect(trigger).toHaveTextContent('Hydrafacial');
+    expect(trigger).toHaveTextContent('45 min');
+    expect(trigger).not.toHaveTextContent('90 min');
+    expect(trigger).not.toHaveTextContent('not sold any more');
   });
 });

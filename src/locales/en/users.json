@@ -136,7 +136,14 @@
     "mobileInvalid": "Mobile needs 10 digits",
     "noPlatformRole": "There’s no role to give them yet · ask an admin",
     "added": "{{name}} added",
-    "saved": "{{name}} saved"
+    "saved": "{{name}} saved",
+    "comingVisits": {
+      "message_one": "{{name}} still has {{count}} coming visit at {{branch}}. It stays booked; move it or pick someone else.",
+      "message_other": "{{name}} still has {{count}} coming visits at {{branch}}. They stay booked; move them or pick someone else.",
+      "someone": "A team member",
+      "someBranch": "a branch they left",
+      "see": "See visits"
+    }
   },
   "deleteUser": {
     "title": "Delete this user?",
