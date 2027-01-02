@@ -9,7 +9,7 @@
 | Opened | 2027-01-01 |
 | Branch | fix/lane-fifteen-edge-cases |
 | Baseline | none |
-| Status | implementing |
+| Status | frozen |
 | Summary | Lane 15: eleven layout, focus and list bugs (136, 122, RT-116, 129, RT-139, 137, 138, 139, 116, 119, 124) on tablet, phone and keyboard |
 | Drop placed | 2027-01-01 |
 | Drop source | /tmp/claude-0/s/195558166623/scratchpad/drop |
@@ -23,3 +23,5 @@
 - 2027-01-01 · planning → ready-for-approval · — · Claude
 - 2027-01-01 · ready-for-approval → approved · — · Claude
 - 2027-01-01 · approved → implementing · — · Claude
+- 2027-01-02 · implementing → done · — · Claude
+- 2027-01-02 · done → frozen · — · Claude
