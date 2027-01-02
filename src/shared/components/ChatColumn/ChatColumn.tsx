@@ -351,7 +351,10 @@ function useComposeAsk({
   }, [compose, textareaRef]);
 }
 
-/** Loads the person's thread: the skeleton, a retry on failure, then the conversation. */
+/**
+ * Loads the person's thread: the skeleton, a retry when the first read fails, then the
+ * conversation — kept when a later re-read fails.
+ */
 function ChatConversation(props: ChatConversationProps) {
   const thread = useThread(props.person);
   const { t } = useChatFormat(false);
@@ -362,7 +365,8 @@ function ChatConversation(props: ChatConversationProps) {
       </div>
     );
   }
-  if (thread.isError) {
+  // A failed re-read keeps the thread it had on screen; Retry only when nothing was read yet.
+  if (thread.data === undefined) {
     return (
       <div className="bg-canvas flex min-h-0 flex-1 items-center justify-center">
         <RetryError

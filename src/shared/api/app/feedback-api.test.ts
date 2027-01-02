@@ -101,6 +101,19 @@ const FIELDS: CheckInFields = {
 afterEach(() => vi.resetAllMocks());
 
 describe('the feedback reads', () => {
+  it('never asks for the check-ins when reading the reviews alone (PF26, bug 165)', async () => {
+    vi.mocked(api.get).mockImplementation(async () =>
+      page([reviewRow({ review_date: '2026-10-01' })]),
+    );
+    const items = await listPatientFeedback(PATIENT, { checkIns: false });
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(api.get).toHaveBeenCalledWith(
+      '/app/patients/{patient_id}/reviews',
+      expect.anything(),
+    );
+    expect(items.map((item) => item.kind)).toEqual(['review']);
+  });
+
   it('reads every check-in and review of a patient, newest first, mapped', async () => {
     vi.mocked(api.get).mockImplementation(async (path: string, init?: unknown) => {
       const after = (init as { query?: { after?: string } }).query?.after;

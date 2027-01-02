@@ -8,6 +8,7 @@ import {
   listPatientReports,
 } from '@/shared/api/app/patient-reports-api.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
+import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 
 import {
   reportDouble,
@@ -168,6 +169,37 @@ describe('PatientReportsPage', () => {
     ];
     onUndo();
     await waitFor(async () => expect(await rows()).toHaveLength(2));
+  });
+
+  it.each(['doctor', 'therapist', 'counsellor'] as const)(
+    'keeps Delete from %s, who uploads — the server asks Patients delete (VC8)',
+    async (role) => {
+      renderReports(reportsUrl(), { codes: PRESET_CODES[role] });
+      await rows();
+      expect(
+        await screen.findAllByTestId('patient-reports-row-action-open'),
+      ).toHaveLength(2);
+      expect(
+        screen.queryByTestId('patient-reports-row-action-delete'),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId('patient-section-primary')).toBeInTheDocument();
+    },
+  );
+
+  it.each(['admin', 'owner'] as const)('offers %s Delete on every row', async (role) => {
+    renderReports(reportsUrl(), { codes: PRESET_CODES[role] });
+    await rows();
+    expect(
+      await screen.findAllByTestId('patient-reports-row-action-delete'),
+    ).toHaveLength(2);
+  });
+
+  it('offers Delete to a doctor once the role is given Patients delete', async () => {
+    renderReports(reportsUrl(), { codes: [...PRESET_CODES.doctor, 'patient:delete'] });
+    await rows();
+    expect(
+      await screen.findAllByTestId('patient-reports-row-action-delete'),
+    ).toHaveLength(2);
   });
 
   it('keeps Delete from a member without patient:update', async () => {

@@ -171,7 +171,7 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(at('/timeline')));
     expect(router.state.location.search).toMatchObject({ activity: 'open' });
     expect(await screen.findByTestId('patient-section-timeline')).toBeInTheDocument();
-    expect(fetchPatientFile).toHaveBeenCalledWith(TEST_PATIENT_ID);
+    expect(fetchPatientFile).toHaveBeenCalledWith(TEST_PATIENT_ID, { checkIns: true });
   });
 
   it('sends an unknown section to the Overview (S:33)', async () => {
@@ -359,13 +359,14 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
       // A visit they may not read is not "Not booked".
       expect(rail).not.toHaveTextContent('Not booked');
       expect(within(rail).queryByTestId('patient-rail-all-paid') !== null).toBe(dues);
-      // How the patient feels is a medical detail (PF26): not Marketing's.
-      const medical = role !== 'marketing';
-      expect(within(rail).queryByTestId('patient-rail-feedback') !== null).toBe(medical);
-      // No heading over nothing.
-      expect(within(rail).queryByRole('region', { name: 'Up next' }) !== null).toBe(
-        visit || dues || medical,
-      );
+      // Every one of them holds the review codes: the Feedback row shows — Marketing's with the
+      // reviews only, how the patient feels being a medical detail (PF26; bug 165).
+      const feedback = within(rail).getByTestId('patient-rail-feedback');
+      // It opens the member's Feedback card — the Pharmacist, who holds no review code and may
+      // not open Clinical notes, has none to open.
+      expect(feedback.hasAttribute('disabled')).toBe(role === 'pharmacist');
+      expect(feedback.textContent.includes('check-in')).toBe(role !== 'marketing');
+      expect(within(rail).getByRole('region', { name: 'Up next' })).toBeInTheDocument();
     },
   );
 
@@ -436,8 +437,15 @@ describe('the patient file layout (KICKOFF §6.6)', () => {
     const rail = await screen.findByTestId('patient-rail');
     await waitFor(() => expect(rail).toHaveTextContent('Hydrafacial'));
     act(() => previewPreset(queryClient, 'marketing'));
-    await waitFor(() => expect(rail).not.toHaveTextContent('Hydrafacial'));
-    expect(within(rail).getByRole('region', { name: 'About' })).toBeInTheDocument();
+    // Marketing reads no medical detail: its file is read again without the check-ins (bug 165).
+    await waitFor(() =>
+      expect(fetchPatientFile).toHaveBeenCalledWith(TEST_PATIENT_ID, { checkIns: false }),
+    );
+    const previewed = await screen.findByTestId('patient-rail');
+    expect(
+      await within(previewed).findByRole('region', { name: 'About' }),
+    ).toBeInTheDocument();
+    expect(previewed).not.toHaveTextContent('Hydrafacial');
   });
 
   it('fills the rail from the file: the next visit, and what she owes from the server', async () => {

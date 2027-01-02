@@ -439,6 +439,13 @@ export interface InvoiceDrawerOutcome {
   type: InvoiceType;
   /** Plan rows its lines bill ("· 2 offering suggestions items marked invoiced"). */
   planLinked: number;
+  /**
+   * What the saved bill comes to, in rupees — the server's answer to the save, never the
+   * drawer's preview; null when the save's answer names none (a Medical sale).
+   */
+  total: number | null;
+  /** What the saved bill still needs, in rupees, as the server saved it; null as `total`. */
+  due: number | null;
 }
 
 /**

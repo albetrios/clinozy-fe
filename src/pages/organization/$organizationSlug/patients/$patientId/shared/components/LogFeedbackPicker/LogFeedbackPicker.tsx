@@ -19,16 +19,16 @@ import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
 import { usePatientTreatments } from '@/shared/hooks/useTreatments/index.ts';
 
-import { usePatientFileContext } from '../../../shared/patient-file-context.ts';
-import {
-  CLINICAL_NS,
-  LOG_FEEDBACK_KEYS,
-  OVERVIEW_TEST_IDS,
-} from '../../overview.constants.ts';
+import { usePatientFileContext } from '../../patient-file-context.ts';
 import type { FeedbackAccess } from '../FeedbackCard/index.ts';
+import {
+  LOG_FEEDBACK_KEYS,
+  LOG_FEEDBACK_NS,
+  LOG_FEEDBACK_TEST_ID,
+} from './log-feedback.constants.ts';
 
 const K = LOG_FEEDBACK_KEYS;
-const ID = OVERVIEW_TEST_IDS.logFeedback;
+const ID = LOG_FEEDBACK_TEST_ID;
 
 /** How many recent sessions the picker offers aftercare check-ins for (H:4406). */
 const RECENT_TREATMENTS = 4;
@@ -70,7 +70,7 @@ export function LogFeedbackPicker({
   access,
   onClose,
 }: LogFeedbackPickerProps) {
-  const { t } = useTranslation([CLINICAL_NS, APP_NS]);
+  const { t } = useTranslation([LOG_FEEDBACK_NS, APP_NS]);
   const { organizationSlug = '' } = useParams({ strict: false });
   const navigate = useNavigate();
   const { formatDate } = useLocaleFormat();

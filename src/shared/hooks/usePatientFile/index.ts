@@ -1,1 +1,6 @@
-export { useLoadPatientFile, usePatientFile } from './usePatientFile.ts';
+export {
+  useCachedPatientFile,
+  useLoadPatientFile,
+  usePatientFile,
+  usePatientFileReadsCheckIns,
+} from './usePatientFile.ts';

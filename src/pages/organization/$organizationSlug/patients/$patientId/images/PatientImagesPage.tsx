@@ -215,7 +215,7 @@ function PhotosBody({
         dayLabel={dayLabel}
         onOpen={links.open}
         onEdit={access.canWrite ? links.edit : undefined}
-        onDelete={access.canWrite ? onDelete : undefined}
+        onDelete={access.canDelete ? onDelete : undefined}
         onLinkFailed={onLinkFailed}
         selection={{
           active: selection.active,

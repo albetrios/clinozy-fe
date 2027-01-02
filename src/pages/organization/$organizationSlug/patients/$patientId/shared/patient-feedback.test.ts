@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest';
 
 import i18n from '@/lib/i18n/i18n.ts';
 import { I18N_NAMESPACES } from '@/lib/i18n/namespaces.ts';
+import type { Role } from '@/shared/api/app/app-schema.ts';
+import { viewablePatientFileSections } from '@/shared/app/patient-file-sections.ts';
+import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 
 import {
   feedbackCountsText,
+  feedbackSectionOf,
   followedLabel,
   ratingTone,
   scoreTone,
@@ -44,5 +48,42 @@ describe('the file’s feedback words and tones', () => {
       'blush',
       'blush',
     ]);
+  });
+});
+
+/** Where a preset role's Feedback card is — its sections and review codes as the file reads them. */
+function feedbackSectionFor(role: Role) {
+  const codes: readonly string[] = PRESET_CODES[role];
+  const canCode = (code: string) => codes.includes(code);
+  const viewable = viewablePatientFileSections({
+    patients: canCode('patient:read'),
+    billing: canCode('payment:read'),
+    canCode,
+  });
+  return feedbackSectionOf(viewable, {
+    log: canCode('patient_review:create'),
+    edit: canCode('patient_review:update'),
+    remove: canCode('patient_review:delete'),
+  });
+}
+
+describe('feedbackSectionOf (bug 165, VC9)', () => {
+  it.each([
+    ['marketing', 'timeline'],
+    ['front_desk', 'timeline'],
+    ['therapist', 'overview'],
+    ['doctor', 'overview'],
+    ['admin', 'overview'],
+    ['accountant', null],
+    ['pharmacist', null],
+  ] as const)('puts the %s’s Feedback card on %s', (role, section) => {
+    expect(feedbackSectionFor(role)).toBe(section);
+  });
+
+  it('follows the codes: a review code alone opens it on the Overview, none shuts it', () => {
+    const none = { log: false, edit: false, remove: false };
+    expect(feedbackSectionOf(['timeline'], none)).toBeNull();
+    expect(feedbackSectionOf(['timeline'], { ...none, edit: true })).toBe('timeline');
+    expect(feedbackSectionOf(['timeline', 'overview'], none)).toBe('overview');
   });
 });

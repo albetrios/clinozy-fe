@@ -43,6 +43,7 @@ async function renderCard(props: Partial<ClinicalChipCardProps> = {}) {
       onAdd={onAdd}
       onRemove={onRemove}
       canEdit
+      canRemove
       draftKey="clinical:test"
       testId={ID}
       {...props}
@@ -151,8 +152,18 @@ describe('ClinicalChipCard (H:780; patient-file.md:53)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('adds but offers no × without Patients delete — the server refuses the remove (VC8)', async () => {
+    const { user, onAdd } = await renderCard({ canRemove: false });
+    expect(screen.getAllByTestId(`${ID}-chip`)).toHaveLength(2);
+    expect(
+      screen.queryByRole('button', { name: 'Remove Tanning on face' }),
+    ).not.toBeInTheDocument();
+    await user.type(screen.getByTestId(`${ID}-input`), 'acne{Enter}');
+    expect(onAdd).toHaveBeenCalledWith('Acne');
+  });
+
   it('reads without Patients edit, and says when it is empty', async () => {
-    await renderCard({ items: [], canEdit: false });
+    await renderCard({ items: [], canEdit: false, canRemove: false });
     const card = screen.getByTestId(ID);
     expect(card).toHaveTextContent('Nothing added yet');
     // The compact look in the card's own tone (change-empty-states C2).

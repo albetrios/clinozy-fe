@@ -4,12 +4,6 @@ import { useTranslation } from 'react-i18next';
 
 import { organizationLead } from '@/lib/routes/leads-builders.ts';
 import {
-  organizationCheckInEdit,
-  organizationReviewEdit,
-} from '@/lib/routes/patient-file-builders.ts';
-import type { FeedbackItem } from '@/shared/api/app/feedback-contracts.ts';
-import { patientName } from '@/shared/api/app/patients-contracts.ts';
-import {
   OfferingSuggestions,
   usePlanCard,
 } from '@/shared/components/OfferingSuggestions/index.ts';
@@ -24,12 +18,12 @@ import {
 } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
+import { PatientFeedback } from '../shared/components/PatientFeedback/index.ts';
 import { PatientSection } from '../shared/components/PatientSection/index.ts';
 import {
   clinicalDraftKey,
   useClinicalLists,
 } from '../shared/hooks/useClinicalLists/index.ts';
-import { useReviewAccess } from '../shared/hooks/useReviewAccess/index.ts';
 import {
   CLINICAL_LISTS,
   type ClinicalChip,
@@ -37,8 +31,6 @@ import {
 } from '../shared/patient-clinical.ts';
 import { usePatientFileContext } from '../shared/patient-file-context.ts';
 import { ClinicalChipCard } from './components/ClinicalChipCard/index.ts';
-import { type FeedbackAccess, FeedbackCard } from './components/FeedbackCard/index.ts';
-import { LogFeedbackPicker } from './components/LogFeedbackPicker/index.ts';
 import { CLINICAL_KEYS, CLINICAL_NS, OVERVIEW_TEST_IDS } from './overview.constants.ts';
 import { manifest } from './overview.manifest.ts';
 
@@ -77,29 +69,22 @@ const CLINICAL_EMPTY_ICONS: Readonly<Record<ClinicalField, AppIcon>> = {
  * the four chip cards span it, then half from 620px, then a quarter from
  * 980px (`@container`, F8) — over Offering suggestions and Feedback, both
  * collapsed at first. Each chip is a clinical note (api-integration §5.4):
- * Patients edit adds one per chip and removes one with "<chip> removed" and
- * Undo (Q24), and logs feedback; the check-in and review drawers open over
- * this section by their routes. Notes that cannot be read say why in the four
+ * Patients edit adds one per chip and logs feedback; Patients delete on top
+ * removes one with "<chip> removed" and Undo (Q24), and removes a check-in
+ * (VC8); the check-in and review drawers open over this section by their
+ * routes. Notes that cannot be read say why in the four
  * cards' place, with "Try again".
  */
 export function PatientOverviewPage() {
   const { t } = useTranslation(CLINICAL_NS);
-  const { organizationSlug = '' } = useParams({ strict: false });
-  const navigate = useNavigate();
   const { patientId, file } = usePatientFileContext();
   const access = useAppAccess();
   const canEdit = access.isResolved && access.can('patients', 'edit');
-  // Reviews have their own codes (clinozy-be D83 (4)) — Marketing logs them, the file stays shut.
-  const reviews = useReviewAccess();
-  const feedbackAccess: FeedbackAccess = {
-    checkIns: canEdit,
-    logReview: reviews.log,
-    editReview: reviews.edit,
-    removeReview: reviews.remove,
-  };
+  // Removing a note or a check-in (and its Undo) takes Patients delete too — the server stays
+  // strict (VC8), so Doctor, Therapist and Counsellor add and edit but do not remove.
+  const canRemove = canEdit && access.can('patients', 'delete');
   const lists = useClinicalLists(file?.patient);
   const [pricesShown, setPricesShown] = useState(false);
-  const [logging, setLogging] = useState(false);
   const plan = useFilePlanCard(canEdit);
 
   const removeChip = async (chip: ClinicalChip) => {
@@ -108,14 +93,6 @@ export function PatientOverviewPage() {
       onUndo: () => lists.restore(chip),
     });
   };
-
-  const edit = (item: FeedbackItem) =>
-    void navigate({
-      ...(item.kind === 'checkIn'
-        ? organizationCheckInEdit(organizationSlug, patientId, item.id)
-        : organizationReviewEdit(organizationSlug, patientId, item.id)),
-      search: { from: 'overview' },
-    });
 
   return (
     <PatientSection section="overview" data-testid={manifest.testId}>
@@ -136,6 +113,7 @@ export function PatientOverviewPage() {
               onAdd={(text) => lists.add(field, text)}
               onRemove={(chip) => void removeChip(chip)}
               canEdit={canEdit && Boolean(file)}
+              canRemove={canRemove && Boolean(file)}
               draftKey={clinicalDraftKey(patientId, field)}
               testId={OVERVIEW_TEST_IDS.chipCard(field)}
               className="col-span-12 @min-[620px]:col-span-6 @min-[980px]:col-span-3"
@@ -156,23 +134,11 @@ export function PatientOverviewPage() {
               {...plan.props}
             />
           ) : null}
-          <FeedbackCard
-            patientId={patientId}
-            access={feedbackAccess}
-            onLog={() => setLogging(true)}
-            onEdit={edit}
-          />
+          {/* Reviews have their own codes (clinozy-be D83 (4)): Marketing and the front desk, who
+              may not open this section, have the card on the Overview (bug 165, VC9). */}
+          <PatientFeedback from="overview" />
         </div>
       </div>
-      {logging && file ? (
-        <LogFeedbackPicker
-          patientId={patientId}
-          patientName={patientName(file.patient)}
-          from="overview"
-          access={feedbackAccess}
-          onClose={() => setLogging(false)}
-        />
-      ) : null}
     </PatientSection>
   );
 }

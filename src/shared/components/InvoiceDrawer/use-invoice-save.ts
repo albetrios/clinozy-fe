@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { FieldPath, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -55,6 +55,12 @@ import type { InvoiceCatalog } from './use-invoice-catalog.ts';
 import type { InvoiceDrawerOutcome } from './use-invoice-drawer.ts';
 
 const K = INVOICE_DRAWER_KEYS;
+
+/**
+ * How long a save pressed while the preview is being worked out waits for it (bug 193): past it
+ * the save goes on — the server prices the bill itself, and the saved bill says what is due.
+ */
+export const PREVIEW_WAIT_MS = 3000;
 
 /** The step that holds each field — a check or the server naming one opens it. */
 function stepOfField(field: string): InvoiceStepId {
@@ -172,9 +178,11 @@ const saleOutcomeOf = (sale: SaleDraftOutcome): InvoiceDrawerOutcome => ({
   seq: sale.seq,
   type: 'medical',
   planLinked: 0,
+  total: null,
+  due: null,
 });
 
-/** A save's answer as the drawer's outcome. */
+/** A save's answer as the drawer's outcome — its total and due as saved (rupees). */
 function outcomeOf(result: InvoiceSaveResult): InvoiceDrawerOutcome {
   const { invoice } = result.detail;
   return {
@@ -182,7 +190,45 @@ function outcomeOf(result: InvoiceSaveResult): InvoiceDrawerOutcome {
     seq: invoice.seq,
     type: invoice.type,
     planLinked: result.planLinked,
+    total: invoice.total,
+    due: invoice.due,
   };
+}
+
+/**
+ * The figures as last drawn, and a wait for a preview being worked out: a save pressed while it
+ * is `pending` waits until it is not — or {@link PREVIEW_WAIT_MS} — so its checks read the bill
+ * on screen ("Saving…" meanwhile, `useDrawerSave`). A second press while one waits is held back:
+ * the first saves. The drawer closing ends the wait, its timer cleared, and holds the save.
+ */
+function useLatestFigures(figures: InvoiceFigures, refusedRows: readonly number[]) {
+  const latest = useRef({ figures, refusedRows });
+  const waiters = useRef(new Set<(held: boolean) => void>());
+  useLayoutEffect(() => {
+    latest.current = { figures, refusedRows };
+    if (figures.status === 'pending') return;
+    for (const settle of [...waiters.current]) settle(false);
+  });
+  useEffect(() => {
+    const pending = waiters.current;
+    return () => {
+      for (const settle of [...pending]) settle(true);
+    };
+  }, []);
+  const holdBack = (): boolean | Promise<boolean> => {
+    if (waiters.current.size > 0) return true;
+    if (latest.current.figures.status !== 'pending') return false;
+    return new Promise<boolean>((resolve) => {
+      const settle = (held: boolean) => {
+        clearTimeout(timer);
+        waiters.current.delete(settle);
+        resolve(held);
+      };
+      const timer = setTimeout(() => settle(false), PREVIEW_WAIT_MS);
+      waiters.current.add(settle);
+    });
+  };
+  return { latest, holdBack };
 }
 
 /** The first medicine a new sale asks more of than the store holds: its stock and name. */
@@ -233,8 +279,10 @@ export function belowLowestMessage({
 }
 
 /**
- * The Invoice drawer's save (KICKOFF §6.9 Save; H:5064–5065) on the shared drawer save. A
- * missing patient opens its step first (the drawer's steps); then "Add at least one item" (the
+ * The Invoice drawer's save (KICKOFF §6.9 Save; H:5064–5065) on the shared drawer save. A save
+ * pressed while the preview is being worked out waits for it (a short limit, then the server
+ * decides), and its checks read the figures it waited for; the outcome carries the saved bill's
+ * total and due, which Payment received says (bug 193, VC15). A missing patient opens its step first (the drawer's steps); then "Add at least one item" (the
  * Items step opens), a new customer's mobile, "Paid ₹X is more than the bill ₹Y" (an invoice's
  * bill is the server's preview), a new sale's stock — "Only 3 of Glycolac Cream in stock" — and
  * a line the preview found under its lowest price. A visit's consultation is looked up again, so a
@@ -271,10 +319,14 @@ export function useInvoiceSave({
   const readMedicines = useReadMedicinesNow();
   /** A create went out and its answer never came: the invoice or the sale may be saved. */
   const unanswered = useRef(false);
+  const { latest, holdBack } = useLatestFigures(figures, refusedRows);
 
   const check = (
     values: InvoiceFormValues,
   ): DrawerSaveProblem<InvoiceFormValues> | null => {
+    // A save that waited for the preview runs in the render it was pressed in: the figures and
+    // the refused rows are read as they are now.
+    const { figures, refusedRows } = latest.current;
     const billed = sale ? namedLines(values.items) : sentLines(values.items);
     if (billed.length === 0) return { fields: ['items'], message: t(K.errors.addItem) };
     const party = partyProblem(values.party, sale);
@@ -375,7 +427,8 @@ export function useInvoiceSave({
         ...fresh.map((item): [string, InvoiceCatalogItem] => [item.key, item]),
       ]);
       const items = withNearExpiryDiscounts(values.items, byKey);
-      if (draftFigures({ ...values, items }, { byKey }).totals.bill !== figures.bill) {
+      const { bill } = latest.current.figures;
+      if (draftFigures({ ...values, items }, { byKey }).totals.bill !== bill) {
         throw saleBillChanged();
       }
     }
@@ -409,6 +462,7 @@ export function useInvoiceSave({
     fieldOrder: fieldOrderOf(rows),
     serverFields: { ...SERVER_FIELDS, ...lineServerFields(rows) },
     toastId: 'invoice-save-failed',
+    holdBack,
     check,
     onConflict,
     onStale,

@@ -32,6 +32,7 @@ function renderSave(options: {
   onConflict?: (error: HttpError) => void;
   check?: () => { fields: []; message: string } | null;
   ask?: (values: Values, go: () => void) => boolean;
+  holdBack?: () => boolean | Promise<boolean>;
 }) {
   const onField = vi.fn();
   const onDone = vi.fn();
@@ -218,5 +219,70 @@ describe('useDrawerSave', () => {
     expect(ask).toHaveBeenCalledTimes(2);
     await act(async () => answers[1]?.());
     expect(onDone).toHaveBeenCalledWith('saved', false);
+  });
+
+  // Bug 193 review: a save waiting on a promised `holdBack` is a save — "Saving…", every exit
+  // held — and a drawer gone meanwhile sends nothing.
+  describe('a save held on a promised holdBack', () => {
+    const deferred = () => {
+      let answer: (held: boolean) => void = () => undefined;
+      const promise = new Promise<boolean>((resolve) => {
+        answer = resolve;
+      });
+      return { promise, answer };
+    };
+
+    it('is holding while it waits, then saves once — a second press is the same save', async () => {
+      const wait = deferred();
+      const holdBack = vi.fn(() => wait.promise);
+      const write = vi.fn(async () => 'saved');
+      const { result, onDone } = renderSave({ write, holdBack });
+
+      let saved: Promise<void> | undefined;
+      act(() => {
+        saved = result.current.drawer.save();
+      });
+      expect(result.current.drawer.isHolding).toBe(true);
+      expect(result.current.drawer.saveState).toBe('idle');
+      act(() => {
+        void result.current.drawer.save();
+      });
+      expect(holdBack).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        wait.answer(false);
+        await saved;
+      });
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(onDone).toHaveBeenCalledWith('saved', false);
+      expect(result.current.drawer.isHolding).toBe(false);
+    });
+
+    it('goes back to idle when the wait holds the save', async () => {
+      const write = vi.fn(async () => 'saved');
+      const { result } = renderSave({ write, holdBack: async () => true });
+      await act(() => result.current.drawer.save());
+      expect(result.current.drawer.isHolding).toBe(false);
+      expect(result.current.drawer.saveState).toBe('idle');
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when the drawer goes while it waits', async () => {
+      const wait = deferred();
+      const write = vi.fn(async () => 'saved');
+      const { result, unmount, onDone } = renderSave({
+        write,
+        holdBack: () => wait.promise,
+      });
+      let saved: Promise<void> | undefined;
+      act(() => {
+        saved = result.current.drawer.save();
+      });
+      unmount();
+      wait.answer(false);
+      await saved;
+      expect(write).not.toHaveBeenCalled();
+      expect(onDone).not.toHaveBeenCalled();
+    });
   });
 });

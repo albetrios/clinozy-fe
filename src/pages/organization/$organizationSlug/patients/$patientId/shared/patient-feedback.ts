@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 
 import type { CheckinFollowed, Tone } from '@/shared/api/app/app-schema.ts';
+import type { PatientFileSectionSlug } from '@/shared/app/patient-file-sections.ts';
 
 /*
  * The feedback words and tones the file's parts share — the rail, the
@@ -40,6 +41,14 @@ export function feedbackCountsText(
   });
 }
 
+/**
+ * "2 reviews" — the rail's Feedback row for a member who reads reviews but no medical detail
+ * (bug 165): no check-in count. `t` reads the patient file's namespace.
+ */
+export function reviewCountText(t: TFunction, reviews: number): string {
+  return t(FEEDBACK_COUNT_KEYS.reviews, { count: reviews });
+}
+
 /** How far the advice was followed: "Mostly". `t` reads the patient file's namespace. */
 export function followedLabel(t: TFunction, followed: CheckinFollowed): string {
   return t(FOLLOWED_KEYS[followed]);
@@ -56,4 +65,19 @@ export function scoreTone(score: number): Tone {
 export function ratingTone(rating: number): Tone {
   if (rating >= 4) return 'butter';
   return rating === 3 ? 'stone' : 'blush';
+}
+
+/**
+ * Where the member's Feedback card is (bug 165, VC9): on Clinical notes (`overview`) for a member
+ * who opens it; else on the Overview (`timeline`) for one who holds a review code (log, edit or
+ * remove — clinozy-be D83 (4)), as Marketing and the front desk do — Clinical notes stay shut to
+ * them; else nowhere (`null`). The rail's Feedback row opens the same section.
+ */
+export function feedbackSectionOf(
+  viewable: readonly PatientFileSectionSlug[],
+  reviews: { log: boolean; edit: boolean; remove: boolean },
+): 'overview' | 'timeline' | null {
+  if (viewable.includes('overview')) return 'overview';
+  const holdsReviews = reviews.log || reviews.edit || reviews.remove;
+  return holdsReviews && viewable.includes('timeline') ? 'timeline' : null;
 }

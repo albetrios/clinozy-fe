@@ -38,9 +38,18 @@ import { patientQueryKeys } from './patients-api.ts';
 /** TanStack Query keys for feedback — under the patients' key, scoped to the organization. */
 export const feedbackQueryKeys = {
   all: [...patientQueryKeys.all, 'feedback'] as const,
-  /** Every check-in and review of a patient — the Feedback card. */
-  patient: (organizationId: string | null, patientId: string) =>
-    [...feedbackQueryKeys.all, organizationId, 'patient', patientId] as const,
+  /**
+   * Every check-in and review of a patient — the Feedback card; `checkIns` false, the reviews
+   * alone (a member who reads no medical detail, bug 165).
+   */
+  patient: (organizationId: string | null, patientId: string, checkIns = true) =>
+    [
+      ...feedbackQueryKeys.all,
+      organizationId,
+      'patient',
+      patientId,
+      checkIns ? 'all' : 'reviews',
+    ] as const,
   checkIn: (organizationId: string | null, checkInId: string) =>
     [...feedbackQueryKeys.all, organizationId, 'check-in', checkInId] as const,
   review: (organizationId: string | null, reviewId: string) =>
@@ -119,10 +128,15 @@ async function listReviews(patientId: string): Promise<PatientReview[]> {
 /**
  * Every feedback card of a patient — the check-ins and the reviews, newest first. The card
  * shows them all (its type chips and "Load more" work on what is read), so every page is read.
+ * `checkIns` false reads the reviews alone — `…/check-ins` is never asked: how a patient feels is
+ * a medical detail (PF26), not for a member who reads none (Marketing, bug 165).
  */
-export async function listPatientFeedback(patientId: string): Promise<FeedbackItem[]> {
+export async function listPatientFeedback(
+  patientId: string,
+  { checkIns: withCheckIns = true }: { checkIns?: boolean } = {},
+): Promise<FeedbackItem[]> {
   const [checkIns, reviews] = await Promise.all([
-    listCheckIns(patientId),
+    withCheckIns ? listCheckIns(patientId) : Promise.resolve([]),
     listReviews(patientId),
   ]);
   const items: FeedbackItem[] = [

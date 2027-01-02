@@ -63,8 +63,10 @@ in" is `POST …/check-in` (the server opens the patient file and moves the open
 Clinic visited) with an Undo (`POST …/undo-check-in`, while the visit waits); "Send in" is
 `POST …/stage` to `with_doctor` — forward only, so no Undo; each carries the action's
 idempotency key and a refusal toasts the server's words. "Open session" and "Checkout" open
-the patient's own page with the visit flow (`patients/$patientId/timeline?visit=open&from=today`,
-§6.6), and the flow's Pause / Complete visit come back here, focus on the card's action
+the patient's own page with the visit flow on the card's own visit
+(`patients/$patientId/timeline?visit=open&appointment=<appt_… id>&from=today`, §6.6;
+`patientVisitTarget` in `@/shared/app/visit-redirect.ts`) — a patient's second visit of the day
+opens itself, not the first (bug 187) — and the flow's Pause / Complete visit come back here, focus on the card's action
 (`today.focus.ts`). The design's first visit, pack, dues, allergies and the enquiry's words
 have no field in the API and are not shown (G1). A Checkout card says "₹1,500 to pay" — what
 the person still owes on today's open invoices at the header's branches, one read while the
@@ -93,7 +95,7 @@ keeps it and toasts "Couldn’t load this list …" with Retry; the first load w
 | `components/WorkQueue/`     | The work queue aside: header, Mine · Everyone (its fill glides — `SelectionGlide`), task cards with the outcomes the member can run, or their result.                                                                                                                                                       |
 | `components/TodayBooking/`  | The shared appointment form stacked over Today for a work-queue booking follow-on (lazy chunk, warmed after paint).                                                                                                                                                                                         |
 | `hooks/useTodayFloorView/`  | The floor in the header's branches → lanes, pulse, loading; each read's failure or toast.                                                                                                                                                                                                                   |
-| `hooks/useFloorActions/`    | The cards' lane actions (gated) and the name-area open; Dispense opens New sale on the Rx and its patient (`?prescription=&customer=`, Today the way back); the saved sale refreshes the floor, so the card loses Dispense.                                                                                 |
+| `hooks/useFloorActions/`    | The cards' lane actions (gated) and the name-area open; "Open session" and "Checkout" name the card's visit (`appointment`); Dispense opens New sale on the Rx and its patient (`?prescription=&customer=`, Today the way back); the saved sale refreshes the floor, so the card loses Dispense.            |
 | `hooks/useCheckoutDues/`    | Today's open bills by person — the Checkout cards' "₹n to pay" (one read while the lane is open, `payment:read`).                                                                                                                                                                                           |
 | `hooks/useWorkQueue/`       | The work queue on clinozy-be: To do and today's Done in the scope and the header's branches, "<n> open", the outcome write (no Undo), its toast, the refusal's words and the follow-on.                                                                                                                     |
 | `__tests__/integration/`    | The room end to end over doubles of the floor's and the queue's api modules (`__tests__/integration/today-room.test.tsx`), its router — View-as a role or a member by codes (`__tests__/integration/today-test-router.tsx`) — and the floor and queue builders (`__tests__/integration/today-fixtures.ts`). |

@@ -458,6 +458,7 @@ describe('usePrescriptionRowActions (H:4753; Q19)', () => {
         patientFileQueryKeys.detail(
           useOrganizationStore.getState().organizationId,
           patientFile().patient.id,
+          true,
         ),
         fileFollowingUp(20),
       );

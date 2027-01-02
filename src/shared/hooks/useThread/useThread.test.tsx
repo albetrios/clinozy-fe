@@ -11,7 +11,13 @@ import {
   resendContactActivity,
   sendContactActivity,
 } from '@/shared/api/app/contact-activities-api.ts';
-import type { ChatMessage, ChatPerson } from '@/shared/api/app/messages-contracts.ts';
+import { messageQueryKeys } from '@/shared/api/app/messages-api.ts';
+import type {
+  ChatMessage,
+  ChatPerson,
+  ChatThreadRead,
+} from '@/shared/api/app/messages-contracts.ts';
+import { TODAY_REFETCH_MS } from '@/shared/api/app/today-contracts.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { unsentWork } from '@/shared/tenancy/unsent-work.ts';
 
@@ -332,5 +338,150 @@ describe('the edges of a send', () => {
 
     finish?.(streamEntry('msg_on_my_way', { direction: 'sent', body: 'On my way' }));
     await waitFor(() => expect(result.current.outbox).toEqual([]));
+  });
+});
+
+// Bug 209: what a colleague saves on another computer joins the open column on Today's beat.
+describe('the open thread reads again on its own', () => {
+  /** Let the fetches and the renders they cause land, on the faked clock. */
+  // TanStack hands its renders to a real `setTimeout` (only the beat's interval is faked).
+  const settle = () =>
+    act(async () => {
+      let ticks = 3;
+      while (ticks > 0) {
+        ticks -= 1;
+        await vi.advanceTimersByTimeAsync(0);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    });
+  const bodies = (messages: ChatMessage[] | undefined) =>
+    messages?.map((message) => message.body);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  });
+
+  it('shows a server-side new entry after one beat, keeping the shown messages meanwhile', async () => {
+    const { result, unmount } = renderChat(CONTACT);
+    await settle();
+    expect(bodies(result.current.thread.data?.messages)).toEqual([
+      'Is the peel available?',
+    ]);
+
+    stream = [
+      ...stream,
+      streamEntry('act_payment', { isSystem: true, body: 'Payment received: ₹4,130.00' }),
+    ];
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS - 1));
+    expect(fetchContactThread).toHaveBeenCalledTimes(1);
+    expect(bodies(result.current.thread.data?.messages)).toEqual([
+      'Is the peel available?',
+    ]);
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    await settle();
+    expect(fetchContactThread).toHaveBeenCalledTimes(2);
+    expect(bodies(result.current.thread.data?.messages)).toEqual([
+      'Is the peel available?',
+      'Payment received: ₹4,130.00',
+    ]);
+
+    // Only while a column shows it.
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS * 2));
+    expect(fetchContactThread).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits while a message is sending — a beat mid-send neither drops nor doubles it', async () => {
+    const answer = Promise.withResolvers<ChatMessage>();
+    const sent = streamEntry('act_sent', { direction: 'sent', body: 'On our way' });
+    vi.mocked(sendContactActivity).mockReturnValueOnce(answer.promise);
+    const { result } = renderChat(CONTACT);
+    await settle();
+
+    act(() => result.current.chat.send('whatsapp', 'On our way'));
+    // The server has taken it; its answer is still on the way.
+    stream = [...stream, sent];
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS * 2));
+    expect(fetchContactThread).toHaveBeenCalledTimes(1);
+    expect(result.current.outbox).toEqual([
+      expect.objectContaining({ body: 'On our way', state: 'sending' }),
+    ]);
+
+    await act(async () => answer.resolve(sent));
+    await settle();
+    expect(result.current.outbox).toEqual([]);
+    expect(bodies(result.current.thread.data?.messages)).toEqual([
+      'Is the peel available?',
+      'On our way',
+    ]);
+
+    // The beat is back once nothing is sending.
+    stream = [...stream, streamEntry('act_reply', { body: 'Thanks' })];
+    await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
+    await settle();
+    expect(bodies(result.current.thread.data?.messages)).toEqual([
+      'Is the peel available?',
+      'On our way',
+      'Thanks',
+    ]);
+  });
+
+  it('never adds a sent message twice when a read since the server took it holds it', async () => {
+    const answer = Promise.withResolvers<ChatMessage>();
+    const sent = streamEntry('act_sent', { direction: 'sent', body: 'On our way' });
+    vi.mocked(sendContactActivity).mockReturnValueOnce(answer.promise);
+    const { result } = renderChat(CONTACT);
+    await settle();
+    act(() => result.current.chat.send('whatsapp', 'On our way'));
+
+    // Another save (a payment) reads the thread again after the server took the message.
+    stream = [...stream, sent];
+    await act(() => client.refetchQueries({ queryKey: messageQueryKeys.all }));
+    // The send's own read again after it is taken stays on the way.
+    vi.mocked(fetchContactThread).mockReturnValueOnce(new Promise(() => undefined));
+
+    await act(async () => answer.resolve(sent));
+    await settle();
+    expect(result.current.outbox).toEqual([]);
+    const [thread] = client.getQueryCache().findAll({ queryKey: messageQueryKeys.all });
+    expect(
+      (thread?.state.data as ChatThreadRead | undefined)?.messages.map(
+        (message) => message.id,
+      ),
+    ).toEqual(['act_first', 'act_sent']);
+  });
+
+  it('drops a read already on the way when a send starts — the message never shows twice', async () => {
+    const answer = Promise.withResolvers<ChatMessage>();
+    const sent = streamEntry('act_sent', { direction: 'sent', body: 'On our way' });
+    vi.mocked(sendContactActivity).mockReturnValueOnce(answer.promise);
+    const { result } = renderChat(CONTACT);
+    await settle();
+
+    // A read starts (another save refreshes the thread) and answers only after the server
+    // took the message.
+    const late = Promise.withResolvers<ChatThreadRead>();
+    vi.mocked(fetchContactThread).mockReturnValueOnce(late.promise);
+    void client.refetchQueries({ queryKey: messageQueryKeys.all });
+    await settle();
+    act(() => result.current.chat.send('whatsapp', 'On our way'));
+    await act(async () =>
+      late.resolve({ thread: null, messages: [...stream, sent], authors: {} }),
+    );
+    await settle();
+    expect(bodies(result.current.thread.data?.messages)).toEqual([
+      'Is the peel available?',
+    ]);
+    expect(result.current.outbox).toHaveLength(1);
+
+    stream = [...stream, sent];
+    await act(async () => answer.resolve(sent));
+    await settle();
+    expect(result.current.outbox).toEqual([]);
+    expect(bodies(result.current.thread.data?.messages)).toEqual([
+      'Is the peel available?',
+      'On our way',
+    ]);
   });
 });

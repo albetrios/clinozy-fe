@@ -25,13 +25,18 @@ export const PATIENT_FILE_REFERRER =
 
 /**
  * The patient's visit flow — `patients/<patient id>/timeline?visit=open`, with
+ * `&appointment=<visit id>` when the link names its visit (bug 187) and
  * `&from=today` when Today's card opened it (KICKOFF §6.6, L-64): the one
  * referrer that carries a query, so a drawer the flow opens in another room
- * (the Rx drawer's "Save & sell") closes back into the flow. Built by
- * {@link visitFlowReferrer}.
+ * (the Rx drawer's "Save & sell") closes back into the same visit's flow.
+ * Built by {@link visitFlowReferrer}.
  */
 const VISIT_FLOW_REFERRER =
   /^patients\/pat_[a-z0-9]{21}\/timeline\?visit=open(?:&from=today)?$/;
+
+/** {@link VISIT_FLOW_REFERRER} naming its visit — a pattern of its own, each kept linear. */
+const NAMED_VISIT_FLOW_REFERRER =
+  /^patients\/pat_[a-z0-9]{21}\/timeline\?visit=open&appointment=appt_[a-z0-9]{21}(?:&from=today)?$/;
 
 const REFERRER_PATTERNS: readonly RegExp[] = [
   /^today$/,
@@ -43,6 +48,7 @@ const REFERRER_PATTERNS: readonly RegExp[] = [
   /^patients$/,
   PATIENT_FILE_REFERRER,
   VISIT_FLOW_REFERRER,
+  NAMED_VISIT_FLOW_REFERRER,
   /^medical\/sales$/,
   /^payments$/,
   /^payments\/pending$/,
@@ -54,10 +60,16 @@ export const VISIT_REFERRER = 'today';
 
 /**
  * The visit flow as a drawer's `from`: closing the drawer lands back in the
- * patient's flow — Today still its way back when Today opened it.
+ * patient's flow — on the visit it names (`appointmentId`, bug 187), Today
+ * still its way back when Today opened it.
  */
-export function visitFlowReferrer(patientId: string, fromToday: boolean): string {
-  const search = fromToday ? `visit=open&from=${VISIT_REFERRER}` : 'visit=open';
+export function visitFlowReferrer(
+  patientId: string,
+  fromToday: boolean,
+  appointmentId?: string,
+): string {
+  const visit = appointmentId ? `visit=open&appointment=${appointmentId}` : 'visit=open';
+  const search = fromToday ? `${visit}&from=${VISIT_REFERRER}` : visit;
   return `patients/${patientId}/timeline?${search}`;
 }
 

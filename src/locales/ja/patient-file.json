@@ -1134,6 +1134,7 @@
     "pause": "一時停止",
     "complete": "✓ 来院を完了",
     "completed": "来院を完了しました",
+    "sentToPharmacy": "薬局へ送りました",
     "packageUsed": "パッケージを1回使用",
     "followUp": "フォローアップを{{date}}に設定",
     "loading": "来院情報",

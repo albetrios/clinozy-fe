@@ -2,7 +2,6 @@ import { type QueryKey, useQueryClient } from '@tanstack/react-query';
 
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
 import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
-import { contactActivityQueryKeys } from '@/shared/api/app/contact-activities-api.ts';
 import { creditQueryKeys } from '@/shared/api/app/credits-api.ts';
 import { dayCloseQueryKeys } from '@/shared/api/app/day-close-api.ts';
 import {
@@ -47,15 +46,20 @@ import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts'
 /**
  * The money reads beside the ledger (KICKOFF §6.9 Data): the credits, the invoices (an entry
  * moves an invoice's due), Day close, every patient read (the plan, packages, file and treatments
- * sit under it), the person's activity (every money write adds a system entry), ⌘K, and the rooms
- * whose rows carry money (Q-M1) — Medical's and Clinic stock's.
+ * sit under it), every message read — the person's stream and the Activity column's thread, where
+ * every money write adds a system entry (bug 209, VC16) — ⌘K, and the rooms whose rows carry
+ * money (Q-M1) — Medical's and Clinic stock's.
  */
 const MONEY_READ_KEYS: readonly QueryKey[] = [
   creditQueryKeys.all,
   invoiceQueryKeys.all,
   dayCloseQueryKeys.all,
   patientQueryKeys.all,
-  contactActivityQueryKeys.all,
+  // Every message read (`messageQueryKeys.all`, which holds `contactActivityQueryKeys.all` and
+  // the thread), named here so the hook does not load the messages module — as clinical writes
+  // do (`useTreatments`). A half-typed text (`useKeptDraft`) and the messages waiting to go
+  // (`thread-outbox.ts`) live outside the query cache, so a re-read loses neither.
+  ['app', 'messages'],
   commandSearchQueryKeys.all,
   MEDICAL_ROOM_QUERY_KEY,
   STOCK_ROOM_QUERY_KEY,

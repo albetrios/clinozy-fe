@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form';
 
 import { mapApiError } from '@/shared/errors/errorHandler.ts';
@@ -24,6 +24,8 @@ export interface UseDrawerSaveOptions<TValues extends FieldValues, TOutcome> {
    * What the form itself does not hold (a row typed in a step of its own) and is not ready: `true`
    * holds the save back, having said why. Asked first, and again by the toast's Retry. With
    * nothing to ask it answers `false` at once, so "Saving…" holds the exits from the press on.
+   * While an answer it promises is awaited, `isHolding` is true — a screen shows it as "Saving…",
+   * every exit held — a second press is that same save, and a drawer gone meanwhile sends nothing.
    */
   holdBack?: () => boolean | Promise<boolean>;
   /** The screen's own words for a field the server refused, in place of the server's; none keeps them. */
@@ -89,6 +91,30 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
   toastId,
 }: UseDrawerSaveOptions<TValues, TOutcome>) {
   const { saveState, begin, done, fail } = useSaveAttempt(toastId);
+  /** A promised `holdBack` answer is awaited: nothing is sent yet, and the press counts. */
+  const [isHolding, setIsHolding] = useState(false);
+  const holding = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  /** `holdBack`'s answer — `true` too when the drawer went while it was awaited. */
+  const heldBack = (): boolean | Promise<boolean> => {
+    const held = holdBack?.() ?? false;
+    if (typeof held === 'boolean') return held;
+    holding.current = true;
+    setIsHolding(true);
+    return held
+      .then((answer) => answer || !mounted.current)
+      .finally(() => {
+        holding.current = false;
+        if (mounted.current) setIsHolding(false);
+      });
+  };
 
   const refused = (error: unknown) => {
     if (onConflict && isHttpError(error) && error.status === 409) {
@@ -115,19 +141,27 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
     notify.error(message ?? mapApiError(error));
   };
 
-  const run = async (another: boolean, answered: boolean): Promise<void> => {
-    const held = holdBack?.() ?? false;
-    if (held !== false && (await held)) return;
+  /** A client rule the form breaks: its fields outlined, the first one's step opened, toasted. */
+  const broken = (): boolean => {
     const problem = check?.(form.getValues());
-    if (problem) {
-      for (const field of problem.fields) {
-        form.setError(field, { type: 'client', message: problem.message });
-      }
-      const [first] = problem.fields;
-      if (first) onField(first);
-      notify.warning(problem.message);
-      return;
+    if (!problem) return false;
+    for (const field of problem.fields) {
+      form.setError(field, { type: 'client', message: problem.message });
     }
+    const [first] = problem.fields;
+    if (first) onField(first);
+    notify.warning(problem.message);
+    return true;
+  };
+
+  const run = async (another: boolean, answered: boolean): Promise<void> => {
+    // A second press while a first one waits on `holdBack` is that same save.
+    if (holding.current || !mounted.current) return;
+    const held = heldBack();
+    if (held !== false && (await held)) return;
+    // The drawer went while it was held: nothing is sent.
+    if (!mounted.current) return;
+    if (broken()) return;
     const go = () => void latestRun.current(another, true);
     if (!answered && ask?.(form.getValues(), go)) return;
     if (!begin()) return;
@@ -152,5 +186,5 @@ export function useDrawerSave<TValues extends FieldValues, TOutcome>({
     latestRun.current = run;
   });
 
-  return { saveState, save: (another = false) => run(another, false) };
+  return { saveState, isHolding, save: (another = false) => run(another, false) };
 }

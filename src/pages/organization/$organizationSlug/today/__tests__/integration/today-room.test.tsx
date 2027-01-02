@@ -375,7 +375,12 @@ describe('the Today room (KICKOFF §6.2)', () => {
         `/organization/acme/patients/${publicId('pat', 2864)}/timeline`,
       ),
     );
-    expect(router.state.location.search).toEqual({ visit: 'open', from: 'today' });
+    // The card's own visit travels with it (bug 187)
+    expect(router.state.location.search).toEqual({
+      visit: 'open',
+      from: 'today',
+      appointment: publicId('appt', 18),
+    });
 
     await act(() => router.navigate({ to: `${TODAY_PATH}?lane=pharmacy` }));
     await user.click(

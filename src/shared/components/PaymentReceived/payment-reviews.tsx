@@ -297,7 +297,8 @@ export function PaymentReviews({
 }: PaymentReviewsProps) {
   const access = useAppAccess();
   const canRead = access.isResolved && access.canCode('patient:read');
-  const feedback = usePatientFeedback(patientId, { enabled: canRead });
+  // Reviews only are shown here: the check-ins are never asked for (PF26, bug 165).
+  const feedback = usePatientFeedback(patientId, { enabled: canRead, checkIns: false });
   const dayOf = useReviewDay();
 
   if (!canRead) return null;

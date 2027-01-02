@@ -41,6 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
+  vi.useRealTimers();
   useLocaleStore.setState({
     formatLocale: initial.formatLocale,
     hourCycle: initial.hourCycle,
@@ -65,6 +66,10 @@ describe('useTaskSnoozeWords', () => {
   });
 
   it('names the day past a closed one by its date, the one time rule', () => {
+    // A date in another year shows its year; pin "today" to SATURDAY so the case does not turn
+    // with the calendar (it broke on 2027-01-01).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(SATURDAY);
     const { result } = renderHook(() => useTaskSnoozeWords());
     const words = (hours: BranchHours) =>
       withoutBidiMarks(result.current('tomorrow', { now: SATURDAY, hours }));

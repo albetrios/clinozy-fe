@@ -21,16 +21,19 @@ export type VisitRedirect = VisitNavigation & { replace: true };
 
 /**
  * The patient's own page with the visit flow open (KICKOFF §6.6): the Overview on
- * `timeline?visit=open`, Today as the way back (`from=today`). A visit that is no longer open
- * just leaves the Overview (the page drops a stale `visit=open`).
+ * `timeline?visit=open`, the visit named (`appointment`, bug 187 — two open visits of one
+ * patient each open their own), Today as the way back (`from=today`). A visit that is no longer
+ * open just leaves the Overview (the page drops a stale `visit=open`); it is never swapped for
+ * another visit.
  */
 export function patientVisitTarget(
   organizationSlug: string,
   patientId: string,
+  appointmentId: string,
 ): VisitNavigation {
   return {
     ...organizationPatientSection(organizationSlug, patientId, 'timeline'),
-    search: { visit: 'open', from: VISIT_REFERRER },
+    search: { visit: 'open', appointment: appointmentId, from: VISIT_REFERRER },
   };
 }
 
@@ -52,7 +55,7 @@ async function patientOfVisit(appointmentId: string): Promise<string | null> {
 /**
  * Where an old Visit link lands (`/visits/$visitId?tab=…`, L-64: there is no Visit resource — a
  * visit is its booking, so the id is read as a booking's): the booking's patient's page with the
- * flow open. An id the server doesn't know, or a person with no patient file, goes to Today with
+ * flow open on that visit (bug 187). An id the server doesn't know, or a person with no patient file, goes to Today with
  * "Visit not found · it may have been deleted". Any other failure — offline, a 5xx — is thrown,
  * for the route's error boundary to show and retry.
  */
@@ -62,7 +65,7 @@ export async function visitRedirect(
 ): Promise<VisitRedirect> {
   const patientId = await patientOfVisit(visitId);
   if (patientId) {
-    return { ...patientVisitTarget(organizationSlug, patientId), replace: true };
+    return { ...patientVisitTarget(organizationSlug, patientId, visitId), replace: true };
   }
   await i18n.loadNamespaces([APP_NS, ERRORS_NS]);
   notify.info(

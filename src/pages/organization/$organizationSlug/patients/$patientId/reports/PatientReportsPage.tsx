@@ -47,8 +47,8 @@ const NO_REPORTS: readonly PatientReport[] = [];
  * The Reports table (KICKOFF §6.6 Section tables; H:4760) in the section: the
  * patient's reports newest first — every page of `GET …/reports`, as the
  * table shows them all ("All reports loaded") — with the server's count; a
- * row opens nothing — "Open" shows the report, "Delete" (`patient:update`)
- * asks "Delete this report?".
+ * row opens nothing — "Open" shows the report, "Delete" (`patient:update` and
+ * `patient:delete`, as the server asks — VC8) asks "Delete this report?".
  */
 function ReportsTable({ canDelete }: { canDelete: boolean }) {
   const { t } = useTranslation(PATIENT_TABLE_NS);
@@ -128,7 +128,8 @@ function ReportsTable({ canDelete }: { canDelete: boolean }) {
  * section's table in the file's content column and its URL-driven dialogs
  * (`S:42–43`): Upload report and Report view (`GET …/reports/:id`, anyone who
  * reads the file — `patient:clinical_record:read`). Every write is
- * `patient:update`: Upload report and delete.
+ * `patient:update`: Upload report and delete — delete (and its Undo) also Patients delete
+ * (`patient:delete`), which the server asks on `DELETE …/reports/:id` and its restore.
  */
 export function PatientReportsPage() {
   const { t } = useTranslation(REPORT_NS);
@@ -138,6 +139,7 @@ export function PatientReportsPage() {
   const access = useAppAccess();
   const today = useAppToday();
   const canWrite = access.isResolved && access.can('patients', 'edit');
+  const canDelete = canWrite && access.can('patients', 'delete');
   const route = usePatientRecordRoute<PatientReport>({
     section: 'reports',
     id: reportId,
@@ -150,7 +152,7 @@ export function PatientReportsPage() {
 
   return (
     <>
-      <ReportsTable canDelete={canWrite} />
+      <ReportsTable canDelete={canDelete} />
       {route.mode === 'create' && file && access.isResolved ? (
         <ReportDrawer
           patientId={patientId}

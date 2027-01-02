@@ -48,13 +48,24 @@ type ApiAppointmentRow = NonNullable<ApiData<'/app/appointments', 'get'>>[number
  * A checked-in booking as the visit reads it: the booking, its stage (set while checked in, the
  * table's CHECK), when the stage began, and since when it is paused.
  */
-export const visitWire = wireSchema<ApiAppointmentRow>()(
+const visitRowWire = wireSchema<ApiAppointmentRow>()(
   appointmentRowWire.extend({
     visit_stage: z.enum(VISIT_STAGES),
     visit_stage_changed_at: z.string().nullable(),
     visit_paused_at: z.string().nullable(),
   }),
 );
+
+/**
+ * {@link visitRowWire} plus what only the one-visit read (`GET /app/appointments/:id`) answers:
+ * `has_prescription_to_fill` (VC20 — an approved Rx of the visit not yet dispensed, which the
+ * server reads for a member who cannot read prescriptions). Outside the generated API types until
+ * they are regenerated from clinozy-be — then it moves into the checked shape above. A list row
+ * has no such field: it reads as unknown.
+ */
+export const visitWire = visitRowWire.extend({
+  has_prescription_to_fill: z.boolean().optional(),
+});
 
 /** The patient's visit open today — one checked-in booking. */
 export interface VisitRecord {
@@ -67,6 +78,11 @@ export interface VisitRecord {
   stageAt: string | null;
   /** Since when the visit is paused; null while it runs. */
   pausedAt: string | null;
+  /**
+   * An approved prescription of the visit is still to dispense (VC20) — only the one-visit read
+   * says; absent when unknown (a list read), and then nothing is decided from it.
+   */
+  prescriptionToFill?: boolean;
 }
 
 /** A visit from the wire. */
@@ -77,6 +93,9 @@ export function toVisitRecord(row: z.output<typeof visitWire>): VisitRecord {
     stage: row.visit_stage,
     stageAt: row.visit_stage_changed_at,
     pausedAt: row.visit_paused_at,
+    ...(row.has_prescription_to_fill === undefined
+      ? {}
+      : { prescriptionToFill: row.has_prescription_to_fill }),
   };
 }
 
@@ -172,4 +191,30 @@ export function stageAfterRecord(
 ): VisitStage | null {
   const target = kind === 'prescription' && sessionDue ? 'treatment' : 'checkout';
   return stageAfter(visit.stage, target);
+}
+
+// ── The stage after payment (D102; VC10, VC11) ──
+
+/** Where a paid visit goes: on to the Pharmacy lane, or closed. */
+export type StageAfterPayment = 'pharmacy' | 'complete';
+
+/**
+ * Where a visit at Checkout goes once its own bill has nothing due (D102 — older dues don't
+ * block): to the Pharmacy lane while an approved prescription of the visit is still to fill, else
+ * it is completed. Null while something is still due (a part payment stays at Checkout), or when
+ * the visit is not at Checkout — it is there or further on already, and never moves back.
+ */
+export function stageAfterPayment({
+  stage,
+  billDue,
+  rxToFill,
+}: {
+  stage: VisitStage;
+  /** What the visit's own invoices still owe. */
+  billDue: number;
+  /** An approved prescription written at the visit is not filled yet. */
+  rxToFill: boolean;
+}): StageAfterPayment | null {
+  if (stage !== 'checkout' || billDue > 0) return null;
+  return rxToFill ? 'pharmacy' : 'complete';
 }

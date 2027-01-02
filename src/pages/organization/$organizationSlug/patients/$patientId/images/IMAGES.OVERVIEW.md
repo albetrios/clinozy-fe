@@ -4,7 +4,8 @@ Route: `/organization/$organizationSlug/patients/$patientId/images` — a sectio
 file (KICKOFF §6.6, D26; H:827–832; `iterations/launch-2026-09-30-jxmr/intake-files/patient-file.md`).
 It renders in the file layout's content column through the family's section frame
 (`../shared/components/PatientSection/`). Search (`images.search.ts`): `album` (`private` ·
-`lhr`; General when absent), `appointment` (a visit id, or `none`; every photo when absent) and
+`lhr`; General when absent), `appointment` (a visit id, or `none`; every photo when absent —
+Photos' own visit filter, so the file never carries the visit flow's `appointment` here, bug 187) and
 `compare` (2–8 photo ids, comma-joined — the comparison, read by the page with `compareIdsOf`:
 fewer than two open nothing, more than eight keep the first eight).
 
@@ -13,7 +14,10 @@ section's `patient:clinical_record:read`); in-room access is `useAppAccess` thro
 `shared/hooks/usePhotoAccess/`: the Private album by `patient:private_album:read`
 (`passesPatientFileGate(access, 'privateAlbum')`; View-as previews it for Doctor, Admin and
 Owner) — a member without it following `?album=private` gets the permission toast and General —
-and every write (upload, Photo details, delete, restore) by `patient:update`.
+every write (upload, Photo details) by `patient:update` (`canWrite`), and delete and its
+restore (the toast's Undo) by `patient:update` and Patients delete, `patient:delete` (`canDelete`),
+as the server asks (VC8; bug 95) — without it the grid and the viewer show no
+Delete.
 Registered in `src/app/routes/routeTree.tsx` through the file's one lazy module
 (`../patient-id.sections.ts`).
 

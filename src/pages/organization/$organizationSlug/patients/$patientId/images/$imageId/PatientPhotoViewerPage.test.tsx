@@ -190,6 +190,16 @@ describe('the photo viewer (KICKOFF §6.6; S:40)', () => {
     expect(screen.getByTestId('patient-photo-viewer')).toHaveClass('z-viewer');
   });
 
+  it.each(['doctor', 'therapist', 'counsellor'] as const)(
+    'offers %s Edit details but no Delete — the server asks Patients delete (VC8)',
+    async (role) => {
+      renderPhotos(viewerUrl(first), { role });
+      await screen.findByTestId('patient-photo-viewer');
+      expect(await screen.findByTestId('patient-photo-viewer-edit')).toBeInTheDocument();
+      expect(screen.queryByTestId('patient-photo-viewer-delete')).not.toBeInTheDocument();
+    },
+  );
+
   it('offers neither Edit nor Delete without patient:update', async () => {
     renderPhotos(viewerUrl(first), {
       codes: PHOTO_CODES.filter((code) => code !== 'patient:update'),

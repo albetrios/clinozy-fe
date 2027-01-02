@@ -1179,6 +1179,7 @@
     "pause": "Pausieren",
     "complete": "✓ Besuch abschließen",
     "completed": "Besuch abgeschlossen",
+    "sentToPharmacy": "An die Apotheke gesendet",
     "packageUsed": "1 Paketsitzung genutzt",
     "followUp": "Wiedervorlage am {{date}}",
     "loading": "Der Besuch",

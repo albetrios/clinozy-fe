@@ -87,6 +87,7 @@ afterEach(() => {
   vi.useRealTimers();
   useLocaleStore.setState({ formatLocale: 'en-US' });
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('ContactCardContent — header', () => {
@@ -272,6 +273,10 @@ describe('ContactCardContent — team and about', () => {
   });
 
   it('writes the About rows in the design copy', () => {
+    // A date in another year shows its year; pin "today" in the reviews' year so the case does not
+    // turn with the calendar (it broke on 2027-01-01).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-10T09:00:00.000Z'));
     renderContent(RHEA);
     const about = screen.getByRole('group', { name: 'About' });
     for (const row of [
@@ -315,6 +320,10 @@ describe('ContactCardContent — team and about', () => {
   });
 
   it('pluralises the review count', () => {
+    // A date in another year shows its year; pin "today" in the reviews' year so the case does not
+    // turn with the calendar (it broke on 2027-01-01).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-10T09:00:00.000Z'));
     renderContent({
       ...RHEA,
       about: { reviews: { ...RHEA.about!.reviews!, count: 3 } },

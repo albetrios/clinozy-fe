@@ -481,7 +481,7 @@ function useRxDrawerSave({
       atVisit,
       onWritten: atVisit ? visit?.onWritten : undefined,
       sellFrom: visit
-        ? visitFlowReferrer(patientId, visit.fromToday)
+        ? visitFlowReferrer(patientId, visit.fromToday, visit.appointmentId ?? undefined)
         : `patients/${patientId}/prescriptions`,
       print: printRx,
       onClose,
