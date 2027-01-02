@@ -186,9 +186,27 @@ export function isMobileIncomplete(digits: string): boolean {
   return digits.length > 0 && toAppPhone(digits) === null;
 }
 
-/** The branches a save sends: with one open branch, that branch (`users.md:95`). */
+/** The branches a new user is invited on: with one open branch, that branch (`users.md:95`). */
 const branchesOf = (values: UserFormValues, singleBranchId: string | null) =>
   singleBranchId ? [singleBranchId] : values.branchIds;
+
+/**
+ * The branches an edit sends, or undefined for none. With two or more open branches the picker
+ * shows and the form's set is sent when it changed. With one open branch the picker is hidden, so
+ * the form says nothing about branches: a second branch may only be closed for a while, and the
+ * person keeps every branch they have — their closed one too. The one repair: a member on no
+ * branch at all is put on the open one, as a new user would be.
+ */
+function editedBranchesOf(
+  member: TeamMember,
+  values: UserFormValues,
+  singleBranchId: string | null,
+): string[] | undefined {
+  if (singleBranchId) {
+    return member.branchIds.length === 0 ? [singleBranchId] : undefined;
+  }
+  return sameSet(values.branchIds, member.branchIds) ? undefined : values.branchIds;
+}
 
 /** A new user's invitation (`POST …/memberships`): the email, the roles and their clinic details. */
 export function userInviteOf(
@@ -227,8 +245,8 @@ function profileChange(
   if (!(member.isOwner || sameList(values.roleIds, member.roleIds))) {
     change.roleIds = values.roleIds;
   }
-  const branchIds = branchesOf(values, singleBranchId);
-  if (!sameSet(branchIds, member.branchIds)) change.branchIds = branchIds;
+  const branchIds = editedBranchesOf(member, values, singleBranchId);
+  if (branchIds) change.branchIds = branchIds;
   return change;
 }
 

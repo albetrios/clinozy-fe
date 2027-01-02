@@ -535,5 +535,15 @@
         "confirm": "Confirm cancellation"
       }
     }
+  },
+  "leaveClinic": {
+    "title": "Leave {{clinic}}?",
+    "description": "You’ll lose access to {{clinic}} — its rooms, records and team — and go back to your clinics. You can undo for a few seconds after confirming.",
+    "confirm": "Leave clinic",
+    "stay": "Stay",
+    "pending": "Leaving {{clinic}}…",
+    "done": "You left {{clinic}}",
+    "clinicFallback": "this clinic",
+    "body": "Lose access to {{clinic}} — its rooms, records and team. Your account stays; you can be invited back."
   }
 }

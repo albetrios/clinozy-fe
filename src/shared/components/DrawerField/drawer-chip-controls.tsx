@@ -15,6 +15,11 @@ export interface DrawerChipOption<T extends string> {
   icon?: AppIcon;
   /** The chip's hint on hover — "20 minutes", "First visit or doctor review" (the design's `title`). */
   hint?: string;
+  /**
+   * This one chip can't be picked (a role beyond the viewer's own access): dimmed like a disabled
+   * group. Say why in `hint` (its hover title) and in the group's `describedBy` line.
+   */
+  disabled?: boolean;
 }
 
 /**
@@ -198,7 +203,7 @@ export function DrawerChips<T extends string>(props: DrawerChipsProps<T>) {
             // A 32px button is not a pill: the Sharp shape leaves its corners be.
             data-slot={variant === 'button' ? 'button' : 'pill'}
             aria-pressed={picked}
-            disabled={disabled}
+            disabled={disabled || option.disabled}
             data-tone={option.tone}
             title={option.hint}
             data-testid={testId ? `${testId}-${option.value}` : undefined}

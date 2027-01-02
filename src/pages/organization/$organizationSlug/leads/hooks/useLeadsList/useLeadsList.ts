@@ -23,16 +23,36 @@ import {
 } from '../../leads.search.ts';
 import { leadListParamsOf } from './lead-list-params.ts';
 
-/** The URL keys the Filters and the search own — what "Clear filters" empties. */
-const FILTER_KEYS = [
-  'q',
-  'status',
-  'source',
-  'hold',
-  'member',
-  'created',
-  'followUp',
-] as const satisfies readonly (keyof LeadsSearch)[];
+/**
+ * What each search key is: a `filter` the Filters or the search box own, or a key
+ * "Clear filters" must `keep` (the tab and the column sort). A `Record` over every
+ * key, so a new search key does not type-check until someone decides which it is —
+ * it can be neither forgotten as a filter (bug 120: Age was) nor cleared by mistake.
+ */
+const SEARCH_KEY_ROLE = {
+  view: 'keep',
+  sort: 'keep',
+  q: 'filter',
+  status: 'filter',
+  source: 'filter',
+  hold: 'filter',
+  member: 'filter',
+  age: 'filter',
+  created: 'filter',
+  followUp: 'filter',
+} as const satisfies Record<keyof LeadsSearch, 'filter' | 'keep'>;
+
+/** A search key the Filters or the search box own. */
+export type LeadsFilterKey = {
+  [K in keyof typeof SEARCH_KEY_ROLE]: (typeof SEARCH_KEY_ROLE)[K] extends 'filter'
+    ? K
+    : never;
+}[keyof typeof SEARCH_KEY_ROLE];
+
+/** The URL keys the Filters and the search own — what `filtered` reads and "Clear filters" empties. */
+export const LEADS_FILTER_KEYS = (
+  Object.keys(SEARCH_KEY_ROLE) as (keyof typeof SEARCH_KEY_ROLE)[]
+).filter((key): key is LeadsFilterKey => SEARCH_KEY_ROLE[key] === 'filter');
 
 /** Everything the Leads list reads, and the URL writes it makes. */
 export interface LeadsListState {
@@ -96,7 +116,7 @@ export function useLeadsList(): LeadsListState {
     team: directory.byId,
     teamUpdatedAt: directory.updatedAt,
     unreplied,
-    filtered: FILTER_KEYS.some((key) => {
+    filtered: LEADS_FILTER_KEYS.some((key) => {
       const value = search[key];
       return Array.isArray(value) ? value.length > 0 : value !== undefined;
     }),
@@ -105,6 +125,6 @@ export function useLeadsList(): LeadsListState {
     setView: (next) =>
       patchSearch({ view: next === LEADS_SEARCH_DEFAULTS.view ? undefined : next }),
     clearFilters: () =>
-      patchSearch(Object.fromEntries(FILTER_KEYS.map((key) => [key, undefined]))),
+      patchSearch(Object.fromEntries(LEADS_FILTER_KEYS.map((key) => [key, undefined]))),
   };
 }

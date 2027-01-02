@@ -3,11 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import type { OrganizationPermission } from '@/core/types/permissions.ts';
 import type * as CsvModule from '@/lib/csv.ts';
+import { presetOfRole } from '@/shared/api/app/access-contracts.ts';
 import type * as BranchesApiModule from '@/shared/api/app/branches-api.ts';
 import type { BranchOption } from '@/shared/api/app/branches-api.ts';
 import type * as OrganizationApiModule from '@/shared/api/organization-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { notify } from '@/shared/notify/index.ts';
+import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 import { member, PLATFORM_ROLES, SELF } from '@/tests/utils/team-doubles.ts';
 
 import {
@@ -25,6 +29,7 @@ vi.mock('@/shared/hooks/useViewportTier/index.ts', () => ({
 const api = vi.hoisted(() => ({
   listMembers: vi.fn(),
   listRoles: vi.fn(),
+  getRolePermissions: vi.fn(),
   fetchActiveBranches: vi.fn(),
   downloadCsv: vi.fn(),
 }));
@@ -32,6 +37,12 @@ vi.mock('@/shared/api/organization-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof OrganizationApiModule>()),
   listMembers: api.listMembers,
   listRoles: api.listRoles,
+  getRolePermissions: api.getRolePermissions,
+}));
+const reachApi = vi.hoisted(() => ({ fetchMemberCodes: vi.fn() }));
+vi.mock('./hooks/useRoleReach/reach-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...reachApi,
 }));
 vi.mock('@/shared/api/app/branches-api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof BranchesApiModule>()),
@@ -86,8 +97,17 @@ const INVITED = member('new', 'new@clinic.com', PLATFORM_ROLES.marketing, {
   invitation: { id: 'inv_new0000000000000000', expiresAt: IN_A_WEEK },
 });
 
+/** A role's codes, as clinozy-be provisions the preset it is. */
+function codesOf(roleId: string) {
+  const role = Object.values(PLATFORM_ROLES).find((each) => each.id === roleId);
+  const preset = role ? presetOfRole(role) : null;
+  return Promise.resolve(preset ? [...PRESET_CODES[preset]] : ['organization:read']);
+}
+
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
+  api.getRolePermissions.mockImplementation(codesOf);
+  reachApi.fetchMemberCodes.mockReset();
   api.listMembers.mockResolvedValue({
     rows: [RIYA, REENAL, OWNER, INVITED],
     next: null,
@@ -268,5 +288,147 @@ describe('UsersPage — the Team', () => {
       ),
     );
     expect(await screen.findByTestId('user-drawer')).toBeInTheDocument();
+  });
+});
+
+/*
+ * Iteration 19 #174: clinozy-be lets someone manage only people whose rights they hold
+ * themselves. A "Manager" (Front desk's codes, every membership code and role:read) was offered
+ * Edit and Delete on a doctor, and the server refused each.
+ */
+describe('UsersPage — people beyond the viewer’s reach (#174)', () => {
+  const MANAGER: OrganizationPermission[] = [
+    ...new Set<OrganizationPermission>([
+      ...PRESET_CODES.front_desk,
+      'membership:read',
+      'membership:create',
+      'membership:update',
+      'membership:delete',
+      'role:read',
+    ]),
+  ];
+  const DESK = member('desk', 'desk@clinic.com', PLATFORM_ROLES.front_desk, {
+    name: 'Dev Desk',
+    staffNumber: 14,
+    branchIds: [ADAJAN.id],
+  });
+
+  /** The drawer once its form is up (it starts afresh once the access is known). */
+  const formUp = async () => {
+    await screen.findByTestId('user-drawer-step-profile');
+    return screen.getByTestId('user-drawer');
+  };
+
+  beforeEach(() => {
+    api.listMembers.mockResolvedValue({
+      rows: [RIYA, REENAL, OWNER, INVITED, DESK],
+      next: null,
+      hasMore: false,
+    });
+  });
+
+  it('offers a manager no Delete on a doctor’s row, but on a front desk person’s', async () => {
+    renderUsersRoutes('/organization/acme/users', UsersPage, { codes: MANAGER });
+    const desk = await rowOf('Dev Desk');
+    await waitFor(() =>
+      expect(within(desk).getByRole('button', { name: 'Delete' })).toBeInTheDocument(),
+    );
+    const doctor = await rowOf('Dr. Reenal Chaniyara');
+    expect(within(doctor).queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('opens a doctor’s drawer view only for the manager, with no Delete', async () => {
+    renderUsersRoutes(`/organization/acme/users/${REENAL.id}/edit`, UsersPage, {
+      codes: MANAGER,
+    });
+    const panel = await formUp();
+    expect(
+      await within(panel).findByText('View only · your role can’t change this'),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByTestId('user-drawer-save')).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('lets the manager edit a front desk person — the same rights', async () => {
+    renderUsersRoutes(`/organization/acme/users/${DESK.id}/edit`, UsersPage, {
+      codes: MANAGER,
+    });
+    const panel = await formUp();
+    expect(await within(panel).findByTestId('user-drawer-save')).toBeInTheDocument();
+  });
+
+  it('shows an admin the owner’s drawer read-only', async () => {
+    renderUsersRoutes(`/organization/acme/users/${OWNER.id}/edit`, UsersPage, {
+      codes: [...PRESET_CODES.admin],
+    });
+    const panel = await formUp();
+    expect(
+      await within(panel).findByText('View only · your role can’t change this'),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByTestId('user-drawer-save')).toBeNull();
+  });
+
+  it('dims Doctor for the manager in New user, with the reason', async () => {
+    renderUsersRoutes('/organization/acme/users/create', UsersPage, { codes: MANAGER });
+    const panel = await formUp();
+    expect(
+      await within(panel).findByTestId('user-drawer-roles-beyond'),
+    ).toHaveTextContent(/Doctor.*you can only give access you have yourself/);
+    expect(within(panel).getByTestId('user-drawer-roles-beyond')).not.toHaveTextContent(
+      'Front desk',
+    );
+  });
+
+  it('offers nothing it cannot check: a role whose codes cannot be read', async () => {
+    api.getRolePermissions.mockImplementation((roleId: string) =>
+      roleId === PLATFORM_ROLES.front_desk.id
+        ? Promise.reject(new Error('connection dropped'))
+        : codesOf(roleId),
+    );
+    renderUsersRoutes('/organization/acme/users', UsersPage);
+    const doctor = await rowOf('Dr. Reenal Chaniyara');
+    await waitFor(() =>
+      expect(within(doctor).getByRole('button', { name: 'Delete' })).toBeInTheDocument(),
+    );
+    expect(
+      within(await rowOf('Dev Desk')).queryByRole('button', { name: 'Delete' }),
+    ).toBeNull();
+  });
+
+  it('without role:read, offers Delete and checks the person’s own codes on the click', async () => {
+    const user = userEvent.setup();
+    const info = vi.spyOn(notify, 'info');
+    reachApi.fetchMemberCodes.mockImplementation((membershipId: string) =>
+      Promise.resolve(
+        membershipId === REENAL.id
+          ? [...PRESET_CODES.doctor]
+          : [...PRESET_CODES.front_desk],
+      ),
+    );
+    // A custom role: Front desk's codes and membership:read + delete, but not role:read.
+    const codes: OrganizationPermission[] = [
+      ...new Set<OrganizationPermission>([
+        ...PRESET_CODES.front_desk,
+        'membership:read',
+        'membership:delete',
+      ]),
+    ];
+    renderUsersRoutes('/organization/acme/users', UsersPage, { codes });
+    const doctor = await rowOf('Dr. Reenal Chaniyara');
+    // No member read on page load: one only for the Delete clicked.
+    expect(reachApi.fetchMemberCodes).not.toHaveBeenCalled();
+    await user.click(within(doctor).getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(info).toHaveBeenCalledWith(
+        'Dr. Reenal Chaniyara has access you don’t have · ask an admin',
+      ),
+    );
+    expect(screen.queryByText('Delete this user?')).toBeNull();
+    await user.click(
+      within(await rowOf('Dev Desk')).getByRole('button', { name: 'Delete' }),
+    );
+    expect(await screen.findByText('Delete this user?')).toBeInTheDocument();
+    expect(reachApi.fetchMemberCodes).toHaveBeenCalledTimes(2);
+    info.mockRestore();
   });
 });

@@ -74,6 +74,11 @@ export interface UserDrawerAccess {
   canLeave: boolean;
   /** "Resend invitation" on an invited member. */
   canResend: boolean;
+  /**
+   * Whether the viewer may give a role — they hold every code it grants (clinozy-be refuses a
+   * role beyond the giver's own access). A role it says no to is offered dimmed, with why.
+   */
+  canGiveRole: (roleId: string) => boolean;
 }
 
 interface UserDrawerBaseProps {
@@ -123,6 +128,7 @@ type SessionProps = UserDrawerProps & {
 function quickFillItems(
   form: UseFormReturn<UserFormValues>,
   directory: RoleDirectory,
+  canGiveRole: (roleId: string) => boolean,
   t: TFunction,
 ): QuickFillItem[] {
   return USER_QUICK_FILLS.map((fill) => ({
@@ -132,9 +138,11 @@ function quickFillItems(
     onSelect: () => {
       const current = form.getValues();
       const roleId = directory.presetRoleId(fill.role);
+      // A preset whose role the viewer may not give fills the week and pay, never the role.
+      const givable = roleId !== null && canGiveRole(roleId);
       resetFormInPlace(
         form,
-        { ...current, ...fill.values, roleIds: roleId ? [roleId] : current.roleIds },
+        { ...current, ...fill.values, roleIds: givable ? [roleId] : current.roleIds },
         { keepDefaultValues: true, keepErrors: true },
       );
     },
@@ -218,17 +226,21 @@ function useComingVisitsNotice() {
   };
 }
 
-/** What follows a save: its toast — the person's full name (D28) — then the caller's hand-off. */
+/**
+ * What follows a save: its toast — the person's full name (D28) — then the caller's hand-off. An
+ * edit with nothing to send (`unchanged`) closes quietly: nothing was saved, so no toast says it
+ * was, and an info line about a no-op would only be noise on a drawer the person meant to leave.
+ */
 function useSaveOutcome(props: UserDrawerProps, onAnother: () => void) {
   const { t } = useTranslation(USERS_NS);
   const sayComingVisits = useComingVisitsNotice();
   return (outcome: UserSaveOutcome, another: boolean) => {
-    sayComingVisits(outcome.name, outcome.leftWithVisits ?? []);
-    notify.success(
-      outcome.kind === 'added'
-        ? t(K.added, { name: outcome.name })
-        : t(K.saved, { name: outcome.name }),
+    sayComingVisits(
+      outcome.name,
+      outcome.kind === 'unchanged' ? [] : (outcome.leftWithVisits ?? []),
     );
+    if (outcome.kind === 'added') notify.success(t(K.added, { name: outcome.name }));
+    if (outcome.kind === 'saved') notify.success(t(K.saved, { name: outcome.name }));
     if (props.mode === 'edit') props.onSaved();
     else if (another) onAnother();
     else props.onCreated();
@@ -257,19 +269,37 @@ function shownMember(
 
 /** The data the drawer's fields and read-outs share. */
 function useDrawerData() {
-  const { openBranches, isMultiBranch } = useBranches();
+  const branches = useBranches();
+  // The branches as they were when this opening's form started: a branch closing (or opening)
+  // while the drawer is open must not change what the form sends — an edit made is still sent.
+  const [{ openBranches, isMultiBranch }] = useState(() => ({
+    openBranches: branches.openBranches,
+    isMultiBranch: branches.isMultiBranch,
+  }));
   const { preferences } = usePreferences();
   const directory = useRoleDirectory();
   const format = useHoursFormat();
   return {
     openBranches,
     isMultiBranch,
-    /** With one open branch a user is saved on it (`users.md:95`). */
+    /**
+     * With one open branch a new user is saved on it (`users.md:95`); an edit then sends no
+     * branches (the picker is hidden — a second branch may only be closed for a while).
+     */
     singleBranchId: isMultiBranch ? null : (openBranches[0]?.id ?? null),
     defaultBranchId: defaultBranchId(openBranches, preferences.branchFilter),
     directory,
     format,
   };
+}
+
+/** An invitation's Email line: delete and invite again, or — without Delete — ask someone who can. */
+function invitedEmailHint(
+  member: TeamMember | null,
+  access: UserDrawerAccess,
+): 'delete' | 'ask' | null {
+  if (member?.status !== 'invited') return null;
+  return access.canDelete ? 'delete' : 'ask';
 }
 
 /** The drawer's two step cards (`users.md:274–275`). */
@@ -312,7 +342,11 @@ function userDrawerSteps({
         <UserProfileFields
           {...shared}
           showName={member !== null}
-          emailLocked={member !== null && member.status !== 'invited'}
+          // clinozy-be's edit takes no email — an invitation's neither: a wrong one is deleted
+          // and invited again.
+          emailLocked={member !== null}
+          invitedEmail={invitedEmailHint(member, access)}
+          canGiveRole={access.canGiveRole}
           rolesLocked={member?.isOwner ?? false}
           initials={staffInitials(values.name)}
           roleOptions={data.directory.options}
@@ -438,7 +472,11 @@ function UserDrawerSession(props: SessionProps) {
       tag={chrome.tag}
       sub={t(K.sub)}
       badges={readouts.badges}
-      quickFill={chrome.create ? quickFillItems(form, data.directory, t) : undefined}
+      quickFill={
+        chrome.create
+          ? quickFillItems(form, data.directory, props.access.canGiveRole, t)
+          : undefined
+      }
       content={CONTENT_PROFILE}
       tone={USERS_TONE}
       steps={steps}

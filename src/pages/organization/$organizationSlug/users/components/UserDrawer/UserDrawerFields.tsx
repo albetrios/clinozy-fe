@@ -34,6 +34,12 @@ import {
 
 const K = USERS_KEYS.drawer;
 
+/** An invitation's Email line, by whether the viewer may delete it. */
+const INVITED_EMAIL_HINTS = {
+  delete: K.hints.emailInvited,
+  ask: K.hints.emailInvitedAsk,
+} as const;
+
 /** What both steps' fields read. */
 interface UserFieldsProps {
   form: UseFormReturn<UserFormValues>;
@@ -49,8 +55,11 @@ interface UserFieldsProps {
 /**
  * Step 1, "Profile, roles & branches" (`users.md:105–112`; research-users §3): Profile — Name
  * (an edit only, read-only: it follows the person's own profile; a new user names themselves),
- * Mobile, Email* (read-only once invited: clinozy-be's edit takes no email), Colour; Roles &
- * branches — Roles* (pick order: the first is the main role; 1–10; the owner's are fixed), Gets
+ * Mobile, Email* (read-only once invited: clinozy-be's edit takes no email; an
+ * invitation's says to delete it and invite again), Colour; Roles &
+ * branches — Roles* (pick order: the first is the main role; 1–10; the owner's are fixed; a role
+ * beyond the viewer's own access is dimmed and named under the chips — a picked one stays
+ * enabled until taken off), Gets
  * access to (read-only), Branches (only with two or more open).
  */
 export function UserProfileFields({
@@ -61,6 +70,8 @@ export function UserProfileFields({
   readOnly,
   showName,
   emailLocked,
+  invitedEmail,
+  canGiveRole,
   rolesLocked,
   initials,
   roleOptions,
@@ -72,6 +83,17 @@ export function UserProfileFields({
   showName: boolean;
   /** The email is the sign-in id of an invited or joined member. */
   emailLocked: boolean;
+  /**
+   * An invitation's locked Email says what to do with a wrong address: `delete` — delete it and
+   * invite again (the viewer may); `ask` — ask someone who can remove people; null — not an
+   * invitation.
+   */
+  invitedEmail: 'delete' | 'ask' | null;
+  /**
+   * Whether the viewer may give a role (they hold every code it grants). A role they may not is
+   * dimmed and named under the chips — clinozy-be would refuse the save.
+   */
+  canGiveRole: (roleId: string) => boolean;
   /** The owner's roles — clinozy-be refuses a change (transfer ownership first). */
   rolesLocked: boolean;
   /** The person's initials, on the picked swatch ("✓" before a name). */
@@ -89,6 +111,18 @@ export function UserProfileFields({
   const mobile = field('phone');
   const email = field('email');
   const roles = field('roleIds');
+  // A branch closed for a while is no chip: the chips' picks keep it, so the person stays on it.
+  const notOpen = (ids: readonly string[]) =>
+    ids.filter((id) => !branches.some((branch) => branch.id === id));
+  const beyond = rolesLocked ? [] : roleOptions.filter((role) => !canGiveRole(role.id));
+  const beyondHint = t(USERS_KEYS.roles.locked.notYours);
+  const beyondChip = (picked: boolean) =>
+    picked ? { hint: beyondHint } : { disabled: true, hint: beyondHint };
+  const invitedEmailId = `${email.id}-invited`;
+  const emailDescribedBy =
+    [email.control['aria-describedby'], invitedEmail ? invitedEmailId : undefined]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <DrawerStepBody readOnly={readOnly}>
@@ -139,6 +173,7 @@ export function UserProfileFields({
         >
           <DrawerInput
             {...email.control}
+            aria-describedby={emailDescribedBy}
             {...form.register('email')}
             type="email"
             aria-required="true"
@@ -148,6 +183,16 @@ export function UserProfileFields({
             autoComplete="off"
             data-testid={`${testId}-email`}
           />
+          {invitedEmail ? (
+            // Under the input, wrapping — the label row's hint truncates a line this long.
+            <p
+              id={invitedEmailId}
+              data-testid={`${testId}-email-invited`}
+              className="text-detail text-muted-foreground"
+            >
+              {t(INVITED_EMAIL_HINTS[invitedEmail])}
+            </p>
+          ) : null}
         </DrawerField>
         <DrawerField label={t(K.fields.colour)} hint={t(K.hints.colour)}>
           <DrawerSwatches
@@ -176,9 +221,16 @@ export function UserProfileFields({
               value: role.id,
               label: role.label,
               tone: role.tone,
+              // Beyond the viewer's own access: dimmed, not pickable — the save would be refused.
+              // A picked one (held, or a starting pick) stays enabled so it can be taken off;
+              // once off it is dimmed like the rest.
+              ...(canGiveRole(role.id)
+                ? {}
+                : beyondChip(values.roleIds.includes(role.id))),
             }))}
             value={values.roleIds}
             disabled={rolesLocked}
+            describedBy={beyond.length > 0 ? `${idPrefix}-roles-beyond` : undefined}
             onChange={(roleIds) => {
               // clinozy-be takes at most ten roles: an eleventh pick is not taken.
               if (roleIds.length > USER_FORM_LIMITS.roles) return;
@@ -187,6 +239,17 @@ export function UserProfileFields({
             }}
             testId={`${testId}-roles`}
           />
+          {beyond.length > 0 ? (
+            <p
+              id={`${idPrefix}-roles-beyond`}
+              data-testid={`${testId}-roles-beyond`}
+              className="text-detail text-muted-foreground mt-1.5"
+            >
+              {t(K.hints.rolesBeyond, {
+                roles: beyond.map((role) => role.label).join(', '),
+              })}
+            </p>
+          ) : null}
         </DrawerField>
         <DrawerField label={t(K.fields.access)}>
           <DrawerInfo testId={`${testId}-access`}>{access}</DrawerInfo>
@@ -202,7 +265,11 @@ export function UserProfileFields({
                 tone: branch.tone,
               }))}
               value={values.branchIds}
-              onChange={(ids) => form.setValue('branchIds', ids, { shouldDirty: true })}
+              onChange={(ids) =>
+                form.setValue('branchIds', [...ids, ...notOpen(values.branchIds)], {
+                  shouldDirty: true,
+                })
+              }
               testId={`${testId}-branches`}
             />
           </DrawerField>

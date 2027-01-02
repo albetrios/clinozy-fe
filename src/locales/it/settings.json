@@ -540,5 +540,15 @@
         "confirm": "Conferma disdetta"
       }
     }
+  },
+  "leaveClinic": {
+    "title": "Lasciare {{clinic}}?",
+    "description": "Perderai l’accesso a {{clinic}} — le sue sezioni, i dati e il team — e tornerai alle tue cliniche. Potrai annullare per alcuni secondi dopo la conferma.",
+    "confirm": "Lascia la clinica",
+    "stay": "Resta",
+    "pending": "Uscita da {{clinic}}…",
+    "done": "Hai lasciato {{clinic}}",
+    "clinicFallback": "questa clinica",
+    "body": "Perderai l’accesso a {{clinic}} — le sue sezioni, i dati e il team. Il tuo account resta; potrai essere invitato di nuovo."
   }
 }

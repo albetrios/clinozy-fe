@@ -269,6 +269,29 @@ describe('useCursorList', () => {
     hasMore: true,
   });
 
+  it('reads the first page alone when its rows are unchanged, though its cursor is minted afresh (G-2)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const pages = new Map<string | undefined, ListPage<Row>>([
+        [undefined, firstPage('a', 'b')],
+        ['cur_2', { rows: [{ id: 'c' }, { id: 'd' }], next: 'cur_3', hasMore: true }],
+        ['cur_3', { rows: [{ id: 'e' }], next: null, hasMore: false }],
+      ]);
+      const { result, queryFn } = await threePagesPolled(pages);
+
+      // clinozy-be seals each cursor with a new IV: the same position, a different string.
+      pages.set(undefined, { ...firstPage('a', 'b'), next: 'cur_2_resealed' });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+      expect(queryFn).toHaveBeenCalledWith(undefined);
+      expect(result.current.rows.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reads the first page alone on a poll tick, however many pages are loaded (G-2)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -331,6 +354,460 @@ describe('useCursorList', () => {
         undefined,
         'cur_2b',
       ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a poll answer when a write patched the rows while it was out', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const pages = new Map<string | undefined, ListPage<Row>>([
+        [undefined, firstPage('a', 'b')],
+        ['cur_2', { rows: [{ id: 'c' }, { id: 'd' }], next: 'cur_3', hasMore: true }],
+        ['cur_3', { rows: [{ id: 'e' }], next: null, hasMore: false }],
+      ]);
+      const { result, queryFn } = await threePagesPolled(pages);
+      // The poll's read of the first page is held, as on a slow line.
+      const held: { answer?: (page: ListPage<Row>) => void } = {};
+      queryFn.mockImplementationOnce(
+        () =>
+          new Promise<ListPage<Row>>((resolve) => {
+            held.answer = resolve;
+          }),
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(queryFn).toHaveBeenCalledTimes(1);
+
+      // A write patches the first row meanwhile (an optimistic status move).
+      act(() => {
+        client.setQueryData<{ pages: ListPage<Row>[]; pageParams: unknown[] }>(
+          ['list', 'deep'],
+          (old) =>
+            old && {
+              ...old,
+              pages: old.pages.map((page, index) =>
+                index === 0
+                  ? { ...page, rows: [{ id: 'a', patched: true } as Row, { id: 'b' }] }
+                  : page,
+              ),
+            },
+        );
+      });
+      // The poll's answer, read before the write, lands after it: it is dropped.
+      await act(async () => {
+        held.answer?.(firstPage('a', 'b'));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(result.current.rows[0]).toEqual({ id: 'a', patched: true });
+      expect(result.current.rows.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('pollLoadedPages: a tick reads every loaded page, so a change deep down shows', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const pages = new Map<string | undefined, ListPage<Row>>([
+        [undefined, firstPage('a', 'b')],
+        ['cur_2', { rows: [{ id: 'c' }, { id: 'd' }], next: null, hasMore: false }],
+      ]);
+      const queryFn = vi.fn<(after: string | undefined) => Promise<ListPage<Row>>>(
+        async (after) => pages.get(after) ?? { rows: [], next: null, hasMore: false },
+      );
+      const { result } = renderHook(
+        () =>
+          useCursorList<Row>({
+            queryKey: ['list', 'all-pages'],
+            queryFn,
+            refetchInterval: 60_000,
+            pollLoadedPages: true,
+          }),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.rows).toHaveLength(2));
+      act(() => result.current.fetchNextPage());
+      await waitFor(() => expect(result.current.rows).toHaveLength(4));
+      const shown = result.current.rows;
+      queryFn.mockClear();
+
+      // `d`, on page two, changed; page one holds the same rows.
+      pages.set('cur_2', {
+        rows: [{ id: 'c' }, { id: 'd', moved: true } as Row],
+        next: null,
+        hasMore: false,
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+
+      await waitFor(() =>
+        expect(result.current.rows[3]).toEqual({ id: 'd', moved: true }),
+      );
+      expect(queryFn.mock.calls.map(([after]) => after)).toEqual([undefined, 'cur_2']);
+      // The same rows stay the same objects: nothing on screen re-mounts.
+      expect(result.current.rows[0]).toBe(shown[0]);
+      expect(result.current.hasNextPage).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('pausePolling: skips a tick while a write is out and drops an answer it came back to', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let writing = false;
+      const held: { answer?: (page: ListPage<Row>) => void } = {};
+      const queryFn = vi.fn<(after: string | undefined) => Promise<ListPage<Row>>>(
+        async () => ({ rows: [{ id: 'a' }], next: null, hasMore: false }),
+      );
+      const { result } = renderHook(
+        () =>
+          useCursorList<Row>({
+            queryKey: ['list', 'paused'],
+            queryFn,
+            refetchInterval: 60_000,
+            pollLoadedPages: true,
+            pausePolling: () => writing,
+          }),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.rows).toHaveLength(1));
+      queryFn.mockClear();
+
+      writing = true;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(queryFn).not.toHaveBeenCalled();
+
+      // The clock kept its pace: the next tick is 60 s after the last, and it reads.
+      writing = false;
+      queryFn.mockImplementationOnce(
+        () =>
+          new Promise<ListPage<Row>>((resolve) => {
+            held.answer = resolve;
+          }),
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(queryFn).toHaveBeenCalledTimes(1);
+
+      // A write goes out while the answer is on its way: the answer is dropped.
+      writing = true;
+      await act(async () => {
+        held.answer?.({
+          rows: [{ id: 'a' }, { id: 'stale' }],
+          next: null,
+          hasMore: false,
+        });
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.rows).toEqual([{ id: 'a' }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /** Pages answered from `pages`, loaded `count` deep under a 60 s `pollLoadedPages` poll. */
+  async function loadedPagesPolled(
+    pages: Map<string | undefined, ListPage<Row>>,
+    count: number,
+    pollPageLimit?: number,
+  ) {
+    const queryFn = vi.fn<(after: string | undefined) => Promise<ListPage<Row>>>(
+      async (after) => pages.get(after) ?? { rows: [], next: null, hasMore: false },
+    );
+    const view = renderHook(
+      () =>
+        useCursorList<Row>({
+          queryKey: ['list', 'polled-pages'],
+          queryFn,
+          refetchInterval: 60_000,
+          pollLoadedPages: true,
+          ...(pollPageLimit !== undefined && { pollPageLimit }),
+        }),
+      { wrapper },
+    );
+    await waitFor(() => expect(view.result.current.isSuccess).toBe(true));
+    for (let page = 1; page < count; page += 1) {
+      const before = queryFn.mock.calls.length;
+      act(() => view.result.current.fetchNextPage());
+      await waitFor(() => expect(queryFn.mock.calls).toHaveLength(before + 1));
+      await waitFor(() => expect(view.result.current.isFetchingNextPage).toBe(false));
+    }
+    queryFn.mockClear();
+    return { ...view, queryFn };
+  }
+
+  it('pollLoadedPages: a row that moved down between two reads of a tick shows once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const pages = new Map<string | undefined, ListPage<Row>>([
+        [undefined, firstPage('a', 'b')],
+        ['cur_2', { rows: [{ id: 'c' }, { id: 'd' }], next: null, hasMore: false }],
+      ]);
+      const { result } = await loadedPagesPolled(pages, 2);
+      expect(result.current.rows.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd']);
+
+      // Page one is read with `a` still on it; `a` is then moved after `c` before page two is read.
+      pages.set('cur_2', {
+        rows: [{ id: 'c' }, { id: 'a' }, { id: 'd' }],
+        next: null,
+        hasMore: false,
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+
+      await waitFor(() =>
+        expect(result.current.rows.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd']),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('pollLoadedPages: reads at most `pollPageLimit` pages a tick and keeps the deeper ones', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const pages = new Map<string | undefined, ListPage<Row>>([
+        [undefined, firstPage('a', 'b')],
+        ['cur_2', { rows: [{ id: 'c' }, { id: 'd' }], next: 'cur_3', hasMore: true }],
+        ['cur_3', { rows: [{ id: 'e' }], next: null, hasMore: false }],
+      ]);
+      const { result, queryFn } = await loadedPagesPolled(pages, 3, 2);
+      expect(result.current.rows.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+
+      pages.set('cur_2', {
+        rows: [{ id: 'c', moved: true } as Row, { id: 'd' }],
+        next: 'cur_3',
+        hasMore: true,
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+
+      await waitFor(() =>
+        expect(result.current.rows[2]).toEqual({ id: 'c', moved: true }),
+      );
+      expect(queryFn.mock.calls.map(([after]) => after)).toEqual([undefined, 'cur_2']);
+      expect(result.current.rows.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+      expect(result.current.hasNextPage).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /**
+   * A keyset server over `ids` (in order), two rows a page, each page's cursor the id of its last
+   * row — so an insert or delete above a page boundary moves the cursors after it, as in clinozy-be.
+   * Each cursor is minted afresh (`<id>~<mint>`), as clinozy-be seals one with a new IV every read:
+   * two cursors to the same row never match as text.
+   */
+  let mints = 0;
+  function keysetPages(ids: string[]) {
+    return (after: string | undefined): ListPage<Row> => {
+      const afterId = after?.split('~')[0];
+      const start = afterId === undefined ? 0 : ids.findIndex((id) => id > afterId);
+      const from = start === -1 ? ids.length : start;
+      const rows = ids.slice(from, from + 2).map((id) => ({ id }));
+      const hasMore = from + 2 < ids.length;
+      mints += 1;
+      const lastId = rows.at(-1)?.id;
+      return { rows, next: hasMore && lastId ? `${lastId}~${mints}` : null, hasMore };
+    };
+  }
+
+  /** `ids` loaded `count` pages deep under a `pollLoadedPages` poll reading `pollPageLimit` pages. */
+  async function keysetPolled(
+    ids: { current: string[] },
+    count: number,
+    pollPageLimit: number,
+  ) {
+    const queryFn = vi.fn<(after: string | undefined) => Promise<ListPage<Row>>>(
+      async (after) => keysetPages(ids.current)(after),
+    );
+    const view = renderHook(
+      () =>
+        useCursorList<Row>({
+          queryKey: ['list', 'keyset-polled'],
+          queryFn,
+          refetchInterval: 60_000,
+          pollLoadedPages: true,
+          pollPageLimit,
+        }),
+      { wrapper },
+    );
+    await waitFor(() => expect(view.result.current.isSuccess).toBe(true));
+    for (let page = 1; page < count; page += 1) {
+      const before = queryFn.mock.calls.length;
+      act(() => view.result.current.fetchNextPage());
+      await waitFor(() => expect(queryFn.mock.calls).toHaveLength(before + 1));
+      await waitFor(() => expect(view.result.current.isFetchingNextPage).toBe(false));
+    }
+    queryFn.mockClear();
+    return { ...view, queryFn };
+  }
+
+  /** Every id on screen once each, and the rest loadable with `Load more`, in server order. */
+  async function loadEverything(result: {
+    current: ReturnType<typeof useCursorList<Row>>;
+  }) {
+    while (result.current.hasNextPage) {
+      const shown = result.current.rows.length;
+      act(() => result.current.fetchNextPage());
+      await waitFor(() => expect(result.current.rows.length).toBeGreaterThan(shown));
+      await waitFor(() => expect(result.current.isFetchingNextPage).toBe(false));
+    }
+    return result.current.rows.map((row) => row.id);
+  }
+
+  it('pollLoadedPages: a row inserted above the page-limit boundary loses no row past it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // Six pages loaded, five read a tick: page six (`k`, `l`) is kept from the cursor `j`.
+      const ids = {
+        current: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm'],
+      };
+      const { result } = await keysetPolled(ids, 6, 5);
+      expect(result.current.rows.map((row) => row.id)).toEqual(ids.current.slice(0, 12));
+
+      // A row lands on page one: every boundary moves a row down, so page five now ends at `i`
+      // and `j` lies between the fresh cursor and the kept page's.
+      ids.current = ['a', 'aa', ...ids.current.slice(1)];
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+
+      await waitFor(() =>
+        expect(result.current.rows.map((row) => row.id)).toContain('aa'),
+      );
+      // No gap: the rows on screen are the list's head, in order, and the rest loads after them.
+      expect(result.current.rows.map((row) => row.id)).toEqual(ids.current.slice(0, 10));
+      expect(result.current.hasNextPage).toBe(true);
+      expect(await loadEverything(result)).toEqual(ids.current);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('pollLoadedPages: a row rescheduled below the boundary while one lands above it is not lost', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // Rows sorted by a key, as appointments are by date and time: a reschedule keeps the id and
+      // moves the key. Two rows a page, the cursor past the last row's key, minted afresh.
+      const rows = {
+        current: 'abcdefghijklm'.split('').map((id) => ({ id, key: id })),
+      };
+      const sorted = () => [...rows.current].sort((x, y) => x.key.localeCompare(y.key));
+      const queryFn = vi.fn<(after: string | undefined) => Promise<ListPage<Row>>>(
+        async (after) => {
+          const afterKey = after?.split('~')[0];
+          const all = sorted();
+          const start =
+            afterKey === undefined ? 0 : all.findIndex((row) => row.key > afterKey);
+          const from = start === -1 ? all.length : start;
+          const page = all.slice(from, from + 2);
+          const hasMore = from + 2 < all.length;
+          mints += 1;
+          const lastKey = page.at(-1)?.key;
+          return {
+            rows: page.map(({ id }) => ({ id })),
+            next: hasMore && lastKey ? `${lastKey}~${mints}` : null,
+            hasMore,
+          };
+        },
+      );
+      const view = renderHook(
+        () =>
+          useCursorList<Row>({
+            queryKey: ['list', 'keyset-rescheduled'],
+            queryFn,
+            refetchInterval: 60_000,
+            pollLoadedPages: true,
+            pollPageLimit: 5,
+          }),
+        { wrapper },
+      );
+      await waitFor(() => expect(view.result.current.isSuccess).toBe(true));
+      for (let page = 1; page < 6; page += 1) {
+        const before = queryFn.mock.calls.length;
+        act(() => view.result.current.fetchNextPage());
+        await waitFor(() => expect(queryFn.mock.calls).toHaveLength(before + 1));
+        await waitFor(() => expect(view.result.current.isFetchingNextPage).toBe(false));
+      }
+
+      // `b` moves to between `k` and `l`; `aa` is booked at the top. Page five still ends at `j`.
+      rows.current = [
+        { id: 'aa', key: 'aa' },
+        ...rows.current.map((row) => (row.id === 'b' ? { id: 'b', key: 'kk' } : row)),
+      ];
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      await waitFor(() =>
+        expect(view.result.current.rows.map((row) => row.id)).toContain('aa'),
+      );
+
+      expect(await loadEverything(view.result)).toEqual(sorted().map((row) => row.id));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('pollLoadedPages: a row deleted above the page-limit boundary shows every other row once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const ids = {
+        current: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm'],
+      };
+      const { result } = await keysetPolled(ids, 6, 5);
+
+      // A row leaves page one: every boundary moves a row up, so page five now ends at `k`.
+      ids.current = ids.current.filter((id) => id !== 'b');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+
+      await waitFor(() =>
+        expect(result.current.rows.map((row) => row.id)).not.toContain('b'),
+      );
+      expect(result.current.rows.map((row) => row.id)).toEqual(ids.current.slice(0, 10));
+      expect(await loadEverything(result)).toEqual(ids.current);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('pollLoadedPages: keeps the deeper pages when the fresh pages still join them', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const ids = {
+        current: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm'],
+      };
+      const { result, queryFn } = await keysetPolled(ids, 6, 5);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+
+      await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(5));
+      // Read from the rows each cursor points past (the cursors themselves are minted afresh).
+      expect(queryFn.mock.calls.map(([after]) => after?.split('~')[0])).toEqual([
+        undefined,
+        'b',
+        'd',
+        'f',
+        'h',
+      ]);
+      expect(result.current.rows.map((row) => row.id)).toEqual(ids.current.slice(0, 12));
+      expect(result.current.hasNextPage).toBe(true);
     } finally {
       vi.useRealTimers();
     }

@@ -179,6 +179,13 @@ export interface DeferredRowRemovalInput
  *    in this component, so its answer is still told and a refusal still puts the row back. A
  *    change of list — another clinic while the page stayed mounted — sends as well, and only
  *    ever under the token of the clinic it was confirmed in.
+ *    **A leave is the exception to both: it outlives the screen and a change of list**, and
+ *    keeps its full Undo window. Settings › Account raises it, and closing Settings must not
+ *    cut the window short (bug 206). Skipping the list change is safe: the list only becomes
+ *    another clinic's through a switch, and `switchToOrganization` sends every held removal
+ *    first (`unsentWork.sendHeld`), under the clinic it was confirmed in. It is never orphaned:
+ *    the page going sends it (`pagehide`), a sign-out sends it first (`unsentWork.sendHeld`),
+ *    and a reload finishes it (`resume-removals.ts`).
  * 4. **Undo is keyed per row, not per cache.** Removals overlap, so each
  *    schedule records only where ITS row sat and restores only that row. A
  *    whole-cache snapshot cannot: B's is captured while A is already out, so
@@ -245,7 +252,8 @@ export function useDeferredRowRemoval<TRow extends RemovableRow>(queryKey: Query
       const seen = row?.updatedAt
         ? { updatedAt: row.updatedAt, joinedAt: row.joinedAt ?? '' }
         : undefined;
-      scheduled.current.add(id);
+      // A leave outlives its screen (point 3): it is not this screen's to send.
+      if (kind !== 'leave') scheduled.current.add(id);
       holdRemovalBehindUndo(queryClient, {
         ...messages,
         target: { id, kind, reason, note, seen },

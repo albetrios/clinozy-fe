@@ -106,6 +106,12 @@ export const USERS_KEYS = {
       roles: 'drawer.hints.roles',
       branches: 'drawer.hints.branches',
       days: 'drawer.hints.days',
+      /** An invitation's locked Email: "Wrong address? Delete this invitation and invite again". */
+      emailInvited: 'drawer.hints.emailInvited',
+      /** The same, to a viewer who may not delete it: "Wrong address? Ask someone who can remove people to invite again". */
+      emailInvitedAsk: 'drawer.hints.emailInvitedAsk',
+      /** Under the Roles chips: "{{roles}}: you can only give access you have yourself". */
+      rolesBeyond: 'drawer.hints.rolesBeyond',
     },
     placeholders: {
       name: 'drawer.placeholders.name',
@@ -168,19 +174,8 @@ export const USERS_KEYS = {
     pending: 'deleteUser.pending',
     /** "Dr. Reenal Chaniyara removed" — only then. */
     removed: 'deleteUser.removed',
-  },
-  /** Leave clinic — `{{clinic}}` is the organisation's name, else `clinicFallback`. */
-  leave: {
-    title: 'leave.title',
-    description: 'leave.description',
-    confirm: 'leave.confirm',
-    /** The confirm's cancel: "Stay". */
-    stay: 'leave.stay',
-    /** "Leaving <clinic>…", with Undo. */
-    pending: 'leave.pending',
-    /** "You left <clinic>". */
-    done: 'leave.done',
-    clinicFallback: 'leave.clinicFallback',
+    /** A Delete whose person turns out beyond the viewer's access: "<name> has access you don't have · ask an admin". */
+    beyond: 'deleteUser.beyond',
   },
   /** Roles & access (`users.md:42–77`; H:1117–1146, H:5179–5194). */
   roles: {

@@ -195,7 +195,8 @@ unsentWork.sendHeld = () => {
  *
  * @remarks
  * - **It lives here, not in the component**: the screen may go, the removal may not. When the
- *   screen goes it is sent at once ({@link sendPendingRemoval}); when the page goes, on
+ *   screen goes it is sent at once ({@link sendPendingRemoval}) — all but a leave, which keeps
+ *   its Undo (bug 206: Settings closed); when the page goes, on
  *   `pagehide`; on a clinic switch or a sign-out, under the token of the clinic it was confirmed
  *   in (`unsentWork.sendHeld`). Hiding the tab sends nothing: the person comes back to the Undo.
  * - **Noted on the device** from the confirm until clinozy-be has answered, for what no page can

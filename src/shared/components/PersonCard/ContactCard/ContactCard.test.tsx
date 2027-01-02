@@ -241,6 +241,13 @@ describe('ContactCardContent — reach', () => {
 });
 
 describe('ContactCardContent — team and about', () => {
+  // The review's "20 Jun" is read against the clock: pin it to the seed's year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-04T06:30:00.000Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('lists the team in chips and offers the claim', async () => {
     const user = userEvent.setup();
     const onClaim = vi.fn();
