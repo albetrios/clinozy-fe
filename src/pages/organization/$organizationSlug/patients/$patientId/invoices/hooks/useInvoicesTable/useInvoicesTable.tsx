@@ -22,7 +22,6 @@ import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import {
   PATIENT_SECTION_TABLE_IDS,
   PATIENT_TABLE_KEYS,
-  PATIENT_TABLE_NS,
   TeamCell,
   useTableDay,
 } from '../../../shared/components/PatientSectionTable/index.ts';
@@ -30,7 +29,7 @@ import {
   type StaffChip,
   useStaffLookup,
 } from '../../../shared/hooks/useStaffLookup/index.ts';
-import { INVOICES_KEYS } from '../../invoices.constants.ts';
+import { INVOICES_KEYS, INVOICES_NS } from '../../invoices.constants.ts';
 
 const keys = PATIENT_TABLE_KEYS;
 const rowOf = (original: unknown) => original as InvoiceRecord;
@@ -48,7 +47,7 @@ const rowOf = (original: unknown) => original as InvoiceRecord;
  * nothing due", bug 197) — from the invoice alone, the same for every role.
  */
 function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
-  const { t } = useTranslation(PATIENT_TABLE_NS);
+  const { t } = useTranslation(INVOICES_NS);
   const { t: tApp } = useTranslation(APP_NS);
   const day = useTableDay();
   const staff = useStaffLookup();

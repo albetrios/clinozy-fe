@@ -1,4 +1,9 @@
-/** The Invoices section's own words (the patient file's namespace), beside the section table's shared ones. */
+import { I18N_NAMESPACES } from '@/lib/i18n/namespaces.ts';
+
+/** The Invoices section reads the patient file's namespace, as its section table does. */
+export const INVOICES_NS = I18N_NAMESPACES.patientFile;
+
+/** The Invoices section's own words, beside the section table's shared ones. */
 export const INVOICES_KEYS = {
   /** A folded row's Paid / due (bug 200): "₹1,000 paid · ₹3,130 due". */
   paidDue: 'tables.invoices.paidDue',
