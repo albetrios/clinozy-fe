@@ -336,7 +336,8 @@ describe('the printed pages (160)', () => {
       // The right margin is the room right of the content box: the page number's box.
       expect(Number((start + width + right).toFixed(3))).toBe(210);
       // The running line starts at the inline start, by its box's padding.
-      expect(rules).toMatch(new RegExp(`@top-left \\{[^}]*padding-left: ${start}mm;`));
+      const [, topLeft = ''] = /@top-left \{([^}]*)\}/.exec(rules) ?? [];
+      expect(topLeft).toContain(`padding-left: ${start}mm;`);
       expect(rules).toContain('size: A4;');
     },
   );
@@ -377,10 +378,17 @@ describe('the printed pages (160)', () => {
       const rules = printPageRules(kind);
       const [, box = ''] =
         /@page p \{[\s\S]*?@right-bottom \{([^}]*)\}/.exec(rules) ?? [];
-      const length = (property: string) =>
-        Number.parseFloat(
-          new RegExp(`(?:^|[ ;])${property}: (-?[\\d.]+)mm;`).exec(box)?.[1] ?? 'NaN',
-        );
+      // Each declaration as `property: value`, read by name — no pattern built from a name.
+      const declarations = new Map(
+        box
+          .split(';')
+          .map((part) => part.trim().split(': '))
+          .filter((pair): pair is [string, string] => pair.length === 2),
+      );
+      const length = (property: string) => {
+        const value = declarations.get(property);
+        return value?.endsWith('mm') ? Number.parseFloat(value) : Number.NaN;
+      };
       // Right-aligned against the paper's right edge, which is the box's right edge whatever the
       // page's right margin is (Default 12.9 or 17.2mm, Minimum 4.23mm, None 0): the number ends
       // at 210mm less the padding under all three. A left-aligned number started 1mm right of the
