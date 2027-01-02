@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest';
 
 // The agent permission rules: named scripts, `pnpm exec` of a named dev binary and the chain's
 // local git commands run without a prompt, GitHub stays read-only without one, the destructive
-// commands are denied outright, and the two that publish — `git push` and a merge — ask (H-6).
-// No hook asks; every other call is the permission mode's to decide. clinozy-be pins its own in
+// commands and a push to main are denied outright, and a `git push` and a PR merge are allowed,
+// so main changes only through a merged PR (H-6). No rule or hook asks; every other call is the
+// permission mode's to decide. clinozy-be pins its own in
 // src/tests/unit/tooling/agent-permissions.policy.unit.test.ts.
 
 const permissions = (
@@ -21,10 +22,10 @@ describe('Claude Code permission rules', () => {
     for (const rule of permissions.allow.filter((entry) =>
       entry.startsWith('Bash(pnpm '),
     )) {
-      // `pnpm <script>…`, `pnpm exec <named binary> *` or the exact no-argument install, never
+      // `pnpm [-s] <script>…`, `pnpm exec <named binary> *` or the exact no-argument install, never
       // a bare wildcard: `pnpm exec *` ran any binary on PATH (`netlify deploy --prod`, `rm`) (H-6).
       expect(rule).toMatch(
-        /^Bash\(pnpm (?:[a-z][a-z:-]*\*|exec [a-z][a-z0-9-]* \*|install(?: --[a-z-]+)?)\)$/,
+        /^Bash\(pnpm (?:(?:-s )?[a-z][a-z:-]*\*|exec [a-z][a-z0-9-]* \*|install(?: --[a-z-]+)?)\)$/,
       );
     }
     for (const rule of [
@@ -60,18 +61,27 @@ describe('Claude Code permission rules', () => {
     expect(covered('pnpm exec playwright test')).toBe(true);
   });
 
-  it('asks before a push or a merge, the same as clinozy-be (H-6)', () => {
-    // One policy for both repositories: a session that holds both merges their rules, and an ask
-    // outranks every allow (`Bash(gh pr*)` reads PRs without a prompt; a merge asks).
-    expect(permissions.ask).toEqual([
+  it('allows a push and a merge and denies a push to main, the same as clinozy-be (H-6)', () => {
+    // One policy for both repositories: a session that holds both merges their rules, and a deny
+    // outranks every allow, so a force push or a push to main never runs.
+    expect(permissions.ask).toBeUndefined();
+    for (const rule of [
+      'Bash(git fetch*)',
+      'Bash(git merge-base*)',
       'Bash(git push)',
       'Bash(git push *)',
       'Bash(gh pr merge*)',
       'mcp__github__merge_pull_request',
-    ]);
-    expect(permissions.allow.filter((rule) => rule.startsWith('Bash(git push'))).toEqual(
-      [],
-    );
+    ]) {
+      expect(permissions.allow).toContain(rule);
+    }
+    for (const rule of [
+      'Bash(git push * main)',
+      'Bash(git push * main *)',
+      'Bash(git push *:main*)',
+    ]) {
+      expect(permissions.deny).toContain(rule);
+    }
   });
 
   it('no hook script asks the user (permissionDecision "ask")', () => {
@@ -98,12 +108,12 @@ describe('Claude Code permission rules', () => {
     }
   });
 
-  it('GitHub MCP tools are allowed for reading only', () => {
+  it('GitHub MCP tools are allowed for reading, plus a PR merge', () => {
     const github = permissions.allow.filter((rule) => rule.startsWith('mcp__github__'));
     expect(github.length).toBeGreaterThan(0);
     for (const rule of github) {
       expect(rule).toMatch(
-        /^mcp__github__(get_\*|list_\*|search_\*|pull_request_read|issue_read|actions_get|actions_list)$/,
+        /^mcp__github__(get_\*|list_\*|search_\*|pull_request_read|issue_read|actions_get|actions_list|merge_pull_request)$/,
       );
     }
   });

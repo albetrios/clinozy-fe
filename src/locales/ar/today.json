@@ -9,6 +9,7 @@
     "nobody": "يا فريق"
   },
   "pulse": "{{inClinic}} في العيادة · {{waiting}} بالانتظار · {{arriving}} قادمون · {{day}}، {{time}}",
+  "pulseDay": "{{day}}، {{time}}",
   "newBooking": "حجز جديد",
   "walkIn": "زيارة مباشرة",
   "loading": "جارٍ تحميل حالة اليوم",

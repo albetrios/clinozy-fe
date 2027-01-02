@@ -124,7 +124,8 @@ function VisitCard({
         className="flex flex-col gap-0.5 rounded-sm text-start"
       >
         <span className="flex items-baseline justify-between gap-1.5">
-          <span className="text-field min-w-0 leading-[normal] font-medium">
+          {/* A long name breaks inside its own column; the time beside it never moves. */}
+          <span className="text-field min-w-0 leading-[normal] font-medium wrap-anywhere">
             {card.name}
           </span>
           <span className="text-caption text-muted-foreground-strong shrink-0 leading-[normal] whitespace-nowrap tabular-nums">
@@ -132,7 +133,9 @@ function VisitCard({
           </span>
         </span>
         {line ? (
-          <span className="text-foreground-soft text-xs leading-[normal]">{line}</span>
+          <span className="text-foreground-soft text-xs leading-[normal] wrap-anywhere">
+            {line}
+          </span>
         ) : null}
       </button>
       {flags.length > 0 ? (

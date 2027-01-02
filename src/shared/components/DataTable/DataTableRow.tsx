@@ -30,8 +30,10 @@ import {
 import type { TableSelection } from './useTableSelection.ts';
 
 // The row's box (`ROW_BOX`); hover `bg-canvas` 120ms, a muted hairline, the
-// j / k focus bar (H:267, H:683).
-const ROW_BASE = `group/row ${ROW_BOX} transition-colors duration-120 outline-none hover:bg-canvas data-[selected=true]:bg-muted data-[active=true]:bg-muted data-[kfocus=true]:bg-canvas data-[kfocus=true]:shadow-[inset_2px_0_0_var(--color-border-strong)] rtl:data-[kfocus=true]:shadow-[inset_-2px_0_0_var(--color-border-strong)]`;
+// j / k focus bar (H:267, H:683), and the keyboard focus ring buttons draw
+// (`ring-ring/50`, 3px) — inset, so the scroller's overflow never clips it,
+// because the focus fill alone is 1.15:1 (WCAG 1.4.11, 2.4.7).
+const ROW_BASE = `group/row ${ROW_BOX} transition-[color,background-color,box-shadow] duration-120 outline-none focus-visible:inset-ring-[3px] focus-visible:inset-ring-ring/50 hover:bg-canvas data-[selected=true]:bg-muted data-[active=true]:bg-muted data-[kfocus=true]:bg-canvas data-[kfocus=true]:shadow-[inset_2px_0_0_var(--color-border-strong)] rtl:data-[kfocus=true]:shadow-[inset_-2px_0_0_var(--color-border-strong)]`;
 
 // Sticky at the inline end with a solid background and a soft edge (H:225).
 const STICKY_ACTIONS =

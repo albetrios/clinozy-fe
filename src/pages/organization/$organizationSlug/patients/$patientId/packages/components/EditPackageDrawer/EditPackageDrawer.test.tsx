@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type * as PackagesApiModule from '@/shared/api/app/patient-packages-api.ts';
 import type { PatientPackageRow } from '@/shared/api/app/patient-packages-contracts.ts';
@@ -117,6 +117,10 @@ afterEach(() => {
 
 describe('EditPackageDrawer', () => {
   it('opens on the package as read: its name, its validity and sessions', async () => {
+    // The fixture's 2026 clock: a valid-until in another year carries its year.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-10T04:00:00.000Z'));
+    onTestFinished(() => vi.useRealTimers());
     renderDrawer();
     expect(await screen.findByTestId('package-drawer')).toHaveTextContent(
       'LHR Full Face · B4G7',

@@ -81,6 +81,13 @@ describe('WorkQueue (KICKOFF §6.2 Work queue aside; one task model, Q-T3)', () 
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  // From `md` the list ends with the Report a bug trigger's corner free (index.css, bug 139).
+  it('marks its card list to end clear of the Report a bug trigger', async () => {
+    renderQueue();
+    const card = await screen.findByTestId('today-queue-card');
+    expect(card.closest('[data-trigger-clearance]')).not.toBeNull();
+  });
+
   it('reds an overdue due label and names other owners — a role’s queue, or Anyone', async () => {
     renderQueue({
       entries: [
@@ -158,6 +165,15 @@ describe('WorkQueue (KICKOFF §6.2 Work queue aside; one task model, Q-T3)', () 
     expect(within(card).getByText('Owner: Riya (you)')).toHaveClass(
       'text-muted-foreground-strong',
     );
+  });
+
+  it('breaks a long typed word inside the card — title, why and owner (bug 119)', async () => {
+    const word = 'Venkatanarasimharajuvaripeta';
+    renderQueue({ entries: [open({ title: `Call ${word}`, why: `${word} asked` })] });
+    const card = await screen.findByTestId('today-queue-card');
+    expect(within(card).getByText(`Call ${word}`)).toHaveClass('wrap-anywhere');
+    expect(within(card).getByText(`${word} asked`)).toHaveClass('wrap-anywhere');
+    expect(within(card).getByText('Owner: Riya (you)')).toHaveClass('wrap-anywhere');
   });
 
   it('records an outcome, and waits while one is on its way', async () => {

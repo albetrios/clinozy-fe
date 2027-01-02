@@ -71,6 +71,21 @@ describe('TodayGreeting (KICKOFF §6.2 Greeting row)', () => {
     );
   });
 
+  it('reads only the day and time for a member who cannot read the floor — no count at 0 (D163)', async () => {
+    renderGreeting({ counts: null, readsFloor: false });
+    const pulse = await screen.findByTestId('today-pulse');
+    expect(pulse.textContent).toMatch(/^Sat,? (3 Oct|Oct 3), 10:42$/);
+    expect(pulse.textContent).not.toMatch(/in clinic|waiting|arriving/);
+  });
+
+  it('breaks a long first name inside the row rather than run off a phone', async () => {
+    renderGreeting({ firstName: 'Venkatanarasimharajuvaripeta' });
+    expect(await screen.findByTestId('today-greeting')).toHaveClass(
+      'min-w-0',
+      'wrap-anywhere',
+    );
+  });
+
   it('offers "New booking" with Leads Create and "Walk-in" with Appointments Create', async () => {
     const user = userEvent.setup();
     const onNewBooking = vi.fn();

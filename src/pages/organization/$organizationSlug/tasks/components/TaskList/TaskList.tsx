@@ -42,6 +42,16 @@ const SKELETON_ROWS = 8;
 const LOADING_MORE_ROWS = 2;
 /** The row metrics a skeleton row borrows. */
 const SKELETON_ROW = 'h-14 border-b border-b-muted px-(--table-pad-x)';
+
+/**
+ * The list's own scroller. Its end padding is the phone bottom stack above the
+ * card — the floating "New task" and any notice pill publish their heights
+ * (`index.css`, 0 where they do not show) — so the last row scrolls clear of
+ * them. From `md` it keeps the "Report a bug" trigger's corner instead
+ * (`data-trigger-clearance`, index.css; bug 139).
+ */
+const SCROLLER =
+  'flex min-h-0 flex-1 flex-col overflow-auto pb-[calc(var(--floating-fab-height,0rem)+var(--floating-notice-height,0rem))]';
 /*
  * The list is an ARIA table on `div`s: each row is a CSS grid that re-grids
  * into two lines on a phone (TaskRow) and each group header is sticky inside
@@ -369,11 +379,18 @@ export function TaskList({
   const { t } = useTranslation(TASKS_NS);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-  useLoadMoreSentinel(sentinelRef, {
-    hasNextPage: hasNextPage && !loading && !refreshing && !failure,
-    isFetchingNextPage,
-    fetchNextPage,
-  });
+  // Watched inside the list's own scroller, with a margin past its end — on
+  // the viewport a sentinel a sub-pixel past the scroller's clip never reports
+  // and the list stops at its first 50.
+  useLoadMoreSentinel(
+    sentinelRef,
+    {
+      hasNextPage: hasNextPage && !loading && !refreshing && !failure,
+      isFetchingNextPage,
+      fetchNextPage,
+    },
+    { root: scroller },
+  );
 
   let body: ReactNode;
   if (loading) {
@@ -411,12 +428,13 @@ export function TaskList({
         className,
       )}
     >
-      <div ref={setScroller} className="flex min-h-0 flex-1 flex-col overflow-auto">
+      <div ref={setScroller} className={SCROLLER} data-trigger-clearance="">
         {body}
         {isFetchingNextPage ? (
           <SkeletonRows rows={LOADING_MORE_ROWS} avatar rowClassName={SKELETON_ROW} />
         ) : null}
-        <div ref={sentinelRef} aria-hidden="true" className="h-px" />
+        {/* `shrink-0`: a flex child of an overflowing column would shrink to 0px. */}
+        <div ref={sentinelRef} aria-hidden="true" className="h-px shrink-0" />
       </div>
     </div>
   );
