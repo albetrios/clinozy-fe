@@ -68,17 +68,25 @@ function rowIdOf(row: unknown): string | null {
 
 /**
  * Whether a freshly read first page still ends where the cached one did — the same rows, by
- * `id`, in the same order, and the same forward cursor — so the pages after it still follow on.
- * A row without an `id` never matches: the loaded pages are then read again rather than guessed.
+ * `id`, in the same order — so the pages after it still follow on. The forward cursors are not
+ * compared: clinozy-be seals each one afresh (a new IV a mint), so two cursors to the same row
+ * differ as text. A row without an `id` never matches: the loaded pages are then read again
+ * rather than guessed.
  */
 function sameFirstPage(cached: ListPage<unknown> | undefined, fresh: ListPage<unknown>) {
   if (!cached) return false;
-  if (cached.next !== fresh.next || cached.hasMore !== fresh.hasMore) return false;
+  if (cached.hasMore !== fresh.hasMore) return false;
   if (cached.rows.length !== fresh.rows.length) return false;
   return cached.rows.every((row, index) => {
     const id = rowIdOf(row);
     return id !== null && id === rowIdOf(fresh.rows[index]);
   });
+}
+
+/** The `id` of a page's last row — where its forward cursor points from — or `null`. */
+function lastRowIdOf(page: ListPage<unknown> | undefined): string | null {
+  const last = page?.rows.at(-1);
+  return last === undefined ? null : rowIdOf(last);
 }
 
 /**
@@ -126,7 +134,9 @@ function sameFirstPage(cached: ListPage<unknown> | undefined, fresh: ListPage<un
  *
  * **Cost:** one request per page read, each after the one before — at most `pollPageLimit`
  * (default 5) a tick. Loaded pages past the limit are kept as they are (less any row the fresh
- * pages now hold) until a write's invalidation, a retry or a new view reads them.
+ * pages now hold) until a write's invalidation, a retry or a new view reads them — while the fresh
+ * pages still end at the cursor they began from. When a row crossed that boundary they are let go,
+ * and `Load more` reads on from the fresh cursor, so no row falls between the two.
  */
 export function useCursorList<T, TPage extends ListPage<T> = ListPage<T>>(args: {
   queryKey: QueryKey;
@@ -177,7 +187,9 @@ export function useCursorList<T, TPage extends ListPage<T> = ListPage<T>>(args: 
 
   /**
    * `pollLoadedPages`: the loaded pages up to `pollPageLimit`, in order, each from the fresh one
-   * before it, then the deeper loaded pages as they were. A row already read on an earlier page
+   * before it, then the deeper loaded pages as they were — when the fresh chain still joins them
+   * (its last page ends on the row the old one did); otherwise the list ends at the fresh pages.
+   * A row already read on an earlier page
    * of this tick — it moved down between two reads — is left out of the later page, so no row
    * shows twice.
    */
@@ -200,14 +212,36 @@ export function useCursorList<T, TPage extends ListPage<T> = ListPage<T>>(args: 
     const pageParams: (string | undefined)[] = [];
     let after: string | undefined;
     let more = true;
+    let lastFresh: TPage | undefined;
     for (let index = 0; index < limit && more; index += 1) {
       const page = await args.queryFn(after);
+      lastFresh = page;
       pages.push(unseen(page));
       pageParams.push(after);
       more = page.hasMore && Boolean(page.next);
       after = page.next ?? undefined;
     }
-    if (more && limit < loaded.pages.length) {
+    // The deeper pages follow on only where the fresh chain ends where they were read from: its
+    // last page ends on the same row the loaded one did (by `id` — the cursors themselves are
+    // sealed afresh each read, so never equal as text). A row that crossed that boundary (an
+    // insert or delete above it) moves it; a row lying between the two would then be missing,
+    // tick after tick. So the list ends at the fresh pages instead, and its next page is read
+    // from the fresh cursor.
+    // …and no row the loaded pages above it held has left them: a reschedule can move a row below
+    // the boundary while a new one lands above it, keeping the same last row — the moved row would
+    // then sit in no page at all.
+    const freshIds = new Set(pages.flatMap((page) => page.rows.map(rowIdOf)));
+    const joins =
+      pages.length === limit &&
+      lastRowIdOf(lastFresh) !== null &&
+      lastRowIdOf(lastFresh) === lastRowIdOf(loaded.pages[limit - 1]) &&
+      loaded.pages.slice(0, limit).every((page) =>
+        page.rows.every((row) => {
+          const id = rowIdOf(row);
+          return id !== null && freshIds.has(id);
+        }),
+      );
+    if (more && limit < loaded.pages.length && joins) {
       pages.push(...loaded.pages.slice(limit).map(unseen));
       pageParams.push(...loaded.pageParams.slice(limit));
     }

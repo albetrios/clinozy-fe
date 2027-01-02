@@ -249,9 +249,11 @@ function useAppointmentPoll(
 /**
  * The Agenda (`GET /app/appointments`): from today on, or the one day picked in Filters, by
  * date and start — 50 a page (D7). While new params load the previous rows stay on screen.
- * Every loaded page is read again each {@link APPOINTMENTS_REFETCH_MS} while the tab is visible —
- * a visit another desk books, moves or cancels shows within a minute, on any page, without the
- * rows or the scroll place jumping; a tick while this desk's booking write is out is skipped.
+ * The first five loaded pages are read again each {@link APPOINTMENTS_REFETCH_MS} while the tab is
+ * visible — a visit another desk books, moves or cancels there shows within a minute, the rows in
+ * place. Deeper loaded pages stay as read while the five above still end as before; when a visit
+ * crossed that line they are let go and `Load more` reads on, so no visit is ever missing. A tick
+ * while this desk's booking write is out is skipped.
  */
 export function useAppointmentList(
   params: AppointmentListParams,
