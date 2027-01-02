@@ -43,7 +43,14 @@ overrides:
   basic-ftp: '>=5.3.1 <6'
   esbuild: '>=0.28.1'
   protobufjs: '>=7.6.4 <8'
-  minimatch: '>=11.0.8 <12'
+  # minimatch >=11.0.0 <11.0.25 — GHSA-p9q2-3w37-w9wr (moderate, CPU use while a pattern compiles,
+  # fixed 11.0.25) and GHSA-69rp-mmxg-f33g (moderate, DFA cache eviction bypass keeps memory, fixed
+  # 11.0.23 and, in its @isaacs/nonrecursive-glob-match dependency, 1.1.11). Dev only: eslint (via
+  # @eslint/config-array and @typescript-eslint) and typedoc resolved 11.0.22, which pins
+  # @isaacs/nonrecursive-glob-match 1.1.10; the patched minimatch declares ^1.1.14, so this floor
+  # clears both packages. A patch inside the range the parents declare; remove when every parent
+  # resolves minimatch >=11.0.25 on its own.
+  minimatch: '>=11.0.25 <12'
   nanoid@3: '>=3.3.18 <4'
   nanoid@5: '>=5.1.16 <6'
   multiparty: '>=4.3.0'
@@ -60,6 +67,11 @@ overrides:
   smol-toml: '>=1.8.0 <2'
   find-my-way: '>=9.7.0 <10'
   ip-address: '>=10.7.4 <11'
+  # js-yaml >=4.0.0 <4.3.3 — GHSA-2xrw-5p2q-h55j (high, uncontrolled resource consumption, fixed
+  # 4.3.3). Dev only: @commitlint/cli (via @commitlint/load > cosmiconfig) and openapi-typescript
+  # (via @redocly/openapi-core) resolved 4.3.2; a patch inside the ^4 they declare, as in
+  # clinozy-be. Remove when both parents resolve js-yaml >=4.3.3 on their own.
+  js-yaml@4: '>=4.3.3 <5'
   js-yaml@5: '>=5.2.2 <6'
   postcss: '>=8.5.23 <9'
   sharp: '>=0.35.1 <0.36'
@@ -94,8 +106,9 @@ overrides:
   'semver@>=6.0.0 <6.3.2': '^6.3.2'
   # Across the parents' major: tar <8.0.2 — 23 advisories on the 7 line (22 high; symlink and
   # PAX-header extraction escapes), fixed only in 8.0.2. Dev only: netlify-cli > @vercel/nft >
-  # @mapbox/node-pre-gyp. Remove when node-pre-gyp moves to tar 8.
-  tar: '>=8.0.2 <9'
+  # @mapbox/node-pre-gyp. Raised to 8.2.2 for GHSA-q375-c72j-q2hj and GHSA-h4px-73qx-fmc4 (low,
+  # Windows extract paths). Remove when node-pre-gyp moves to tar >=8.2.2.
+  tar: '>=8.2.2 <9'
   # Across jsdom's major (dev only): parse5 <8.1.1 — GHSA-wp8c-jm64-5g84 (high) is fixed only in 8.1.1.
   parse5: '>=8.1.1 <9'
   # Across the parent's pin: markdownlint 0.42.0 (markdownlint-cli2, dev only) pins re2js
@@ -112,15 +125,18 @@ overrides:
   qs@6: '>=6.16.1 <7'
   # Across the parents' major: glob >=9.0.0 <=14.0.5 — GHSA-3g3m-2fjr-6pw4 (moderate, a walk keeps
   # traversing after its AbortSignal fires, fixed 14.0.2), GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c
-  # (moderate, `ignore` patterns, fixed 14.0.6). workbox-build (via vite-plugin-pwa) declares glob ^11;
-  # @fastify/static and @vercel/nft (via netlify-cli) and @sentry/bundler-plugins (via
-  # @sentry/vite-plugin) declare glob 13; no 11.x/13.x fix exists, so the jump is confined to those
-  # four parents, as in clinozy-be. glob 14 keeps the `glob` and `globSync` exports they call.
-  # Remove when all four move to glob 14.
-  'workbox-build>glob': '>=14.0.6 <15'
-  '@fastify/static>glob': '>=14.0.6 <15'
-  '@vercel/nft>glob': '>=14.0.6 <15'
-  '@sentry/bundler-plugins>glob': '>=14.0.6 <15'
+  # (moderate, `ignore` patterns, fixed 14.0.6), and glob >=10.4.0 <15.0.14 — GHSA-ph72-6qx5-m2gq
+  # (moderate, an ignore pattern built from an unescaped directory name leaks children and suppresses
+  # siblings, fixed 15.0.5) and GHSA-w4g8-mp59-hhc3 (low, the childrenIgnored() bypass for literal
+  # path prefixes, fixed 15.0.14); no 14.x fix exists. workbox-build (via vite-plugin-pwa) declares
+  # glob ^11; @fastify/static and @vercel/nft (via netlify-cli) declare glob 13 and
+  # @sentry/bundler-plugins (via @sentry/vite-plugin) glob 14; no fix exists on those lines, so the
+  # jump is confined to those four parents, as in clinozy-be. glob 15 keeps the `glob`, `globSync`
+  # and `escape` exports they call. Remove when all four move to glob >=15.0.14.
+  'workbox-build>glob': '>=15.0.14 <16'
+  '@fastify/static>glob': '>=15.0.14 <16'
+  '@vercel/nft>glob': '>=15.0.14 <16'
+  '@sentry/bundler-plugins>glob': '>=15.0.14 <16'
 
 peerDependencyRules:
   allowedVersions:

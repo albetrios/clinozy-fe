@@ -3,6 +3,7 @@
   "name": "Name:",
   "contact": "For any queries, please contact us at {{phone}}",
   "gstin": "GSTIN {{gstin}}",
+  "runningLine": "{{name}} · {{number}} · {{date}} (continued)",
   "thanks": {
     "skin": "Thank you for choosing {{clinic}} for your skin care needs",
     "hair": "Thank you for choosing {{clinic}} for your hair care needs",
@@ -25,7 +26,9 @@
     "statuses": {
       "paid": "Paid",
       "partial": "Partly paid",
-      "unpaid": "Due"
+      "unpaid": "Due",
+      "refunded": "Refunded",
+      "partRefunded": "Part refunded"
     },
     "items": "Items",
     "medicineItems": "Medicine Items",
@@ -45,6 +48,12 @@
     "totalAmount": "Total Amount:",
     "billAmount": "Bill Amount:",
     "balanceDue": "Balance Due:",
+    "received": "Received:",
+    "refundedAmount": "Refunded:",
+    "creditNotes_one": "Credit note:",
+    "creditNotes_other": "Credit notes:",
+    "storeCreditNotes_one": "Store credit note:",
+    "storeCreditNotes_other": "Store credit notes:",
     "taxableAmount": "Taxable Amount:",
     "gstTotal": "GST:"
   },
@@ -77,7 +86,6 @@
     "noAdvice": "No additional advice",
     "followUp": "Follow-up Details",
     "followUpDate": "Follow-up Date:",
-    "notScheduled": "Not scheduled",
     "signature": "Doctor's Signature",
     "signHere": "Doctor's signature here",
     "meal": {
@@ -125,6 +133,7 @@
     "rate": "Rate",
     "paid": "Paid:",
     "credited": "Supplier credits:",
-    "issuedBy": "Purchase order from {{clinic}}"
+    "issuedBy": "Purchase order from {{clinic}}",
+    "notArrived": "Did not arrive"
   }
 }

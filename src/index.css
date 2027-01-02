@@ -1752,9 +1752,22 @@
    `printDocument()` (shared/components/PrintTemplate) renders one A4 sheet into
    a `[data-print-root]` host at the end of <body> and sets `data-printing` on
    <html> until `afterprint`. The host never shows on screen; while a document
-   prints it is the only thing that does. The page is the sheet: A4 with no
-   margins, so the sheet's own letterhead space is exact (H:434). The sheet keeps
-   the light tokens because the preset's dark block is screen-only. */
+   prints it is the only thing that does. The sheet keeps the light tokens
+   because the preset's dark block is screen-only.
+   The rule below is only the paper's default: A4, no margins. A sheet names its
+   own page (`PrintSheet` → `printPageRules`, a `<style>` beside it): every page
+   after the first has the letterhead space and the running line — name,
+   number, date — as its top margin; every page prints `n/total` in its right
+   margin (160). Page 1 has NO top and NO bottom margin (Chrome offers its own
+   "Headers and footers", on by default, over the letterhead whenever page 1
+   has one, with Margins: Default): its letterhead space is a space before the
+   sheet's content, and every page's bottom room is the sheet's bottom padding,
+   cloned per page. No page has a left margin: the inline start stays the
+   sheet's own padding, because with Margins None / Minimum / Custom Chrome
+   drops every CSS page margin — page 1 then prints as it always did, and only
+   page 2's band, running line and numbers fall away.
+   Safari has no named pages: there the sheet keeps its padding (it changes it
+   only under `@supports (page: a)`), so page 1 still clears the letterhead. */
 @media screen {
   [data-print-root] {
     display: none;

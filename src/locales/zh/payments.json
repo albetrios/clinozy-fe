@@ -299,6 +299,7 @@
     "noInvoice": "无发票",
     "invoicePaid": "{{bill}} · 已付清",
     "invoiceDue": "{{bill}} · 欠款 {{due}}",
+    "invoiceStatus": "{{bill}} · {{status}}",
     "settleBy": "结清期限",
     "note": "备注",
     "notePlaceholder": {

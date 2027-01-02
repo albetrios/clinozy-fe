@@ -23,12 +23,20 @@ import {
 import type { RxPadRefs, RxPadState } from './rx-medicines-field.tsx';
 import { RxSidekick } from './rx-sidekick.tsx';
 import { previousRxOf, rxChangesSince } from './rx-since-last.ts';
+import { RxPadHold, type RxPadSaveHold } from './RxPadHold/index.ts';
 import { useRxAddLines } from './use-rx-add-lines.ts';
 import type { RxAllergyGuard } from './use-rx-allergy-guard.tsx';
 
 /** The drawer's composer: the Pad, the sidekick, the band, the row warnings and the save. */
 export interface RxComposer {
   pad: RxPadState;
+  /**
+   * Text the form does not hold yet — an allergy typed or on its way, lines in the Rx Pad (bug
+   * 158): closing the drawer asks ("Discard changes?") before it is lost.
+   */
+  hasUnsavedText: boolean;
+  /** The Pad's question at a save (bug 158): add its lines and save, or save without them. */
+  padHold: ReactNode;
   /** The open Pad's root and its toggle: Esc closes the Pad and gives the toggle the focus. */
   padRefs: RxPadRefs;
   /** The quick line's input. */
@@ -68,7 +76,8 @@ export interface RxComposer {
  * the band and each matching row's warning (`useRxAllergyGuard`, which holds the
  * save too); the changes since the previous prescription,
  * with "Continue", and the earlier prescriptions, with Add; and where the
- * sidekick sits — the drawer's column from `xl`, a folded card below.
+ * sidekick sits — the drawer's column from `xl`, a folded card below. The Pad's text is the
+ * drawer's (folding the Pad keeps it); its question at a save shows here (bug 158).
  */
 export function useRxComposer({
   form,
@@ -80,8 +89,11 @@ export function useRxComposer({
   writable,
   editsAllergies,
   focusLine,
+  padHold,
 }: {
   form: UseFormReturn<RxFormValues>;
+  /** The Pad's text and the save's question about it (`useRxPadSaveHold`). */
+  padHold: RxPadSaveHold;
   /** The form's lines as they stand. */
   items: readonly RxFormLine[];
   /** The prescription the drawer holds; null for a new one. */
@@ -90,7 +102,10 @@ export function useRxComposer({
   history: readonly PrescriptionRecord[];
   /** The patient's allergies and the lines that match them. */
   guard: RxAllergyGuard;
-  /** The prescription is on its way: an allergy written now could not hold it any more. */
+  /**
+   * The prescription is on its way: an allergy written now could not hold it any more, and the
+   * Rx Pad is read-only (with the allergy check, `guard.isChecking`).
+   */
   isWriting: boolean;
   /** The drawer saves (a new one, or a draft an approver changes). */
   writable: boolean;
@@ -105,6 +120,9 @@ export function useRxComposer({
   const toggleRef = useRef<HTMLButtonElement>(null);
   const desktop = useViewportTier() === 'desktop';
   const columns = rxComposerColumns(useViewportWidth());
+
+  // The save checks or writes: the Pad takes nothing it would not see (bug 158, M2)
+  padHold.lock(isWriting || guard.isChecking);
 
   const { patientAllergies, matches, quickLineRef } = guard;
   const { allergies } = patientAllergies;
@@ -154,6 +172,8 @@ export function useRxComposer({
 
   return {
     pad: { open: padOpen, onOpenChange: setPadOpen },
+    hasUnsavedText: patientAllergies.isUnsaved || padHold.hasPadText,
+    padHold: <RxPadHold {...padHold.question} />,
     padRefs: { panelRef, toggleRef },
     quickLineRef,
     initialFocusRef: focusLine && writable ? quickLineRef : undefined,

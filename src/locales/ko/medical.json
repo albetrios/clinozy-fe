@@ -152,6 +152,7 @@
     "items_other": "{{count}}개 품목",
     "free": "무상 {{count}}",
     "partPaid": "{{amount}} 결제됨",
+    "notArrived": "미도착 {{count}}",
     "stages": {
       "ordered": "주문됨",
       "received": "입고됨",
@@ -677,7 +678,9 @@
       "noteSaved": "메모를 저장했습니다",
       "gstOnTopRate": "{{value}}% 별도",
       "short": "부족 · {{ordered}} 중 {{received}}",
-      "shortCount": "부족한 품목: {{count}}"
+      "shortCount": "부족한 품목: {{count}}",
+      "notArrived": "도착하지 않음",
+      "freeShort": "무상 {{ordered}} 중 {{received}}"
     },
     "sale": {
       "title": "판매",

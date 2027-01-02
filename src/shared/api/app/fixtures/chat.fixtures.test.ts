@@ -114,6 +114,57 @@ describe('the contact history (Appendix F merged feed)', () => {
     expect(history).toEqual(sorted);
   });
 
+  it('carries what a bill’s refunds gave back, the bill still settled (bug 197)', async () => {
+    const leadId = ref.lead(2352);
+    const before = await fetchContactHistory({ kind: 'lead', leadId });
+    expect(
+      before.find((entry) => entry.kind === 'invoice' && entry.seq === 782),
+    ).toMatchObject({ bill: 900_000, due: 0, refunded: 0 });
+    const [invoice] = appFixtures.invoices.snapshot((row) => row.seq === 782);
+    const [receipt] = appFixtures.payments.snapshot(
+      (row) => row.invoiceId === invoice?.id && row.kind === 'receipt',
+    );
+    if (!invoice || !receipt) throw new Error('expected invoice #782 and its receipt');
+    // The refund copies the receipt's party and splits; create mints its own id and seq.
+    await appFixtures.payments.create({
+      ...receipt,
+      direction: 'paid',
+      kind: 'refund',
+      amount: 300_000,
+    });
+    const after = await fetchContactHistory({ kind: 'lead', leadId });
+    // As the server keeps it (clinozy-be D93): paid + refunded = bill, nothing due.
+    expect(
+      after.find((entry) => entry.kind === 'invoice' && entry.seq === 782),
+    ).toMatchObject({ bill: 900_000, due: 0, refunded: 300_000 });
+  });
+
+  it('counts a refund that was reversed as given back no more — the bill kept again (bug 197)', async () => {
+    const leadId = ref.lead(2352);
+    const [invoice] = appFixtures.invoices.snapshot((row) => row.seq === 782);
+    const [receipt] = appFixtures.payments.snapshot(
+      (row) => row.invoiceId === invoice?.id && row.kind === 'receipt',
+    );
+    if (!invoice || !receipt) throw new Error('expected invoice #782 and its receipt');
+    await appFixtures.payments.create({
+      ...receipt,
+      direction: 'paid',
+      kind: 'refund',
+      amount: 300_000,
+    });
+    // The Undo: money back onto the bill, the refund's own entry left in the ledger.
+    await appFixtures.payments.create({
+      ...receipt,
+      direction: 'received',
+      kind: 'reversal',
+      amount: 300_000,
+    });
+    const history = await fetchContactHistory({ kind: 'lead', leadId });
+    expect(
+      history.find((entry) => entry.kind === 'invoice' && entry.seq === 782),
+    ).toMatchObject({ bill: 900_000, due: 0, refunded: 0 });
+  });
+
   it('carries each line’s facts: bills and dues, the paid invoice, the score and rating', async () => {
     const history = await fetchContactHistory({ kind: 'lead', leadId: ref.lead(2352) });
     const invoice = history.find(

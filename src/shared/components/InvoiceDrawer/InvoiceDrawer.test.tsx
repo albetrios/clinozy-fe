@@ -1,5 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { lri } from '@/tests/utils/bidi-marks.ts';
@@ -16,6 +18,14 @@ vi.mock('@/shared/api/app/invoices-api.ts', async (importOriginal) => ({
   fetchInvoicePresets: vi.fn(),
   fetchInvoiceTotals: vi.fn(),
   fetchAllInvoices: vi.fn(),
+}));
+vi.mock('@/shared/api/app/credits-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  settleCredit: vi.fn(),
+}));
+vi.mock('@/shared/api/app/payments-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  reversePayment: vi.fn(),
 }));
 vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -60,6 +70,7 @@ vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => ({
   quickCreateMedicine: vi.fn(),
 }));
 
+import { HTTP } from '@/core/config/constants.ts';
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
 import type { Role } from '@/shared/api/app/app-schema.ts';
 import {
@@ -68,6 +79,7 @@ import {
 } from '@/shared/api/app/appointments-api.ts';
 import type { AppointmentRow } from '@/shared/api/app/appointments-contracts.ts';
 import * as branchesApi from '@/shared/api/app/branches-api.ts';
+import { settleCredit } from '@/shared/api/app/credits-api.ts';
 import { fetchTeamDirectory } from '@/shared/api/app/directory-api.ts';
 import {
   createInvoice,
@@ -85,6 +97,7 @@ import type {
   InvoiceDetail,
   InvoiceInput,
   InvoicePreview,
+  InvoiceRecord,
 } from '@/shared/api/app/invoices-contracts.ts';
 import {
   fetchAllMedicines,
@@ -97,10 +110,14 @@ import {
   fetchAllOffers,
 } from '@/shared/api/app/offerings-api.ts';
 import { fetchPatient } from '@/shared/api/app/patients-api.ts';
+import { reversePayment } from '@/shared/api/app/payments-api.ts';
 import { fetchPlan } from '@/shared/api/app/plan-api.ts';
 import { listVisitTreatmentsToBill } from '@/shared/api/app/treatments-api.ts';
 import type { TreatmentRecord } from '@/shared/api/app/treatments-contracts.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { useSettleCredit } from '@/shared/hooks/useCredits/index.ts';
+import { useInvoice } from '@/shared/hooks/useInvoices/index.ts';
+import { useReversePayment } from '@/shared/hooks/usePayments/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { useUIStore } from '@/shared/store/useUIStore/index.ts';
@@ -125,7 +142,9 @@ import {
 import { medicineRow } from '@/tests/utils/medical-doubles.ts';
 import { patientRecord } from '@/tests/utils/patient-doubles.ts';
 import {
+  creditRow,
   invoiceRecord,
+  ledgerRow,
   TEST_INVOICE_ID,
   TEST_MONEY_AUTHOR_ID,
   TEST_MONEY_BRANCH_ID,
@@ -1127,6 +1146,145 @@ describe('InvoiceDrawer — Edit invoice on clinozy-be', () => {
     expect(await axeForDialog(drawer)).toHaveNoViolations();
   });
 
+  it('heads a bill whose money was given back Refunded or Part refunded, not Fully paid (bug 197)', async () => {
+    signIn();
+    const base = vi.mocked(previewInvoiceChange).getMockImplementation()!;
+    // The server: paid + refunded = total, nothing due (D93).
+    vi.mocked(previewInvoiceChange).mockImplementation(async (args) => ({
+      ...(await base(args)),
+      due: 0,
+    }));
+    const refunded = invoiceRecord({ paid: 0, refunded: 500, due: 0, status: 'paid' });
+    const { unmount } = renderWithProviders(
+      <InvoiceDrawer
+        mode="edit"
+        open
+        detail={invoiceDetail(refunded)}
+        onClose={vi.fn()}
+      />,
+    );
+    const badges = () => screen.getByTestId('invoice-drawer-badges');
+    await waitFor(() => expect(previewInvoiceChange).toHaveBeenCalled());
+    await waitFor(() => expect(badges()).toHaveTextContent('Refunded'));
+    expect(badges()).not.toHaveTextContent('Fully paid');
+    unmount();
+    renderEdit(
+      invoiceDetail(invoiceRecord({ paid: 400, refunded: 100, due: 0, status: 'paid' })),
+    );
+    await waitFor(() => expect(badges()).toHaveTextContent('Part refunded'));
+  });
+
+  it('names what a refund gave back in the Payment step’s Paid, closed and open (bug 197)', async () => {
+    const user = setUser();
+    signIn();
+    const base = vi.mocked(previewInvoiceChange).getMockImplementation()!;
+    vi.mocked(previewInvoiceChange).mockImplementation(async (args) => ({
+      ...(await base(args)),
+      due: 0,
+    }));
+    renderEdit(
+      invoiceDetail(invoiceRecord({ paid: 400, refunded: 100, due: 0, status: 'paid' })),
+    );
+    const drawer = await panel();
+    const payment = within(drawer).getByTestId('invoice-drawer-step-payment');
+    await waitFor(() =>
+      expect(payment).toHaveTextContent('Paid ₹400 · refunded ₹100 · due ₹0'),
+    );
+    await user.click(within(drawer).getByTestId('invoice-drawer-step-payment-trigger'));
+    expect(screen.getByTestId('invoice-drawer-paid-now')).toHaveTextContent(
+      'Paid ₹400 · refunded ₹100 · due ₹0',
+    );
+  });
+
+  it('reopened after a refund or its undo, heads it Refunded, then Fully paid — never a cached preview’s Paid (bug 197)', async () => {
+    signIn();
+    const base = vi.mocked(previewInvoiceChange).getMockImplementation()!;
+    // The server: the change preview reads the invoice as stored — paid + refunded = total (D93).
+    vi.mocked(previewInvoiceChange).mockImplementation(async (args) => ({
+      ...(await base(args)),
+      refunded: args.invoice.refunded,
+      due: 0,
+    }));
+    let stored = invoiceRecord({ paid: 500, refunded: 0, due: 0, status: 'paid' });
+    const bumped = (changes: Partial<InvoiceRecord>) => ({
+      ...stored,
+      ...changes,
+      updatedAt: new Date(Date.parse(stored.updatedAt) + 60_000).toISOString(),
+    });
+    vi.mocked(fetchInvoice).mockImplementation(async () => invoiceDetail(stored));
+    vi.mocked(settleCredit).mockImplementation(async () => {
+      stored = bumped({ paid: 0, refunded: 500 });
+      return {
+        credit: creditRow(),
+        amount: 500,
+        paymentSeq: 7,
+        invoiceSeq: 5,
+        creditNoteSeq: 1,
+      };
+    });
+    vi.mocked(reversePayment).mockImplementation(async () => {
+      stored = bumped({ paid: 500, refunded: 0 });
+      return ledgerRow();
+    });
+    const writes: {
+      settle?: ReturnType<typeof useSettleCredit>;
+      reverse?: ReturnType<typeof useReversePayment>;
+      setOpen?: (open: boolean) => void;
+    } = {};
+    // The room's read of the invoice behind Edit invoice, and the refund and its undo as the
+    // rooms run them; the app's cache keeps a read five minutes (`HTTP.STALE_TIME`).
+    function Room() {
+      const [open, setOpen] = useState(true);
+      writes.setOpen = setOpen;
+      writes.settle = useSettleCredit();
+      writes.reverse = useReversePayment();
+      const read = useInvoice(TEST_INVOICE_ID);
+      if (!(open && read.data)) return null;
+      return <InvoiceDrawer mode="edit" open detail={read.data} onClose={vi.fn()} />;
+    }
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: HTTP.STALE_TIME } },
+    });
+    renderWithProviders(<Room />, { queryClient });
+    const reopenAfter = async (write: () => Promise<unknown>) => {
+      act(() => writes.setOpen!(false));
+      await waitFor(() => expect(screen.queryByTestId('invoice-drawer')).toBeNull());
+      await act(write);
+      act(() => writes.setOpen!(true));
+    };
+    const badges = () => screen.getByTestId('invoice-drawer-badges');
+    const payment = () => screen.getByTestId('invoice-drawer-step-payment');
+    await waitFor(() => expect(badges()).toHaveTextContent('Fully paid'));
+    expect(payment()).toHaveTextContent('Paid ₹500 · due ₹0');
+
+    await reopenAfter(() =>
+      writes.settle!.mutateAsync({
+        credit: creditRow(),
+        settlement: {
+          action: 'give_back',
+          branchId: TEST_MONEY_BRANCH_ID,
+          splits: [{ mode: 'cash', amount: 500 }],
+        },
+      }),
+    );
+    await waitFor(() =>
+      expect(payment()).toHaveTextContent('Paid ₹0 · refunded ₹500 · due ₹0'),
+    );
+    expect(badges()).toHaveTextContent('Refunded');
+    expect(badges()).not.toHaveTextContent('Part refunded');
+    expect(previewInvoiceChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        invoice: expect.objectContaining({ paid: 0, refunded: 500 }),
+      }),
+    );
+
+    await reopenAfter(() =>
+      writes.reverse!.mutateAsync({ id: 'pay_refund', reason: 'Mistake' }),
+    );
+    await waitFor(() => expect(payment()).toHaveTextContent('Paid ₹500 · due ₹0'));
+    expect(badges()).toHaveTextContent('Fully paid');
+  });
+
   it('saves what changed with the invoice as read: "Invoice #5 saved"', async () => {
     const user = setUser();
     signIn();
@@ -1233,6 +1391,31 @@ describe('InvoiceDrawer — Edit invoice on clinozy-be', () => {
         'The bill can’t go below what is already paid',
       ),
     );
+  });
+
+  it('says the same thing in the preview and the save toast when a refunded bill can’t drop (409 below_paid)', async () => {
+    const user = setUser();
+    signIn();
+    const belowPaid = refusal(409, {
+      reason: 'below_paid',
+      detail: 'The bill can’t go below what is paid — refund with a credit note first',
+    });
+    vi.mocked(previewInvoiceChange).mockRejectedValue(belowPaid);
+    vi.mocked(updateInvoice).mockRejectedValue(belowPaid);
+    // ₹400 kept and ₹100 given back with a credit note: the server's floor is ₹500 (B16).
+    renderEdit(
+      invoiceDetail(invoiceRecord({ paid: 400, refunded: 100, due: 0, status: 'paid' })),
+    );
+    await panel();
+    const words =
+      'Money was refunded on this bill · it can’t go below the ₹500 that came in, refunds included';
+    await waitFor(() => expect(previewStatus()).toHaveAttribute('data-status', 'failed'));
+    expect(previewStatus()).toHaveTextContent(words);
+    expect(previewStatus()).not.toHaveTextContent('credit note first');
+    await user.click(screen.getByTestId('invoice-drawer-step-payment-trigger'));
+    await user.type(screen.getByTestId('invoice-drawer-remark'), ' again');
+    await user.click(screen.getByTestId('invoice-drawer-save'));
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalledWith(words));
   });
 
   it('is view only for a member without payment:update — its figures as saved, no preview', async () => {

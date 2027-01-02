@@ -3,6 +3,7 @@
   "name": "Nom :",
   "contact": "Pour toute question, contactez-nous au {{phone}}",
   "gstin": "GSTIN {{gstin}}",
+  "runningLine": "{{name}} · {{number}} · {{date}} (suite)",
   "thanks": {
     "skin": "Merci d'avoir choisi {{clinic}} pour vos soins de la peau",
     "hair": "Merci d'avoir choisi {{clinic}} pour vos soins capillaires",
@@ -25,7 +26,9 @@
     "statuses": {
       "paid": "Payée",
       "partial": "Payée en partie",
-      "unpaid": "À payer"
+      "unpaid": "À payer",
+      "refunded": "Remboursée",
+      "partRefunded": "Remboursée en partie"
     },
     "items": "Articles",
     "medicineItems": "Médicaments",
@@ -45,6 +48,14 @@
     "totalAmount": "Montant total :",
     "billAmount": "Montant facturé :",
     "balanceDue": "Solde dû :",
+    "received": "Reçu :",
+    "refundedAmount": "Remboursé :",
+    "creditNotes_one": "Avoir :",
+    "creditNotes_many": "Avoirs :",
+    "creditNotes_other": "Avoirs :",
+    "storeCreditNotes_one": "Avoir (crédit client) :",
+    "storeCreditNotes_many": "Avoirs (crédit client) :",
+    "storeCreditNotes_other": "Avoirs (crédit client) :",
     "taxableAmount": "Montant imposable :",
     "gstTotal": "GST :"
   },
@@ -79,7 +90,6 @@
     "noAdvice": "Aucun conseil supplémentaire",
     "followUp": "Suivi",
     "followUpDate": "Date de suivi :",
-    "notScheduled": "Non planifié",
     "signature": "Signature du médecin",
     "signHere": "Signature du médecin ici",
     "meal": {
@@ -127,6 +137,7 @@
     "rate": "Tarif",
     "paid": "Payé :",
     "credited": "Avoirs fournisseur :",
-    "issuedBy": "Bon de commande de {{clinic}}"
+    "issuedBy": "Bon de commande de {{clinic}}",
+    "notArrived": "Non livré"
   }
 }

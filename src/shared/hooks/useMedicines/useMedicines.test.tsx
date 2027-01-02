@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   listMedicines: vi.fn(),
+  createMedicine: vi.fn(),
   fetchAllMedicines: vi.fn(),
   fetchMedicine: vi.fn(),
   setNearExpiryDiscount: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock('@/shared/notify/index.ts', () => ({
 }));
 
 import {
+  createMedicine,
   deleteMedicine,
   fetchAllMedicines,
   fetchMedicine,
@@ -26,11 +28,14 @@ import {
   setNearExpiryDiscount,
   setNearExpiryDiscountWithin,
 } from '@/shared/api/app/medicines-api.ts';
+import { prescriptionQueryKeys } from '@/shared/api/app/prescriptions-api.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { medicineRow, TEST_MEDICINE_ID } from '@/tests/utils/medical-doubles.ts';
 
 import {
+  MEDICINE_WRITE_KEYS,
+  useCreateMedicine,
   useDeleteMedicine,
   useMedicine,
   useMedicineCatalogue,
@@ -117,6 +122,30 @@ describe('useMedicines', () => {
       count = await result.current.all.mutateAsync({ expiringWithinDays: 30, pct: 20 });
     });
     expect(count).toBe(3);
+  });
+
+  it('a medicine added refreshes the store the Rx drawer reads (bug 97)', async () => {
+    vi.mocked(createMedicine).mockResolvedValue(medicineRow());
+    const storeKey = prescriptionQueryKeys.medicines(
+      useOrganizationStore.getState().organizationId,
+    );
+    client.setQueryData(storeKey, { medicines: [], isWhole: true });
+    const { result } = renderHook(() => useCreateMedicine(), { wrapper });
+    await act(() =>
+      result.current.mutateAsync({ name: 'Keto Shampoo' } as Parameters<
+        typeof createMedicine
+      >[0]),
+    );
+    expect(client.getQueryState(storeKey)?.isInvalidated).toBe(true);
+  });
+
+  it('every medicine or stock write refreshes the Rx store — it lives under the medicine keys (bug 97)', () => {
+    const storeKey = prescriptionQueryKeys.medicines('org_one');
+    expect(
+      MEDICINE_WRITE_KEYS.some((key) =>
+        key.every((part, index) => storeKey[index] === part),
+      ),
+    ).toBe(true);
   });
 
   it('a delete leaves the list at once', async () => {

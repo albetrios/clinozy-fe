@@ -3,6 +3,7 @@
   "name": "الاسم:",
   "contact": "لأي استفسار، تواصل معنا على {{phone}}",
   "gstin": "GSTIN {{gstin}}",
+  "runningLine": "{{name}} · {{number}} · {{date}} (تابع)",
   "thanks": {
     "skin": "شكرًا لاختيارك {{clinic}} للعناية ببشرتك",
     "hair": "شكرًا لاختيارك {{clinic}} للعناية بشعرك",
@@ -25,7 +26,9 @@
     "statuses": {
       "paid": "مدفوعة",
       "partial": "مدفوعة جزئيًا",
-      "unpaid": "مستحقة"
+      "unpaid": "مستحقة",
+      "refunded": "مستردة",
+      "partRefunded": "مستردة جزئيًا"
     },
     "items": "البنود",
     "medicineItems": "بنود الأدوية",
@@ -45,6 +48,20 @@
     "totalAmount": "المبلغ الإجمالي:",
     "billAmount": "مبلغ الفاتورة:",
     "balanceDue": "الرصيد المستحق:",
+    "received": "المبلغ المستلم:",
+    "refundedAmount": "المبلغ المسترد:",
+    "creditNotes_zero": "إشعارات دائنة:",
+    "creditNotes_one": "إشعار دائن:",
+    "creditNotes_two": "إشعاران دائنان:",
+    "creditNotes_few": "إشعارات دائنة:",
+    "creditNotes_many": "إشعارات دائنة:",
+    "creditNotes_other": "إشعارات دائنة:",
+    "storeCreditNotes_zero": "إشعارات رصيد المتجر:",
+    "storeCreditNotes_one": "إشعار رصيد المتجر:",
+    "storeCreditNotes_two": "إشعاران لرصيد المتجر:",
+    "storeCreditNotes_few": "إشعارات رصيد المتجر:",
+    "storeCreditNotes_many": "إشعارات رصيد المتجر:",
+    "storeCreditNotes_other": "إشعارات رصيد المتجر:",
     "taxableAmount": "المبلغ الخاضع للضريبة:",
     "gstTotal": "GST:"
   },
@@ -85,7 +102,6 @@
     "noAdvice": "لا توجد نصائح إضافية",
     "followUp": "تفاصيل المتابعة",
     "followUpDate": "تاريخ المتابعة:",
-    "notScheduled": "غير محدد",
     "signature": "توقيع الطبيب",
     "signHere": "توقيع الطبيب هنا",
     "meal": {
@@ -133,6 +149,7 @@
     "rate": "السعر",
     "paid": "المدفوع:",
     "credited": "أرصدة المورد:",
-    "issuedBy": "أمر شراء من {{clinic}}"
+    "issuedBy": "أمر شراء من {{clinic}}",
+    "notArrived": "لم يصل"
   }
 }

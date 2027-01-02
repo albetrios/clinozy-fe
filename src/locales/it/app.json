@@ -700,7 +700,9 @@
   "invoiceStatuses": {
     "paid": "Pagata",
     "partial": "Pagata in parte",
-    "unpaid": "Da saldare"
+    "unpaid": "Da saldare",
+    "refunded": "Rimborsata",
+    "partRefunded": "Rimborsata in parte"
   },
   "taskOutcomes": {
     "log_check_in": "Registra controllo",
@@ -1466,7 +1468,8 @@
       "mode": "Modalità",
       "amount": "Importo",
       "addMode": "Aggiungi un’altra modalità",
-      "paidTotal": "Pagato {{paid}} · da saldare {{due}}"
+      "paidTotal": "Pagato {{paid}} · da saldare {{due}}",
+      "paidRefundedTotal": "Pagato {{paid}} · rimborsato {{refunded}} · da saldare {{due}}"
     },
     "totals": {
       "label": "Totali",
@@ -1547,6 +1550,7 @@
       "dayClosed": "Quel giorno è chiuso · non si possono aggiungere pagamenti",
       "settled": "Questa fattura è saldata · un suo pagamento cade in un giorno chiuso",
       "belowPaid": "Il conto non può scendere sotto quanto già pagato",
+      "belowReceived": "Su questo conto è stato rimborsato del denaro · non può scendere sotto i {{amount}} incassati, rimborsi inclusi",
       "offeringInUse": "Una seduta di questo pacchetto è già usata · mantieni la riga",
       "treatmentBilled": "Un trattamento di questa fattura è stato fatturato nel frattempo · rimuovilo e salva di nuovo",
       "saleBillChanged": "La giacenza è cambiata nel frattempo · controlla il nuovo conto e salva di nuovo",

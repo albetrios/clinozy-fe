@@ -313,6 +313,7 @@
     "noInvoice": "Sin factura",
     "invoicePaid": "{{bill}} · pagada",
     "invoiceDue": "{{bill}} · {{due}} pendiente",
+    "invoiceStatus": "{{bill}} · {{status}}",
     "settleBy": "Liquidar antes del",
     "note": "Nota",
     "notePlaceholder": {

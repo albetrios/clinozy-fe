@@ -3,6 +3,7 @@
   "name": "姓名：",
   "contact": "如有任何疑问，请拨打 {{phone}} 联系我们",
   "gstin": "GSTIN {{gstin}}",
+  "runningLine": "{{name}} · {{number}} · {{date}}（续）",
   "thanks": {
     "skin": "感谢您选择{{clinic}}进行皮肤护理",
     "hair": "感谢您选择{{clinic}}进行头发护理",
@@ -25,7 +26,9 @@
     "statuses": {
       "paid": "已付款",
       "partial": "部分付款",
-      "unpaid": "待付款"
+      "unpaid": "待付款",
+      "refunded": "已退款",
+      "partRefunded": "部分退款"
     },
     "items": "项目",
     "medicineItems": "药品项目",
@@ -45,6 +48,10 @@
     "totalAmount": "总金额：",
     "billAmount": "账单金额：",
     "balanceDue": "应付余额：",
+    "received": "已收金额：",
+    "refundedAmount": "退款金额：",
+    "creditNotes_other": "贷项通知单：",
+    "storeCreditNotes_other": "店内余额贷项通知单：",
     "taxableAmount": "应税金额：",
     "gstTotal": "GST："
   },
@@ -75,7 +82,6 @@
     "noAdvice": "无其他医嘱",
     "followUp": "复诊信息",
     "followUpDate": "复诊日期：",
-    "notScheduled": "未安排",
     "signature": "医生签名",
     "signHere": "医生签名处",
     "meal": {
@@ -123,6 +129,7 @@
     "rate": "单价",
     "paid": "已付：",
     "credited": "供应商抵扣：",
-    "issuedBy": "{{clinic}} 采购单"
+    "issuedBy": "{{clinic}} 采购单",
+    "notArrived": "未到货"
   }
 }

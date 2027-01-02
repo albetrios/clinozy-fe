@@ -339,6 +339,10 @@ export const MEDICAL_DRAWER_KEYS = {
     short: 'drawers.orderView.short',
     /** "Lines that came short: 2". */
     shortCount: 'drawers.orderView.shortCount',
+    /** A received order's line that never came — at ₹0, off the bill (bug 212). */
+    notArrived: 'drawers.orderView.notArrived',
+    /** Free packs that came short: "free 0 of 2" (bug 212). */
+    freeShort: 'drawers.orderView.freeShort',
     /** A line's GST when its rate excludes it: "12% extra". */
     gstOnTopRate: 'drawers.orderView.gstOnTopRate',
     title: 'drawers.orderView.title',

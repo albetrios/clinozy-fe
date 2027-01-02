@@ -143,6 +143,28 @@ describe('PatientInvoicesPage', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('marks a bill whose money was all given back Refunded, its row in the plum tone — not the paid sage, not a disabled-looking stone (bug 197)', async () => {
+    const refunded = invoiceRecord({
+      ...LHR,
+      id: 'invc_refundedbill00000000',
+      seq: 7,
+      paid: 0,
+      refunded: 4800,
+      due: 0,
+      status: 'paid',
+    });
+    answer([refunded, LHR], { due: 0, paid: 4800, count: 2 });
+    renderSection();
+    const row = await invoiceRow('#7');
+    expect(within(row).getAllByText('Refunded').length).toBeGreaterThan(0);
+    expect(row.className).toMatch(/border-s-tone-plum-/);
+    // Not the muted stone edge that reads as a disabled row.
+    expect(row.className).not.toMatch(/border-s-tone-stone-/);
+    expect(row.className).not.toMatch(/border-s-tone-sage-/);
+    // A normal paid bill keeps Paid and its sage edge.
+    expect((await invoiceRow('#6')).className).toMatch(/border-s-tone-sage-/);
+  });
+
   it('counts her invoices and what she owes from the server’s totals, never the rows', async () => {
     answer([CONSULTATION], { due: 4900, paid: 5200, count: 60 });
     vi.mocked(listInvoices).mockResolvedValue({

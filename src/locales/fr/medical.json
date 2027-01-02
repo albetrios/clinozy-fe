@@ -160,6 +160,7 @@
     "items_other": "{{count}} articles",
     "free": "{{count}} gratuit(s)",
     "partPaid": "{{amount}} payé",
+    "notArrived": "non livrés : {{count}}",
     "stages": {
       "ordered": "Commandé",
       "received": "Reçu",
@@ -721,7 +722,9 @@
       "noteSaved": "Note enregistrée",
       "gstOnTopRate": "{{value}} % en sus",
       "short": "Manquant · {{received}} sur {{ordered}}",
-      "shortCount": "Lignes incomplètes : {{count}}"
+      "shortCount": "Lignes incomplètes : {{count}}",
+      "notArrived": "Non livré",
+      "freeShort": "gratuits {{received}} sur {{ordered}}"
     },
     "sale": {
       "title": "Vente",

@@ -18,7 +18,15 @@ the Patients room's row action (feat-prescription-composer).
 - **The Rx Pad** (`components/PrescriptionDrawer/rx-pad.ts` reads, `components/PrescriptionDrawer/rx-pad-panel.tsx` draws): many lines of the quick line's
   shorthand at once — bullets, numbering and "Tab." / "Cap." / … stripped — with a live preview
   (found · added as typed · skipped, the pills, stock, an allergy mark) and "Add N medicines"
-  (⌘/Ctrl ↵). It never saves.
+  (⌘/Ctrl ↵). It never saves. Lines typed but not added are asked about at Save (bug 158,
+  `components/PrescriptionDrawer/RxPadHold/`): "Add and save", "Add the N that fit" when the list is
+  nearly full, or "Save without them"; unreadable lines are named; the Pad is read-only while a save runs.
+- **The follow-up date** (bug 190; the rule in `@/shared/hooks/usePrescriptions/rx-follow-up.ts`, the
+  drawer's `components/PrescriptionDrawer/use-rx-follow-up.ts`): beside the date on step 1. A new
+  prescription, Copy and the visit's one-tap kit fill it with the first booked visit after the
+  prescription date, else the file's follow-up date if later, else nothing — read fresh, waiting at most
+  4 s. A saved draft keeps what it holds. Never before the prescription date (the same day is allowed,
+  as on the server). The print shows the box only with a date.
 - **The Rx sidekick** (`components/PrescriptionDrawer/rx-sidekick.tsx`; `components/PrescriptionDrawer/use-rx-composer.tsx` holds it): the patient's
   allergies (`../shared/rx-allergy.ts` — word stems and five drug families in their
   generic names' usual spellings, a dashed name read whole and by its parts, classes as people write them ("Beta lactam", "Pen-V", "Sulphur" for sulfa, PF25), ordinary words (cream, acid, skin) read as nothing, no brand names; the file's `allergies`, `null`
@@ -54,6 +62,10 @@ the Patients room's row action (feat-prescription-composer).
   none). The list groups "In your medical store" and "Outside medicines"; a new name is an outside medicine; the
   list's footer switches the line store ↔ outside. On a touch screen the picker is 44px high, like the line's
   segments and quantity stepper (change-prescription-touch-picker); the shared picker keeps its sizes elsewhere.
+- **A removed medicine** (bug 97; `@/shared/hooks/usePrescriptions/rx-removed-medicines.ts`): a line whose
+  medicine the store no longer lists is asked about once; the server's 404 turns the lines holding it
+  Outside (the name kept), a medicine listed again links again. Copy, Repeat, drafts and kits share it;
+  the server saves a deleted medicine's line as outside too.
 - **One line per medicine, one click, no dropdown** (change-prescription-compact-line, change-prescription-one-line;
   `components/PrescriptionDrawer/rx-item-cells.tsx`): every everyday choice is a small segment on a tray (a `muted`
   track, the lit segment in its tone and raised — 24px with a mouse, 44px high on touch); a second click clears it.

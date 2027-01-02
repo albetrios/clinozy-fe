@@ -156,6 +156,7 @@
     "items_other": "{{count}} Positionen",
     "free": "{{count}} gratis",
     "partPaid": "{{amount}} bezahlt",
+    "notArrived": "nicht geliefert: {{count}}",
     "stages": {
       "ordered": "Bestellt",
       "received": "Erhalten",
@@ -699,7 +700,9 @@
       "noteSaved": "Notiz gespeichert",
       "gstOnTopRate": "{{value}} % zusätzlich",
       "short": "Fehlmenge · {{received}} von {{ordered}}",
-      "shortCount": "Unvollständige Positionen: {{count}}"
+      "shortCount": "Unvollständige Positionen: {{count}}",
+      "notArrived": "Nicht geliefert",
+      "freeShort": "gratis {{received}} von {{ordered}}"
     },
     "sale": {
       "title": "Verkauf",

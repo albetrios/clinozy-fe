@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { addCivilDays, appToday } from '@/shared/api/app/app-time.ts';
+import { fetchPersonAppointments } from '@/shared/api/app/appointments-api.ts';
+import { fetchMedicine } from '@/shared/api/app/medicines-api.ts';
 import {
   allergyItemsOf,
   type PatientAllergies,
@@ -14,13 +17,15 @@ import {
 } from '@/shared/api/app/prescriptions-contracts.ts';
 import type { PrescriptionPrintProps } from '@/shared/components/PrintTemplate/index.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
+import { RX_FOLLOW_UP_WAIT_MS } from '@/shared/hooks/usePrescriptions/index.ts';
 import type { ViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
-import { DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
+import { appointmentRow, DOCTOR_NISHA } from '@/tests/utils/appointment-doubles.ts';
 import { axeForDialog } from '@/tests/utils/axe-for-dialog.ts';
 import { fsi } from '@/tests/utils/bidi-marks.ts';
 import {
   patientFile,
   patientRecord,
+  TEST_CONTACT_ID,
   TEST_PATIENT_ID,
 } from '@/tests/utils/patient-doubles.ts';
 import { shownLocation } from '@/tests/utils/shown-location.ts';
@@ -72,6 +77,42 @@ vi.mock('@/shared/components/PrintTemplate/print-document.ts', () => ({
   PRINTING_ATTRIBUTE: 'data-printing',
 }));
 
+/** The store's own read of one medicine (bug 97): found while the stand-in store holds it, else 404. */
+vi.mock('@/shared/api/app/medicines-api.ts', async (importOriginal) => {
+  const { rxWorld } = await import('../../__tests__/integration/prescription-doubles.ts');
+  const { HttpError } = await import('@/shared/errors/HttpError.ts');
+  return {
+    ...(await importOriginal<object>()),
+    fetchMedicine: vi.fn(async (id: string) => {
+      const medicine = rxWorld.medicines.find((candidate) => candidate.id === id);
+      if (medicine) return { id, name: medicine.name };
+      throw new HttpError('Not found', 404, `/app/medicines/${id}`, 'GET', {
+        error: { code: 'not_found', detail: 'Medicine not found' },
+      });
+    }),
+  };
+});
+/** A store read stopped at the page cap (bug 97). */
+const storeRead = vi.hoisted(() => ({ cutShort: false }));
+vi.mock('@/shared/api/fetch-all-pages.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isListCutShort: () => storeRead.cutShort,
+}));
+/**
+ * The person's bookings the server holds — a prescription's follow-up (bug 190); `held` holds the
+ * answer back (a slow read, or one that never comes).
+ */
+const bookings = vi.hoisted(() => ({
+  rows: [] as unknown[],
+  held: null as Promise<void> | null,
+}));
+vi.mock('@/shared/api/app/appointments-api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchPersonAppointments: vi.fn(async () => {
+    if (bookings.held) await bookings.held;
+    return bookings.rows;
+  }),
+}));
 vi.mock('@/shared/api/app/prescriptions-api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import('../../__tests__/integration/prescription-doubles.ts')).rxServerApi,
@@ -166,6 +207,9 @@ beforeEach(() => {
     }),
   );
   for (const fn of Object.values(rxServerApi)) fn.mockClear();
+  vi.mocked(fetchMedicine).mockClear();
+  bookings.rows = [];
+  bookings.held = null;
   resetRxWorld({ prescriptions: [prescriptionRecord()], kits: [HAIR_FALL] });
 });
 afterEach(() => resetPrescriptionsMember());
@@ -751,6 +795,108 @@ describe('Prescription drawer (KICKOFF §6.6; S:35, 37; Q19)', () => {
       }),
     );
     await waitFor(() => expect(router.state.location.pathname).toBe(url('')));
+  });
+
+  describe('the follow-up of a prescription opened to edit (bug 190)', () => {
+    /** A visit booked ten days after the draft's day (1 Oct). */
+    const NEXT_VISIT = '2026-10-11';
+    beforeEach(() => {
+      bookings.rows = [
+        appointmentRow({
+          date: NEXT_VISIT,
+          status: 'scheduled',
+          contactId: TEST_CONTACT_ID,
+        }),
+      ];
+    });
+
+    it('keeps a draft saved without one as it is — never refilled on reopen (m2)', async () => {
+      const { user, drawer } = await openEdit();
+      await user.click(within(drawer).getByTestId('rx-drawer-step-prescription-trigger'));
+      await waitFor(() => expect(fetchPersonAppointments).toHaveBeenCalled());
+      await act(async () => {});
+      expect(
+        within(drawer).getByTestId('rx-drawer-follow-up-date'),
+      ).not.toHaveTextContent('11 Oct, 2026');
+      // Untouched: closing it asks nothing.
+      await user.click(within(drawer).getByTestId('rx-drawer-close'));
+      expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByTestId('rx-drawer')).toBeNull());
+    });
+
+    it('keeps a draft’s saved date', async () => {
+      rxWorld.prescriptions = [prescriptionRecord({ followUpDate: '2026-10-20' })];
+      const { user, drawer } = await openEdit();
+      await user.click(within(drawer).getByTestId('rx-drawer-save'));
+      await waitFor(() => expect(rxServerApi.updatePrescription).toHaveBeenCalled());
+      expect(rxServerApi.updatePrescription.mock.lastCall?.[0].fields.followUpDate).toBe(
+        '2026-10-20',
+      );
+    });
+
+    it('never fills an approved prescription — its sheet prints what was saved', async () => {
+      rxWorld.prescriptions = [prescriptionRecord({ status: 'approved' })];
+      const { user, drawer } = await openEdit();
+      await user.click(within(drawer).getByTestId('rx-drawer-quick-fill-print'));
+      await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+      const [sheet] = (printMock.mock.lastCall ?? []) as unknown as [
+        ReactElement<PrescriptionPrintProps>?,
+      ];
+      expect(sheet?.props.prescription.followUpDate).toBeNull();
+    });
+  });
+
+  describe('a new prescription’s save waits for the bookings’ read (bug 190, m3)', () => {
+    const NEXT_VISIT = addCivilDays(appToday(), 10);
+    /** Holds the bookings' read back until `answer()`. */
+    const holdRead = () => {
+      const read = Promise.withResolvers<void>();
+      bookings.held = read.promise;
+      bookings.rows = [
+        appointmentRow({
+          date: NEXT_VISIT,
+          status: 'scheduled',
+          contactId: TEST_CONTACT_ID,
+        }),
+      ];
+      return () => read.resolve();
+    };
+    const created = () => rxServerApi.createPrescription.mock.lastCall?.[0].fields;
+
+    it('saves with the booked date when the read lands within the wait, “Saving…” meanwhile', async () => {
+      const answer = holdRead();
+      const { user, drawer } = await openNew();
+      await user.click(
+        within(drawer).getByTestId(`rx-drawer-quick-fill-kit-${HAIR_FALL.id}`),
+      );
+      await user.click(within(drawer).getByTestId('rx-drawer-save'));
+      await waitFor(() =>
+        expect(within(drawer).getByTestId('rx-drawer-save')).toHaveTextContent('Saving…'),
+      );
+      expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+      act(() => answer());
+      await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalled());
+      expect(created()?.followUpDate).toBe(NEXT_VISIT);
+    });
+
+    it('goes on without it after four seconds', async () => {
+      holdRead();
+      const { user, drawer } = await openNew();
+      await user.click(
+        within(drawer).getByTestId(`rx-drawer-quick-fill-kit-${HAIR_FALL.id}`),
+      );
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        fireEvent.click(within(drawer).getByTestId('rx-drawer-save'));
+        await act(() => vi.advanceTimersByTimeAsync(RX_FOLLOW_UP_WAIT_MS - 500));
+        expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+        await act(() => vi.advanceTimersByTimeAsync(1_000));
+        await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalled());
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(created()?.followUpDate).toBeNull();
+    });
   });
 
   it('offers Reload when someone saved the draft meanwhile, and reads it again', async () => {
@@ -2012,5 +2158,549 @@ describe('the prescription composer (feat-prescription-composer)', () => {
     await user.paste('septran bd 5d');
     await within(drawer).findByTestId('rx-pad-line-allergy');
     expect(await axeForDialog(baseElement)).toHaveNoViolations();
+  });
+});
+
+describe('a store medicine removed since it was written (bug 97)', () => {
+  const KETO = {
+    id: 'med_ketoshampoo00000000000',
+    name: 'Keto Shampoo',
+    composition: null,
+    stock: 5,
+  };
+  /** A medicine the store removed: its id is in the old line, not in the store any more. */
+  const GONE_ID = 'med_gonecream0000000000000';
+  const goneLine = () =>
+    prescriptionLine({
+      medicineId: GONE_ID,
+      medicineName: 'Gone Cream',
+      remarks: 'Thin layer',
+    });
+  const ketoLine = () =>
+    prescriptionLine({ medicineId: KETO.id, medicineName: KETO.name });
+  const sources = (drawer: HTMLElement) =>
+    within(drawer)
+      .getAllByTestId('rx-items-medicine')
+      .map((trigger) => trigger.dataset.source);
+  const updatedIds = () =>
+    rxServerApi.updatePrescription.mock.lastCall?.[0].fields.items.map(
+      (item) => item.medicineId,
+    );
+  afterEach(() => {
+    storeRead.cutShort = false;
+  });
+
+  it('keeps a medicine added after the store was read linked: the server is asked first', async () => {
+    resetRxWorld({
+      prescriptions: [prescriptionRecord({ items: [ketoLine()] })],
+      medicines: [KETO],
+    });
+    // The drawer's copy of the store was read before Keto was added
+    rxServerApi.listRxMedicines.mockResolvedValueOnce([]);
+    const { user, drawer } = await openEdit();
+    await waitFor(() => expect(fetchMedicine).toHaveBeenCalledWith(KETO.id));
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await waitFor(() => expect(rxServerApi.updatePrescription).toHaveBeenCalledTimes(1));
+    expect(updatedIds()).toEqual([KETO.id]);
+    expect(sources(drawer)).not.toContain('outside');
+  });
+
+  it('decides nothing on a store read cut short at the page cap', async () => {
+    storeRead.cutShort = true;
+    resetRxWorld({
+      prescriptions: [prescriptionRecord({ items: [goneLine()] })],
+      medicines: [KETO],
+    });
+    const { user, drawer } = await openEdit();
+    await waitFor(() => expect(rxServerApi.listRxMedicines).toHaveBeenCalled());
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await waitFor(() => expect(rxServerApi.updatePrescription).toHaveBeenCalledTimes(1));
+    expect(fetchMedicine).not.toHaveBeenCalled();
+    expect(updatedIds()).toEqual([GONE_ID]);
+  });
+
+  it('leaves a draft it turned Outside unchanged: an edit undone asks nothing on close', async () => {
+    resetRxWorld({
+      prescriptions: [prescriptionRecord({ items: [goneLine(), ketoLine()] })],
+      medicines: [KETO],
+    });
+    const { user, drawer, router } = await openEdit();
+    await waitFor(() => expect(sources(drawer)).toEqual(['outside', 'stocked']));
+    await user.click(within(drawer).getByTestId('rx-drawer-step-notes-trigger'));
+    const advice = within(drawer).getByTestId('rx-drawer-advice');
+    await user.type(advice, 'x');
+    await user.type(advice, '{Backspace}');
+    await user.click(within(drawer).getByTestId('rx-drawer-close'));
+    await waitFor(() => expect(router.state.location.pathname).toBe(url('')));
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+  });
+
+  it('Repeat last Rx turns the removed medicine Outside and keeps the live one linked', async () => {
+    resetRxWorld({
+      prescriptions: [
+        prescriptionRecord({ status: 'approved', items: [goneLine(), ketoLine()] }),
+      ],
+      medicines: [KETO],
+    });
+    const { user, drawer } = await openNew();
+    await waitFor(() => expect(rxServerApi.listRxMedicines).toHaveBeenCalled());
+    await user.click(within(drawer).getByTestId('rx-drawer-quick-fill-repeat'));
+    await waitFor(() => expect(sources(drawer)).toEqual(['outside', 'stocked']));
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1));
+    const items = rxServerApi.createPrescription.mock.lastCall?.[0].fields.items;
+    expect(items?.[0]).toMatchObject({
+      medicineId: null,
+      medicineName: 'Gone Cream',
+      doseNight: 1,
+      remarks: 'Thin layer',
+    });
+    expect(items?.[1]).toMatchObject({ medicineId: KETO.id });
+  });
+
+  it('a kit with a removed medicine adds it as Outside', async () => {
+    resetRxWorld({
+      prescriptions: [],
+      medicines: [KETO],
+      kits: [{ ...HAIR_FALL, items: [goneLine()] }],
+    });
+    const { user, drawer } = await openNew();
+    await waitFor(() => expect(rxServerApi.listRxMedicines).toHaveBeenCalled());
+    await user.click(
+      within(drawer).getByTestId(`rx-drawer-quick-fill-kit-${HAIR_FALL.id}`),
+    );
+    await waitFor(() => expect(sources(drawer)).toEqual(['outside']));
+  });
+
+  it('opens a draft holding a removed medicine with that line Outside, and saves it so', async () => {
+    resetRxWorld({
+      prescriptions: [prescriptionRecord({ items: [goneLine(), ketoLine()] })],
+      medicines: [KETO],
+    });
+    const { user, drawer } = await openEdit();
+    await waitFor(() => expect(sources(drawer)).toEqual(['outside', 'stocked']));
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await waitFor(() => expect(rxServerApi.updatePrescription).toHaveBeenCalledTimes(1));
+    expect(
+      rxServerApi.updatePrescription.mock.lastCall?.[0].fields.items.map(
+        (item) => item.medicineId,
+      ),
+    ).toEqual([null, KETO.id]);
+  });
+
+  it('decides nothing while the store is still being read (slow internet)', async () => {
+    resetRxWorld({
+      prescriptions: [prescriptionRecord({ items: [goneLine()] })],
+      medicines: [KETO],
+    });
+    let answer: (() => void) | undefined;
+    rxServerApi.listRxMedicines.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve(structuredClone(rxWorld.medicines));
+        }),
+    );
+    const { drawer } = await openEdit();
+    await waitFor(() => expect(answer).toBeDefined());
+    expect(sources(drawer)).toEqual(['store']);
+    await act(async () => answer?.());
+    await waitFor(() => expect(sources(drawer)).toEqual(['outside']));
+  });
+
+  it('turns a medicine removed while the drawer is open Outside once the store is read again', async () => {
+    resetRxWorld({
+      prescriptions: [prescriptionRecord({ items: [ketoLine()] })],
+      medicines: [KETO],
+    });
+    const { drawer, queryClient } = await openEdit();
+    await waitFor(() => expect(sources(drawer)).toEqual(['stocked']));
+    rxWorld.medicines = [];
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(sources(drawer)).toEqual(['outside']));
+    expect(within(drawer).getByTestId('rx-items-medicine')).toHaveTextContent(
+      'Keto Shampoo',
+    );
+  });
+
+  describe('a removed medicine the store restores while the drawer is open (review M1)', () => {
+    const GONE = { id: GONE_ID, name: 'Gone Cream', composition: null, stock: 4 };
+    /** The first line's medicine switched to the store's, from its picker's footer. */
+    const linkToStore = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getAllByTestId('rx-items-medicine')[0] as HTMLElement);
+      await user.click(await screen.findByTestId('rx-items-medicine-to-store'));
+    };
+
+    it('links it again once the store lists it, and saves it linked', async () => {
+      resetRxWorld({
+        prescriptions: [prescriptionRecord({ items: [goneLine()] })],
+        medicines: [KETO],
+      });
+      const { user, drawer, queryClient } = await openEdit();
+      await waitFor(() => expect(sources(drawer)).toEqual(['outside']));
+      rxWorld.medicines = [KETO, GONE];
+      await act(() => queryClient.invalidateQueries());
+      await linkToStore(user);
+      await waitFor(() => expect(sources(drawer)).toEqual(['stocked']));
+      // Nothing turns it back: the store lists it
+      await act(() => queryClient.invalidateQueries());
+      expect(sources(drawer)).toEqual(['stocked']);
+      await user.click(within(drawer).getByTestId('rx-drawer-save'));
+      await waitFor(() =>
+        expect(rxServerApi.updatePrescription).toHaveBeenCalledTimes(1),
+      );
+      expect(updatedIds()).toEqual([GONE_ID]);
+    });
+
+    it('never unlinks a line the member links after the answer, even on a read cut short', async () => {
+      resetRxWorld({
+        prescriptions: [prescriptionRecord({ items: [goneLine()] })],
+        medicines: [KETO],
+      });
+      const { user, drawer, queryClient } = await openEdit();
+      await waitFor(() => expect(sources(drawer)).toEqual(['outside']));
+      // Restored; the store's next read stops at the page cap: it proves nothing either way
+      storeRead.cutShort = true;
+      rxWorld.medicines = [KETO, GONE];
+      await act(() => queryClient.invalidateQueries());
+      await linkToStore(user);
+      await waitFor(() => expect(sources(drawer)).toEqual(['stocked']));
+      await user.click(within(drawer).getByTestId('rx-drawer-save'));
+      await waitFor(() =>
+        expect(rxServerApi.updatePrescription).toHaveBeenCalledTimes(1),
+      );
+      expect(updatedIds()).toEqual([GONE_ID]);
+    });
+
+    it('asks again for a later copy of a medicine once answered gone, and unlinks that copy too', async () => {
+      resetRxWorld({
+        prescriptions: [prescriptionRecord({ status: 'approved', items: [goneLine()] })],
+        medicines: [KETO],
+        // The kit's line names the same medicine as printed on its pack
+        kits: [
+          {
+            ...HAIR_FALL,
+            items: [
+              prescriptionLine({ medicineId: GONE_ID, medicineName: 'Gone Cream 30g' }),
+            ],
+          },
+        ],
+      });
+      const { user, drawer } = await openNew();
+      await waitFor(() => expect(rxServerApi.listRxMedicines).toHaveBeenCalled());
+      await user.click(within(drawer).getByTestId('rx-drawer-quick-fill-repeat'));
+      await waitFor(() => expect(sources(drawer)).toEqual(['outside']));
+      await user.click(
+        within(drawer).getByTestId(`rx-drawer-quick-fill-kit-${HAIR_FALL.id}`),
+      );
+      await waitFor(() => expect(sources(drawer)).toEqual(['outside', 'outside']));
+    });
+  });
+
+  it('keeps the line linked for a member who may not read the store', async () => {
+    resetRxWorld({
+      prescriptions: [prescriptionRecord({ status: 'approved', items: [goneLine()] })],
+      medicines: [KETO],
+    });
+    const { user, drawer } = await openNew(DRAFTER);
+    await user.click(within(drawer).getByTestId('rx-drawer-quick-fill-repeat'));
+    await waitFor(() => expect(sources(drawer)).toEqual(['store']));
+  });
+});
+
+describe('the Rx Pad’s lines at save and close (bug 158)', () => {
+  const GLYCOLAC = {
+    id: 'med_glycolac000000000000',
+    name: 'Glycolac Cream',
+    composition: null,
+    stock: 4,
+  };
+  const SEPTRAN = {
+    id: 'med_septran0000000000000000',
+    name: 'Septran DS',
+    composition: 'Sulfamethoxazole 800 mg + Trimethoprim 160 mg',
+    stock: 6,
+  };
+  const PAD = 'glyco 1-0-1 af 10d\nkojic gel face\nsept bd\n0-0-1';
+
+  async function openWithPad(file = patientFile(), text = PAD, { line = true } = {}) {
+    rxWorld.medicines = [GLYCOLAC, SEPTRAN];
+    const user = userEvent.setup();
+    const view = renderPrescriptions(url('/create'), { member: { role: 'admin' }, file });
+    const drawer = await screen.findByTestId('rx-drawer');
+    await waitFor(() => expect(rxServerApi.listRxMedicines).toHaveBeenCalled());
+    if (line) {
+      await user.type(
+        within(drawer).getByRole('combobox', { name: 'Quick add' }),
+        'flubolt',
+      );
+      await user.keyboard('{Enter}');
+    }
+    await user.click(within(drawer).getByTestId('rx-pad-toggle'));
+    const pad = within(drawer).getByRole('textbox', { name: 'Rx Pad' });
+    await waitFor(() => expect(pad).toHaveFocus());
+    if (text) await user.paste(text);
+    return { ...view, user, drawer, pad };
+  }
+  const savedNames = () =>
+    rxServerApi.createPrescription.mock.lastCall?.[0].fields.items.map(
+      (item) => item.medicineName,
+    );
+
+  it('asks before Save & approve, names the unreadable line, and adds and saves once', async () => {
+    const { user, drawer, pad } = await openWithPad();
+    const save = within(drawer).getByTestId('rx-drawer-save');
+    await user.dblClick(save);
+    const dialogs = await screen.findAllByTestId('rx-pad-hold');
+    expect(dialogs).toHaveLength(1);
+    const dialog = dialogs[0] as HTMLElement;
+    expect(dialog).toHaveTextContent('3 medicines in the Pad are not added yet');
+    expect(within(dialog).getByTestId('rx-pad-hold-unreadable')).toHaveTextContent(
+      '0-0-1',
+    );
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+
+    await user.dblClick(within(dialog).getByTestId('rx-pad-hold-add'));
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1));
+    expect(savedNames()).toEqual([
+      'Flubolt 400',
+      'Glycolac Cream',
+      'Kojic Gel',
+      'Septran DS',
+    ]);
+    expect(notifyMock.success).toHaveBeenCalledWith('3 medicines added');
+    await waitFor(() => expect(rxServerApi.approvePrescription).toHaveBeenCalledTimes(1));
+    expect(rxWorld.prescriptions.filter((rx) => rx.seq > 500)).toHaveLength(1);
+    expect(pad).not.toBeInTheDocument();
+  });
+
+  it('saves without the Pad’s lines when asked to', async () => {
+    const { user, drawer } = await openWithPad();
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await user.click(await screen.findByTestId('rx-pad-hold-without'));
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1));
+    expect(savedNames()).toEqual(['Flubolt 400']);
+  });
+
+  it('goes back to writing from the question: nothing is saved, the Pad kept', async () => {
+    const { user, drawer, pad } = await openWithPad();
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await screen.findByTestId('rx-pad-hold');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('rx-pad-hold')).toBeNull());
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+    expect(pad).toHaveValue(PAD);
+  });
+
+  it('asks for Save & sell too', async () => {
+    const { user, drawer } = await openWithPad();
+    await user.click(within(drawer).getByTestId('rx-drawer-save-and-add'));
+    expect(await screen.findByTestId('rx-pad-hold')).toBeVisible();
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+  });
+
+  it('names Pad lines that cannot be read — never dropped silently', async () => {
+    const { user, drawer } = await openWithPad(patientFile(), '0-0-1 af');
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    const dialog = await screen.findByTestId('rx-pad-hold');
+    expect(within(dialog).getByTestId('rx-pad-hold-unreadable')).toHaveTextContent(
+      '0-0-1 af',
+    );
+    expect(within(dialog).queryByTestId('rx-pad-hold-add')).toBeNull();
+    await user.click(within(dialog).getByTestId('rx-pad-hold-without'));
+    await waitFor(() => expect(savedNames()).toEqual(['Flubolt 400']));
+  });
+
+  it('saves at once with an empty Pad', async () => {
+    const { user, drawer } = await openWithPad(patientFile(), '');
+    await user.type(within(drawer).getByRole('textbox', { name: 'Rx Pad' }), '   ');
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('rx-pad-hold')).toBeNull();
+  });
+
+  it('checks the Pad’s lines against the allergies when they are added and saved', async () => {
+    const { user, drawer } = await openWithPad(
+      patientFile({ patient: patientRecord({ allergies: ['Sulfa drugs'] }) }),
+    );
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await user.click(await screen.findByTestId('rx-pad-hold-add'));
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledWith(
+        `${fsi('Septran DS')} matches an allergy — keep it or remove it first`,
+        { id: 'rx-allergy-held' },
+      ),
+    );
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+    expect(within(drawer).getAllByTestId('rx-items-row')).toHaveLength(4);
+  });
+
+  it('asks about a Pad alone, not “Add a medicine”, and adds and saves its lines', async () => {
+    const { user, drawer } = await openWithPad(patientFile(), 'glyco 1-0-1', {
+      line: false,
+    });
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await user.click(await screen.findByTestId('rx-pad-hold-add'));
+    await waitFor(() => expect(savedNames()).toEqual(['Glycolac Cream']));
+    expect(notifyMock.warning).not.toHaveBeenCalledWith('Add a medicine');
+  });
+
+  it('“Save without them” with no other medicine asks for one', async () => {
+    const { user, drawer } = await openWithPad(patientFile(), 'glyco 1-0-1', {
+      line: false,
+    });
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await user.click(await screen.findByTestId('rx-pad-hold-without'));
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledWith('Add a medicine'),
+    );
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+  });
+
+  it('asks after the allergy check, and not again for the same Pad once answered', async () => {
+    const { user, drawer } = await openWithPad(
+      patientFile({ patient: patientRecord({ allergies: ['Sulfa drugs'] }) }),
+      'glyco 1-0-1',
+      { line: false },
+    );
+    await user.type(
+      within(drawer).getByRole('combobox', { name: 'Quick add' }),
+      'septran',
+    );
+    await user.keyboard('{Enter}');
+    const save = within(drawer).getByTestId('rx-drawer-save');
+    // The allergy holds the save before the Pad is asked about: one thing at a time
+    await user.click(save);
+    await waitFor(() =>
+      expect(notifyMock.warning).toHaveBeenCalledWith(
+        `${fsi('Septran DS')} matches an allergy — keep it or remove it first`,
+        { id: 'rx-allergy-held' },
+      ),
+    );
+    expect(screen.queryByTestId('rx-pad-hold')).toBeNull();
+    await user.click(within(drawer).getByTestId('rx-items-allergy-keep'));
+    rxServerApi.createPrescription.mockRejectedValueOnce(
+      new TypeError('Failed to fetch'),
+    );
+    await user.click(save);
+    await user.click(await screen.findByTestId('rx-pad-hold-without'));
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(1));
+    // Saved again with the same Pad: answered already, it goes on without the question
+    await user.click(save);
+    await waitFor(() => expect(rxServerApi.createPrescription).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('rx-pad-hold')).toBeNull();
+    expect(savedNames()).toEqual(['Septran DS']);
+  });
+
+  it('says the Pad lines past the ones it reads', async () => {
+    const many = Array.from({ length: 32 }, () => 'glyco 1-0-1').join('\n');
+    const { user, drawer } = await openWithPad(patientFile(), many, { line: false });
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    const dialog = await screen.findByTestId('rx-pad-hold');
+    expect(within(dialog).getByTestId('rx-pad-hold-unread')).toHaveTextContent(
+      '2 more lines, past the first 30, are not read and not added.',
+    );
+  });
+
+  it('puts a refused Pad line’s error on its own row after “Add and save”', async () => {
+    rxServerApi.createPrescription.mockRejectedValueOnce(
+      new HttpError('Invalid', 400, '/app/patients/…/prescriptions', 'POST', {
+        error: {
+          type: 'validation_error',
+          errors: [{ field: 'items.1.dose_morning', message: 'Too big' }],
+        },
+      }),
+    );
+    const { user, drawer } = await openWithPad(patientFile(), 'glyco 1-0-1');
+    await user.click(within(drawer).getByTestId('rx-drawer-save'));
+    await user.click(await screen.findByTestId('rx-pad-hold-add'));
+    await waitFor(() =>
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        expect.stringMatching(
+          new RegExp(`^${fsi('Glycolac Cream')} · Dose.* was not accepted`),
+        ),
+      ),
+    );
+  });
+
+  it('asks “Discard changes?” on Cancel or × while the Pad holds text — open or closed', async () => {
+    // No medicine written: the Pad alone makes the drawer hold changes
+    const { user, drawer } = await openWithPad(patientFile(), 'kojic gel face', {
+      line: false,
+    });
+    // The Pad's own × only folds it: its text is still there
+    await user.click(within(drawer).getByTestId('rx-pad-close'));
+    expect(within(drawer).queryByTestId('rx-pad')).toBeNull();
+    await user.click(within(drawer).getByTestId('rx-drawer-close'));
+    expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(
+      'Discard changes?',
+    );
+    await user.click(screen.getByTestId('confirm-cancel'));
+    await user.click(within(drawer).getByTestId('rx-pad-toggle'));
+    expect(within(drawer).getByRole('textbox', { name: 'Rx Pad' })).toHaveValue(
+      'kojic gel face',
+    );
+  });
+
+  it.each([
+    ['Cancel', 'rx-drawer-dismiss'],
+    ['×', 'rx-drawer-close'],
+  ])(
+    'asks “Discard changes?” on %s while the Pad is open and holds text',
+    async (_exit, exitId) => {
+      const { user, drawer, pad } = await openWithPad(patientFile(), 'kojic gel face', {
+        line: false,
+      });
+      expect(within(drawer).getByTestId('rx-pad')).toBeInTheDocument();
+      await user.click(within(drawer).getByTestId(exitId));
+      expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(
+        'Discard changes?',
+      );
+      await user.click(screen.getByTestId('confirm-cancel'));
+      expect(screen.getByTestId('rx-drawer')).toBeInTheDocument();
+      expect(pad).toHaveValue('kojic gel face');
+    },
+  );
+
+  it('asks “Discard changes?” on Cancel while the Pad is folded and holds text', async () => {
+    const { user, drawer } = await openWithPad(patientFile(), 'kojic gel face', {
+      line: false,
+    });
+    await user.click(within(drawer).getByTestId('rx-pad-close'));
+    expect(within(drawer).queryByTestId('rx-pad')).toBeNull();
+    await user.click(within(drawer).getByTestId('rx-drawer-dismiss'));
+    expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(
+      'Discard changes?',
+    );
+    await user.click(screen.getByTestId('confirm-cancel'));
+    await user.click(within(drawer).getByTestId('rx-pad-toggle'));
+    expect(within(drawer).getByRole('textbox', { name: 'Rx Pad' })).toHaveValue(
+      'kojic gel face',
+    );
+  });
+
+  it('starts with an empty Pad after a reload — its text is never kept', async () => {
+    const storedValues = () =>
+      [localStorage, sessionStorage].flatMap((storage) =>
+        Object.keys(storage).map((key) => storage.getItem(key) ?? ''),
+      );
+    const kept = { local: localStorage.length, session: sessionStorage.length };
+    const { unmount } = await openWithPad(patientFile(), 'kojic gel face', {
+      line: false,
+    });
+    expect(storedValues().some((value) => value.includes('kojic gel face'))).toBe(false);
+    unmount();
+    // A fresh render (new QueryClient, new router) stands in for the reload
+    const user = userEvent.setup();
+    renderPrescriptions(url('/create'), {
+      member: { role: 'admin' },
+      file: patientFile(),
+    });
+    const drawer = await screen.findByTestId('rx-drawer');
+    await user.click(within(drawer).getByTestId('rx-pad-toggle'));
+    expect(within(drawer).getByRole('textbox', { name: 'Rx Pad' })).toHaveValue('');
+    expect(rxServerApi.createPrescription).not.toHaveBeenCalled();
+    expect(localStorage).toHaveLength(kept.local);
+    expect(sessionStorage).toHaveLength(kept.session);
+    expect(storedValues().some((value) => value.includes('kojic gel face'))).toBe(false);
   });
 });

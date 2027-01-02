@@ -4,6 +4,8 @@ import { isolateText } from '@/lib/bidi-isolate.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { CreditPartyRow } from '@/shared/api/app/credits-contracts.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
+import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
+import { invoiceShownStatus } from '@/shared/app/app-invoice-status.ts';
 import { formatAppPhone } from '@/shared/app/app-phone.ts';
 import { personInitials } from '@/shared/components/Cells/index.ts';
 import type { PickerOption } from '@/shared/components/Picker/index.ts';
@@ -88,9 +90,31 @@ export function pickedPartyOption(party: CreditParty): PickerOption<CreditPartyR
 }
 
 /**
+ * An invoice's line under its number: "₹1,000 · ₹600 due" while it owes, "₹1,534 · paid" when
+ * settled — or, a settled bill whose money was given back, "₹500 · Refunded" / "₹1,000 · Part
+ * refunded" in the words every list uses (`invoiceShownStatus`, bug 197).
+ */
+function invoiceSub(
+  invoice: InvoiceRecord,
+  t: TFunction,
+  formatRupees: (rupees: number) => string,
+): string {
+  const bill = formatRupees(invoice.total);
+  if (invoice.due > 0) return t(K.invoiceDue, { bill, due: formatRupees(invoice.due) });
+  const shown = invoiceShownStatus(invoice);
+  if (shown === 'refunded' || shown === 'partRefunded') {
+    return t(K.invoiceStatus, {
+      bill,
+      status: t(APP_KEYS.invoiceStatuses[shown], { ns: APP_NS }),
+    });
+  }
+  return t(K.invoicePaid, { bill });
+}
+
+/**
  * The For invoice picker (`payments.md:160`): "No invoice", then the person's
- * invoices newest first — "Invoice #772", "₹1,000 · ₹600 due" or "₹1,534 ·
- * paid" (the server's total and due), the day at the end.
+ * invoices newest first — "Invoice #772", "₹1,000 · ₹600 due", "₹1,534 ·
+ * paid" or "₹500 · Refunded" (the server's total, due and refunds), the day at the end.
  */
 export function invoiceOptions({
   invoices,
@@ -108,13 +132,7 @@ export function invoiceOptions({
     ...invoices.map((invoice): PickerOption => ({
       key: invoice.id,
       label: t(PAYMENTS_KEYS.pending.invoice, { seq: invoice.seq }),
-      sub:
-        invoice.due > 0
-          ? t(K.invoiceDue, {
-              bill: formatRupees(invoice.total),
-              due: formatRupees(invoice.due),
-            })
-          : t(K.invoicePaid, { bill: formatRupees(invoice.total) }),
+      sub: invoiceSub(invoice, t, formatRupees),
       meta: formatDay(invoice.date),
       tone: 'lav',
     })),

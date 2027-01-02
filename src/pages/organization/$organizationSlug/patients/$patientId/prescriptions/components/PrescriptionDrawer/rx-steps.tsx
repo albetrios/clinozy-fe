@@ -1,9 +1,10 @@
-import { useId } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
+import { useEffect, useId } from 'react';
+import { type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import {
   DrawerField,
+  drawerFieldErrorId,
   DrawerFieldGrid,
   DrawerStepBody,
   DrawerTextarea,
@@ -16,6 +17,13 @@ import { RX_NOTES, type RxFormValues } from './rx-form.ts';
 
 const K = RX_KEYS;
 
+/**
+ * The follow-up refusals that have taken the focus: step 1 unmounts while closed, so it keeps
+ * none of its own, and opening it again must not take the focus for a save held back before.
+ * A new held save sets a new error, which takes it once.
+ */
+const FOCUSED_FAULTS = new WeakSet<object>();
+
 /** What a step's fields render from. */
 interface RxStepFieldsProps {
   form: UseFormReturn<RxFormValues>;
@@ -25,7 +33,11 @@ interface RxStepFieldsProps {
 
 /**
  * Step 1 "Prescription" (H:4805; `patient-file.md:109–110`): Date — today
- * prefilled; the next 14 days, then 180 back — and Doctor.
+ * prefilled; the next 14 days, then 180 back — and the Follow-up date beside it, the two dates
+ * alike (bug 190): a new one's is the next booked visit, else the file's follow-up
+ * (`useRxFollowUpPrefill`), changed or cleared here from the prescription's day on, and said
+ * under it while it is before that day; then Doctor. The printed sheet names the follow-up, or
+ * leaves it out.
  */
 export function RxPrescriptionFields({
   form,
@@ -35,6 +47,17 @@ export function RxPrescriptionFields({
 }: RxStepFieldsProps & { today: string }) {
   const { t } = useTranslation(RX_NS);
   const ids = useId();
+  const { errors } = useFormState({ control: form.control, name: 'followUpDate' });
+  const followUpFault = errors.followUpDate;
+  const followUpError = followUpFault?.message;
+  // A save the follow-up held back (the rule, or the server's refusal) lands on it, once; the
+  // live check while the member moves the dates says so without taking the focus.
+  useEffect(() => {
+    const held = followUpFault?.type === 'client' || followUpFault?.type === 'server';
+    if (!followUpFault || !held || FOCUSED_FAULTS.has(followUpFault)) return;
+    FOCUSED_FAULTS.add(followUpFault);
+    document.getElementById(`${ids}-follow-up`)?.focus();
+  }, [followUpFault, ids]);
   return (
     <DrawerStepBody readOnly={readOnly}>
       <DrawerFieldGrid>
@@ -52,6 +75,36 @@ export function RxPrescriptionFields({
             disabled={readOnly}
             size="md"
             testId="rx-drawer-date"
+          />
+        </DrawerField>
+        <DrawerField
+          label={t(K.followUpDate)}
+          htmlFor={`${ids}-follow-up`}
+          span="third"
+          error={followUpError}
+        >
+          <DatePicker
+            id={`${ids}-follow-up`}
+            label={t(K.followUpDate)}
+            value={values.followUpDate}
+            onChange={(date) =>
+              form.setValue('followUpDate', date, {
+                shouldDirty: true,
+                shouldTouch: true,
+              })
+            }
+            today={today}
+            // From the prescription's day to half a year on; a later one can be typed.
+            min={values.date}
+            future={180}
+            clearable
+            disabled={readOnly}
+            size="md"
+            invalid={followUpError !== undefined}
+            aria-describedby={
+              followUpError ? drawerFieldErrorId(`${ids}-follow-up`) : undefined
+            }
+            testId="rx-drawer-follow-up-date"
           />
         </DrawerField>
         <DrawerField label={t(K.doctor)} htmlFor={`${ids}-doctor`} span="half">

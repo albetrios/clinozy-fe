@@ -8,6 +8,10 @@ import type {
   InvoiceSheet,
 } from '@/shared/api/app/invoices-contracts.ts';
 import {
+  type InvoiceShownStatus,
+  invoiceShownStatus,
+} from '@/shared/app/app-invoice-status.ts';
+import {
   planPrintColumns,
   type PrintColumn,
 } from '@/shared/components/PrintTemplate/print-columns.ts';
@@ -30,6 +34,26 @@ import {
 } from '@/shared/components/PrintTemplate/PrintTemplate.tsx';
 
 const keys = PRINT_TEMPLATE_KEYS.invoice;
+
+/** The sheet's refund words (bug 197), beside its own status words. */
+const REFUND_KEYS = {
+  refunded: 'invoice.statuses.refunded',
+  partRefunded: 'invoice.statuses.partRefunded',
+  /** "Received:" — what came in on the bill, the refunded money included. */
+  received: 'invoice.received',
+  /** "Refunded:" — what the refunds gave back. */
+  amount: 'invoice.refundedAmount',
+  /** "Credit note:" / "Credit notes:" (plural). */
+  creditNotes: 'invoice.creditNotes',
+  /** "Store credit note:" / "Store credit notes:" — a return kept as store credit (MD33). */
+  storeCreditNotes: 'invoice.storeCreditNotes',
+} as const;
+
+/** The key of the status the sheet prints. */
+const statusKey = (status: InvoiceShownStatus) =>
+  status === 'refunded' || status === 'partRefunded'
+    ? REFUND_KEYS[status]
+    : keys.statuses[status];
 
 /** The words that change in the sheet's Medical form (H:4416). */
 const FORM_KEYS = {
@@ -147,6 +171,13 @@ export interface InvoicePrintProps {
   organization: InvoiceSheet['organization'];
   /** The invoice's branch: its phone and GSTIN for the footer; null when not readable. */
   branch: InvoiceSheet['branch'];
+  /**
+   * The credit notes its standing refunds wrote ("CN-001" is 1), `invoiceCreditNotes().refunds`
+   * — printed under what was refunded.
+   */
+  creditNotes?: readonly number[];
+  /** The notes of returns kept as store credit (MD33), `invoiceCreditNotes().storeCredit`. */
+  storeCreditNotes?: readonly number[];
 }
 
 /** A footer for a branch the member's list no longer has: no phone, no GSTIN. */
@@ -165,6 +196,8 @@ export function InvoicePrint({
   party,
   organization,
   branch,
+  creditNotes,
+  storeCreditNotes,
 }: InvoicePrintProps) {
   const { t } = usePrintTranslation();
   const format = usePrintFormat(organization.currency);
@@ -173,7 +206,15 @@ export function InvoicePrint({
   const boxClassName = 'min-h-[26.5mm] px-[2.28mm] pt-[2.3mm]';
 
   return (
-    <PrintSheet kind="invoice" testId={PRINT_TEMPLATE_TEST_IDS.invoice}>
+    <PrintSheet
+      kind="invoice"
+      testId={PRINT_TEMPLATE_TEST_IDS.invoice}
+      running={{
+        name: party?.name || '—', // NOSONAR(S6606): a blank name prints the dash
+        number: sale ? displayId.sale(sale.seq) : invoice.number,
+        date: format.date(invoice.date),
+      }}
+    >
       <div className="grid grid-cols-[80.5mm_80.2mm] gap-x-[8.8mm]">
         <PrintBox
           title={t(form.party)}
@@ -218,7 +259,7 @@ export function InvoicePrint({
             <PrintField
               className="gap-[3mm]"
               label={t(keys.status)}
-              value={t(keys.statuses[invoice.status])}
+              value={t(statusKey(invoiceShownStatus(invoice)))}
               valueClassName="uppercase"
             />
           </dl>
@@ -248,7 +289,12 @@ export function InvoicePrint({
             }
           </p>
         </PrintBox>
-        <InvoicePaymentSummary invoice={invoice} format={format} />
+        <InvoicePaymentSummary
+          invoice={invoice}
+          format={format}
+          creditNotes={creditNotes}
+          storeCreditNotes={storeCreditNotes}
+        />
       </div>
 
       <PrintFooter
@@ -448,15 +494,24 @@ function InvoiceItemsTable({
 
 /**
  * The taxable amount, GST, the bill and what is still due (H:448–451) — as the server keeps
- * them: the taxable amount and its GST make the bill exactly, every discount already taken.
+ * them: the taxable amount and its GST make the bill exactly, every discount already taken. A
+ * bill with a refund prints what came in (paid + refunded), what was given back and its credit
+ * notes above the balance (bug 197), so Bill − Received = Balance; a return kept as store credit
+ * names its note on its own line.
  */
 function InvoicePaymentSummary({
   invoice,
   format,
+  creditNotes = [],
+  storeCreditNotes = [],
 }: {
   invoice: InvoiceRecord;
   format: PrintFormat;
+  creditNotes?: readonly number[];
+  storeCreditNotes?: readonly number[];
 }) {
+  const notes = (seqs: readonly number[]) =>
+    seqs.map((seq) => displayId.creditNote(seq)).join(', ');
   const { t } = usePrintTranslation();
   return (
     <PrintBox
@@ -484,6 +539,36 @@ function InvoicePaymentSummary({
             <dt>{t(keys.billAmount)}</dt>
             <dd className="text-end">{format.money(paiseOfRupees(invoice.total))}</dd>
           </div>
+          {invoice.refunded > 0 ? (
+            <>
+              <div className="flex justify-between gap-[3mm]">
+                <dt>{t(REFUND_KEYS.received)}</dt>
+                <dd className="text-end">
+                  {format.money(paiseOfRupees(invoice.paid + invoice.refunded))}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-[3mm]">
+                <dt>{t(REFUND_KEYS.amount)}</dt>
+                <dd className="text-end">
+                  {format.money(paiseOfRupees(invoice.refunded))}
+                </dd>
+              </div>
+            </>
+          ) : null}
+          {creditNotes.length > 0 ? (
+            <div className="flex justify-between gap-[3mm] font-normal">
+              <dt>{t(REFUND_KEYS.creditNotes, { count: creditNotes.length })}</dt>
+              <dd className="text-end">{notes(creditNotes)}</dd>
+            </div>
+          ) : null}
+          {storeCreditNotes.length > 0 ? (
+            <div className="flex justify-between gap-[3mm] font-normal">
+              <dt>
+                {t(REFUND_KEYS.storeCreditNotes, { count: storeCreditNotes.length })}
+              </dt>
+              <dd className="text-end">{notes(storeCreditNotes)}</dd>
+            </div>
+          ) : null}
           <div className="flex justify-between gap-[3mm]">
             <dt>{t(keys.balanceDue)}</dt>
             <dd className="text-end">{format.money(paiseOfRupees(invoice.due))}</dd>
