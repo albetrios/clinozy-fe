@@ -1008,7 +1008,7 @@
       "paidNone": "미수 {{due}}",
       "paidRefundedDue": "미수 {{due}} · 결제 {{paid}} · 환불 {{refunded}}",
       "paidRefundedNothingDue": "결제 {{paid}} · 환불 {{refunded}} · 미수 없음",
-      "refundedDue": "환불 {{refunded}} · 미수 {{due}}",
+      "refundedDue": "미수 {{due}} · 환불 {{refunded}}",
       "refundedNothingDue": "환불 {{refunded}} · 미수 없음"
     },
     "payments": {

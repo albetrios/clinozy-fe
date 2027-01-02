@@ -1094,7 +1094,7 @@
       "paidNone": "{{due}} da pagare",
       "paidRefundedDue": "{{due}} da pagare · {{paid}} pagato · {{refunded}} rimborsato",
       "paidRefundedNothingDue": "{{paid}} pagato · {{refunded}} rimborsato · niente da pagare",
-      "refundedDue": "{{refunded}} rimborsato · {{due}} da pagare",
+      "refundedDue": "{{due}} da pagare · {{refunded}} rimborsato",
       "refundedNothingDue": "{{refunded}} rimborsato · niente da pagare"
     },
     "payments": {

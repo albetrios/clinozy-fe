@@ -1223,7 +1223,7 @@
       "paidNone": "{{due}} مستحق",
       "paidRefundedDue": "{{due}} مستحق · {{paid}} مدفوع · {{refunded}} مسترد",
       "paidRefundedNothingDue": "{{paid}} مدفوع · {{refunded}} مسترد · لا شيء مستحق",
-      "refundedDue": "{{refunded}} مسترد · {{due}} مستحق",
+      "refundedDue": "{{due}} مستحق · {{refunded}} مسترد",
       "refundedNothingDue": "{{refunded}} مسترد · لا شيء مستحق"
     },
     "payments": {

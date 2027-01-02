@@ -1051,7 +1051,7 @@
       "paidNone": "{{due}} due",
       "paidRefundedDue": "{{due}} due · {{paid}} paid · {{refunded}} refunded",
       "paidRefundedNothingDue": "{{paid}} paid · {{refunded}} refunded · nothing due",
-      "refundedDue": "{{refunded}} refunded · {{due}} due",
+      "refundedDue": "{{due}} due · {{refunded}} refunded",
       "refundedNothingDue": "{{refunded}} refunded · nothing due"
     },
     "payments": {

@@ -176,6 +176,16 @@ describe('useInvoicesTable (H:4748)', () => {
       status: 'partial',
     });
     expect(fold('paid', refundedOwing)).toMatch(/^₹2,000 due · /);
+    // Paid back in full yet still owing (paid 0 after the refund): the due leads too.
+    const refundedInFullOwing = invoiceRecord({
+      ...PART_REFUNDED,
+      total: 3000,
+      paid: 0,
+      refunded: 1000,
+      due: 3000,
+      status: 'unpaid',
+    });
+    expect(fold('paid', refundedInFullOwing)).toBe('₹3,000 due · ₹1,000 refunded');
     // Nothing due keeps its order: the paid amount, then "nothing due".
     expect(fold('paid', LHR)).toBe('₹4,800.50 paid · nothing due');
     expect(fold('paid', PART_REFUNDED)).toBe(

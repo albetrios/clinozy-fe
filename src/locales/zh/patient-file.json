@@ -1008,7 +1008,7 @@
       "paidNone": "待付 {{due}}",
       "paidRefundedDue": "待付 {{due}} · 已付 {{paid}} · 已退款 {{refunded}}",
       "paidRefundedNothingDue": "已付 {{paid}} · 已退款 {{refunded}} · 无待付",
-      "refundedDue": "已退款 {{refunded}} · 待付 {{due}}",
+      "refundedDue": "待付 {{due}} · 已退款 {{refunded}}",
       "refundedNothingDue": "已退款 {{refunded}} · 无待付"
     },
     "payments": {

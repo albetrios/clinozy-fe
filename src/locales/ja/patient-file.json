@@ -1008,7 +1008,7 @@
       "paidNone": "未払い {{due}}",
       "paidRefundedDue": "未払い {{due}} · 支払済み {{paid}} · 返金 {{refunded}}",
       "paidRefundedNothingDue": "支払済み {{paid}} · 返金 {{refunded}} · 未払いなし",
-      "refundedDue": "返金 {{refunded}} · 未払い {{due}}",
+      "refundedDue": "未払い {{due}} · 返金 {{refunded}}",
       "refundedNothingDue": "返金 {{refunded}} · 未払いなし"
     },
     "payments": {
