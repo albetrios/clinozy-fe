@@ -61,7 +61,11 @@ export function invoiceCreditNotes({
       )
       .map((payment) => payment.id),
   );
-  const oldestFirst = (seqs: number[]) => seqs.sort((left, right) => left - right);
+  const oldestFirst = (seqs: readonly number[]) => {
+    const sorted = [...seqs];
+    sorted.sort((left, right) => left - right);
+    return sorted;
+  };
   const refunds = creditNotes
     ? creditNotes
         .filter((note) => note.paymentId !== null && !reversed.has(note.paymentId))

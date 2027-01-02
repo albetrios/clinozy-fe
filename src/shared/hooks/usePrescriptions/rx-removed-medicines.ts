@@ -13,7 +13,7 @@ export function askRemovedRxMedicines({
   skip,
   findRemoved,
 }: {
-  lines: readonly { medicineId?: string | null | undefined }[];
+  lines: readonly { medicineId?: string | null }[];
   storeIds: ReadonlySet<string> | null;
   skip?: ReadonlySet<string>;
   findRemoved: (ids: readonly string[]) => Promise<ReadonlySet<string>>;

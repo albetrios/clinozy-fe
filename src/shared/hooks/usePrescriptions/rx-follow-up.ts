@@ -97,7 +97,7 @@ export function useLoadRxFollowUp(): RxFollowUpLoad {
     const visits =
       access.isResolved && access.canCode('appointment:read') && contactId !== ''
         ? await withinFollowUpWait(
-            queryClient.fetchQuery({
+            queryClient.query({
               queryKey: appointmentQueryKeys.person(organizationId, contactId),
               queryFn: () => fetchPersonAppointments(contactId),
               staleTime: 0,

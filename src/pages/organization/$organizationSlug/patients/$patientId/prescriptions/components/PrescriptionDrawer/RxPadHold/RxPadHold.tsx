@@ -1,9 +1,10 @@
-import { useRef } from 'react';
+import { type RefObject, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { occurrenceKeys } from '@/lib/occurrence-keys.ts';
 import {
   CONFIRM_BUTTON_CLASS,
+  type ConfirmLayout,
   ConfirmPanel,
 } from '@/shared/components/ConfirmDialog/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
@@ -36,6 +37,53 @@ export interface RxPadHoldProps {
   onWithout: () => void;
   /** ×, Esc, the backdrop: back to writing, nothing saved. */
   onDismiss: () => void;
+}
+
+/** The hold's two answers: "Save without them", then "Add and save" when any line fits. */
+function rxPadHoldFooter(
+  layout: ConfirmLayout,
+  {
+    withoutRef,
+    addRef,
+    withoutLabel,
+    addLabel,
+    onWithout,
+    onAdd,
+  }: {
+    withoutRef: RefObject<HTMLButtonElement | null>;
+    /** Null when no Pad line fits: only "Save without them" is offered. */
+    addRef: RefObject<HTMLButtonElement | null> | null;
+    withoutLabel: string;
+    addLabel: string;
+    onWithout: () => void;
+    onAdd: () => void;
+  },
+) {
+  return (
+    <>
+      <Button
+        ref={withoutRef}
+        type="button"
+        variant="outline"
+        onClick={onWithout}
+        data-testid={ID.without}
+        className={CONFIRM_BUTTON_CLASS[layout]}
+      >
+        {withoutLabel}
+      </Button>
+      {addRef ? (
+        <Button
+          ref={addRef}
+          type="button"
+          onClick={onAdd}
+          data-testid={ID.add}
+          className={CONFIRM_BUTTON_CLASS[layout]}
+        >
+          {addLabel}
+        </Button>
+      ) : null}
+    </>
+  );
 }
 
 /**
@@ -82,31 +130,16 @@ export function RxPadHold({
       // The answer that loses nothing
       initialFocusRef={adds ? addRef : withoutRef}
       testId={ID.dialog}
-      footer={(layout) => (
-        <>
-          <Button
-            ref={withoutRef}
-            type="button"
-            variant="outline"
-            onClick={onWithout}
-            data-testid={ID.without}
-            className={CONFIRM_BUTTON_CLASS[layout]}
-          >
-            {t(K.without)}
-          </Button>
-          {adds ? (
-            <Button
-              ref={addRef}
-              type="button"
-              onClick={onAdd}
-              data-testid={ID.add}
-              className={CONFIRM_BUTTON_CLASS[layout]}
-            >
-              {fitsAll ? t(K.add) : t(K.addSome, { count: fits })}
-            </Button>
-          ) : null}
-        </>
-      )}
+      footer={(layout) =>
+        rxPadHoldFooter(layout, {
+          withoutRef,
+          addRef: adds ? addRef : null,
+          withoutLabel: t(K.without),
+          addLabel: fitsAll ? t(K.add) : t(K.addSome, { count: fits }),
+          onWithout,
+          onAdd,
+        })
+      }
     >
       {unreadable.length > 0 ? (
         <div data-testid={ID.unreadable} className="flex flex-col gap-1.5">

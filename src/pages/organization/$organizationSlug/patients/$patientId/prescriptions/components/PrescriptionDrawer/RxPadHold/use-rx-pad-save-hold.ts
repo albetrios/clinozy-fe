@@ -63,15 +63,18 @@ export function useRxPadSaveHold({
   catalog: RxCatalog | undefined;
 }): RxPadSaveHold {
   const medicines = catalog?.medicines ?? NO_MEDICINES;
-  const [text, setTextState] = useState('');
+  const [shownText, setShownText] = useState('');
   // The text as last set, for a save that reads it after a wait (the allergy check's read).
   const textNow = useRef('');
   const setText = useCallback((next: string) => {
     textNow.current = next;
-    setTextState(next);
+    setShownText(next);
   }, []);
   const [readOnly, setReadOnly] = useState(false);
-  const padText = useMemo(() => ({ text, setText, readOnly }), [text, setText, readOnly]);
+  const padText = useMemo(
+    () => ({ text: shownText, setText, readOnly }),
+    [shownText, setText, readOnly],
+  );
   const [open, setOpen] = useState(false);
   // The save waiting on the answer; taken by the first answer, so a second one does nothing.
   const waiting = useRef<(() => void) | null>(null);
@@ -103,11 +106,11 @@ export function useRxPadSaveHold({
     go();
   };
 
-  const pad = open ? readRxPad(text, medicines) : null;
+  const pad = open ? readRxPad(shownText, medicines) : null;
   const readable = pad ? readableRxPadLines(pad).length : 0;
   return {
     padText,
-    hasPadText: text.trim() !== '',
+    hasPadText: shownText.trim() !== '',
     ask: (go) => {
       if (waiting.current) return true;
       if (!asks()) return false;

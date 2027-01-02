@@ -264,9 +264,10 @@ export function rxStoreIdsOf(
  * removed it (Repeat last Rx, a kit, Continue, Add from earlier, a draft, Copy prescription). Any
  * other line stays as it is. The same array when nothing changes.
  */
-export function withRemovedMedicinesOutside<
-  T extends { medicineId?: string | null | undefined },
->(lines: readonly T[], removedIds: ReadonlySet<string>): readonly T[] {
+export function withRemovedMedicinesOutside<T extends { medicineId?: string | null }>(
+  lines: readonly T[],
+  removedIds: ReadonlySet<string>,
+): readonly T[] {
   const isRemoved = (line: T) =>
     typeof line.medicineId === 'string' && removedIds.has(line.medicineId);
   if (!lines.some(isRemoved)) return lines;
@@ -500,7 +501,7 @@ export function rxFieldsOf(values: RxFormValues): PrescriptionFields {
     advice: textOrNull(values.advice),
     labReport: textOrNull(values.labReport),
     procedureToday: textOrNull(values.procedureToday),
-    followUpDate: values.followUpDate || null,
+    followUpDate: values.followUpDate === '' ? null : values.followUpDate,
   };
 }
 
