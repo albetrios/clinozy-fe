@@ -1743,9 +1743,11 @@
    Not while the patient file's chat shows: the chat is the panel at the page's
    end, under the trigger, so a table's footer never reaches that corner — and
    on a tablet the 52px it kept would leave "2 invoices · ₹19,060 due" some
-   50px of its footer. */
+   50px of its footer. Nor while an overlay shows: it hides the trigger. */
 @media (min-width: 48rem) {
-  :root:has([data-slot='feedback-trigger']):not(:has([data-patient-activity]))
+  :root:has([data-slot='feedback-trigger']):not(
+      :has([data-patient-activity], [data-slot$='-overlay'])
+    )
     [data-slot='card']
     > [role='table']
     + * {

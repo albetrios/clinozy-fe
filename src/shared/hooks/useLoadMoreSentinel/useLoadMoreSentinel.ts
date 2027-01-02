@@ -43,7 +43,9 @@ export function useLoadMoreSentinel(
   { hasNextPage, isFetchingNextPage, fetchNextPage }: LoadMorePaging,
   options: LoadMoreOptions = {},
 ): void {
-  const scopedToRoot = 'root' in options;
+  // Only a given root (`null` — not mounted yet — included) waits for its scroller: a root
+  // forwarded as `undefined` is left out, so the viewport watches.
+  const scopedToRoot = options.root !== undefined;
   const root = options.root ?? null;
   const loadMore = useEffectEvent(() => {
     if (hasNextPage && !isFetchingNextPage) fetchNextPage?.();

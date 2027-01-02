@@ -107,6 +107,21 @@ describe('useLoadMoreSentinel (D7)', () => {
     });
   });
 
+  it('treats a root forwarded as undefined as left out, and watches the viewport', () => {
+    render(
+      <ScrolledList
+        root={undefined}
+        hasNextPage
+        isFetchingNextPage={false}
+        fetchNextPage={vi.fn()}
+      />,
+    );
+    expect(observers[0]?.options).toEqual({
+      root: null,
+      rootMargin: LOAD_MORE_ROOT_MARGIN,
+    });
+  });
+
   it("watches inside the list's own scroller, so a sub-pixel gap at its end still loads", () => {
     const root = scroller({ scrollHeight: 900, clientHeight: 600 });
     const fetchNextPage = vi.fn();
