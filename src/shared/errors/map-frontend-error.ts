@@ -5,7 +5,12 @@ import { AUTH_KEYS, AUTH_NS } from '@/shared/auth/auth-shell.constants.ts';
 
 import { AppError } from './AppError.ts';
 import { FRONTEND_ERROR_CODES } from './frontend-error-codes.ts';
-import { apiErrorReason, type HttpError, isHttpError } from './HttpError.ts';
+import {
+  apiErrorDetails,
+  apiErrorReason,
+  type HttpError,
+  isHttpError,
+} from './HttpError.ts';
 
 function tErrors(key: string): string {
   return i18n.t(key, { ns: ERRORS_NS });
@@ -160,10 +165,86 @@ function resolveErrorMessage(message: string): string | undefined {
   );
 }
 
+/**
+ * The most people a lead's team holds besides its owner — clinozy-be's
+ * `LEAD_INVOLVED_MEMBERSHIPS_MAX`; an eleventh add is a `409 lead_involved_full`.
+ */
+const LEAD_TEAM_LIMIT = 10;
+
+/**
+ * A lead refusal said from its `error.details` in the page's language (bug 175): the open lead by
+ * its number, the holder by name — never the server's ids or machine times. `undefined` when the
+ * refusal carries no details (an older server): its own words are shown then.
+ */
+function resolveLeadRefusal(error: unknown): string | undefined {
+  const details = apiErrorDetails(error);
+  switch (apiErrorReason(error)) {
+    case 'lead_open_exists':
+      return typeof details.lead_number === 'number'
+        ? i18n.t(ERRORS_KEYS.api.reasons.leadOpenExists, {
+            ns: ERRORS_NS,
+            number: details.lead_number,
+          })
+        : undefined;
+    case 'lead_held':
+      return typeof details.owner_name === 'string'
+        ? i18n.t(ERRORS_KEYS.api.reasons.leadHeldBy, {
+            ns: ERRORS_NS,
+            owner: details.owner_name,
+          })
+        : undefined;
+    case 'lead_involved_full':
+      return i18n.t(ERRORS_KEYS.api.reasons.leadTeamFull, {
+        ns: ERRORS_NS,
+        max: LEAD_TEAM_LIMIT,
+      });
+    default:
+      return undefined;
+  }
+}
+
+/** The clock a claim's refusal names the end of a hold with — the clinic's (`useAppClock`). */
+export interface LeadRefusalClock {
+  /** The calendar date of an instant where the times are read. */
+  dayOf: (instant: string) => string;
+  /** "9 Oct" — a calendar date. */
+  date: (date: string) => string;
+  /** "4:00 pm" — an instant's clock time. */
+  time: (instant: string) => string;
+}
+
+/**
+ * A refused claim — the Leads row's, or "Claim it" on a lead's task (bugs 168, 175) — in plain
+ * words: who holds the lead and until when, in the clinic's clock (`409 lead_held`), or that the
+ * lead is closed (`409 lead_closed`). `undefined` for any other refusal, and for a `lead_held`
+ * without its details (an older server), which keep their own words.
+ */
+export function leadClaimRefusal(
+  error: unknown,
+  clock: LeadRefusalClock,
+): string | undefined {
+  const reason = apiErrorReason(error);
+  if (reason === 'lead_closed') return tErrors(ERRORS_KEYS.api.reasons.leadClosed);
+  if (reason !== 'lead_held') return undefined;
+  const { owner_name: owner, held_until: heldUntil } = apiErrorDetails(error);
+  if (typeof owner !== 'string') return undefined;
+  if (typeof heldUntil !== 'string' || Number.isNaN(Date.parse(heldUntil))) {
+    return resolveLeadRefusal(error);
+  }
+  return i18n.t(ERRORS_KEYS.api.reasons.leadHeld, {
+    ns: ERRORS_NS,
+    owner,
+    date: clock.date(clock.dayOf(heldUntil)),
+    time: clock.time(heldUntil),
+  });
+}
+
 function resolveHttpReason(error: unknown): string | undefined {
   if (!isHttpError(error)) return undefined;
   const body = error.data as { error?: { detail?: string } } | null | undefined;
   const reason = apiErrorReason(error);
+  const lead = resolveLeadRefusal(error);
+  if (lead) return lead;
   if (reason) {
     const errorsKey = ownKey(REASON_TO_ERRORS_KEY, reason);
     if (errorsKey) return tErrors(errorsKey);

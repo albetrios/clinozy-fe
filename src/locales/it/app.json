@@ -644,6 +644,7 @@
     "open": "aprire",
     "hint": "Digita 3+ lettere o 4+ cifre per cercare persone",
     "empty": "Nessun risultato. Prova un nome, un telefono o un numero C.",
+    "more": "Altri risultati: continua a digitare",
     "personSub": "{{id}} · •••• {{lastDigits}}",
     "setupSub": "{{done}} di {{total}}",
     "prescribe": {

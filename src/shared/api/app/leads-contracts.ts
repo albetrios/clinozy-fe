@@ -198,14 +198,20 @@ export interface LeadFields {
   notes: string | null;
 }
 
-/** The fields as the API names them. */
-export function leadBodyOf(fields: Partial<LeadFields>): ApiLeadChange {
+/**
+ * What a change to a lead may carry — never the team: a whole `involved_membership_ids` list from
+ * an earlier read drops whoever joined since (bug 123). A person joins or leaves on their own
+ * (`addLeadInvolved` / `removeLeadInvolved`); only a create sends the team it starts with.
+ */
+export type LeadChange = Partial<Omit<LeadFields, 'involvedIds'>>;
+
+/** The fields as the API names them — the team never among them ({@link LeadChange}). */
+export function leadBodyOf(fields: LeadChange): ApiLeadChange {
   const body: ApiLeadChange = {};
   if (fields.status !== undefined) body.status = fields.status;
   if (fields.source !== undefined) body.source = fields.source;
   if (fields.interests !== undefined) body.interests = fields.interests;
   if (fields.ownerId !== undefined) body.owner_membership_id = fields.ownerId;
-  if (fields.involvedIds !== undefined) body.involved_membership_ids = fields.involvedIds;
   if (fields.followUpAt !== undefined) body.follow_up_at = fields.followUpAt;
   if (fields.branchId !== undefined) body.branch_id = fields.branchId;
   if (fields.notes !== undefined) body.notes = fields.notes;

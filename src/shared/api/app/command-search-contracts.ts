@@ -21,7 +21,16 @@ export interface CommandSearchPerson {
   openLeadId: string | null;
 }
 
+/**
+ * Which people one search asks for — those the access in force can open (bug 170): `everyone`
+ * (Patients and Leads), `patients` (the Write prescription finder, a member or View-as role
+ * without Leads) or `leads` (a member or View-as role with Leads but not Patients).
+ */
+export type CommandSearchPeople = 'everyone' | 'patients' | 'leads';
+
 /** One search's reply: the people, best match first. */
 export interface CommandSearchResult {
   people: CommandSearchPerson[];
+  /** More people match than one answer holds — the menu says "keep typing" (bug 170). */
+  hasMore: boolean;
 }

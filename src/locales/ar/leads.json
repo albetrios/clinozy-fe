@@ -8,10 +8,11 @@
     "saved": "تم حفظ العميل المحتمل",
     "statusChanged": "{{name}} ← {{status}}",
     "movedAt": "{{name}} → {{status}} · {{when}}",
-    "claimed": "أصبحت مسؤولاً عن {{name}} · يبقى {{owner}} مشاركاً",
-    "claimedUnowned": "أصبحت مسؤولاً عن {{name}}",
+    "claimed": "المسؤولية عن {{name}} لديك الآن · يبقى {{owner}} ضمن الفريق",
+    "claimedUnowned": "المسؤولية عن {{name}} لديك الآن",
     "released": "أُتيح للفريق · يمكن لأي شخص استلامه",
-    "assigned": "{{name}} هو المسؤول الآن"
+    "assigned": "المسؤولية الآن لدى {{name}}",
+    "openLead": "فتح {{id}}"
   },
   "list": {
     "records": "العملاء المحتملين",

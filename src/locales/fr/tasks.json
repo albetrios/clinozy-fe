@@ -468,8 +468,8 @@
   },
   "newTask": {
     "title": "Nouvelle tâche",
-    "sub": "Pour {{person}} · visible dans Tâches et sur la chronologie de cette personne",
-    "subNoPerson": "Visible dans Tâches — et sur la chronologie de la personne quand elle concerne quelqu’un",
+    "sub": "Pour {{person}} · visible dans Tâches, et sur la chronologie de cette personne une fois faite",
+    "subNoPerson": "Visible dans Tâches — et sur la chronologie de la personne une fois faite, quand elle concerne quelqu’un",
     "steps": {
       "what": "Ce qu’il faut faire",
       "when": "Quand et qui",

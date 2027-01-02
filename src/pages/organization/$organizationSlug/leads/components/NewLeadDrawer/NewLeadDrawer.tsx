@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
-import { fetchContact } from '@/shared/api/app/contacts-api.ts';
 import type { ContactSummary } from '@/shared/api/app/contacts-contracts.ts';
 import type { DirectoryMember } from '@/shared/api/app/directory-api.ts';
 import type { LeadRecord } from '@/shared/api/app/leads-contracts.ts';
@@ -11,7 +10,7 @@ import type { DrawerStep } from '@/shared/components/DrawerSteps/index.ts';
 import type { ContactCardData } from '@/shared/components/PersonCard/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
-import { apiErrorReason, mapApiError } from '@/shared/errors/errorHandler.ts';
+import { mapApiError } from '@/shared/errors/errorHandler.ts';
 import {
   ContactEditor,
   type ContactEditorValue,
@@ -20,7 +19,7 @@ import {
   extraReachCount,
   primaryPhoneOf,
 } from '@/shared/forms/ContactEditor/index.ts';
-import { useCreateLead } from '@/shared/hooks/useLeads/index.ts';
+import { openLeadRefusalNotice, useCreateLead } from '@/shared/hooks/useLeads/index.ts';
 import { useSaveAttempt } from '@/shared/hooks/useSaveAttempt/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
@@ -99,18 +98,6 @@ function contactCardOf(form: NewLeadForm): ContactCardData {
   };
 }
 
-/**
- * The open lead a picked person has now — the 409 names it only in its words, and a lead opened
- * since the search is not on the hit; `null` when the read fails.
- */
-async function openLeadOf(contactId: string): Promise<string | null> {
-  try {
-    return (await fetchContact(contactId)).openLeadId;
-  } catch {
-    return null;
-  }
-}
-
 /** The form's write: "Saving…", then the new lead or the failure's toast. */
 function useCreate(
   form: NewLeadForm,
@@ -135,20 +122,16 @@ function useCreate(
     } catch (error) {
       if (attempt.fail(error, { retry: () => void latestSave.current() })) return;
       setRefused(true);
-      // The server's words name the clash: the person's open lead (`lead_open_exists`, L6) or
+      // The clash in words: the person's open lead by its number (`lead_open_exists`, L6) or
       // the contact a new number belongs to (`contact_phone_exists`, CT3).
-      const message = mapApiError(error);
-      const openLeadId =
-        apiErrorReason(error) === 'lead_open_exists' && form.picked
-          ? await openLeadOf(form.picked.id)
-          : null;
-      if (openLeadId) {
-        notify.error(message, {
-          action: { label: t(K.toasts.open), onClick: () => onOpenLead(openLeadId) },
-        });
+      // The open lead's way on is the Leads room's one ("Open #48"), from the refusal's own
+      // `details.lead_id` only (bug 175).
+      const notice = openLeadRefusalNotice(error, onOpenLead);
+      if (notice?.action) {
+        notify.error(notice.message ?? mapApiError(error), { action: notice.action });
         return;
       }
-      notify.error(message);
+      notify.error(mapApiError(error));
     }
   };
   // The toast's Retry saves the form as it is now.

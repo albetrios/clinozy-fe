@@ -11,7 +11,8 @@
     "claimed": "अब {{name}} आपकी है · {{owner}} जुड़े रहेंगे",
     "claimedUnowned": "अब {{name}} आपकी है",
     "released": "टीम के लिए खोली गई · कोई भी ले सकता है",
-    "assigned": "{{name}} अब ज़िम्मेदार हैं"
+    "assigned": "{{name}} अब ज़िम्मेदार हैं",
+    "openLead": "{{id}} खोलें"
   },
   "list": {
     "records": "लीड्स",

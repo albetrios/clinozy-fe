@@ -634,6 +634,7 @@
     "open": "打开",
     "hint": "输入 3 个以上字母或 4 位以上数字以搜索人员",
     "empty": "没有匹配项。请尝试姓名、电话或 C 编号。",
+    "more": "还有更多匹配 — 请继续输入",
     "personSub": "{{id}} · •••• {{lastDigits}}",
     "setupSub": "{{done}}/{{total}}",
     "prescribe": {

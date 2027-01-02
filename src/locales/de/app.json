@@ -639,6 +639,7 @@
     "open": "öffnen",
     "hint": "Geben Sie 3+ Buchstaben oder 4+ Ziffern ein, um Personen zu suchen",
     "empty": "Keine Treffer. Versuchen Sie einen Namen, eine Telefonnummer oder eine C-Nummer.",
+    "more": "Weitere Treffer – tippen Sie weiter",
     "personSub": "{{id}} · •••• {{lastDigits}}",
     "setupSub": "{{done}} von {{total}}",
     "prescribe": {

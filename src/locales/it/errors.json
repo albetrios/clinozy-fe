@@ -88,7 +88,13 @@
       "billingCycleFixed": "Un piano pagato mantiene il suo ciclo di fatturazione. Scegli un piano con il ciclo attuale.",
       "accountNotActive": "Questo account non è attivo. Rivolgiti al proprietario o a un amministratore della clinica.",
       "loginMethodTurnedOff": "Questo metodo di accesso è disattivato per il tuo account. Usane un altro.",
-      "safetyCheckNotPassed": "Il controllo di sicurezza non è riuscito. Premi di nuovo il pulsante."
+      "safetyCheckNotPassed": "Il controllo di sicurezza non è riuscito. Premi di nuovo il pulsante.",
+      "leadHeld": "{{owner}} tiene questo lead fino al {{date}}, {{time}}. Riprova dopo.",
+      "leadHeldBy": "{{owner}} tiene questo lead. Riprova quando la sua prenotazione finisce.",
+      "leadClosed": "Questo lead è chiuso, quindi non può essere preso. Ora mostra a che punto è.",
+      "leadOpenExists": "Questa persona ha già un lead aperto, #{{number}}. Continua in quello.",
+      "leadOpenExists_brief": "Questa persona ha già un lead aperto, #{{number}}.",
+      "leadTeamFull": "Su questo lead lavorano già {{max}} persone. Togline prima una."
     }
   },
   "frontend": {

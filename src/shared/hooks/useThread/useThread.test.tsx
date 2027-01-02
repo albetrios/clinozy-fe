@@ -311,6 +311,15 @@ describe('resending a stored failed message', () => {
       expect(result.current.thread.data?.messages[0]?.deliveryStatus).toBe('queued'),
     );
   });
+
+  it('reads the person’s lead again — the resend can put its sender on the lead’s team (L-e)', async () => {
+    stream = [streamEntry('act_failed', { direction: 'sent', deliveryStatus: 'failed' })];
+    const LEAD = ['app', 'leads', 'org_test', 'detail', 'lead_anaya0000000000000000'];
+    client.setQueryData(LEAD, { id: 'lead_anaya0000000000000000' });
+    const { result } = renderHook(() => useResendMessage(CONTACT), { wrapper });
+    await act(() => result.current.mutateAsync('act_failed'));
+    expect(client.getQueryState(LEAD)?.isInvalidated).toBe(true);
+  });
 });
 
 describe('the edges of a send', () => {

@@ -26,6 +26,7 @@ import type {
   AppointmentStatusRoute,
 } from '@/shared/api/app/appointments-contracts.ts';
 import { APPOINTMENTS_REFETCH_MS } from '@/shared/api/app/appointments-contracts.ts';
+import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
 import type * as OfferingsApiModule from '@/shared/api/app/offerings-api.ts';
 import { fetchAllOfferings } from '@/shared/api/app/offerings-api.ts';
 import { HttpError } from '@/shared/errors/HttpError.ts';
@@ -607,6 +608,18 @@ describe('useBookAppointment — a new booking', () => {
     });
     expect(notify.error).toHaveBeenCalledTimes(1);
     expect(notify.success).not.toHaveBeenCalled();
+  });
+});
+
+describe('⌘K’s search after a booking (bug 172)', () => {
+  it('a person booked from New appointment is found at the next search', async () => {
+    const search = commandSearchQueryKeys.search('org_test', 'meera');
+    client.setQueryData(search, { organizationId: 'org_test', query: 'meera' });
+    const { result } = renderHook(() => useBookAppointment(), { wrapper });
+
+    await act(() => result.current.mutateAsync({ kind: 'new', input: NEW_BOOKING }));
+
+    expect(client.getQueryState(search)?.isInvalidated).toBe(true);
   });
 });
 

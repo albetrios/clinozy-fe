@@ -118,6 +118,16 @@ export const ERRORS_KEYS = {
       accountNotActive: 'api.reasons.accountNotActive',
       loginMethodTurnedOff: 'api.reasons.loginMethodTurnedOff',
       safetyCheckNotPassed: 'api.reasons.safetyCheckNotPassed',
+      /** "Riya Shah holds this lead until 4 Jan, 9:51 pm" — a refused claim (`lead_held`, bug 175). */
+      leadHeld: 'api.reasons.leadHeld',
+      /** "Riya Shah holds this lead" — `lead_held` where no clock words the end of the hold. */
+      leadHeldBy: 'api.reasons.leadHeldBy',
+      /** A claim of a closed lead (`lead_closed`, bug 168). */
+      leadClosed: 'api.reasons.leadClosed',
+      /** "This person already has an open lead, #48" (`lead_open_exists`, bug 175). */
+      leadOpenExists: 'api.reasons.leadOpenExists',
+      /** An eleventh person on a lead's team (`lead_involved_full`, bug 123). */
+      leadTeamFull: 'api.reasons.leadTeamFull',
     },
   },
   frontend: {

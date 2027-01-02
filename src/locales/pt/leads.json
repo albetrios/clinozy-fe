@@ -11,7 +11,8 @@
     "claimed": "Agora {{name}} é seu · {{owner}} continua envolvido",
     "claimedUnowned": "Agora {{name}} é seu",
     "released": "Liberado para a equipe · qualquer pessoa pode assumir",
-    "assigned": "{{name}} agora é responsável"
+    "assigned": "{{name}} agora é responsável",
+    "openLead": "Abrir {{id}}"
   },
   "list": {
     "records": "leads",

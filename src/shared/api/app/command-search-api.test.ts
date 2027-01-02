@@ -75,8 +75,9 @@ describe('searchAppCommands', () => {
     } as never);
     const result = await searchAppCommands(' dha ');
     expect(api.get).toHaveBeenCalledWith('/app/contacts', {
-      query: { q: 'dha', limit: COMMAND_SEARCH_LIMIT },
+      query: { q: 'dha', limit: COMMAND_SEARCH_LIMIT, is_openable: 'true' },
     });
+    expect(result.hasMore).toBe(false);
     expect(result.people).toEqual([
       {
         id: 'con_dharti0000000000000000',
@@ -99,8 +100,42 @@ describe('searchAppCommands', () => {
     ]);
   });
 
+  it('asks only for the people the member can open, and only patients when told (bug 170)', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: [contactRow()] } as never);
+    await searchAppCommands('priya', { people: 'patients' });
+    expect(api.get).toHaveBeenCalledWith('/app/contacts', {
+      query: {
+        q: 'priya',
+        limit: COMMAND_SEARCH_LIMIT,
+        is_openable: 'true',
+        is_patient: 'true',
+      },
+    });
+  });
+
+  it('asks only for people with an open lead when the access in force views Leads alone (View-as, bug 170)', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: [contactRow()] } as never);
+    await searchAppCommands('priya', { people: 'leads' });
+    expect(api.get).toHaveBeenCalledWith('/app/contacts', {
+      query: {
+        q: 'priya',
+        limit: COMMAND_SEARCH_LIMIT,
+        is_openable: 'true',
+        has_open_lead: 'true',
+      },
+    });
+  });
+
+  it('says when more people match than one answer holds (bug 170)', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: [contactRow()],
+      meta: { pagination: { per_page: 8, next: 'cursor-2', has_more: true } },
+    } as never);
+    expect((await searchAppCommands('priya')).hasMore).toBe(true);
+  });
+
   it('asks nothing for a query the contacts search would refuse', async () => {
-    expect(await searchAppCommands('dh')).toEqual({ people: [] });
+    expect(await searchAppCommands('dh')).toEqual({ people: [], hasMore: false });
     expect(api.get).not.toHaveBeenCalled();
   });
 });

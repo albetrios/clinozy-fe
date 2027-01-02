@@ -334,6 +334,15 @@ describe('searchAnswerOf', () => {
       'answered',
     ],
     [
+      'the rows are kept from before this list asked, and asking again failed',
+      {
+        live: true,
+        caughtUp: true,
+        query: { ...query, isError: true, isKeptFromBefore: true },
+      },
+      'failed',
+    ],
+    [
       'it failed',
       { live: true, caughtUp: true, query: { ...query, hasData: false, isError: true } },
       'failed',

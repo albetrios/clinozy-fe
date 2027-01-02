@@ -24,10 +24,22 @@ export function searchAnswerOf({
   live: boolean;
   /** The debounce is done: the query asks for the words as typed. */
   caughtUp: boolean;
-  query: { hasData: boolean; isPlaceholderData: boolean; isError: boolean };
+  query: {
+    hasData: boolean;
+    isPlaceholderData: boolean;
+    isError: boolean;
+    /**
+     * The rows are a cached answer from before this list last asked for the words (an earlier
+     * opening, or an earlier ask of the same words): asking again failed, so they are no answer
+     * — a person since deleted would be picked. An answer to the current ask keeps standing when
+     * a later background read of it fails.
+     */
+    isKeptFromBefore?: boolean;
+  };
 }): SearchAnswer {
   if (!live) return 'idle';
   if (!caughtUp || query.isPlaceholderData) return 'waiting';
+  if (query.isError && query.isKeptFromBefore) return 'failed';
   if (query.hasData) return 'answered';
   return query.isError ? 'failed' : 'waiting';
 }

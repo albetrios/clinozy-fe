@@ -22,6 +22,10 @@ export const LEAD_TOASTS_KEYS = {
   /** A claim of a lead nobody held. */
   claimedUnowned: 'toasts.claimedUnowned',
   released: 'toasts.released',
+  /** "Open #48" — a refused Reopen's way to the person's open lead (bug 175). */
+  openLead: 'toasts.openLead',
+  /** "Open" — the same button when the refusal carries no number. */
+  open: 'newLead.toasts.open',
   /** "<name> is now assigned" — the new owner has a notification of their own. */
   assigned: 'toasts.assigned',
 } as const;

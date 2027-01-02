@@ -644,6 +644,7 @@
     "open": "abrir",
     "hint": "Escribe 3+ letras o 4+ dígitos para buscar personas",
     "empty": "Sin resultados. Prueba con un nombre, un teléfono o un número C.",
+    "more": "Hay más coincidencias: sigue escribiendo",
     "personSub": "{{id}} · •••• {{lastDigits}}",
     "setupSub": "{{done}} de {{total}}",
     "prescribe": {

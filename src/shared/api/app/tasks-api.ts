@@ -353,58 +353,63 @@ const APPOINTMENT_MOVES = {
 async function moveTaskAppointment(
   action: TaskAppointmentAction,
   { task, idempotencyKey }: StepContext,
-): Promise<void> {
+): Promise<boolean> {
   const appointmentId = appointmentIdOf(task);
-  if (!appointmentId) return;
+  if (!appointmentId) return false;
   if (action === 'cancel') {
     await cancelAppointment({
       appointmentId,
       cancel: { reason: 'patient_asked', note: null },
       idempotencyKey,
     });
-    return;
+    return true;
   }
   await moveAppointment({
     appointmentId,
     route: APPOINTMENT_MOVES[action],
     idempotencyKey,
   });
+  return true;
 }
 
-/** The person's newest undelivered message, queued again. */
+/** The person's newest undelivered message, queued again; false when there is none to queue. */
 async function resendFailedMessage(
   failedActivityId: string | null,
   { task, idempotencyKey }: StepContext,
-): Promise<void> {
+): Promise<boolean> {
   const contactId = task.contact?.id;
-  if (!contactId) return;
+  if (!contactId) return false;
   const activityId =
     failedActivityId ??
     (await readActivity(contactId, { delivery_status: 'failed' }))?.activityId;
-  if (!activityId) return;
+  if (!activityId) return false;
   await resendContactActivity({ contactId, activityId, idempotencyKey });
+  return true;
 }
 
-/** One record write of an outcome; a write with nothing to point at is skipped. */
+/**
+ * One record write of an outcome; a write with nothing to point at is skipped. Answers whether it
+ * wrote a record — the write that may run the rules and close the task before its resolve.
+ */
 async function runStep(
   step: TaskOutcomeStep,
   at: StepContext,
   failedActivityId: string | null,
-): Promise<void> {
+): Promise<boolean> {
   const leadId = leadIdOf(at.task);
   const contactId = at.task.contact?.id;
   const patientId = at.task.person?.patientId;
   switch (step.type) {
     case 'leadStatus':
-      if (!leadId) return;
+      if (!leadId) return false;
       await updateLead({
         leadId,
         fields: { status: step.status },
         idempotencyKey: at.idempotencyKey,
       });
-      return;
+      return true;
     case 'leadNoAnswer':
-      if (!leadId) return;
+      if (!leadId) return false;
       await updateLead({
         leadId,
         fields: {
@@ -416,34 +421,37 @@ async function runStep(
         },
         idempotencyKey: at.idempotencyKey,
       });
-      return;
+      return true;
     case 'logCall':
-      if (!contactId) return;
+      if (!contactId) return false;
       await sendContactActivity({
         contactId,
         channel: 'call',
         body: at.words,
         idempotencyKey: at.idempotencyKey,
       });
-      return;
+      return true;
     case 'resendFailedMessage':
-      await resendFailedMessage(failedActivityId, at);
-      return;
+      return resendFailedMessage(failedActivityId, at);
     case 'appointment':
-      await moveTaskAppointment(step.action, at);
-      return;
+      return moveTaskAppointment(step.action, at);
     case 'patientFollowUp':
-      if (!patientId) return;
+      if (!patientId) return false;
       await api.patch('/app/patients/{patient_id}', {
         params: { patient_id: patientId },
         body: { follow_up_at: appInstant(addCivilDays(at.today, step.days), '11:00') },
         idempotencyKey: at.idempotencyKey,
       });
-      return;
+      return true;
   }
 }
 
-/** The task's resolve — a close the server's rules made first counts as done. */
+/**
+ * The task's resolve. `recordSaved` tells the server the answer's record was just written, so a
+ * close its rules made because of that record takes the answer, its note and who gave it (bug 137).
+ * A close it cannot take — a person's, or Clinozy's own step — is a 409 after a record write, and
+ * the task is read as it is.
+ */
 async function resolveTask(
   input: TaskOutcomeInput,
   outcome: TaskOutcomeCode,
@@ -466,7 +474,7 @@ async function resolveTask(
     });
     return toTaskRecord(taskWire.parse(response.data));
   } catch (error) {
-    // The record write ran the rules, and they closed the task before this resolve (T7).
+    // After a record write, somebody (or Clinozy's own step) closed the task first (T7).
     if (!(wroteRecords && apiErrorReason(error) === 'transition_not_allowed'))
       throw error;
     return fetchTaskRecord(input.task.id);
@@ -485,6 +493,8 @@ async function fetchTaskRecord(taskId: string): Promise<TaskRecord> {
  * Record one of a task's outcomes (research-tasks §2.1): its record writes in order — each with
  * its own key from the action's — then the task's own write: a resolve with its code, the words
  * and the note, or a snooze for its span. A record write that fails stops it; the task stays.
+ * A resolve after a record write says `record_saved`: that write may have run the rules, which
+ * close the task first, and the server then keeps this answer in their close (bug 137).
  * Answers the task after, or null for an outcome that writes nothing ("Fix the number").
  */
 export async function recordTaskOutcome({
@@ -500,19 +510,21 @@ export async function recordTaskOutcome({
     words: input.words,
     today: appToday(now),
   };
+  let wroteRecords = false;
   for (const step of plan.steps) {
-    await runStep(
+    const wrote = await runStep(
       step,
       { ...at, idempotencyKey: `${idempotencyKey}:${step.type}` },
       input.failedActivityId,
     );
+    wroteRecords ||= wrote;
   }
   const { write } = plan;
   if (write.type === 'resolve') {
     return resolveTask(input, write.outcome, {
-      wroteRecords: plan.steps.length > 0,
-      // Reached with the visit already booked: that booking is the answer's record.
-      recordSaved: plan.saysBooked,
+      wroteRecords,
+      // The answer's record is saved: a record step just wrote it, or the visit was already booked.
+      recordSaved: plan.saysBooked || wroteRecords,
       idempotencyKey: `${idempotencyKey}:resolve`,
     });
   }

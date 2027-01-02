@@ -1,8 +1,14 @@
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
+
+import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import i18n from '@/lib/i18n/i18n.ts';
+import { organizationLead } from '@/lib/routes/leads-builders.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { DeleteReason, LeadStatus } from '@/shared/api/app/app-schema.ts';
 import { contactQueryKeys } from '@/shared/api/app/contacts-api.ts';
 import {
+  addLeadInvolved,
   claimLead,
   countOpenLeadTasks,
   countUnrepliedLeads,
@@ -13,10 +19,12 @@ import {
   leadQueryKeys,
   listLeads,
   releaseLead,
+  removeLeadInvolved,
   restoreLead,
   updateLead,
 } from '@/shared/api/app/leads-api.ts';
 import type {
+  LeadChange,
   LeadFields,
   LeadListParams,
   LeadRecord,
@@ -24,9 +32,14 @@ import type {
 import { messageQueryKeys } from '@/shared/api/app/messages-api.ts';
 import { taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
+import { apiErrorDetails, apiErrorReason } from '@/shared/errors/HttpError.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { leadClaimRefusal } from '@/shared/errors/map-frontend-error.ts';
 import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
-import { useAppMutation } from '@/shared/hooks/useAppMutation/index.ts';
+import {
+  type RefusalNotice,
+  useAppMutation,
+} from '@/shared/hooks/useAppMutation/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import type { CrudMutationOptions } from '@/shared/hooks/useCreate/index.ts';
 import {
@@ -35,7 +48,10 @@ import {
 } from '@/shared/hooks/useCursorList/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import { notify } from '@/shared/notify/index.ts';
-import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
+import {
+  useOrganizationId,
+  useOrganizationStore,
+} from '@/shared/store/useOrganizationStore/index.ts';
 
 import { LEAD_TOASTS_KEYS, LEAD_TOASTS_NS } from './leads-toasts.constants.ts';
 
@@ -46,6 +62,14 @@ function leadToast(key: string, values: Record<string, string> = {}): string {
 
 /** What a lead write changes: the leads, their tasks (a follow-up), the person's activity. */
 const LEAD_WRITE_KEYS = [leadQueryKeys.all, taskQueryKeys.all, messageQueryKeys.all];
+
+/**
+ * What a write that can open or close a lead (its status, its branch) changes besides: the
+ * people — the searches that name a person's open lead and whom the member can open, ⌘K's among
+ * them (bug 172). An assignment or an involved change leaves who can be opened as it was, so it
+ * does not ask every contact search again.
+ */
+const LEAD_STATUS_WRITE_KEYS = [...LEAD_WRITE_KEYS, contactQueryKeys.all];
 
 // ── Reads ──
 
@@ -143,7 +167,8 @@ export function useCreateLead(
 ) {
   return useAppMutation<LeadRecord, LeadCreateVars>({
     mutationFn: (vars, action) => createLead({ ...vars, ...action }),
-    invalidateKeys: [leadQueryKeys.all, contactQueryKeys.all],
+    // A new lead can bring its follow-up task and a line in the person's activity.
+    invalidateKeys: LEAD_STATUS_WRITE_KEYS,
     successMessage: (lead) =>
       leadToast(LEAD_TOASTS_KEYS.created, { id: displayId.lead(lead.leadNumber) }),
     ...options,
@@ -153,7 +178,8 @@ export function useCreateLead(
 /** What a lead save sends. */
 export interface LeadUpdateVars {
   lead: LeadRecord;
-  fields: Partial<LeadFields>;
+  /** The changed fields — never the team (a person joins or leaves with {@link useSetLeadInvolved}). */
+  fields: LeadChange;
 }
 
 /**
@@ -172,7 +198,7 @@ export function useUpdateLead(
         expectedUpdatedAt: lead.updatedAt,
         ...action,
       }),
-    invalidateKeys: LEAD_WRITE_KEYS,
+    invalidateKeys: LEAD_STATUS_WRITE_KEYS,
     successMessage: (saved, { lead }) => {
       if (saved.status === lead.status) return leadToast(LEAD_TOASTS_KEYS.saved);
       const status = i18n.t(APP_KEYS.leads.statuses[saved.status], { ns: APP_NS });
@@ -193,26 +219,49 @@ export interface LeadMoveVars {
 }
 
 /**
- * A move from the lead drawer's Progress (D25) — saved at once, not through the drawer's Save, and
- * refused when someone saved the lead meanwhile (`409 record_changed`): "<name> → <status>", with
- * the follow-up time when the move carries one, and Undo — which puts the status and the
- * follow-up time back as they were.
+ * The status an Undo sends back. Booked (`appointment_scheduled`) is the server's to set — from the
+ * person's live booking — and a PATCH to it is always refused (`409 lead_status_by_booking`): the
+ * Undo of a close on a Booked lead reopens it as Follow-up, which the server turns back into
+ * Booked while the visit stands, and leaves Follow-up when it was cancelled meanwhile (bug 167).
+ */
+function undoStatusOf(status: LeadStatus): LeadStatus {
+  return status === 'appointment_scheduled' ? 'follow_up' : status;
+}
+
+/**
+ * A move from the lead drawer's Progress (D25) — saved at once, not through the drawer's Save:
+ * "<name> → <status>", with the follow-up time when the move carries one, and Undo — which puts
+ * the status and the follow-up time back as they were, against the move's own answer (someone who
+ * saved since gets `record_changed`). A Booked lead comes back through Follow-up: the server sets
+ * Booked again from its live booking, as nobody may set it by hand. Undo runs once per toast.
+ *
+ * The stamp it sends ({@link moveStampOf}) is the `updated_at` of the lead the member pressed on —
+ * or of a fresh read of it, when the lead's read is on its way or marked old at the press (a note
+ * the member just wrote) and that read shows the status and the follow-up time as the member saw
+ * them. Any other change made meanwhile — a colleague's status or follow-up time — keeps the old
+ * stamp, so the server refuses the move (`409 record_changed`, "Reload").
  */
 export function useMoveLead() {
   const clock = useAppClock();
+  const queryClient = useQueryClient();
+  const organizationId = useOrganizationId();
+  const openLeadNotice = useOpenLeadNotice();
   const mutation = useAppMutation<LeadRecord, LeadMoveVars>({
-    mutationFn: ({ lead, status, followUpAt }, action) =>
+    refusalNotice: openLeadNotice,
+    mutationFn: async ({ lead, status, followUpAt }, action) =>
       updateLead({
         leadId: lead.id,
         fields: { status, ...(followUpAt === undefined ? {} : { followUpAt }) },
-        expectedUpdatedAt: lead.updatedAt,
+        expectedUpdatedAt: await moveStampOf(queryClient, organizationId, lead),
         ...action,
       }),
-    invalidateKeys: LEAD_WRITE_KEYS,
+    invalidateKeys: LEAD_STATUS_WRITE_KEYS,
     onSuccess: (saved, vars) => {
       const status = i18n.t(APP_KEYS.leads.statuses[saved.status], { ns: APP_NS });
+      // A lead the server books again (an Undo into Follow-up while the visit stands) reads
+      // "<name> → Booked": the follow-up time it carries is not the news.
       const message =
-        vars.followUpAt && saved.followUpAt
+        vars.followUpAt && saved.followUpAt && saved.status !== 'appointment_scheduled'
           ? leadToast(LEAD_TOASTS_KEYS.movedAt, {
               name: saved.name,
               status,
@@ -223,18 +272,109 @@ export function useMoveLead() {
         notify.success(message);
         return;
       }
+      // One move back per toast: a second click of Undo (a double click, a late one) sends nothing.
+      let undone = false;
       notify.undo(message, {
-        onUndo: () =>
+        onUndo: () => {
+          if (undone) return;
+          undone = true;
           mutation.mutate({
             lead: saved,
-            status: vars.lead.status,
+            status: undoStatusOf(vars.lead.status),
             followUpAt: vars.lead.followUpAt,
             undo: true,
-          }),
+          });
+        },
       });
     },
   });
   return mutation;
+}
+
+/**
+ * The way on from a `409 lead_open_exists` (bug 175) — a Reopen, a new lead for a person who
+ * already has one: the button opens the person's open lead, "Open #48" ("Open" when the refusal
+ * carries no number), and the words name it without asking to open it — the button does. It
+ * needs `details.lead_id`, which the server sends only for a lead the member may open; without
+ * it, `undefined`: the standard words, which say what to do without a button. Any other refusal
+ * is `undefined` too.
+ */
+export function openLeadRefusalNotice(
+  error: unknown,
+  open: (leadId: string) => void,
+): RefusalNotice | undefined {
+  if (apiErrorReason(error) !== 'lead_open_exists') return undefined;
+  const { lead_id: leadId, lead_number: leadNumber } = apiErrorDetails(error);
+  if (typeof leadId !== 'string') return undefined;
+  const numbered = typeof leadNumber === 'number';
+  return {
+    ...(numbered && {
+      message: i18n.t(ERRORS_KEYS.api.reasons.leadOpenExists, {
+        ns: ERRORS_NS,
+        context: 'brief',
+        number: leadNumber,
+      }),
+    }),
+    action: {
+      label: numbered
+        ? leadToast(LEAD_TOASTS_KEYS.openLead, { id: displayId.lead(leadNumber) })
+        : leadToast(LEAD_TOASTS_KEYS.open),
+      onClick: () => open(leadId),
+    },
+  };
+}
+
+/**
+ * {@link openLeadRefusalNotice} opening the lead through the app's router. No button outside the
+ * router (a test host).
+ */
+function useOpenLeadNotice(): (error: unknown) => RefusalNotice | undefined {
+  const router = useRouter({ warn: false });
+  const organizationSlug = useOrganizationStore((state) => state.organizationSlug);
+  return (error) => {
+    if (!(router && organizationSlug)) return undefined;
+    return openLeadRefusalNotice(error, (leadId) => {
+      void router.navigate({
+        ...organizationLead(organizationSlug, leadId),
+        search: true,
+        hash: true,
+      });
+    });
+  };
+}
+
+/**
+ * The `updated_at` a move sends. A note, a call, a message or a booking puts its writer on the
+ * lead's team on the server and moves the lead's `updated_at`; the write reads the lead again, and
+ * a move pressed before that read answers would send the old stamp and be refused as changed by the
+ * member themselves (`409 record_changed`). So when the lead's read is on its way or marked old,
+ * the move waits for that read (or asks again) and sends the fresh stamp — only when what the move
+ * is about (the status and the follow-up time) is as the member saw it. Only such a fresh read
+ * counts: a cached copy that is neither on its way nor marked old never replaces the stamp of the
+ * lead the member pressed on. A status or follow-up time changed meanwhile, or a read that fails,
+ * keeps the stamp the member saw: the server refuses that move, as it should.
+ */
+async function moveStampOf(
+  queryClient: QueryClient,
+  organizationId: string | null,
+  lead: LeadRecord,
+): Promise<string> {
+  const queryKey = leadQueryKeys.detail(organizationId, lead.id);
+  const state = queryClient.getQueryState(queryKey);
+  if (!state || (state.fetchStatus !== 'fetching' && !state.isInvalidated)) {
+    return lead.updatedAt;
+  }
+  let read: LeadRecord;
+  try {
+    // Joins the read on its way (the same key), or asks again for a read marked old.
+    read = await queryClient.query({ queryKey, queryFn: () => fetchLead(lead.id) });
+  } catch {
+    return lead.updatedAt;
+  }
+  if (read.status !== lead.status || read.followUpAt !== lead.followUpAt) {
+    return lead.updatedAt;
+  }
+  return read.updatedAt;
 }
 
 /** What a claim sends: the lead as the row shows it. */
@@ -253,9 +393,16 @@ export interface LeadClaimVars {
 export function useClaimLead(
   options: CrudMutationOptions<LeadRecord, LeadClaimVars> = {},
 ) {
+  const clock = useAppClock();
   return useAppMutation<LeadRecord, LeadClaimVars>({
     mutationFn: ({ lead }, action) => claimLead(lead.id, action.idempotencyKey),
-    invalidateKeys: [leadQueryKeys.all],
+    // A claim moves the lead's claim task too; a refusal reads both again (bug 175).
+    invalidateKeys: LEAD_WRITE_KEYS,
+    // Who holds it and until when, in the clinic's clock — never the server's ISO time.
+    refusalNotice: (error) => {
+      const message = leadClaimRefusal(error, clock);
+      return message ? { message } : undefined;
+    },
     successMessage: (_claimed, { lead, ownerName, message }) =>
       message ??
       (ownerName
@@ -299,27 +446,65 @@ export function useReleaseLead(
 ) {
   return useAppMutation<LeadRecord, LeadRecord>({
     mutationFn: (lead, action) => releaseLead(lead.id, action.idempotencyKey),
-    invalidateKeys: [leadQueryKeys.all],
+    // A release moves the lead's claim task too (the same keys as a claim).
+    invalidateKeys: LEAD_WRITE_KEYS,
     successMessage: () => leadToast(LEAD_TOASTS_KEYS.released),
     ...options,
   });
 }
 
-/** What an involved change sends: the new list. */
+/** What an involved change sends: the lead, the one member, and whether they join or leave. */
 export interface LeadInvolvedVars {
   id: string;
-  involvedIds: readonly string[];
+  /** The member the "+" or "×" was pressed on. */
+  memberId: string;
+  /** `true` for "+", `false` for "×". */
+  involved: boolean;
+}
+
+/** A lead's read with one member on or off its team — the press shows at once. */
+function withInvolved(
+  data: unknown,
+  { id, memberId, involved }: LeadInvolvedVars,
+): unknown {
+  const lead = data as LeadRecord;
+  if (lead.id !== id || !Array.isArray(lead.involvedIds)) return data;
+  const others = lead.involvedIds.filter((id) => id !== memberId);
+  return { ...lead, involvedIds: involved ? [...others, memberId] : others };
 }
 
 /**
- * Add or remove someone involved — the people popover's toggle; applies at once, with no
- * stale check (a toggle carries no read) and no toast.
+ * Add or take off one person on a lead's team — the people popover's "+" and "×" (bug 123). Each
+ * press sends only that person (`POST …/involved-members`, `DELETE …/involved-members/{id}`), never
+ * the whole list read earlier, so three quick "+" on a slow line all land and a colleague's add —
+ * or a note's writer, who joins on the server — is never dropped. The press shows at once on the
+ * lead's read, which is read again after the last answer. Presses on one person of one lead run
+ * in order (`serialize`): a "×" pressed while its "+" is on its way is sent once the "+" has its
+ * answer, so the server ends as the last press left it; a double click of one "+" joins it. Each
+ * press is its own action with its own key — a "+" after "×" never replays an earlier "+" whose
+ * answer was lost. A refused press takes back only its own change (`undo`), never a colleague's
+ * chip still on its way. No toast; an eleventh person is refused in words (`lead_involved_full`).
  */
 export function useSetLeadInvolved() {
-  return useAppMutation<LeadRecord, LeadInvolvedVars>({
-    mutationFn: ({ id, involvedIds }, action) =>
-      updateLead({ leadId: id, fields: { involvedIds: [...involvedIds] }, ...action }),
+  const organizationId = useOrganizationId();
+  return useAppMutation<LeadRecord | null, LeadInvolvedVars>({
+    mutationFn: async ({ id, memberId, involved }, action) => {
+      if (involved) {
+        return addLeadInvolved({ leadId: id, membershipId: memberId, ...action });
+      }
+      await removeLeadInvolved({ leadId: id, membershipId: memberId });
+      return null;
+    },
     invalidateKeys: LEAD_WRITE_KEYS,
+    // One line per person of a lead: their "+" and "×" land in the order pressed.
+    serialize: ({ id, memberId }) => `${id}:${memberId}`,
+    optimisticQueries: {
+      // Every lead read of the clinic: only the pressed lead's changes.
+      queryKey: [...leadQueryKeys.all, organizationId, 'detail'],
+      update: withInvolved,
+      // A refusal takes back this press alone, on the lead as it shows now.
+      undo: (data, vars) => withInvolved(data, { ...vars, involved: !vars.involved }),
+    },
   });
 }
 
@@ -332,9 +517,9 @@ export interface LeadDeleteVars {
 
 /**
  * Remove a lead — optimistic: the row leaves every cached list page at once and comes back if
- * the write fails. The lists and counts refresh — not the lead's own read, which would answer
- * 404 while its drawer closes. No toast of its own: the Reason confirm's "removed · <reason>"
- * with Undo runs {@link useRestoreLead}.
+ * the write fails. The lists, counts and people (⌘K no longer offers the lead, bug 172) refresh
+ * — not the lead's own read, which would answer 404 while its drawer closes. No toast of its
+ * own: the Reason confirm's "removed · <reason>" with Undo runs {@link useRestoreLead}.
  */
 export function useDeleteLead(options: CrudMutationOptions<void, LeadDeleteVars> = {}) {
   const organizationId = useOrganizationId();
@@ -343,6 +528,7 @@ export function useDeleteLead(options: CrudMutationOptions<void, LeadDeleteVars>
     invalidateKeys: [
       leadQueryKeys.lists(organizationId),
       leadQueryKeys.unrepliedCounts(organizationId),
+      contactQueryKeys.all,
     ],
     optimisticInfinite: {
       queryKey: leadQueryKeys.lists(organizationId),
@@ -352,11 +538,12 @@ export function useDeleteLead(options: CrudMutationOptions<void, LeadDeleteVars>
   });
 }
 
-/** Put a removed lead back — the Undo of its "removed" toast; silent on success. */
+/** Put a removed lead back — the Undo of its "removed" toast; silent on success; ⌘K offers it again. */
 export function useRestoreLead(options: CrudMutationOptions<LeadRecord, string> = {}) {
   return useAppMutation<LeadRecord, string>({
     mutationFn: (id, action) => restoreLead(id, action.idempotencyKey),
-    invalidateKeys: [leadQueryKeys.all],
+    // A restored lead is open again: its tasks and the person's activity come back with it.
+    invalidateKeys: LEAD_STATUS_WRITE_KEYS,
     ...options,
   });
 }

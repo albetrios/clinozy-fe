@@ -7,7 +7,10 @@ import type { AppAction } from '@/shared/api/app/access-contracts.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { Section } from '@/shared/api/app/app-schema.ts';
 import { isCommandSearchQuery } from '@/shared/api/app/command-search-api.ts';
-import type { CommandSearchPerson } from '@/shared/api/app/command-search-contracts.ts';
+import type {
+  CommandSearchPeople,
+  CommandSearchPerson,
+} from '@/shared/api/app/command-search-contracts.ts';
 import { setupProgress } from '@/shared/api/app/onboarding-setup-contracts.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { APP_KEYS } from '@/shared/app/app.constants.ts';
@@ -137,6 +140,13 @@ export interface AppCommandGroups {
   answer: SearchAnswer;
   /** The patient finder's words while it holds the menu (feat-prescription-composer §6.1). */
   prescribe?: PrescribeMode;
+  /**
+   * "More matches — keep typing": more people match than the search answers with (bug 170) —
+   * only for the answer to the words as typed. It stands in for "No matches" when every person
+   * of the answer was dropped (none the access in force opens). A polite live line under the
+   * list, never a row — ↑↓ and ↵ pass it by.
+   */
+  more?: string;
 }
 
 /** What a personal workspace offers: no clinic at all. */
@@ -200,7 +210,10 @@ export function useAppCommandGroups({
     leads: allowed('leads', 'view'),
   };
   const searchable = opens.patients || opens.leads;
-  const search = useCommandSearch(query, { enabled: searchable });
+  const search = useCommandSearch(query, {
+    enabled: searchable,
+    people: peopleToAsk({ opens, prescribing }),
+  });
   const prescribe = usePrescribeCommands({
     // Writing a prescription: Patients in view and the file's create gate (View-as aware).
     prescribes: opens.patients && passesPatientFileGate(access, 'prescriptions'),
@@ -313,16 +326,13 @@ export function useAppCommandGroups({
   };
 
   const hits = isCommandSearchQuery(typed) ? search.data : undefined;
+  const peopleRows = (hits?.people ?? [])
+    .map(personRow)
+    .filter((row): row is CommandRow => row !== null);
   const groups: CommandRowGroup[] = [
     { id: 'actions', heading: t(COMMAND_MENU_KEYS.groups.actions), rows: shownActions },
     { id: 'go-to', heading: t(COMMAND_MENU_KEYS.groups.goTo), rows: goToRows },
-    {
-      id: 'people',
-      heading: t(COMMAND_MENU_KEYS.groups.people),
-      rows: (hits?.people ?? [])
-        .map(personRow)
-        .filter((row): row is CommandRow => row !== null),
-    },
+    { id: 'people', heading: t(COMMAND_MENU_KEYS.groups.people), rows: peopleRows },
   ];
 
   return {
@@ -330,7 +340,46 @@ export function useAppCommandGroups({
     searchable,
     isSearching: search.isSearching,
     answer: search.answer,
+    ...moreLine(t, { search, hasMore: hits?.hasMore }),
   };
+}
+
+/**
+ * The people ⌘K asks for: those the access in force — a View-as role's too — can open. The server
+ * works `is_openable` out from the signed-in member, so the kind narrows it to the previewed role's
+ * rooms: patients alone for the patient finder and without Leads, leads alone without Patients —
+ * eight people the row would drop never fill the answer in place of the one looked for (bug 170).
+ */
+function peopleToAsk({
+  opens,
+  prescribing,
+}: {
+  opens: { patients: boolean; leads: boolean };
+  prescribing: boolean;
+}): CommandSearchPeople {
+  if (prescribing || !opens.leads) return 'patients';
+  return opens.patients ? 'everyone' : 'leads';
+}
+
+/**
+ * The "keep typing" line: more people match than the search answers with — said only for the
+ * answer to the words as typed (not one kept from before or from shorter words). With no person
+ * of the answer shown (View-as dropped them all) it is said instead of "No matches": there are
+ * matches, further on.
+ */
+function moreLine(
+  t: TFunction,
+  {
+    search,
+    hasMore,
+  }: {
+    search: ReturnType<typeof useCommandSearch>;
+    hasMore: boolean | undefined;
+  },
+): { more?: string } {
+  return hasMore && search.answer === 'answered'
+    ? { more: t(COMMAND_MENU_KEYS.more) }
+    : {};
 }
 
 /** The Actions row "Write prescription" — it opens the patient finder, not a route. */
@@ -388,7 +437,8 @@ function usePrescribeCommands({
       finder: null,
     };
   }
-  const people = isCommandSearchQuery(typed) ? search.data?.people : undefined;
+  const hits = isCommandSearchQuery(typed) ? search.data : undefined;
+  const people = hits?.people;
   const row = (
     { key, value }: { key: string; value: string },
     patient: { id: string; name: string; number: number; phone: string },
@@ -458,6 +508,7 @@ function usePrescribeCommands({
       searchable: true,
       isSearching: search.isSearching,
       answer: search.answer,
+      ...moreLine(t, { search, hasMore: hits?.hasMore }),
       prescribe: {
         chip: t(keys.chip),
         leave: t(keys.leave),

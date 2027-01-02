@@ -468,8 +468,8 @@
   },
   "newTask": {
     "title": "Nova tarefa",
-    "sub": "Para {{person}} · aparece em Tarefas e na linha do tempo desta pessoa",
-    "subNoPerson": "Aparece em Tarefas — e na linha do tempo da pessoa quando é para alguém",
+    "sub": "Para {{person}} · aparece em Tarefas, e na linha do tempo desta pessoa quando concluída",
+    "subNoPerson": "Aparece em Tarefas — e na linha do tempo da pessoa quando concluída, se for para alguém",
     "steps": {
       "what": "O que precisa ser feito",
       "when": "Quando e quem",

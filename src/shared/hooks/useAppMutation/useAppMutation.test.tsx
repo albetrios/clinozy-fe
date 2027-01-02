@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -983,5 +983,449 @@ describe('useAppMutation', () => {
     await result.current.mutateAsync(undefined as never);
     // Not `('Saved', undefined)` — a one-off write keeps the old call shape.
     expect(successMock).toHaveBeenCalledWith('Saved');
+  });
+});
+
+describe('a refusal that says the lead moved on (bug 175)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  const moved = (reason: string) =>
+    new HttpError('HTTP 409', 409, '/api/v1/app/leads/lead_a/claim', 'POST', {
+      error: { code: 'conflict', reason, detail: 'refused' },
+    });
+
+  it.each(['lead_held', 'lead_closed', 'lead_open_exists'])(
+    '%s reads the write’s lists again at once — even where the screen words the refusal',
+    async (reason) => {
+      const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+      const invalidate = vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+      const { result } = renderHook(
+        () =>
+          useAppMutation({
+            mutationFn: async () => {
+              throw moved(reason);
+            },
+            invalidateKeys: [
+              ['app', 'leads'],
+              ['app', 'tasks'],
+            ],
+            notifyOnError: false,
+          }),
+        { wrapper: makeWrapper(client) },
+      );
+      await expect(result.current.mutateAsync()).rejects.toBeInstanceOf(HttpError);
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['app', 'leads'] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['app', 'tasks'] });
+    },
+  );
+
+  it('another refusal reads nothing again', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+    const { result } = renderHook(
+      () =>
+        useAppMutation({
+          mutationFn: async () => {
+            throw moved('lead_not_yours');
+          },
+          invalidateKeys: [['app', 'leads']],
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    await expect(result.current.mutateAsync()).rejects.toBeInstanceOf(HttpError);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('a refusal notice replaces the words and adds its button; none keeps the standard toast', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const onClick = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useAppMutation<unknown, string>({
+          mutationFn: async (reason) => {
+            throw moved(reason);
+          },
+          refusalNotice: (error) =>
+            error instanceof HttpError &&
+            (error.data as { error: { reason: string } }).error.reason === 'lead_held'
+              ? { message: 'Nidhi holds this lead', action: { label: 'Open', onClick } }
+              : undefined,
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    await expect(result.current.mutateAsync('lead_held')).rejects.toBeInstanceOf(
+      HttpError,
+    );
+    expect(errorMock).toHaveBeenLastCalledWith('Nidhi holds this lead', {
+      action: { label: 'Open', onClick },
+    });
+    await expect(result.current.mutateAsync('lead_not_yours')).rejects.toBeInstanceOf(
+      HttpError,
+    );
+    expect(errorMock).toHaveBeenLastCalledWith('refused');
+  });
+});
+
+describe('serialize — presses on one thing land in the order pressed (bug 123 review)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  /** A toggle write whose answers the test lets through one at a time. */
+  function renderToggle(client: QueryClient) {
+    const sent: { on: boolean; key: string }[] = [];
+    const gates: (() => void)[] = [];
+    const { result } = renderHook(
+      () =>
+        useAppMutation<boolean, { item: string; on: boolean }>({
+          mutationFn: async ({ on }, { idempotencyKey }) => {
+            sent.push({ on, key: idempotencyKey });
+            await new Promise<void>((resolve) => gates.push(resolve));
+            return on;
+          },
+          serialize: ({ item }) => item,
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    return { result, sent, gates };
+  }
+
+  it('sends a press only after the one before it answered, each with its own key', async () => {
+    const client = new QueryClient();
+    const { result, sent, gates } = renderToggle(client);
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [true, false, true].map((on) =>
+        result.current.mutateAsync({ item: 'a', on }),
+      );
+    });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    gates.shift()?.();
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    gates.shift()?.();
+    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    gates.shift()?.();
+    await act(() => Promise.all(writes));
+    expect(sent.map(({ on }) => on)).toEqual([true, false, true]);
+    expect(new Set(sent.map(({ key }) => key)).size).toBe(3);
+  });
+
+  it('a double click joins the last press of its line; another line runs beside it', async () => {
+    const client = new QueryClient();
+    const { result, sent, gates } = renderToggle(client);
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [
+        result.current.mutateAsync({ item: 'a', on: true }),
+        result.current.mutateAsync({ item: 'a', on: true }),
+        result.current.mutateAsync({ item: 'b', on: true }),
+      ];
+    });
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    for (const open of gates) open();
+    await act(() => Promise.all(writes));
+    expect(sent).toHaveLength(2);
+  });
+
+  it('a refused press takes back only its own change with `undo`, not a snapshot', async () => {
+    const client = new QueryClient();
+    const key = ['lead'];
+    client.setQueryData(key, ['x']);
+    let letB: () => void = () => undefined;
+    let refuseA: () => void = () => undefined;
+    const { result } = renderHook(
+      () =>
+        useAppMutation<null, { member: string }>({
+          mutationFn: async ({ member }) => {
+            await new Promise<void>((resolve) => {
+              if (member === 'a') refuseA = resolve;
+              else letB = resolve;
+            });
+            if (member === 'a') throw new Error('refused');
+            return null;
+          },
+          serialize: ({ member }) => member,
+          optimisticQueries: {
+            queryKey: key,
+            update: (data, { member }) => [...(data as string[]), member],
+            undo: (data, { member }) => (data as string[]).filter((id) => id !== member),
+          },
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      // "a" first: its snapshot is from before "b" showed.
+      writes = ['a', 'b'].map((member) =>
+        result.current.mutateAsync({ member }).catch(() => undefined),
+      );
+    });
+    await vi.waitFor(() => expect(client.getQueryData(key)).toEqual(['x', 'a', 'b']));
+    refuseA();
+    await act(() => writes[0] ?? Promise.resolve());
+    expect(client.getQueryData(key)).toEqual(['x', 'b']);
+    letB();
+    await act(() => Promise.all(writes));
+  });
+
+  /** One member on or off a team, as the "+" and "×" of a lead's people popover. */
+  type TeamPress = { member: string; on: boolean };
+  const withMember = (data: unknown, { member, on }: TeamPress): unknown => {
+    const others = (data as string[]).filter((id) => id !== member);
+    return on ? [...others, member] : others;
+  };
+
+  it('a success on one line reads nothing while another line is on its way: no chip flickers away', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const key = ['lead-team'];
+    const server: string[] = ['x'];
+    const gates = new Map<string, () => void>();
+    const { result } = renderHook(
+      () => {
+        useQuery({ queryKey: key, queryFn: async () => [...server] });
+        return useAppMutation<null, TeamPress>({
+          mutationFn: async (press) => {
+            await new Promise<void>((resolve) => gates.set(press.member, resolve));
+            server.push(press.member);
+            return null;
+          },
+          invalidateKeys: [key],
+          serialize: ({ member }) => member,
+          optimisticQueries: {
+            queryKey: key,
+            update: (data, press) => withMember(data, press),
+            undo: (data, press) => withMember(data, { ...press, on: !press.on }),
+          },
+        });
+      },
+      { wrapper: makeWrapper(client) },
+    );
+    await vi.waitFor(() => expect(client.getQueryData(key)).toEqual(['x']));
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = ['a', 'b', 'c'].map((member) =>
+        result.current.mutateAsync({ member, on: true }),
+      );
+    });
+    await vi.waitFor(() => expect(gates.size).toBe(3));
+    const seen: unknown[] = [];
+    const stop = client.getQueryCache().subscribe(() => {
+      seen.push(client.getQueryData(key));
+    });
+    for (const member of ['a', 'b', 'c']) {
+      gates.get(member)?.();
+      await act(() => writes[['a', 'b', 'c'].indexOf(member)] ?? Promise.resolve());
+      // Let any read the answer started come back.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    }
+    await vi.waitFor(() =>
+      expect(client.getQueryData(key)).toEqual(['x', 'a', 'b', 'c']),
+    );
+    stop();
+    for (const data of seen) {
+      expect([...(data as string[])].sort()).toEqual(['a', 'b', 'c', 'x']);
+    }
+  });
+
+  it('a refused "×" after a refused, overtaken "+" leaves the member as the server has them', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const key = ['lead-team'];
+    client.setQueryData(key, ['x']);
+    const answers: (() => void)[] = [];
+    const { result } = renderHook(
+      () =>
+        useAppMutation<null, TeamPress>({
+          mutationFn: async () => {
+            await new Promise<void>((resolve) => answers.push(resolve));
+            throw new Error('refused');
+          },
+          serialize: ({ member }) => member,
+          optimisticQueries: {
+            queryKey: key,
+            update: (data, press) => withMember(data, press),
+            undo: (data, press) => withMember(data, { ...press, on: !press.on }),
+          },
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [true, false].map((on) =>
+        result.current.mutateAsync({ member: 'a', on }).catch(() => undefined),
+      );
+    });
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers.shift()?.();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers.shift()?.();
+    await act(() => Promise.all(writes));
+    // The server never had "a": neither press landed.
+    expect(client.getQueryData(key)).toEqual(['x']);
+  });
+
+  it('a refused "×" after a landed "+" leaves the member on, as the server has them', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const key = ['lead-team'];
+    client.setQueryData(key, ['x']);
+    const answers: (() => void)[] = [];
+    const { result } = renderHook(
+      () =>
+        useAppMutation<null, TeamPress>({
+          mutationFn: async ({ on }) => {
+            await new Promise<void>((resolve) => answers.push(resolve));
+            if (!on) throw new Error('refused');
+            return null;
+          },
+          serialize: ({ member }) => member,
+          optimisticQueries: {
+            queryKey: key,
+            update: (data, press) => withMember(data, press),
+            undo: (data, press) => withMember(data, { ...press, on: !press.on }),
+          },
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [true, false].map((on) =>
+        result.current.mutateAsync({ member: 'a', on }).catch(() => undefined),
+      );
+    });
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers.shift()?.();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers.shift()?.();
+    await act(() => Promise.all(writes));
+    expect(client.getQueryData(key)).toEqual(['x', 'a']);
+  });
+
+  it('a landed "+" overtaken by a refused "×" still reads the lists: the last press to settle reads them', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const key = ['lead-team'];
+    const list = ['leads-list'];
+    const server: string[] = ['x'];
+    client.setQueryData(key, ['x']);
+    let listReads = 0;
+    const answers: (() => void)[] = [];
+    const { result } = renderHook(
+      () => {
+        useQuery({
+          queryKey: list,
+          queryFn: async () => {
+            listReads += 1;
+            return [...server];
+          },
+        });
+        return useAppMutation<null, TeamPress>({
+          mutationFn: async ({ member, on }) => {
+            await new Promise<void>((resolve) => answers.push(resolve));
+            if (!on) throw new Error('refused');
+            server.push(member);
+            return null;
+          },
+          invalidateKeys: [list],
+          serialize: ({ member }) => member,
+          optimisticQueries: {
+            queryKey: key,
+            update: (data, press) => withMember(data, press),
+            undo: (data, press) => withMember(data, { ...press, on: !press.on }),
+          },
+        });
+      },
+      { wrapper: makeWrapper(client) },
+    );
+    await vi.waitFor(() => expect(listReads).toBe(1));
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [true, false].map((on) =>
+        result.current.mutateAsync({ member: 'a', on }).catch(() => undefined),
+      );
+    });
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers.shift()?.();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers.shift()?.();
+    await act(() => Promise.all(writes));
+    // The server has "a" on (the "+" landed): the list reads that, once the "×" is refused.
+    await vi.waitFor(() => expect(listReads).toBe(2));
+    expect(client.getQueryData(list)).toEqual(['x', 'a']);
+    expect(client.getQueryData(key)).toEqual(['x', 'a']);
+  });
+
+  it('a `serialize` that throws shows the generic failure toast and logs it', async () => {
+    const client = new QueryClient();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(
+      () =>
+        useAppMutation<null, { item: string }>({
+          mutationFn: async () => null,
+          serialize: () => {
+            throw new Error('no line');
+          },
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    act(() => result.current.mutate({ item: 'a' }));
+    await vi.waitFor(() => expect(errorMock).toHaveBeenCalledTimes(1));
+    expect(logged).toHaveBeenCalledWith(expect.any(String), expect.any(Error));
+    logged.mockRestore();
+  });
+
+  it('a `serialize` that throws shows no toast with `notifyOnError: false`', async () => {
+    const client = new QueryClient();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(
+      () =>
+        useAppMutation<null, { item: string }>({
+          mutationFn: async () => null,
+          notifyOnError: false,
+          serialize: () => {
+            throw new Error('no line');
+          },
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    await expect(result.current.mutateAsync({ item: 'a' })).rejects.toThrow('no line');
+    expect(errorMock).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledTimes(1);
+    logged.mockRestore();
+  });
+
+  it('keeps `mutate` and `mutateAsync` the same across renders with an inline `serialize`', () => {
+    const client = new QueryClient();
+    const { result, rerender } = renderHook(
+      () =>
+        useAppMutation<null, { item: string }>({
+          mutationFn: async () => null,
+          serialize: ({ item }) => item,
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    const first = result.current;
+    rerender();
+    expect(result.current.mutate).toBe(first.mutate);
+    expect(result.current.mutateAsync).toBe(first.mutateAsync);
+  });
+
+  it('a `serialize` that throws never escapes `mutate`; `mutateAsync` rejects with it', async () => {
+    const client = new QueryClient();
+    const onSettled = vi.fn();
+    const mutationFn = vi.fn(async () => null);
+    const { result } = renderHook(
+      () =>
+        useAppMutation<null, { item: string }>({
+          mutationFn,
+          serialize: () => {
+            throw new Error('no line');
+          },
+        }),
+      { wrapper: makeWrapper(client) },
+    );
+    expect(() => result.current.mutate({ item: 'a' }, { onSettled })).not.toThrow();
+    await expect(result.current.mutateAsync({ item: 'a' })).rejects.toThrow('no line');
+    await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(mutationFn).not.toHaveBeenCalled();
   });
 });

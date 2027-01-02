@@ -171,7 +171,7 @@ describe('listTasks', () => {
 describe('recordTaskOutcome — a visit already booked (iteration 4, bug 19)', () => {
   it.each([
     ['bookedVisit', { record_saved: true }],
-    ['notInterested', {}],
+    ['notInterested', { record_saved: true }],
   ])('%s says whether the answer’s record is saved', async (outcomeId, extra) => {
     vi.mocked(api.post).mockResolvedValue(answer(taskWireRow()));
     await recordTaskOutcome({
@@ -190,6 +190,148 @@ describe('recordTaskOutcome — a visit already booked (iteration 4, bug 19)', (
       result_text: 'Words',
       ...extra,
     });
+  });
+});
+
+describe('recordTaskOutcome — an answer whose record closes the task first (iteration 21, bug 137)', () => {
+  const visitTask = taskRow({
+    ruleKey: 'confirm',
+    type: 'confirm',
+    link: { kind: 'appointment', id: 'appt_1' },
+  });
+  const arriveTask = taskRow({
+    ruleKey: 'arrive',
+    type: 'arrive',
+    link: { kind: 'appointment', id: 'appt_1' },
+  });
+  const failedTask = taskRow({
+    ruleKey: 'failed_message',
+    type: 'failed_message',
+    link: null,
+  });
+  const record = (task: ReturnType<typeof taskRow>, outcomeId: string, extra = {}) =>
+    recordTaskOutcome({
+      task,
+      outcomeId,
+      words: 'Words',
+      note: ' Asked for a female doctor ',
+      now: NOW,
+      hours: DEFAULT_BRANCH_HOURS,
+      failedActivityId: 'msg_failed',
+      idempotencyKey: KEY,
+      ...extra,
+    });
+  const resolveBody = () => {
+    const call = vi
+      .mocked(api.post)
+      .mock.calls.find(([path]) => path === '/app/tasks/{task_id}/resolve');
+    if (!call) throw new Error('no resolve was posted');
+    return (call[1] as { body: object }).body;
+  };
+
+  beforeEach(() => {
+    vi.mocked(api.post).mockResolvedValue(answer(taskWireRow({ status: 'done' })));
+  });
+
+  it.each([
+    ['retrySend', failedTask, resendContactActivity],
+    ['checkedIn', arriveTask, moveAppointment],
+    ['noShow', arriveTask, moveAppointment],
+    ['confirmedOnCall', visitTask, moveAppointment],
+    ['cancelledByPatient', visitTask, cancelAppointment],
+  ] as const)(
+    '%s says its record is saved, so the rules’ own close takes the answer, the note and the person',
+    async (outcomeId, task, recordWrite) => {
+      await record(task, outcomeId);
+      expect(recordWrite).toHaveBeenCalledOnce();
+      expect(resolveBody()).toEqual({
+        outcome: 'done',
+        result_text: 'Words',
+        note: 'Asked for a female doctor',
+        record_saved: true,
+      });
+    },
+  );
+
+  it('a step skipped for want of a record says nothing is saved', async () => {
+    await record(
+      taskRow({ ruleKey: 'confirm', type: 'confirm', link: null }),
+      'confirmedOnCall',
+    );
+    expect(moveAppointment).not.toHaveBeenCalled();
+    expect(resolveBody()).not.toHaveProperty('record_saved');
+  });
+
+  it('an answer that writes no record says nothing is saved', async () => {
+    await record(taskRow({ ruleKey: 'rebook', type: 'rebook' }), 'notComingBack');
+    expect(resolveBody()).not.toHaveProperty('record_saved');
+  });
+
+  it('a resend that fails keeps the task open — no resolve', async () => {
+    vi.mocked(resendContactActivity).mockRejectedValue(refusal(502, 'provider_failed'));
+    await expect(record(failedTask, 'retrySend')).rejects.toBeInstanceOf(HttpError);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('on a slow line the late resolve still carries the answer; the message is sent once', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(api.post).mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(
+              () =>
+                resolve(
+                  answer(
+                    taskWireRow({
+                      status: 'done',
+                      outcome: 'done',
+                      result_text: 'Words',
+                      note: 'Asked for a female doctor',
+                      is_resolved_automatically: true,
+                      resolved_at: '2026-10-10T04:30:00.000Z',
+                    }),
+                  ),
+                ),
+              800,
+            ),
+          ),
+      );
+      const pending = record(failedTask, 'retrySend');
+      await vi.advanceTimersByTimeAsync(800);
+      const task = await pending;
+      expect(resendContactActivity).toHaveBeenCalledOnce();
+      expect(api.post).toHaveBeenCalledOnce();
+      expect(resolveBody()).toMatchObject({ record_saved: true });
+      expect(task?.resultText).toBe('Words');
+      expect(task?.note).toBe('Asked for a female doctor');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a double press sends the same keys, so the server writes the record and the answer once', async () => {
+    await record(failedTask, 'retrySend');
+    await record(failedTask, 'retrySend');
+    const resendKeys = vi
+      .mocked(resendContactActivity)
+      .mock.calls.map(([input]) => input.idempotencyKey);
+    const resolveKeys = vi
+      .mocked(api.post)
+      .mock.calls.map(
+        ([, options]) => (options as { idempotencyKey: string }).idempotencyKey,
+      );
+    expect(new Set(resendKeys)).toEqual(new Set([`${KEY}:resendFailedMessage`]));
+    expect(new Set(resolveKeys)).toEqual(new Set([`${KEY}:resolve`]));
+  });
+
+  it('a task a person closed first still reads as it is (409 after a record write)', async () => {
+    vi.mocked(api.post).mockRejectedValue(refusal(409, 'transition_not_allowed'));
+    vi.mocked(api.get).mockResolvedValue(
+      answer(taskWireRow({ status: 'done', is_resolved_automatically: true })),
+    );
+    const task = await record(arriveTask, 'checkedIn');
+    expect(task?.isResolvedAutomatically).toBe(true);
   });
 });
 
@@ -380,7 +522,12 @@ describe('recordTaskOutcome (research-tasks §2.1)', () => {
     });
     expect(api.post).toHaveBeenCalledWith('/app/tasks/{task_id}/resolve', {
       params: { task_id: TEST_TASK_ID },
-      body: { outcome: 'done', result_text: 'Not interested', note: 'Went elsewhere' },
+      body: {
+        outcome: 'done',
+        result_text: 'Not interested',
+        note: 'Went elsewhere',
+        record_saved: true,
+      },
       idempotencyKey: `${KEY}:resolve`,
     });
     expect(task?.status).toBe('done');

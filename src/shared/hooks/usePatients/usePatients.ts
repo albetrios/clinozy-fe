@@ -3,7 +3,6 @@ import { useRef } from 'react';
 
 import type { DeleteReason } from '@/shared/api/app/app-schema.ts';
 import { appointmentQueryKeys } from '@/shared/api/app/appointments-api.ts';
-import { commandSearchQueryKeys } from '@/shared/api/app/command-search-api.ts';
 import { contactQueryKeys, findContactsByPhone } from '@/shared/api/app/contacts-api.ts';
 import { leadQueryKeys } from '@/shared/api/app/leads-api.ts';
 import { MEDICAL_ROOM_QUERY_KEY } from '@/shared/api/app/medicines-api.ts';
@@ -34,15 +33,14 @@ import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts'
 
 /**
  * What shows a patient's file beside their own reads: the people (a name or a number is the
- * contact's, and which file they have), their leads (a new file converts the lead), their
- * bookings, the medicine store (its prescriptions to fill) and ⌘K's results.
+ * contact's, and which file they have — ⌘K's results among them), their leads (a new file
+ * converts the lead), their bookings and the medicine store (its prescriptions to fill).
  */
 const PATIENT_BESIDE_KEYS = [
   contactQueryKeys.all,
   leadQueryKeys.all,
   appointmentQueryKeys.all,
   MEDICAL_ROOM_QUERY_KEY,
-  commandSearchQueryKeys.all,
 ];
 
 /** What a patient write refreshes: every patient read, and what shows their file beside it. */

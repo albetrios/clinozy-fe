@@ -462,8 +462,8 @@
   },
   "newTask": {
     "title": "Neue Aufgabe",
-    "sub": "Für {{person}} · erscheint in Aufgaben und in der Zeitleiste dieser Person",
-    "subNoPerson": "Erscheint in Aufgaben – und in der Zeitleiste der Person, wenn sie jemandem gilt",
+    "sub": "Für {{person}} · erscheint in Aufgaben und, sobald erledigt, in der Zeitleiste dieser Person",
+    "subNoPerson": "Erscheint in Aufgaben – und, sobald erledigt, in der Zeitleiste der Person, wenn sie jemandem gilt",
     "steps": {
       "what": "Was zu tun ist",
       "when": "Wann & wer",

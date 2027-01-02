@@ -95,7 +95,7 @@ export const TASKS_KEYS = {
   /** New task (KICKOFF §6.10 New task, H:1869–1882; Q-T4 — the plan's where the design has none). */
   newTask: {
     title: 'newTask.title',
-    /** "For <person> · shows in Tasks and on this person’s timeline". */
+    /** "For <person> · shows in Tasks, and on this person’s timeline once done". */
     sub: 'newTask.sub',
     /** The sub line before anyone is picked (a plan addition). */
     subNoPerson: 'newTask.subNoPerson',

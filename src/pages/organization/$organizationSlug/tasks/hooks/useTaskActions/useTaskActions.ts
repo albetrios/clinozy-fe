@@ -1,7 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { leadQueryKeys } from '@/shared/api/app/leads-api.ts';
 import { taskQueryKeys } from '@/shared/api/app/tasks-api.ts';
 import {
   findTaskOutcome,
@@ -20,7 +21,12 @@ import { taskFollowOnTarget, type TaskTarget } from '@/shared/app/task-targets.t
 import { taskOutcomeWords } from '@/shared/app/task-words.ts';
 import { shortPersonName } from '@/shared/components/Cells/index.ts';
 import { apiErrorReason, mapWriteError } from '@/shared/errors/errorHandler.ts';
+import {
+  leadClaimRefusal,
+  type LeadRefusalClock,
+} from '@/shared/errors/map-frontend-error.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useAppClock } from '@/shared/hooks/useAppClock/index.ts';
 import { useBranchHours } from '@/shared/hooks/useBranchHours/index.ts';
 import { useSingleFlight } from '@/shared/hooks/useSingleFlight/index.ts';
 import { useTaskFormStart } from '@/shared/hooks/useTaskFollowOn/index.ts';
@@ -90,6 +96,38 @@ const MISSING_PERMISSION = 'missing_permission';
 /** The refusal reason of a write on a task that is already done. */
 const ALREADY_DONE = 'transition_not_allowed';
 
+/**
+ * Refusals of a lead's task whose lead moved on (bug 168): a colleague holds it (`lead_held`) or it
+ * closed (`lead_closed`) — the task and the lead are read again, so the drawer shows where they stand.
+ */
+const LEAD_MOVED_ON: ReadonlySet<string> = new Set(['lead_held', 'lead_closed']);
+
+/**
+ * A lead's task refused because its lead moved on: the tasks and the leads are read again, and the
+ * refusal said as the Leads claim says it — who holds it and until when; a closed lead in the
+ * claim's words for "Claim it", in the server's for another write.
+ */
+function refusedByLead({
+  error,
+  reason,
+  claims,
+  queryClient,
+  clock,
+}: {
+  error: unknown;
+  reason: string;
+  claims: boolean;
+  queryClient: QueryClient;
+  clock: LeadRefusalClock;
+}) {
+  for (const queryKey of [taskQueryKeys.all, leadQueryKeys.all]) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+  const words =
+    claims || reason === 'lead_held' ? leadClaimRefusal(error, clock) : undefined;
+  notify.error(words ?? mapWriteError(error));
+}
+
 /** Whether a reassign would leave the task where it is. */
 function sameOwner(row: TaskRow, assignee: TaskAssignee): boolean {
   return 'membershipId' in assignee
@@ -130,6 +168,7 @@ export function useTaskActions({
   const { t: tApp } = useTranslation(APP_NS);
   const queryClient = useQueryClient();
   const access = useAppAccess();
+  const clock = useAppClock();
   const outcomeWrite = useTaskOutcome({ notifyOnError: false });
   const snoozeWrite = useSnoozeTask({ notifyOnError: false });
   const reassignWrite = useReassignTask({ notifyOnError: false });
@@ -154,7 +193,7 @@ export function useTaskActions({
     reassignWrite.isPending;
 
   /** A refusal in the room's words: a lead the member may not move, a task already closed. */
-  const refused = (error: unknown, needsLeads: string | null) => {
+  const refused = (error: unknown, needsLeads: string | null, claims = false) => {
     const reason = apiErrorReason(error);
     if (reason === ALREADY_DONE) {
       // Someone — or the rules — closed it first: read it again (the drawer closes itself).
@@ -162,20 +201,28 @@ export function useTaskActions({
       notify.info(t(TASKS_KEYS.toasts.alreadyClosed));
       return;
     }
+    if (reason && LEAD_MOVED_ON.has(reason)) {
+      refusedByLead({ error, reason, claims, queryClient, clock });
+      return;
+    }
     notify.error(
       reason === MISSING_PERMISSION && needsLeads ? needsLeads : mapWriteError(error),
     );
   };
 
-  /** Run a write; a refusal toasts (`needsLeads`: the words for a lead it may not touch). */
+  /**
+   * Run a write; a refusal toasts (`needsLeads`: the words for a lead it may not touch; `claims`:
+   * "Claim it", worded as the Leads claim's refusal).
+   */
   const attempt = async <T>(
     write: () => Promise<T>,
     needsLeads: string | null = null,
+    claims = false,
   ): Promise<T | null> => {
     try {
       return await write();
     } catch (error) {
-      refused(error, needsLeads);
+      refused(error, needsLeads, claims);
       return null;
     }
   };
@@ -282,6 +329,7 @@ export function useTaskActions({
             row.type === 'failed_message' ? (detail.quote?.activityId ?? null) : null,
         }),
       claims ? t(TASKS_KEYS.toasts.claimNeedsLeads) : null,
+      claims,
     );
     if (!record) return;
     dropTaskNote(row.id);

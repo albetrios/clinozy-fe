@@ -303,7 +303,7 @@ describe('NewTaskDrawer on clinozy-be (KICKOFF §6.10 New task, Q-T4)', () => {
     await pickPerson(user, 'Kavya');
     expect(searchContacts).toHaveBeenCalledWith('Kavya', 'everyone');
     expect(drawer).toHaveAccessibleDescription(
-      `For ${fsi('Kavya Mehta')} · shows in Tasks and on this person’s timeline`,
+      `For ${fsi('Kavya Mehta')} · shows in Tasks, and on this person’s timeline once done`,
     );
     await user.type(screen.getByTestId('new-task-title'), 'Share the laser price');
     await openStep(user, 'when');
@@ -351,7 +351,7 @@ describe('NewTaskDrawer on clinozy-be (KICKOFF §6.10 New task, Q-T4)', () => {
     const { drawer, user } = await openNewTask({ lead: ANAYA_LEAD });
     await waitFor(() =>
       expect(drawer).toHaveAccessibleDescription(
-        `For ${fsi('Anaya Desai')} · shows in Tasks and on this person’s timeline`,
+        `For ${fsi('Anaya Desai')} · shows in Tasks, and on this person’s timeline once done`,
       ),
     );
     expect(screen.getByTestId('new-task-drawer-summary')).toHaveTextContent(
@@ -372,7 +372,7 @@ describe('NewTaskDrawer on clinozy-be (KICKOFF §6.10 New task, Q-T4)', () => {
     const { drawer, user } = await openNewTask({ contact: KAVYA.id });
     await waitFor(() =>
       expect(drawer).toHaveAccessibleDescription(
-        `For ${fsi('Kavya Mehta')} · shows in Tasks and on this person’s timeline`,
+        `For ${fsi('Kavya Mehta')} · shows in Tasks, and on this person’s timeline once done`,
       ),
     );
     expect(fetchContact).toHaveBeenCalledWith(KAVYA.id);
@@ -385,7 +385,7 @@ describe('NewTaskDrawer on clinozy-be (KICKOFF §6.10 New task, Q-T4)', () => {
     const { drawer, user } = await openNewTask({ contact: KAVYA.id });
     await waitFor(() =>
       expect(drawer).toHaveAccessibleDescription(
-        `For ${fsi('Kavya Mehta')} · shows in Tasks and on this person’s timeline`,
+        `For ${fsi('Kavya Mehta')} · shows in Tasks, and on this person’s timeline once done`,
       ),
     );
     await user.click(screen.getByTestId('new-task-for-clear'));
@@ -420,7 +420,7 @@ describe('NewTaskDrawer on clinozy-be (KICKOFF §6.10 New task, Q-T4)', () => {
 
     await waitFor(() =>
       expect(drawer).toHaveAccessibleDescription(
-        `For ${fsi('Meera Rao')} · shows in Tasks and on this person’s timeline`,
+        `For ${fsi('Meera Rao')} · shows in Tasks, and on this person’s timeline once done`,
       ),
     );
     expect(findContactByPhone).toHaveBeenCalledWith('+919825011299');
@@ -452,7 +452,7 @@ describe('NewTaskDrawer on clinozy-be (KICKOFF §6.10 New task, Q-T4)', () => {
 
     await waitFor(() =>
       expect(drawer).toHaveAccessibleDescription(
-        `For ${fsi('Kavya Mehta')} · shows in Tasks and on this person’s timeline`,
+        `For ${fsi('Kavya Mehta')} · shows in Tasks, and on this person’s timeline once done`,
       ),
     );
     expect(createContact).not.toHaveBeenCalled();

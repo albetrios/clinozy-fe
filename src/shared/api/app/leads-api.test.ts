@@ -1,12 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/core/http/api.ts', () => ({
+import type * as ApiModule from '@/core/http/api.ts';
+
+vi.mock('@/core/http/api.ts', async (importOriginal) => ({
+  buildApiPath: (await importOriginal<typeof ApiModule>()).buildApiPath,
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
+vi.mock('@/core/http/fetch-client.ts', () => ({ apiClient: { post: vi.fn() } }));
 import { api } from '@/core/http/api.ts';
+import { apiClient } from '@/core/http/fetch-client.ts';
 
 import { appInstant } from './app-time.ts';
 import {
+  addLeadInvolved,
   claimLead,
   countOpenLeadTasks,
   countUnrepliedLeads,
@@ -16,6 +22,7 @@ import {
   leadListQuery,
   listLeads,
   releaseLead,
+  removeLeadInvolved,
   restoreLead,
   updateLead,
 } from './leads-api.ts';
@@ -466,13 +473,13 @@ describe('updateLead', () => {
 
     await updateLead({
       leadId: LEAD_ID,
-      fields: { involvedIds: [RIYA, NIDHI] },
+      fields: { ownerId: RIYA },
       idempotencyKey: 'key-toggle',
     });
 
     expect(api.patch).toHaveBeenCalledWith('/app/leads/{lead_id}', {
       params: { lead_id: LEAD_ID },
-      body: { involved_membership_ids: [RIYA, NIDHI] },
+      body: { owner_membership_id: RIYA },
       idempotencyKey: 'key-toggle',
     });
     expect(lastPatchBody().expected_updated_at).toBeUndefined();
@@ -481,7 +488,19 @@ describe('updateLead', () => {
   it('names every field the API’s way', async () => {
     vi.mocked(api.patch).mockResolvedValueOnce({ data: leadRow() } as never);
     await updateLead({ leadId: LEAD_ID, fields: FIELDS, idempotencyKey: 'key-all' });
-    expect(lastPatchBody()).toEqual(FIELDS_BODY);
+    expect(lastPatchBody()).toEqual(
+      Object.fromEntries(
+        Object.entries(FIELDS_BODY).filter(([key]) => key !== 'involved_membership_ids'),
+      ),
+    );
+  });
+
+  it('never writes the whole team: a change carries no involved list (bug 123)', async () => {
+    vi.mocked(api.patch).mockResolvedValueOnce({ data: leadRow() } as never);
+    // A caller holding a whole lead's fields, as read earlier, the team among them.
+    const stale: Partial<LeadFields> = { notes: 'x', involvedIds: [RIYA] };
+    await updateLead({ leadId: LEAD_ID, fields: stale, idempotencyKey: 'key-stale' });
+    expect(lastPatchBody()).toEqual({ notes: 'x' });
   });
 });
 
@@ -540,5 +559,35 @@ describe('deleteLead', () => {
       reason: 'duplicate',
       note: undefined,
     });
+  });
+});
+
+describe('one person on a lead’s team (bug 123)', () => {
+  it('"+" posts only that member, with the action’s key, and answers the lead', async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce({
+      data: leadRow({ involved_membership_ids: [RIYA] }),
+    } as never);
+    const lead = await addLeadInvolved({
+      leadId: LEAD_ID,
+      membershipId: RIYA,
+      idempotencyKey: 'key-add',
+    });
+    expect(apiClient.post).toHaveBeenCalledWith(
+      `/api/v1/app/leads/${LEAD_ID}/involved-members`,
+      { membership_id: RIYA },
+      { idempotencyKey: 'key-add' },
+    );
+    expect(lead.involvedIds).toEqual([RIYA]);
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('"×" deletes only that member', async () => {
+    vi.mocked(api.delete).mockResolvedValueOnce({ data: undefined } as never);
+    await removeLeadInvolved({ leadId: LEAD_ID, membershipId: RIYA });
+    expect(api.delete).toHaveBeenCalledWith(
+      '/app/leads/{lead_id}/involved-members/{membership_id}',
+      { params: { lead_id: LEAD_ID, membership_id: RIYA } },
+    );
+    expect(api.patch).not.toHaveBeenCalled();
   });
 });
