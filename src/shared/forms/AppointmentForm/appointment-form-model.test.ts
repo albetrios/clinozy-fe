@@ -7,12 +7,14 @@ import {
   contactHit,
   DOCTOR_ARJUN,
   DOCTOR_NISHA,
+  slotDay,
   TEST_BRANCH_ID,
 } from '@/tests/utils/appointment-doubles.ts';
 
 import {
   applyAppointmentChange,
   type AppointmentDraft,
+  clearedTimeReason,
   copiesAsIs,
   copyDraftOf,
   createInputOf,
@@ -20,6 +22,7 @@ import {
   draftComplete,
   draftOf,
   emptyDraft,
+  freeTimeCheck,
   hourLabel,
   isDraftDirty,
   leadBookingPrefill,
@@ -27,6 +30,7 @@ import {
   movesAtCheckIn,
   newContactPhone,
   newDraftOf,
+  offeredCommonTreatments,
   patchOf,
   rebaseDraft,
   rescheduleDraftOf,
@@ -40,6 +44,8 @@ import {
   slotMoved,
   snapLength,
   startingDoctorId,
+  timeNeedsCheck,
+  treatmentTypePick,
   type WhoDraft,
   whoOfContact,
 } from './appointment-form-model.ts';
@@ -629,5 +635,184 @@ describe('what a save sends', () => {
     // Confirmed again by the desk: that is a pick, so it is sent (bug 32).
     expect(moveRouteOf({ ...moved, status: 'confirmed' }, peel)).toBe('confirm');
     expect(moveRouteOf(draftOf(peel), peel)).toBeNull();
+  });
+});
+
+describe('the common treatments the clinic does not sell itself (bug 105)', () => {
+  it('offers none while the clinic’s list loads — the built-in twin is never picked first', () => {
+    expect(offeredCommonTreatments(undefined)).toEqual([]);
+  });
+
+  it('offers all four to a clinic with no offerings', () => {
+    expect(offeredCommonTreatments([]).map((treatment) => treatment.label)).toEqual([
+      'Treatment',
+      'LHR Treatment',
+      'Peel',
+      'Hydrafacial',
+    ]);
+  });
+
+  it('hides one the clinic has under any state or branch — spaces and case aside', () => {
+    const offered = offeredCommonTreatments([
+      { name: ' hydrafacial ', category: 'treatment' },
+      // Switched off, or sold only at another branch: still the clinic's own, never the twin.
+      { name: 'Peel', category: 'treatment' },
+    ]).map((treatment) => treatment.label);
+    expect(offered).toEqual(['Treatment', 'LHR Treatment']);
+  });
+});
+
+describe('a visit whose time is locked (bug 156)', () => {
+  const checkedIn = booked({ status: 'checked_in', time: '09:30', durationMin: 20 });
+
+  it('keeps type, treatment, length, doctor, branch and slot as they are', () => {
+    const changes = [
+      { kind: 'type', type: 'treatment' },
+      { kind: 'treatment', label: 'Peel', offeringId: null, minutes: 30 },
+      { kind: 'length', minutes: 60 },
+      { kind: 'doctor', doctorId: DOCTOR_ARJUN.id },
+      { kind: 'branch', branchId: 'brn_other' },
+      { kind: 'date', date: APPOINTMENT_TOMORROW },
+      { kind: 'time', time: '10:00', saved: null },
+    ] as const;
+    for (const change of changes) {
+      expect(applyAppointmentChange(checkedIn, change)).toBe(checkedIn);
+    }
+  });
+
+  it('still takes its reason and notes', () => {
+    expect(
+      applyAppointmentChange(checkedIn, { kind: 'notes', text: 'Wants a peel' }),
+    ).toMatchObject({ notes: 'Wants a peel', time: '09:30', doctorId: DOCTOR_NISHA.id });
+    expect(
+      applyAppointmentChange(checkedIn, { kind: 'reason', text: 'Peel' }).reason,
+    ).toBe('Peel');
+  });
+});
+
+describe('a picked time after a new length (bug 118)', () => {
+  it('asks for a check once the length changes under a picked time', () => {
+    const picked = booked({ time: '18:30', durationMin: 30 });
+    const longer = applyAppointmentChange(picked, { kind: 'length', minutes: 60 });
+    expect(timeNeedsCheck(picked, longer, false)).toBe(true);
+    // A new time, or none, needs none; another field keeps what was asked.
+    const repicked = applyAppointmentChange(longer, {
+      kind: 'time',
+      time: '14:00',
+      saved: null,
+    });
+    expect(timeNeedsCheck(longer, repicked, true)).toBe(false);
+    expect(timeNeedsCheck(picked, { ...longer, time: null }, false)).toBe(false);
+    const noted = applyAppointmentChange(longer, { kind: 'notes', text: 'x' });
+    expect(timeNeedsCheck(longer, noted, true)).toBe(true);
+    expect(timeNeedsCheck(longer, noted, false)).toBe(false);
+  });
+
+  it('clears a time the new length’s free starts no longer hold', () => {
+    const draft = booked({ date: TODAY, time: '18:30', durationMin: 60 });
+    expect(freeTimeCheck(draft, slotDay(TODAY, ['10:00', '14:00']), 30)).toBe('clear');
+    // A closed day holds no start either.
+    expect(
+      freeTimeCheck(
+        draft,
+        slotDay(TODAY, [], { closedReason: 'doctor_off', closedLabel: null }),
+        30,
+      ),
+    ).toBe('clear');
+  });
+
+  it('keeps a time that still fits', () => {
+    const draft = booked({ date: TODAY, time: '14:00', durationMin: 60 });
+    expect(freeTimeCheck(draft, slotDay(TODAY, ['10:00', '14:00']), 30)).toBe('keep');
+  });
+
+  it('cannot judge another day’s starts, or a time off the grid’s step', () => {
+    const draft = booked({ date: TODAY, time: '13:15', durationMin: 60 });
+    expect(freeTimeCheck(draft, slotDay(TODAY, ['10:00']), 30)).toBe('unknown');
+    expect(freeTimeCheck(draft, slotDay(TODAY, ['10:00']), 15)).toBe('clear');
+    expect(
+      freeTimeCheck({ ...draft, time: '14:00' }, slotDay(APPOINTMENT_TOMORROW, []), 30),
+    ).toBe('unknown');
+  });
+
+  it('keeps a time off every grid — an old 10:10 visit made longer — and stops checking: the save asks the server', () => {
+    const draft = booked({ date: TODAY, time: '10:10', durationMin: 60 });
+    // On the 30-minute rows the 15-minute ones are still to come; on the finest there is no other.
+    expect(freeTimeCheck(draft, slotDay(TODAY, ['10:00']), 30)).toBe('unknown');
+    expect(freeTimeCheck(draft, slotDay(TODAY, ['10:00']), 15)).toBe('keep');
+  });
+});
+
+describe('what the Treatment type chip books (bug 105)', () => {
+  const OWN = { id: 'off_treat', name: 'Treatment', durationMin: 90 };
+
+  it('books the built-in one only while it is on offer', () => {
+    expect(treatmentTypePick([], offeredCommonTreatments([]))).toBe('common');
+  });
+
+  it('books the clinic’s own "Treatment", with its offering and length', () => {
+    const common = offeredCommonTreatments([
+      { name: 'Treatment', category: 'treatment' },
+    ]);
+    const pick = treatmentTypePick([OWN], common);
+    expect(pick).toEqual({ label: 'Treatment', offeringId: 'off_treat', minutes: 90 });
+    const draft = applyAppointmentChange(emptyDraft(TODAY), {
+      kind: 'type',
+      type: 'treatment',
+      treatment: pick,
+    });
+    expect(draft).toMatchObject({
+      type: 'treatment',
+      serviceLabel: 'Treatment',
+      offeringId: 'off_treat',
+      durationMin: 90,
+    });
+  });
+
+  it('asks for a treatment when the clinic’s own is not on offer, or its list loads', () => {
+    const common = offeredCommonTreatments([
+      { name: 'Treatment', category: 'treatment' },
+    ]);
+    expect(treatmentTypePick([], common)).toBe('ask');
+    expect(treatmentTypePick([], offeredCommonTreatments(undefined))).toBe('ask');
+    const draft = applyAppointmentChange(emptyDraft(TODAY), {
+      kind: 'type',
+      type: 'treatment',
+      treatment: 'ask',
+    });
+    expect(draft).toMatchObject({
+      type: 'treatment',
+      serviceLabel: '',
+      offeringId: null,
+    });
+    expect(detailsDone({ ...draft, doctorId: DOCTOR_NISHA.id })).toBe(false);
+  });
+
+  it('is hidden only by the clinic’s treatments — never a product or a consultation of the name', () => {
+    const offered = offeredCommonTreatments([
+      { name: 'Peel', category: 'product' },
+      { name: 'Treatment', category: 'consultation' },
+      { name: 'LHR Treatment', category: 'lhr' },
+    ]).map((treatment) => treatment.label);
+    expect(offered).toEqual(['Treatment', 'Peel', 'Hydrafacial']);
+  });
+});
+
+describe('why a picked time was cleared (bug 118)', () => {
+  const now = Date.parse('2026-10-03T12:00:00+05:30');
+
+  it('says it passed once its start is behind, else that the visit no longer fits', () => {
+    const draft = booked({ date: TODAY, time: '10:00', durationMin: 60 });
+    expect(clearedTimeReason(draft, slotDay(TODAY, ['14:00']), now)).toBe('passed');
+    expect(
+      clearedTimeReason({ ...draft, time: '18:30' }, slotDay(TODAY, ['14:00']), now),
+    ).toBe('length');
+    expect(
+      clearedTimeReason(
+        { ...draft, time: '18:30' },
+        slotDay(TODAY, [], { closedReason: 'past', closedLabel: null }),
+        now,
+      ),
+    ).toBe('passed');
   });
 });

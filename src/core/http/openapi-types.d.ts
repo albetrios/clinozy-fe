@@ -7469,6 +7469,10 @@ export interface operations {
                             working_days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
                         };
                         meta?: {
+                            removed_members: {
+                                membership_id: string;
+                                upcoming_appointments: number;
+                            }[];
                             request_id: string;
                         };
                     };
@@ -8191,6 +8195,10 @@ export interface operations {
                             membership_id?: string;
                         }[];
                         meta?: {
+                            removed_members: {
+                                membership_id: string;
+                                upcoming_appointments: number;
+                            }[];
                             request_id: string;
                         };
                     };
@@ -8522,6 +8530,10 @@ export interface operations {
                             area?: string;
                             city?: string;
                             closes_at?: string;
+                            default_doctor_membership_id?: string | null;
+                            default_front_desk_membership_id?: string | null;
+                            default_pharmacist_membership_id?: string | null;
+                            default_therapist_membership_id?: string | null;
                             gst_number?: string | null;
                             id?: string;
                             is_main?: boolean;
@@ -31983,6 +31995,10 @@ export interface operations {
                             working_days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
                         };
                         meta?: {
+                            removed_branches: {
+                                branch_id: string;
+                                upcoming_appointments: number;
+                            }[];
                             request_id: string;
                         };
                     };
@@ -32185,6 +32201,10 @@ export interface operations {
                             working_days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
                         };
                         meta?: {
+                            removed_branches: {
+                                branch_id: string;
+                                upcoming_appointments: number;
+                            }[];
                             request_id: string;
                         };
                     };

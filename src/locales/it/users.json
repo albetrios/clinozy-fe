@@ -137,7 +137,15 @@
     "mobileInvalid": "Il cellulare deve avere 10 cifre",
     "noPlatformRole": "Non c’è ancora un ruolo da assegnare · chiedi a un amministratore",
     "added": "{{name}} aggiunto",
-    "saved": "{{name}} salvato"
+    "saved": "{{name}} salvato",
+    "comingVisits": {
+      "message_one": "{{name}} ha ancora {{count}} visita in programma a {{branch}}. Resta prenotata; spostala o scegli un’altra persona.",
+      "message_many": "{{name}} ha ancora {{count}} visite in programma a {{branch}}. Restano prenotate; spostale o scegli un’altra persona.",
+      "message_other": "{{name}} ha ancora {{count}} visite in programma a {{branch}}. Restano prenotate; spostale o scegli un’altra persona.",
+      "someone": "Un membro del team",
+      "someBranch": "una sede precedente",
+      "see": "Vedi le visite"
+    }
   },
   "deleteUser": {
     "title": "Eliminare questo utente?",

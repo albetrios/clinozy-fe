@@ -181,6 +181,9 @@
       "booked": "Reservada {{id}} · {{day}} {{time}} · solicitud de confirmación en cola",
       "bookedQueued": "Reservada {{id}} · {{day}} {{time}} · recordatorio programado",
       "bookedOnly": "Reservada {{id}} · {{day}} {{time}}",
+      "bookedAt": "Reservada {{id}} en {{branch}} · {{day}} {{time}} · solicitud de confirmación en cola",
+      "bookedAtQueued": "Reservada {{id}} en {{branch}} · {{day}} {{time}} · recordatorio en cola",
+      "bookedAtOnly": "Reservada {{id}} en {{branch}} · {{day}} {{time}}",
       "moved": "{{id}} movida a {{day}} {{time}} · solicitud de confirmación en cola",
       "movedOnly": "{{id}} movida a {{day}} {{time}}",
       "updated": "{{id}} actualizada",
@@ -261,7 +264,14 @@
     }
   },
   "visits": {
-    "record": "Visita"
+    "record": "Visita",
+    "branchChoice": {
+      "title": "¿En qué sucursal es esta visita?",
+      "description": "Trabajas en más de una sucursal · elige dónde se atiende hoy al paciente",
+      "group": "Sucursal de la visita",
+      "homeBranch": "Sucursal del paciente",
+      "confirm": "Iniciar la visita aquí"
+    }
   },
   "patientDelete": {
     "title": "¿Eliminar este paciente?",
@@ -1173,6 +1183,7 @@
     },
     "details": {
       "title": "Cita",
+      "lockedHint": "Esta visita ya empezó · el tipo, el tratamiento, el médico y la duración ya no se pueden cambiar",
       "type": "Tipo",
       "typeGroup": "Tipo de cita",
       "types": {
@@ -1197,17 +1208,23 @@
       },
       "treatment": "Tratamiento",
       "pickTreatment": "Elige un tratamiento",
+      "notSold": "{{name}} (ya no se vende)",
+      "notSoldHere": "{{name}} (no se vende en esta sucursal)",
+      "treatmentNotSold": "{{name}} no se vende en {{branch}} · elige otro tratamiento",
+      "treatmentRetired": "{{name}} ya no se vende · elige otro tratamiento",
       "searchTreatments": "Buscar tratamientos",
       "common": "Habituales",
       "fromOfferings": "De los servicios",
       "branch": "Sucursal",
       "pickBranch": "Elige una sucursal",
-      "branchClosed": "Sucursal cerrada",
-      "branchClosedHint": "Esta sucursal está cerrada · elige otra para mover la cita",
+      "branchNotBookable": "No se puede reservar aquí",
+      "branchNotBookableHint": "Esta sucursal no está abierta para tus reservas · elige otra para mover la visita",
       "doctor": "Médico",
       "pickDoctor": "Elige un médico",
       "searchDoctors": "Buscar médicos y terapeutas",
       "doctorInactive": "Este médico no está activo · elige otro médico",
+      "notAtBranch": "{{name}} (no trabaja en esta sucursal)",
+      "doctorLeftBranch": "{{name}} no trabaja en {{branch}} · elige otro médico",
       "length": "Duración",
       "minutes": "{{minutes}} min",
       "minutesHint": "{{minutes}} minutos",
@@ -1236,7 +1253,8 @@
         "branchInactive": "Esta sede no acepta reservas",
         "closedDay": "La clínica cierra este día · elige otra fecha",
         "holiday": "Cerrado por {{label}} · elige otra fecha",
-        "doctorOff": "El médico no trabaja este día · elige otra fecha u otro médico"
+        "doctorOff": "El médico no trabaja este día · elige otra fecha u otro médico",
+        "doctorNotAtBranch": "Este médico no trabaja en esta sucursal · elige otro médico"
       },
       "am": "a. m.",
       "pm": "p. m.",
@@ -1244,7 +1262,9 @@
       "free": "{{time}} · libre",
       "locked": "Bloqueado",
       "lockedSummary": "{{day}} · {{time}} · bloqueado tras registrar la llegada",
-      "lockedToast": "La fecha y la hora se bloquean cuando el paciente ha llegado"
+      "lockedToast": "La fecha y la hora se bloquean cuando el paciente ha llegado",
+      "clearedLength": "{{time}} ya no sirve para una visita de {{minutes}} minutos · elige una hora",
+      "clearedPassed": "{{time}} ya pasó · elige una hora"
     },
     "footer": {
       "pickTime": "Elige una hora",
@@ -1259,6 +1279,7 @@
       "passed": "Esa hora ya pasó · elige un horario futuro",
       "taken": "Acaba de ocuparse · elige otro horario",
       "doctor": "Elige un médico",
+      "noDoctorAtBranch": "Aún no trabaja ningún médico en esta sucursal · añade uno en Ajustes › Sucursales",
       "branch": "No hay ninguna sede abierta para reservar",
       "statusNotSaved": "Tus cambios están guardados, pero la cita aún no está como «{{status}}». Reintentar lo completa."
     },

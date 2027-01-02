@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { API_BASE_PATH } from '@/core/config/constants.ts';
 import { api, type ApiData } from '@/core/http/api.ts';
 import { apiClient } from '@/core/http/fetch-client.ts';
+import type { operations } from '@/core/http/openapi-types.d.ts';
 import { wireSchema } from '@/core/http/wire-schema.ts';
 import type { OrganizationPermission } from '@/core/rbac/policies.ts';
 import { isoDateString } from '@/core/types/wire.ts';
@@ -125,6 +126,55 @@ function toMember(wire: MembershipWire): Member {
   };
 }
 
+/** A member save's answer `meta`, which `ApiData` (the `data` only) does not reach. */
+type ApiMemberSaveMeta = NonNullable<
+  operations['patchTenancyOrganizationMembershipsBymembership_id']['responses'][200]['content']['application/json']['meta']
+>;
+
+/**
+ * `meta.removed_branches` (#202): the branches a save took the member off, each with the visits
+ * still booked with them there from today on — those stay booked. The invite's `POST` carries
+ * the same key.
+ */
+const removedBranchesWire = wireSchema<ApiMemberSaveMeta['removed_branches']>()(
+  z.array(
+    z.object({
+      branch_id: z.string(),
+      upcoming_appointments: z.number().int().nonnegative(),
+    }),
+  ),
+);
+const memberSaveMetaWire = z.object({ removed_branches: removedBranchesWire });
+
+/** A branch a save took the member off, and how many visits they still have to come there. */
+interface RemovedMemberBranch {
+  /** `brn_…` — named on screen from the branch list, never shown. */
+  branchId: string;
+  comingVisits: number;
+}
+
+/** A saved member, with the branches the save took them off. */
+export interface SavedMember extends Member {
+  /**
+   * Empty when they left none, or the server does not say. Absent only from a test double of
+   * an older answer, which reads as none.
+   */
+  removedBranches?: RemovedMemberBranch[];
+}
+
+/**
+ * The branches a member save's answer says it took them off. None from a server that does not
+ * say (an older one) or says it in another shape — the save itself stands either way.
+ */
+function removedBranchesOf(meta: unknown): RemovedMemberBranch[] {
+  const parsed = memberSaveMetaWire.safeParse(meta ?? {});
+  if (!parsed.success) return [];
+  return parsed.data.removed_branches.map((row) => ({
+    branchId: row.branch_id,
+    comingVisits: row.upcoming_appointments,
+  }));
+}
+
 /** The members list's server-side filters beside search, sort and the cursor. */
 export interface MemberListParams extends ListPageParams {
   status?: MembershipStatus;
@@ -174,7 +224,8 @@ function listSortOf(sort: string | undefined): 'name' | 'created_at' | undefined
  * status, roles, phone, tone, branches, working days, hours and commission. With
  * `expectedUpdatedAt`, clinozy-be answers `409 record_changed` when the row moved since it was
  * read. clinozy-be refuses the owner's roles and status (transfer ownership first) and the
- * caller's own status.
+ * caller's own status. Answers the member and the branches the change took them off
+ * (`meta.removed_branches`, #202), with the visits they still have to come there.
  */
 export async function updateMember({
   membershipId,
@@ -184,7 +235,7 @@ export async function updateMember({
   membershipId: string;
   change: MemberChange;
   idempotencyKey?: string;
-}): Promise<Member> {
+}): Promise<SavedMember> {
   const response = await api.patch('/tenancy/organization/memberships/{membership_id}', {
     params: { membership_id: membershipId },
     body: {
@@ -201,7 +252,10 @@ export async function updateMember({
     },
     idempotencyKey,
   });
-  return toMember(membershipWire.parse(response.data));
+  return {
+    ...toMember(membershipWire.parse(response.data)),
+    removedBranches: removedBranchesOf(response.meta),
+  };
 }
 
 /**
@@ -273,7 +327,8 @@ export async function deleteOrganization(): Promise<void> {
  * clinic details given, and emails the invitee a link. The row joins the members list as
  * `invited` — its name is the email until they set one. clinozy-be refuses a role carrying a code
  * the inviter lacks (403), a full plan (`409 seat_limit_reached`), an existing member
- * (`409 membership_already_exists`) and a disposable address (`400 disposable_email`).
+ * (`409 membership_already_exists`) and a disposable address (`400 disposable_email`). Its
+ * answer may name branches the save took them off (`meta.removed_branches`), as an edit's does.
  */
 export async function inviteMember({
   invite,
@@ -281,7 +336,7 @@ export async function inviteMember({
 }: {
   invite: MemberInvite;
   idempotencyKey?: string;
-}): Promise<Member> {
+}): Promise<SavedMember> {
   const response = await api.post('/tenancy/organization/memberships', {
     body: {
       email: invite.email,
@@ -297,7 +352,10 @@ export async function inviteMember({
     },
     idempotencyKey,
   });
-  return toMember(membershipWire.parse(response.data));
+  return {
+    ...toMember(membershipWire.parse(response.data)),
+    removedBranches: removedBranchesOf(response.meta),
+  };
 }
 
 // ── Invitations (the organization's side) ──

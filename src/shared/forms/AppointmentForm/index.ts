@@ -3,6 +3,7 @@ export {
   APPOINTMENT_FORM_NS,
   APPOINTMENT_FORM_TEST_IDS,
 } from './appointment-form.constants.ts';
+export { bookingBranchId } from './appointment-form-branch.ts';
 export {
   type AppointmentFormMode,
   type AppointmentFormPrefill,

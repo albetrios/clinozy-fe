@@ -19,6 +19,9 @@ const OWNERS = [
   // Day close picks one open branch from it.
   'src/pages/organization/$organizationSlug/payments/components/DayCloseDrawer/day-close-view.ts',
   'src/pages/organization/$organizationSlug/payments/components/DayCloseDrawer/DayCloseDrawer.tsx',
+  // Start visit reads it at the click (not the render) and picks one open branch from it through
+  // `openBranchFilter` — a click before the header has loaded still starts at its branch (#162).
+  'src/shared/hooks/useVisits/useVisits.ts',
 ];
 
 const DEFAULT_BRANCH =

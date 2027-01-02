@@ -5,7 +5,6 @@ import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
-import { appToday } from '@/shared/api/app/app-time.ts';
 import { fetchPayment, paymentQueryKeys } from '@/shared/api/app/payments-api.ts';
 import {
   ledgerDayOf,
@@ -36,6 +35,7 @@ import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
 import type { HttpError } from '@/shared/errors/HttpError.ts';
 import { type LoadFailure, queryFailure } from '@/shared/errors/load-failure.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useDrawerSave } from '@/shared/hooks/useDrawerSave/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
@@ -501,7 +501,7 @@ function SendSession({
   const { t } = useTranslation(PAYMENTS_NS);
   const { t: tApp } = useTranslation(APP_NS);
   const idPrefix = `send-${useId().replace(/:/g, '')}`;
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const { readOnly: noWrite, canDelete, canAttach } = useDrawerAccess(props);
   const [dayClosed, setDayClosed] = useState(false);
   const readOnly = noWrite || dayClosed;
@@ -631,7 +631,7 @@ export function SendPaymentDrawer(props: SendPaymentDrawerProps) {
   );
   const { openBranches, isPending } = useBranches();
   const { preferences } = usePreferences();
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const read = useSendBills(props.mode === 'create');
   const opened = useOpenedOnce(!isPending && read !== null, session);
   if (!opened) return null;

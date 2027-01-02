@@ -613,6 +613,7 @@ export const NAMESPACE_KEY_SUFFIXES = [
  */
 export const NAMESPACE_STORAGE_KEYS = [
   'branch-hours',
+  'clinic-time-zone',
   'last-activity',
   'logout-pending',
   'removal',

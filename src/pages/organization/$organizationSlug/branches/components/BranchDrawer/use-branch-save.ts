@@ -6,7 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { readNow } from '@/core/http/queryClient.ts';
 import type { Role } from '@/shared/api/app/app-schema.ts';
 import type { AppBranch, BranchInput } from '@/shared/api/app/branches-contracts.ts';
-import { branchListKey, fetchBranches } from '@/shared/api/app/branches-manage-api.ts';
+import {
+  branchListKey,
+  fetchBranches,
+  type RemovedBranchMember,
+} from '@/shared/api/app/branches-manage-api.ts';
+import { doctorCapability } from '@/shared/api/app/doctor-roles.ts';
 import { fetchAllMembers } from '@/shared/api/app/users-api.ts';
 import type { TeamMember } from '@/shared/api/app/users-contracts.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
@@ -98,11 +103,36 @@ const branchChanged = () =>
   });
 
 /**
+ * Someone a save took off the branch who still has visits to come there (#202): those stay
+ * booked with them, and they no longer see them. `name` is the Team's; null when the Team does
+ * not hold them.
+ */
+export interface LeftWithVisits {
+  membershipId: string;
+  /** The branch they left (`brn_…`) — for the notice's id and the link's branch, never shown. */
+  branchId: string;
+  name: string | null;
+  count: number;
+  /**
+   * They hold a doctor role (Doctor or Owner): the Appointments list can show their visits by
+   * doctor. The count also holds the visits where they are the therapist, which it cannot.
+   */
+  isDoctor: boolean;
+}
+
+/**
  * What a save ended with: a branch added, or one saved — by its name. `rowsLeft`: the branch is
- * saved, a row typed under "Places & days" was refused and still holds its text.
+ * saved, a row typed under "Places & days" was refused and still holds its text. `leftWithVisits`:
+ * who the save took off the branch with visits still to come there — only those with one or more.
  */
 export type BranchSaveOutcome =
-  { kind: 'added'; name: string } | { kind: 'saved'; name: string; rowsLeft?: boolean };
+  | { kind: 'added'; name: string }
+  | {
+      kind: 'saved';
+      name: string;
+      rowsLeft?: boolean;
+      leftWithVisits?: LeftWithVisits[];
+    };
 
 /** The branch an edit saves against, with who works there — both as the form last read them. */
 export interface EditedBranch {
@@ -179,6 +209,13 @@ interface SentEdit {
   teamIds: readonly string[];
 }
 
+/** What an edit's write left: the branch as now saved, and who it took off the branch. */
+interface EditWritten {
+  now: EditedBranch;
+  /** Empty when the team did not change, or the answer that would say never came. */
+  removedMembers: readonly RemovedBranchMember[];
+}
+
 /** Whether a later read of the branch holds what an edit sent. */
 function holds({ branch, teamIds }: EditedBranch, sent: SentEdit): boolean {
   const { workingDays, state, ...fields } = sent.input;
@@ -229,12 +266,12 @@ function useEditSave() {
     return { now, landed: holds(now, sent) };
   };
 
-  return async (from: EditedBranch, sent: SentEdit): Promise<EditedBranch> => {
+  return async (from: EditedBranch, sent: SentEdit): Promise<EditWritten> => {
     const { now, landed } = await settle(from, sent);
-    if (landed) return now;
+    if (landed) return { now, removedMembers: [] };
     const teamChanged = !sameSet(sent.teamIds, now.teamIds);
     try {
-      const branch = await saveBranch.mutateAsync({
+      const { branch, removedMembers } = await saveBranch.mutateAsync({
         branch: now.branch,
         input: sent.input,
         ...(teamChanged
@@ -243,7 +280,7 @@ function useEditSave() {
       });
       unanswered.current = null;
       base.current = { from, now: { ...now, branch, teamIds: sent.teamIds } };
-      return base.current.now;
+      return { now: base.current.now, removedMembers };
     } catch (error) {
       if (isOutcomeUnknown(error)) unanswered.current = sent;
       throw error;
@@ -262,7 +299,8 @@ function useEditSave() {
  * was read from, never a copy refreshed behind it, and takes the team along ({@link useEditSave}):
  * refused, it changes nothing. What was typed under "Places & days" and not added is saved once
  * the branch is; a row refused then keeps the drawer open on the saved branch. One toast on
- * success: "Vesu branch added" / "Vesu saved".
+ * success: "Vesu branch added" / "Vesu saved". The outcome names who the save took off the
+ * branch with visits still to come there (#202), for the drawer to say so.
  */
 export function useBranchSave({
   form,
@@ -290,20 +328,53 @@ export function useBranchSave({
   /** The form as a save left it when only its rows were refused: the next one sends the rows alone. */
   const savedForm = useRef<string>(null);
 
+  /** Whether a Team member may be a visit's doctor — over the roles they hold, by preset. */
+  const isDoctorMember = (member: TeamMember | undefined) =>
+    member !== undefined &&
+    doctorCapability(member.roleIds.map((id) => ({ id, preset: presetOf(id) })))(member);
+
+  /** Who the save took off the branch with visits still to come there, named from the Team. */
+  const leftWithVisitsOf = (
+    branchId: string,
+    removed: readonly RemovedBranchMember[],
+  ): LeftWithVisits[] =>
+    removed
+      .filter((row) => row.comingVisits > 0)
+      .map((row) => {
+        const member = members.find((each) => each.membershipId === row.membershipId);
+        return {
+          membershipId: row.membershipId,
+          branchId,
+          name: member?.name ?? null,
+          count: row.comingVisits,
+          isDoctor: isDoctorMember(member),
+        };
+      });
+
   /** The edit, then its typed rows. */
-  const writeEdit = async (from: EditedBranch, sent: SentEdit) => {
+  const writeEdit = async (
+    from: EditedBranch,
+    sent: SentEdit,
+  ): Promise<BranchSaveOutcome> => {
     let name = from.branch.name;
+    let leftWithVisits: LeftWithVisits[] = [];
     if (savedForm.current !== JSON.stringify(form.getValues())) {
       savedForm.current = null;
-      const saved = await saveEdit(from, sent);
+      const { now: saved, removedMembers } = await saveEdit(from, sent);
       ({ name } = saved.branch);
+      leftWithVisits = leftWithVisitsOf(saved.branch.id, removedMembers);
       if (rows?.dirty) {
         accept(saved);
         savedForm.current = JSON.stringify(form.getValues());
       }
     }
     const rowsLeft = rows?.dirty === true && !(await rows.save());
-    return { kind: 'saved', name, ...(rowsLeft && { rowsLeft }) } as const;
+    return {
+      kind: 'saved',
+      name,
+      ...(rowsLeft && { rowsLeft }),
+      ...(leftWithVisits.length > 0 && { leftWithVisits }),
+    };
   };
 
   return useDrawerSave<BranchFormValues, BranchSaveOutcome>({
@@ -356,7 +427,7 @@ export function useBranchSave({
         return writeEdit(edited, { input: save.input, teamIds: save.memberIds ?? [] });
       }
       const added = await addBranch.mutateAsync(save);
-      return { kind: 'added', name: added.name };
+      return { kind: 'added', name: added.branch.name };
     },
     onDone: (outcome) => onDone(outcome),
     staysOpen: (outcome) => outcome.kind === 'saved' && outcome.rowsLeft === true,

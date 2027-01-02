@@ -35,6 +35,7 @@ import {
   useAppointmentSlotLabel,
 } from '@/shared/hooks/useAppointments/index.ts';
 import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
+import { useAppTimeZone } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useListLoadError } from '@/shared/hooks/useListLoadError/index.ts';
 import { useTeamDirectory } from '@/shared/hooks/useTeamDirectory/index.ts';
 import { useViewportTier } from '@/shared/hooks/useViewportTier/index.ts';
@@ -175,7 +176,9 @@ export function AppointmentsAgenda() {
   const countsOf = new Map(
     groupAppointmentsByDay(rows, counts.data).map((group) => [group.date, group.counts]),
   );
-  const today = appToday();
+  // The clinic's zone: a change in Settings moves today.
+  const clinicZone = useAppTimeZone();
+  const today = appToday(new Date(), clinicZone);
 
   const { openCreate } = navigation;
   const { canEdit, canCreate } = actions;

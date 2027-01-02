@@ -5,7 +5,6 @@ import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { displayId } from '@/shared/api/app/app-display-id.ts';
-import { appToday } from '@/shared/api/app/app-time.ts';
 import { readsMedicalDetails } from '@/shared/api/app/patient-allergies.ts';
 import type { SeenPerson } from '@/shared/api/app/patient-person.ts';
 import { fetchPatient, patientQueryKeys } from '@/shared/api/app/patients-api.ts';
@@ -19,6 +18,7 @@ import type { QuickFillItem } from '@/shared/components/QuickFillRow/index.ts';
 import { RecordDrawer } from '@/shared/components/RecordDrawer/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBranches } from '@/shared/hooks/useBranches/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useDrawerSession } from '@/shared/hooks/useDrawerSession/index.ts';
 import {
   resetFormInPlace,
@@ -386,7 +386,7 @@ function PatientDrawerSession(props: SessionProps) {
   const { openBranches } = useBranches();
   const { preferences } = usePreferences();
   const idPrefix = `patient-${useId().replace(/:/g, '')}`;
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   const editing = props.mode === 'edit' ? props.patient : null;
   const prefill = sessionPrefill(props, fresh);
   const chrome = drawerChrome(props, t);

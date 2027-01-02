@@ -38,6 +38,7 @@ import {
   PopoverTrigger,
 } from '@/shared/components/ui/popover.tsx';
 import { useAppointmentSlotLabel } from '@/shared/hooks/useAppointments/index.ts';
+import { useAppTimeZone } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { Check } from '@/shared/icons/index.ts';
 
 import {
@@ -157,7 +158,9 @@ export function AppointmentCardContent({
   const words = useLatestUpdateWords();
   const { person, doctor, status } = appointment;
   const slot = slotLabel(appointment.date, appointment.startTime);
-  const today = appToday();
+  // The clinic's zone: a change in Settings moves today.
+  const clinicZone = useAppTimeZone();
+  const today = appToday(new Date(), clinicZone);
   const step = nextAction(appointment, today);
   const stepMove = step ? NEXT_ACTION_MOVES[step] : null;
   const subject = {

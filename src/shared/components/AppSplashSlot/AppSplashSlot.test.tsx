@@ -5,6 +5,7 @@ import { axe } from 'vitest-axe';
 
 import { dismissAppSplash, markAppContentSettled } from '@/lib/app-splash.ts';
 import { PRODUCT_NAME } from '@/lib/product-identity.ts';
+import { APP_TIME_ZONE, setAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import { type MeContext, meContextQueryKey } from '@/shared/tenancy/me-context.ts';
 
 import { SPLASH_TEST_IDS } from './app-splash.constants.ts';
@@ -88,6 +89,38 @@ describe('AppSplashSlot', () => {
       expect(block.getByTestId(SPLASH_TEST_IDS.greeting)).toHaveTextContent(
         'Good morning, Riya',
       );
+    });
+
+    it("greets and names the day on the clinic's own zone, and follows it", () => {
+      // 19:00 UTC on Sat 3 Oct: 00:30 on Sunday in India, 23:00 on Saturday in Dubai.
+      vi.setSystemTime(new Date('2026-10-03T19:00:00Z'));
+      try {
+        renderSlot({});
+        const progress = () => within(slot).getByTestId(SPLASH_TEST_IDS.progress);
+        expect(progress()).toHaveTextContent('Opening Sunday’s schedule');
+        act(() => {
+          setAppTimeZone('Asia/Dubai');
+        });
+        expect(progress()).toHaveTextContent('Opening Saturday’s schedule');
+        expect(within(slot).getByTestId(SPLASH_TEST_IDS.greeting)).toHaveTextContent(
+          'Good evening, Riya',
+        );
+        // 11:45 UTC: 17:15 in India — evening — but 15:45 in Dubai: afternoon.
+        act(() => {
+          setAppTimeZone(APP_TIME_ZONE);
+        });
+        vi.setSystemTime(new Date('2026-10-03T11:45:00Z'));
+        act(() => {
+          setAppTimeZone('Asia/Dubai');
+        });
+        expect(within(slot).getByTestId(SPLASH_TEST_IDS.greeting)).toHaveTextContent(
+          'Good afternoon, Riya',
+        );
+      } finally {
+        act(() => {
+          setAppTimeZone(APP_TIME_ZONE);
+        });
+      }
     });
 
     it('steps the ticker through the clinic’s weekday to "All set"', () => {

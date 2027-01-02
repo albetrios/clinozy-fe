@@ -45,7 +45,7 @@ import {
   preloadLocaleIdle,
 } from '@/lib/i18n/load-namespace.ts';
 import { DEFAULT_LOCALE, type I18nLocale, isI18nLocale } from '@/lib/i18n/locales.ts';
-import { APP_TIME_ZONE } from '@/shared/api/app/app-time-zone.ts';
+import { getAppTimeZone } from '@/shared/api/app/app-time-zone.ts';
 import { persistAcrossTabs } from '@/shared/store/persistAcrossTabs/index.ts';
 
 interface LocaleStore {
@@ -399,7 +399,10 @@ export const useLocaleStore = create<LocaleStore>()(
 
 /**
  * Current regional formatting prefs (for Intl formatters). With no zone picked, instants are read in
- * the clinic's: named here, once, so no page, card or export falls back to the computer's zone.
+ * the clinic's own Timezone (Settings › Clinic — `clinicTimeZone`, by default `getAppTimeZone()` at
+ * the call; a hook passes the one it subscribed to): named here,
+ * once, so no page, card or export falls back to the computer's zone. The clinic's zone is any IANA
+ * zone the server accepts — Intl takes it as it takes the picker's, and only a known one is in force.
  */
 export function localeFormatPrefs(
   state: Pick<
@@ -413,13 +416,16 @@ export function localeFormatPrefs(
     | 'currencyDisplay'
     | 'currencyCode'
   >,
+  clinicTimeZone: string = getAppTimeZone(),
 ) {
   return {
     locale: state.locale,
     formatLocale: state.formatLocale,
     dateFormat: state.dateFormat,
     hourCycle: state.hourCycle,
-    timeZone: state.timeZone === 'auto' ? APP_TIME_ZONE : state.timeZone,
+    timeZone: (state.timeZone === 'auto'
+      ? clinicTimeZone
+      : state.timeZone) as TimeZonePreference,
     numberStyle: state.numberStyle,
     currencyDisplay: state.currencyDisplay,
     currencyCode: state.currencyCode,

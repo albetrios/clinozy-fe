@@ -321,6 +321,7 @@ const CLOSED_KEYS: Readonly<Record<AppointmentClosedReason, string>> = {
   holiday: K.closed.holiday,
   doctor_off: K.closed.doctorOff,
   doctor_inactive: APPOINTMENT_FORM_KEYS.details.doctorInactive,
+  doctor_not_at_branch: K.closed.doctorNotAtBranch,
 };
 
 /**

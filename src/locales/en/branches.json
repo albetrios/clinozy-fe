@@ -106,6 +106,7 @@
       "reviewLink": "sent when you ask a patient for a review after a payment",
       "team": "who works here",
       "preselected": "preselected in forms here",
+      "deskTasks": "gets the visit confirmation tasks here",
       "addFirst": {
         "doctor": "add a doctor to the team first",
         "desk": "add a front desk to the team first",
@@ -134,6 +135,12 @@
     "reviewLinkInvalid": "Enter a link that starts with https://",
     "added": "{{name}} branch added",
     "saved": "{{name}} saved",
+    "comingVisits": {
+      "message_one": "{{name}} still has {{count}} coming visit at {{branch}}. It stays booked; move it or pick someone else.",
+      "message_other": "{{name}} still has {{count}} coming visits at {{branch}}. They stay booked; move them or pick someone else.",
+      "someone": "A team member",
+      "see": "See visits"
+    },
     "contactMissing": "Add the phone and email",
     "pinInvalid": "PIN code needs 6 digits",
     "places": {

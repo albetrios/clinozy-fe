@@ -9,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 
 import { ERRORS_KEYS, ERRORS_NS } from '@/lib/i18n/errors.constants.ts';
 import { organizationTreatmentEdit } from '@/lib/routes/patient-file-builders.ts';
-import { appToday } from '@/shared/api/app/app-time.ts';
 import type { OfferingRecord } from '@/shared/api/app/offerings-contracts.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { doneSessionsOf } from '@/shared/api/app/treatment-sessions.ts';
@@ -20,8 +19,12 @@ import { DataTableColumnChooser } from '@/shared/components/DataTableColumnChoos
 import type { ReadOnlyReason } from '@/shared/components/DrawerFooter/index.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import type { LoadFailure } from '@/shared/errors/load-failure.ts';
+import { bookingBranchId } from '@/shared/forms/AppointmentForm/index.ts';
 import { type AppAccess, useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useBookableTreatments } from '@/shared/hooks/useAppointments/index.ts';
+import { useBranches } from '@/shared/hooks/useBranches/index.ts';
+import { useBranchFilter } from '@/shared/hooks/useBranchFilter/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useOfferings } from '@/shared/hooks/useOfferings/index.ts';
 import { useOpenedOnce } from '@/shared/hooks/useOpenedOnce/index.ts';
 import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
@@ -154,7 +157,7 @@ function TreatmentCheckIn({
   onClose: () => void;
 }) {
   const { patientId, file } = usePatientFileContext();
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
   if (!file) return null;
   return (
     <CheckInDrawer
@@ -226,6 +229,17 @@ function useTreatmentRightNotice(
 }
 
 /**
+ * The branch a new session is at (bug 198): the open visit's, else the one a booking made now would
+ * go to — the header's pick, else the member's main branch ({@link bookingBranchId}).
+ */
+function useSessionBranchId(flow: VisitFlowReturn): string | null {
+  const { openBranches } = useBranches();
+  // The header's open picks: a branch closed since it was picked is not one.
+  const { branchIds: pickedBranchIds } = useBranchFilter();
+  return flow.visit?.booking.branchId ?? bookingBranchId(openBranches, pickedBranchIds);
+}
+
+/**
  * New or Edit treatment — its skeleton until what it starts from is read
  * (`useTreatmentDrawerData`): writable by the member's gate on a session still
  * done; a reversed one reads only. An edit offers "Log check-in" to a member
@@ -248,6 +262,7 @@ function TreatmentDrawerHost({
   useTreatmentRightNotice(treatment, access);
   const flow = useVisitFlowReturn();
   const data = useTreatmentDrawerData(patientId, { flow, editing: treatment !== null });
+  const branchId = useSessionBranchId(flow);
   // The flow's visit is not read yet: its way back is known already.
   const leave = flow.visit || !flow.ready ? flow.backToFlow : onClose;
   if (!data)
@@ -260,6 +275,7 @@ function TreatmentDrawerHost({
         treatment={treatment}
         patientId={patientId}
         {...data}
+        branchId={branchId}
         {...writeGateOf(treatment, access)}
         canReverse={done && access.canUpdate}
         onLogCheckIn={checkInFor ? () => setCheckingIn(true) : undefined}

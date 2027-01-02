@@ -104,6 +104,7 @@
       "reviewLink": "支払い後に患者さんへレビューをお願いするときに送信されます",
       "team": "ここで働く人",
       "preselected": "この拠点のフォームで事前に選択されます",
+      "deskTasks": "この院の来院確認タスクを受け持ちます",
       "addFirst": {
         "doctor": "先に医師をチームに追加してください",
         "desk": "先に受付担当をチームに追加してください",
@@ -132,6 +133,11 @@
     "reviewLinkInvalid": "https:// で始まるリンクを入力してください",
     "added": "拠点 {{name}} を追加しました",
     "saved": "{{name}} を保存しました",
+    "comingVisits": {
+      "message_other": "{{name}} には {{branch}} でまだ {{count}} 件の今後の予約があります。予約はそのまま残ります。移動するか、別の担当者を選んでください。",
+      "someone": "チームメンバー",
+      "see": "予約を見る"
+    },
     "contactMissing": "電話番号とメールを入力してください",
     "pinInvalid": "PINコードは6桁です",
     "places": {

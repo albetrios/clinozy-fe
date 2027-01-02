@@ -1,12 +1,11 @@
 import { useParams } from '@tanstack/react-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { appToday } from '@/shared/api/app/app-time.ts';
 import { feedbackQueryKeys, fetchCheckIn } from '@/shared/api/app/feedback-api.ts';
 import { patientName } from '@/shared/api/app/patients-contracts.ts';
 import { RecordDrawerPending } from '@/shared/components/RecordDrawer/index.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
+import { useAppToday } from '@/shared/hooks/useClinicTimeZone/index.ts';
 import { useDialogRouteRecord } from '@/shared/hooks/useDialogRouteRecord/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
@@ -44,7 +43,7 @@ export function EditCheckInPage() {
     recordLabel: t(CHECK_IN_KEYS.record),
     onMissing: back,
   });
-  const [today] = useState(() => appToday());
+  const today = useAppToday();
 
   return (
     <>
