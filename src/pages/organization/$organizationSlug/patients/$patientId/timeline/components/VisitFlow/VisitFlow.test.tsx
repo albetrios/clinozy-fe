@@ -1565,12 +1565,16 @@ describe('VisitFlow — a paid visit moves on (bug 189; D102, VC10, VC11)', () =
     vi.setSystemTime(APPOINTMENT_NOW);
     world.rxToFill = undefined;
     await openFlow({ visit: billedAtCheckout(0) });
-    await waitFor(() => expect(fetchVisit).toHaveBeenCalledTimes(1));
+    // The clock also runs with real time, so a busy machine can fit in a second poll here: what
+    // matters is that no read without an answer moves the visit, however many there were.
+    await waitFor(() => expect(fetchVisit).toHaveBeenCalled());
     expect(moveFloorStage).not.toHaveBeenCalled();
+    const readsBefore = vi.mocked(fetchVisit).mock.calls.length;
     world.rxToFill = true;
 
     await act(() => vi.advanceTimersByTimeAsync(TODAY_REFETCH_MS));
     await waitFor(() => expect(moveFloorStage).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(fetchVisit).mock.calls.length).toBeGreaterThan(readsBefore);
   });
 
   it('stops for the visit on a refusal (403) — no retry on later polls, said once', async () => {
