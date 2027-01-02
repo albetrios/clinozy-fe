@@ -696,10 +696,6 @@ function useMoneyActions({
       newInvoice({ appointment });
       return;
     }
-    const onABill = (invoices: readonly InvoiceRecord[], id: string) =>
-      invoices.some((invoice) =>
-        invoice.items.some((line) => line.treatmentIds.includes(id)),
-      );
     const unseen = sessions.filter(
       (row) => row.isBilled === true && !onABill(now.invoices, row.id),
     );
@@ -879,6 +875,12 @@ function useCheckActions({
         : undefined,
   };
 }
+
+/** Whether one of these invoices bills the treatment session `id`. */
+const onABill = (invoices: readonly InvoiceRecord[], id: string): boolean =>
+  invoices.some((invoice) =>
+    invoice.items.some((line) => line.treatmentIds.includes(id)),
+  );
 
 /**
  * The visit flow (KICKOFF §6.6 Visit flow; H:4871–4898) on clinozy-be: the visit's records — its
