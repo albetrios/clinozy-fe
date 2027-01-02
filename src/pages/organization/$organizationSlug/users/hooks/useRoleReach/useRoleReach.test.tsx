@@ -3,6 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as HttpApiModule from '@/core/http/api.ts';
 import type { OrganizationPermission } from '@/core/types/permissions.ts';
 import { presetOfRole } from '@/shared/api/app/access-contracts.ts';
 import type * as OrganizationApiModule from '@/shared/api/organization-api.ts';
@@ -10,7 +11,14 @@ import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.
 import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 import { PLATFORM_ROLES } from '@/tests/utils/team-doubles.ts';
 
+import type * as ReachApiModule from './reach-api.ts';
 import { type ReachMember, rolesWithinReach, useRoleReach } from './useRoleReach.ts';
+
+const http = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('@/core/http/api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof HttpApiModule>();
+  return { ...actual, api: { ...actual.api, get: http.get } };
+});
 
 const api = vi.hoisted(() => ({ getRolePermissions: vi.fn() }));
 const reachApi = vi.hoisted(() => ({ fetchMemberCodes: vi.fn() }));
@@ -218,14 +226,17 @@ describe('useRoleReach (#174)', () => {
       expect(result.current.canManageMember(deskRow)).toBe(false);
     });
 
-    it('counts a code this build does not know as beyond the viewer', async () => {
-      reachApi.fetchMemberCodes.mockResolvedValue([
-        ...PRESET_CODES.front_desk,
-        'lab:run',
-      ]);
+    it('compares known codes only: a code this build does not know yet is left out on both sides', async () => {
+      // The server ships a code first (`lab:run`); the viewer's codes hold only known ones, so
+      // counting it would lock every viewer out. The member's codes are read through the wire.
+      const actual = await vi.importActual<typeof ReachApiModule>('./reach-api.ts');
+      reachApi.fetchMemberCodes.mockImplementation(actual.fetchMemberCodes);
+      http.get.mockResolvedValue({
+        data: { permission_codes: [...PRESET_CODES.front_desk, 'lab:run'] },
+      });
       const { result } = renderReach(NO_ROLE_READ);
       await waitFor(() => expect(result.current.resolved).toBe(true));
-      await expect(result.current.confirmManage(deskRow)).resolves.toBe(false);
+      await expect(result.current.confirmManage(deskRow)).resolves.toBe(true);
     });
   });
 });

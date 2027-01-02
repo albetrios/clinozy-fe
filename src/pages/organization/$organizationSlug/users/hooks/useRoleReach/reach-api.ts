@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { api } from '@/core/http/api.ts';
+import { toOrganizationPermissions } from '@/shared/api/my-permissions-api.ts';
 import { orgQueryKeys } from '@/shared/api/organization-query-keys.ts';
 
 const memberPermissionsWire = z.object({ permission_codes: z.array(z.string()) });
@@ -16,7 +17,14 @@ export async function fetchMemberCodes(membershipId: string): Promise<string[]> 
     '/tenancy/organization/memberships/{membership_id}/permissions',
     { params: { membership_id: membershipId } },
   );
-  return memberPermissionsWire.parse(response.data).permission_codes;
+  // Only the codes this build knows, as the viewer's own (`toOrganizationPermissions`) and a
+  // role's (`getRolePermissions`) are: compared on the same footing. A code clinozy-be added
+  // before this build learnt it (the server ships first) would otherwise count as beyond every
+  // viewer — the owner included — and lock them out of members the server lets them manage; the
+  // server still refuses any change beyond the viewer's real reach.
+  return toOrganizationPermissions(
+    memberPermissionsWire.parse(response.data).permission_codes,
+  );
 }
 
 /**

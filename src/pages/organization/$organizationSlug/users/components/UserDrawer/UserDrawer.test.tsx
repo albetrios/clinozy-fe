@@ -693,6 +693,21 @@ describe('UserDrawer — the email is the sign-in id (#205)', () => {
     );
   });
 
+  it('says it on a wrapping line under the email, which the input is described by', async () => {
+    const panel = await openEdit(teamMemberOf(invited, null), {
+      ...ACCESS,
+      canDelete: true,
+    });
+    const line = within(panel).getByTestId('user-drawer-email-invited');
+    expect(line).toHaveTextContent(
+      'Wrong address? Delete this invitation and invite again',
+    );
+    expect(line).not.toHaveClass('truncate');
+    expect(within(panel).getByTestId('user-drawer-email')).toHaveAccessibleDescription(
+      'Wrong address? Delete this invitation and invite again',
+    );
+  });
+
   it('tells a viewer who may not delete the invitation to ask someone who can', async () => {
     const panel = await openEdit(teamMemberOf(invited, null), {
       ...ACCESS,
@@ -807,6 +822,59 @@ describe('UserDrawer — roles beyond the viewer’s own access (#174)', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  describe('a picked role beyond reach (review: it could not be taken off)', () => {
+    const heldDoctor = member('dev', 'dev@clinic.com', [PLATFORM_ROLES.doctor]);
+
+    it('keeps a held one enabled so it can come off — then dims it, even on a double click', async () => {
+      const user = userEvent.setup();
+      api.updateMember.mockReset();
+      api.updateMember.mockResolvedValue(heldDoctor);
+      const panel = await openEdit(teamMemberOf(heldDoctor, null), manager);
+      const chip = within(panel).getByTestId(roleChip('doctor'));
+      expect(chip).toHaveAttribute('aria-pressed', 'true');
+      expect(chip).toBeEnabled();
+      expect(chip).toHaveAttribute('title', 'You can only give access you have yourself');
+      await user.dblClick(chip);
+      expect(chip).toHaveAttribute('aria-pressed', 'false');
+      expect(chip).toBeDisabled();
+      await user.click(within(panel).getByTestId(roleChip('front_desk')));
+      await user.click(within(panel).getByTestId('user-drawer-save'));
+      await waitFor(() => expect(api.updateMember).toHaveBeenCalled());
+      expect(api.updateMember).toHaveBeenCalledWith(
+        expect.objectContaining({
+          change: expect.objectContaining({ roleIds: [PLATFORM_ROLES.front_desk.id] }),
+        }),
+      );
+    });
+
+    it('still saves another field of someone who holds it — the role is not sent', async () => {
+      const user = userEvent.setup();
+      api.updateMember.mockReset();
+      api.updateMember.mockResolvedValue(heldDoctor);
+      const panel = await openEdit(teamMemberOf(heldDoctor, null), manager);
+      await user.click(within(panel).getByTestId('user-drawer-colour-butter'));
+      await user.click(within(panel).getByTestId('user-drawer-save'));
+      await waitFor(() => expect(api.updateMember).toHaveBeenCalled());
+      expect(api.updateMember).toHaveBeenCalledWith(
+        expect.objectContaining({
+          change: { tone: 'butter', expectedUpdatedAt: heldDoctor.updatedAt },
+        }),
+      );
+    });
+
+    it('while the reach is unknown: nothing new is pickable, the picked one still comes off', async () => {
+      const user = userEvent.setup();
+      const panel = await openCreate({ ...ACCESS, canGiveRole: () => false });
+      const frontDesk = within(panel).getByTestId(roleChip('front_desk'));
+      expect(frontDesk).toHaveAttribute('aria-pressed', 'true');
+      expect(frontDesk).toBeEnabled();
+      expect(within(panel).getByTestId(roleChip('pharmacist'))).toBeDisabled();
+      await user.click(frontDesk);
+      expect(frontDesk).toHaveAttribute('aria-pressed', 'false');
+      expect(frontDesk).toBeDisabled();
+    });
   });
 
   it('shows no line when every role is within reach', async () => {

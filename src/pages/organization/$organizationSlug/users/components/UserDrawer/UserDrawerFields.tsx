@@ -58,7 +58,8 @@ interface UserFieldsProps {
  * Mobile, Email* (read-only once invited: clinozy-be's edit takes no email; an
  * invitation's says to delete it and invite again), Colour; Roles &
  * branches — Roles* (pick order: the first is the main role; 1–10; the owner's are fixed; a role
- * beyond the viewer's own access is dimmed and named under the chips), Gets
+ * beyond the viewer's own access is dimmed and named under the chips — a picked one stays
+ * enabled until taken off), Gets
  * access to (read-only), Branches (only with two or more open).
  */
 export function UserProfileFields({
@@ -115,6 +116,13 @@ export function UserProfileFields({
     ids.filter((id) => !branches.some((branch) => branch.id === id));
   const beyond = rolesLocked ? [] : roleOptions.filter((role) => !canGiveRole(role.id));
   const beyondHint = t(USERS_KEYS.roles.locked.notYours);
+  const beyondChip = (picked: boolean) =>
+    picked ? { hint: beyondHint } : { disabled: true, hint: beyondHint };
+  const invitedEmailId = `${email.id}-invited`;
+  const emailDescribedBy =
+    [email.control['aria-describedby'], invitedEmail ? invitedEmailId : undefined]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <DrawerStepBody readOnly={readOnly}>
@@ -161,11 +169,11 @@ export function UserProfileFields({
           label={t(K.fields.email)}
           htmlFor={email.id}
           required
-          hint={invitedEmail ? t(INVITED_EMAIL_HINTS[invitedEmail]) : undefined}
           error={email.error}
         >
           <DrawerInput
             {...email.control}
+            aria-describedby={emailDescribedBy}
             {...form.register('email')}
             type="email"
             aria-required="true"
@@ -175,6 +183,16 @@ export function UserProfileFields({
             autoComplete="off"
             data-testid={`${testId}-email`}
           />
+          {invitedEmail ? (
+            // Under the input, wrapping — the label row's hint truncates a line this long.
+            <p
+              id={invitedEmailId}
+              data-testid={`${testId}-email-invited`}
+              className="text-detail text-muted-foreground"
+            >
+              {t(INVITED_EMAIL_HINTS[invitedEmail])}
+            </p>
+          ) : null}
         </DrawerField>
         <DrawerField label={t(K.fields.colour)} hint={t(K.hints.colour)}>
           <DrawerSwatches
@@ -204,7 +222,11 @@ export function UserProfileFields({
               label: role.label,
               tone: role.tone,
               // Beyond the viewer's own access: dimmed, not pickable — the save would be refused.
-              ...(canGiveRole(role.id) ? {} : { disabled: true, hint: beyondHint }),
+              // A picked one (held, or a starting pick) stays enabled so it can be taken off;
+              // once off it is dimmed like the rest.
+              ...(canGiveRole(role.id)
+                ? {}
+                : beyondChip(values.roleIds.includes(role.id))),
             }))}
             value={values.roleIds}
             disabled={rolesLocked}
