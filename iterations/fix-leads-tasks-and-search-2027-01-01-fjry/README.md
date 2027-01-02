@@ -9,7 +9,7 @@
 | Opened | 2027-01-01 |
 | Branch | fix/leads-tasks-and-search |
 | Baseline | none |
-| Status | implementing |
+| Status | done |
 | Summary | Iteration 21 of the bug hunt: bugs 123, 136, 137, 143, 167, 168, 170, 171, 172 and 175 — leads keep their team, tasks go to someone who can open them, search finds everyone, answers are kept |
 | Drop placed | 2027-01-01 |
 | Drop source | /home/user/it21-work/drop |
@@ -23,3 +23,4 @@
 - 2027-01-01 · planning → ready-for-approval · — · Claude
 - 2027-01-01 · ready-for-approval → approved · — · Claude
 - 2027-01-01 · approved → implementing · — · Claude
+- 2027-01-02 · implementing → done · — · Claude
