@@ -8,9 +8,8 @@ const memberPermissionsWire = z.object({ permission_codes: z.array(z.string()) }
 
 /**
  * One member's codes — the union of every role they hold, the very set clinozy-be's role ordering
- * checks (`GET …/memberships/:membership_id/permissions`, `membership:read` only). Every code as
- * clinozy-be sends it — a code this build does not know stays in, so the reach counts it as beyond
- * the viewer (whose own codes hold only known ones) instead of dropping it.
+ * checks (`GET …/memberships/:membership_id/permissions`, `membership:read` only), kept to the
+ * codes this build knows — the same footing as the viewer's own codes and a role's.
  */
 export async function fetchMemberCodes(membershipId: string): Promise<string[]> {
   const response = await api.get(
