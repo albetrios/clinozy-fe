@@ -340,7 +340,7 @@ function EarlierLine({
       className="flex items-start gap-2 px-2.5 py-2"
     >
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-detail font-medium">{line.medicineName}</span>
+        <span className="text-detail font-medium wrap-anywhere">{line.medicineName}</span>
         <span className="text-caption text-foreground-soft">{words.directions}</span>
         {words.note ? (
           <span className="rx-remark text-caption text-muted-foreground">
@@ -572,7 +572,9 @@ function ReadsSection({ lines }: { lines: readonly RxFormLine[] }) {
                   {index + 1}
                 </span>
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-detail font-medium">{line.medicineName}</span>
+                  <span className="text-detail font-medium wrap-anywhere">
+                    {line.medicineName}
+                  </span>
                   <span className="text-caption text-foreground-soft">
                     {words.directions}
                   </span>

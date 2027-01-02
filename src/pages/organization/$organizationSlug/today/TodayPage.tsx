@@ -213,6 +213,7 @@ export function TodayPage() {
             firstName={me.data?.user.firstName ?? null}
             now={now}
             counts={floor.pulse}
+            readsFloor={floor.readsFloor}
             onNewBooking={newBooking}
             onWalkIn={walkIn}
           />

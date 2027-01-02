@@ -36,6 +36,19 @@ describe('OrgListControls', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  // Bug 124: in the phone column a base `flex-1` (0 basis) squashed the search to the text's
+  // 18px. It fills the row only from `sm`, and keeps its 40px height below.
+  it('grows the search only in the row, never in the phone column', () => {
+    renderControls();
+
+    const field = screen.getByTestId('items-search').closest('[class*="h-10"]');
+    expect(field).not.toBeNull();
+    const classes = (field?.getAttribute('class') ?? '').split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(['sm:flex-1', 'sm:max-w-sm', 'h-10']));
+    expect(classes).not.toContain('flex-1');
+    expect(classes).not.toContain('max-w-sm');
+  });
+
   it('reports the sort picked from the picker', async () => {
     const user = userEvent.setup();
     const { onSortChange } = renderControls();

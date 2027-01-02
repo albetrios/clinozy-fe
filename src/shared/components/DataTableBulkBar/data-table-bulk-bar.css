@@ -1,10 +1,16 @@
 /* The selection bar docks at the foot of a table, its ✕ at the bar's end — the "Report a bug"
-   trigger's corner (`[data-slot='feedback-trigger']`, index.css). The trigger steps up over the
-   44px bar while rows are ticked (bug 96) — a patient file's table sits lowest inside two card
-   margins, so the lift clears that one.
+   trigger's corner (`[data-slot='feedback-trigger']`, index.css). Below `md` the trigger steps up
+   over the 44px bar while rows are ticked (bug 96) — a patient file's table sits lowest inside two
+   card margins, so the lift clears that one.
+
+   From `md` it stays put: the table's footer, which the bar fills, already keeps the trigger's
+   corner free at its end (index.css), so the trigger sits beside the ✕. Lifted there it landed on
+   the nearest row's Delete instead (bug 139) — and it stays available to report a bug.
 
    Shipped with the table's chunk, never the first paint (the initial stylesheet is a ratchet,
    `pnpm size`). */
-:root:has([data-slot='bulk-bar']) [data-slot='feedback-trigger'] {
-  margin-bottom: 4.5rem;
+@media (max-width: 47.9375rem) {
+  :root:has([data-slot='bulk-bar']) [data-slot='feedback-trigger'] {
+    margin-bottom: 4.5rem;
+  }
 }

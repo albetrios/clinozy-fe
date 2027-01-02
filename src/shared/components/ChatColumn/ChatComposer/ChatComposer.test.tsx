@@ -89,6 +89,15 @@ describe('ChatComposer', () => {
     expect(screen.getByTestId(ids.send)).toHaveTextContent('Add note');
   });
 
+  // Bug 139: the bar keeps its end free for Report a bug, so where the Send words are long
+  // (German "WhatsApp senden") it wraps and Send takes a line of its own at the end.
+  it('wraps its bar and keeps Send at the end, never under the corner', () => {
+    render(<Harness />);
+    const send = screen.getByTestId(ids.send);
+    expect(send.closest('[data-slot="chat-composer-bar"]')).toHaveClass('flex-wrap');
+    expect(send).toHaveClass('ms-auto');
+  });
+
   it('falls back to "the lead" without a first name', () => {
     render(<Harness first="" />);
     expect(box()).toHaveAttribute('placeholder', 'Message to the lead on WhatsApp');
