@@ -306,6 +306,7 @@
     "noInvoice": "No invoice",
     "invoicePaid": "{{bill}} · paid",
     "invoiceDue": "{{bill}} · {{due}} due",
+    "invoiceStatus": "{{bill}} · {{status}}",
     "settleBy": "Settle by",
     "note": "Note",
     "notePlaceholder": {

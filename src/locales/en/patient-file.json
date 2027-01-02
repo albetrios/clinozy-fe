@@ -318,6 +318,7 @@
       "notes": "Clinical notes"
     },
     "date": "Date",
+    "followUpDate": "Follow-up date",
     "doctor": "Doctor",
     "doctorPlaceholder": "Pick doctor",
     "quick": {
@@ -434,6 +435,7 @@
       "visit": "Approve · print · send to pharmacy",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Add a medicine",
+      "followUpBeforeDate": "The follow-up can’t be before the prescription date",
       "lineRefused": "{{medicine}} · {{field}} was not accepted. Change it and save again.",
       "saved": "Prescription saved",
       "notSaved": "Prescription for {{name}} not saved",
@@ -479,6 +481,24 @@
       "empty": "Each line shows here as it is read",
       "added_one": "{{count}} medicine added",
       "added_other": "{{count}} medicines added"
+    },
+    "padHold": {
+      "title_one": "{{count}} medicine in the Pad is not added yet",
+      "title_other": "{{count}} medicines in the Pad are not added yet",
+      "titleUnread": "Lines in the Pad name no medicine",
+      "description": "Add them to the prescription before it is saved, or save it without them.",
+      "descriptionUnread": "They are not added to the prescription. Save it without them?",
+      "unreadable_one": "{{count}} line names no medicine and is not added:",
+      "unreadable_other": "{{count}} lines name no medicine and are not added:",
+      "unread_one": "1 more line, past the first {{max}}, is not read and not added.",
+      "unread_other": "{{count}} more lines, past the first {{max}}, are not read and not added.",
+      "fitsSome_one": "Only {{count}} of them fits: a prescription holds at most {{max}} medicines. Add it now — the rest stay in the Pad and nothing is saved yet — or save without them.",
+      "fitsSome_other": "Only {{count}} of them fit: a prescription holds at most {{max}} medicines. Add those now — the rest stay in the Pad and nothing is saved yet — or save without them.",
+      "fitsNone": "None of them fit: the prescription already holds {{max}} medicines, the most it can. Save without them, or go back and make room.",
+      "add": "Add and save",
+      "addSome_one": "Add the {{count}} that fits",
+      "addSome_other": "Add the {{count}} that fit",
+      "without": "Save without them"
     },
     "sidekick": {
       "label": "Rx check",
@@ -1025,7 +1045,14 @@
       "itemCount_one": "{{count}} item",
       "itemCount_other": "{{count}} items",
       "due": "{{amount}} due",
-      "nothingDue": "Nothing due"
+      "nothingDue": "Nothing due",
+      "paidDue": "{{paid}} paid · {{due}} due",
+      "paidNothingDue": "{{paid}} paid · nothing due",
+      "paidNone": "{{due}} due",
+      "paidRefundedDue": "{{paid}} paid · {{refunded}} refunded · {{due}} due",
+      "paidRefundedNothingDue": "{{paid}} paid · {{refunded}} refunded · nothing due",
+      "refundedDue": "{{refunded}} refunded · {{due}} due",
+      "refundedNothingDue": "{{refunded}} refunded · nothing due"
     },
     "payments": {
       "records": "transactions",

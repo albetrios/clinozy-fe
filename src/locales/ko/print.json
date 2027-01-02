@@ -3,6 +3,7 @@
   "name": "이름:",
   "contact": "문의 사항은 {{phone}}(으)로 연락해 주세요",
   "gstin": "GSTIN {{gstin}}",
+  "runningLine": "{{name}} · {{number}} · {{date}} (계속)",
   "thanks": {
     "skin": "피부 관리를 위해 {{clinic}}을(를) 선택해 주셔서 감사합니다",
     "hair": "모발 관리를 위해 {{clinic}}을(를) 선택해 주셔서 감사합니다",
@@ -25,7 +26,9 @@
     "statuses": {
       "paid": "결제 완료",
       "partial": "부분 결제",
-      "unpaid": "미결제"
+      "unpaid": "미결제",
+      "refunded": "환불 완료",
+      "partRefunded": "부분 환불"
     },
     "items": "항목",
     "medicineItems": "의약품 항목",
@@ -45,6 +48,10 @@
     "totalAmount": "총액:",
     "billAmount": "청구 금액:",
     "balanceDue": "미결제 잔액:",
+    "received": "받은 금액:",
+    "refundedAmount": "환불 금액:",
+    "creditNotes_other": "대변 전표:",
+    "storeCreditNotes_other": "적립금 대변 전표:",
     "taxableAmount": "과세 금액:",
     "gstTotal": "GST:"
   },
@@ -75,7 +82,6 @@
     "noAdvice": "추가 권고 사항 없음",
     "followUp": "추적 관찰",
     "followUpDate": "다음 방문일:",
-    "notScheduled": "예정 없음",
     "signature": "의사 서명",
     "signHere": "의사 서명란",
     "meal": {
@@ -123,6 +129,7 @@
     "rate": "단가",
     "paid": "결제액:",
     "credited": "공급업체 크레딧:",
-    "issuedBy": "{{clinic}}의 구매 주문"
+    "issuedBy": "{{clinic}}의 구매 주문",
+    "notArrived": "도착하지 않음"
   }
 }

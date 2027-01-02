@@ -313,6 +313,7 @@
     "noInvoice": "Nessuna fattura",
     "invoicePaid": "{{bill}} · pagata",
     "invoiceDue": "{{bill}} · {{due}} da saldare",
+    "invoiceStatus": "{{bill}} · {{status}}",
     "settleBy": "Da saldare entro",
     "note": "Nota",
     "notePlaceholder": {

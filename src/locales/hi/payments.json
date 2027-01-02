@@ -306,6 +306,7 @@
     "noInvoice": "कोई इनवॉइस नहीं",
     "invoicePaid": "{{bill}} · चुकाया",
     "invoiceDue": "{{bill}} · {{due}} बकाया",
+    "invoiceStatus": "{{bill}} · {{status}}",
     "settleBy": "कब तक निपटाएँ",
     "note": "नोट",
     "notePlaceholder": {

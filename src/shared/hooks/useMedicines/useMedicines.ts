@@ -30,8 +30,9 @@ import { useCursorList } from '@/shared/hooks/useCursorList/index.ts';
 import { useOrganizationId } from '@/shared/store/useOrganizationStore/index.ts';
 
 /**
- * What a medicine write refreshes: every medicine read, and the Medical room's reads that show
- * medicines (sales, orders, manufacturers' counts).
+ * What a medicine write refreshes: every medicine read — the Rx drawer's store included, which
+ * lives under the medicines' keys (bug 97) — and the Medical room's reads that show medicines
+ * (sales, orders, manufacturers' counts).
  */
 export const MEDICINE_WRITE_KEYS = [
   medicineQueryKeys.all,

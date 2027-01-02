@@ -146,12 +146,17 @@ describe('the writes', () => {
       invoiceId: TEST_INVOICE_ID,
       amount: 30,
     };
+    invalidate.mockClear();
     await act(() => result.current.settle.mutateAsync({ credit, settlement }));
     expect(settleCredit).toHaveBeenCalledWith({
       credit,
       settlement,
       idempotencyKey: expect.any(String),
     });
+    // A refund (Give back) or a credit used on a bill moves the invoice's money (bug 197).
+    expect(invalidate).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: invoiceQueryKeys.all }),
+    );
   });
 
   it('takes a deleted credit out of every Pending page at once, puts it back with restore', async () => {

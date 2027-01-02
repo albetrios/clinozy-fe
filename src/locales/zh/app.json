@@ -690,7 +690,9 @@
   "invoiceStatuses": {
     "paid": "已付款",
     "partial": "部分付款",
-    "unpaid": "待付款"
+    "unpaid": "待付款",
+    "refunded": "已退款",
+    "partRefunded": "部分退款"
   },
   "taskOutcomes": {
     "log_check_in": "记录回访",
@@ -1428,7 +1430,8 @@
       "mode": "方式",
       "amount": "金额",
       "addMode": "添加其他方式",
-      "paidTotal": "已付 {{paid}} · 欠款 {{due}}"
+      "paidTotal": "已付 {{paid}} · 欠款 {{due}}",
+      "paidRefundedTotal": "已付 {{paid}} · 已退款 {{refunded}} · 欠款 {{due}}"
     },
     "totals": {
       "label": "合计",
@@ -1503,6 +1506,7 @@
       "dayClosed": "该日已结账 · 无法添加付款",
       "settled": "此发票已结清 · 其中一笔付款位于已结账的日期",
       "belowPaid": "账单不能低于已付金额",
+      "belowReceived": "此账单已有退款 · 不能低于已收到的 {{amount}}（含退款）",
       "offeringInUse": "此套餐已有疗程被使用 · 请保留该行",
       "treatmentBilled": "此发票中的一项治疗已在其他发票中计费 · 请移除后重新保存",
       "saleBillChanged": "库存已在此期间变化 · 请核对新账单后重新保存",

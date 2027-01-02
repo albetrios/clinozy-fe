@@ -157,6 +157,9 @@ type ApiInvoiceListMeta = NonNullable<
 >;
 type ApiOrganization = NonNullable<ApiData<'/tenancy/organization', 'get'>>;
 type ApiMyBranch = NonNullable<ApiData<'/app/branches/my', 'get'>>[number];
+type ApiInvoiceCreditNote = NonNullable<
+  ApiData<'/app/invoices/{invoice_id}/credit-notes', 'get'>
+>[number];
 /** A bill as `POST /app/invoices` takes it. */
 export type ApiInvoiceCreate = ApiBody<'/app/invoices', 'post'>;
 /** A change as `PATCH /app/invoices/:invoice_id` takes it. */
@@ -467,6 +470,44 @@ export interface InvoiceSheet {
   branch: InvoiceSheetBranch | null;
 }
 
+// ── Credit notes ──
+
+/**
+ * One of an invoice's live credit notes (`GET /app/invoices/{invoice_id}/credit-notes`, B16): a
+ * refund's, or a return kept as store credit with no refund payment (MD33). A note whose refund
+ * was deleted is gone from the list; one whose refund was reversed stays (the ledger says so).
+ */
+export const invoiceCreditNoteWire = wireSchema<ApiInvoiceCreditNote>()(
+  z.object({
+    id: z.string(),
+    credit_note_number: z.number().int(),
+    amount: z.number(),
+    payment_id: z.string().nullable(),
+  }),
+);
+
+/** An invoice's credit note as the print reads it — money in rupees. */
+export interface InvoiceCreditNote {
+  id: string;
+  /** "CN-001" is 1. */
+  seq: number;
+  amount: number;
+  /** Its refund payment (`pay_…`); null for a return kept as store credit (MD33). */
+  paymentId: string | null;
+}
+
+/** A credit note as the wire sends it, as the print reads it. */
+export function toInvoiceCreditNote(
+  row: z.output<typeof invoiceCreditNoteWire>,
+): InvoiceCreditNote {
+  return {
+    id: row.id,
+    seq: row.credit_note_number,
+    amount: row.amount,
+    paymentId: row.payment_id,
+  };
+}
+
 // ── The invoice as the drawer, the preview and the print read it ──
 
 /** Who an invoice bills, as the drawer, the preview and the print name them. */
@@ -486,6 +527,13 @@ export interface InvoiceDetail {
   invoice: InvoiceRecord;
   party: InvoiceParty | null;
   payments: LedgerRow[];
+  /**
+   * Its live credit notes (`GET /app/invoices/{invoice_id}/credit-notes`) — read with the
+   * payments, so the print waits for them; absent where a reader built the detail without them
+   * (a save's read-back) or the read failed — the print then names the refunds' notes from the
+   * ledger.
+   */
+  creditNotes?: InvoiceCreditNote[];
   sheet: InvoiceSheet;
   /** The Medical sale the invoice belongs to, when the reader knows it — the sale print's "S-983". */
   sale?: { seq: number } | null;

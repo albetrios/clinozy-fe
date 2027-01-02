@@ -4,7 +4,7 @@ import { z } from 'zod';
 const { getMock } = vi.hoisted(() => ({ getMock: vi.fn() }));
 vi.mock('@/core/http/fetch-client.ts', () => ({ apiClient: { get: getMock } }));
 
-import { collectAllPages, fetchAllPages } from './fetch-all-pages.ts';
+import { collectAllPages, fetchAllPages, isListCutShort } from './fetch-all-pages.ts';
 
 const row = z.object({ id: z.string() });
 
@@ -33,6 +33,21 @@ describe('collectAllPages', () => {
     expect(readPage).toHaveBeenCalledTimes(50);
     expect(rows).toHaveLength(50);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('loop'));
+    warn.mockRestore();
+  });
+
+  it('tells its caller a list stopped at the cap is cut short, and a whole one is not', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const cut = await collectAllPages(
+      async () => ({ rows: ['x'], next: 'again' }),
+      'loop',
+    );
+    const whole = await collectAllPages(async () => ({ rows: ['x'], next: null }), 'one');
+
+    expect(isListCutShort(cut)).toBe(true);
+    expect(isListCutShort(whole)).toBe(false);
+    // A copy of the rows is a list of its own: nothing said about it
+    expect(isListCutShort([...cut])).toBe(false);
     warn.mockRestore();
   });
 });

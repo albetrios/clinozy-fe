@@ -105,6 +105,8 @@ export interface InvoicePaymentFieldsProps {
    * money is the ledger's: what it has received and what is due, no "Paid now".
    */
   mode: 'sale' | 'create' | 'edit';
+  /** A saved invoice's "Paid ₹400 · refunded ₹100 · due ₹0" (`InvoiceDrawerView.paidSummary`). */
+  paidSummary: string | null;
   idPrefix: string;
   readOnly: boolean;
 }
@@ -230,6 +232,7 @@ export function InvoicePaymentFields({
   values,
   figures,
   mode,
+  paidSummary,
   idPrefix,
   readOnly,
 }: InvoicePaymentFieldsProps) {
@@ -254,12 +257,7 @@ export function InvoicePaymentFields({
       />
       {saved ? (
         <DrawerField span="half" label={t(K.fields.paid)}>
-          <DrawerInfo testId={INVOICE_DRAWER_TEST_IDS.paidNow}>
-            {t(K.payment.paidTotal, {
-              paid: formatPaise(figures.paidBefore),
-              due: formatPaise(figures.due),
-            })}
-          </DrawerInfo>
+          <DrawerInfo testId={INVOICE_DRAWER_TEST_IDS.paidNow}>{paidSummary}</DrawerInfo>
         </DrawerField>
       ) : null}
       {saved || readOnly ? null : (

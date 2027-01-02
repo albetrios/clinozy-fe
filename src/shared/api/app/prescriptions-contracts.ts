@@ -153,7 +153,7 @@ export interface PrescriptionRecord {
   updatedAt: string;
 }
 
-/** What a create or a save writes: the doctor, the day, the lines and the notes. */
+/** What a create or a save writes: the doctor, the day, the lines, the notes and the follow-up. */
 export interface PrescriptionFields {
   doctorId: string;
   date: string;
@@ -161,6 +161,11 @@ export interface PrescriptionFields {
   advice: string | null;
   labReport: string | null;
   procedureToday: string | null;
+  /**
+   * The follow-up visit's day, clinic-local `YYYY-MM-DD`; null for none (bug 190). Left out, the
+   * write does not send it and the server keeps what it has (a new one: none).
+   */
+  followUpDate?: string | null;
 }
 
 /** One of the member's own kits — lines a draft copies (no server-side apply). */
@@ -284,7 +289,10 @@ function prescriptionLineBodyOf(item: PrescriptionItem): ApiPrescriptionLineBody
   };
 }
 
-/** A write's body: the doctor, the day, the lines and the notes, as the API names them. */
+/**
+ * A write's body: the doctor, the day, the lines, the notes and the follow-up date (null clears
+ * it), as the API names them.
+ */
 export function prescriptionBodyOf(
   fields: PrescriptionFields,
 ): Pick<
@@ -295,6 +303,7 @@ export function prescriptionBodyOf(
   | 'advice'
   | 'lab_report'
   | 'procedure_today'
+  | 'follow_up_date'
 > {
   return {
     doctor_membership_id: fields.doctorId,
@@ -303,6 +312,7 @@ export function prescriptionBodyOf(
     advice: fields.advice,
     lab_report: fields.labReport,
     procedure_today: fields.procedureToday,
+    ...(fields.followUpDate === undefined ? {} : { follow_up_date: fields.followUpDate }),
   };
 }
 

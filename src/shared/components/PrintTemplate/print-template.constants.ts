@@ -23,6 +23,80 @@ export const PRINT_TEMPLATE_NS = I18N_NAMESPACES.print;
  */
 export const PRINT_LANGUAGE: I18nLocale = 'en';
 
+/**
+ * How wide a name the running line prints (160), in units of a Latin letter: Chromium draws a
+ * margin box's text whole — overflow and its ellipsis do nothing there — so a longer name would
+ * push the number, the date and "(continued)" off the paper's edge. A wide grapheme (a CJK,
+ * Hangul or full-width letter, an emoji or a flag) prints about as wide as two Latin letters and
+ * counts as two (`graphemeUnits`). In 48 units even a name of the widest Latin letter ("W") keeps
+ * the line on the paper (an order's: to 198mm of 210), and so do 24 CJK letters or 24 emoji; 48
+ * of those, counted as one each, ran it to 205.7mm and 209.7mm. A real 80-character supplier name
+ * cut to 48 ends at 134mm.
+ */
+const RUNNING_NAME_MAX = 48;
+
+/**
+ * The first code points of the East Asian Wide and Fullwidth letters (Unicode's
+ * `East_Asian_Width` W and F, which a regular expression cannot test): Hangul, the CJK
+ * radicals, punctuation, kana and ideographs, Yi, the full-width forms — and a flag.
+ */
+const WIDE_RANGES: readonly (readonly [number, number])[] = [
+  [0x1100, 0x115f],
+  [0x2e80, 0x303e],
+  [0x3041, 0x33ff],
+  [0x3400, 0x4dbf],
+  [0x4e00, 0x9fff],
+  [0xa000, 0xa4cf],
+  [0xa960, 0xa97f],
+  [0xac00, 0xd7a3],
+  [0xf900, 0xfaff],
+  [0xfe10, 0xfe19],
+  [0xfe30, 0xfe6f],
+  [0xff00, 0xff60],
+  [0xffe0, 0xffe6],
+  [0x1b000, 0x1b16f],
+  // A flag's regional letters: not East Asian Wide, but a flag prints as wide as an emoji.
+  [0x1f1e6, 0x1f1ff],
+  [0x20000, 0x3fffd],
+];
+
+/** A pictograph — an emoji, the first of an emoji sequence. */
+const PICTOGRAPH = /\p{Extended_Pictographic}/u;
+
+/** What turns a letter into its emoji: the keycap "1️⃣" (U+FE0F, the emoji presentation selector). */
+const EMOJI_PRESENTATION = '\uFE0F';
+
+/** How many Latin letters' width a grapheme prints: two for a wide letter or an emoji, else one. */
+function graphemeUnits(grapheme: string): number {
+  const code = grapheme.codePointAt(0) ?? 0;
+  const wide = WIDE_RANGES.some(([first, last]) => code >= first && code <= last);
+  return wide || PICTOGRAPH.test(grapheme) || grapheme.includes(EMOJI_PRESENTATION)
+    ? 2
+    : 1;
+}
+
+/**
+ * `name` as the running line prints it: at most `RUNNING_NAME_MAX` units wide (`graphemeUnits`),
+ * a wider one cut (between graphemes, never inside an emoji or a combining mark) and ended with
+ * "…", which counts as one.
+ */
+export function runningName(name: string): string {
+  const graphemes = Array.from(
+    new Intl.Segmenter(PRINT_LANGUAGE, { granularity: 'grapheme' }).segment(name.trim()),
+    ({ segment }) => ({ segment, units: graphemeUnits(segment) }),
+  );
+  const width = graphemes.reduce((sum, { units }) => sum + units, 0);
+  if (width <= RUNNING_NAME_MAX) return graphemes.map(({ segment }) => segment).join('');
+  let kept = '';
+  let used = 0;
+  for (const { segment, units } of graphemes) {
+    if (used + units > RUNNING_NAME_MAX - 1) break;
+    kept += segment;
+    used += units;
+  }
+  return `${kept.trimEnd()}…`;
+}
+
 /** The print dialog opens this long after the sheet renders (H:4423, H:4425). */
 export const PRINT_OPEN_DELAY_MS = 260;
 
@@ -32,6 +106,8 @@ export const PRINT_TEMPLATE_KEYS = {
   name: 'name',
   contact: 'contact',
   gstin: 'gstin',
+  /** What every page after the first repeats at its top: "<name> · <number> · <date> (continued)" (160). */
+  runningLine: 'runningLine',
   /** "Thank you for choosing <clinic> for your … needs" — by the clinic's specialty. */
   thanks: {
     skin: 'thanks.skin',
@@ -109,7 +185,6 @@ export const PRINT_TEMPLATE_KEYS = {
     noAdvice: 'prescription.noAdvice',
     followUp: 'prescription.followUp',
     followUpDate: 'prescription.followUpDate',
-    notScheduled: 'prescription.notScheduled',
     signature: 'prescription.signature',
     signHere: 'prescription.signHere',
     meal: {
@@ -167,6 +242,8 @@ export const PRINT_TEMPLATE_KEYS = {
     credited: 'purchaseOrder.credited',
     /** The footer's first line: the clinic the order is from. */
     issuedBy: 'purchaseOrder.issuedBy',
+    /** Under a received order's line that never came — printed at ₹0, off the bill. */
+    notArrived: 'purchaseOrder.notArrived',
   },
 } as const;
 
@@ -187,5 +264,7 @@ export const PRINT_TEMPLATE_TEST_IDS = {
   purchaseOrder: 'purchase-order-print',
   purchaseOrderItems: 'purchase-order-print-items',
   purchaseOrderSummary: 'purchase-order-print-summary',
+  /** The order's note in the Notes box. */
+  purchaseOrderNote: 'purchase-order-print-note',
   footer: 'print-footer',
 } as const;

@@ -88,10 +88,14 @@ export function cleanRxPadLine(raw: string): string {
   return withoutFormWord(raw.replace(LIST_MARK, '').trim()).trim();
 }
 
+/** A letter in any script — a medicine's name has one; "???" or "!!! 5" names none (bug 158). */
+const LETTER = /\p{L}/u;
+
 /** One cleaned line as the quick line would read it. */
 function readLine(text: string, catalog: readonly RxCatalogMedicine[]): RxPadLine {
   const { words, values } = parseRxLine(text, catalog);
-  if (words.length === 0) return { kind: 'unreadable', text, values };
+  if (!words.some((word) => LETTER.test(word)))
+    return { kind: 'unreadable', text, values };
   const [best] = matchRxMedicines(catalog, words);
   if (best) return { kind: 'found', text, medicine: best, values };
   const name = typedRxName(catalog, words);
@@ -103,7 +107,7 @@ function readLine(text: string, catalog: readonly RxCatalogMedicine[]): RxPadLin
 /**
  * Read the Pad: each non-blank line, cleaned (`cleanRxPadLine`), as the
  * quick line reads it — the best match, else the name as typed, else
- * unreadable. Blank lines are skipped; lines past {@link RX_PAD_LINES_MAX}
+ * unreadable (a line with no letter in any script names no medicine). Blank lines are skipped; lines past {@link RX_PAD_LINES_MAX}
  * are kept, not read.
  */
 export function readRxPad(text: string, catalog: readonly RxCatalogMedicine[]): RxPad {

@@ -96,6 +96,20 @@ describe('readRxPad — a whole prescription at once', () => {
     expect(readableRxPadLines(pad)).toHaveLength(1);
   });
 
+  it('reads a line with no letter in any script as naming no medicine (bug 158)', () => {
+    const pad = readRxPad('???\n--- ---\n!!! 5\n…\nकेटो\n酮康唑\nflu od', CATALOG);
+    expect(pad.lines.map((line) => line.kind)).toEqual([
+      'unreadable',
+      'unreadable',
+      'unreadable',
+      'unreadable',
+      'typed',
+      'typed',
+      'found',
+    ]);
+    expect(readableRxPadLines(pad)).toHaveLength(3);
+  });
+
   it('keeps a number the catalogue’s names carry in the name', () => {
     const [line] = readRxPad('flubolt 400 bd', CATALOG).lines;
     expect(line).toMatchObject({ kind: 'found', medicine: { name: 'Flubolt 400' } });

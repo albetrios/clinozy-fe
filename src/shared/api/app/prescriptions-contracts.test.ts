@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { PrescriptionItem } from './app-schema.ts';
 import {
+  prescriptionBodyOf,
+  type PrescriptionFields,
   type PrescriptionRecord,
   rxCatalogOf,
   rxNewQuantity,
@@ -110,5 +112,33 @@ describe('rxNewQuantity — what is made from an older line (43)', () => {
     expect(rxNewQuantity({ ...line, qty: 2 })).toBe(2);
     expect(rxNewQuantity({ ...line, medicineName: 'Dolo 650' })).toBe(30);
     expect(rxNewQuantity({ ...line, days: null, qty: 3 })).toBe(3);
+  });
+});
+
+describe('prescriptionBodyOf — the follow-up date (bug 190)', () => {
+  /** A write that does not name a follow-up. */
+  const unsaid: PrescriptionFields = {
+    doctorId: 'mem_nisha0000000000000000',
+    date: '2027-01-01',
+    items: [],
+    advice: null,
+    labReport: null,
+    procedureToday: null,
+  };
+  const fields: PrescriptionFields = { ...unsaid, followUpDate: '2027-01-11' };
+
+  it('writes the date as `follow_up_date`, the same on a retried save', () => {
+    expect(prescriptionBodyOf(fields)).toMatchObject({ follow_up_date: '2027-01-11' });
+    expect(prescriptionBodyOf(fields)).toEqual(prescriptionBodyOf(fields));
+  });
+
+  it('writes none as null, clearing a draft’s', () => {
+    expect(prescriptionBodyOf({ ...fields, followUpDate: null })).toMatchObject({
+      follow_up_date: null,
+    });
+  });
+
+  it('leaves it out when a write does not say (the server keeps what it has)', () => {
+    expect(prescriptionBodyOf(unsaid)).not.toHaveProperty('follow_up_date');
   });
 });

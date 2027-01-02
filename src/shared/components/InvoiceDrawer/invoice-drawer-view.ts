@@ -1,9 +1,13 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { paiseOfRupees } from '@/lib/number-text.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { Tone } from '@/shared/api/app/app-schema.ts';
+import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import { APP_KEYS } from '@/shared/app/app.constants.ts';
+import { invoiceShownStatus } from '@/shared/app/app-invoice-status.ts';
+import { INVOICE_STATUS_TONES } from '@/shared/app/app-tones.ts';
 import type {
   DrawerPeekItem,
   DrawerPeekPill,
@@ -42,6 +46,11 @@ export interface InvoiceDrawerView {
   /** "Medical · Rhea Shah · 1 item". */
   summary: string;
   saveLabel: string;
+  /**
+   * A saved invoice's money as the Payment step says it, closed and open: "Paid ₹400 · due ₹100",
+   * or with a refund "Paid ₹400 · refunded ₹100 · due ₹0" (bug 197); null on a new one or a sale.
+   */
+  paidSummary: string | null;
   steps: Record<
     InvoiceStepId,
     { title: string; peek: DrawerPeekItem[]; missing: string[]; problems?: string[] }
@@ -54,6 +63,8 @@ export interface InvoiceDrawerViewInput {
   figures: InvoiceFigures;
   /** The saved invoice's number on an edit. */
   seq: number | null;
+  /** The saved invoice on an edit — what its refunds gave back (`refunded_amount`); none when new. */
+  invoice: Pick<InvoiceRecord, 'refunded'> | null;
   /** Opened as Medical's New sale: the type locked to Medical. */
   sale: boolean;
   /** The lines as the server's preview prices them — "Covers 6 sessions". */
@@ -64,7 +75,28 @@ export interface InvoiceDrawerViewInput {
   branch: { name: string; tone?: Tone } | null;
 }
 
-/** Type · "Bill ₹324" · "Covers 6 sessions" · "Cash + UPI" · Draft / "₹324 due" / "Fully paid" (H:5068). */
+/** A bill with nothing due: "Fully paid", or what its refunds made of it. */
+function settledBadge(input: InvoiceDrawerViewInput, t: TFunction): DrawerBadge {
+  const { figures } = input;
+  // Only whether any money is still kept matters here, so paise and rupees never meet.
+  const shown = invoiceShownStatus({
+    status: 'paid',
+    paid: figures.paidBefore + figures.paidNow,
+    refunded: input.invoice?.refunded ?? 0,
+  });
+  if (shown === 'paid') return { id: 'status', label: t(K.badges.paid), tone: 'sage' };
+  return {
+    id: 'status',
+    label: t(APP_KEYS.invoiceStatuses[shown]),
+    tone: INVOICE_STATUS_TONES[shown],
+  };
+}
+
+/**
+ * Type · "Bill ₹324" · "Covers 6 sessions" · "Cash + UPI" · Draft / "₹324 due" / "Fully paid"
+ * (H:5068) — or, a bill with nothing due whose money was given back, "Refunded" / "Part
+ * refunded" as every list says it (`invoiceShownStatus`, bug 197).
+ */
 function badgesOf(
   input: InvoiceDrawerViewInput,
   t: TFunction,
@@ -105,8 +137,28 @@ function badgesOf(
       label: t(K.badges.due, { amount: formatPaise(figures.due) }),
       tone: 'blush',
     });
-  } else badges.push({ id: 'status', label: t(K.badges.paid), tone: 'sage' });
+  } else badges.push(settledBadge(input, t));
   return badges;
+}
+
+/**
+ * A saved invoice's money: what is kept (`paid_amount`, net of refunds), what its refunds gave back
+ * (`refunded_amount`, named only when there is some — bug 197) and what is due; null on a new
+ * invoice or a sale, whose Payment step takes "Paid now".
+ */
+function paidSummaryOf(
+  input: InvoiceDrawerViewInput,
+  t: TFunction,
+  formatPaise: (paise: number) => string,
+): string | null {
+  if (input.seq === null || input.sale) return null;
+  const refunded = input.invoice?.refunded ?? 0;
+  const amounts = {
+    paid: formatPaise(input.figures.paidBefore),
+    refunded: formatPaise(paiseOfRupees(refunded)),
+    due: formatPaise(input.figures.due),
+  };
+  return t(refunded > 0 ? K.payment.paidRefundedTotal : K.payment.paidTotal, amounts);
 }
 
 /**
@@ -118,13 +170,8 @@ function paymentPeek(
   t: TFunction,
   formatPaise: (paise: number) => string,
 ): DrawerPeekItem[] {
-  if (input.seq !== null && !input.sale) {
-    const paid = t(K.payment.paidTotal, {
-      paid: formatPaise(input.figures.paidBefore),
-      due: formatPaise(input.figures.due),
-    });
-    return [{ kind: 'value', label: t(K.fields.paid), value: paid }];
-  }
+  const paid = paidSummaryOf(input, t, formatPaise);
+  if (paid !== null) return [{ kind: 'value', label: t(K.fields.paid), value: paid }];
   const modes = input.values.paidNow.map((row) => t(APP_KEYS.paymentModes[row.mode]));
   return [
     { kind: 'value', label: t(K.fields.quickFill) },
@@ -232,6 +279,7 @@ export function useInvoiceDrawerView(input: InvoiceDrawerViewInput): InvoiceDraw
       items: t(K.summaryItems, { count: lines.length }),
     }),
     saveLabel: input.seq === null ? t(K.save[values.type]) : t(K.save.edit),
+    paidSummary: paidSummaryOf(input, t, formatPaise),
     steps: stepsOf(input, t, formatPaise),
   };
 }

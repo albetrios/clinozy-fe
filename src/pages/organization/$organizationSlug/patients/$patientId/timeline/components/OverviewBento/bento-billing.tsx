@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils.ts';
 import { displayId } from '@/shared/api/app/app-display-id.ts';
 import type { InvoiceRecord } from '@/shared/api/app/invoices-contracts.ts';
 import { APP_KEYS, APP_NS } from '@/shared/app/app.constants.ts';
+import { invoiceShownStatus } from '@/shared/app/app-invoice-status.ts';
 import { INVOICE_STATUS_TONES } from '@/shared/app/app-tones.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { unansweredFailures } from '@/shared/errors/load-failure.ts';
@@ -139,7 +140,10 @@ function useBillingReads(patientId: string) {
   };
 }
 
-/** Her newest invoices — "Clinic invoice #1042" over "24 Sep · ₹ ••••", the server's status. */
+/**
+ * Her newest invoices — "Clinic invoice #1042" over "24 Sep · ₹ ••••", the server's status; a paid
+ * bill whose money was given back "Refunded" or "Part refunded" (bug 197).
+ */
 function BillingRows({
   rows,
   money,
@@ -155,25 +159,28 @@ function BillingRows({
   const day = useTableDay();
   return (
     <div className="flex flex-col">
-      {rows.map((invoice) => (
-        <BentoRow
-          key={invoice.id}
-          title={t(K.invoice, {
-            type: t(APP_KEYS.invoiceTypes[invoice.type], { ns: APP_NS }),
-            number: isolateText(displayId.invoiceNumber(invoice.seq), 'ltr'),
-          })}
-          sub={t(K.sub, {
-            date: isolateText(day(invoice.date, true)),
-            amount: money(invoice.total),
-          })}
-          tag={{
-            label: t(APP_KEYS.invoiceStatuses[invoice.status], { ns: APP_NS }),
-            tone: INVOICE_STATUS_TONES[invoice.status],
-          }}
-          onClick={() => onInvoice(invoice)}
-          testId={`${testId}-row`}
-        />
-      ))}
+      {rows.map((invoice) => {
+        const shown = invoiceShownStatus(invoice);
+        return (
+          <BentoRow
+            key={invoice.id}
+            title={t(K.invoice, {
+              type: t(APP_KEYS.invoiceTypes[invoice.type], { ns: APP_NS }),
+              number: isolateText(displayId.invoiceNumber(invoice.seq), 'ltr'),
+            })}
+            sub={t(K.sub, {
+              date: isolateText(day(invoice.date, true)),
+              amount: money(invoice.total),
+            })}
+            tag={{
+              label: t(APP_KEYS.invoiceStatuses[shown], { ns: APP_NS }),
+              tone: INVOICE_STATUS_TONES[shown],
+            }}
+            onClick={() => onInvoice(invoice)}
+            testId={`${testId}-row`}
+          />
+        );
+      })}
     </div>
   );
 }

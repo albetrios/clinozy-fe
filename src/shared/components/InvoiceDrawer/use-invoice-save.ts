@@ -8,7 +8,7 @@ import type {
   InvoiceSaveResult,
 } from '@/shared/api/app/invoices-contracts.ts';
 import { PATIENT_DRAWER_KEYS } from '@/shared/components/PatientDrawer/patient-drawer.constants.ts';
-import { apiErrorReason, notifyError } from '@/shared/errors/errorHandler.ts';
+import { notifyError } from '@/shared/errors/errorHandler.ts';
 import {
   HttpError,
   isClientRefusal,
@@ -29,6 +29,7 @@ import { usePaiseFormat } from '@/shared/hooks/usePaiseFormat/index.ts';
 import { useRupeeFormat } from '@/shared/hooks/useRupeeFormat/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 
+import { useInvoiceConflict } from './invoice-conflicts.ts';
 import { INVOICE_DRAWER_KEYS, INVOICE_DRAWER_NS } from './invoice-drawer.constants.ts';
 import type { InvoiceStepId } from './invoice-drawer-view.ts';
 import type { InvoiceFigures } from './invoice-figures.ts';
@@ -107,25 +108,6 @@ function fieldOrderOf(rows: readonly InvoiceLineForm[]): FieldPath<InvoiceFormVa
     'remark',
   ];
 }
-
-/**
- * Why clinozy-be refuses a bill or a change (`409`, a stale save aside), in the screen's words,
- * and the field each goes on: "Paid now" above the bill or on a closed day, a settled invoice, a
- * total under what is paid, a used session, a treatment billed meanwhile, a Medical sale's.
- */
-const CONFLICTS: ReadonlyMap<
-  string,
-  { key: string; field?: FieldPath<InvoiceFormValues>; step?: InvoiceStepId }
-> = new Map([
-  ['more_than_due', { key: K.refusals.moreThanDue, field: 'paidNow', step: 'payment' }],
-  ['day_closed', { key: K.refusals.dayClosed, field: 'paidNow', step: 'payment' }],
-  ['invoice_settled', { key: K.refusals.settled }],
-  ['below_paid', { key: K.refusals.belowPaid, step: 'items' }],
-  ['offering_in_use', { key: K.refusals.offeringInUse, step: 'items' }],
-  ['treatment_billed', { key: K.refusals.treatmentBilled, step: 'items' }],
-  ['invoice_of_sale', { key: K.refusals.ofSale }],
-  ['sale_bill_changed', { key: K.refusals.saleBillChanged, step: 'items' }],
-]);
 
 /**
  * The visit's consultation was billed since the drawer opened: nothing is sent. The server names
@@ -325,13 +307,15 @@ export function useInvoiceSave({
     };
   };
 
+  const conflictOf = useInvoiceConflict(invoice);
+
   const onConflict = (error: HttpError) => {
-    const conflict = CONFLICTS.get(apiErrorReason(error) ?? '');
+    const conflict = conflictOf(error);
     if (!conflict) {
       notifyError(error);
       return;
     }
-    const message = t(conflict.key);
+    const { message } = conflict;
     if (conflict.field) form.setError(conflict.field, { type: 'server', message });
     if (conflict.step) onStep(conflict.step);
     notify.error(message);

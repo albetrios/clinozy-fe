@@ -6,7 +6,11 @@ import { appClockTime, appToday, localDateOf } from '@/shared/api/app/app-time.t
 import { fetchContactHistory } from '@/shared/api/app/fixtures/chat.fixtures.ts';
 import { patientRef } from '@/shared/api/app/fixtures/patients.fixtures.ts';
 import { resetAppFixtures } from '@/shared/api/app/fixtures/world.fixtures.ts';
-import type { ContactHistoryEntry } from '@/shared/api/app/messages-contracts.ts';
+import {
+  type ContactHistoryEntry,
+  contactHistoryEntrySchema,
+} from '@/shared/api/app/messages-contracts.ts';
+import { INVOICE_STATUS_TONES } from '@/shared/app/app-tones.ts';
 import { appClockOf } from '@/shared/hooks/useAppClock/index.ts';
 import {
   Calendar,
@@ -246,6 +250,7 @@ describe('contact-history strings (_patterns.md:184–192)', () => {
       type: 'clinic',
       bill: 480_000,
       due: 480_000,
+      refunded: 0,
     };
     expect(text(due)).toBe('Clinic invoice #787 · ₹4,800 · ₹4,800 due');
     expect(historyChip(due, formatWith())).toMatchObject({
@@ -259,6 +264,51 @@ describe('contact-history strings (_patterns.md:184–192)', () => {
     expect(text({ ...paid, type: 'consultation', seq: 786, bill: 0 })).toBe(
       'Consultation invoice #786 · ₹0 · Paid',
     );
+  });
+
+  it('names a bill whose money was given back Refunded / Part refunded, never Paid (bug 197)', () => {
+    // The server keeps such a bill paid with nothing due: paid + refunded = bill (clinozy-be D93).
+    const refunded: ContactHistoryEntry = {
+      kind: 'invoice',
+      id: ID,
+      ...day('2026-09-30'),
+      patientId: PATIENT,
+      seq: 788,
+      type: 'clinic',
+      bill: 500_000,
+      due: 0,
+      refunded: 500_000,
+    };
+    expect(text(refunded)).toBe('Clinic invoice #788 · ₹5,000 · Refunded');
+    expect(historyChip(refunded, formatWith()).tone).toBe(INVOICE_STATUS_TONES.refunded);
+    const partRefunded = { ...refunded, refunded: 100_000 };
+    expect(text(partRefunded)).toBe('Clinic invoice #788 · ₹5,000 · Part refunded');
+    expect(historyChip(partRefunded, formatWith()).tone).toBe(
+      INVOICE_STATUS_TONES.partRefunded,
+    );
+    // A bill that still owes says what it owes, refund or not.
+    const owing = { ...refunded, due: 200_000, refunded: 100_000 };
+    expect(text(owing)).toBe('Clinic invoice #788 · ₹5,000 · ₹2,000 due');
+    expect(historyChip(owing, formatWith()).tone).toBe('butter');
+  });
+
+  it('reads an invoice the feed sends without what was refunded as nothing refunded (bug 197)', () => {
+    // The history feed does not send `refunded` yet (REPLACE_WITH_API): absent parses, and reads 0.
+    const wire = {
+      kind: 'invoice',
+      id: ID,
+      ...day('2026-09-30'),
+      patientId: PATIENT,
+      seq: 782,
+      type: 'clinic',
+      bill: 900_000,
+      due: 0,
+    };
+    const entry = contactHistoryEntrySchema.parse(wire);
+    expect(text(entry)).toBe('Clinic invoice #782 · ₹9,000 · Paid');
+    expect(historyChip(entry, formatWith()).tone).toBe('sage');
+    const owing = contactHistoryEntrySchema.parse({ ...wire, due: 200_000 });
+    expect(text(owing)).toBe('Clinic invoice #782 · ₹9,000 · ₹2,000 due');
   });
 
   it('shows a payment or a refund with its mode and invoice', () => {
@@ -359,6 +409,7 @@ describe('contact-history strings (_patterns.md:184–192)', () => {
       type: 'clinic',
       bill: 480_000,
       due: 480_000,
+      refunded: 0,
     };
     expect(text(invoice, true)).toBe('Clinic invoice #787 · ₹ •••• · ₹ •••• due');
     const payment: ContactHistoryEntry = {

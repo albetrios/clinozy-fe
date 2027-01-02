@@ -107,6 +107,25 @@ describe('printDocument', () => {
     expect(host()).toHaveTextContent('second');
   });
 
+  it('reports a print of more than one sheet: its pages are numbered and spaced as one', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await startPrint(<section data-slot="print-sheet">Rx #500</section>);
+    expect(error).not.toHaveBeenCalled();
+    await openDialog();
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    await startPrint(
+      <>
+        <section data-slot="print-sheet">Rx #500</section>
+        <section data-slot="print-sheet">INV-787</section>
+      </>,
+    );
+    expect(error).toHaveBeenCalledWith(
+      expect.stringMatching(/prints one sheet; it was given 2/),
+    );
+  });
+
   it('cleans up when the browser has no print dialog', async () => {
     print.mockImplementation(() => {
       throw new Error('Not implemented: window.print');

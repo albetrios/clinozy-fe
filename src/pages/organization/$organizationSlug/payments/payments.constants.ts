@@ -280,6 +280,8 @@ export const PAYMENTS_KEYS = {
     /** "₹1,534 · paid" / "₹1,000 · ₹600 due". */
     invoicePaid: 'credit.invoicePaid',
     invoiceDue: 'credit.invoiceDue',
+    /** "₹500 · Refunded" — a bill with nothing due whose money was given back (bug 197). */
+    invoiceStatus: 'credit.invoiceStatus',
     settleBy: 'credit.settleBy',
     note: 'credit.note',
     notePlaceholder: {

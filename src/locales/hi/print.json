@@ -3,6 +3,7 @@
   "name": "नाम:",
   "contact": "किसी भी सवाल के लिए हमसे {{phone}} पर संपर्क करें",
   "gstin": "GSTIN {{gstin}}",
+  "runningLine": "{{name}} · {{number}} · {{date}} (जारी)",
   "thanks": {
     "skin": "अपनी त्वचा की देखभाल के लिए {{clinic}} को चुनने के लिए धन्यवाद",
     "hair": "अपने बालों की देखभाल के लिए {{clinic}} को चुनने के लिए धन्यवाद",
@@ -25,7 +26,9 @@
     "statuses": {
       "paid": "भुगतान हो गया",
       "partial": "आंशिक भुगतान",
-      "unpaid": "बकाया"
+      "unpaid": "बकाया",
+      "refunded": "रिफ़ंड हो गया",
+      "partRefunded": "आंशिक रिफ़ंड"
     },
     "items": "आइटम",
     "medicineItems": "दवाएँ",
@@ -45,6 +48,12 @@
     "totalAmount": "कुल राशि:",
     "billAmount": "बिल राशि:",
     "balanceDue": "बकाया राशि:",
+    "received": "प्राप्त राशि:",
+    "refundedAmount": "रिफ़ंड राशि:",
+    "creditNotes_one": "क्रेडिट नोट:",
+    "creditNotes_other": "क्रेडिट नोट:",
+    "storeCreditNotes_one": "स्टोर क्रेडिट नोट:",
+    "storeCreditNotes_other": "स्टोर क्रेडिट नोट:",
     "taxableAmount": "कर योग्य राशि:",
     "gstTotal": "GST:"
   },
@@ -77,7 +86,6 @@
     "noAdvice": "कोई अतिरिक्त सलाह नहीं",
     "followUp": "फ़ॉलो-अप का विवरण",
     "followUpDate": "फ़ॉलो-अप की तारीख:",
-    "notScheduled": "तय नहीं",
     "signature": "डॉक्टर के हस्ताक्षर",
     "signHere": "डॉक्टर के हस्ताक्षर यहाँ",
     "meal": {
@@ -125,6 +133,7 @@
     "rate": "रेट",
     "paid": "भुगतान:",
     "credited": "सप्लायर क्रेडिट:",
-    "issuedBy": "{{clinic}} की ओर से परचेज़ ऑर्डर"
+    "issuedBy": "{{clinic}} की ओर से परचेज़ ऑर्डर",
+    "notArrived": "नहीं आया"
   }
 }

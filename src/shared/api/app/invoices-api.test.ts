@@ -80,6 +80,8 @@ const queriesOf = (path: string) =>
 
 /** The clinic and the Adajan branch, as the sheet reads them. */
 const SHEET_ANSWERS = {
+  // The bill's live credit notes, read beside its payments (bug 197): none by default.
+  '/app/invoices/{invoice_id}/credit-notes': () => page([]),
   '/tenancy/organization': () =>
     one({ name: 'Glow Clinic', specialties: ['skin'], currency: 'INR' }),
   '/app/branches/my': () =>
@@ -272,6 +274,19 @@ describe('fetchInvoice', () => {
       '/app/invoices/{invoice_id}': () => one(invoiceWire()),
       '/app/payments': () => page([paymentWire()]),
       ...SHEET_ANSWERS,
+      '/app/invoices/{invoice_id}/credit-notes': () =>
+        page([
+          {
+            id: 'icn_store',
+            credit_note_number: 9,
+            invoice_id: TEST_INVOICE_ID,
+            amount: 200,
+            reason: 'Returned unopened',
+            payment_id: null,
+            created_at: '2026-09-24T10:00:00.000Z',
+            updated_at: '2026-09-24T10:00:00.000Z',
+          },
+        ]),
     });
 
     const detail = await fetchInvoice(TEST_INVOICE_ID);
@@ -286,6 +301,17 @@ describe('fetchInvoice', () => {
     });
     expect(detail.payments.map((row) => row.seq)).toEqual([5]);
     expect(queriesOf('/app/payments')[0]).toMatchObject({ invoice_id: TEST_INVOICE_ID });
+    // Its live credit notes — a store credit's has no ledger entry (MD33) — read with the payments.
+    expect(detail.creditNotes).toEqual([
+      { id: 'icn_store', seq: 9, amount: 200, paymentId: null },
+    ]);
+    expect(
+      vi
+        .mocked(api.get)
+        .mock.calls.find(
+          ([path]) => path === '/app/invoices/{invoice_id}/credit-notes',
+        )?.[1],
+    ).toMatchObject({ params: { invoice_id: TEST_INVOICE_ID }, query: { limit: 100 } });
     expect(detail.sheet).toEqual({
       organization: { name: 'Glow Clinic', specialties: ['skin'], currency: 'INR' },
       branch: {
@@ -305,6 +331,38 @@ describe('fetchInvoice', () => {
     });
     expect(queriesOf('/tenancy/organization')).toHaveLength(1);
     expect(queriesOf('/app/branches/my')).toHaveLength(1);
+  });
+
+  it('still reads the invoice when its credit notes fail — they are left out (the print names refunds from the ledger)', async () => {
+    const failures = [
+      new HttpError(
+        'Service Unavailable',
+        503,
+        '/api/v1/app/invoices/x/credit-notes',
+        'GET',
+      ),
+      new HttpError(
+        'Too Many Requests',
+        429,
+        '/api/v1/app/invoices/x/credit-notes',
+        'GET',
+      ),
+    ];
+    for (const failure of failures) {
+      queryClient.clear();
+      answer({
+        '/app/invoices/{invoice_id}': () => one(invoiceWire()),
+        '/app/payments': () => page([paymentWire()]),
+        ...SHEET_ANSWERS,
+        '/app/invoices/{invoice_id}/credit-notes': () => Promise.reject(failure),
+      });
+
+      const detail = await fetchInvoice(TEST_INVOICE_ID);
+
+      expect(detail.invoice).toEqual(invoiceRecord());
+      expect(detail.payments.map((row) => row.seq)).toEqual([5]);
+      expect(detail.creditNotes).toBeUndefined();
+    }
   });
 });
 
@@ -662,6 +720,31 @@ describe('the writes', () => {
     });
 
     expect(result.detail.invoice.items[0]?.description).toBe('Left side only');
+  });
+
+  it('reads no credit notes after a save — a failing read cannot report a written bill as failed', async () => {
+    answer({
+      '/app/payments': () => page([]),
+      ...SHEET_ANSWERS,
+      '/app/invoices/{invoice_id}/credit-notes': () =>
+        Promise.reject(new HttpError('Bad Gateway', 502, '/api/v1/app/invoices', 'GET')),
+    });
+    vi.mocked(api.post).mockResolvedValue(one(invoiceWire()) as never);
+    vi.mocked(api.patch).mockResolvedValue(one(invoiceWire()) as never);
+
+    const created = await createInvoice({
+      input: invoiceInput(),
+      idempotencyKey: 'key-new',
+    });
+    const changed = await updateInvoice({
+      invoice: invoiceRecord(),
+      input: invoiceInput({ remark: 'Changed at the desk' }),
+      idempotencyKey: 'key-change',
+    });
+
+    expect(created.detail.invoice.seq).toBe(5);
+    expect(changed.detail.invoice.seq).toBe(5);
+    expect(queriesOf('/app/invoices/{invoice_id}/credit-notes')).toHaveLength(0);
   });
 
   it('sends nothing when nothing changed', async () => {

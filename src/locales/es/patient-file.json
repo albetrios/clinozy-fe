@@ -329,6 +329,7 @@
       "notes": "Notas clínicas"
     },
     "date": "Fecha",
+    "followUpDate": "Fecha de seguimiento",
     "doctor": "Médico",
     "doctorPlaceholder": "Elegir médico",
     "quick": {
@@ -448,6 +449,7 @@
       "visit": "Aprobar · imprimir · enviar a farmacia",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "Añade un medicamento",
+      "followUpBeforeDate": "El seguimiento no puede ser anterior a la fecha de la receta",
       "lineRefused": "{{medicine}} · No se aceptó «{{field}}». Cámbialo y guarda de nuevo.",
       "saved": "Receta guardada",
       "notSaved": "Receta de {{name}} no guardada",
@@ -497,6 +499,29 @@
       "added_one": "{{count}} medicamento añadido",
       "added_many": "{{count}} medicamentos añadidos",
       "added_other": "{{count}} medicamentos añadidos"
+    },
+    "padHold": {
+      "title_one": "{{count}} medicamento del Pad aún no está añadido",
+      "title_many": "{{count}} medicamentos del Pad aún no están añadidos",
+      "title_other": "{{count}} medicamentos del Pad aún no están añadidos",
+      "titleUnread": "Hay líneas del Pad que no nombran ningún medicamento",
+      "description": "Añádelos a la receta antes de guardarla, o guárdala sin ellos.",
+      "descriptionUnread": "No se añaden a la receta. ¿Guardarla sin ellas?",
+      "unreadable_one": "{{count}} línea no nombra ningún medicamento y no se añade:",
+      "unreadable_many": "{{count}} líneas no nombran ningún medicamento y no se añaden:",
+      "unreadable_other": "{{count}} líneas no nombran ningún medicamento y no se añaden:",
+      "unread_one": "1 línea más, tras las primeras {{max}}, no se lee ni se añade.",
+      "unread_many": "{{count}} líneas más, tras las primeras {{max}}, no se leen ni se añaden.",
+      "unread_other": "{{count}} líneas más, tras las primeras {{max}}, no se leen ni se añaden.",
+      "fitsSome_one": "Solo cabe {{count}} de ellos: una receta admite como máximo {{max}} medicamentos. Añádelo ahora —el resto se queda en el Pad y aún no se guarda nada— o guarda sin ellos.",
+      "fitsSome_many": "Solo caben {{count}} de ellos: una receta admite como máximo {{max}} medicamentos. Añádelos ahora —el resto se queda en el Pad y aún no se guarda nada— o guarda sin ellos.",
+      "fitsSome_other": "Solo caben {{count}} de ellos: una receta admite como máximo {{max}} medicamentos. Añádelos ahora —el resto se queda en el Pad y aún no se guarda nada— o guarda sin ellos.",
+      "fitsNone": "No cabe ninguno: la receta ya tiene {{max}} medicamentos, el máximo posible. Guarda sin ellos o vuelve atrás y haz sitio.",
+      "add": "Añadir y guardar",
+      "addSome_one": "Añadir el {{count}} que cabe",
+      "addSome_many": "Añadir los {{count}} que caben",
+      "addSome_other": "Añadir los {{count}} que caben",
+      "without": "Guardar sin ellos"
     },
     "sidekick": {
       "label": "Revisión Rx",
@@ -1063,7 +1088,14 @@
       "itemCount_many": "{{count}} conceptos",
       "itemCount_other": "{{count}} conceptos",
       "due": "{{amount}} pendiente",
-      "nothingDue": "Nada pendiente"
+      "nothingDue": "Nada pendiente",
+      "paidDue": "{{paid}} pagado · {{due}} pendiente",
+      "paidNothingDue": "{{paid}} pagado · nada pendiente",
+      "paidNone": "{{due}} pendiente",
+      "paidRefundedDue": "{{paid}} pagado · {{refunded}} reembolsado · {{due}} pendiente",
+      "paidRefundedNothingDue": "{{paid}} pagado · {{refunded}} reembolsado · nada pendiente",
+      "refundedDue": "{{refunded}} reembolsado · {{due}} pendiente",
+      "refundedNothingDue": "{{refunded}} reembolsado · nada pendiente"
     },
     "payments": {
       "records": "movimientos",

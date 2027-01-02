@@ -13,6 +13,17 @@ import {
   type ContactCardData,
 } from './ContactCard.tsx';
 
+// The fixtures are dated 2026: the clock stays there, so a date reads the same in any year
+// (the year is written only for another year than today's).
+const FIXTURES_TODAY = new Date('2026-10-04T05:00:00.000Z');
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FIXTURES_TODAY);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 const notify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('@/shared/notify/index.ts', () => ({ notify }));
 

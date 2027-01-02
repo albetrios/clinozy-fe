@@ -9,7 +9,11 @@ import type {
   ContactHistoryEntry,
 } from '@/shared/api/app/messages-contracts.ts';
 import { APP_KEYS } from '@/shared/app/app.constants.ts';
-import { APPOINTMENT_STATUS_TONES } from '@/shared/app/app-tones.ts';
+import { invoiceShownStatus } from '@/shared/app/app-invoice-status.ts';
+import {
+  APPOINTMENT_STATUS_TONES,
+  INVOICE_STATUS_TONES,
+} from '@/shared/app/app-tones.ts';
 import { shortPersonName } from '@/shared/components/Cells/PersonAvatar/index.ts';
 import type { AppClock } from '@/shared/hooks/useAppClock/index.ts';
 import type { OutboxMessage } from '@/shared/hooks/useThread/index.ts';
@@ -92,6 +96,41 @@ type EntryOf<K extends ContactHistoryEntry['kind']> = Extract<
   { kind: K }
 >;
 
+/**
+ * What an invoice line's refunds made of it (bug 197), by the one rule every list uses
+ * (`invoiceShownStatus`): the line carries its bill, due and refunds, and a bill with nothing due
+ * kept bill − refunded (paid + refunded = bill, clinozy-be D93). "Refunded" / "Part refunded",
+ * else null — the line then says what is due, or "Paid".
+ */
+function invoiceRefundStatus(
+  entry: EntryOf<'invoice'>,
+): 'refunded' | 'partRefunded' | null {
+  // A feed that does not send what was refunded yet reads as nothing refunded.
+  const refunded = entry.refunded ?? 0;
+  const shown = invoiceShownStatus({
+    status: entry.due > 0 ? 'partial' : 'paid',
+    paid: Math.max(0, entry.bill - entry.due - refunded),
+    refunded,
+  });
+  return shown === 'refunded' || shown === 'partRefunded' ? shown : null;
+}
+
+/** An invoice line's last part: "₹4,800 due", "Paid", "Refunded" or "Part refunded". */
+function invoiceStatusPart(entry: EntryOf<'invoice'>, format: ChatFormat): string {
+  if (entry.due > 0)
+    return format.t(keys.history.due, { amount: moneyOf(format, entry.due) });
+  const refund = invoiceRefundStatus(entry);
+  return refund
+    ? format.t(APP_KEYS.invoiceStatuses[refund])
+    : format.t(keys.history.paid);
+}
+
+/** An invoice line's circle: butter while due, sage when paid, the refunds' own tone after one. */
+function invoiceTone(entry: EntryOf<'invoice'>): Tone {
+  if (entry.due > 0) return 'butter';
+  return INVOICE_STATUS_TONES[invoiceRefundStatus(entry) ?? 'paid'];
+}
+
 /** Each kind's parts, in the order the design joins them with " · ". */
 const HISTORY_PARTS: {
   [K in ContactHistoryEntry['kind']]: (
@@ -126,9 +165,7 @@ const HISTORY_PARTS: {
       seq: entry.seq,
     }),
     moneyOf(format, entry.bill),
-    entry.due > 0
-      ? format.t(keys.history.due, { amount: moneyOf(format, entry.due) })
-      : format.t(keys.history.paid),
+    invoiceStatusPart(entry, format),
   ],
   payment: (entry, format) => [
     format.t(entry.refund ? keys.history.refund : keys.history.received, {
@@ -228,7 +265,7 @@ function chipLook(entry: ContactHistoryEntry): Omit<HistoryChip, 'key' | 'text'>
     case 'invoice':
       return {
         icon: Receipt,
-        tone: entry.due > 0 ? 'butter' : 'sage',
+        tone: invoiceTone(entry),
         target: file('invoices'),
       };
     case 'payment':

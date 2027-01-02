@@ -18,6 +18,7 @@ import {
   rxDoseOf,
   rxDoubledDose,
   rxFieldsOf,
+  rxFollowUpTooEarly,
   rxFormLineOf,
   rxFormOf,
   rxFormWithMedicines,
@@ -30,11 +31,13 @@ import {
   rxQtyFor,
   rxRepeatedLineOf,
   rxSharedDays,
+  rxStoreIdsOf,
   rxStoreMedicineFor,
   rxToggledDose,
   rxTypedDays,
   steppedRxLines,
   typedValue,
+  withRemovedMedicinesOutside,
   withRxDaysForAll,
   withRxLine,
   withRxLines,
@@ -176,8 +179,58 @@ describe('the form', () => {
       advice: null,
       labReport: 'CBC',
       procedureToday: null,
+      followUpDate: null,
     });
     expect(namedRxLines(values.items)).toHaveLength(1);
+  });
+});
+
+describe('the follow-up date (bug 190)', () => {
+  const TODAY = '2027-01-01';
+
+  it('is too early only before the prescription’s day — the same day is allowed, as the server allows it — never when there is none (M1)', () => {
+    const values = newRxForm('2027-01-15', 'dr');
+    expect(rxFollowUpTooEarly({ ...values, followUpDate: '2027-01-11' })).toBe(true);
+    expect(rxFollowUpTooEarly({ ...values, followUpDate: '2027-01-14' })).toBe(true);
+    expect(rxFollowUpTooEarly({ ...values, followUpDate: '2027-01-15' })).toBe(false);
+    expect(rxFollowUpTooEarly({ ...values, followUpDate: '2027-01-16' })).toBe(false);
+    expect(rxFollowUpTooEarly({ ...values, followUpDate: null })).toBe(false);
+  });
+
+  it('opens a new one empty — filled only once the file is read', () => {
+    expect(newRxForm(TODAY, 'dr').followUpDate).toBeNull();
+    expect(
+      initialRxForm({ prescription: null, today: TODAY, doctorId: 'dr', catalog: [] })
+        .followUpDate,
+    ).toBeNull();
+  });
+
+  it('opens a draft or an approved one with its saved date, and an old one without any', () => {
+    const saved = prescriptionRecord({ followUpDate: '2027-01-20' });
+    expect(rxFormOf(saved).followUpDate).toBe('2027-01-20');
+    expect(rxFormOf({ ...saved, status: 'approved' }).followUpDate).toBe('2027-01-20');
+    expect(rxFormOf(prescriptionRecord({ followUpDate: null })).followUpDate).toBeNull();
+  });
+
+  it('sends the date the form holds, none as null — the same on a retried save', () => {
+    const values = { ...newRxForm(TODAY, 'dr'), followUpDate: '2027-01-11' };
+    expect(rxFieldsOf(values).followUpDate).toBe('2027-01-11');
+    expect(rxFieldsOf(values)).toEqual(rxFieldsOf(values));
+    expect(rxFieldsOf({ ...values, followUpDate: null }).followUpDate).toBeNull();
+    expect(rxFieldsOf({ ...values, followUpDate: '' }).followUpDate).toBeNull();
+  });
+
+  it('never carries an earlier prescription’s date over — a kit, Repeat last Rx, a copy', () => {
+    const earlier = prescriptionRecord({ followUpDate: '2026-11-02', items: [item()] });
+    const form = initialRxForm({
+      prescription: null,
+      today: TODAY,
+      doctorId: 'dr',
+      kitItems: earlier.items,
+      catalog: [],
+    });
+    expect(form.items).toHaveLength(1);
+    expect(form.followUpDate).toBeNull();
   });
 });
 
@@ -516,5 +569,31 @@ describe('withRxLines — several lines added at once', () => {
     expect(withRxLines([emptyRxLine(), emptyRxLine()], [added])).toEqual([added]);
     expect(withRxLines([typed, emptyRxLine()], [added])).toEqual([typed, added]);
     expect(withRxLines([typed], [])).toEqual([typed]);
+  });
+});
+
+describe('a store medicine removed since it was written (bug 97)', () => {
+  const store = [{ medicineId: 'med_live' }, { medicineId: null }];
+  const live = { medicineId: 'med_live', medicineName: 'Keto', remarks: 'scalp' };
+  const gone = { medicineId: 'med_gone', medicineName: 'Gone Cream', remarks: 'thin' };
+  const typed = { medicineId: null, medicineName: 'Kojic Gel', remarks: '' };
+  const whole = { isRead: true, isWhole: true };
+
+  it('suspects nothing before the store is read, when it may not be, or when the read stopped short', () => {
+    expect(rxStoreIdsOf(undefined, whole)).toBeNull();
+    expect(rxStoreIdsOf(store, { isRead: false, isWhole: true })).toBeNull();
+    // A read cut at the page cap: a medicine past it is not removed
+    expect(rxStoreIdsOf(store, { isRead: true, isWhole: false })).toBeNull();
+  });
+
+  it('makes a line whose medicine the server said is gone outside, keeping the rest of it', () => {
+    expect(
+      withRemovedMedicinesOutside([live, gone, typed], new Set(['med_gone'])),
+    ).toEqual([live, { ...gone, medicineId: null }, typed]);
+  });
+
+  it('gives the same lines back when none is gone', () => {
+    const lines = [live, gone, typed];
+    expect(withRemovedMedicinesOutside(lines, new Set())).toBe(lines);
   });
 });

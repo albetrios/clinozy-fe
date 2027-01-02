@@ -5,6 +5,7 @@ import { pageOf } from '@/core/http/pagination.ts';
 import { collectAllPages } from '@/shared/api/fetch-all-pages.ts';
 
 import type { DeleteReason } from './app-schema.ts';
+import { medicineQueryKeys } from './medicines-api.ts';
 import {
   prescriptionBodyOf,
   type PrescriptionFields,
@@ -52,9 +53,12 @@ export const prescriptionQueryKeys = {
   /** The member's kits. */
   kits: (organizationId: string | null) =>
     [...prescriptionQueryKeys.all, organizationId, 'kits'] as const,
-  /** The store's medicines the drawer suggests. */
+  /**
+   * The store's medicines the drawer suggests — under the medicines' own keys, so every medicine
+   * or stock write anywhere (the Medicines room, sales, orders, returns) reads it again (bug 97).
+   */
   medicines: (organizationId: string | null) =>
-    [...prescriptionQueryKeys.all, organizationId, 'medicines'] as const,
+    [...medicineQueryKeys.all, organizationId, 'rxStore'] as const,
   /** The printed sheet's clinic and branch. */
   sheetClinic: (organizationId: string | null, branchId: string | null) =>
     [...prescriptionQueryKeys.all, organizationId, 'sheet', branchId] as const,

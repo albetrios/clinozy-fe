@@ -307,6 +307,7 @@
       "notes": "临床备注"
     },
     "date": "日期",
+    "followUpDate": "复诊日期",
     "doctor": "医生",
     "doctorPlaceholder": "选择医生",
     "quick": {
@@ -420,6 +421,7 @@
       "visit": "批准 · 打印 · 发送至药房",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "请添加药物",
+      "followUpBeforeDate": "复诊日期不能早于处方日期",
       "lineRefused": "{{medicine}} · “{{field}}”未被接受。请修改后重新保存。",
       "saved": "处方已保存",
       "notSaved": "{{name}} 的处方未保存",
@@ -461,6 +463,19 @@
       "close": "关闭便签",
       "empty": "每一行读取后显示在这里",
       "added_other": "已添加 {{count}} 种药物"
+    },
+    "padHold": {
+      "title_other": "便签中有 {{count}} 种药物尚未添加",
+      "titleUnread": "便签中有未写明药物的行",
+      "description": "保存前请将其添加到处方中，或不添加直接保存。",
+      "descriptionUnread": "这些行不会添加到处方中。不添加直接保存吗？",
+      "unreadable_other": "{{count}} 行未写明药物，不会添加：",
+      "unread_other": "前 {{max}} 行之后的 {{count}} 行不会被读取，也不会添加。",
+      "fitsSome_other": "其中只能放入 {{count}} 种：一张处方最多 {{max}} 种药物。现在添加它们，其余的留在便签中，暂不保存；或不添加直接保存。",
+      "fitsNone": "一种也放不下：处方已有 {{max}} 种药物，已达上限。请不添加直接保存，或返回腾出位置。",
+      "add": "添加并保存",
+      "addSome_other": "添加能放入的 {{count}} 种",
+      "without": "不添加直接保存"
     },
     "sidekick": {
       "label": "Rx 核对",
@@ -987,7 +1002,14 @@
       "countDue_other": "{{count}} 张账单 · 待付 {{due}}",
       "itemCount_other": "{{count}} 项",
       "due": "待付 {{amount}}",
-      "nothingDue": "无待付"
+      "nothingDue": "无待付",
+      "paidDue": "已付 {{paid}} · 待付 {{due}}",
+      "paidNothingDue": "已付 {{paid}} · 无待付",
+      "paidNone": "待付 {{due}}",
+      "paidRefundedDue": "已付 {{paid}} · 已退款 {{refunded}} · 待付 {{due}}",
+      "paidRefundedNothingDue": "已付 {{paid}} · 已退款 {{refunded}} · 无待付",
+      "refundedDue": "已退款 {{refunded}} · 待付 {{due}}",
+      "refundedNothingDue": "已退款 {{refunded}} · 无待付"
     },
     "payments": {
       "records": "收支记录",

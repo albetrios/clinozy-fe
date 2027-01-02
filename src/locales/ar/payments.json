@@ -334,6 +334,7 @@
     "noInvoice": "بلا فاتورة",
     "invoicePaid": "{{bill}} · مدفوعة",
     "invoiceDue": "{{bill}} · المستحق {{due}}",
+    "invoiceStatus": "{{bill}} · {{status}}",
     "settleBy": "التسوية قبل",
     "note": "ملاحظة",
     "notePlaceholder": {

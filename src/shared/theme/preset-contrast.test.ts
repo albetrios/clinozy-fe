@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { INVOICE_STATUS_TONES } from '@/shared/app/app-tones.ts';
+
 /**
  * WCAG contrast of the clinozy-zinc-pastel preset, recomputed from the shipped
  * stylesheet — the design's ratios are not trusted, they are re-derived (KICKOFF
@@ -153,6 +155,8 @@ describe('clinozy-zinc-pastel — text contrast (WCAG 1.4.3)', () => {
     ['destructive', 'destructive-tint'],
     ['success-foreground', 'success'],
     ['warning-foreground', 'warning'],
+    // Warning ink as text on the page (bug 214: "Short · 6 of 10" on a delivery).
+    ['warning-foreground', 'background'],
     ['info-foreground', 'info'],
     ['tone-sage-foreground', 'tone-sage-tint'],
     ['foreground', 'highlight'],
@@ -174,7 +178,19 @@ describe('clinozy-zinc-pastel — text contrast (WCAG 1.4.3)', () => {
           ['background', `tone-${tone}-foreground`],
         ] as const,
     ),
+    // Every invoice status pill and its selected fill (bug 197: Refunded, Part refunded).
+    ...Object.values(INVOICE_STATUS_TONES).flatMap(
+      (tone) =>
+        [
+          [`tone-${tone}-foreground`, `tone-${tone}`],
+          ['background', `tone-${tone}-foreground`],
+        ] as const,
+    ),
   ];
+
+  it('checks every invoice status tone as a pastel pill, never the muted stone', () => {
+    for (const tone of Object.values(INVOICE_STATUS_TONES)) expect(TONES).toContain(tone);
+  });
 
   for (const mode of MODES) {
     for (const [fg, bg] of pairs) {
