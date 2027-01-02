@@ -3,6 +3,7 @@ import type {
   InvoiceItem,
   MedicalPurchaseOrder,
   Payment,
+  PoStage,
   PurchaseItem,
 } from '@/shared/api/app/app-schema.ts';
 
@@ -167,8 +168,14 @@ export function belowFloor(item: LineFields, floor: number | null): boolean {
   return floor !== null && invoiceLineAmounts(item).net + FLOOR_TOLERANCE < floor;
 }
 
-/** A purchase line as the money reads it: qty and rate, and the server's amount when known. */
-type PurchaseLineMoney = Pick<PurchaseItem, 'qty' | 'rate'> & { amount?: number };
+/**
+ * A purchase line as the money reads it: qty and rate, the server's amount when known, and whether
+ * it came — `false` on a line that did not arrive (absent reads as came).
+ */
+type PurchaseLineMoney = Pick<PurchaseItem, 'qty' | 'rate'> & {
+  amount?: number;
+  received?: boolean;
+};
 
 /**
  * A purchase line's amount, in paise: the server's when given (GST on top of an exclusive rate,
@@ -179,11 +186,28 @@ export function purchaseLineAmount(item: PurchaseLineMoney): number {
 }
 
 /**
- * A Medical purchase order's bill, in paise (`S:830`, "bill → Σ qty × rate"):
- * free units cost nothing. What is due is this less the order's `paid`.
+ * Whether a line counts on its order's bill: on an order not received yet every line does (what
+ * was ordered); once received only the lines that came — the server keeps the ordered amount on a
+ * line that did not arrive but leaves it out of its total (clinozy-be feat-short-delivery).
  */
-export function purchaseOrderTotal(items: readonly PurchaseLineMoney[]): number {
-  return items.reduce((sum, item) => sum + purchaseLineAmount(item), 0);
+export function purchaseLineArrived(item: PurchaseLineMoney, stage: PoStage): boolean {
+  return (stage !== 'received' && stage !== 'paid') || item.received !== false;
+}
+
+/**
+ * A Medical purchase order's bill, in paise (`S:830`, "bill → Σ qty × rate"):
+ * free units cost nothing, and a received order bills only the lines that came — the server's
+ * total. What is due is this less the order's `paid`.
+ */
+export function purchaseOrderTotal(order: {
+  stage: PoStage;
+  items: readonly PurchaseLineMoney[];
+}): number {
+  return order.items.reduce(
+    (sum, item) =>
+      purchaseLineArrived(item, order.stage) ? sum + purchaseLineAmount(item) : sum,
+    0,
+  );
 }
 
 /**
@@ -198,5 +222,5 @@ export function purchaseOrderDue(
   },
 ): number {
   if (order.stage !== 'received') return 0;
-  return Math.max(0, purchaseOrderTotal(order.items) - order.paid);
+  return Math.max(0, purchaseOrderTotal(order) - order.paid);
 }

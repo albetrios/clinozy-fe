@@ -20,7 +20,9 @@ Enquiries alone), and a member with neither (the Accountant) gets one line —
 
 The screen: the greeting is its h1 — no other title ("Good morning, <first name>" on the
 clinic-local clock, `greetingFor`; "there" without a name) — then the pulse ("<n> in clinic ·
-<n> waiting · <n> arriving · <day>, <time>"), "New booking" (→ `/leads/create`) and "Walk-in"
+<n> waiting · <n> arriving · <day>, <time>"; only "<day>, <time>" for a member without
+`appointment:read`, who never reads the floor — a count they cannot see is left out, not shown at
+0, D163), "New booking" (→ `/leads/create`) and "Walk-in"
 (→ ⌘K). Up to seven lane tiles (a grid from `md`, a snap strip of 128px tiles below it) over the
 selected lane's panel of visit cards; lanes outside the member's role focus recede — the fill
 at 60%, the text a step lighter at AA contrast (`todayFocus`: the union of their clinic roles,

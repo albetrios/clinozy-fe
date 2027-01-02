@@ -1,4 +1,4 @@
-import { type Ref, useEffect, useId, useRef, useState } from 'react';
+import { type Ref, useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { occurrenceKeys } from '@/lib/occurrence-keys.ts';
@@ -21,6 +21,7 @@ import {
   type RxPadLine,
   rxPadMedicine,
 } from './rx-pad.ts';
+import { rxPadTextAfterAdd, useRxPadText } from './RxPadHold/index.ts';
 import { useRxLineTags } from './use-rx-quick-line.ts';
 
 const K = RX_KEYS;
@@ -158,7 +159,9 @@ export interface RxPadPanelProps {
  * medicine it found with its stock, a name added as typed, or a line it
  * skips — with the shorthand's pills and an allergy mark; "Add N medicines"
  * (or ⌘/Ctrl ↵) adds the readable lines and empties the pad — but for the lines a
- * full prescription has no room for. It never saves.
+ * full prescription has no room for. It never saves; its text is the drawer's (`RxPadTextContext`),
+ * so it outlives the Pad folded away, a save asks about it and a close counts it as a change.
+ * While a save checks or writes the Pad is read-only: nothing is typed in it that would be lost.
  */
 export function RxPadPanel({
   catalog,
@@ -169,7 +172,9 @@ export function RxPadPanel({
   id,
 }: RxPadPanelProps) {
   const { t } = useTranslation(RX_NS);
-  const [text, setText] = useState('');
+  // The drawer holds the text (bug 158): its save asks about lines not added, its close counts them.
+  // Read-only while the save checks or writes: what is typed then would not be saved (M2).
+  const { text, setText, readOnly } = useRxPadText();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const labelId = useId();
   const hintId = useId();
@@ -197,12 +202,10 @@ export function RxPadPanel({
     .join(' · ');
 
   const add = () => {
-    if (readable.length === 0) return;
+    if (readOnly || readable.length === 0) return;
     const added = onAdd(readable, pad.unread.length);
     // What did not fit stays written.
-    setText(
-      [...readable.slice(added).map((line) => line.text), ...pad.unread].join('\n'),
-    );
+    setText(rxPadTextAfterAdd(readable, added, pad.unread));
     inputRef.current?.focus();
   };
 
@@ -245,6 +248,7 @@ export function RxPadPanel({
         ref={inputRef}
         id={inputId}
         value={text}
+        readOnly={readOnly}
         rows={4}
         maxLength={RX_PAD_TEXT_MAX}
         spellCheck={false}
@@ -299,7 +303,7 @@ export function RxPadPanel({
           type="button"
           variant="ghost"
           size="sm"
-          disabled={text === ''}
+          disabled={readOnly || text === ''}
           onClick={() => {
             setText('');
             inputRef.current?.focus();
@@ -312,7 +316,7 @@ export function RxPadPanel({
         <Button
           type="button"
           size="sm"
-          disabled={readable.length === 0}
+          disabled={readOnly || readable.length === 0}
           onClick={add}
           data-testid={`${ID}-add`}
           className="gap-2"

@@ -387,12 +387,12 @@ describe('supply-chain dependency floors (no downgrade past a known CVE)', () =>
     expect(atLeast(override('basic-ftp'), [5, 3, 1])).toBe(true);
   });
 
-  it('floors minimatch >=11.0.8 via pnpm override (globparts DoS — GHSA-g3hv-75wg-m249; GHSA-cf2h-pxjq-68xw)', () => {
-    expect(atLeast(override('minimatch'), [11, 0, 8])).toBe(true);
+  it('floors minimatch >=11.0.25 via pnpm override (GHSA-g3hv-75wg-m249; GHSA-cf2h-pxjq-68xw; GHSA-69rp-mmxg-f33g; GHSA-p9q2-3w37-w9wr)', () => {
+    expect(atLeast(override('minimatch'), [11, 0, 25])).toBe(true);
   });
 
-  it('floors tar >=8.0.2 via pnpm override (extraction path escapes — fixed only on the 8 line)', () => {
-    expect(atLeast(override('tar'), [8, 0, 2])).toBe(true);
+  it('floors tar >=8.2.2 via pnpm override (extraction path escapes — fixed only on the 8 line; GHSA-q375-c72j-q2hj, GHSA-h4px-73qx-fmc4)', () => {
+    expect(atLeast(override('tar'), [8, 2, 2])).toBe(true);
   });
 
   it('floors cross-spawn >=7.1.1 via pnpm override (Windows command injection — GHSA-ghv9-86vm-4v8m)', () => {
@@ -430,8 +430,13 @@ describe('supply-chain dependency floors (no downgrade past a known CVE)', () =>
     expect(atLeast(override('svgo'), [4, 0, 2])).toBe(true);
   });
 
+  it('floors the js-yaml 4.x line >=4.3.3 via pnpm override (uncontrolled resource consumption — GHSA-2xrw-5p2q-h55j)', () => {
+    // Version-scoped selector: a patch inside the ^4 that cosmiconfig and @redocly/openapi-core declare.
+    expect(atLeast(override('js-yaml@4'), [4, 3, 3])).toBe(true);
+  });
+
   it('floors the js-yaml 5.x line >=5.2.2 via pnpm override (flow-collection parsing DoS — GHSA-pm4m-ph32-ghv5)', () => {
-    // Version-scoped selector: cosmiconfig's unaffected js-yaml@4 tree is untouched.
+    // Version-scoped selector: the js-yaml@4 tree keeps its own floor (the test above).
     expect(atLeast(override('js-yaml@5'), [5, 2, 2])).toBe(true);
   });
 

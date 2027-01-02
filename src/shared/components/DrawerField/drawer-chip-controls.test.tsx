@@ -157,6 +157,41 @@ describe('DrawerChips — the drawer’s chip field (H:905)', () => {
     await user.click(female);
   });
 
+  it('can disable one chip: it can’t be picked, keeps its reason, and the others stay live', async () => {
+    const user = userEvent.setup();
+    const picks: Type[][] = [];
+    render(
+      <>
+        <DrawerChips
+          multiple
+          label="Patient type"
+          options={TYPES.map((type) =>
+            type.value === 'lhr'
+              ? { ...type, disabled: true, hint: 'Not yours to give' }
+              : type,
+          )}
+          value={[]}
+          onChange={(value) => picks.push(value)}
+          describedBy="types-why"
+          testId="types"
+        />
+        <p id="types-why">LHR: not yours to give</p>
+      </>,
+    );
+    const lhr = screen.getByRole('button', { name: 'LHR' });
+    expect(lhr).toBeDisabled();
+    expect(lhr).toHaveAttribute('title', 'Not yours to give');
+    expect(
+      screen.getByRole('group', { name: 'Patient type' }),
+    ).toHaveAccessibleDescription('LHR: not yours to give');
+    await user.click(lhr);
+    expect(picks).toEqual([]);
+    const clinical = screen.getByRole('button', { name: 'Clinical' });
+    expect(clinical).toBeEnabled();
+    await user.click(clinical);
+    expect(picks).toEqual([['clinical']]);
+  });
+
   it('draws the outline look: dashed until picked, then muted on a solid edge, no check', () => {
     render(
       <DrawerChips

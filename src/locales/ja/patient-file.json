@@ -307,6 +307,7 @@
       "notes": "臨床メモ"
     },
     "date": "日付",
+    "followUpDate": "次回受診日",
     "doctor": "医師",
     "doctorPlaceholder": "医師を選択",
     "quick": {
@@ -420,6 +421,7 @@
       "visit": "承認 · 印刷 · 薬局へ送信",
       "summary": "{{medicines}} · {{doctor}}",
       "noMedicine": "薬を追加してください",
+      "followUpBeforeDate": "次回受診日は処方日より前にできません",
       "lineRefused": "{{medicine}} ·「{{field}}」は受け付けられませんでした。変更してもう一度保存してください。",
       "saved": "処方箋を保存しました",
       "notSaved": "{{name}}さんの処方箋は保存されていません",
@@ -461,6 +463,19 @@
       "close": "パッドを閉じる",
       "empty": "各行は読み取られるとここに表示されます",
       "added_other": "薬{{count}}件を追加しました"
+    },
+    "padHold": {
+      "title_other": "パッドの薬{{count}}件がまだ追加されていません",
+      "titleUnread": "パッドに薬名のない行があります",
+      "description": "保存する前に処方に追加するか、追加せずに保存してください。",
+      "descriptionUnread": "これらは処方に追加されません。追加せずに保存しますか？",
+      "unreadable_other": "薬名のない{{count}}行は追加されません:",
+      "unread_other": "最初の{{max}}行より後の{{count}}行は読み取られず、追加されません。",
+      "fitsSome_other": "入るのはそのうち{{count}}件だけです。1枚の処方箋に入れられる薬は{{max}}件までです。今それらを追加すると、残りはパッドに残り、まだ保存されません。または追加せずに保存してください。",
+      "fitsNone": "1件も入りません。処方箋にはすでに上限の{{max}}件の薬があります。追加せずに保存するか、戻って空きを作ってください。",
+      "add": "追加して保存",
+      "addSome_other": "入る{{count}}件を追加",
+      "without": "追加せずに保存"
     },
     "sidekick": {
       "label": "Rx チェック",
@@ -987,7 +1002,14 @@
       "countDue_other": "{{count}} 件の請求書 · 未払い {{due}}",
       "itemCount_other": "{{count}} 品目",
       "due": "未払い {{amount}}",
-      "nothingDue": "未払いなし"
+      "nothingDue": "未払いなし",
+      "paidDue": "支払済み {{paid}} · 未払い {{due}}",
+      "paidNothingDue": "支払済み {{paid}} · 未払いなし",
+      "paidNone": "未払い {{due}}",
+      "paidRefundedDue": "支払済み {{paid}} · 返金 {{refunded}} · 未払い {{due}}",
+      "paidRefundedNothingDue": "支払済み {{paid}} · 返金 {{refunded}} · 未払いなし",
+      "refundedDue": "返金 {{refunded}} · 未払い {{due}}",
+      "refundedNothingDue": "返金 {{refunded}} · 未払いなし"
     },
     "payments": {
       "records": "取引",

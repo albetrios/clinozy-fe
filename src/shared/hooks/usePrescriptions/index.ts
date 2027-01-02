@@ -1,4 +1,14 @@
 export {
+  RX_FOLLOW_UP_WAIT_MS,
+  type RxFollowUpFile,
+  type RxFollowUpLoad,
+  rxFollowUpPrefill,
+  type RxFollowUpSource,
+  useLoadRxFollowUp,
+  useRxFollowUpSource,
+} from './rx-follow-up.ts';
+export { askRemovedRxMedicines } from './rx-removed-medicines.ts';
+export {
   type PatientPrescriptionsOptions,
   type PrescriptionAccess,
   type PrescriptionCreateVars,
@@ -6,15 +16,19 @@ export {
   type PrescriptionRef,
   type PrescriptionUpdateVars,
   type RxCatalogRead,
+  type RxStoreLoad,
   useCreatePrescription,
   useDeletePrescription,
+  useFindRemovedRxMedicines,
   useLoadRxMedicines,
   useLoadRxSheetClinic,
+  useLoadRxStore,
   usePatientPrescriptions,
   usePrescriptionAccess,
   usePrescriptionKits,
   useRestorePrescription,
   useRxCatalog,
   useRxSheetClinic,
+  useRxStoreIsWhole,
   useUpdatePrescription,
 } from './usePrescriptions.ts';

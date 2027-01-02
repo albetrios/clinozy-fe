@@ -306,6 +306,7 @@
     "noInvoice": "Keine Rechnung",
     "invoicePaid": "{{bill}} · bezahlt",
     "invoiceDue": "{{bill}} · {{due}} offen",
+    "invoiceStatus": "{{bill}} · {{status}}",
     "settleBy": "Ausgleichen bis",
     "note": "Notiz",
     "notePlaceholder": {

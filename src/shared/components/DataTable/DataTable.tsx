@@ -566,7 +566,11 @@ function TableScroller<TData extends RowData>({
       onScroll={syncHeader}
       // A column, so a short list's end line keeps to the card's foot — the
       // prototype grows a filler before it (measured side by side, L-39).
-      className="relative flex min-h-0 flex-1 [scrollbar-gutter:stable] flex-col overflow-auto overscroll-contain max-md:overflow-x-hidden"
+      // The end padding keeps the last row and the end line clear of a phone's
+      // floating button and notice (both vars are only set while one shows) —
+      // only for a table in the page itself: a table in a dialog or a sheet
+      // lies over that button, not under it.
+      className="relative flex min-h-0 flex-1 [scrollbar-gutter:stable] flex-col overflow-auto overscroll-contain in-data-[slot=app-main]:pb-[calc(var(--floating-fab-height,0rem)+var(--floating-notice-height,0rem))] max-md:overflow-x-hidden"
     >
       {props.groups && tableWindow.virtualizing ? (
         <PinnedGroupHeader
@@ -591,7 +595,7 @@ function TableScroller<TData extends RowData>({
         <div
           ref={sentinelRef}
           aria-hidden="true"
-          className="pointer-events-none -mt-20 h-20"
+          className="pointer-events-none -mt-20 h-20 shrink-0"
         />
       ) : null}
       <DataTableTail
@@ -662,13 +666,17 @@ function DataTableInner<TData extends RowData>(props: DataTableProps<TData>) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const [measureWidth, width] = useElementWidth<HTMLDivElement>();
   const [showAll, setShowAll] = useState(false);
+  // The scroller as state too: the next-page sentinel observes inside it once it mounts.
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const attachScroller = useCallback(
     (node: HTMLDivElement | null) => {
       scrollerRef.current = node;
+      setScroller(node);
       const release = measureWidth(node);
       return () => {
         release?.();
         scrollerRef.current = null;
+        setScroller(null);
       };
     },
     [measureWidth],
@@ -702,6 +710,7 @@ function DataTableInner<TData extends RowData>(props: DataTableProps<TData>) {
   const tableWindow = useTableWindow({
     items: body.entries,
     scrollerRef,
+    scroller,
     sentinelRef,
     virtualizeAbove: options.virtualizeAbove,
     rowHeight: options.rowHeight,

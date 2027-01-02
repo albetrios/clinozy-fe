@@ -4,6 +4,7 @@ import type {
   Appointment,
   Branch,
   LeadMessage,
+  Payment,
   User,
 } from '@/shared/api/app/app-schema.ts';
 import {
@@ -221,6 +222,23 @@ function appointmentLines(
   });
 }
 
+/**
+ * What an invoice's standing refunds gave back, in paise (bug 197): its live refunds less the live
+ * reversals that undid one — an Undo of a refund is money received back onto the bill (the fixture
+ * ledger names no entry it undoes), as the server moves a reversed refund back out of
+ * `refunded_amount`. A deleted entry counts for nothing.
+ */
+function invoiceRefunded(invoiceId: string, payments: readonly Payment[]): number {
+  let refunded = 0;
+  for (const payment of payments) {
+    if (payment.invoiceId !== invoiceId || payment.deletedAt !== null) continue;
+    if (payment.kind === 'refund') refunded += payment.amount;
+    else if (payment.kind === 'reversal' && payment.direction === 'received')
+      refunded -= payment.amount;
+  }
+  return Math.max(0, refunded);
+}
+
 function patientLines(
   world: World,
   patientId: string,
@@ -251,7 +269,11 @@ function patientLines(
       therapistName: nameOf(treatment.therapistId),
     })),
     ...invoices.filter(mine).map((invoice): ContactHistoryEntry => {
-      const { bill, due } = invoiceBalance(invoice, payments);
+      const { bill, due: owed } = invoiceBalance(invoice, payments);
+      const refunded = invoiceRefunded(invoice.id, payments);
+      // As the server keeps it (clinozy-be D93): a refund is given back out of a settled bill, so
+      // paid + refunded = bill and nothing is due — it does not put the bill back to owing.
+      const due = Math.max(0, owed - refunded);
       return {
         kind: 'invoice',
         id: invoice.id,
@@ -261,6 +283,7 @@ function patientLines(
         type: invoice.type,
         bill,
         due,
+        refunded,
       };
     }),
     ...payments

@@ -840,6 +840,20 @@ describe('useInvoiceSave — the Invoice drawer’s save', () => {
       }
     });
 
+    it('says a refund is why a part-refunded bill can’t drop, and its floor counts the refund (bug 197)', async () => {
+      invoicesApi.updateInvoice.mockRejectedValueOnce(conflict('below_paid'));
+      // ₹400 kept and ₹100 given back with a credit note: the server's floor is ₹500 (B16).
+      const { result, onStep } = render({
+        values: clinicInvoice(),
+        invoice: invoiceRecord({ paid: 400, refunded: 100, due: 0, status: 'paid' }),
+      });
+      await act(() => result.current.drawer.save());
+      expect(notifyMock.error).toHaveBeenLastCalledWith(
+        'Money was refunded on this bill · it can’t go below the ₹500 that came in, refunds included',
+      );
+      expect(onStep).toHaveBeenCalledWith('items');
+    });
+
     it('says any other conflict in the server’s words', async () => {
       invoicesApi.createInvoice.mockRejectedValue(
         refusal(409, { reason: 'something_new', detail: 'The clinic is closed today' }),

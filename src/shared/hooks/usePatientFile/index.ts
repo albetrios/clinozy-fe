@@ -1,4 +1,5 @@
 export {
+  useCachedPatientFile,
   useLoadPatientFile,
   usePatientFile,
   usePatientFileReadsCheckIns,

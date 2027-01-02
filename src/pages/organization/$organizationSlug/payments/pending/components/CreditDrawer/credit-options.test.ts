@@ -128,4 +128,43 @@ describe('the For invoice rows (payments.md:160)', () => {
     });
     expect(options[2]?.sub).toBe('₹1,534 · paid');
   });
+
+  it('names a bill whose money was given back Refunded / Part refunded, never paid (bug 197)', () => {
+    const [, refunded, partRefunded, owing] = invoiceOptions({
+      invoices: [
+        // The server keeps a refunded bill `paid` — paid + refunded = total (clinozy-be D93).
+        invoiceRecord({
+          id: 'i780',
+          status: 'paid',
+          total: 500,
+          paid: 0,
+          due: 0,
+          refunded: 500,
+        }),
+        invoiceRecord({
+          id: 'i781',
+          status: 'paid',
+          total: 1_000,
+          paid: 600,
+          due: 0,
+          refunded: 400,
+        }),
+        invoiceRecord({
+          id: 'i782',
+          status: 'partial',
+          total: 1_000,
+          paid: 0,
+          due: 600,
+          refunded: 400,
+        }),
+      ],
+      t,
+      formatRupees: rupees,
+      formatDay: (day) => day,
+    });
+    expect(refunded?.sub).toBe('₹500 · Refunded');
+    expect(partRefunded?.sub).toBe('₹1,000 · Part refunded');
+    // A bill that still owes says what it owes, refund or not.
+    expect(owing?.sub).toBe('₹1,000 · ₹600 due');
+  });
 });

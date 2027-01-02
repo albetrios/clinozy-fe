@@ -304,7 +304,10 @@ export function PatientFileBar({
         </button>
       ) : null}
 
-      <div className="col-span-3 row-start-2 flex min-w-0 items-center gap-2 md:flex-1 md:gap-0.5">
+      {/* From `md` the bar is one row: the tabs grow into what is left, but never below
+          the folder button plus about 180px of tabs, so a long name (and the visit
+          pill) truncates first and the tabs still scroll sideways and take a tap. */}
+      <div className="col-span-3 row-start-2 flex min-w-0 items-center gap-2 md:min-w-56 md:flex-1 md:gap-0.5">
         {/* The folder button's trailing hairline, on a phone too (H:704). */}
         <div className="flex-none border-e pe-2 md:me-1.5">
           <PatientSectionsPopover

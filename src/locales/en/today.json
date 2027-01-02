@@ -9,6 +9,7 @@
     "nobody": "there"
   },
   "pulse": "{{inClinic}} in clinic · {{waiting}} waiting · {{arriving}} arriving · {{day}}, {{time}}",
+  "pulseDay": "{{day}}, {{time}}",
   "newBooking": "New booking",
   "walkIn": "Walk-in",
   "loading": "Loading today’s floor",

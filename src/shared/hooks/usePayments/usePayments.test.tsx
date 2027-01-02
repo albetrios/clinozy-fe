@@ -371,6 +371,7 @@ describe('the writes', () => {
 
   it('reverses a settled entry with why', async () => {
     vi.mocked(reversePayment).mockResolvedValue(ledgerRow({ kind: 'reversal' }));
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
     const { result } = renderHook(() => useReversePayment(), { wrapper });
 
     await act(() =>
@@ -383,5 +384,9 @@ describe('the writes', () => {
       paidAt: undefined,
       idempotencyKey: expect.any(String),
     });
+    // Undoing a refund (or a payment) moves the invoice's money: its reads are asked again (bug 197).
+    expect(invalidate).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: invoiceQueryKeys.all }),
+    );
   });
 });

@@ -55,7 +55,9 @@ export function OrgListControls({
         placeholder={searchPlaceholder}
         label={searchPlaceholder}
         inputTestId={searchTestId}
-        className="max-w-sm flex-1"
+        // `flex-1` only in the row: in the phone column its 0 basis squashed the field
+        // to the text's height (bug 124) — there it keeps its own 40px at full width.
+        className="sm:max-w-sm sm:flex-1"
       />
       <DrawerField
         label={t(SORT_LABEL_KEYS.label)}

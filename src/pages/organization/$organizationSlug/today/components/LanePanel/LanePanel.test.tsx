@@ -133,6 +133,25 @@ describe('LanePanel (KICKOFF §6.2 Selected lane panel, Visit cards)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('breaks a long name inside its own column, the time beside it kept clear (bug 119)', async () => {
+    const [card] = groupTodayLanes(
+      [
+        floorRow({
+          id: rowId(7),
+          name: 'Venkatanarasimharajuvaripeta',
+          status: 'checked_in',
+          startTime: '17:30',
+          checkedInAt: '2026-10-03T05:06:00.000Z',
+        }),
+      ],
+      [],
+    ).waiting;
+    renderPanel({ cards: card ? [card] : [] });
+    const name = await screen.findByText('Venkatanarasimharajuvaripeta');
+    expect(name).toHaveClass('min-w-0', 'wrap-anywhere');
+    expect(screen.getByText('17:30')).toHaveClass('shrink-0', 'whitespace-nowrap');
+  });
+
   it('reads the pharmacy’s Rx, the doctor without a room and an enquiry’s interest', async () => {
     const { unmount } = renderPanel({ lane: 'pharmacy', cards: LANES.pharmacy });
     const pharmacy = await screen.findByTestId('today-card');

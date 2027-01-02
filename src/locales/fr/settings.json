@@ -540,5 +540,15 @@
         "confirm": "Confirmer la résiliation"
       }
     }
+  },
+  "leaveClinic": {
+    "title": "Quitter {{clinic}} ?",
+    "description": "Vous perdrez l’accès à {{clinic}} — ses sections, ses dossiers et son équipe — et reviendrez à vos cliniques. Vous pourrez annuler pendant quelques secondes après confirmation.",
+    "confirm": "Quitter la clinique",
+    "stay": "Rester",
+    "pending": "Départ de {{clinic}}…",
+    "done": "Vous avez quitté {{clinic}}",
+    "clinicFallback": "cette clinique",
+    "body": "Vous perdez l’accès à {{clinic}} — ses sections, ses dossiers et son équipe. Votre compte reste ; vous pourrez être invité à nouveau."
   }
 }

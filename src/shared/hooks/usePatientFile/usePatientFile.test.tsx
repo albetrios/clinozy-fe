@@ -15,7 +15,7 @@ import { PRESET_CODES } from '@/tests/utils/app-preset-codes.ts';
 import { signInTestMember } from '@/tests/utils/app-shell-doubles.ts';
 import { patientFile, TEST_PATIENT_ID } from '@/tests/utils/patient-doubles.ts';
 
-import { usePatientFile } from './usePatientFile.ts';
+import { useCachedPatientFile, usePatientFile } from './usePatientFile.ts';
 
 let client: QueryClient;
 function wrapper({ children }: { children: ReactNode }) {
@@ -53,6 +53,22 @@ describe('usePatientFile', () => {
       const { result } = renderHook(() => usePatientFile(TEST_PATIENT_ID), { wrapper });
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(fetchPatientFile).toHaveBeenCalledWith(TEST_PATIENT_ID, { checkIns });
+    },
+  );
+
+  it.each(['marketing', 'doctor'] as const)(
+    'the cached file is the one this member read — %s (bugs 165, 190)',
+    async (role) => {
+      useOrganizationStore.getState().setPermissions([...PRESET_CODES[role]]);
+      vi.mocked(fetchPatientFile).mockResolvedValue(patientFile());
+      const { result } = renderHook(
+        () => ({ read: usePatientFile(TEST_PATIENT_ID), cached: useCachedPatientFile() }),
+        { wrapper },
+      );
+      expect(result.current.cached(TEST_PATIENT_ID)).toBeUndefined();
+      await waitFor(() => expect(result.current.read.isSuccess).toBe(true));
+      expect(result.current.cached(TEST_PATIENT_ID)).toBe(result.current.read.data);
+      expect(fetchPatientFile).toHaveBeenCalledTimes(1);
     },
   );
 

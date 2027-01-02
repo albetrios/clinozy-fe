@@ -29,12 +29,17 @@ import {
 
 const keys = PRINT_TEMPLATE_KEYS.prescription;
 
-/** Medicine · Dosage · When · Where · Qty. · Remark (H:470); the last takes the rest. */
+/**
+ * Medicine · Dosage · When · Where · Qty. · Remark (H:470); the last takes the rest. Where holds a
+ * place ("Underarm"), When a meal and a timing: they give the Remark its room (160) — about
+ * 59mm, so "7 days · Apply a thin layer at night" takes one line and 8–10 medicines with
+ * short notes fit one page.
+ */
 const COLUMN_WIDTHS = [
-  'w-[49.45mm]',
+  'w-[44mm]',
   'w-[15.78mm]',
-  'w-[32.37mm]',
-  'w-[50.75mm]',
+  'w-[26mm]',
+  'w-[22mm]',
   'w-[10.25mm]',
   undefined,
 ] as const;
@@ -148,11 +153,16 @@ export function PrescriptionPrint({
       kind="prescription"
       testId={PRINT_TEMPLATE_TEST_IDS.prescription}
       mark={draft ? t(keys.draft) : undefined}
+      running={{
+        name: fullName(patient),
+        number: displayId.prescription(prescription.seq),
+        date: format.date(prescription.date),
+      }}
     >
       {draft ? (
         <p
           data-testid={PRINT_TEMPLATE_TEST_IDS.prescriptionDraft}
-          className="border-foreground text-foreground mb-[4.4mm] flex items-center justify-center gap-[3mm] rounded-md border-[0.6mm] py-[1.6mm] print:border-[black]! print:text-[black]!"
+          className="border-foreground text-foreground mb-[4.4mm] flex break-inside-avoid items-center justify-center gap-[3mm] rounded-md border-[0.6mm] py-[1.6mm] print:border-[black]! print:text-[black]!"
         >
           <strong className="text-[6mm] leading-[7mm]">{t(keys.draft)}</strong>
           <span className="font-bold">{t(keys.draftNote)}</span>
@@ -202,7 +212,7 @@ export function PrescriptionPrint({
         </PrintBox>
       </div>
 
-      <div className="mt-[4.4mm] h-[3.9mm] leading-[3.9mm] font-bold">
+      <div className="mt-[4.4mm] h-[3.9mm] break-after-avoid leading-[3.9mm] font-bold">
         {t(keys.medicines)}
       </div>
       <PrescriptionItemsTable items={prescription.items} count={format.count} />
@@ -254,23 +264,23 @@ export function PrescriptionPrint({
       </PrintBox>
 
       <div className="mt-[4.55mm] grid grid-cols-[86.9mm_86.7mm] gap-x-[4.5mm]">
-        <PrintBox
-          title={t(keys.followUp)}
-          className="min-h-[20.17mm] pt-[2.28mm]"
-          titleClassName="pb-[1.45mm]"
-        >
-          <dl className="mt-[1.8mm] flex gap-[2.2mm] leading-[3.9mm]">
-            <dt>{t(keys.followUpDate)}</dt>
-            <dd className="font-bold">
-              {prescription.followUpDate
-                ? format.date(prescription.followUpDate)
-                : t(keys.notScheduled)}
-            </dd>
-          </dl>
-        </PrintBox>
+        {/* The saved date only (bug 190): none leaves the box out, never "Not scheduled". */}
+        {prescription.followUpDate ? (
+          <PrintBox
+            title={t(keys.followUp)}
+            className="min-h-[20.17mm] pt-[2.28mm]"
+            titleClassName="pb-[1.45mm]"
+          >
+            <dl className="mt-[1.8mm] flex gap-[2.2mm] leading-[3.9mm]">
+              <dt>{t(keys.followUpDate)}</dt>
+              <dd className="font-bold">{format.date(prescription.followUpDate)}</dd>
+            </dl>
+          </PrintBox>
+        ) : null}
         <PrintBox
           title={t(keys.signature)}
-          className="min-h-[20.17mm] pt-[1.3mm]"
+          // The signature keeps the sheet's right column, with or without a follow-up beside it.
+          className="col-start-2 min-h-[20.17mm] pt-[1.3mm]"
           titleClassName="pb-[1.3mm]"
         >
           <p className="text-muted-foreground mt-[5.6mm] leading-[3.9mm]">

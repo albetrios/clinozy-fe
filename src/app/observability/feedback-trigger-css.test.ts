@@ -60,11 +60,59 @@ describe('Report a bug trigger placement', () => {
   });
 
   // Month on a phone keeps "New" in its toolbar, so no fab is mounted — and the trigger
-  // would pop into the freed corner, over the month's last days (bug 24). The patient file's
-  // chat ends in Send there (bug 25).
-  it('steps aside on a phone while the Month or the patient chat is shown', () => {
+  // would pop into the freed corner, over the month's last days (bug 24).
+  it('steps aside on a phone while the Month is shown', () => {
     expect(rules).toMatch(
-      /@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='fab'\], \[data-view='month'\], \[data-slot='patient-activity'\]\)\s+\[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
+      /@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='fab'\], \[data-view='month'\]\)\s+\[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
+    );
+  });
+
+  // The patient file's chat ends in Send in that corner. On a phone it is a full-width
+  // sheet and the trigger steps aside (bug 25); from `md` it is a panel, so the trigger
+  // stays and the composer's bottom bar keeps its end free (bug 139).
+  it('steps aside on a phone while a chat column shows', () => {
+    expect(rules).toMatch(
+      /@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='chat-column'\]\)\s+\[data-slot='feedback-trigger'\]\s*\{\s*display:\s*none/,
+    );
+  });
+
+  it('keeps the chat composer\u2019s end clear of the trigger from md, outside a modal', () => {
+    expect(rules).toMatch(
+      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\):not\(:has\(\[data-slot\$='-overlay'\]\)\)\s+\[data-slot='chat-column'\]\s+\[data-slot='chat-composer-bar'\]\s*\{\s*padding-inline-end:\s*3\.25rem/,
+    );
+  });
+
+  // From `md` a list table's footer runs along the bottom of the screen, its end
+  // ("N columns in rows · Show all") under the trigger (bug 139): the footer keeps the
+  // trigger's 44px plus a gap free at its end — but not while the patient file's chat
+  // shows: the chat takes that corner, and the 52px left a tablet's "2 invoices · ₹19,060
+  // due" some 50px. Under an overlay it stays, so the footer behind it never jumps.
+  // The footer is 48px while the trigger shows, so the trigger (16px up, 44px tall) never
+  // reaches the last row above the footer (card 12px up: 12 + 48 ≥ 16 + 44).
+  it('keeps a list table footer\u2019s end clear of the trigger from md, unless the chat shows', () => {
+    expect(rules).toMatch(
+      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\):not\(:has\(\[data-patient-activity\]\)\)\s+\[data-slot='card'\]\s+>\s+\[role='table'\]\s+\+\s+\* \{\s*padding-inline-end: 3\.25rem;\s*min-height: 3rem;/,
+    );
+  });
+
+  // Tasks and Today's Work queue scroll to the bottom of the screen with no footer: their
+  // last row ended under the trigger (bug 139). Their scrollers end with its corner free.
+  it('lets a footerless list scroll its last row above the trigger from md', () => {
+    expect(rules).toMatch(
+      /@media \(min-width: 48rem\) \{\s*:root:has\(\[data-slot='feedback-trigger'\]\) \[data-trigger-clearance\] \{\s*padding-bottom: 4\.25rem;/,
+    );
+  });
+
+  // Rows ticked: below `md` the trigger steps up over the selection bar (bug 96). From `md`
+  // the bar fills the footer, which already keeps the trigger's corner, so the lift only
+  // landed it on the nearest row's Delete (bug 139): it stays put there.
+  it('lifts over the selection bar below md only', () => {
+    const bulk = readFileSync(
+      join(root, 'src/shared/components/DataTableBulkBar/data-table-bulk-bar.css'),
+      'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(bulk).toMatch(
+      /^\s*@media \(max-width: 47\.9375rem\) \{\s*:root:has\(\[data-slot='bulk-bar'\]\) \[data-slot='feedback-trigger'\] \{\s*margin-bottom: 4\.5rem;\s*\}\s*\}\s*$/,
     );
   });
 

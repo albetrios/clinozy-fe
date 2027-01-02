@@ -153,6 +153,9 @@ export function useInvoicesDialogRoute(): InvoicesDialogRouteState {
     fetchRecord: fetchInvoice,
     recordLabel: t(INVOICE_DRAWER_KEYS.record, { ns: INVOICE_DRAWER_NS }),
     onMissing: close,
+    // Its money moves on the Payments pages while no drawer reads it (a refund, its undo, a
+    // payment): an opening reads it again rather than stand on a cached copy (bug 197).
+    freshOnOpen: true,
   });
 
   const isCreate = invoiceId === undefined && CREATE_PATH.test(pathname);

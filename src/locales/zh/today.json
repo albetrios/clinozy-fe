@@ -9,6 +9,7 @@
     "nobody": "各位"
   },
   "pulse": "院内 {{inClinic}} · 候诊 {{waiting}} · 待到达 {{arriving}} · {{day}}，{{time}}",
+  "pulseDay": "{{day}}，{{time}}",
   "newBooking": "新预约",
   "walkIn": "到店咨询",
   "loading": "正在加载今日看板",

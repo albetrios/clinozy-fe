@@ -156,6 +156,7 @@
     "items_other": "{{count}} items",
     "free": "{{count}} free",
     "partPaid": "{{amount}} paid",
+    "notArrived": "{{count}} did not arrive",
     "stages": {
       "ordered": "Ordered",
       "received": "Received",
@@ -699,7 +700,9 @@
       "noteSaved": "Note saved",
       "gstOnTopRate": "{{value}}% extra",
       "short": "Short · {{received}} of {{ordered}}",
-      "shortCount": "Lines that came short: {{count}}"
+      "shortCount": "Lines that came short: {{count}}",
+      "notArrived": "Did not arrive",
+      "freeShort": "free {{received}} of {{ordered}}"
     },
     "sale": {
       "title": "Sale",

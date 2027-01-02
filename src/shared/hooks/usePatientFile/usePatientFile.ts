@@ -6,6 +6,7 @@ import {
   fetchPatientFile,
   patientFileQueryKeys,
 } from '@/shared/api/app/patient-file-api.ts';
+import type { PatientFile } from '@/shared/api/app/patient-file-contracts.ts';
 import { useAppAccess } from '@/shared/hooks/useAppAccess/index.ts';
 import { useAppQuery } from '@/shared/hooks/useAppQuery/index.ts';
 import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
@@ -36,6 +37,20 @@ export function usePatientFile(patientId: string | undefined) {
     // The file renders this failure itself (see above).
     notifyOnError: false,
   });
+}
+
+/**
+ * A patient's file as the cache holds it now, as this member reads it — newer than the copy on
+ * screen when a read has just landed; undefined when none is held. Asks the server nothing.
+ */
+export function useCachedPatientFile() {
+  const queryClient = useQueryClient();
+  const organizationId = useOrganizationStore((state) => state.organizationId);
+  const checkIns = usePatientFileReadsCheckIns();
+  return (patientId: string) =>
+    queryClient.getQueryData<PatientFile>(
+      patientFileQueryKeys.detail(organizationId, patientId, checkIns),
+    );
 }
 
 /**

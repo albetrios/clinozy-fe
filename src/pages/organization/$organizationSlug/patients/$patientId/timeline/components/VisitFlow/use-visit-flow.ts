@@ -53,11 +53,13 @@ import { useMoveAppointment } from '@/shared/hooks/useAppointments/index.ts';
 import { useInvoiceList } from '@/shared/hooks/useInvoices/index.ts';
 import { useIsUncovered } from '@/shared/hooks/useIsStillAt/index.ts';
 import { useLocaleFormat } from '@/shared/hooks/useLocaleFormat/index.ts';
+import { useCachedPatientFile } from '@/shared/hooks/usePatientFile/index.ts';
 import { usePatientBoughtOfferings } from '@/shared/hooks/usePatientPackages/index.ts';
 import { usePaymentAccess } from '@/shared/hooks/usePaymentAccess/index.ts';
 import { useOpenInvoices } from '@/shared/hooks/usePayments/index.ts';
 import {
   useCreatePrescription,
+  useLoadRxFollowUp,
   usePatientPrescriptions,
   usePrescriptionAccess,
   usePrescriptionKits,
@@ -496,6 +498,8 @@ function useRecordActions({
   const { organizationSlug = '' } = useParams({ strict: false });
   const { patientId, file } = usePatientFileContext();
   const createRx = useCreatePrescription();
+  const loadFollowUp = useLoadRxFollowUp();
+  const cachedFile = useCachedPatientFile();
   const createNext = useCreateNextTreatment();
   const once = useOncePerTap();
   const checkAllergies = useRxAllergyCheck();
@@ -546,19 +550,29 @@ function useRecordActions({
       search: { ...inFlow, kit: kit.id },
     });
   };
-  const saveKit = (doctorId: string, kit: PrescriptionKit) =>
-    createRx.mutateAsync(
+  /**
+   * The kit's Rx, with the follow-up New prescription and Copy would give it (bug 190): the first
+   * visit booked after today, the bookings asked of the server now, else the file's follow-up date
+   * (a read that fails or is still out after `RX_FOLLOW_UP_WAIT_MS` falls back to it). The file is
+   * the one the allergy check has just read from the server, else the one on screen.
+   */
+  const saveKit = async (doctorId: string, kit: PrescriptionKit) => {
+    const today = appToday();
+    const now = cachedFile(patientId) ?? file;
+    const followUpDate = await loadFollowUp({ after: today, file: now });
+    return createRx.mutateAsync(
       {
         patientId,
         appointmentId,
         approve: can.rx.approves,
         fields: {
           doctorId,
-          date: appToday(),
+          date: today,
           items: rxRepeatedItems(kit.items),
           advice: null,
           labReport: null,
           procedureToday: null,
+          followUpDate,
         },
       },
       {
@@ -568,6 +582,7 @@ function useRecordActions({
         },
       },
     );
+  };
   const prescribe = (doctorId: string, kit: PrescriptionKit) =>
     once('prescription', async () => {
       const check = await checkAllergies(kit.items);

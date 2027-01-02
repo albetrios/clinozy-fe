@@ -17,6 +17,9 @@ export const PRINTING_ATTRIBUTE = 'data-printing';
 /** The print-only host a sheet renders into — never shown on screen (`index.css`). */
 const PRINT_HOST_ATTRIBUTE = 'data-print-root';
 
+/** A sheet (`PrintSheet`) — one per print. */
+const PRINT_SHEET_SELECTOR = '[data-slot="print-sheet"]';
+
 let cancelCurrent: (() => void) | null = null;
 /** The newest print asked for; an older one still loading its copy is dropped. */
 let latestTicket = 0;
@@ -33,6 +36,13 @@ let latestTicket = 0;
  * formats (`usePrintFormat`) are the papers' own, never the viewer's. A second
  * call replaces a print whose dialog has not opened yet, so a double click
  * prints once. Resolves when the host is gone.
+ *
+ * It prints exactly ONE sheet (one `PrintSheet`): the sheet's page rules (160)
+ * — its named page, the `:first` page with no top margin, the `counter(page)` /
+ * `counter(pages)` numbers — assume the print is that sheet alone. A second sheet
+ * in the same print would start on a page of its own with no letterhead space and
+ * share the first one's page count; print each document by its own call. More than
+ * one sheet is reported to the console.
  */
 export async function printDocument(sheet: ReactNode): Promise<void> {
   const ticket = ++latestTicket;
@@ -47,6 +57,12 @@ export async function printDocument(sheet: ReactNode): Promise<void> {
     document.body.append(host);
     const root = createRoot(host);
     flushSync(() => root.render(sheet));
+    const sheets = host.querySelectorAll(PRINT_SHEET_SELECTOR).length;
+    if (sheets > 1) {
+      console.error(
+        `printDocument prints one sheet; it was given ${sheets}: page numbers and the letterhead space assume one.`,
+      );
+    }
     document.documentElement.setAttribute(PRINTING_ATTRIBUTE, '');
 
     let timer = 0;
