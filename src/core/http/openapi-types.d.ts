@@ -10811,6 +10811,7 @@ export interface operations {
                     "application/json": {
                         data?: {
                             branch_id?: string;
+                            branch_phone?: string | null;
                             contact?: {
                                 id?: string;
                                 name?: string;
@@ -10948,6 +10949,7 @@ export interface operations {
                     "application/json": {
                         data?: {
                             branch_id?: string;
+                            branch_phone?: string | null;
                             contact?: {
                                 id?: string;
                                 name?: string;
@@ -11044,6 +11046,7 @@ export interface operations {
                     "application/json": {
                         data?: {
                             branch_id?: string;
+                            branch_phone?: string | null;
                             contact?: {
                                 id?: string;
                                 name?: string;
@@ -11196,6 +11199,7 @@ export interface operations {
                     "application/json": {
                         data?: {
                             branch_id?: string;
+                            branch_phone?: string | null;
                             contact?: {
                                 id?: string;
                                 name?: string;
@@ -11558,6 +11562,7 @@ export interface operations {
                     "application/json": {
                         data?: {
                             branch_id?: string;
+                            branch_phone?: string | null;
                             contact?: {
                                 id?: string;
                                 name?: string;
@@ -12295,13 +12300,66 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    membership_id: string;
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {
+                    "X-Idempotency-Replay"?: "true";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data?: {
+                            branch_id?: string | null;
+                            /** Format: date-time */
+                            closed_at?: string | null;
+                            contact?: {
+                                contact_number?: number;
+                                /** @enum {string} */
+                                default_channel?: "whatsapp" | "call" | "instagram";
+                                first_name?: string;
+                                id?: string;
+                                last_name?: string | null;
+                                primary_phone?: string;
+                            } | null;
+                            contact_id?: string;
+                            /** Format: date-time */
+                            created_at?: string;
+                            /** Format: date-time */
+                            follow_up_at?: string | null;
+                            /** Format: date-time */
+                            held_until?: string | null;
+                            id?: string;
+                            interests?: ("clinical" | "peel" | "lhr" | "hydrafacial" | "prp" | "others")[];
+                            involved_membership_ids?: string[];
+                            is_awaiting_reply?: boolean;
+                            /** @enum {string} */
+                            kind?: "enquiry" | "retarget";
+                            /** Format: date-time */
+                            last_activity_at?: string | null;
+                            lead_number?: number;
+                            notes?: string | null;
+                            owner_membership_id?: string | null;
+                            patient_id?: string | null;
+                            retarget_reason?: string | null;
+                            /** @enum {string|null} */
+                            source?: "instagram" | "google" | "whatsapp" | "facebook" | "walk_in" | "referral" | "retarget" | null;
+                            /** @enum {string} */
+                            status?: "new" | "contacted" | "follow_up" | "appointment_scheduled" | "no_response" | "not_interested" | "invalid" | "lost" | "clinic_visited";
+                            /** Format: date-time */
+                            updated_at?: string;
+                        };
+                        meta?: {
+                            request_id: string;
+                        };
+                    };
+                };
             };
             400: components["responses"]["ApiError"];
             401: components["responses"]["ApiError"];
