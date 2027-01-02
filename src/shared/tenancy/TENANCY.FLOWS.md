@@ -92,7 +92,10 @@ Entry point: `switch.ts` · Guard: `personalOrganizationId` present.
 4. The caller navigates to the picker. A renewal that fails runs `window.location.assign('/')`
    and never settles: the boot refresh does the same move.
 
-Entry point: `UserLeaveConfirm`, through `useDeferredRowRemoval` · Guard: a clinic switch or a
+Entry point: `LeaveClinicConfirm` (`shared/components/LeaveClinicConfirm`), raised from the
+Users page (your own row) and from Settings › Account (any member but the owner), through
+`useDeferredRowRemoval` — the leave outlives the screen that raised it, so closing Settings keeps
+its full 10s Undo · Guard: a clinic switch or a
 sign-out inside the leave's Undo window sends the leave first, under the clinic it was confirmed in,
 and steps 2 – 4 are skipped: the person stays where they went. `renewSessionAfterLeaving` checks the
 same itself — it returns `false`, touching nothing, once a switch is under way or has landed ·

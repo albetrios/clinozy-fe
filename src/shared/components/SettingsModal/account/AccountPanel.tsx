@@ -7,10 +7,17 @@ import i18n from '@/lib/i18n/i18n.ts';
 import { LOCALE_KEYS, LOCALE_NS } from '@/lib/i18n/locale.constants.ts';
 import { copyText } from '@/lib/sensitive-clipboard.ts';
 import { authApi } from '@/shared/api/auth-api.ts';
+import { isOwnerRole } from '@/shared/api/organization-contracts.ts';
 import { forceLogout } from '@/shared/auth/service.ts';
 import { getAccessToken } from '@/shared/auth/token.ts';
 import { TonePill } from '@/shared/components/Cells/TonePill/index.ts';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog/index.ts';
+import {
+  LEAVE_CLINIC_KEYS,
+  LEAVE_CLINIC_NS,
+  LeaveClinicConfirm,
+  useClinicName,
+} from '@/shared/components/LeaveClinicConfirm/index.ts';
 import { SettingsCard } from '@/shared/components/SettingsCard/index.ts';
 import {
   SETTINGS_KEYS,
@@ -20,9 +27,12 @@ import { SettingsSectionHeader } from '@/shared/components/SettingsModal/Setting
 import { useStepUpGuard } from '@/shared/components/StepUpDialog/index.ts';
 import { Button } from '@/shared/components/ui/button.tsx';
 import { mapFrontendError } from '@/shared/errors/map-frontend-error.ts';
-import { Copy, ShieldCheck, Trash, TriangleAlert } from '@/shared/icons/index.ts';
+import { useMeContext } from '@/shared/hooks/useMeContext/index.ts';
+import { useMyMembership } from '@/shared/hooks/useMyMembership/index.ts';
+import { Copy, LogOut, ShieldCheck, Trash, TriangleAlert } from '@/shared/icons/index.ts';
 import { notify } from '@/shared/notify/index.ts';
 import { useAuthStore } from '@/shared/store/useAuthStore/index.ts';
+import { useOrganizationStore } from '@/shared/store/useOrganizationStore/index.ts';
 
 import { AccountPrivacyCard } from './AccountPrivacyCard/index.ts';
 import { SignInClinicCard } from './SignInClinicCard/index.ts';
@@ -41,13 +51,74 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
 }
 
 /**
+ * Your own membership in the active clinic when you may leave it: a team
+ * clinic you do not own (clinozy-be refuses the owner — they transfer
+ * ownership first). Fails closed: `null` on a personal workspace, for the
+ * owner, and while anything is unknown.
+ *
+ * The id is read fresh for the active clinic (`useMyMembership`), never off the
+ * cached session context: a clinic switch rewrites that context's clinic but
+ * not its membership or roles, so it can name this clinic beside the previous
+ * one's. Its roles are trusted only once its membership is this one — then
+ * both came in the same answer.
+ */
+function useLeavableMembershipId(): string | null {
+  const isTeam = useOrganizationStore((s) => s.organizationType === 'TEAM');
+  const { id: membershipId, failure } = useMyMembership();
+  const context = useMeContext().data;
+  if (!(isTeam && membershipId) || failure) return null;
+  if (context?.membershipId !== membershipId) return null;
+  if (context.myRoles.some(isOwnerRole)) return null;
+  return membershipId;
+}
+
+/**
+ * "Leave clinic" in the danger zone, beside Delete account — open to every
+ * member but the owner, whatever their role, since the Users page (where the
+ * other Leave sits) is closed to most of them. Same question, same 10s Undo.
+ */
+function LeaveClinicRow({ membershipId }: { membershipId: string }) {
+  const { t } = useTranslation(LEAVE_CLINIC_NS);
+  const clinic = useClinicName();
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  return (
+    <>
+      <div className="border-destructive-border flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-body font-medium">{t(LEAVE_CLINIC_KEYS.confirm)}</p>
+          <p className="text-muted-foreground text-xs leading-[1.45]">
+            {t(LEAVE_CLINIC_KEYS.body, { clinic })}
+          </p>
+        </div>
+        <Button
+          variant="destructive"
+          onClick={() => setConfirmLeave(true)}
+          data-testid="account-leave-clinic"
+          className="self-start sm:self-auto"
+        >
+          <LogOut className="size-4" aria-hidden="true" />
+          {t(LEAVE_CLINIC_KEYS.confirm)}
+        </Button>
+      </div>
+      <LeaveClinicConfirm
+        membershipId={membershipId}
+        open={confirmLeave}
+        onOpenChange={setConfirmLeave}
+        onScheduled={() => setConfirmLeave(false)}
+      />
+    </>
+  );
+}
+
+/**
  * Account section — read-only account metadata plus a destructive "danger
  * zone" gated behind a confirm dialog.
  *
  * **Delete** is wired to clinozy-be `DELETE /users/me`, which asks for a recent
  * step-up (a sign-in opens none), then tears down the local session. (A "Deactivate" button was removed: clinozy-be has no deactivate
  * endpoint, so it only ever fired a no-op success toast — delete is the real,
- * working destructive action.)
+ * working destructive action.) **Leave clinic** sits beside it for a member
+ * of a team clinic who is not its owner (`LeaveClinicRow`).
  */
 export function AccountPanel() {
   const { t: tCommon } = useTranslation(LOCALE_NS);
@@ -56,6 +127,7 @@ export function AccountPanel() {
   const user = useAuthStore((s) => s.user);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { guard, stepUpDialog } = useStepUpGuard();
+  const leavableMembershipId = useLeavableMembershipId();
 
   const userId = user?.id ?? '—';
   const email = user?.email ?? '—';
@@ -161,6 +233,9 @@ export function AccountPanel() {
         description={t(accountPanels.dangerZoneDescription)}
         data-testid="danger-zone"
       >
+        {leavableMembershipId ? (
+          <LeaveClinicRow membershipId={leavableMembershipId} />
+        ) : null}
         <div className="border-destructive-border flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="text-body font-medium">{t(accountPanels.deleteHeading)}</p>

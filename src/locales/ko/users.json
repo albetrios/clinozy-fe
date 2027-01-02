@@ -101,7 +101,10 @@
       "roles": "하나 이상 선택 · 권한이 합산됩니다",
       "branches": "근무 지점",
       "days": "예약은 이 요일만 제공됩니다",
-      "name": "본인이 프로필에서 설정합니다"
+      "name": "본인이 프로필에서 설정합니다",
+      "emailInvited": "주소가 틀렸나요? 이 초대를 삭제하고 다시 초대하세요",
+      "emailInvitedAsk": "주소가 틀렸나요? 사람을 삭제할 수 있는 사람에게 다시 초대해 달라고 하세요",
+      "rolesBeyond": "{{roles}}: 내가 가진 권한만 부여할 수 있습니다"
     },
     "placeholders": {
       "name": "전체 이름, 예: Dr. Nisha Mavani",
@@ -146,16 +149,8 @@
   "deleteUser": {
     "title": "이 사용자를 삭제할까요?",
     "pending": "{{name}} 삭제 중…",
-    "removed": "{{name}} 삭제됨"
-  },
-  "leave": {
-    "title": "{{clinic}}에서 나갈까요?",
-    "description": "{{clinic}}의 섹션, 기록, 팀에 더 이상 접근할 수 없으며 내 클리닉 목록으로 돌아갑니다. 확인 후 몇 초 동안 취소할 수 있습니다.",
-    "confirm": "클리닉 나가기",
-    "stay": "머무르기",
-    "pending": "{{clinic}}에서 나가는 중…",
-    "done": "{{clinic}}에서 나갔습니다",
-    "clinicFallback": "이 클리닉"
+    "removed": "{{name}} 삭제됨",
+    "beyond": "{{name}}님은 내가 없는 권한을 가지고 있습니다 · 관리자에게 요청하세요"
   },
   "roles": {
     "label": "역할",

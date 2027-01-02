@@ -164,4 +164,44 @@ describe('userChangeOf', () => {
       ),
     ).toBeNull();
   });
+
+  describe('branches while only one branch is open (the picker hidden)', () => {
+    it('a closed branch: changing only the mobile sends no branches, so they keep it', () => {
+      // Adajan is closed for a while: Vesu is the one open branch; the person works at Adajan.
+      const member = teamMember({ branchIds: [ADAJAN] });
+      expect(
+        userChangeOf(member, { ...userFormOf(member), phone: '9825044121' }, VESU),
+      ).toEqual({ phone: '+919825044121', expectedUpdatedAt: member.updatedAt });
+    });
+
+    it('a person of both branches keeps both', () => {
+      const member = teamMember({ branchIds: [VESU, ADAJAN] });
+      const change = userChangeOf(
+        member,
+        { ...userFormOf(member), commissionPct: 5 },
+        VESU,
+      );
+      expect(change).not.toHaveProperty('branchIds');
+      expect(userChangeOf(member, userFormOf(member), VESU)).toBeNull();
+    });
+
+    it('a member on no branch at all is put on the open one', () => {
+      const member = teamMember({ branchIds: [] });
+      expect(userChangeOf(member, userFormOf(member), VESU)).toEqual({
+        branchIds: [VESU],
+        expectedUpdatedAt: member.updatedAt,
+      });
+    });
+
+    it('a new person still gets the open branch', () => {
+      expect(userInviteOf(emptyUserForm(ADAJAN, DESK), VESU).branchIds).toEqual([VESU]);
+    });
+
+    it('with two open branches the picked set is sent as today', () => {
+      const member = teamMember({ branchIds: [VESU] });
+      expect(
+        userChangeOf(member, { ...userFormOf(member), branchIds: [VESU, ADAJAN] }, null),
+      ).toEqual({ branchIds: [VESU, ADAJAN], expectedUpdatedAt: member.updatedAt });
+    });
+  });
 });

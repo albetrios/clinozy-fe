@@ -532,5 +532,15 @@
         "confirm": "确认取消"
       }
     }
+  },
+  "leaveClinic": {
+    "title": "退出{{clinic}}？",
+    "description": "你将无法再访问{{clinic}}的各版块、记录和团队，并返回你的诊所列表。确认后几秒内可撤销。",
+    "confirm": "退出诊所",
+    "stay": "留下",
+    "pending": "正在退出{{clinic}}…",
+    "done": "你已退出{{clinic}}",
+    "clinicFallback": "此诊所",
+    "body": "你将无法再访问{{clinic}}的各版块、记录和团队。你的账户会保留，之后仍可被重新邀请。"
   }
 }
