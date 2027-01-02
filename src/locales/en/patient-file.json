@@ -1046,12 +1046,12 @@
       "itemCount_other": "{{count}} items",
       "due": "{{amount}} due",
       "nothingDue": "Nothing due",
-      "paidDue": "{{paid}} paid · {{due}} due",
+      "paidDue": "{{due}} due · {{paid}} paid",
       "paidNothingDue": "{{paid}} paid · nothing due",
       "paidNone": "{{due}} due",
-      "paidRefundedDue": "{{paid}} paid · {{refunded}} refunded · {{due}} due",
+      "paidRefundedDue": "{{due}} due · {{paid}} paid · {{refunded}} refunded",
       "paidRefundedNothingDue": "{{paid}} paid · {{refunded}} refunded · nothing due",
-      "refundedDue": "{{refunded}} refunded · {{due}} due",
+      "refundedDue": "{{due}} due · {{refunded}} refunded",
       "refundedNothingDue": "{{refunded}} refunded · nothing due"
     },
     "payments": {

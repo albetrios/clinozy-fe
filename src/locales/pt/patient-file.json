@@ -1089,12 +1089,12 @@
       "itemCount_other": "{{count}} itens",
       "due": "{{amount}} pendente",
       "nothingDue": "Nada pendente",
-      "paidDue": "{{paid}} pago · {{due}} pendente",
+      "paidDue": "{{due}} pendente · {{paid}} pago",
       "paidNothingDue": "{{paid}} pago · nada pendente",
       "paidNone": "{{due}} pendente",
-      "paidRefundedDue": "{{paid}} pago · {{refunded}} reembolsado · {{due}} pendente",
+      "paidRefundedDue": "{{due}} pendente · {{paid}} pago · {{refunded}} reembolsado",
       "paidRefundedNothingDue": "{{paid}} pago · {{refunded}} reembolsado · nada pendente",
-      "refundedDue": "{{refunded}} reembolsado · {{due}} pendente",
+      "refundedDue": "{{due}} pendente · {{refunded}} reembolsado",
       "refundedNothingDue": "{{refunded}} reembolsado · nada pendente"
     },
     "payments": {

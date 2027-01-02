@@ -1046,12 +1046,12 @@
       "itemCount_other": "{{count}} Positionen",
       "due": "{{amount}} offen",
       "nothingDue": "Nichts offen",
-      "paidDue": "{{paid}} bezahlt · {{due}} offen",
+      "paidDue": "{{due}} offen · {{paid}} bezahlt",
       "paidNothingDue": "{{paid}} bezahlt · nichts offen",
       "paidNone": "{{due}} offen",
-      "paidRefundedDue": "{{paid}} bezahlt · {{refunded}} erstattet · {{due}} offen",
+      "paidRefundedDue": "{{due}} offen · {{paid}} bezahlt · {{refunded}} erstattet",
       "paidRefundedNothingDue": "{{paid}} bezahlt · {{refunded}} erstattet · nichts offen",
-      "refundedDue": "{{refunded}} erstattet · {{due}} offen",
+      "refundedDue": "{{due}} offen · {{refunded}} erstattet",
       "refundedNothingDue": "{{refunded}} erstattet · nichts offen"
     },
     "payments": {

@@ -1003,12 +1003,12 @@
       "itemCount_other": "{{count}} 品目",
       "due": "未払い {{amount}}",
       "nothingDue": "未払いなし",
-      "paidDue": "支払済み {{paid}} · 未払い {{due}}",
+      "paidDue": "未払い {{due}} · 支払済み {{paid}}",
       "paidNothingDue": "支払済み {{paid}} · 未払いなし",
       "paidNone": "未払い {{due}}",
-      "paidRefundedDue": "支払済み {{paid}} · 返金 {{refunded}} · 未払い {{due}}",
+      "paidRefundedDue": "未払い {{due}} · 支払済み {{paid}} · 返金 {{refunded}}",
       "paidRefundedNothingDue": "支払済み {{paid}} · 返金 {{refunded}} · 未払いなし",
-      "refundedDue": "返金 {{refunded}} · 未払い {{due}}",
+      "refundedDue": "未払い {{due}} · 返金 {{refunded}}",
       "refundedNothingDue": "返金 {{refunded}} · 未払いなし"
     },
     "payments": {

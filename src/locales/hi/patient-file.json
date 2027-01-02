@@ -1046,12 +1046,12 @@
       "itemCount_other": "{{count}} आइटम",
       "due": "{{amount}} बाकी",
       "nothingDue": "कुछ बाकी नहीं",
-      "paidDue": "{{paid}} भुगतान · {{due}} बाकी",
+      "paidDue": "{{due}} बाकी · {{paid}} भुगतान",
       "paidNothingDue": "{{paid}} भुगतान · कुछ बाकी नहीं",
       "paidNone": "{{due}} बाकी",
-      "paidRefundedDue": "{{paid}} भुगतान · {{refunded}} रिफ़ंड · {{due}} बाकी",
+      "paidRefundedDue": "{{due}} बाकी · {{paid}} भुगतान · {{refunded}} रिफ़ंड",
       "paidRefundedNothingDue": "{{paid}} भुगतान · {{refunded}} रिफ़ंड · कुछ बाकी नहीं",
-      "refundedDue": "{{refunded}} रिफ़ंड · {{due}} बाकी",
+      "refundedDue": "{{due}} बाकी · {{refunded}} रिफ़ंड",
       "refundedNothingDue": "{{refunded}} रिफ़ंड · कुछ बाकी नहीं"
     },
     "payments": {

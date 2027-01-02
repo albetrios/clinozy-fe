@@ -40,8 +40,9 @@ const rowOf = (original: unknown) => original as InvoiceRecord;
  * (hidden) · Bill · Paid / due · Status · Date, 1120px in all — every figure
  * the server's, in rupees (`total`, `paid_amount`, `due_amount`,
  * `payment_status`, `refunded_amount`). On a phone Items leads, Bill is the key
- * and Paid / due ("₹1,000 paid · ₹3,130 due", "₹4,130 due" when nothing is
- * paid — bug 200), the invoice, the status and the date fold under it. A bill
+ * and Paid / due ("₹3,130 due · ₹1,000 paid", what is due first so a cut line
+ * keeps it; "₹4,130 due" when nothing is paid — bug 200), the invoice, the
+ * status and the date fold under it. A bill
  * with a refund says "Refunded" (none of its money kept) or "Part refunded",
  * and its Paid / due names what was given back ("₹700 paid · ₹300 refunded ·
  * nothing due", bug 197) — from the invoice alone, the same for every role.
@@ -68,7 +69,7 @@ function useInvoicesColumns(): ColumnDef<DataTableFeatures, InvoiceRecord>[] {
       invoice.due > 0 ? INVOICES_KEYS.refundedDue : INVOICES_KEYS.refundedNothingDue,
       amounts(invoice),
     );
-  /** The folded Paid / due: every figure on one line, none of them a lone "₹0". */
+  /** The folded Paid / due: every figure on one line, none of them a lone "₹0", what is still due first. */
   const paidDue = (invoice: InvoiceRecord) => {
     const { paid, refunded, due } = invoice;
     if (refunded > 0) {

@@ -1089,12 +1089,12 @@
       "itemCount_other": "{{count}} lignes",
       "due": "{{amount}} dû",
       "nothingDue": "Rien à payer",
-      "paidDue": "{{paid}} payé · {{due}} dû",
+      "paidDue": "{{due}} dû · {{paid}} payé",
       "paidNothingDue": "{{paid}} payé · rien à payer",
       "paidNone": "{{due}} dû",
-      "paidRefundedDue": "{{paid}} payé · {{refunded}} remboursé · {{due}} dû",
+      "paidRefundedDue": "{{due}} dû · {{paid}} payé · {{refunded}} remboursé",
       "paidRefundedNothingDue": "{{paid}} payé · {{refunded}} remboursé · rien à payer",
-      "refundedDue": "{{refunded}} remboursé · {{due}} dû",
+      "refundedDue": "{{due}} dû · {{refunded}} remboursé",
       "refundedNothingDue": "{{refunded}} remboursé · rien à payer"
     },
     "payments": {

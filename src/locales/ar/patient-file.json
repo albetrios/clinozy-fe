@@ -1218,12 +1218,12 @@
       "itemCount_other": "{{count}} بند",
       "due": "{{amount}} مستحق",
       "nothingDue": "لا شيء مستحق",
-      "paidDue": "{{paid}} مدفوع · {{due}} مستحق",
+      "paidDue": "{{due}} مستحق · {{paid}} مدفوع",
       "paidNothingDue": "{{paid}} مدفوع · لا شيء مستحق",
       "paidNone": "{{due}} مستحق",
-      "paidRefundedDue": "{{paid}} مدفوع · {{refunded}} مسترد · {{due}} مستحق",
+      "paidRefundedDue": "{{due}} مستحق · {{paid}} مدفوع · {{refunded}} مسترد",
       "paidRefundedNothingDue": "{{paid}} مدفوع · {{refunded}} مسترد · لا شيء مستحق",
-      "refundedDue": "{{refunded}} مسترد · {{due}} مستحق",
+      "refundedDue": "{{due}} مستحق · {{refunded}} مسترد",
       "refundedNothingDue": "{{refunded}} مسترد · لا شيء مستحق"
     },
     "payments": {
