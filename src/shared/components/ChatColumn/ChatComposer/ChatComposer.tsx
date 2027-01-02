@@ -431,7 +431,10 @@ function ComposerActions({
   return (
     <div
       data-slot="chat-composer-bar"
-      className="flex items-center gap-0.5 px-1.5 pt-1 pb-1.5"
+      // It wraps: where the words are long (German "WhatsApp senden") and the bar keeps
+      // its end free for Report a bug (bug 139), Send moves to a line of its own, still
+      // at the end, rather than running under that button.
+      className="flex flex-wrap items-center gap-x-0.5 gap-y-1 px-1.5 pt-1 pb-1.5"
     >
       {messaging ? (
         <Tooltip>
@@ -476,7 +479,6 @@ function ComposerActions({
           <TooltipContent>{t(keys.bookHint)}</TooltipContent>
         </Tooltip>
       ) : null}
-      <span className="flex-1" />
       <Button
         type="button"
         size="xs"
@@ -485,7 +487,7 @@ function ComposerActions({
         disabled={sendHeld}
         aria-busy={sendHeld || undefined}
         className={cn(
-          'text-background text-detail h-7.5 gap-1.5 ps-2.5 pe-3 duration-200',
+          'text-background text-detail ms-auto h-7.5 gap-1.5 ps-2.5 pe-3 duration-200',
           MODE_PAINT[mode].fill,
           MODE_PAINT[mode].press,
         )}
