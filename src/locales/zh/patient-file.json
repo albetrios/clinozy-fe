@@ -1003,10 +1003,10 @@
       "itemCount_other": "{{count}} 项",
       "due": "待付 {{amount}}",
       "nothingDue": "无待付",
-      "paidDue": "已付 {{paid}} · 待付 {{due}}",
+      "paidDue": "待付 {{due}} · 已付 {{paid}}",
       "paidNothingDue": "已付 {{paid}} · 无待付",
       "paidNone": "待付 {{due}}",
-      "paidRefundedDue": "已付 {{paid}} · 已退款 {{refunded}} · 待付 {{due}}",
+      "paidRefundedDue": "待付 {{due}} · 已付 {{paid}} · 已退款 {{refunded}}",
       "paidRefundedNothingDue": "已付 {{paid}} · 已退款 {{refunded}} · 无待付",
       "refundedDue": "已退款 {{refunded}} · 待付 {{due}}",
       "refundedNothingDue": "已退款 {{refunded}} · 无待付"

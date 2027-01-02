@@ -1003,10 +1003,10 @@
       "itemCount_other": "{{count}}개 항목",
       "due": "미수 {{amount}}",
       "nothingDue": "미수 없음",
-      "paidDue": "결제 {{paid}} · 미수 {{due}}",
+      "paidDue": "미수 {{due}} · 결제 {{paid}}",
       "paidNothingDue": "결제 {{paid}} · 미수 없음",
       "paidNone": "미수 {{due}}",
-      "paidRefundedDue": "결제 {{paid}} · 환불 {{refunded}} · 미수 {{due}}",
+      "paidRefundedDue": "미수 {{due}} · 결제 {{paid}} · 환불 {{refunded}}",
       "paidRefundedNothingDue": "결제 {{paid}} · 환불 {{refunded}} · 미수 없음",
       "refundedDue": "환불 {{refunded}} · 미수 {{due}}",
       "refundedNothingDue": "환불 {{refunded}} · 미수 없음"

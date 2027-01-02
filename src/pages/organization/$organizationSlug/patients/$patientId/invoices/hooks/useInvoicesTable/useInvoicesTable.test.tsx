@@ -147,10 +147,40 @@ describe('useInvoicesTable (H:4748)', () => {
 
   it('folds Paid / due with both amounts — never a lone "₹0" (bug 200)', () => {
     const { fold } = readers();
-    expect(fold('paid', CONSULTATION)).toBe('₹400 paid · ₹100 due');
+    expect(fold('paid', CONSULTATION)).toBe('₹100 due · ₹400 paid');
     // Nothing paid: only what is due, never "₹0 paid".
     expect(fold('paid', UNPAID)).toBe('₹5,500 due');
     expect(fold('paid', LHR)).toBe('₹4,800.50 paid · nothing due');
+  });
+
+  it('leads the folded Paid / due with what is still due, so a cut line never hides it', () => {
+    const { fold } = readers();
+    // A partly paid bill: 1280px with the Activity panel open cuts the line's end ("₹1,000 paid · ₹1…").
+    const partlyPaid = invoiceRecord({
+      id: 'invc_partlypaid000000000',
+      seq: 82,
+      total: 16500,
+      paid: 1000,
+      due: 15500,
+      status: 'partial',
+    });
+    expect(fold('paid', partlyPaid)).toMatch(/^₹15,500 due · /);
+    expect(fold('paid', partlyPaid)).toBe('₹15,500 due · ₹1,000 paid');
+    // A partly refunded bill that still owes.
+    const refundedOwing = invoiceRecord({
+      ...PART_REFUNDED,
+      total: 5000,
+      paid: 2000,
+      refunded: 1000,
+      due: 2000,
+      status: 'partial',
+    });
+    expect(fold('paid', refundedOwing)).toMatch(/^₹2,000 due · /);
+    // Nothing due keeps its order: the paid amount, then "nothing due".
+    expect(fold('paid', LHR)).toBe('₹4,800.50 paid · nothing due');
+    expect(fold('paid', PART_REFUNDED)).toBe(
+      '₹4,500 paid · ₹1,000 refunded · nothing due',
+    );
   });
 
   it('folds a zero-total bill to "Nothing due" alone — never "₹0 paid", in the fold and the CSV', () => {
@@ -199,7 +229,7 @@ describe('useInvoicesTable (H:4748)', () => {
       due: 2000,
       status: 'partial',
     });
-    expect(fold('paid', owing)).toBe('₹2,000 paid · ₹1,000 refunded · ₹2,000 due');
+    expect(fold('paid', owing)).toBe('₹2,000 due · ₹2,000 paid · ₹1,000 refunded');
     expect(readers().read('status', owing)).toBe('Part refunded');
     const { getByText } = render(
       <>

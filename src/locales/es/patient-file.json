@@ -1089,10 +1089,10 @@
       "itemCount_other": "{{count}} conceptos",
       "due": "{{amount}} pendiente",
       "nothingDue": "Nada pendiente",
-      "paidDue": "{{paid}} pagado · {{due}} pendiente",
+      "paidDue": "{{due}} pendiente · {{paid}} pagado",
       "paidNothingDue": "{{paid}} pagado · nada pendiente",
       "paidNone": "{{due}} pendiente",
-      "paidRefundedDue": "{{paid}} pagado · {{refunded}} reembolsado · {{due}} pendiente",
+      "paidRefundedDue": "{{due}} pendiente · {{paid}} pagado · {{refunded}} reembolsado",
       "paidRefundedNothingDue": "{{paid}} pagado · {{refunded}} reembolsado · nada pendiente",
       "refundedDue": "{{refunded}} reembolsado · {{due}} pendiente",
       "refundedNothingDue": "{{refunded}} reembolsado · nada pendiente"

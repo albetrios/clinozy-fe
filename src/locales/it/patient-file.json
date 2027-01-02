@@ -1089,10 +1089,10 @@
       "itemCount_other": "{{count}} voci",
       "due": "{{amount}} da pagare",
       "nothingDue": "Niente da pagare",
-      "paidDue": "{{paid}} pagato · {{due}} da pagare",
+      "paidDue": "{{due}} da pagare · {{paid}} pagato",
       "paidNothingDue": "{{paid}} pagato · niente da pagare",
       "paidNone": "{{due}} da pagare",
-      "paidRefundedDue": "{{paid}} pagato · {{refunded}} rimborsato · {{due}} da pagare",
+      "paidRefundedDue": "{{due}} da pagare · {{paid}} pagato · {{refunded}} rimborsato",
       "paidRefundedNothingDue": "{{paid}} pagato · {{refunded}} rimborsato · niente da pagare",
       "refundedDue": "{{refunded}} rimborsato · {{due}} da pagare",
       "refundedNothingDue": "{{refunded}} rimborsato · niente da pagare"
